@@ -20,23 +20,16 @@ export const botRow = owned.extend({
   avatarUrl: shown, avatarCrop: shown, avatarZoom: shown, avatarFocusX: shown, avatarFocusY: shown,
   defaultBot: z.object({ person: z.string().optional() }).passthrough().optional(),
   movedTo: z.object({ state: z.enum(["moving", "moved"]) }).passthrough().optional(),
-  teamBot: shown, teamCopyOf: shown, sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, visibility: shown, createdAt: shown, modelSelection: shown,
+  sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, visibility: shown, createdAt: shown, modelSelection: shown,
   threadId: shown, mainThreadId: shown, unread: shown, busy: shown, activity: shown, turnStartedAt: shown,
-  tasks: z.array(taskRow).optional(),
-});
-export const groupRow = owned.extend({
-  name: z.string(), threadId: shown, memberIds: shown, dm: shown, section: shown, createdAt: shown,
-  unread: shown, busyBotId: shown, busyBotIds: shown, turnStartedAt: shown, working: shown,
   tasks: z.array(taskRow).optional(),
 });
 export const threadRow = owned.extend({ botId: z.string().min(1), title: z.string(), hostedTask: taskRow.optional() });
 
 export type BotRow = z.infer<typeof botRow>;
-export type GroupRow = z.infer<typeof groupRow>;
-export type ListedRow = BotRow | GroupRow;
 export type ThreadRow = z.infer<typeof threadRow>;
 
-export const ownRows = z.object({ bots: z.array(botRow), groups: z.array(groupRow), threads: z.array(threadRow) });
+export const ownRows = z.object({ bots: z.array(botRow), threads: z.array(threadRow) });
 export type OwnRows = z.infer<typeof ownRows>;
 
 export const indexView = ownRows.extend({
@@ -47,9 +40,9 @@ export const indexView = ownRows.extend({
 });
 export type IndexView = z.infer<typeof indexView>;
 
-export function withoutOwners<View extends Pick<IndexView, "devices" | "bots" | "groups" | "threads">>(view: View, gone: (deviceId: string) => boolean): View {
+export function withoutOwners<View extends Pick<IndexView, "devices" | "bots" | "threads">>(view: View, gone: (deviceId: string) => boolean): View {
   const stays = ({ owner }: { owner: string }) => !gone(owner);
-  return { ...view, devices: view.devices.filter(({ id }) => !gone(id)), bots: view.bots.filter(stays), groups: view.groups.filter(stays), threads: view.threads.filter(stays) };
+  return { ...view, devices: view.devices.filter(({ id }) => !gone(id)), bots: view.bots.filter(stays), threads: view.threads.filter(stays) };
 }
 
 export const indexWrite = linkRoute("index-write", ownRows.extend({ device: deviceRow.omit({ id: true }) }), z.object({ version: z.number() }));

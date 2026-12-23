@@ -5,7 +5,6 @@ import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import { conversationLanguage, serverLine } from "./server-lines.ts";
 import type { Message } from "./store.ts";
 
-const ROOM_REFUSAL = "UI cards are not available in rooms. Answer in text.";
 const STRUCTURE = new Set(["id", "component", "child", "children"]);
 
 function redact(value: JsonValue, botKeys: boolean): JsonValue {
@@ -39,13 +38,12 @@ function stored(card: UiCard, version: number, done: boolean, threadId: string):
 }
 
 export function showUiCard(args: {
-  store: Pick<AgentCardStore, "groupByThread" | "appendMessage" | "messagesFor" | "patchMessage">;
+  store: Pick<AgentCardStore, "appendMessage" | "messagesFor" | "patchMessage">;
   threadId: string;
   input: Record<string, unknown>;
   authored?(messageId: string): void;
 }): UiCardResult {
   const { store, threadId, input } = args;
-  if (store.groupByThread(threadId)) return { ok: false, status: 409, error: ROOM_REFUSAL };
   if (input.done !== undefined && typeof input.done !== "boolean") return { ok: false, status: 400, error: "done: must be true or false." };
   if (input.card_id !== undefined && typeof input.card_id !== "string") return { ok: false, status: 400, error: "card_id: must be the card id show_ui returned." };
   const done = input.done === true;

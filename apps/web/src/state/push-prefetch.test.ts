@@ -46,7 +46,7 @@ async function fixture({ failThreads = false, holdBulk = false, extraTasks = [] 
   vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) });
   const pending = new Map<string, (body: unknown) => void>();
   const request = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot("one"), two(extraTasks), bot("three")], groups: [], loadedThreads: holdBulk ? ["one-thread", "two-thread"] : ["one-thread", "two-thread", "three-thread"] });
+    if (path.startsWith("/api/bots?")) return json({ bots: [bot("one"), two(extraTasks), bot("three")], loadedThreads: holdBulk ? ["one-thread", "two-thread"] : ["one-thread", "two-thread", "three-thread"] });
     if (path.startsWith("/api/threads/") && failThreads) throw new TypeError("Failed to fetch");
     if (path.startsWith("/api/threads/") || (path.startsWith("/api/bots/") && init?.method === "POST") || path.startsWith("/api/transcripts?")) {
       return new Promise<Response>((resolve, reject) => {
@@ -149,8 +149,8 @@ it("drops a read that lands after the person opened the chat, and stays quiet wh
 
 it("takes the chat from a push the running phone app hears, and nothing from a read or badge push", () => {
   expect(pushedChat({ aps: {}, dusk: { kind: "done", botId: "two", threadId: "two-task", id: "n-1" } })).toEqual({ threadId: "two-task", botId: "two" });
-  expect(pushedChat({ dusk: "1", kind: "mention", groupId: "room", botId: "two", threadId: "room-thread", environmentId: "env-1" }))
-    .toEqual({ threadId: "room-thread", botId: "two", groupId: "room", environmentId: "env-1" });
+  expect(pushedChat({ dusk: "1", kind: "mention", botId: "two", threadId: "two-task", environmentId: "env-1" }))
+    .toEqual({ threadId: "two-task", botId: "two", environmentId: "env-1" });
   expect(pushedChat({ aps: { "content-available": 1 }, dusk: { kind: "read", botId: "two", threadId: "two-task", ids: "n-1" } })).toBeNull();
   expect(pushedChat({ dusk: "1", kind: "badge", botId: "x", threadId: "x", badge: "2" })).toBeNull();
   expect(pushedChat({ bot: "two", thread: "two-task" })).toBeNull();

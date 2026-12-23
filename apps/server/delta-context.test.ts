@@ -469,7 +469,7 @@ describe("randomized record sequences", () => {
 });
 
 describe("isContextMessage", () => {
-  it("is what a provider reads: text, compaction records and room results, never a Live call's row", () => {
+  it("is what a provider reads: text, compaction records and hand-off results, never a Live call's row", () => {
     expect(isContextMessage({ kind: "text", text: "what is six times seven" })).toBe(true);
     expect(isContextMessage({ kind: "text", text: "" })).toBe(false);
     // A voice-only reply: its words sit on the audio attachment, and the provider still reads them.

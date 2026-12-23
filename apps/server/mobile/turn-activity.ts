@@ -36,8 +36,8 @@ interface Activity extends ActivityTarget {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-export function turnActivityAttributes(bot: { id: string; name: string; color: string; mascotBody?: string | null }, threadId: string, groupId?: string): TurnActivityAttributes {
-  return { botId: bot.id, botName: [...bot.name].slice(0, 80).join(""), threadId, ...(groupId ? { groupId } : {}), color: bot.color, body: duskBody(bot.mascotBody) };
+export function turnActivityAttributes(bot: { id: string; name: string; color: string; mascotBody?: string | null }, threadId: string): TurnActivityAttributes {
+  return { botId: bot.id, botName: [...bot.name].slice(0, 80).join(""), threadId, color: bot.color, body: duskBody(bot.mascotBody) };
 }
 
 /** The reply's first line, readable only with the private half of `key` (X25519, base64url). */

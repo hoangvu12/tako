@@ -10,7 +10,6 @@ const BOTS = {
     { id: "b1", name: "Research", messages: [{ text: "secret words" }], tasks: [{ threadId: "t1", title: "Flights to Goa", createdAt: 1 }, { threadId: "t2", title: "", createdAt: 2 }] },
     { id: "b2", name: "Inbox", tasks: [] },
   ],
-  groups: [{ id: "g1", name: "Launch room", messages: [{ text: "more secret words" }] }],
 };
 
 /** A stand-in for the VPS: a real HTTP server on loopback that can go down (closed, connection refused) and come back on its port. */
@@ -64,7 +63,7 @@ function world(remote) {
 
 test("the frame keeps bot names and chat titles only, never message text", () => {
   const frame = frameOf(BOTS, 5);
-  assert.deepEqual(frame, { at: 5, bots: [{ id: "b1", name: "Research", chats: [{ id: "t1", title: "Flights to Goa" }, { id: "t2", title: "" }] }, { id: "b2", name: "Inbox", chats: [] }], groups: [{ id: "g1", name: "Launch room" }] });
+  assert.deepEqual(frame, { at: 5, bots: [{ id: "b1", name: "Research", chats: [{ id: "t1", title: "Flights to Goa" }, { id: "t2", title: "" }] }, { id: "b2", name: "Inbox", chats: [] }] });
   assert.doesNotMatch(JSON.stringify(frame), /secret/);
   assert.equal(frameOf(null, 1), null);
   assert.equal(frameOf({ bots: Array.from({ length: 500 }, (_, i) => ({ id: `b${i}`, name: "x", tasks: [] })) }, 1).bots.length, 60, "bounded");

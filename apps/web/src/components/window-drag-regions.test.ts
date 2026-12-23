@@ -4,14 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { StoreProvider, type Bot, type Group } from "@/state/store";
+import { StoreProvider, type Bot } from "@/state/store";
 
 type Chrome = "mac-inset" | "win-caption" | "native";
 const PLATFORM: Record<Chrome, string> = { "mac-inset": "darwin", "win-caption": "win32", native: "linux" };
 const fixture = { chrome: "native" as Chrome };
 
 const { ChatView } = await import("./ChatView");
-const { GroupView } = await import("./GroupView");
 const { DesktopCapabilitiesProvider, WindowDragStrip, captionChrome, windowFramed } = await import("./DesktopCapabilities");
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
@@ -24,11 +23,6 @@ const bot: Bot = {
   id: "bot", threadId: "thread", name: "Pepper", title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: "test", model: "default" },
-};
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch planning", memberIds: [],
-  defaultResponder: { kind: "member", botId: "atlas" }, bulletin: "", unread: false,
-  createdAt: 1, setupCompletedAt: 1, messages: [],
 };
 
 const dom = (element: ReactElement) => {
@@ -88,26 +82,24 @@ describe("caption chrome", () => {
   });
 });
 
-describe.each([
-  ["chat", () => createElement(ChatView, { bot }), "[data-chathead-row]"],
-  ["room", () => createElement(GroupView, { group: room }), "[data-roomhead-row]"],
-] as const)("%s header", (_name, view, rowSelector) => {
+describe("chat header", () => {
+  const view = () => createElement(ChatView, { bot });
   it.each<Chrome>(["mac-inset", "win-caption"])("is a drag region with every control cut out on %s", (chrome) => {
     fixture.chrome = chrome;
     const document = dom(view());
-    const header = document.querySelector(rowSelector)!.parentElement!;
+    const header = document.querySelector("[data-chathead-row]")!.parentElement!;
     expect(header.hasAttribute("data-window-drag")).toBe(true);
     expect(region(header)).toBe("drag");
     const controls = [...header.querySelectorAll(CONTROLS)];
     expect(controls.length).toBeGreaterThan(0);
     for (const control of controls) expect(cutOut(control, header), control.outerHTML.slice(0, 120)).toBe(true);
-    expect(region(header.querySelector("[data-chathead-identity], [data-roomhead-identity]"))).toBe("no-drag");
+    expect(region(header.querySelector("[data-chathead-identity]"))).toBe("no-drag");
   });
 
   it("keeps the right-hand controls level on Windows too: the caption buttons sit in the frame's top bar above it", () => {
     const controls = (chrome: Chrome) => {
       fixture.chrome = chrome;
-      return dom(view()).querySelector("[data-chathead-controls], [data-roomhead-controls]");
+      return dom(view()).querySelector("[data-chathead-controls]");
     };
     expect(styleValue(controls("win-caption"), "margin-top")).toBe("");
     expect(styleValue(controls("mac-inset"), "margin-top")).toBe("");

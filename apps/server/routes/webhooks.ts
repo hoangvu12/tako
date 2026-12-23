@@ -9,18 +9,18 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 export interface WebhookRouteDeps {
   webhooks: WebhookManager;
   ingress: () => { available: boolean; baseUrl: string; error?: string };
-  visible: (auth: RequestAuth) => { everything: boolean; bot(id: string): boolean; group(id: string): boolean };
+  visible: (auth: RequestAuth) => { everything: boolean; bot(id: string): boolean };
   /** Where a routine runs, or null when there is no routine with that id. */
-  routine: (routineId: string) => { botId?: unknown; groupId?: unknown } | null;
+  routine: (routineId: string) => { botId?: unknown } | null;
 }
 
 const fields = (body: unknown): Record<string, unknown> => body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
 
-/** True when a named bot, or the room it would post in, is one the viewer cannot see. A missing or malformed bot id is
+/** True when a named bot is one the viewer cannot see. A missing or malformed bot id is
  *  left to the manager, which answers it with its own 400. */
-function hiddenTarget(botId: unknown, groupId: unknown, seen: Parameters<typeof webhookVisible>[1]): boolean {
+function hiddenTarget(botId: unknown, seen: Parameters<typeof webhookVisible>[1]): boolean {
   if (typeof botId !== "string" || !botId.trim()) return false;
-  return !webhookVisible({ botId: botId.trim(), groupId: typeof groupId === "string" ? groupId.trim() : null }, seen);
+  return !webhookVisible({ botId: botId.trim() }, seen);
 }
 
 /** True when a named routine is missing or one the viewer cannot see, so the two answer alike. A malformed id is left to
@@ -45,19 +45,19 @@ export function createWebhookRoutes({ webhooks, ingress, visible, routine }: Web
     }
     if (path === "/api/webhooks" && method === "POST") {
       const body = await readBody(req);
-      // A new webhook may only be made for a bot, posted into a room, or run a routine the viewer can see; an unseen one
+      // A new webhook may only be made for a bot, or run a routine the viewer can see; an unseen one
       // answers as a missing one does.
       const asked = fields(body);
       const seen = visible(auth);
-      if (hiddenTarget(asked.botId, asked.groupId, seen) || hiddenRoutine(asked.routineId, routine, seen)) return json(res, 404, { error: "no such webhook" });
+      if (hiddenTarget(asked.botId, seen) || hiddenRoutine(asked.routineId, routine, seen)) return json(res, 404, { error: "no such webhook" });
       const created = webhooks.create(body);
       return json(res, 201, { webhook: created.webhook, ...withCredential(created.webhook, created.secret) });
     }
     const match = path.match(/^\/api\/webhooks\/([\w-]+)(?:\/(rotate|test|address|signing))?$/);
     if (!match) return PASS;
     const id = match[1]!;
-    // Every change to one webhook asks the same question first: may this viewer see the bot it belongs to, and the
-    // room it posts in? A webhook is the bot's own automation, so a viewer who cannot see the bot has no business
+    // Every change to one webhook asks the same question first: may this viewer see the bot it belongs to?
+    // A webhook is the bot's own automation, so a viewer who cannot see the bot has no business
     // renaming it, rotating its address, changing its signing or deleting it.
     const shown = webhooks.list().find((webhook) => webhook.id === id);
     if (!shown || !webhookVisible(shown, visible(auth))) return json(res, 404, { error: "no such webhook" });
@@ -87,11 +87,10 @@ export function createWebhookRoutes({ webhooks, ingress, visible, routine }: Web
     }
     if (!match[2] && method === "PATCH") {
       const body = await readBody(req);
-      // Moving it to another bot or room asks the same question of where it is going.
+      // Moving it to another bot asks the same question of where it is going.
       const asked = fields(body);
       const botId = asked.botId === undefined ? shown.botId : asked.botId;
-      const groupId = asked.groupId === undefined ? shown.groupId : asked.groupId;
-      if (hiddenTarget(botId, groupId, visible(auth))) return json(res, 404, { error: "no such webhook" });
+      if (hiddenTarget(botId, visible(auth))) return json(res, 404, { error: "no such webhook" });
       const webhook = webhooks.update(id, body);
       return webhook ? json(res, 200, { webhook }) : json(res, 404, { error: "no such webhook" });
     }

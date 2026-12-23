@@ -14,7 +14,6 @@ export interface PushMessage {
   botName: string;
   threadId: string;
   environmentId?: string;
-  groupId?: string;
   /** an approval's or question's ask, so the notification's buttons answer that one */
   requestId?: string;
   /** the preview line sealed to the phone's push key (PUSH_PREVIEW_SEAL) */
@@ -87,7 +86,6 @@ function messageData(message: PushMessage): Record<string, string> {
   return {
     kind: message.kind, botId: message.botId, threadId: message.threadId, id: message.id,
     ...(message.environmentId !== undefined ? { environmentId: message.environmentId } : {}),
-    ...(message.groupId !== undefined ? { groupId: message.groupId } : {}),
     ...(message.requestId !== undefined ? { requestId: message.requestId } : {}),
     ...(message.sealed !== undefined ? { sealed: message.sealed } : {}),
     ...(message.ids?.length ? { ids: message.ids.join(",") } : {}),

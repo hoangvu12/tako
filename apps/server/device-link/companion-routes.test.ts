@@ -74,15 +74,6 @@ describe("what the app may do", () => {
     ["POST", "/api/bots/bot_123/computer/viewer-close"],
     ["POST", "/api/bots/bot_123/local-computer/screenshot"],
     ["POST", "/api/bots/bot_123/local-computer/join"],
-    ["POST", "/api/groups/room-1/messages"],
-    ["POST", "/api/groups/room-1/interrupt"],
-    ["DELETE", "/api/groups/room-1/queue/queue_1"],
-    ["POST", "/api/groups/room-1/queue/queue_1/steer"],
-    ["POST", "/api/groups/room-1/read"],
-    ["POST", "/api/groups/room-1/tasks"],
-    ["POST", "/api/groups/room-1/tasks/th_1"],
-    ["PATCH", "/api/groups/room-1/tasks/th_1"],
-    ["DELETE", "/api/groups/room-1/tasks/th_1"],
     ["GET", "/api/threads/th_1/messages"],
     ["GET", "/api/threads/th_1/messages/msg_2/image"],
     ["GET", "/api/threads/th_1/messages/msg_2/tool"],
@@ -266,7 +257,6 @@ describe("what it may not", () => {
     expect(allowed("POST", "/api/threads/th_1/messages")).toBe(false);
     expect(allowed("GET", "/api/threads/th_1/messages/msg_2/file")).toBe(false);
     expect(allowed("POST", "/api/threads/th_1/messages/msg_2/file/extra")).toBe(false);
-    expect(allowed("GET", "/api/groups/room-1")).toBe(false);
     expect(allowed("GET", "/api/bots/bot_123")).toBe(false);
     expect(allowed("POST", "/api/bots/bot_123")).toBe(false);
     expect(allowed("PUT", "/api/bots/bot_123")).toBe(false);
@@ -295,7 +285,6 @@ describe("what it may not", () => {
     expect(allowed("POST", "/api/bots/bot_123/secret-cards/msg_2/provided")).toBe(false);
     expect(allowed("POST", "/api/bots/bot_123/sign-in-cards/msg_3/resume")).toBe(false);
     expect(allowed("GET", "/api/bots/bot_123/sign-in-cards/msg_3/done")).toBe(false);
-    expect(allowed("PATCH", "/api/groups/room-1")).toBe(false);
   });
 
   it("lets a phone update Claude Code and change nothing else about engines", () => {

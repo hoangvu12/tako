@@ -127,9 +127,7 @@ private func chatURL(_ attributes: DuskTurnAttributes) -> URL? {
     var parts = URLComponents()
     parts.scheme = "duskbot"
     parts.host = "open"
-    parts.queryItems = [URLQueryItem(name: "bot", value: attributes.botId)]
-        + (attributes.groupId.map { [URLQueryItem(name: "group", value: $0)] } ?? [])
-        + [URLQueryItem(name: "thread", value: attributes.threadId)]
+    parts.queryItems = [URLQueryItem(name: "bot", value: attributes.botId), URLQueryItem(name: "thread", value: attributes.threadId)]
     return parts.url
 }
 
@@ -140,7 +138,7 @@ struct AskButton: View {
 
     var body: some View {
         if ask.kind == "approve" {
-            Button(intent: ApproveAskIntent(requestId: ask.requestId, threadId: attributes.threadId, botId: attributes.botId, groupId: attributes.groupId)) {
+            Button(intent: ApproveAskIntent(requestId: ask.requestId, threadId: attributes.threadId, botId: attributes.botId)) {
                 label("Approve", symbol: "checkmark")
             }
             .buttonStyle(.plain)

@@ -1,4 +1,3 @@
-// A one-on-one /goal runs on the room goal-run engine as a room of one, against the isolated fake engine.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -132,7 +131,7 @@ afterAll(async () => {
   if (home) await removeTempDir(home);
 });
 
-describe("one-on-one goal runs (a room of one)", () => {
+describe("goal runs in a bot's chat", () => {
   it("works in its own chat until the bot reports the goal done, and the marker never shows", async () => {
     const bot = await newBot("Solo", "done");
     const sent = await sendGoal(bot, "Get every test passing", { sendId: "one_on_one_goal_send_1" });
@@ -214,7 +213,7 @@ describe("one-on-one goal runs (a room of one)", () => {
     await expect.poll(() => cardIn(bot.threadId), { timeout: hostTimeout(15_000) }).toMatchObject({ status: "failed", turnCount: 2 });
   });
 
-  it("a routine runs a goal in the bot's own chat when it names no room", async () => {
+  it("a routine runs a goal in the bot's own chat", async () => {
     const bot = await newBot("Reviewer", "routine");
     const created = await api("POST", "/api/routines", {
       name: "Daily review",
@@ -227,7 +226,6 @@ describe("one-on-one goal runs (a room of one)", () => {
     });
     expect(created.status).toBe(201);
     expect(created.body.routine).toMatchObject({ target: "room-goal", botId: bot.id });
-    expect(created.body.routine.groupId).toBeUndefined();
 
     const started = await api("POST", `/api/routines/${created.body.routine.id}/run`);
     expect(started.status).toBe(201);

@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import type { WireBot } from "../../packages/shared/wire.ts";
 
-it("persists shared user context and includes it in preview and direct turns, never in a room", async () => {
+it("persists shared user context and includes it in preview and direct turns", async () => {
   const fixture = await launchVerificationServer();
   const control = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]);
   const api = async <T = { profile: { name: string; email: string; aboutMe: string } }>(path: string, method = "GET", body?: unknown, status = 200): Promise<T> => {
@@ -29,11 +29,6 @@ it("persists shared user context and includes it in preview and direct turns, ne
     await control("send", "--bot", bot.id, "--task", bot.threadId, "--text", "Hello.");
     expect(await control("wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30")).toMatchObject({ status: "settled" });
     expect(sentSystem()).toContain(aboutMe);
-
-    const created = await control("new-channel", "--name", "Profile room", "--members", bot.id) as { channel: { id: string } };
-    await control("send-channel", "--channel", created.channel.id, "--text", "Hello team.");
-    expect(await control("wait", "--channel", created.channel.id, "--timeout", "30")).toMatchObject({ status: "settled" });
-    expect(sentSystem()).not.toContain(aboutMe);
 
     await api("/api/config", "PUT", { profile: { name: "Renamed fixture" } });
     expect((await api("/api/config")).profile.aboutMe).toBe(aboutMe);

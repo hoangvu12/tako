@@ -54,13 +54,10 @@ export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof 
   return { type: "toggleAppSettings", open: true, section };
 }
 
-/** A row of a bot's settings on the Bots pane, each opening its page there; or a group chat's. */
+/** A row of a bot's settings on the Bots pane, each opening its page there. */
 export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
-export type RoomSettingsRow = "instructions" | "folder" | "about";
 
-export type SettingsBotTarget =
-  | { kind: "bot"; id: string; row?: BotSettingsRow; nonce: number }
-  | { kind: "group"; id: string; row?: RoomSettingsRow; nonce: number };
+export type SettingsBotTarget = { id: string; row?: BotSettingsRow; nonce: number };
 
 let botTarget: SettingsBotTarget | null = null;
 let nonce = 0;
@@ -68,14 +65,14 @@ const watchers = new Set<() => void>();
 const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
 
-/** Open Settings on the Bots pane with this bot (or group chat) picked, at one of its rows' pages when given. */
-export function openBotSettings(target: { kind: "bot"; id: string; row?: BotSettingsRow } | { kind: "group"; id: string; row?: RoomSettingsRow }): Action {
-  botTarget = { ...target, nonce: ++nonce } as SettingsBotTarget;
+/** Open Settings on the Bots pane with this bot picked, at one of its rows' pages when given. */
+export function openBotSettings(target: { id: string; row?: BotSettingsRow }): Action {
+  botTarget = { ...target, nonce: ++nonce };
   notify();
   return { type: "toggleAppSettings", open: true, section: "bots" };
 }
 
-/** The bot or group chat asked for, until Settings has acted on it. */
+/** The bot asked for, until Settings has acted on it. */
 export function useBotTarget(): SettingsBotTarget | null {
   return useSyncExternalStore(subscribe, () => botTarget, () => botTarget);
 }

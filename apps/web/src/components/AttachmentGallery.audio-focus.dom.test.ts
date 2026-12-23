@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { MessageAttachmentGallery } from "./AttachmentGallery";
+import { AttachmentGallery } from "./AttachmentGallery";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,9 +19,8 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(
 
 it("pressing Play on a voice memo with the keyboard leaves focus on the player, not on the page", async () => {
   await act(async () => {
-    root.render(createElement(MessageAttachmentGallery, {
-      text: "",
-      attachments: [{ kind: "file", path: "/store/memo.mp3", name: "Standup notes.mp3" }],
+    root.render(createElement(AttachmentGallery, {
+      files: [{ path: "/store/memo.mp3", name: "Standup notes.mp3", private: true }],
       message: { threadId: "t1", messageId: "m1" },
     }));
   });
@@ -40,9 +39,8 @@ it("leaves focus where the person moved it while the memo was still loading", as
   const composer = document.createElement("textarea");
   document.body.append(composer);
   await act(async () => {
-    root.render(createElement(MessageAttachmentGallery, {
-      text: "",
-      attachments: [{ kind: "file", path: "/store/memo.mp3", name: "Standup notes.mp3" }],
+    root.render(createElement(AttachmentGallery, {
+      files: [{ path: "/store/memo.mp3", name: "Standup notes.mp3", private: true }],
       message: { threadId: "t1", messageId: "m1" },
     }));
   });

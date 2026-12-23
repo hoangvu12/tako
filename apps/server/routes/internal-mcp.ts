@@ -107,7 +107,7 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** `"key": "value"` in a call's JSON input preview, however it is spaced. */
 const field = (key: string, value: string) => new RegExp(`"${key}"\\s*:\\s*${literal(JSON.stringify(value))}`);
 
-/** The line goes on this call's own open mcp_server row in this turn (in a room, the speaking bot's), so the chat shows one
+/** The line goes on this call's own open mcp_server row in this turn, so the chat shows one
  * row. Engines start every tool block of a response before running any, so the row is the one whose input names this
  * call's action and server; the newest open row only when none does. With no turn to match, a row is added. */
 export function showMcpActivity(
@@ -116,13 +116,13 @@ export function showMcpActivity(
     patchMessage(threadId: string, messageId: string, patch: Partial<Message>): unknown;
     appendMessage(threadId: string, message: Omit<Message, "id" | "at">): unknown;
   },
-  at: { threadId: string; turnId?: string; from?: { botId: string; name: string; color: string } },
+  at: { threadId: string; turnId?: string },
   call: McpCall,
   label: string,
 ): void {
   const open = at.turnId === undefined ? [] : store.messagesFor(at.threadId).filter((message) => message.kind === "activity"
     && message.turnId === at.turnId && message.tool !== undefined && message.tool.ok === undefined && !message.tool.label
-    && isMcpServerTool(message.tool.name) && (!at.from || message.from?.botId === at.from.botId));
+    && isMcpServerTool(message.tool.name));
   const names = (message: Message) => {
     const input = message.tool?.input ?? "";
     return field("action", call.action).test(input) && (call.name === undefined || field("name", call.name).test(input));
@@ -132,7 +132,7 @@ export function showMcpActivity(
   else {
     store.appendMessage(at.threadId, {
       role: "bot", kind: "activity", tool: { name: "mcp_server", label, ok: true },
-      ...(at.turnId ? { turnId: at.turnId } : {}), ...(at.from ? { from: at.from } : {}),
+      ...(at.turnId ? { turnId: at.turnId } : {}),
     });
   }
 }

@@ -10,9 +10,9 @@ const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const message: PushMessage = {
   id: "message-1", kind: "reply", title: "body text", botId: "bot-1", botName: "Maus",
-  threadId: "thread-1", groupId: "group-1",
+  threadId: "thread-1",
 };
-const data = { id: "message-1", kind: "reply", botId: "bot-1", threadId: "thread-1", groupId: "group-1" };
+const data = { id: "message-1", kind: "reply", botId: "bot-1", threadId: "thread-1" };
 let directory: string;
 let apnsEnv: NodeJS.ProcessEnv;
 let fcmEnv: NodeJS.ProcessEnv;
@@ -158,7 +158,7 @@ describe("APNs push", () => {
   });
 
   it("gives an approval its buttons and its ask id", async () => {
-    expect(await sender().send(target, { ...message, kind: "approval", requestId: "req-1", groupId: undefined })).toBe("sent");
+    expect(await sender().send(target, { ...message, kind: "approval", requestId: "req-1" })).toBe("sent");
     const body = JSON.parse(received[0].body);
     expect(body.aps.category).toBe("dusk.approval");
     expect(body.dusk.requestId).toBe("req-1");
@@ -194,11 +194,10 @@ describe("APNs push", () => {
     expect(decoded.claims.iat).toBe(clock / 1000);
   });
 
-  it("keeps the whole conversation id as the thread and omits absent group ids", async () => {
+  it("keeps the whole conversation id as the thread", async () => {
     const threadId = "a".repeat(61) + "😀😀";
-    expect(await sender().send(target, { ...message, threadId, groupId: undefined })).toBe("sent");
+    expect(await sender().send(target, { ...message, threadId })).toBe("sent");
     expect(JSON.parse(received[0].body).aps["thread-id"]).toBe(threadId);
-    expect(JSON.parse(received[0].body).dusk).not.toHaveProperty("groupId");
   });
 
   it("reconnects after goaway", async () => {
@@ -392,11 +391,10 @@ describe("FCM push", () => {
     expect(await push.send(target, message)).toBe("failed");
   });
 
-  it("uses the default origin and omits an absent group id", async () => {
+  it("uses the default origin", async () => {
     const push = createPushSender({ DUSK_FCM_SERVICE_ACCOUNT_FILE: fcmEnv.DUSK_FCM_SERVICE_ACCOUNT_FILE }, { fetch });
-    expect(await push.send(target, { ...message, groupId: undefined })).toBe("sent");
+    expect(await push.send(target, { ...message })).toBe("sent");
     expect(requests[1].url).toBe("https://fcm.googleapis.com/v1/projects/fixture-project/messages:send");
-    expect(JSON.parse(String(requests[1].init.body)).message.data).not.toHaveProperty("groupId");
   });
 });
 

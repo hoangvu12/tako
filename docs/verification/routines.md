@@ -107,7 +107,7 @@ The final startup JSON includes the server `url`, `previewUrl`, `pepperId`,
 
 Every routine of a bot works in its starred chat, whether it was made in a
 chat, the editor or the API, and whether a teammate (such as a Chief) asked
-for it. A routine made in a room reports to that room while it is open. On a
+for it. On a
 workspace several people use, a routine keeps the chat it was given. The
 starred chat is the one the person last starred or started with /new; with
 none starred, the open conversation a person last wrote in (until anyone has,
@@ -272,7 +272,7 @@ works. Pausing the routine cancels it like any queued run.
 Limits: a chain of such runs stops after three in a row (the third cannot set a
 fourth), and one routine may set itself again at most 6 times in 24 hours.
 `features.routineWakeAgain` in config.json (0 to 24, `PATCH /api/config`) sets
-that daily number; 0 switches it off. A test run, a paused routine, a room goal
+that daily number; 0 switches it off. A test run, a paused routine
 and a turn outside a routine run are refused.
 
 ```sh

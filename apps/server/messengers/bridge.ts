@@ -57,7 +57,7 @@ export interface MessengerBridgeDeps {
   bot(botId: string): { id: string; name: string } | null;
   createThread(botId: string, title: string): string | null;
   threadExists(botId: string, threadId: string): boolean;
-  clear?(botId: string, threadId: string): "cleared" | "busy" | "room" | "missing";
+  clear?(botId: string, threadId: string): "cleared" | "busy" | "missing";
   /** Resolves once the message is accepted (started, steered or queued). `outside`: anyone but the owner in a direct
    * chat, so the turn runs as outside work. */
   send(input: { botId: string; threadId: string; text: string; sendId: string; person: MessengerPerson; outside: boolean; platform: MessengerPlatform }): Promise<void>;

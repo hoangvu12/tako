@@ -49,7 +49,6 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
       const tail = deps.messagesTail(threadId, 2);
       return !tail.hasMore && tail.messages.length === 1 && tail.messages[0]!.role === "bot" && Boolean(tail.messages[0]!.text?.includes(name));
     },
-    inRoom: (botId) => (deps.chats?.store.groups ?? []).some((group) => !group.dm && group.memberIds.includes(botId)),
     automated: (botId) => Boolean(deps.move && automatedBot(deps.move, botId)),
     remembers: (botId) => memoryFiles(botId).length > 0 || libraryRows(botScope(botId)).length > 0,
     talked: (bot) => threadsWithPersonMessage([...new Set([bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)])]).size > 0,

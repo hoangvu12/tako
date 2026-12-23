@@ -101,7 +101,6 @@ export interface TeamMoveInDeps {
     bots: ReadonlyArray<{ id: string; name: string }>;
     bot(id: string): { id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }> } | null | undefined;
     botByThread(threadId: string): { id: string } | null | undefined;
-    groupByThread(threadId: string): { id: string } | null | undefined;
   };
   routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   library(): Record<string, unknown>;
@@ -124,7 +123,6 @@ export function createTeamMoveIn(deps: TeamMoveInDeps) {
   };
   /** A conversation a move-in may write to: one not here yet, or one of the mover's own with this bot. */
   const ownThread = (bot: string, move: MoveIn, threadId: string) => {
-    if (deps.store.groupByThread(threadId)) return false;
     const owner = deps.store.botByThread(threadId);
     return !owner || (owner.id === bot && deps.starters.get(threadId) === move.person);
   };
@@ -162,7 +160,7 @@ export function createTeamMoveIn(deps: TeamMoveInDeps) {
     }
     if (path === "/api/cloud-send/chats") {
       const conversations = Array.isArray(body.conversations) ? body.conversations : [];
-      if (conversations.some((entry) => !record(entry) || entry.bot !== bot || entry.room !== undefined || typeof entry.threadId !== "string" || !ownThread(bot, move, entry.threadId))) return refused;
+      if (conversations.some((entry) => !record(entry) || entry.bot !== bot || typeof entry.threadId !== "string" || !ownThread(bot, move, entry.threadId))) return refused;
       // Each is the mover's own conversation from the moment it arrives, and the lines its owner wrote on My Cloud are theirs.
       for (const entry of conversations) deps.starters.set((entry as { threadId: string }).threadId, move.person);
       const from = typeof body.owner === "string" ? body.owner : null;

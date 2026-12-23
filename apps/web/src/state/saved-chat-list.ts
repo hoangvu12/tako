@@ -1,5 +1,5 @@
 import { storableMessage, type SavedStart } from "./transcript-cache";
-import type { Action, AppState, Bot, Group, Message } from "./store";
+import type { Action, AppState, Bot, Message } from "./store";
 
 /** Where the list and the open chat on screen came from: nothing yet, this device's saved copy, or the server. */
 export type DataSource = "none" | "saved" | "fresh";
@@ -15,7 +15,6 @@ export function canMove(from: DataSource, to: DataSource): boolean {
 /** The chat list as this device last had it from the server, saved to draw at once on the next start. */
 export interface SavedChatList {
   bots: Bot[];
-  groups: Group[];
   sections: string[];
   savedAt: number;
 }
@@ -23,7 +22,7 @@ export interface SavedChatList {
 const SAVED_PREVIEW_MESSAGES = 4;
 
 /** The newest few lines a list row can show, from what the server previewed and what this device holds. */
-function previewLines(owner: Pick<Bot | Group, "messages" | "previewMessages">): Message[] {
+function previewLines(owner: Pick<Bot, "messages" | "previewMessages">): Message[] {
   const rows = new Map((owner.previewMessages ?? []).map((message) => [message.id, message]));
   for (const message of owner.messages.slice(-SAVED_PREVIEW_MESSAGES)) {
     if (!message.id.startsWith("optimistic-")) rows.set(message.id, message);
@@ -32,12 +31,11 @@ function previewLines(owner: Pick<Bot | Group, "messages" | "previewMessages">):
 }
 
 /** What of the list is worth saving: every row without its transcript, which the transcript cache keeps apart. */
-export function savedChatListOf(state: Pick<AppState, "bots" | "groups" | "sections">, savedAt: number): SavedChatList {
-  const row = <T extends Bot | Group>(owner: T) =>
+export function savedChatListOf(state: Pick<AppState, "bots" | "sections">, savedAt: number): SavedChatList {
+  const row = (owner: Bot) =>
     ({ ...owner, messages: [], transcriptLoaded: false, transcriptStale: undefined, previewMessages: previewLines(owner) });
   return {
     bots: state.bots.map((bot) => ({ ...row(bot), switchingTo: undefined, awaitingThreadSnapshot: undefined })),
-    groups: state.groups.map(row),
     sections: state.sections ?? [],
     savedAt,
   };
@@ -46,13 +44,13 @@ export function savedChatListOf(state: Pick<AppState, "bots" | "groups" | "secti
 /** Whether something read from disk has the shape of a saved chat list. */
 export function isSavedChatList(value: unknown): value is SavedChatList {
   if (typeof value !== "object" || value === null) return false;
-  const { bots, groups, sections } = value as Partial<Record<keyof SavedChatList, unknown>>;
-  return Array.isArray(bots) && Array.isArray(groups) && Array.isArray(sections);
+  const { bots, sections } = value as Partial<Record<keyof SavedChatList, unknown>>;
+  return Array.isArray(bots) && Array.isArray(sections);
 }
 
 /** The chat a saved list opens on: the last one open when it is still listed, as the fresh snapshot picks it. */
 export function savedSelection(list: SavedChatList, lastOpen: string | null): string {
-  const listed = lastOpen && (list.bots.some((bot) => bot.id === lastOpen && !bot.hidden) || list.groups.some((group) => group.id === lastOpen));
+  const listed = lastOpen && list.bots.some((bot) => bot.id === lastOpen && !bot.hidden);
   return listed ? lastOpen : list.bots.find((bot) => !bot.hidden)?.id ?? "";
 }
 
@@ -63,7 +61,6 @@ export function showSaved(state: AppState, { list, selectedId }: SavedStart): Ap
   return {
     ...state,
     bots: list.bots,
-    groups: list.groups,
     sections: list.sections,
     selectedId: state.selectedId || selectedId,
     source: "saved",

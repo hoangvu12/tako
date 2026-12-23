@@ -13,7 +13,6 @@ import { StoreProvider, useStore } from "./store";
 const laptop = { id: "laptop-c", name: "laptop-c" };
 const bot = (id: string, name: string, extra: object = {}) => ({ id, threadId: `${id}-thread`, name, title: "", description: "", notifications: true, unread: false, color: "green", modelSelection: { instanceId: "fake", model: "m" }, ...extra });
 const bots = [bot("away", "Juniper", { device: laptop, deviceOffline: true }), bot("hidden", "Tucked", { hidden: true }), bot("here", "Sage")];
-const groups = [{ id: "desk", threadId: "desk-thread", name: "Desk", memberIds: ["away"], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1, messages: [], device: laptop, deviceOffline: true }];
 const page = { messages: [{ id: "m1", role: "bot", kind: "text", text: "Kept on the laptop", at: 1 }], hasMore: false };
 
 class FixtureEventSource {
@@ -26,8 +25,7 @@ class FixtureEventSource {
 let store: ReturnType<typeof useStore>;
 let root: Root;
 let frames: number;
-let listed: { bots: object[]; groups: object[] };
-let answerDelete: (response: Response) => void;
+let listed: { bots: object[] };
 const closed = vi.fn(), ownerGone = vi.fn();
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -50,46 +48,37 @@ beforeEach(() => {
   setLocale("en");
   localStorage.clear();
   frames = 0;
-  listed = { bots, groups };
+  listed = { bots };
   closed.mockClear();
   ownerGone.mockClear();
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => init?.method === "DELETE"
-    ? new Promise<Response>((resolve) => { answerDelete = resolve; })
-    : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/threads/") ? page : path.startsWith("/api/transcripts") ? { threads: [...bots, ...groups].map(({ threadId }) => ({ threadId, ...page })) } : path.startsWith("/api/bots?") ? listed : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {}))));
+    ? new Promise<Response>(() => {})
+    : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/threads/") ? page : path.startsWith("/api/transcripts") ? { threads: bots.map(({ threadId }) => ({ threadId, ...page })) } : path.startsWith("/api/bots?") ? listed : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {}))));
 });
 afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-it.each([
-  ["bot", "away", { kind: "bot.deleted", botId: "away" }, "Juniper"],
-  ["group", "desk", { kind: "group.deleted", groupId: "desk" }, "Desk"],
-])("moves on from the open chat of a %s whose device is gone and says why", async (_kind, id, frame, name) => {
+it("moves on from the open chat of a bot whose device is gone and says why", async () => {
   await start();
-  await dispatch({ type: "select", id });
-  await send(frame);
-  expect(store.state.selectedId).toBe(id === "desk" ? "away" : "here");
-  expect(document.body.textContent).toContain(`${name} on laptop-c is no longer available, so its chat was closed.`);
+  await dispatch({ type: "select", id: "away" });
+  await send({ kind: "bot.deleted", botId: "away" });
+  expect(store.state.selectedId).toBe("here");
+  expect(document.body.textContent).toContain("Juniper on laptop-c is no longer available, so its chat was closed.");
 });
 
-it.each([
-  ["bot", "away", { kind: "bot.deleted", botId: "away" }, { kind: "bot", bot: { ...bots[0], deviceOffline: false } }],
-  ["group", "desk", { kind: "group.deleted", groupId: "desk" }, { kind: "group", group: { ...groups[0], messages: undefined, deviceOffline: false } }],
-])("shows the messages of a %s again once its device is back", async (_kind, id, gone, back) => {
+it("shows the messages of a bot again once its device is back", async () => {
   await start();
-  await send(gone);
-  await send(back);
-  const messages = () => [...store.state.bots, ...store.state.groups].find((one) => one.id === id)!.messages;
+  await send({ kind: "bot.deleted", botId: "away" });
+  await send({ kind: "bot", bot: { ...bots[0], deviceOffline: false } });
+  const messages = () => store.state.bots.find((one) => one.id === "away")!.messages;
   await vi.waitFor(async () => { await settle(); expect(messages()).toMatchObject([{ text: "Kept on the laptop" }]); });
 });
 
-it.each([
-  ["bot", "away", { kind: "bot.deleted", botId: "away" }],
-  ["group", "desk", { kind: "group.deleted", groupId: "desk" }],
-])("closes the open panel of a %s whose device is gone instead of showing the next bot's", async (_kind, id, frame) => {
+it("closes the open panel of a bot whose device is gone instead of showing the next bot's", async () => {
   await start();
-  await dispatch({ type: "select", id });
+  await dispatch({ type: "select", id: "away" });
   await dispatch({ type: "toggleSettings", open: true });
-  await send(frame);
+  await send({ kind: "bot.deleted", botId: "away" });
   expect(store.state.settingsOpen).toBe(false);
 });
 
@@ -97,7 +86,7 @@ it("closes the panel of a bot that was gone when the app came back", async () =>
   await start();
   await dispatch({ type: "select", id: "away" });
   await dispatch({ type: "toggleSettings", open: true });
-  listed = { bots: bots.slice(1), groups: [] };
+  listed = { bots: bots.slice(1) };
   await send({ kind: "hello", resumed: false, cursor: "run:0" });
   await vi.waitFor(async () => { await settle(); expect(store.state.selectedId).toBe("here"); });
   expect(store.state.settingsOpen).toBe(false);
@@ -124,22 +113,15 @@ it("opens no chat when only a hidden bot is left, and the next one that comes ba
 
 it("does not land on a hidden bot", async () => {
   await start();
-  await dispatch({ type: "select", id: "desk" });
+  await dispatch({ type: "select", id: "away" });
   await send({ kind: "bot.deleted", botId: "away" });
-  await send({ kind: "group.deleted", groupId: "desk" });
   expect(store.state.selectedId).toBe("here");
 });
 
-it("says nothing about a chat that is not open, or one deleted here", async () => {
+it("says nothing about a chat that is not open", async () => {
   await start();
   await dispatch({ type: "select", id: "here" });
   await send({ kind: "bot.deleted", botId: "away" });
-  await dispatch({ type: "select", id: "desk" });
-  await dispatch({ type: "deleteGroup", groupId: "desk" });
-  answerDelete(new Response("{}"));
-  await settle();
-  await send({ kind: "group.deleted", groupId: "desk" });
-  expect(store.state.groups).toEqual([]);
   expect(document.body.textContent).not.toContain("no longer available");
 });
 

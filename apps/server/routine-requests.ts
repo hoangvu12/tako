@@ -903,7 +903,6 @@ function routineSnapshot(routine: Routine): RoutineRequestSnapshot | undefined {
     ...(routine.runOnStartup ? { runOnStartup: true } : {}), ...(routine.probe ? { probe: routine.probe } : {}), ...(routine.chain ? { chain: routine.chain } : {}),
     enabled: routine.enabled,
     ...(routine.target === "room-goal" ? { target: "room-goal" as const } : {}),
-    ...(routine.groupId ? { groupId: routine.groupId } : {}),
     ...(routine.resultsThreadId ? { resultsThreadId: routine.resultsThreadId } : {}),
   };
   return storedSnapshotSchema.safeParse(snapshot).success ? snapshot : undefined;

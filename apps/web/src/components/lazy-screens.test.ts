@@ -157,7 +157,7 @@ describe("lazyScreen", () => {
   it("a screen closed before its chunk fails leaves nothing behind", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     let fail!: (error: Error) => void;
-    const Screen = lazyScreen("RoomPanel", (): Loaded => new Promise((_, reject) => (fail = reject)));
+    const Screen = lazyScreen("PlaylistPanel", (): Loaded => new Promise((_, reject) => (fail = reject)));
     render(createElement(Screen, { text: "activity" }));
     render(createElement("p", null, "chat"));
     fail(new TypeError("Failed to fetch dynamically imported module"));
@@ -170,7 +170,7 @@ describe("preloadScreens", () => {
   it("a page on this machine fetches nothing ahead: each screen loads when it opens", () => {
     vi.useFakeTimers();
     const preloads = stubPreloads();
-    expect(preloads.length).toBe(11);
+    expect(preloads.length).toBe(10);
     for (const host of ["127.0.0.1", "localhost", "[::1]"]) preloadScreens(host);
     vi.runAllTimers();
     for (const preload of preloads) expect(preload).not.toHaveBeenCalled();
@@ -295,7 +295,7 @@ describe("launch bundle", () => {
     const deferred = [
       "ComputerPanel", "KeyboardShortcutsModal",
       "NewBotDialog", "PhoneAppDialog", "PhoneSetupFlow", "RemoteAgentSettingsPanel", "RoutineCalendarPage",
-      "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage", "WebhookTrigger", "room-panel/RoomPanel",
+      "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage", "WebhookTrigger",
     ].map((name) => `components/${name}.tsx`);
     expect(deferred.filter((file) => reached.has(file))).toEqual([]);
     expect(reached.has("lib/team-import.ts"), "the team library brings the YAML parser in").toBe(false);

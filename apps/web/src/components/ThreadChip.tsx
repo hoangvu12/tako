@@ -14,12 +14,10 @@ export function ThreadChip({ message }: { message: Message }) {
   const tool = message.tool;
   if (!ref || !tool) return null;
   const bot = state.bots.find((candidate) => candidate.id === ref.botId);
-  const direct = message.sentDirectly;
-  if (message.handoff && tool.ok !== false && !direct) {
+  if (message.handoff && tool.ok !== false) {
     return <HandoffRow message={message} />;
   }
-  const label = !direct ? tool.name
-    : direct.room ? t("chat.sentDirectlyNotInRoom", { name: direct.name, room: direct.room }) : t("chat.sentDirectly", { name: direct.name });
+  const label = tool.name;
   return (
     <HandoffReply message={message}>
       <button

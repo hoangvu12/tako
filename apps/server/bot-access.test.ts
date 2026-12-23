@@ -52,14 +52,14 @@ describe("a member's level", () => {
   it("reaches each copy of the bot: an editor gets its sharing, nobody else does", () => {
     const bots = [{ id: "pay", threadId: "t-pay", ...bot }];
     const audiences = { of: () => undefined, person: null };
-    const as = (email: string) => memberBot({ id: "pay", threadId: "t-pay", ...bot }, new VisibleSet(bots, [], { kind: "member", email }, undefined, audiences));
+    const as = (email: string) => memberBot({ id: "pay", threadId: "t-pay", ...bot }, new VisibleSet(bots, { kind: "member", email }, undefined, audiences));
     expect(as(BOB)).toMatchObject({ yourAccess: "view" });
     expect((as(BOB) as { access?: unknown }).access).toBeUndefined();
     expect((as(DAN) as { access?: unknown }).access).toEqual(bot.access);
-    const admin = memberBot({ id: "pay", threadId: "t-pay", ...bot }, new VisibleSet(bots, [], { kind: "all", email: "ada@acme.test" }, undefined, audiences));
+    const admin = memberBot({ id: "pay", threadId: "t-pay", ...bot }, new VisibleSet(bots, { kind: "all", email: "ada@acme.test" }, undefined, audiences));
     expect(admin).toMatchObject({ yourAccess: "edit", access: bot.access });
     // Off a team a member keeps chatting with every bot they see, and no copy carries a level.
-    const offTeam = new VisibleSet([{ id: "pay", threadId: "t-pay", visibility: "everyone" }], [], { kind: "member", email: BOB });
+    const offTeam = new VisibleSet([{ id: "pay", threadId: "t-pay", visibility: "everyone" }], { kind: "member", email: BOB });
     expect(offTeam.level("pay")).toBe("chat");
     expect((memberBot({ id: "pay", threadId: "t-pay" }, offTeam) as { yourAccess?: unknown }).yourAccess).toBeUndefined();
   });
@@ -74,7 +74,6 @@ describe("what a request needs", () => {
     expect(levelNeeded("POST", "/api/bots/b1/bot-api")).toBe("edit");
     expect(levelNeeded("POST", "/api/bots/b1/bot-api/new-key")).toBe("edit");
     expect(levelNeeded("GET", "/api/bots/b1/bot-api")).toBe("view");
-    expect(levelNeeded("POST", "/api/groups/g1/read")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/tasks/t1")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/tasks/delete")).toBe("chat");
     expect(levelNeeded("POST", "/api/bots/b1/tasks")).toBe("chat");

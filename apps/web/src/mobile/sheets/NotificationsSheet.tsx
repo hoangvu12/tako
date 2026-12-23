@@ -3,7 +3,7 @@ import { useMemo, useState, type ComponentType } from "react";
 import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { api, openBotThread, openRoomThread, useStore } from "@/state/store";
+import { api, openBotThread, useStore } from "@/state/store";
 import type { NotificationLogEntry } from "../../../../../packages/shared/notification";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
@@ -26,11 +26,11 @@ export function groupNotifications(entries: readonly NotificationLogEntry[], now
 
 export type NotificationStack = { key: string; latest: NotificationLogEntry; entries: NotificationLogEntry[]; unread: boolean };
 
-/** One row per bot or room within a day: its newest note on top, the older ones counted under it. */
+/** One row per bot within a day: its newest note on top, the older ones counted under it. */
 export function stackByOwner(entries: readonly NotificationLogEntry[]): NotificationStack[] {
   const stacks = new Map<string, NotificationStack>();
   for (const entry of [...entries].sort((a, b) => b.at - a.at)) {
-    const key = entry.groupId ? `group:${entry.groupId}` : `bot:${entry.botId ?? entry.id}`;
+    const key = entry.botId ?? entry.id;
     const stack = stacks.get(key);
     if (stack) { stack.entries.push(entry); stack.unread ||= !entry.read; }
     else stacks.set(key, { key, latest: entry, entries: [entry], unread: !entry.read });
@@ -71,16 +71,10 @@ export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> 
       const unreadIds = stack.entries.filter((item) => !item.read || item.id === entry.id).map((item) => item.id);
       await Promise.all(unreadIds.map((id) => api(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST" })));
       for (const id of unreadIds) dispatch({ type: "notificationRead", id });
-      if (entry.groupId) {
-        if (!state.groups.some((group) => group.id === entry.groupId)) { setError("missing"); haptic("error"); return; }
-        onOpenChat(entry.groupId);
-        openRoomThread(dispatch, { groupId: entry.groupId, threadId: entry.threadId }, state.groups);
-      } else {
-        const bot = state.bots.find((candidate) => candidate.id === entry.botId);
-        if (!bot) { setError("missing"); haptic("error"); return; }
-        onOpenChat(bot.id);
-        openBotThread(dispatch, bot, entry.threadId, true);
-      }
+      const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+      if (!bot) { setError("missing"); haptic("error"); return; }
+      onOpenChat(bot.id);
+      openBotThread(dispatch, bot, entry.threadId, true);
     } catch {
       setError("read");
       haptic("error");

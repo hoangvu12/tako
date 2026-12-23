@@ -7,7 +7,6 @@ import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
 import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
-import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { encodePng } from "../../scripts/testing/png.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
@@ -253,17 +252,8 @@ it("keeps a bot's Designs from other bots, and deletes them with the bot", async
   expect(existsSync(join(server.dataDir, "designs", owner.id))).toBe(false);
 }, 120_000);
 
-it("refuses to draw and to delete in a room and for work that came in from outside", async () => {
+it("refuses to draw and to delete for work that came in from outside", async () => {
   const bot = await newBot("Hal");
-  const { group } = await api("POST", "/api/groups", { name: "Studio", memberIds: [bot.id], setup: { bulletin: "" } }, 201);
-  const member = group.memberIds[0];
-  plan(member, [draw({ name: "Shared", code: HOME }, { expectError: true }), ...["draw", "delete"].map((action) => ({ internal: "/api/internal/designs", arguments: { action, name: "Shared", code: HOME }, expectError: true }))]);
-  await runControlDusk(["send-channel", "--channel", group.id, "--text", "Draw us a poster.", "--url", server.url]);
-  await expect.poll(() => turnsOf(member).length, { timeout: 40_000 }).toBe(1);
-  const [room] = turnsOf(member);
-  expect(room.evidence[0].result.tools.map((tool: any) => tool.name)).not.toContain("draw_design");
-  for (const refusal of answers(room).slice(1)) expect(refusal).toContain("Drawing doesn't work in a room.");
-
   plan(bot.id, [draw({ name: "Lead", code: HOME }, { expectError: true }), { tool: "read_design", arguments: {}, expectError: true }, { tool: "delete_design", arguments: { design: "dsg_00000000" }, expectError: true }]);
   const { credential } = await api("POST", "/api/webhooks", { name: "Leads", prompt: "Draw the lead.", botId: bot.id }, 201);
   expect((await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: "Ada" }) })).status).toBe(202);

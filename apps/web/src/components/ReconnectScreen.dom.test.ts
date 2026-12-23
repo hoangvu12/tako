@@ -12,7 +12,7 @@ const settle = () => act(async () => { for (let i = 0; i < 6; i++) await Promise
 const NOW = 1_800_000_000_000;
 const VIEW: ReconnectView = {
   name: "Garage server", host: "garage.example.net", attempt: 2, nextAt: NOW + 8_000, checking: false,
-  frame: { at: NOW - 60_000, bots: [{ id: "b1", name: "Research", chats: [{ id: "t1", title: "Flights to Goa" }, { id: "t2", title: "" }] }], groups: [{ id: "g1", name: "Launch room" }] },
+  frame: { at: NOW - 60_000, bots: [{ id: "b1", name: "Research", chats: [{ id: "t1", title: "Flights to Goa" }, { id: "t2", title: "" }] }] },
   places: [{ id: "local", name: "This computer", local: true }, { id: "office", name: "Office" }],
 };
 function bridgeOf(view: ReconnectView | null) {
@@ -43,7 +43,6 @@ it("shows the last-seen chats read only, Try now, and the other workspaces to op
   const frame = host.querySelector("[data-reconnect-frame]")!;
   expect(frame.textContent).toContain("Flights to Goa");
   expect(frame.textContent, "an untitled chat still has a name").toContain("New conversation");
-  expect(frame.textContent).toContain("Launch room");
   expect(frame.querySelectorAll("button, a, input"), "nothing in the frame does anything").toHaveLength(0);
   host.querySelector<HTMLButtonElement>("[data-reconnect-retry]")!.click();
   await settle();

@@ -1,7 +1,7 @@
 import type { Store } from "../store.ts";
 import { writeGreeting, type GreetingFacts } from "../new-chat-greeting.ts";
 
-type ChatStore = Pick<Store, "bot" | "taskByThread" | "groupByThread" | "activePath">;
+type ChatStore = Pick<Store, "bot" | "taskByThread" | "activePath">;
 
 export function createNewChat(deps: {
   /** A getter: the server builds this before its store exists. */
@@ -26,7 +26,7 @@ export function createNewChat(deps: {
   }
   function greetNewChat(botId: string, threadId: string): void {
     const store = deps.store();
-    if (greeting.has(threadId) || !store.taskByThread(botId, threadId) || store.groupByThread(threadId) || store.activePath(threadId).length) return;
+    if (greeting.has(threadId) || !store.taskByThread(botId, threadId) || store.activePath(threadId).length) return;
     greeting.add(threadId);
     void writeGreeting({
       facts: facts(botId, threadId),
@@ -39,7 +39,7 @@ export function createNewChat(deps: {
   }
   function leftForNewChat(botId: string, fromThreadId: string, newThreadId: string): void {
     const store = deps.store();
-    if (fromThreadId === newThreadId || !store.taskByThread(botId, fromThreadId) || store.groupByThread(fromThreadId)) return;
+    if (fromThreadId === newThreadId || !store.taskByThread(botId, fromThreadId)) return;
     if (newThreadId) greetNewChat(botId, newThreadId);
   }
   return { leftForNewChat, greetNewChat };

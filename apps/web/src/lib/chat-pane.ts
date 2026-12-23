@@ -1,9 +1,17 @@
 export const chatPane = (inside: Element | null): Element | null => inside?.closest("main") ?? null;
 
-const isUncoveredMainChat = (pane: Element): boolean => !pane.closest("[data-side-column], [inert]");
+const isMainChat = (pane: Element): boolean => !pane.closest("[data-side-column]");
+const isCovered = (pane: Element): boolean => !!pane.closest("[inert]");
+const chatAt = (target: EventTarget | null): Element | null => (target instanceof Element ? chatPane(target) : null);
 
 export function isKeyForChat(pane: Element | null, target: EventTarget | null): boolean {
   if (!pane) return true;
-  const inUse = target instanceof Element ? chatPane(target) : null;
-  return inUse ? inUse === pane : isUncoveredMainChat(pane);
+  const inUse = chatAt(target);
+  return inUse ? inUse === pane : isMainChat(pane) && !isCovered(pane);
+}
+
+export function isDropForChat(pane: Element | null, target: EventTarget | null): boolean {
+  if (!pane) return true;
+  const under = chatAt(target);
+  return under ? under === pane : isMainChat(pane);
 }

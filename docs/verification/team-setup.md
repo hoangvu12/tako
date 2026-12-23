@@ -41,7 +41,7 @@ After approval, try:
 > Move Patch to Growth and change its default model to a suitable model from
 > the other connected provider. Keep existing conversations and permissions.
 
-Only the bot default changes, for new threads and group work. Existing
+Only the bot default changes, for new threads. Existing
 threads retain their models, approval levels and allowlists, including legacy
 threads that previously inherited defaults. A provider incompatible with the
 current permission level cancels the entire proposal; setup never silently
@@ -69,7 +69,7 @@ The deterministic scenario checks unknown models, spoofed caller identity,
 coalescing, denial, approval, duplicate decisions, scope grants, default-model
 changes, team moves, stale target edits, separate deletion and exactly one
 requester continuation per decision, unless the user stops the conversation.
-For both direct tasks and rooms it denies while Clive is still running, then
+It denies while Clive is still running, then
 presses Stop and checks that neither a fresh provider generation nor a reply
 appears, including after a duplicate decision. It also verifies that forged Origin
 headers from an active loopback bot cannot approve setup or deletion. A

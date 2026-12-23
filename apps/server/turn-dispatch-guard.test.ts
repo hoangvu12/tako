@@ -133,13 +133,13 @@ describe("turn dispatch cancellation boundary", () => {
 
   it("gates handshake events until every cancelled owner is retired", () => {
     const pending = new PendingTurnCancellations();
-    pending.mark("thread-1", "room-a");
-    pending.mark("thread-1", "room-b");
+    pending.mark("thread-1", "turn-a");
+    pending.mark("thread-1", "turn-b");
     expect(pending.has("thread-1")).toBe(true);
 
-    pending.clear("thread-1", "room-a");
+    pending.clear("thread-1", "turn-a");
     expect(pending.has("thread-1")).toBe(true);
-    pending.clear("thread-1", "room-b");
+    pending.clear("thread-1", "turn-b");
     expect(pending.has("thread-1")).toBe(false);
   });
 

@@ -11,7 +11,7 @@ import type { BotRecord, Message, Store } from "../store.ts";
 type PeerAsk = NonNullable<Message["peerAsk"]>;
 
 export interface FailureNoticeDeps {
-  store: Pick<Store, "bot" | "taskByThread" | "groupByThread" | "activePath">;
+  store: Pick<Store, "bot" | "taskByThread" | "activePath">;
   assignerOf(threadId: string): unknown;
   notify(notification: Notification | null): void;
   threadBusy(botId: string, threadId: string): boolean;
@@ -31,7 +31,7 @@ export interface FailureNoticeDeps {
   threadLanguage?(threadId: string): string | undefined;
 }
 
-/** How long a run stopped for memory waits before it starts again; the memory gate then holds it until there is room. */
+/** How long a run stopped for memory waits before it starts again; the memory gate then holds it until memory frees up. */
 export const MEMORY_RETRY_MS = 30_000;
 export const MEMORY_RETRY_TEXT = "[Takodachi started this again by itself, once: the last run was stopped to free memory on this server. "
   + "Continue the request above from where it stopped and finish it. If the same problem comes back, say exactly what is blocking and stop.]";
@@ -41,17 +41,17 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
   const ledger = new IncidentLedger();
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   /** Each thread's last request a run stopped for memory was started again for: once a request. */
-  const roomRetries = new Map<string, string>();
+  const memoryRetries = new Map<string, string>();
 
   /** A run stopped for memory starts once more by itself; the person hears only if that one fails too, or can't start.
    * Never a run whose thread someone wrote in since, or that is running or queued again. */
-  function retryForRoom(bot: BotRecord, threadId: string, tell: () => void): boolean {
+  function retryForMemory(bot: BotRecord, threadId: string, tell: () => void): boolean {
     const continueRequest = deps.continueRequest;
     if (!continueRequest) return false;
     const asked = store.activePath(threadId).findLast((line) => line.role === "user")?.id ?? "";
-    if (roomRetries.get(threadId) === asked) { tell(); return true; }
-    roomRetries.set(threadId, asked);
-    if (roomRetries.size > 500) roomRetries.delete(roomRetries.keys().next().value!);
+    if (memoryRetries.get(threadId) === asked) { tell(); return true; }
+    memoryRetries.set(threadId, asked);
+    if (memoryRetries.size > 500) memoryRetries.delete(memoryRetries.keys().next().value!);
     const failedAt = Date.now();
     later(() => {
       if (!store.bot(bot.id) || !store.taskByThread(bot.id, threadId)) return;
@@ -92,17 +92,15 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     if (deps.quietThread?.(bot.id, threadId)) return;
     if (deps.assignerOf(threadId)) return;
     const task = store.taskByThread(bot.id, threadId);
-    const group = store.groupByThread(threadId);
-    const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, room: group?.name ?? null, detail: redactSecretsInText(input.detail) };
+    const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
     if (ledger.note(threadId).muted) return;
     const tell = (): void => {
       if (input.notified || input.kind === "could-not-start" || input.kind === "routine-failed") return;
       deps.notify(buildNotification("incident", bot, threadId, incidentChip(incident, deps.threadLanguage?.(threadId)), {
         avatarUrl: bot.avatarUrl,
-        ...(group ? { group: { id: group.id, name: group.name } } : {}),
       }));
     };
-    if (input.kind === "failed" && !group && memoryStopped(input.detail) && retryForRoom(bot, threadId, tell)) return;
+    if (input.kind === "failed" && memoryStopped(input.detail) && retryForMemory(bot, threadId, tell)) return;
     tell();
   }
 

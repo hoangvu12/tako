@@ -86,7 +86,7 @@ type Opened = { state: "running" } | { state: "queued"; position: number } | { s
 export interface RemoteThreadsDeps {
   dataDir: string;
   link: DeviceLink;
-  store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "groupByThread" | "patchTask" | "taskByThread" | "activePath" | "appendMessage" | "onChange" | "tasks">;
+  store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "patchTask" | "taskByThread" | "activePath" | "appendMessage" | "onChange" | "tasks">;
   movedOut: PersonasDeps["movedOut"];
   skills: PersonasDeps["skills"];
   mcp: PersonasDeps["mcp"];
@@ -101,7 +101,6 @@ export interface RemoteThreadsDeps {
   workUnder(botId: string, threadId: string): boolean;
   awaitingAnswer(threadId: string): boolean;
   drainQueue(): void;
-  roomReply(groupId: string, threadId: string, botId: string, text: string): boolean;
   workers: Pick<WorkerThreadsDeps, "state" | "answerableQuestion" | "answer" | "steer" | "queue" | "stop" | "openedOn" | "messaged" | "stopped" | "stopJobs">;
   results: Pick<ResultWakes, "deliver">;
 }
@@ -336,14 +335,9 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     record.heardAt = Date.now();
     save();
     if (moved) throw new DeviceLinkError(409, moved);
-    const room = store.groupByThread(record.parent.threadId);
-    if (!parent || (!room?.memberIds.includes(parent.id) && !store.taskByThread(parent.id, record.parent.threadId) && parent.threadId !== record.parent.threadId)) return { delivered: true };
+    if (!parent || (!store.taskByThread(parent.id, record.parent.threadId) && parent.threadId !== record.parent.threadId)) return { delivered: true };
     const where = `#${record.title} on ${deviceName(record.deviceId)}`;
     const text = `${input.ok ? `${where} finished` : `${where} failed`} [thread id: ${record.threadId}]:\n\n${clippedReport(input.result)}`;
-    if (room) {
-      deps.roomReply(room.id, record.parent.threadId, parent.id, text);
-      return { delivered: true };
-    }
     deps.results.deliver(parent.id, record.parent.threadId, {
       text, peerAsk: { botId: parent.id, name: parent.name }, origin: record.origin, accepted: () => {},
       prompt: `${text}\n\n${THREAD_RESULT_NOTE}`,
@@ -406,7 +400,6 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       role: "bot", kind: "activity",
       tool: { name: serverLine(conversationLanguage(fromThreadId), "server.remoteThreads.started", { title: opened.title, device: device.name }), ok: opened.state !== "failed" },
       threadRef: { botId: opened.botId, threadId: opened.threadId, title: opened.title, device: device.name },
-      ...(store.groupByThread(fromThreadId) ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
     });
     return { status: 201, body: { ...opened, device: device.name } };
   }

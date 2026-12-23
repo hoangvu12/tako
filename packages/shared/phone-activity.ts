@@ -21,11 +21,11 @@ export type PhoneActionId = (typeof PHONE_ACTION)[keyof typeof PHONE_ACTION];
 const REPLY_KINDS: ReadonlySet<string> = new Set(["done", "mention", "brief", "wait", "delegation-settled"]);
 
 /** The actions a push offers: an approval with its ask id gets Approve and Deny, a question Answer, a bot's direct
- * message Reply. A room's message offers none: a reply there goes to the whole room. */
-export function pushCategory(push: { kind: string; requestId?: string; groupId?: string }): PhoneCategory | undefined {
+ * message Reply. */
+export function pushCategory(push: { kind: string; requestId?: string }): PhoneCategory | undefined {
   if (push.kind === "approval") return push.requestId ? PHONE_CATEGORY.approval : undefined;
   if (push.kind === "question") return PHONE_CATEGORY.question;
-  if (REPLY_KINDS.has(push.kind) && !push.groupId) return PHONE_CATEGORY.message;
+  if (REPLY_KINDS.has(push.kind)) return PHONE_CATEGORY.message;
   return undefined;
 }
 
@@ -39,7 +39,6 @@ export interface TurnActivityAttributes {
   botId: string;
   botName: string;
   threadId: string;
-  groupId?: string;
   /** a MausColor name; the widget holds the palette */
   color: string;
   /** one of DUSK_BODY_IDS; the widget holds each body's still frame */

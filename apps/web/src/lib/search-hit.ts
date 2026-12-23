@@ -1,6 +1,5 @@
 export interface SearchHit {
-  botId?: string;
-  groupId?: string;
+  botId: string;
   name: string;
   threadId: string;
   task?: string;

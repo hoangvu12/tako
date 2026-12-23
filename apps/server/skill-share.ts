@@ -231,15 +231,13 @@ export function shareLearnedSkill(args: {
   patchAssigned: PatchAssigned;
   /** The SKILL.md sha256 the receipt applied; any other version is `stale`. */
   expectSha256?: string;
-  /** Who could see where it was learned; the author's audience if absent. */
-  audience?: unknown;
   now?: number;
   root?: string;
 }): SkillShareRecord | { error: string; stale?: true } {
   const root = args.root ?? skillsLibraryRoot();
   const at = args.now ?? Date.now();
   const { author, name } = args;
-  const audience = args.audience === undefined ? author.visibility : args.audience;
+  const audience = author.visibility;
   const copy = listMigratableSkills(author.id).find((skill) => skill.name === name);
   const changed = { error: `"${name}" changed since this receipt: share it from its latest receipt`, stale: true as const };
   let library: SkillShareRecord["library"];
@@ -326,7 +324,6 @@ export function updateSharedLearnedSkill(args: {
   expectSha256: string;
   patchAssigned: PatchAssigned;
   assignOnward?: boolean;
-  audience?: unknown;
   now?: number;
   root?: string;
 }):
@@ -338,7 +335,7 @@ export function updateSharedLearnedSkill(args: {
   if (!entry || !args.bot.assignedSkills?.includes(args.name)) return { error: `no shared skill named "${args.name}"` };
   if (!entry.source.startsWith(LEARN_SOURCE_PREFIX)) return { error: `skill "${args.name}" was imported: it cannot be rewritten` };
   if (entry.reviewState !== "approved") return { error: `the library's "${args.name}" is switched off` };
-  const audience = args.audience === undefined ? args.bot.visibility : args.audience;
+  const audience = args.bot.visibility;
   const wider = args.bots.filter((other) => other.id !== args.bot.id && other.assignedSkills?.includes(args.name) && !audienceWithin(other.visibility, audience));
   if (wider.length) {
     return { error: `skill "${args.name}" is also assigned to ${wider.map((other) => other.name).join(", ")}, which more people can see than can see this conversation: it is not updated from here` };

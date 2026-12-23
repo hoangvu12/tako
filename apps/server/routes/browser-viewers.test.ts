@@ -447,13 +447,13 @@ describe("the page's file picker and downloads", () => {
 describe("whose browser a view shows on a Team Cloud", () => {
   it("opens the browser of the conversation shown, the person's own with none named, and nothing for a conversation hidden from them", async () => {
     const hidden = new Set(["cleo-chat"]);
-    const fixture = await serve({ audience: (threadId) => (threadId === null ? "member:p_ada" : hidden.has(threadId) ? null : threadId === "room-chat" ? "room:launch" : "member:p_ada") });
+    const fixture = await serve({ audience: (threadId) => (threadId === null ? "member:p_ada" : hidden.has(threadId) ? null : threadId === "main-chat" ? "team" : "member:p_ada") });
     const get = (query: string) => fetch(`http://${fixture.origin}/api/bots/pepper/browser/live${query}`).then((res) => res.status);
     expect(await get("?threadId=ada-chat")).toBe(204);
-    expect(await get("?threadId=room-chat")).toBe(204);
+    expect(await get("?threadId=main-chat")).toBe(204);
     expect(await get("")).toBe(204);
     expect(await get("?threadId=cleo-chat"), "a member never reaches another member's browser").toBe(404);
-    expect(fixture.opened).toEqual(["member:p_ada", "room:launch", "member:p_ada"]);
+    expect(fixture.opened).toEqual(["member:p_ada", "team", "member:p_ada"]);
   });
 
   it("ends a view once its conversation is hidden from the person, and checks the browser for that same audience", async () => {

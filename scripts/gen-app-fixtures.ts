@@ -35,7 +35,6 @@ export function buildAppFixtures(): AppFixtures {
     let nextId = "";
     let clock = AT;
     const store = {
-      groupByThread: () => undefined,
       messagesFor: () => messages,
       appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">): Message => {
         const full = { ...message, id: nextId, at: (clock += 1_000) } as Message;

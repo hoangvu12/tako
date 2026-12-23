@@ -70,7 +70,7 @@ describe("this computer belongs to the desktop app's own server", () => {
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     output = "";
-    const hooks = ["--import", pathToFileURL(join(ROOT, "apps/server/testing/group-local-vm-hooks.mjs")).href,
+    const hooks = ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
       ...(desktop ? ["--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href] : [])];
     const proc = spawn(process.execPath, [...hooks, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {

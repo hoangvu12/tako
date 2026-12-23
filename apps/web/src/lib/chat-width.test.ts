@@ -58,14 +58,12 @@ describe("chat width", () => {
     }
   });
 
-  it("centers the transcript and the composer in one column, in a chat and in a room", () => {
+  it("centers the transcript and the composer in one column", () => {
     expect(css).toMatch(/\.chat-column \{[^}]*margin-inline: auto;[^}]*max-width: var\(--chat-column-max\);/);
     expect(css).toMatch(/\.chat-column-dock \{[^}]*margin-inline: auto;[^}]*max-width: calc\(var\(--chat-column-max\) \+ 2\.5rem\);/);
-    for (const f of ["ChatView", "GroupView"]) {
-      const source = readFileSync(join(root, "components", `${f}.tsx`), "utf8");
-      expect(source, f).toMatch(/className="glass-scroller-content chat-column /);
-      expect(source, f).toMatch(/ref=\{composerDockRef\}[^>]*? className="[^"]* chat-column-dock"/);
-    }
+    const source = readFileSync(join(root, "components", "ChatView.tsx"), "utf8");
+    expect(source).toMatch(/className="glass-scroller-content chat-column /);
+    expect(source).toMatch(/ref=\{composerDockRef\}[^>]*? className="[^"]* chat-column-dock"/);
   });
 
   it("registers every stylesheet block", () => {
@@ -109,7 +107,7 @@ describe("chat width", () => {
   });
 
   it("leaves no hard-coded 42rem bubble cap in the components", () => {
-    for (const f of ["ChatView", "GroupView", "MessageBoundary", "ScreenFrame", "RoutineRunCard", "GoalRunCard", "widget/WidgetMessage"]) {
+    for (const f of ["ChatView", "MessageBoundary", "ScreenFrame", "RoutineRunCard", "GoalRunCard", "widget/WidgetMessage"]) {
       expect(readFileSync(join(root, "components", `${f}.tsx`), "utf8")).not.toMatch(/min\(42rem/);
     }
   });

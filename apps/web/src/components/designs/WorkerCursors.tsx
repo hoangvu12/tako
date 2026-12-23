@@ -14,6 +14,9 @@ import type { DesignRenderer, DesignView } from "./renderer";
 import { useNow } from "./use-played-design";
 
 const RESTS_MS = 20_000;
+const GLIDES = "transition-[translate,opacity] duration-[450ms] ease-(--dusk-ease-drawer)";
+const NAME_BESIDE_ARROW = 17;
+const EDGE_GAP = 8;
 const HELPER_COLORS: MausColor[] = ["coral", "orange", "yellow", "green", "teal", "cyan", "blue", "purple", "pink"];
 const HELPER_STEPS = [3, 6, 5, 2, 7, 4, 1, 8];
 
@@ -63,7 +66,7 @@ export function WorkerCursors({ live: { play, workers, isAtWork }, now, view, re
           <span
             key={worker}
             data-worker-cursor={isShown ? "shown" : "gone"}
-            className={cn("absolute left-0 top-0 origin-top-left", !reduced && "transition-[translate,opacity] duration-[450ms] ease-(--dusk-ease-drawer)", !isShown && "opacity-0")}
+            className={cn("absolute left-0 top-0 origin-top-left", !reduced && GLIDES, !isShown && "opacity-0")}
             style={{ translate: `${x}px ${y}px`, scale: String(1 / view.zoom) }}
           >
             <span className="flex animate-fade-in drop-shadow-sm">
@@ -71,7 +74,14 @@ export function WorkerCursors({ live: { play, workers, isAtWork }, now, view, re
                 <path d="M2 2 17 10 10 12 7 19Z" fill={fill.bubble} stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
               {withNames && (
-                <span dir="auto" style={{ background: fill.bubble, color: fill.ink }} className="-ml-[3px] mt-4 max-w-40 truncate rounded-[4px_14px_14px_14px] px-2.5 py-[3px] text-[13px] font-medium leading-[18px]">{name}</span>
+                <span
+                  dir="auto"
+                  data-worker-name
+                  style={{ background: fill.bubble, color: fill.ink, translate: `clamp(-100%, calc(100cqw - ${(x - view.x) * view.zoom + NAME_BESIDE_ARROW + EDGE_GAP}px - 100%), 0px)` }}
+                  className={cn("-ml-[3px] mt-4 max-w-40 truncate rounded-[4px_14px_14px_14px] px-2.5 py-[3px] text-[13px] font-medium leading-[18px]", !reduced && GLIDES)}
+                >
+                  {name}
+                </span>
               )}
             </span>
           </span>

@@ -1,26 +1,26 @@
 import { approvalModeFor, approvalModeWidens, type ApprovalFields } from "../../packages/shared/approval-mode.ts";
-import { registrySaveFailure, type RegistryFile } from "../../packages/shared/registry-save-failure.ts";
+import { registrySaveFailure } from "../../packages/shared/registry-save-failure.ts";
 import type { TaskPatch } from "./store.ts";
 
 export class RegistrySaveError extends Error {
-  constructor(action: string, file: RegistryFile, cause: unknown) {
-    super(registrySaveFailure(action, file, (cause as { code?: unknown } | null)?.code), { cause });
+  constructor(action: string, cause: unknown) {
+    super(registrySaveFailure(action, (cause as { code?: unknown } | null)?.code), { cause });
   }
 }
 
-export function saveRegistryFor(file: RegistryFile, action: string, save: () => void): void {
-  try { save(); } catch (error) { throw new RegistrySaveError(action, file, error); }
+export function saveRegistryFor(action: string, save: () => void): void {
+  try { save(); } catch (error) { throw new RegistrySaveError(action, error); }
 }
 
 /** Memory changes only once the file holds them; a failed save restores the record and its threads in place. */
-export function commitRegistryChange(record: { tasks?: object[] }, file: RegistryFile, action: string, save: () => void,
+export function commitRegistryChange(record: { tasks?: object[] }, action: string, save: () => void,
   change: () => void, onRollback?: () => void): void {
   const rollback = snapshot(record);
   change();
   try { save(); } catch (error) {
     rollback();
     onRollback?.();
-    throw new RegistrySaveError(action, file, error);
+    throw new RegistrySaveError(action, error);
   }
 }
 

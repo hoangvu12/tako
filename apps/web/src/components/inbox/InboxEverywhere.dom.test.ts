@@ -37,7 +37,6 @@ const news: InboxRow = {
   id: "line-n", kind: "message", tab: "info", unread: true, replies: true, at: AT - 2, from: { name: "Noa", botId: "noa" },
   origin: { botId: "noa", threadId: "noa-main", title: "Noa", messageId: "line-n" }, text: "The report is ready.",
 };
-const roomNews: InboxRow = { ...news, id: "line-r", origin: { botId: "noa", threadId: "room-thread", groupId: "room", title: "Launch room", messageId: "line-r" } };
 const placeView = (rows: InboxRow[]): InboxView => ({ botId: null, threadId: null, rows, anchor: null });
 
 let root: Root;
@@ -108,10 +107,10 @@ describe("a place's inbox in the panel", () => {
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "eli-launch", requestId: "req-q", behavior: "answer", message: "Pricing" }));
   });
 
-  it("sends a reply to the conversation the message came from, in a bot's chat or a room", async () => {
-    await panel([news, roomNews]);
-    for (const [id, path, threadId] of [["line-n", "/api/bots/noa/messages", "noa-main"], ["line-r", "/api/groups/room/messages", "room-thread"]] as const) {
-      await act(async () => { readInboxLine(id); });
+  it("sends a reply to the conversation the message came from", async () => {
+    await panel([news]);
+    const path = "/api/bots/noa/messages";
+      await act(async () => { readInboxLine("line-n"); });
       await mount(createElement(InboxPanel));
       const box = document.querySelector<HTMLTextAreaElement>("[data-inbox-reading] textarea")!;
       await act(async () => {
@@ -121,8 +120,7 @@ describe("a place's inbox in the panel", () => {
       await act(async () => { box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); });
       const send = [...document.querySelectorAll<HTMLElement>("[data-inbox-reading] form button")].find((button) => /send/i.test(button.getAttribute("aria-label") ?? button.textContent ?? ""));
       if (!server.calls.some((call) => call.path === path)) await act(async () => { send?.click(); });
-      expect(server.calls.find((call) => call.path === path), path).toMatchObject({ method: "POST", body: { text: "Thanks", threadId, replyToId: id } });
-    }
+      expect(server.calls.find((call) => call.path === path), path).toMatchObject({ method: "POST", body: { text: "Thanks", threadId: "noa-main", replyToId: "line-n" } });
   });
 
   it("opens a line where it came from: that bot, that thread and that message, from its row or read in full", async () => {

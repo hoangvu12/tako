@@ -180,18 +180,16 @@ describe("marks on the shared loop", () => {
     expect(framesOver(30_000)).toBe(0);
   });
 
-  it("draws a preview, or a room label's readable tako, apart from the bot's own tako", () => {
+  it("draws a preview apart from the bot's own tako", () => {
     const bot = { id: "rivet", name: "Rivet", color: "green" as const };
-    const sources = (marks: Array<{ apartFromBot?: boolean; readable?: boolean }>) => {
+    const sources = (marks: Array<{ apartFromBot?: boolean }>) => {
       act(() => root.render(marks.map((props, key) => createElement(BotAvatar, { key, bot, state: "working", ...props }))));
       return [...host.querySelectorAll("use")].map((use) => use.getAttribute("href"));
     };
     const [row, sameBot] = sources([{}, {}]);
     expect(sameBot).toBe(row);
-    for (const apart of [{ apartFromBot: true }, { readable: true }]) {
-      const [rowAgain, drawnApart] = sources([{}, apart]);
-      expect(drawnApart, JSON.stringify(apart)).not.toBe(rowAgain);
-    }
+    const [rowAgain, drawnApart] = sources([{}, { apartFromBot: true }]);
+    expect(drawnApart).not.toBe(rowAgain);
   });
 
   it("keeps a spin going when the tako changes look in the middle of it", () => {

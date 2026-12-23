@@ -14,7 +14,7 @@ import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, GroupThreadUsage, SteerQueueReason, WireBot, WireGroup, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
+import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
 import { movesThreadToTop } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link"; import type { RoutinesAnswer } from "@/lib/routines"; import { missingDevicesText } from "@/lib/missing-devices";
@@ -29,21 +29,19 @@ import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeed
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
-import { patchGroupTask } from "./thread-edits";
 import { aboutSideThread, botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
 import { dropSentTurn, followSendReceipt, noteSentTurn } from "./sent-turn";
 import { applySendReceipt } from "./send-receipt";
-import { foldSnapshotOntoStreamed, patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
-import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
+import { savedStateAction, type SavedSnapshot } from "./saved-state";
 import { reduceSwitchBranch, reduceTruncateFrom } from "./branch-actions";
-import { firstLivePage, heldTranscript, keepBotNavigation, keepGroupNavigation, navigatedSince, openElsewhere, pendingSendFollows, visibleMessages } from "./snapshot-navigation";
-import { createTranscriptCache, indexedDbShelf, reconcileTranscript, takeSavedStart, type CachedTranscript, type SavedStart } from "./transcript-cache";
+import { firstLivePage, heldTranscript, keepBotNavigation, navigatedSince, openElsewhere, pendingSendFollows, visibleMessages } from "./snapshot-navigation";
+import { createTranscriptCache, foldSnapshotOntoStreamed, indexedDbShelf, reconcileTranscript, takeSavedStart, type CachedTranscript, type SavedStart } from "./transcript-cache";
 import { savedSelection, showSaved, withSavedStart, type DataSource } from "./saved-chat-list";
 import { TranscriptShelfScope } from "./transcript-scope";
 export { shownTranscript, visibleMessages } from "./snapshot-navigation";
-export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openRoomThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
+export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
 import type { TurnDigest } from "../../../../packages/shared/digest";
 import type { ToolScope } from "../../../../packages/shared/tool-scope";
 import type { ModelVariantOption, RuntimeEvent } from "../../../../packages/shared/runtime-events";
@@ -141,7 +139,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
@@ -179,63 +177,10 @@ export interface Message extends Pick<import("../../../../packages/shared/wire")
   handoff?: import("../../../../packages/shared/handoff-line").HandoffLine;
   reactions?: import("../../../../packages/shared/wire").WireMessage["reactions"];
   reaction?: string;
-  comm?: { groupId: string; threadId?: string; withBotId: string; withName: string; withColor: MausColor };
   threadRef?: import("../../../../packages/shared/wire").WireMessage["threadRef"];
   dataResult?: import("../../../../packages/shared/wire").WireMessage["dataResult"];
   queued?: boolean;
   queueId?: string;
-}
-
-export type GroupDefaultResponder = import("../../../../packages/shared/wire").GroupDefaultResponder;
-
-export interface Group extends Pick<WireGroup, "queue" | "speakers" | "busyBotIds"> {
-  transcriptLoaded?: boolean;
-  /** `messages` came from this device's cache (or outlived a snapshot) and wait for the newest page to confirm them. */
-  transcriptStale?: boolean;
-  previewMessages?: Message[];
-  usage?: GroupThreadUsage | null;
-  id: string;
-  threadId: string;
-  name: string;
-  memberIds: string[];
-  defaultResponder: GroupDefaultResponder;
-  bulletin: string;
-  description?: string;
-  unread: boolean;
-  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true;
-  lastReadMessageId?: string;
-  createdAt: number;
-  dm?: boolean;
-  busyBotId?: string | null;
-  turnStartedAt?: number | null;
-  working?: boolean;
-  cwd?: string;
-  pinnedCwd?: string | null;
-  pinnedMessageId?: string;
-  section?: string;
-  setupCompletedAt?: number | null;
-  setupSkippedAt?: number | null;
-  turnTimeoutMinutes?: number | null;
-  holds?: Record<string, import("../../../../packages/shared/wire").RoomHold>;
-  heldMessages?: Record<string, import("../../../../packages/shared/wire").RoomHeldMessage[]>;
-  tasks?: GroupTask[];
-  messages: Message[];
-  hasMore?: boolean;
-}
-
-export interface GroupTask {
-  threadId: string;
-  title: string;
-  createdAt: number;
-  pinnedCwd?: string | null;
-  pinnedMessageId?: string;
-  pinned?: boolean;
-  updatedAt?: number;
-  turnTimeoutMinutes?: number;
-  archivedAt?: number; activity?: "waiting-on-you";
-  lastThreadOrderAt?: number;
-  working?: boolean;
-  busyBotId?: string | null;
 }
 
 export interface ModelSelection {
@@ -303,7 +248,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "teamBot"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;
@@ -452,7 +397,7 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "composio" | "box" | "vps" | "rooms" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "computerName" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "composio" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "computerName" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -506,7 +451,6 @@ export interface ModelVariantSession {
 
 export interface AppState {
   bots: Bot[];
-  groups: Group[];
   sections?: string[];
   sharedList?: SharedListGap;
   instances: InstanceInfo[];
@@ -594,7 +538,6 @@ export type Action =
   | {
       type: "hydrate";
       bots: Bot[];
-      groups: Group[];
       sections?: string[];
       sharedList?: SharedListGap;
       computerControl: Record<string, ComputerControlState>;
@@ -635,42 +578,6 @@ export type Action =
   | { type: "cancelRoutineRun"; runId: string }
   | { type: "markRoutineRunSeen"; runId: string }
   | { type: "markAllRoutineRunsSeen" }
-  | { type: "groupPatched"; group: Partial<Group> & { id: string } }
-  | {
-      type: "groupSnapshot";
-      group: Partial<Group> & { id: string };
-      since: AppState["transcriptGeneration"];
-      heldAtStart: readonly Message[];
-    }
-  | { type: "groupDeleted"; groupId: string; lost?: LostRow }
-  | { type: "createGroup"; memberIds: string[]; name?: string; section?: string }
-  | {
-      type: "sendGroup";
-      groupId: string;
-      text: string;
-      sendId?: string;
-      replyToId?: string;
-      threadId?: string;
-      mentions?: string[]; refs?: import("../../../../packages/shared/references").MessageRefInput[];
-      onError?: () => void;
-      /** The server answered the send, or it failed: the composer lets go of its Send button. */
-      onSettled?: () => void;
-    }
-  | {
-      type: "patchGroup";
-      groupId: string;
-      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "pinnedMessageId" | "section">>;
-    }
-  | { type: "deleteGroup"; groupId: string }
-  | { type: "newGroupTask"; groupId: string }
-  | { type: "switchGroupTask"; groupId: string; threadId: string }
-  | { type: "renameGroupTask"; groupId: string; threadId: string; title: string }
-  | { type: "pinGroupTask"; groupId: string; threadId: string; pinned: boolean; title: string }
-  | { type: "archiveGroupTask"; groupId: string; threadId: string; archivedAt: number | null }
-  | { type: "setConversationTurnLimit"; groupId: string; threadId: string; minutes: number | null; dm: boolean }
-  | { type: "deleteGroupTask"; groupId: string; threadId: string }
-  | { type: "interruptGroup"; groupId: string; threadId?: string; onError?: () => void }
-  | { type: "setGroupHold"; groupId: string; botId: string; held: boolean }
   | { type: "instances"; instances: InstanceInfo[] }
   | { type: "configStatus"; config: ConfigStatus; ofThisDevice?: true }
   | { type: "liveCall"; call: LiveCallState | null }
@@ -694,17 +601,15 @@ export type Action =
   | { type: "consumePendingQueued"; threadId: string; queueId: string }
   | { type: "cancelQueued"; botId: string; queueId: string; threadId?: string; onCancelled?: () => void }
   | { type: "steerQueued"; botId: string; queueId: string; threadId?: string; onError?: () => void; onSettled?: () => void }
-  | { type: "cancelGroupQueued"; groupId: string; threadId: string; queueId: string; onCancelled?: () => void }
-  | { type: "steerGroupQueued"; groupId: string; queueId: string; threadId?: string; onError?: () => void; onSettled?: () => void }
   | { type: "editMessage"; botId: string; messageId: string; text: string; threadId?: string; sendId?: string }
   | { type: "switchBranch"; botId: string; messageId: string; threadId?: string }
   | { type: "truncateFrom"; botId: string; messageId: string; threadId?: string }
   | { type: "threadActive"; threadId: string; activeLeafId: string }
   | { type: "loadOlderMessages"; threadId: string }
   | { type: "olderMessages"; threadId: string; generation: number; messages: Message[]; hasMore: boolean }
-  | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string; onError?: AnswerNotSent }
-  | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string }
-  | { type: "dismissCard"; botId: string; messageId: string; threadId?: string; groupId?: string }
+  | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; onError?: AnswerNotSent }
+  | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; threadId?: string }
+  | { type: "dismissCard"; botId: string; messageId: string; threadId?: string }
   | {
       type: "decideRequest";
       threadId: string;
@@ -837,15 +742,6 @@ function patchCard(state: AppState, botId: string, messageId: string, patch: Par
   return updateBot(state, botId, (b) => ({ ...b, messages: withPatchedCard(b.messages, messageId, patch) }));
 }
 
-function patchGroupCard(state: AppState, groupId: string, messageId: string, patch: Partial<OptionCardData>): AppState {
-  return {
-    ...state,
-    groups: state.groups.map((g) =>
-      g.id === groupId ? { ...g, messages: withPatchedCard(g.messages, messageId, patch) } : g,
-    ),
-  };
-}
-
 function openOnboardingCard(bot: Bot): Message | undefined {
   return bot.messages.find(
     (message) => message.kind === "options" && message.card && !message.card.requestId && !message.card.dismissed,
@@ -863,7 +759,7 @@ function closePanelAndSelectNext(state: AppState, id: string, bots: readonly Bot
   return state.selectedId === id ? { selectedId: firstShownId(bots), settingsOpen: false } : {};
 }
 const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.hidden)?.id ?? "";
-const lostRow = (row: Bot | Group | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
+const lostRow = (row: Bot | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
   return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
@@ -874,7 +770,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     const owner = state.bots.find((bot) => (bot.threadId !== action.threadId || bot.awaitingThreadSnapshot) && bot.tasks?.some((task) => task.threadId === action.threadId));
     if (owner) {
       const frames = [...(state.backgroundThreadEvents[action.threadId] ?? []), action].slice(-256);
-      const buffered = { ...previewOtherThread(state, "bots", owner.id, action), backgroundThreadEvents: { ...state.backgroundThreadEvents, [action.threadId]: frames } };
+      const buffered = { ...previewOtherThread(state, owner.id, action), backgroundThreadEvents: { ...state.backgroundThreadEvents, [action.threadId]: frames } };
       return (action.type === "messageAdded" || action.type === "messagePatched") && movesThreadToTop(action.message)
         ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at, true, action.message.turnCompletedAt ?? action.message.at)
         : action.type === "messageAdded" ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at) : buffered;
@@ -884,10 +780,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
   if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
   switch (action.type) {
     case "hydrate": {
-      const known = (id: string) => action.bots.some((b) => b.id === id) || action.groups.some((g) => g.id === id);
+      const known = (id: string) => action.bots.some((b) => b.id === id);
       const resume = action.resumeId;
       const resumed =
-        resume && (action.bots.some((b) => b.id === resume && !b.hidden) || action.groups.some((g) => g.id === resume)) ? resume : "";
+        resume && action.bots.some((b) => b.id === resume && !b.hidden) ? resume : "";
       const selectedId = state.selectedId && known(state.selectedId) ? state.selectedId : resumed || firstShownId(action.bots);
       const hydrated = {
         ...state,
@@ -899,17 +795,9 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
           return keepBotNavigation(previous, merged,
             action.preserveNavigation === true && navigatedSince(previous, action.navigationSince, state.transcriptGeneration), action.taskIdsAtStart);
         }),
-        groups: action.groups.map((group) => {
-          const previous = state.groups.find((candidate) => candidate.id === group.id);
-          const incoming = heldTranscript(previous, group, !action.loadedThreads || action.loadedThreads.includes(group.threadId));
-          const merged = previous ? { ...incoming, tasks: mergeTaskStamps(previous.tasks, group.tasks) } : incoming;
-          // The wire carries an explicitly-cleared description as null; client state keeps it absent.
-          if (merged.description === null) merged.description = undefined;
-          return keepGroupNavigation(previous, merged, action.preserveNavigation === true && navigatedSince(previous, action.navigationSince, state.transcriptGeneration), action.taskIdsAtStart);
-        }),
         sections: action.sections ?? [],
         sharedList: action.sharedList ?? null,
-        lostRows: { ...state.lostRows, ...Object.fromEntries([...state.bots, ...state.groups].filter(({ id }) => !known(id) && !state.deletingBots[id]).map((row) => [row.id, lostRow(row)])) },
+        lostRows: { ...state.lostRows, ...Object.fromEntries(state.bots.filter(({ id }) => !known(id) && !state.deletingBots[id]).map((row) => [row.id, lostRow(row)])) },
         computerControl: action.computerControl,
         selectedId,
         settingsOpen: state.settingsOpen && (!state.selectedId || selectedId === state.selectedId),
@@ -923,13 +811,13 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       };
       return reconcileSnapshotQueues(
         action.botQueuedMessages ? replaceBotQueues(hydrated, action.botQueuedMessages) : hydrated,
-        [...action.bots, ...action.groups],
+        action.bots,
       );
     }
     case "transcriptSnapshot": {
       if ((state.transcriptGeneration[action.threadId] ?? 0) !== action.generation) return state;
       const held = new Set(action.heldAtStart);
-      const replace = <T extends { threadId: string; messages: Message[]; hasMore?: boolean; transcriptLoaded?: boolean; transcriptStale?: boolean }>(owner: T): T => {
+      const replace = (owner: Bot): Bot => {
         if (owner.threadId !== action.threadId) return owner;
         if (owner.transcriptLoaded === false) return { ...owner, messages: foldSnapshotOntoStreamed(owner.messages, held, action.messages), hasMore: action.hasMore, transcriptLoaded: true, transcriptStale: undefined };
         if (!owner.transcriptStale) return owner;
@@ -944,11 +832,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
           const following = pendingSendFollows(loaded.messages, bot.activeLeafId, leaf);
           return following ? { ...loaded, messages: following, activeLeafId: bot.activeLeafId } : { ...loaded, activeLeafId: leaf };
         }),
-        groups: state.groups.map(replace),
       };
-      const owner = [...loaded.bots, ...loaded.groups].find((candidate) => candidate.threadId === action.threadId);
+      const owner = loaded.bots.find((candidate) => candidate.threadId === action.threadId);
       if (owner && (state.unreadDivider?.threadId === action.threadId || state.unreadDividerPending === action.threadId)) {
-        const cursor = "modelSelection" in owner ? threadReadCursor(owner) : owner.lastReadMessageId;
+        const cursor = threadReadCursor(owner);
         // a line already drawn stays where it is: opening the chat moved the read cursor past it
         const drawn = state.unreadDivider?.threadId === action.threadId && owner.messages.some((message) => message.id === state.unreadDivider?.messageId);
         const messageId = drawn ? state.unreadDivider!.messageId : firstUnreadMessageId(owner.messages, cursor);
@@ -961,19 +848,17 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return showSaved(state, action.start);
     case "transcriptsCached": {
       const cached = new Map(action.transcripts.map((entry) => [entry.threadId, entry]));
-      const seed = <T extends Bot | Group>(owner: T): T => {
+      const bots = state.bots.map((owner) => {
         const entry = owner.transcriptLoaded === false ? cached.get(owner.threadId) : undefined;
         if (!entry?.messages.length) return owner;
-        const seeded = { ...owner, messages: entry.messages, hasMore: entry.hasMore, transcriptLoaded: true, transcriptStale: true };
-        return "modelSelection" in seeded ? { ...seeded, activeLeafId: entry.activeLeafId } : seeded;
-      };
-      const bots = state.bots.map(seed), groups = state.groups.map(seed);
-      if (bots.every((bot, index) => bot === state.bots[index]) && groups.every((group, index) => group === state.groups[index])) return state;
-      const opened = [...bots, ...groups].find((owner) => owner.id === state.selectedId);
+        return { ...owner, messages: entry.messages, hasMore: entry.hasMore, transcriptLoaded: true, transcriptStale: true, activeLeafId: entry.activeLeafId };
+      });
+      if (bots.every((bot, index) => bot === state.bots[index])) return state;
+      const opened = bots.find((owner) => owner.id === state.selectedId);
       const pendingDivider = opened && state.unreadDividerPending === opened.threadId && opened.transcriptLoaded !== false;
       return {
-        ...state, bots, groups,
-        ...(pendingDivider ? { unreadDivider: openedUnreadDivider(state, opened.threadId, true, "modelSelection" in opened ? visibleMessages(opened) : opened.messages, "modelSelection" in opened ? threadReadCursor(opened) : opened.lastReadMessageId) } : {}),
+        ...state, bots,
+        ...(pendingDivider ? { unreadDivider: openedUnreadDivider(state, opened.threadId, true, visibleMessages(opened), threadReadCursor(opened)) } : {}),
       };
     }
     case "loadOlderMessages":
@@ -998,14 +883,12 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         ...state,
         loadingOlder,
         bots: state.bots.map((bot) => (bot.threadId === action.threadId ? prepend(bot) : bot)),
-        groups: state.groups.map((group) => (group.threadId === action.threadId ? prepend(group) : group)),
       };
     }
     case "sectionDeleted":
       return {
         ...state, sections: action.sections,
         bots: state.bots.map(bot => bot.section === action.section ? { ...bot, section: undefined } : bot),
-        groups: state.groups.map(group => group.section === action.section ? { ...group, section: undefined } : group),
       };
     case "sections":
       return { ...state, sections: action.sections };
@@ -1017,7 +900,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return bots.every((bot, index) => bot === state.bots[index]) ? state : { ...state, bots };
     }
     case "botQueues":
-      return reconcileSnapshotQueues(replaceBotQueues(state, action.queues), [...state.bots, ...state.groups]);
+      return reconcileSnapshotQueues(replaceBotQueues(state, action.queues), state.bots);
     case "openRoutine": {
       // a routine lives in its bot's panel: open it there, on the Details tab
       const botId = action.botId ?? state.routines.find((routine) => routine.id === action.routineId)?.botId ?? state.webhooks.find((webhook) => webhook.id === action.routineId)?.botId;
@@ -1076,18 +959,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         : [...state.webhookAttempts, action.attempt];
       return { ...state, webhookAttempts: attempts.slice(-2_000) };
     }
-    case "groupPatched": {
-      const fenced = action.group.messages ? bumpTranscriptGeneration(state, action.group.threadId) : state;
-      return { ...fenced, groups: patchedGroups(state.groups, action.group.messages ? { ...action.group, transcriptLoaded: true, transcriptStale: undefined } : action.group) };
-    }
-    case "groupSnapshot": {
-      const group = snapshotPatch(state, action);
-      return group ? reducer(state, { type: "groupPatched", group }) : state;
-    }
-    case "groupDeleted": {
-      const groups = state.groups.filter((g) => g.id !== action.groupId);
-      return { ...state, ...closePanelAndSelectNext(state, action.groupId, state.bots), lostRows: { ...state.lostRows, [action.groupId]: action.lost }, groups };
-    }
     case "instances":
       return { ...state, instances: action.instances };
     case "configStatus":
@@ -1104,17 +975,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         config: { ...state.config, profile: { name: "", email: "", ...state.config.profile, ...action.profile } },
       } : state;
     case "select": {
-      const room = state.groups.find((g) => g.id === action.id);
-      if (room) {
-        return {
-          ...state,
-          unreadDivider: openedUnreadDivider(state, room.threadId, room.unread, room.messages, room.lastReadMessageId, action.quiet || undefined),
-          unreadDividerPending: (room.transcriptLoaded === false || room.transcriptStale) && room.unread && awayFromChat(room.threadId) ? room.threadId : undefined,
-          activeView: "chat",
-          selectedId: action.id,
-          groups: state.groups.map((g) => (g.id === action.id ? { ...g, unread: false } : g)),
-        };
-      }
       const opened = state.bots.find((b) => b.id === action.id);
       const shown = {
         ...state,
@@ -1132,13 +992,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       );
     }
     case "answerCard": {
-      if (action.groupId) {
-        const card = state.groups.find((group) => group.id === action.groupId)?.messages.find((message) => message.id === action.messageId)?.card;
-        return patchGroupCard(state, action.groupId, action.messageId, {
-          answered: action.answer,
-          ...(card?.requestId ? { pendingAnswer: action.answer } : {}),
-        });
-      }
       const bot = state.bots.find((candidate) => candidate.id === action.botId);
       const card = bot?.messages.find((message) => message.id === action.messageId)?.card;
       return withMascotMotion(
@@ -1151,18 +1004,13 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       );
     }
     case "answerCardFailed": {
-      const host = action.groupId
-        ? state.groups.find((group) => group.id === action.groupId)
-        : state.bots.find((bot) => bot.id === action.botId);
+      const host = state.bots.find((bot) => bot.id === action.botId);
       const card = host?.messages.find((message) => message.id === action.messageId)?.card;
       if (card?.pendingAnswer !== action.answer) return state;
       const reopened = { answered: undefined, pendingAnswer: undefined };
-      return action.groupId
-        ? patchGroupCard(state, action.groupId, action.messageId, reopened)
-        : patchCard(state, action.botId, action.messageId, reopened);
+      return patchCard(state, action.botId, action.messageId, reopened);
     }
     case "dismissCard":
-      if (action.groupId) return patchGroupCard(state, action.groupId, action.messageId, { dismissed: true });
       return patchCard(state, action.botId, action.messageId, { dismissed: true });
     case "decideRequest":
       return state;
@@ -1243,33 +1091,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "messageAdded": {
       const bot = state.bots.find((b) => b.threadId === action.threadId);
-      if (!bot) {
-        const group = state.groups.find((g) => g.threadId === action.threadId || g.tasks?.some((task) => task.threadId === action.threadId));
-        if (!group) return state;
-        if (group.threadId === action.threadId && group.messages.some((m) => m.id === action.message.id)) return state;
-        const stamped = bumpThreadUpdatedAt(state, action.threadId, action.message.at, movesThreadToTop(action.message), action.message.turnCompletedAt ?? action.message.at);
-        if (group.threadId !== action.threadId) return previewOtherThread(stamped, "groups", group.id, action);
-        const optimisticIndex = action.message.sendId
-          ? group.messages.findIndex(
-              (message) => message.id === optimisticMessageId(action.message.sendId!),
-            )
-          : -1;
-        return {
-          ...stamped,
-          groups: stamped.groups.map((g) =>
-            g.id === group.id
-              ? {
-                  ...g,
-                  messages: optimisticIndex >= 0
-                    ? g.messages.map((message, index) =>
-                        index === optimisticIndex ? action.message : message
-                      )
-                    : [...g.messages, action.message],
-                }
-              : g,
-          ),
-        };
-      }
+      if (!bot) return state;
       // The POST response and its SSE frame race; moving the leaf back to a repeat can hide a newer reply.
       if (bot.messages.some((message) => message.id === action.message.id)) return state;
       const stamped = bumpThreadUpdatedAt(state, action.threadId, action.message.at, movesThreadToTop(action.message), action.message.turnCompletedAt ?? action.message.at);
@@ -1335,34 +1157,12 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         const kept = cleared.bots.find((candidate) => candidate.id === bot.id)?.messages ?? [];
         return rewindThreadUpdatedAt(cleared, action.threadId, kept, task?.createdAt ?? 0, bot.hasMore ? optimistic.optimisticThreadOrderAt : undefined);
       }
-      const group = state.groups.find((candidate) => candidate.threadId === action.threadId);
-      const optimistic = group?.messages.find((message) => message.id === id);
-      if (!group || !optimistic) return state;
-      const cleared = {
-        ...state,
-        groups: state.groups.map((candidate) => candidate.id === group.id
-          ? { ...candidate, messages: remove(candidate.messages, optimistic) }
-          : candidate),
-      };
-      const task = group.tasks?.find((candidate) => candidate.threadId === action.threadId);
-      const kept = cleared.groups.find((candidate) => candidate.id === group.id)?.messages ?? [];
-      return rewindThreadUpdatedAt(cleared, action.threadId, kept, task?.createdAt ?? group.createdAt, group.hasMore ? optimistic.optimisticThreadOrderAt : undefined);
+      return state;
     }
     case "messagePatched": {
       const stamped = movesThreadToTop(action.message) ? bumpThreadUpdatedAt(state, action.threadId, action.message.at, true, action.message.turnCompletedAt ?? action.message.at) : state;
       const bot = stamped.bots.find((b) => b.threadId === action.threadId);
-      if (!bot) {
-        const group = stamped.groups.find((g) => g.threadId === action.threadId);
-        if (!group) return stamped;
-        return {
-          ...stamped,
-          groups: stamped.groups.map((g) =>
-            g.id === group.id
-              ? { ...g, messages: g.messages.map((m) => (m.id === action.message.id ? action.message : m)), previewMessages: g.previewMessages?.map((m) => m.id === action.message.id ? action.message : m) }
-              : g,
-          ),
-        };
-      }
+      if (!bot) return stamped;
       const motion =
         action.message.kind === "activity"
           ? action.message.tool?.ok === false
@@ -1500,16 +1300,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return { ...state, focusMessage: { ...state.focusMessage, consumed: true } };
     case "chatBackInFront": {
       const bot = state.activeView === "chat" ? state.bots.find((candidate) => candidate.id === state.selectedId && candidate.threadId === action.threadId) : undefined;
-      const room = state.activeView === "chat" ? state.groups.find((candidate) => candidate.id === state.selectedId && candidate.threadId === action.threadId) : undefined;
       if (bot && threadOpensUnread(bot)) {
         const divider = action.away ? firstUnreadMessageId(visibleMessages(bot), threadReadCursor(bot)) : null;
         return updateBot({ ...state, ...(divider ? { unreadDivider: { threadId: action.threadId, messageId: divider } } : {}) }, bot.id,
           (b) => ({ ...b, unread: Boolean(b.tasks?.some((task) => task.threadId !== b.threadId && task.unread)), tasks: b.tasks?.map((task) => task.threadId === b.threadId ? { ...task, unread: false } : task) }));
-      }
-      if (room?.unread) {
-        const divider = action.away ? firstUnreadMessageId(room.messages, room.lastReadMessageId) : null;
-        return { ...state, ...(divider ? { unreadDivider: { threadId: action.threadId, messageId: divider } } : {}),
-          groups: state.groups.map((group) => (group.id === room.id ? { ...group, unread: false } : group)) };
       }
       return state;
     }
@@ -1600,11 +1394,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return reduceSwitchBranch(state, action, bumpTranscriptGeneration);
     case "truncateFrom":
       return reduceTruncateFrom(state, action, bumpTranscriptGeneration);
-    case "patchGroup":
-      return {
-        ...state,
-        groups: state.groups.map((g) => (g.id === action.groupId ? { ...g, ...action.patch } : g)),
-      };
     case "pendingQueued": {
       if (state.consumedQueueIds[action.queueId]) {
         const consumedQueueIds = { ...state.consumedQueueIds };
@@ -1649,15 +1438,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "steerQueued":
       return state;
-    case "cancelGroupQueued": {
-      const prev = state.pendingQueued[action.threadId] ?? [];
-      const rest = prev.filter((entry) => entry.queueId !== action.queueId);
-      if (rest.length === prev.length) return state;
-      const pendingQueued = { ...state.pendingQueued };
-      if (rest.length) pendingQueued[action.threadId] = rest;
-      else delete pendingQueued[action.threadId];
-      return { ...state, pendingQueued };
-    }
     case "send": {
       const animated = withMascotMotion(
         dismissOnboardingCard(state, action.botId),
@@ -1709,9 +1489,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       })), threadId, message.at, true);
     }
     case "deleteTask":
-    case "newGroupTask":
-    case "switchGroupTask":
-    case "deleteGroupTask":
     case "regenerateTaskTitle":
       return state;
     case "newTask":
@@ -1740,15 +1517,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
           task.threadId === action.threadId ? { ...task, compactIdle: action.compactIdle ?? undefined } : task,
         ),
       }));
-    case "renameGroupTask":
-      return patchGroupTask(state, action.groupId, action.threadId, { title: action.title });
-    case "pinGroupTask":
-      return patchGroupTask(state, action.groupId, action.threadId, { pinned: action.pinned ? true : undefined });
-    case "archiveGroupTask":
-      return patchGroupTask(state, action.groupId, action.threadId, { archivedAt: action.archivedAt ?? undefined });
-    case "setConversationTurnLimit":
-      if (!action.dm) return patchGroupTask(state, action.groupId, action.threadId, { turnTimeoutMinutes: action.minutes ?? undefined });
-      return { ...state, groups: state.groups.map((group) => group.id === action.groupId ? { ...group, turnTimeoutMinutes: action.minutes ?? undefined } : group) };
     case "taskSwitched": {
       let switched = updateBot(bumpTranscriptGeneration(state, action.bot.threadId), action.bot.id, (bot) => ({
         ...bot,
@@ -1785,11 +1553,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "deleteProject":
     case "reorderProjects":
     case "interrupt":
-    case "createGroup":
-    case "deleteGroup":
-    case "interruptGroup":
-    case "setGroupHold":
-    case "steerGroupQueued":
     case "createRoutine":
     case "updateRoutine":
     case "deleteRoutine":
@@ -1807,28 +1570,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         dataSheets: { ...state.dataSheets, [action.sheet.botId]: action.sheet },
         ...(action.tables ? { dataTables: { ...state.dataTables, [action.sheet.botId]: action.tables } } : {}),
       };
-    case "sendGroup": {
-      if (!action.sendId) return state;
-      const group = state.groups.find((candidate) => candidate.id === action.groupId);
-      if (!group) return state;
-      const threadId: string = action.threadId ?? group.threadId;
-      if (threadId === group.threadId && group.messages.some((message) => message.sendId === action.sendId)) return state;
-      const message = optimisticUserMessage(
-        action.text,
-        action.sendId,
-        action.replyToId,
-        null,
-      );
-      message.optimisticThreadOrderAt = group.tasks?.find((task) => task.threadId === threadId)?.lastThreadOrderAt;
-      const stamped = bumpThreadUpdatedAt(state, threadId, message.at, threadId === group.threadId);
-      if (threadId !== group.threadId) return stamped;
-      return {
-        ...stamped,
-        groups: stamped.groups.map((candidate) => candidate.id === group.id
-          ? { ...candidate, messages: [...candidate.messages, message] }
-          : candidate),
-      };
-    }
   }
 }
 
@@ -1853,7 +1594,6 @@ export const initialState: AppState = {
   loadingOlder: {},
   transcriptGeneration: {},
   bots: [],
-  groups: [],
   sections: [],
   instances: [],
   config: null,
@@ -2084,7 +1824,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(globalThis.indexedDB, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
   const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
-  const stateRef = useRef(state), selectionRevision = useRef(0), groupsDeletedHere = useRef(new Set<string>());
+  const stateRef = useRef(state), selectionRevision = useRef(0);
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
@@ -2096,7 +1836,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (state.selectedId) rememberConversation(state.selectedId);
   }, [state.selectedId]);
   const shownChatThread = state.activeView === "chat"
-    ? (state.bots.find((bot) => bot.id === state.selectedId) ?? state.groups.find((group) => group.id === state.selectedId))?.threadId ?? null
+    ? state.bots.find((bot) => bot.id === state.selectedId)?.threadId ?? null
     : null;
   useEffect(() => { noteChatInFront(shownChatThread); }, [shownChatThread]);
   useEffect(() => {
@@ -2106,10 +1846,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const now = stateRef.current;
       if (now.activeView !== "chat") return;
       const bot = now.bots.find((candidate) => candidate.id === now.selectedId && candidate.threadId === back.threadId);
-      const room = now.groups.find((candidate) => candidate.id === now.selectedId && candidate.threadId === back.threadId);
       const notified = hasUnreadNotification(now.notifications, back.threadId);
       if (bot && (threadOpensUnread(bot) || notified)) api(`/api/bots/${bot.id}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
-      else if (room && (room.unread || notified)) api(`/api/groups/${room.id}/read`, { method: "POST" }).catch(() => {});
       else return;
       rawDispatch({ type: "chatBackInFront", ...back });
     };
@@ -2160,25 +1898,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const dispatch = useMemo(() => {
     const navigation = new Map<string, number>();
-    const roomAnswer = roomAnswers(() => stateRef.current, rawDispatch);
     const olderPagesInFlight = new Set<string>();
     const newTaskOnce = createNewTaskOnce();
     let creatingBot = false;
     const showErrorIn = (threadId?: string) => (e: unknown) => { if (isNoAiRefusal(e)) { const found = refusalFoundAi(e); wrapped({ type: "notice", notice: { kind: "note", botName: null, text: e.message, threadId, ...(found ? { found } : refusalConnects(e) ? { connect: true as const } : {}) } }); } else rawDispatch({ type: "error", message: friendlyError(e), threadId }); };
     const showError = showErrorIn();
-    const showSavedState = (owner: SavedOwner) => (error: unknown) => {
+    const showSavedState = (botId: string) => (error: unknown) => {
       showError(error);
       void api<SavedSnapshot>("/api/bots?messages=0").then((snapshot) => {
-        const saved = savedStateAction(owner, snapshot);
-        if (saved?.type === "botPatched") rawDispatch({ ...saved, bot: withTaskWrites({ ...saved.bot, ...botPatchQueue.overlayFor(saved.bot.id) }) });
-        else if (saved) rawDispatch(saved);
+        const saved = savedStateAction(botId, snapshot);
+        if (saved) rawDispatch({ ...saved, bot: withTaskWrites({ ...saved.bot, ...botPatchQueue.overlayFor(saved.bot.id) }) });
       }).catch(() => {});
     };
-    const cardTarget = (action: { botId: string; messageId: string; threadId?: string; groupId?: string }) => {
-      const host = action.groupId
-        ? stateRef.current.groups.find((g) => g.id === action.groupId)
-        : botInThread(stateRef.current, action.botId, action.threadId);
-      return { host, card: host?.messages.find((m) => m.id === action.messageId)?.card, inRoom: !!action.groupId };
+    const cardTarget = (action: { botId: string; messageId: string; threadId?: string }) => {
+      const host = botInThread(stateRef.current, action.botId, action.threadId);
+      return { host, card: host?.messages.find((m) => m.id === action.messageId)?.card };
     };
     const messagesIn = (botId: string, threadId: string | undefined) => {
       const bot = botInThread(stateRef.current, botId, threadId);
@@ -2262,11 +1996,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           botIds.add(bot.id);
         }
       }
-      for (const group of snapshot.groups) {
-        if (group.threadId === threadId || group.tasks?.some((task) => task.threadId === threadId)) {
-          for (const memberId of group.memberIds) botIds.add(memberId);
-        }
-      }
       return snapshot.bots.filter((bot) => botIds.has(bot.id));
     };
 
@@ -2274,15 +2003,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
-      if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !aiSendAllowed(() => wrapped(action))) return;
-      if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat"].includes(action.type)) selectionRevision.current++;
+      if ((action.type === "send" || action.type === "editMessage") && !aiSendAllowed(() => wrapped(action))) return;
+      if (["select", "newTask", "switchTask", "showChat"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots);
       if (action.type === "switchTask" && !action.cached) action = { ...action, cached: transcriptCache.shown(action.threadId, stateRef.current.source === "saved") };
       if (action.type === "openSideThread") action = { ...action, cached: transcriptCache.shown(action.threadId, false) };
       if (action.type === "taskSwitched") action = { ...action, bot: withTaskWrites(action.bot) as Bot };
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
-      if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
+      if ((action.type === "send" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"
           ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)
@@ -2308,10 +2037,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const grantBot = stateRef.current.bots.find((bot) => bot.id === action.alwaysAllow?.botId);
           return grantBot ? [...bots, grantBot] : bots;
         }
-        if (action.type === "sendGroup") {
-          const memberIds = stateRef.current.groups.find((group) => group.id === action.groupId)?.memberIds ?? [];
-          return stateRef.current.bots.filter((candidate) => memberIds.includes(candidate.id));
-        }
         if (action.type === "runRoutine") {
           const routine = stateRef.current.routines.find((candidate) => candidate.id === action.routineId);
           if (!routine) return [];
@@ -2327,7 +2052,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .some((owner) => owner.threadId === action.threadId && owner.transcriptLoaded === false)) return;
       if (
         action.type !== "cancelQueued" &&
-        action.type !== "cancelGroupQueued" &&
         action.type !== "deleteBot"
       ) rawDispatch(action);
       trailAction(action);
@@ -2432,37 +2156,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               action.onError?.();
             });
           break;
-        case "cancelGroupQueued":
-          void api(`/api/groups/${action.groupId}/queue/${action.queueId}`, { method: "DELETE" })
-            .then(() => {
-              rawDispatch(action);
-              action.onCancelled?.();
-            })
-            .catch(showError);
-          break;
-        case "steerGroupQueued":
-          void api(`/api/groups/${action.groupId}/queue/${action.queueId}/steer`, {
-            method: "POST",
-            body: JSON.stringify({ threadId: action.threadId }),
-          })
-            .then((body) => {
-              if (body?.steered === true && Array.isArray(body.messages) && typeof body.threadId === "string") {
-                for (const message of body.messages) {
-                  rawDispatch({ type: "messageAdded", threadId: body.threadId, message });
-                }
-                for (const queueId of body.queueIds ?? []) {
-                  rawDispatch({ type: "consumePendingQueued", threadId: body.threadId, queueId });
-                }
-              } else if (body?.queued === true && body.blockedBy === "images") {
-                wrapped({ type: "notice", notice: { kind: "steer-images", botName: null } });
-              }
-              action.onSettled?.();
-            })
-            .catch((error) => {
-              showError(error);
-              action.onError?.();
-            });
-          break;
         case "send": {
           if (quizBeforeSend) persistCard(action.botId, quizBeforeSend.id, { dismissed: true });
           const threadId =
@@ -2473,7 +2166,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const outbox = threadId && !action.dataContext && !action.pointed?.length && !action.refs?.length && !action.followUp ? sendOutbox() : null;
           // the bot's working row shows with the bubble, not when the server answers the send
           if (threadId && botBeforeSend?.threadId === threadId && !botBeforeSend.busy) { forgetStopPress(threadId); noteSentTurn(threadId, sendId); }
-          if (threadId) outbox?.hold({ kind: "bot", ownerId: action.botId, threadId, sendId, text: action.text, at: Date.now(), ...(action.replyToId ? { replyToId: action.replyToId } : {}), ...(action.mode ? { mode: action.mode } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) });
+          if (threadId) outbox?.hold({ ownerId: action.botId, threadId, sendId, text: action.text, at: Date.now(), ...(action.replyToId ? { replyToId: action.replyToId } : {}), ...(action.mode ? { mode: action.mode } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) });
           void inThreadOrder(threadId, () => outbox?.waitBehind(sendId) ? Promise.reject(new QueuedBehindError()) : waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled((signal) => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST", signal,
@@ -2569,7 +2262,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         }
         case "answerCard": {
-          const { host, card, inRoom } = cardTarget(action);
+          const { host, card } = cardTarget(action);
           void waitForExecutionSettings(executionBotsBeforeAction, action.threadId)
             .then(() => {
               if (card?.requestId && host) {
@@ -2587,7 +2280,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   }),
                 });
               }
-              if (inRoom) return;
               persistCard(action.botId, action.messageId, { answered: action.answer, dismissed: true });
               return api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
@@ -2596,7 +2288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             })
             .catch((error) => {
               if (card?.requestId && host) {
-                rawDispatch({ type: "answerCardFailed", botId: action.botId, threadId: action.threadId, messageId: action.messageId, answer: action.answer, groupId: action.groupId });
+                rawDispatch({ type: "answerCardFailed", botId: action.botId, threadId: action.threadId, messageId: action.messageId, answer: action.answer });
               }
               if (action.onError) action.onError(friendlyError(error), () => showError(error));
               else showError(error);
@@ -2604,13 +2296,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         }
         case "dismissCard": {
-          const { host, card, inRoom } = cardTarget(action);
+          const { host, card } = cardTarget(action);
           if (card?.requestId && host) {
             api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
               method: "POST",
               body: JSON.stringify({ requestId: card.requestId, ...dismissResponse(card) }),
             }).catch(() => {});
-          } else if (!inRoom) {
+          } else {
             persistCard(action.botId, action.messageId, { dismissed: true });
           }
           break;
@@ -2663,74 +2355,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "select": {
           const id = action.id;
           const bot = stateRef.current.bots.find((b) => b.id === id);
-          const group = stateRef.current.groups.find((g) => g.id === id);
           if (bot?.unread) {
             api(`/api/bots/${id}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
-          } else if (group?.unread) {
-            api(`/api/groups/${id}/read`, { method: "POST" }).catch(() => {});
           }
           break;
         }
-        case "createGroup":
-          api(`/api/groups`, {
-            method: "POST",
-            body: JSON.stringify({
-              memberIds: action.memberIds,
-              name: action.name,
-              section: action.section,
-              ...(window.duskDesktop?.remoteClient?.active
-                ? { setup: { bulletin: "" } }
-                : {}),
-            }),
-          })
-            .then(({ group }) => {
-              rawDispatch({ type: "groupPatched", group });
-              rawDispatch({ type: "select", id: group.id });
-            })
-            .catch(showError);
-          break;
-        case "sendGroup": {
-          const threadId =
-            action.threadId ?? stateRef.current.groups.find((group) => group.id === action.groupId)?.threadId;
-          const sendId = action.sendId ?? randomUuid();
-          if (threadId) noteSentHere(threadId);
-          const arrived = () => sendArrived(stateRef.current.groups.find((group) => group.id === action.groupId && group.threadId === threadId)?.messages, sendId);
-          const outbox = threadId && !action.refs?.length ? sendOutbox() : null;
-          if (threadId) outbox?.hold({ kind: "group", ownerId: action.groupId, threadId, sendId, text: action.text, at: Date.now(), ...(action.replyToId ? { replyToId: action.replyToId } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) });
-          void inThreadOrder(threadId, () => outbox?.waitBehind(sendId) ? Promise.reject(new QueuedBehindError()) : waitForExecutionSettings(executionBotsBeforeAction)
-            .then(() => sendReconciled((signal) => api(`/api/groups/${action.groupId}/messages`, {
-              method: "POST", signal,
-              body: JSON.stringify({
-                text: action.text,
-                replyToId: action.replyToId,
-                threadId,
-                sendId,
-                ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.refs?.length ? { refs: action.refs } : {}),
-              }),
-            }), arrived, undefined, threadId ? { threadId, sendId, text: action.text, replyToId: action.replyToId } : undefined)))
-            .then((sent) => { outbox?.release(sendId); applySendReceipt(sent, sendId, action.text, rawDispatch); action.onSettled?.(); })
-            .catch((error) => {
-              action.onSettled?.();
-              if (error instanceof QueuedBehindError || (outbox && (!(error instanceof ApiError) || sendAnswerLost(error)) && outbox.keep(sendId))) return;
-              outbox?.release(sendId);
-              if (threadId) {
-                rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
-              }
-              showError(error);
-              action.onError?.();
-            });
-          break;
-        }
-        case "patchGroup":
-          api(`/api/groups/${action.groupId}`, {
-            method: "PATCH",
-            body: JSON.stringify(action.patch),
-          }).catch(showSavedState({ groupId: action.groupId }));
-          break;
-        case "deleteGroup":
-          groupsDeletedHere.current.add(action.groupId);
-          api(`/api/groups/${action.groupId}`, { method: "DELETE" }).catch((error) => { groupsDeletedHere.current.delete(action.groupId); showError(error); });
-          break;
         case "setModel":
           if (action.threadId) {
             persistTaskPatch(action.botId, action.threadId, {
@@ -2845,7 +2474,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           api(`/api/bots/${action.botId}/tasks/${action.threadId}`, {
             method: "PATCH",
             body: JSON.stringify({ title: action.title }),
-          }).catch(showSavedState({ botId: action.botId }));
+          }).catch(showSavedState(action.botId));
           break;
         case "setTaskCompactIdle": {
           const saved = stateRef.current.bots.find((bot) => bot.id === action.botId)?.tasks?.find((task) => task.threadId === action.threadId)?.compactIdle ?? null;
@@ -2867,49 +2496,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           api<{ bot?: BotAnnouncement }>(`/api/bots/${action.botId}/tasks/${action.threadId}`, { method: "DELETE" })
             .then((r) => r?.bot && dispatch({ type: "botPatched", bot: r.bot }))
             .catch(showError);
-          break;
-        case "newGroupTask":
-          api<{ group?: Partial<Group> & { id: string } }>(`/api/groups/${action.groupId}/tasks`, { method: "POST", body: "{}" })
-            .then(roomAnswer(action.groupId, true))
-            .catch(showError);
-          break;
-        case "switchGroupTask":
-          api<{ group?: Partial<Group> & { id: string } }>(`/api/groups/${action.groupId}/tasks/${action.threadId}?messages=${MESSAGE_PAGE_SIZE}`, { method: "POST" })
-            .then(roomAnswer(action.groupId, true))
-            .catch(showError);
-          break;
-        case "renameGroupTask":
-        case "pinGroupTask":
-        case "archiveGroupTask":
-        case "setConversationTurnLimit": {
-          const body = action.type === "renameGroupTask" ? { title: action.title }
-            : action.type === "pinGroupTask" ? { pinned: action.pinned, title: action.title }
-            : action.type === "archiveGroupTask" ? { archivedAt: action.archivedAt } : { turnTimeoutMinutes: action.minutes };
-          const path = action.type === "setConversationTurnLimit" && action.dm ? `/api/groups/${action.groupId}` : `/api/groups/${action.groupId}/tasks/${action.threadId}`;
-          api(path, { method: "PATCH", body: JSON.stringify(body) }).catch(showSavedState({ groupId: action.groupId }));
-          break;
-        }
-        case "deleteGroupTask":
-          api<{ group?: Partial<Group> & { id: string } }>(`/api/groups/${action.groupId}/tasks/${action.threadId}`, { method: "DELETE" })
-            .then(roomAnswer(action.groupId, false))
-            .catch(showError);
-          break;
-        case "setGroupHold":
-          api<{ group?: Partial<Group> & { id: string } }>(`/api/groups/${action.groupId}/holds`, {
-            method: "POST",
-            body: JSON.stringify({ botId: action.botId, held: action.held }),
-          })
-            .then(roomAnswer(action.groupId, false))
-            .catch(showError);
-          break;
-        case "interruptGroup":
-          api(`/api/groups/${action.groupId}/interrupt`, {
-            method: "POST",
-            body: action.threadId ? JSON.stringify({ threadId: action.threadId }) : undefined,
-          }).catch((error) => {
-            showError(error);
-            action.onError?.();
-          });
           break;
         case "updateBot": {
           if (botBeforeUpdate) {
@@ -3069,13 +2655,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return {
         navigationAtStart: selectionRevision.current,
         navigationSince: stateRef.current.transcriptGeneration,
-        taskIdsAtStart: new Set([...stateRef.current.bots, ...stateRef.current.groups].flatMap(owner => owner.tasks?.map(task => task.threadId) ?? [])),
+        taskIdsAtStart: new Set(stateRef.current.bots.flatMap(owner => owner.tasks?.map(task => task.threadId) ?? [])),
       };
     };
-    const applyChat = ({ bots, groups, sections, sharedList, computerControl, botQueuedMessages, loadedThreads }: ChatSnapshot, marks: LoadMarks) => rawDispatch({
+    const applyChat = ({ bots, sections, sharedList, computerControl, botQueuedMessages, loadedThreads }: ChatSnapshot, marks: LoadMarks) => rawDispatch({
       type: "hydrate",
       bots,
-      groups: groups ?? [],
       sections: sections ?? [],
       sharedList,
       computerControl: computerControl ?? {},
@@ -3216,15 +2801,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           });
           break;
         }
-        case "group": {
-          const group = frame.group as Partial<Group> & { id: string };
-          if (group.unread && group.id === stateRef.current.selectedId && chatInFront()) {
-            group.unread = false;
-            fetch(`/api/groups/${group.id}/read`, { method: "POST" }).catch(() => {});
-          }
-          rawDispatch({ type: "groupPatched", group });
-          break;
-        }
         case "notify":
           receiveNotification(frame.notification, frame.phones, () => stateRef.current, dispatch, rawDispatch);
           break;
@@ -3233,12 +2809,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "notificationsRead", ids: frame.ids });
           withdrawNotifications(frame.ids);
           break;
-        case "group.deleted": {
-          const lost = groupsDeletedHere.current.delete(frame.groupId) ? undefined : lostRow(stateRef.current.groups.find((group) => group.id === frame.groupId));
-          sayOpenChatIsGone(frame.groupId, lost);
-          rawDispatch({ type: "groupDeleted", groupId: frame.groupId, lost });
-          break;
-        }
         case "lists.stale":
           for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           void refreshInbox();

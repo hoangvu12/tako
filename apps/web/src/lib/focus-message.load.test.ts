@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { Action, AppState, Bot, Group, Message } from "@/state/store";
+import type { Action, AppState, Bot, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/state/store", async (original) => ({
@@ -13,7 +13,6 @@ const { landOnSearchHit } = await import("./focus-message");
 const message = (n: number): Message => ({ id: `m${n}`, role: "bot", kind: "text", text: `message ${n}`, at: n });
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, index) => message(from + index));
 const bot = { id: "scout", name: "Scout", threadId: "t", tasks: [], messages: range(400, 600), hasMore: true } as unknown as Bot;
-const group = { id: "room", name: "Room", threadId: "rt", memberIds: [], messages: range(400, 600), hasMore: true } as unknown as Group;
 const hit = { name: "Scout", role: "bot" as const, kind: "text", at: 50, snippet: "message 50", matchStart: 0, matchLength: 7, onActivePath: true, messageId: "m50" };
 const pages: Record<string, { messages: Message[]; hasMore: boolean }> = {
   m400: { messages: range(200, 400), hasMore: true },
@@ -22,7 +21,7 @@ const pages: Record<string, { messages: Message[]; hasMore: boolean }> = {
 
 let actions: Action[];
 const dispatch = (action: Action) => { actions.push(action); };
-const state = { bots: [bot], groups: [group], transcriptGeneration: { t: 3, rt: 5 } } as unknown as AppState;
+const state = { bots: [bot], transcriptGeneration: { t: 3 } } as unknown as AppState;
 
 beforeEach(() => {
   actions = [];
@@ -39,12 +38,6 @@ describe("landing on a search hit older than the loaded page", () => {
     ]);
     expect(actions.map((action) => action.type)).toEqual(["select", "olderMessages", "focusMessage"]);
     expect(actions[1]).toEqual({ type: "olderMessages", threadId: "t", generation: 3, messages: range(0, 400), hasMore: false });
-  });
-
-  it("does the same in the room's open thread", async () => {
-    await landOnSearchHit({ ...hit, groupId: "room", threadId: "rt" }, state, dispatch, true);
-    expect(actions[1]).toMatchObject({ type: "olderMessages", threadId: "rt", generation: 5, hasMore: false });
-    expect(actions[2]).toMatchObject({ type: "focusMessage", threadId: "rt", messageId: "m50" });
   });
 
   it("stops at the page that holds the hit", async () => {

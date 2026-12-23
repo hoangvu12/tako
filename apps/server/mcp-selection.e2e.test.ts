@@ -56,7 +56,7 @@ async function withFixture(mode: string, run: (helpers: {
   }
 }
 
-it("imports atomically and mounts the selected MCP servers in fresh direct sessions, and none of the owner's in a room", async () => {
+it("imports atomically and mounts the selected MCP servers in fresh sessions", async () => {
   await withFixture("happy", async ({ api, control, dump, clearDump }) => {
     const secret = "fixture-only-mcp-secret";
     const imported = await api("POST", "/api/mcp/servers/import", { json: JSON.stringify({ mcpServers: {
@@ -97,21 +97,11 @@ it("imports atomically and mounts the selected MCP servers in fresh direct sessi
     expect(removed.systemPrompt).not.toContain("MCP server for you");
     await selected(null);
     expect((await turn(["notes", "constructor"])).pid).not.toBe(removed.pid);
-    await selected(["constructor"]);
-    const { channel } = await control(["new-channel", "--name", "MCP room", "--members", bot.id]);
-    clearDump();
-    await control(["send-channel", "--channel", channel.id, "--text", "Reply once."]);
-    const room = await dump();
-    expect(Object.keys(room.mcpConfig.mcpServers)).not.toContain("constructor");
-    expect(Object.keys(room.mcpConfig.mcpServers)).not.toContain("notes");
-    expect(room.systemPrompt).not.toContain("MCP server for you");
-    expect((await control(["wait", "--channel", channel.id, "--timeout", "30"])).status).toBe("settled");
-    await control(["messages", "--channel", channel.id, "--limit", "10"]);
   });
 }, 90_000);
 
 it("validates MCP grants, refuses live changes and client sessions, and rechecks delayed imports after revocation", async () => {
-  await withFixture("hang", async ({ api, control, dump, clearDump, url, evidence }) => {
+  await withFixture("hang", async ({ api, control, dump, url, evidence }) => {
     const { bot } = await control(["new-bot", "--name", "Working fixture"]) as { bot: Bot };
     const { bot: idle } = await control(["new-bot", "--name", "Idle fixture"]) as { bot: Bot };
     for (const mcpServers of ["notes", [""], ["bad.name"], ["agents"], [1], Array.from({ length: 21 }, (_, i) => `server-${i}`)]) {
@@ -136,17 +126,8 @@ it("validates MCP grants, refuses live changes and client sessions, and rechecks
     expect((await api("PATCH", `/api/bots/${idle.id}`, { mcpServers: ["notes"] }, { origin: url })).status).toBe(200);
     await control(["interrupt", "--bot", bot.id]);
     // Stopping a deliberately hung provider can report failed; the permission boundary needs the turn idle.
-    expect((await control(["wait", "--bot", bot.id, "--timeout", "30"])).target.busy).toBe(false);
+    expect((await control(["wait", "--bot", bot.id, "--timeout", "30"])).bot.busy).toBe(false);
     expect((await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: [] })).status).toBe(200);
-    const { channel } = await control(["new-channel", "--name", "Working room", "--members", bot.id]);
-    clearDump();
-    await control(["send-channel", "--channel", channel.id, "--text", "Stay active in the room."]);
-    await dump();
-    const [seat] = channel.memberIds as string[];
-    expect((await api("PATCH", `/api/bots/${seat}`, { mcpServers: ["notes"] }, { origin: url })).status).toBe(409);
-    await control(["interrupt", "--channel", channel.id]);
-    await control(["wait", "--channel", channel.id, "--timeout", "30"]);
-    await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((row: Bot) => row.id === seat)?.busy).toBe(false);
     const admin = await pair(["client", "admin"]);
     const body = JSON.stringify({ json: JSON.stringify({ late: command }) });
     let finishBody!: () => void;

@@ -56,17 +56,16 @@ function profiles(): Record<string, Record<string, string>> {
   }
   all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" };
   all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, DUSK_TEAM_PEOPLE: "1" };
-  all["default+legacy-switches"] = { ...all.default!, DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" };
+  all["default+legacy-switches"] = { ...all.default!, DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" };
   for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { ...all[name]!, DUSK_DEFAULT_BOT: "1" };
   all["default+no-computer-pick"] = { ...all.default!, DUSK_COMPUTER_SELECTION: "0" };
-  for (const name of ["default", "non-chief"]) all[`${name}+room`] = { ...all[name]!, DUSK_COMPUTER_SELECTION: "0", DUSK_ROOM: "1" };
   all["default+opened"] = { ...all.default!, DUSK_OPENED_THREAD: "1" };
   return all;
 }
 
 const PROFILES = profiles();
 /** Refused by the server to every bot that is not a Chief of Staff. */
-const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread"];
+const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 /** The profile that mounts the most: its bridged list is checked in whole. */
 const FULL = "skills+voice+x+team";
 
@@ -75,23 +74,21 @@ const FULL = "skills+voice+x+team";
  * either: lock a saving in by lowering the number. A Chief's list is longer
  * than another bot's only by the Chief-only names in find_tool's description. */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 11265,
-  "voice": 12061,
-  "skills": 11292,
-  "skills+voice": 12088,
-  "non-chief": 11179,
-  "voice+non-chief": 11975,
-  "skills+non-chief": 11206,
-  "skills+voice+non-chief": 12002,
-  "skills+voice+x": 12166,
-  "skills+voice+x+team": 12166,
-  "default+legacy-switches": 11265,
-  "default+dusk": 11317,
-  "skills+voice+dusk": 12140,
-  "default+no-computer-pick": 11248,
-  "default+room": 8322,
-  "non-chief+room": 8236,
-  "default+opened": 11110,
+  "default": 9966,
+  "voice": 10722,
+  "skills": 9993,
+  "skills+voice": 10749,
+  "non-chief": 9893,
+  "voice+non-chief": 10649,
+  "skills+non-chief": 9920,
+  "skills+voice+non-chief": 10676,
+  "skills+voice+x": 10827,
+  "skills+voice+x+team": 10827,
+  "default+legacy-switches": 9966,
+  "default+dusk": 10018,
+  "skills+voice+dusk": 10801,
+  "default+no-computer-pick": 9949,
+  "default+opened": 9811,
 };
 
 type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
@@ -249,7 +246,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     }
     // So a bot that is not a Chief is not told the Chief-only tools exist.
     const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.DUSK_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(5);
+    expect(nonChief).toHaveLength(4);
     for (const name of nonChief) {
       for (const tool of CHIEF_ONLY_TOOLS) expect(wires[name], `${name}: ${tool}`).not.toContain(tool);
       const chiefTwin = name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "");
@@ -259,11 +256,8 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
 
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
-    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "post_to_room", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
-    for (const name of Object.keys(PROFILES)) {
-      const walled = PROFILES[name]!.DUSK_ROOM === "1" ? ["request_credential", "use_secret"] : [];
-      expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1").filter((tool) => !walled.includes(tool)));
-    }
+    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
+    for (const name of Object.keys(PROFILES)) expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1"));
   });
 
   it("is what the catalog and the bridge compute in-process, so another front end lists the same tools", () => {
@@ -358,9 +352,7 @@ describe("agents proxy tools/list wire size with the tool bridge on", () => {
         `  ${String(bytes(JSON.stringify(tool))).padStart(6)} ${String(bytes(JSON.stringify(tool.inputSchema))).padStart(6)}  ${tool.name}  (${name})`)),
     ];
     console.log(lines.join("\n"));
-    // non-chief+room keeps the room tools hot and reached 62.2% with the chained-routine and coordination rules (2026-11-25)
-    const bound = (name: string) => (name === "non-chief+room" ? 0.63 : 0.62);
-    for (const [name, wire] of Object.entries(wires)) expect(bytes(wire), name).toBeLessThan(bytes(unbridgedWire(name)) * bound(name));
+    for (const [name, wire] of Object.entries(wires)) expect(bytes(wire), name).toBeLessThan(bytes(unbridgedWire(name)) * 0.62);
   });
 
   it.each(Object.keys(PROFILES))("%s stays within 2% of its budget baseline", (name) => {

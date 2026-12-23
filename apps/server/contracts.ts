@@ -295,8 +295,6 @@ export interface ProviderAdapter {
     guestTurns?: "confined";
     /** false: the engine may stream no reasoning before its first tool call, so a turn's silence is not a sign it is idle. */
     thinkingSignal?: false;
-    /** "meter": `contextTokens` / `contextWindow` are the engine's own report, shown on the context meter but never used to time compaction. */
-    contextReading?: "meter";
     /** sendTurn calls `engineAdmission` itself before it starts an engine process or joins one. */
     engineAdmission?: boolean;
     /** The tool the model asks the person with: its question and choices become a card they answer with a tap. */

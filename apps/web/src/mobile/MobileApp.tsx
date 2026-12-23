@@ -1,8 +1,8 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { MotionConfig } from "motion/react";
-import { openBot, openBotThread, openRoomThread, rereadWithoutStream, StoreProvider, useStore, type LostRow } from "@/state/store";
+import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore, type LostRow } from "@/state/store";
 import { useTeamChats } from "@/state/team-chats";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
@@ -217,14 +217,13 @@ function Shell() {
 
   // a notification or a link opens its chat at once, and in place of the one a reload would bring back
   const openTarget = useCallback((target: MobileOpenTarget) => {
-    const id = target.botId ?? target.groupId;
+    const id = target.botId;
     const elsewhere = id ? placeForTarget(target.environmentId, saved.current.connections, place) : null;
     if (id && elsewhere) { rememberOpenChat(id, elsewhere); void saved.current.switchTo(elsewhere); return; }
     if (id) {
       restoring.current = null;
       const bot = latest.current.bots.find((b) => b.id === id);
       if (bot && target.threadId) { openBotThread(dispatch, bot, target.threadId, true); setChat({ id: bot.id, entrance: "instant" }); }
-      else if (target.groupId && target.threadId) { openRoomThread(dispatch, { groupId: target.groupId, threadId: target.threadId }, latest.current.groups); setChat({ id: target.groupId, entrance: "instant" }); }
       else openChat(id, "instant");
       if (target.messageId && target.threadId) dispatch({ type: "focusMessage", threadId: target.threadId, messageId: target.messageId });
     }
@@ -247,8 +246,7 @@ function Shell() {
     const thread = parseThreadRefUrl(url);
     if (!bot && !thread) return false;
     if (openChatLink(dispatch, url, latest.current, true)) {
-      const owner = bot?.botId ?? thread?.botId ?? latest.current.groups.find((g) => g.threadId === thread?.threadId || g.tasks?.some((task) => task.threadId === thread?.threadId))?.id
-        ?? latest.current.bots.find((b) => b.threadId === thread?.threadId || b.tasks?.some((task) => task.threadId === thread?.threadId))?.id;
+      const owner = bot?.botId ?? thread?.botId ?? latest.current.bots.find((b) => b.threadId === thread?.threadId || b.tasks?.some((task) => task.threadId === thread?.threadId))?.id;
       if (owner) setChat({ id: owner, entrance: "slide" });
     }
     return true;
@@ -269,7 +267,7 @@ function Shell() {
     restoring.current = null;
     if (restored && (shownChat.current === null || shownChat.current === restored)) openChat(restored, "instant");
     else rememberOpenChat(shownChat.current, place);
-  }, [state.hydrated, state.source, state.bots, state.groups, openChat, place, platform, tapWaiting]);
+  }, [state.hydrated, state.source, state.bots, openChat, place, platform, tapWaiting]);
 
   useShortcuts({ platform, state, dispatch, place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo, openChat });
 
@@ -321,24 +319,22 @@ function Shell() {
   useEffect(() => {
     if (!split || chatId || restoring.current || !state.hydrated) return;
     const last = lastShown.current ?? readOpenChat(place);
-    const listed = [...state.bots.filter((b) => !b.hidden), ...state.groups];
+    const listed = state.bots.filter((b) => !b.hidden);
     const next = (last && listed.some((owner) => owner.id === last) ? last : null)
       ?? listed.reduce<{ id: string; at: number } | null>((best, owner) => { const at = lastAt(owner); return !best || at > best.at ? { id: owner.id, at } : best; }, null)?.id;
     if (next) openChat(next, "instant");
-  }, [split, chatId, state.hydrated, state.bots, state.groups, place, openChat]);
+  }, [split, chatId, state.hydrated, state.bots, place, openChat]);
 
-  const group = chatId ? state.groups.find((g) => g.id === chatId) : undefined;
-  const bot = chatId && !group ? state.bots.find((b) => b.id === chatId) : undefined;
-  const members = useMemo(() => group ? state.bots.filter((b) => group.memberIds.includes(b.id)) : [], [group, state.bots]);
+  const bot = chatId ? state.bots.find((b) => b.id === chatId) : undefined;
   const [lost, setLost] = useState<LostRow | null>(null);
   const sayWhyClosed = useCallback((id: string) => setLost(latest.current.lostRows[id] ?? null), []);
-  useEffect(() => { if (chatId && state.hydrated && !group && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, group, bot, sayWhyClosed]);
+  useEffect(() => { if (chatId && state.hydrated && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, bot, sayWhyClosed]);
 
   // the native chrome stays with a chat until its page has slid away, so the page never draws its own on the way out
   const [glassHeld, setGlassHeld] = useState(false);
-  if ((bot || group) && !glassHeld) setGlassHeld(true);
+  if (bot && !glassHeld) setGlassHeld(true);
   const pageSettled = useCallback((shown: boolean) => { if (!shown) setGlassHeld(false); releasePressed(); }, []);
-  const slideGlass = useNativeGlass(platform, rootRef, Boolean(bot || group) || glassHeld);
+  const slideGlass = useNativeGlass(platform, rootRef, Boolean(bot) || glassHeld);
   useNativeHomeGlass(platform, rootRef);
   const leaveChat = useCallback(() => { if (rootRef.current) dismissKeyboard(platform, rootRef.current); }, [platform]);
 
@@ -349,17 +345,15 @@ function Shell() {
     sayWhyClosed(browserTakeover.botId);
   }, [browserTakeover, state.hydrated, takeoverBot, sayWhyClosed]);
 
-  const page = bot || group ? (
+  const page = bot ? (
     <ChatScreen
       bot={bot}
-      group={group}
-      members={members}
       onBack={backToList}
       split={split}
-      onProfile={() => openSheet({ kind: "profile", id: chatId! })}
+      onProfile={() => openSheet({ kind: "profile", id: bot.id })}
       onComputer={() => {
-        if (bot && opensBrowserTakeoverDirectly(bot, state)) openBrowserTakeover(bot.id);
-        else openSheet({ kind: "computer", botId: chatId! });
+        if (opensBrowserTakeoverDirectly(bot, state)) openBrowserTakeover(bot.id);
+        else openSheet({ kind: "computer", botId: bot.id });
       }}
     />
   ) : null;

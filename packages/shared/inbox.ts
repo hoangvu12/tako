@@ -14,7 +14,7 @@ export interface InboxItem {
   /** The bot that passed a teammate's message on. */
   via?: { botId: string; name: string };
   /** The conversation it came from, when the person may open it. */
-  origin?: { botId: string; threadId: string; title: string; groupId?: string; messageId?: string };
+  origin?: { botId: string; threadId: string; title: string; messageId?: string };
   /** It waits on the person's answer. */
   replies?: true;
   /** The sender's assistant wrote it for them, from what they share with the team. */

@@ -62,7 +62,7 @@ beforeAll(async () => {
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string) => {
     const isDesign = path === "/api/bots/bot/designs/ferry";
-    const answer = isDesign ? onServer : path.startsWith("/api/bots?") ? { bots: [], groups: [] } : answers[path.replace(/\?since=[^&]*$/, "")] ?? {};
+    const answer = isDesign ? onServer : path.startsWith("/api/bots?") ? { bots: [] } : answers[path.replace(/\?since=[^&]*$/, "")] ?? {};
     return Promise.resolve(new Response(JSON.stringify(answer ?? { error: "no Design" }), { status: answer ? 200 : 404 }));
   });
   root = createRoot(document.createElement("div"));

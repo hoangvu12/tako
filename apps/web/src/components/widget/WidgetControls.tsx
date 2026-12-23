@@ -81,10 +81,8 @@ export function widgetActionUrl(entry: WidgetActionEntry | undefined): string | 
   return typeof url === "string" && /^https?:\/\//i.test(url) ? url : undefined;
 }
 
-export function widgetThreadTarget(entry: WidgetActionEntry | undefined): { botId: string; threadId: string } | { groupId: string; threadId: string } | undefined {
-  const target = entry?.client ? threadActionTarget(entry.action) : undefined;
-  if (!target) return undefined;
-  return target.groupId !== undefined ? { groupId: target.groupId, threadId: target.threadId } : { botId: target.botId!, threadId: target.threadId };
+export function widgetThreadTarget(entry: WidgetActionEntry | undefined): { botId: string; threadId: string } | undefined {
+  return entry?.client ? threadActionTarget(entry.action) : undefined;
 }
 
 export function WidgetButton({ actionRef, label, look, iconStart, iconEnd, block = false, disabled = false }: {

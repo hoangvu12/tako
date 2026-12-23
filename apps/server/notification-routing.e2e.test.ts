@@ -11,7 +11,6 @@ import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
-import { asTeamBot } from "./testing/team-bot.ts";
 
 // The ordinary turn is pinned first: a gate that suppressed everything would pass every quiet case.
 
@@ -60,8 +59,6 @@ const capability = async (
 const state = async (messages = 40) => (await api("GET", `/api/bots?messages=${messages}`)).body;
 const botState = async (botId: string) =>
   (await state(40)).bots.find((candidate: { id: string }) => candidate.id === botId);
-const groupState = async (groupId: string) =>
-  (await state(40)).groups.find((candidate: { id: string }) => candidate.id === groupId);
 
 const createBot = async (name: string, instanceId: string, model = "claude-sonnet-5") => {
   const created = (await api("POST", "/api/bots", {})).body.bot;
@@ -75,21 +72,8 @@ const createBot = async (name: string, instanceId: string, model = "claude-sonne
   return patched.body.bot;
 };
 
-const createTeamBot = async (name: string, instanceId: string) => {
-  const seat = await asTeamBot(api, await createBot(name, instanceId));
-  const patched = await api("PATCH", `/api/bots/${seat.id}`, { notifications: true });
-  expect(patched.status).toBe(200);
-  return patched.body.bot;
-};
-
-const cleanup = async (groupIds: Array<string | undefined>, botIds: string[]) => {
-  for (const groupId of groupIds) {
-    if (groupId) await api("POST", `/api/groups/${groupId}/interrupt`, {}).catch(() => undefined);
-  }
+const cleanup = async (botIds: string[]) => {
   for (const botId of botIds) await api("POST", `/api/bots/${botId}/interrupt`, {}).catch(() => undefined);
-  for (const groupId of groupIds) {
-    if (groupId) await api("DELETE", `/api/groups/${groupId}`).catch(() => undefined);
-  }
   for (const botId of botIds) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
 };
 
@@ -188,86 +172,15 @@ describe("an ordinary turn still announces itself", () => {
       );
       expect(frame.notification).toMatchObject({ threadId: bot.threadId, title: "Herald finished" });
       expect(frame.notification.body).toContain("hello from fake claude");
-      expect(frame.notification.groupId).toBeUndefined();
       await expect.poll(async () => (await botState(bot.id))?.unread, { timeout: 20_000 }).toBe(true);
     } finally {
       stream.close();
-      await cleanup([], [bot.id]);
-    }
-  }, 40_000);
-});
-
-describe("a room turn belongs to the room", () => {
-  it("leaves the speaking bot's own thread unread-free while the room lights up", async () => {
-    const bot = await createTeamBot("Roomie", "quick");
-    let roomId: string | undefined;
-    try {
-      const room = (await api("POST", "/api/groups", {
-        name: "Standup",
-        memberIds: [bot.id],
-        setup: { bulletin: "" },
-      })).body.group;
-      roomId = room.id;
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "status?" })).status).toBe(202);
-
-      await expect.poll(async () => {
-        const current = await groupState(room.id);
-        const replied = (current?.messages ?? []).some(
-          (message: { kind: string; role?: string }) => message.kind === "text" && message.role === "bot",
-        );
-        return { working: current?.working, replied };
-      }, { timeout: 20_000 }).toEqual({ working: false, replied: true });
-
-      expect((await groupState(room.id))?.unread).toBe(true);
-      expect((await botState(bot.id))?.unread).toBeFalsy();
-    } finally {
-      await cleanup([roomId], [bot.id]);
+      await cleanup([bot.id]);
     }
   }, 40_000);
 });
 
 describe("a reply that tags the person", () => {
-  it("buzzes once from a room, as a mention that names the room", async () => {
-    const bot = await createTeamBot("Tagger", "tagger");
-    let roomId: string | undefined;
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      const room = (await api("POST", "/api/groups", {
-        name: "Spec Review",
-        memberIds: [bot.id],
-        setup: { bulletin: "" },
-      })).body.group;
-      roomId = room.id;
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "where are we?" })).status).toBe(202);
-
-      const frame = await stream.until(
-        (candidate) => candidate.kind === "notify" && candidate.notification?.botId === bot.id,
-        20_000,
-      );
-      expect(frame.notification).toEqual({
-        kind: "mention",
-        botId: bot.id,
-        botName: "Tagger",
-        threadId: room.threadId,
-        groupId: room.id,
-        title: "Tagger in Spec Review mentioned you",
-        // the "@you" tag lands as plain words, and still reaches the person
-        body: "Three open questions are blocking Section 2 & 3.",
-        id: expect.any(String),
-        at: expect.any(Number),
-        read: false,
-      });
-      await expect.poll(async () => (await groupState(room.id))?.working, { timeout: 20_000 }).toBe(false);
-      const frames = stream.frames.filter(
-        (candidate) => candidate.kind === "notify" && candidate.notification?.botId === bot.id,
-      );
-      expect(frames.map((candidate) => candidate.notification.kind)).toEqual(["mention"]);
-    } finally {
-      stream.close();
-      await cleanup([roomId], [bot.id]);
-    }
-  }, 45_000);
-
   it("stays an ordinary finished notice in a 1:1 thread", async () => {
     const bot = await createBot("Solo Tagger", "tagger");
     const stream = await openSse(`${base}/api/events`);
@@ -288,7 +201,7 @@ describe("a reply that tags the person", () => {
       expect(kinds).toEqual(["done"]);
     } finally {
       stream.close();
-      await cleanup([], [bot.id]);
+      await cleanup([bot.id]);
     }
   }, 45_000);
 });
@@ -327,7 +240,6 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       // one chat per bot: the consultation is recorded in Ink's own chat, still with no badge or banner
       expect(consult.threadId).toBe(peer.threadId);
       expect(ink.messages.length).toBeGreaterThan(peerConversation.length);
-      expect(current.groups.find((group: { dm?: boolean }) => group.dm === true)).toBeUndefined();
       const pen = current.bots.find((candidate: { id: string }) => candidate.id === asker.id);
       const replied = pen.messages.find(
         (message: { kind: string; tool?: { name?: string } }) => message.kind === "activity" && message.tool?.name === "Ink replied",
@@ -350,7 +262,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       expect(notified[0]).toMatchObject({ title: "Pen finished", body: expect.stringContaining("saw the result") });
     } finally {
       stream.close();
-      await cleanup([], [asker.id, peer.id]);
+      await cleanup([asker.id, peer.id]);
     }
   }, 60_000);
 
@@ -384,7 +296,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       await expect.poll(async () => (await botState(peer.id))?.unread, { timeout: 20_000 }).toBe(true);
     } finally {
       stream.close();
-      await cleanup([], [asker.id, peer.id]);
+      await cleanup([asker.id, peer.id]);
     }
   }, 45_000);
 
@@ -425,7 +337,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       await expect.poll(async () => (await botState(peer.id))?.unread, { timeout: 20_000 }).toBe(true);
     } finally {
       stream.close();
-      await cleanup([], [asker.id, peer.id]);
+      await cleanup([asker.id, peer.id]);
     }
   }, 45_000);
 
@@ -468,7 +380,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
     } finally {
       stream.close();
       await asking.catch(() => undefined);
-      await cleanup([], [asker.id, peer.id]);
+      await cleanup([asker.id, peer.id]);
     }
   }, 45_000);
 
@@ -509,7 +421,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
     } finally {
       stream.close();
       await api("POST", `/api/bots/${peer.id}/interrupt`, {}).catch(() => undefined);
-      await cleanup([], [asker.id, peer.id]);
+      await cleanup([asker.id, peer.id]);
     }
   }, 45_000);
 });

@@ -9,7 +9,7 @@ vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: null, ready: false }),
 }));
 
-import { CallButton, CallOverlay, CallTargetButton } from "./CallView";
+import { CallButton, CallOverlay } from "./CallView";
 import { setCallMode } from "@/lib/call-mode";
 import { endCall, startCall } from "@/lib/call";
 import { configureLiveMedia, dismissStartPrompt, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
@@ -48,14 +48,10 @@ describe("call modes", () => {
     expect(live).not.toContain("bg-warning");
   });
 
-  it("puts a call mode chevron next to a one-to-one call button, not a room's", () => {
+  it("puts a call mode chevron next to the call button", () => {
     const one = render(createElement(CallButton, { bot }));
     expect(one).toContain('aria-label="Call mode"');
     expect(one).toContain('aria-haspopup="menu"');
-    const group = render(createElement(CallTargetButton, {
-      targetId: "room", targetName: "Room", voices: [undefined], requireExplicitVoices: true,
-    }));
-    expect(group).not.toContain('aria-label="Call mode"');
   });
 
   it("hangs up from the call button while this window is on a Live call", () => {
@@ -77,10 +73,6 @@ describe("call modes", () => {
       const other = render(createElement(CallButton, { bot: { ...bot, id: "juniper", name: "Juniper" } }));
       expect(other).toMatch(/<button[^>]*disabled=""[^>]*aria-label="On a live call"/);
     }
-    const room = render(createElement(CallTargetButton, {
-      targetId: "room", targetName: "Room", voices: [undefined], requireExplicitVoices: true,
-    }));
-    expect(room).toMatch(/<button[^>]*disabled=""[^>]*aria-label="On a live call"/);
   });
 
   it("says Live calls use the person's own OpenAI key, with a way to API keys, under the call button when the harness has none", async () => {
@@ -104,18 +96,16 @@ describe("call modes", () => {
     });
     setCallMode("live");
     await startLiveCall({ botId: bot.id, threadId: bot.threadId });
-    const header = render(createElement(CallButton, { bot }));
-    expect(header).toContain("Live calls use your own OpenAI key. Add it in settings → API keys.");
-    expect(header).toContain(">Open API keys</button>");
+    const button = render(createElement(CallButton, { bot }));
+    expect(button).toContain("Live calls use your own OpenAI key. Add it in settings → API keys.");
+    expect(button).toContain(">Open API keys</button>");
     // no plan to buy and no key field: the key goes in Settings → API keys
-    for (const gone of ["Pro plan", "Start free trial", 'type="Password"']) expect(header).not.toContain(gone);
-    expect(header).toMatch(/aria-expanded="true" aria-controls="[^"]+"[^>]*aria-label="Live call with Atlas"/);
-    const popup = /<div id="([^"]+)" data-call-popover="" class="animate-pop-in absolute right-0 z-30 max-h-/.exec(header);
+    for (const gone of ["Pro plan", "Start free trial", 'type="Password"']) expect(button).not.toContain(gone);
+    expect(button).toMatch(/aria-expanded="true" aria-controls="[^"]+"[^>]*aria-label="Live call with Atlas"/);
+    expect(button).toContain("bottom-full");
+    const popup = /<div id="([^"]+)" data-call-popover="" class="animate-pop-in absolute right-0 z-30 max-h-/.exec(button);
     expect(popup).not.toBeNull();
-    expect(header).toContain(`aria-controls="${popup![1]}"`);
-    const composer = render(createElement(CallButton, { bot, placement: "composer" }));
-    expect(composer).toContain("Live calls use your own OpenAI key.");
-    expect(composer).toContain("bottom-full");
+    expect(button).toContain(`aria-controls="${popup![1]}"`);
     expect(render(createElement(CallButton, { bot: { ...bot, id: "juniper" } }))).not.toContain("OpenAI key");
     dismissStartPrompt("juniper");
     expect(render(createElement(CallButton, { bot }))).toContain("Open API keys");

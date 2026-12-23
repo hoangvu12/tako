@@ -66,48 +66,6 @@ describe("export-transcript", () => {
     expect(markdown).toContain("const x = 1;");
   });
 
-  it("formats group channel conversation with multiple distinct bot senders", () => {
-    const messages: Message[] = [
-      {
-        id: "m1",
-        role: "user",
-        kind: "text",
-        text: "Team, what is the status?",
-        at: new Date("2026-09-08T12:01:00Z").getTime(),
-      },
-      {
-        id: "m2",
-        role: "bot",
-        kind: "text",
-        text: "Research is complete.",
-        from: { botId: "b1", name: "Researcher", color: "blue" },
-        at: new Date("2026-09-08T12:02:00Z").getTime(),
-      },
-      {
-        id: "m3",
-        role: "bot",
-        kind: "text",
-        text: "Implementation is in progress.",
-        from: { botId: "b2", name: "Builder", color: "orange" },
-        at: new Date("2026-09-08T12:03:00Z").getTime(),
-      },
-    ];
-
-    const markdown = formatTranscriptMarkdown({
-      title: "Project Alpha",
-      messages,
-      isGroup: true,
-      exportedAt: fixedDate,
-    });
-
-    expect(markdown).toContain("# Group: Project Alpha");
-    expect(markdown).toContain("### **User**");
-    expect(markdown).toContain("### **Researcher**");
-    expect(markdown).toContain("Research is complete.");
-    expect(markdown).toContain("### **Builder**");
-    expect(markdown).toContain("Implementation is in progress.");
-  });
-
   it("formats option cards and tool activities cleanly", () => {
     const messages: Message[] = [
       {
@@ -176,7 +134,7 @@ describe("export-transcript", () => {
       { id: "b1", role: "bot", kind: "text", text: "Hey!", at: 1, from: { botId: "ada", name: "Ada", color: "blue" } },
       { id: "d1", role: "bot", kind: "digest", text: "[digest] · no tool activity observed in this turn · reply: Hey!", at: 2, from: { botId: "ada", name: "Ada", color: "blue" } },
     ];
-    const markdown = formatTranscriptMarkdown({ title: "Engineering Room", isGroup: true, messages, exportedAt: fixedDate });
+    const markdown = formatTranscriptMarkdown({ title: "Ada", messages, exportedAt: fixedDate });
     expect(markdown).toContain("Hey!");
     expect(markdown).not.toContain("[digest]");
     expect(markdown.match(/### \*\*Ada\*\*/g)).toHaveLength(1);

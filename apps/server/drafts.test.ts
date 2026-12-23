@@ -30,18 +30,18 @@ function memoryStore() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("composer drafts", () => {
-  it("keeps text and attachments isolated per bot or room", () => {
+  it("keeps text and attachments isolated per bot", () => {
     const store = memoryStore();
     const paste = pasteAttachment("bot paste");
     const file = fileAttachment("notes.txt", "/tmp/notes.txt", 12);
     setDraft(store, "bot:one", "hello");
     setDraftAttachments(store, "bot:one", [paste, file]);
-    setDraft(store, "group:two", "room text");
+    setDraft(store, "bot:two", "other text");
 
     expect(getDraft(store, "bot:one")).toBe("hello");
     expect(getDraftAttachments(store, "bot:one")).toEqual([paste, file]);
-    expect(getDraft(store, "group:two")).toBe("room text");
-    expect(getDraftAttachments(store, "group:two")).toEqual([]);
+    expect(getDraft(store, "bot:two")).toBe("other text");
+    expect(getDraftAttachments(store, "bot:two")).toEqual([]);
   });
 
   it("clears empty entries and ignores malformed stored attachments", () => {

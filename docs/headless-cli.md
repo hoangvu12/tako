@@ -63,17 +63,17 @@ redaction the transcript uses). Durations are written `90`, `90s`, `5m` or `2h`.
 
 ## Commands
 
-Run `tako help VERB` for any of these. A TARGET is a bot or room by
-name or id, or `--bot ID`, `--channel ID` or `--thread ID`; `--task ID` picks
+Run `tako help VERB` for any of these. A TARGET is a bot by
+name or id, or `--bot ID` or `--thread ID`; `--task ID` picks
 one of its conversations.
 
 | Command | What it does |
 |---|---|
 | `doctor [--wait 2m]` | Checks the server answers, is new enough, who you are to it (and when your session expires), that an engine is ready, and whether bots have a browser. |
-| `bots`, `channels`, `models` | Your bots and what each is doing, your rooms, the engines and the models each offers. |
+| `bots`, `models` | Your bots and what each is doing, the engines and the models each offers. |
 | `messages TARGET [--limit 30]` | The latest messages of a conversation. |
 | `send TARGET TEXT` | Sends one message and returns at once. `--send-id ID` makes a retry safe: the same id never sends twice. |
-| `run TARGET TEXT` | Gives a bot or room one job and waits until it is done (below). |
+| `run TARGET TEXT` | Gives a bot one job and waits until it is done (below). |
 | `wait TARGET` | Waits on work already running. |
 | `interrupt TARGET [--tree]` | Presses Stop. `--tree` also stops every teammate still working on its job, in that teammate's own conversation. |
 | `export TARGET --out DIR` | Writes a conversation's job to a folder (below). |
@@ -81,7 +81,7 @@ one of its conversations.
 | `team apply FILE`, `team export --out FILE` | Makes the workspace match a team file, or writes one (below). |
 | `engine set KIND`, `engine list` | Gives the workspace an engine key without a screen (below). |
 | `connect [URL]` | Gets a token for a workspace elsewhere. |
-| `new-bot`, `new-channel`, `set-model`, `edit` | Make a bot or a room, change a bot's model, rewrite an earlier message. |
+| `new-bot`, `set-model`, `edit` | Make a bot, change a bot's model, rewrite an earlier message. |
 | `mcp` | The dusk bot MCP server on stdin and stdout ([docs/mcp-server.md](mcp-server.md)). |
 | `update [--check] [--yes]`, `update --auto\|--no-auto`, `version [--check]` | Whether a newer dusk bot is out, what changed for the server, and how to update this install ([Updating](self-hosting.md#updating)). `--check` exits 0 when up to date and 10 when an update is available. `--no-auto` stops a release-package install from updating itself; `--auto` turns it back on. |
 
@@ -114,9 +114,8 @@ conversation and when the job began (`since`), so a later `tako wait
 
 A teammate the bot sent a one-way notice to, or one still working after the
 bot was stopped, does not hold the job open: nobody is waiting on it. A
-message no turn ran for at all (a room set to answer mentions, sent a message
-that names nobody; a queued message removed before its turn) is not a job
-done: `run` ends with `state: "idle"` and exit 1.
+message no turn ran for at all (a queued message removed before its turn) is
+not a job done: `run` ends with `state: "idle"` and exit 1.
 
 With `--json` the result carries the job's `state` (`completed`, `idle`,
 `needs-input`, `failed`, `stalled` or `timed-out`), which the exit code
@@ -180,8 +179,8 @@ lists are removed first, and nothing else in the folder is touched.
 tako events --job 3f2a… --until-settled > events.jsonl
 ```
 
-One JSON line per event: messages as they are written and changed, threads,
-bots and rooms. `--kind` names the kinds to print instead of those
+One JSON line per event: messages as they are written and changed, threads
+and bots. `--kind` names the kinds to print instead of those
 (`--kind message,runtime` is messages and token-level events); `--screens`
 adds live screen frames. `--thread ID` (repeatable) keeps one conversation's
 events; `--job ID` follows every conversation of that job as it grows, and
@@ -215,7 +214,7 @@ machine). Changing keys needs a session with full access.
 
 A team file says what the workspace should have: teams and their briefs, bots
 with their standing instructions, models, approval levels and computers,
-skills, rooms, and the engines they run on. Write it in YAML or JSON.
+skills, and the engines they run on. Write it in YAML or JSON.
 
 ```sh
 tako team apply launch-room.yaml             # plan, then apply
@@ -241,7 +240,7 @@ case), or by `was:` when you rename one; of two bots with one name, the one
 already in the file's team. A rename onto a name another bot has is refused.
 A field the file leaves out is left as it is (a new `model` on the same engine
 keeps the bot's effort). Teams are never deleted, nor skills the file does not
-list. Bots and rooms a team no longer lists are deleted only with `--prune`,
+list. Bots a team no longer lists are deleted only with `--prune`,
 and only in a team marked `prune: true`. Apply is not atomic: if a step is
 refused it stops, says what it had already done, and exits 1; applying again
 carries on. A bot that is in the middle of a turn is changed once it is idle,
@@ -265,7 +264,7 @@ defaults: BOT FIELDS                        # every bot gets these unless it set
 teams:
   - name: Launch Room                       # 1-60 characters
     brief: TEXT | { file: PATH }            # the team's shared instructions
-    prune: false                            # --prune may delete its bots and rooms the file leaves out
+    prune: false                            # --prune may delete its bots the file leaves out
 bots:                                       # at least one
   - name: Room Lead                         # 1-100 characters, unique
     was: Old name                           # rename that bot instead of making a new one
@@ -284,11 +283,6 @@ bots:                                       # at least one
     tools: { allow: [SELECTOR], deny: [SELECTOR] }   # docs/tool-selection.md; {} means every tool
     skills:
       - { file: skills/launch-report/SKILL.md, enabled: true }
-rooms:
-  - name: Rehearsal
-    team: Launch Room
-    members: [Room Lead, Priya]             # bot names
-    brief: TEXT | { file: PATH }
 ```
 
 Paths are relative to the team file. Apply refuses (exit 2), naming where:
@@ -298,8 +292,7 @@ path on the server (`/work/room`, or `C:\work\room` on a Windows server; `~`
 is refused too: it would not mean the same there), a missing file or
 environment variable, a key written into the file, and anything longer than
 the app takes (a name or title on more than one line or over 100 or 200
-characters, a soul or team brief over 24,000 bytes, a room brief over 12,000
-characters, a skill over 256 KiB). It warns about a bot with no `computer`: on
+characters, a soul or team brief over 24,000 bytes, a skill over 256 KiB). It warns about a bot with no `computer`: on
 `auto` it may ask which computer to use, and nobody is there to answer a
 headless run. An engine's key, and a base URL kept as a secret, are read only
 when they have to be written: when the engine has no key yet, or with
@@ -309,8 +302,7 @@ and paths in the file may use either separator, so the same file applies
 alike from a Windows checkout and from Linux CI.
 
 Before it writes anything, apply also checks the file against the server
-(exit 1): every `model` must be one its engine offers, every room member a bot
-that exists or that the file makes, and every `tools` selection one the bot's
+(exit 1): every `model` must be one its engine offers, and every `tools` selection one the bot's
 engine can hold. Claude, Codex and the other agent engines limit only MCP
 tools (`mcp:SERVER:TOOL`); a `native:` selector for one of them would stop
 every turn it runs, so apply refuses it (docs/tool-selection.md lists which

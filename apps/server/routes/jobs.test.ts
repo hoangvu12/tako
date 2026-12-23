@@ -11,7 +11,6 @@ import type { RequestAuth } from "../request-auth.ts";
 import { requiredScope } from "../request-auth.ts";
 import type { Assignment } from "../runtime/types.ts";
 import { Store } from "../store.ts";
-import { memberRunThreadId } from "../room-member-runs.ts";
 import { createJobRoutes } from "./jobs.ts";
 import { dispatchRoutes } from "./table.ts";
 
@@ -46,7 +45,6 @@ async function serve(f: Fixture, recheckMs = 60_000): Promise<string> {
       const rows = f.rowsOf ? f.rowsOf(threadId) : f.rows;
       return { scopes: rows.filter((row) => !row.parentId).map((row) => row.id), rows };
     } },
-    groupThreadIsWorking: () => false,
     viewerFor: () => ({ kind: "all" }),
     visibleTo: () => ({ thread: (threadId: string) => !f.hidden.has(threadId) }) as VisibleSet,
     sessions: { isLive: (id: string) => id === "phone" && f.session?.live === true },
@@ -100,7 +98,7 @@ describe("GET /api/threads/:id/job", () => {
     const { status, body } = await get(base, `/api/threads/${f.threadId}/job?since=0`);
     expect(status).toBe(200);
     expect(body).toMatchObject({ threadId: f.threadId, scope: "job", since: 0, now: 5_000, state: "completed", roots: ["root"],
-      conversation: { kind: "bot", busy: false, queued: 0 } });
+      conversation: { busy: false, queued: 0 } });
     expect((await get(base, `/api/threads/${f.threadId}/job`)).body.since).toBe(5_000);
     expect((await get(base, "/api/threads/nobody/job")).status).toBe(404);
     f.hidden.add(f.threadId);
@@ -109,22 +107,6 @@ describe("GET /api/threads/:id/job", () => {
     expect((await get(base, `/api/threads/${f.threadId}/job?scope=all`)).status).toBe(400);
     expect((await get(base, `/api/threads/${f.threadId}/job?wait=999999`)).status).toBe(400);
     expect((await get(base, `/api/threads/${f.threadId}/job?since=-1`)).status).toBe(400);
-  });
-
-  it("counts work a room member's own run handed on as the room's job", async () => {
-    const f = fixture();
-    const room = f.store.createGroup("Planning", [f.botId]);
-    const seat = room.memberIds[0]!;
-    const memberRun = memberRunThreadId(room.threadId, seat);
-    const handedOn = f.root({ requester: { kind: "person", threadId: memberRun, botId: seat },
-      assignee: { botId: seat, destination: { kind: "standing_thread", threadId: memberRun } } });
-    f.rowsOf = (threadId) => threadId === memberRun ? [handedOn] : [];
-    const base = await serve(f);
-
-    const { status, body } = await get(base, `/api/threads/${room.threadId}/job?since=0`);
-
-    expect(status).toBe(200);
-    expect(body).toMatchObject({ state: "running", roots: ["root"], conversation: { kind: "room" } });
   });
 
   it("holds a read until the job changes, waking on the store's change feed", async () => {

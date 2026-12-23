@@ -45,7 +45,6 @@ export interface InstanceRouteDeps {
   cliProbeEnvironment(): NodeJS.ProcessEnv;
   threadBusy(botId: string, threadId: string): boolean;
   botForThread(botId: string, threadId: string): Pick<{ modelSelection: ModelSelection }, "modelSelection"> | null;
-  activeGroupTurnForBot(botId: string): { threadId: string } | null;
   /** The server's tested-AI record (apps/server/tested-ai.ts): a check there also settles the new-bot default. */
   checkInstance?(instance: ProviderInstance): Promise<EngineCheck>;
   /** This server is a dusk cloud: an address on the person's own computer or network is out of its reach. */
@@ -71,7 +70,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
   const {
     store, cfg, registry, sessions, providerAuthSessions, providerConfigBusy, providerInstancesChanging,
     persistProviderInstance, configStatus, broadcast, testCliBinary, cliProbeEnvironment, threadBusy,
-    botForThread, activeGroupTurnForBot,
+    botForThread,
   } = deps;
   const describeInstances = async () => withEndpointUrls(await deps.describeInstances(), cfg.instances ?? {});
   /** Bots, their backups and threads, the new-bot default, or a turn running on it: a provider in use can't go away. */
@@ -81,7 +80,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
   const busyProviderSelections = () => store.bots.flatMap((bot) => {
     const busyTasks = store.tasks(bot.id).filter((task) => threadBusy(bot.id, task.threadId));
     const selections = busyTasks.map((task) => botForThread(bot.id, task.threadId)!.modelSelection);
-    if (activeGroupTurnForBot(bot.id) || (bot.busy && busyTasks.length === 0)) selections.push(bot.modelSelection);
+    if (bot.busy && busyTasks.length === 0) selections.push(bot.modelSelection);
     return selections;
   });
   /** After the app installed its own copy of an engine whose CLI found a copy that does not start: point the engine at the

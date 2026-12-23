@@ -84,7 +84,6 @@ export function createMcpChat(deps: McpChatDeps) {
    * to a card applies the change. */
   function mcpServerDeps(bot: BotRecord, threadId: string, generation?: string, openedThread?: OpenedThread): Omit<InternalMcpDeps, "readBody"> {
     const sender = openedThread ? withThreadMcp(bot, openedThread.id) : bot;
-    const from = store.groupByThread(threadId) ? { botId: sender.id, name: sender.name, color: sender.color } : undefined;
     return {
       sender, threadId, ...(openedThread ? { openedThreadTitle: openedThread.title } : {}),
       fullAccess: () => fullAccessForSource(sender.id, threadId),
@@ -108,12 +107,12 @@ export function createMcpChat(deps: McpChatDeps) {
       botKeep: (server) => mcpServersHost.botKeep(server, sender.id),
       ownCwd: () => (existsSync(workspaceDir(sender.id)) ? workspaceDir(sender.id) : DATA_DIR),
       decide: (summary, applied) => appendDecision(DATA_DIR, { threadId, botId: sender.id, botName: sender.name, tool: "mcp_server", summary, decision: "auto-approved", source: applied }),
-      activity: (label, call) => showMcpActivity(store, { threadId, turnId: liveTurnByThread.get(threadId), ...(from ? { from } : {}) }, call, label),
+      activity: (label, call) => showMcpActivity(store, { threadId, turnId: liveTurnByThread.get(threadId) }, call, label),
       language: () => threadLanguage(threadId),
       usedBy: (name) => store.bots.filter((bot) => bot.id !== sender.id && !bot.hidden && Object.hasOwn(mcpServersHost.mounted(bot), name) && canUseMcpServer(bot.toolScope, name)).map((bot) => bot.name),
       claudeCodeServerKeys: () => (deps.runsClaudeCode(sender) ? deps.claudeCodeServerKeys() : []),
-      requestApproval: ({ action, name, subtitle, targetHash, fields }) => mcpRequests.propose({ action, name, botId: sender.id, threadId, targetHash, ...(openedThread ? { forThread: openedThread.id } : {}) }, subtitle, fields, from),
-      requestSignIn: (name, server) => mcpSignInCards.request({ bot: sender, threadId, ...(from ? { from } : {}) }, name, server),
+      requestApproval: ({ action, name, subtitle, targetHash, fields }) => mcpRequests.propose({ action, name, botId: sender.id, threadId, targetHash, ...(openedThread ? { forThread: openedThread.id } : {}) }, subtitle, fields),
+      requestSignIn: (name, server) => mcpSignInCards.request({ bot: sender, threadId }, name, server),
     };
   }
 

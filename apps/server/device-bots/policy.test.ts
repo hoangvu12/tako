@@ -5,7 +5,7 @@ import { prefixesWithoutRoutes, routesIn, samplePath, serverSources, unreadableM
 import { ANSWERED_WHERE_ASKED } from "./answered-where-asked.ts";
 import { FIRST_MATCHING_POLICY, policyFor } from "./policy.ts";
 
-const NAMES_ONE = new Set(["bot", "bots", "botId", "botIds", "memberIds", "threadId", "groupId", "routineId"]);
+const NAMES_ONE = new Set(["bot", "bots", "botId", "botIds", "threadId", "routineId"]);
 const BOT_TOOLS_OR_TESTS = /^\/api\/(internal|testing)\//;
 const policyRoutes = FIRST_MATCHING_POLICY.map(([route]) => route.split(" ") as [string, string]);
 const below = (path: string) => path.slice(0, path.indexOf(":"));
@@ -21,10 +21,10 @@ describe("which Device answers a route", () => {
 
   it("is decided for every method of every public route the server has", () => {
     const undecided = routes.flatMap((route) => route.methods.filter((method) => !stayers.has(`${method} ${route.shown}`) && !hasPolicy(method, route)).map((method) => `${method} ${route.shown}`)).sort();
-    expect(undecided, "with linked devices, a bot, room, chat or routine may live on another one. Give the route a policy in FIRST_MATCHING_POLICY (apps/server/device-bots/policy.ts), or list it in ANSWERED_WHERE_ASKED (answered-where-asked.ts) under the reason it stays").toEqual([]);
+    expect(undecided, "with linked devices, a bot, chat or routine may live on another one. Give the route a policy in FIRST_MATCHING_POLICY (apps/server/device-bots/policy.ts), or list it in ANSWERED_WHERE_ASKED (answered-where-asked.ts) under the reason it stays").toEqual([]);
   });
 
-  it("is decided on purpose for every Action that names a bot, room, chat or routine", () => {
+  it("is decided on purpose for every Action that names a bot, chat or routine", () => {
     const staysOnPurpose = (method: string, path: string) => routes.some(({ shown, matches }) => matches.test(path) && stayers.get(`${method} ${shown}`)?.whyNamedIdsStayHere);
     const local = ACTION_CATALOG.filter((action) => Object.keys(action.input.shape).some((field) => NAMES_ONE.has(field)))
       .filter((action) => !policyFor(action.method, samplePath(action.path)) && !staysOnPurpose(action.method, samplePath(action.path)))

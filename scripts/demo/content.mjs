@@ -265,22 +265,6 @@ export function threads() {
   };
 }
 
-export const ROOMS = [
-  {
-    key: "standup", name: "Shop standup", members: ["nova", "quill", "rivet", "echo"],
-    responder: { kind: "member", botId: "nova" },
-    bulletin: "Daily standup for the Juniper Lane test team. What you did, what's next, what's blocked. One line each.",
-    ago: 3 * H,
-    lines: [
-      { from: null, text: "Morning, quick standup please." },
-      { from: "nova", text: "Price comparison is done; shipping is our weak spot. Next: a free-shipping test plan." },
-      { from: "quill", text: "Holiday email drafted. Blocked on a subject line pick." },
-      { from: "rivet", text: "Checkout fix is on the preview link. Next: ship it after a phone test." },
-      { from: "echo", text: "Two breakage claims waiting for a yes on replacements." },
-    ],
-  },
-];
-
 export const MEMORY = {
   nova: {
     file: "# Nova's memory\n\n- Juniper Lane sells 350 ml mugs at 28 plus 9 shipping.\n- The owner cares most about repeat customers, then new ones.\n- Competitors checked monthly: Clayhouse Studio, North Kiln, Glaze & Co.\n",

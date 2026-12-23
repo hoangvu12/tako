@@ -102,8 +102,8 @@ function sectionLines(summary: string | undefined, heading: string): string[] {
   return out;
 }
 
-function earlierQuotes(previous: string | undefined, heading: string): string[] {
-  return sectionLines(previous, heading).flatMap((line) => {
+function earlierQuotes(previous: string | undefined): string[] {
+  return sectionLines(previous, PERSON_WORDS_HEADING).flatMap((line) => {
     if (!line.startsWith("- \"")) return [];
     try { return [String(JSON.parse(line.slice(2)))]; } catch { return []; }
   });
@@ -114,12 +114,12 @@ const STANDING = /\b(?:actually|correction|instead|not\s+\d|no longer|changed? m
 
 /** Every message the person sent, oldest first; past the budget the first (the opening ask), the newest and, between
  * them, the newest corrections and rules (half the room left after the opening ask) stay. */
-export function personWords(history: readonly ReplayEntry[], previous?: string, maxBytes = QUOTES_BYTES, heading = PERSON_WORDS_HEADING): string {
-  const said = [...earlierQuotes(previous, heading), ...history.filter(entry => entry.role === "user" && entry.text.trim()).map(entry => entry.text.trim())];
+export function personWords(history: readonly ReplayEntry[], previous?: string, maxBytes = QUOTES_BYTES): string {
+  const said = [...earlierQuotes(previous), ...history.filter(entry => entry.role === "user" && entry.text.trim()).map(entry => entry.text.trim())];
   if (!said.length) return "";
   const lines = said.map(text => `- ${JSON.stringify(boundedContextText(redactSecretsInText(text), QUOTE_BYTES))}`);
   const size = (line: string) => Buffer.byteLength(line) + 1;
-  let available = maxBytes - Buffer.byteLength(heading) - 64;
+  let available = maxBytes - Buffer.byteLength(PERSON_WORDS_HEADING) - 64;
   const kept = new Set<number>([0]);
   available -= size(lines[0]!);
   const total = lines.reduce((n, line) => n + size(line), 0);
@@ -140,7 +140,7 @@ export function personWords(history: readonly ReplayEntry[], previous?: string, 
     kept.add(i);
     available -= size(lines[i]!);
   }
-  const out = [heading];
+  const out = [PERSON_WORDS_HEADING];
   let skipped = 0;
   lines.forEach((line, i) => {
     if (!kept.has(i)) { skipped++; return; }
@@ -219,8 +219,6 @@ export interface CheckpointOptions {
   previous?: { id: string; summary: string };
   /** One line naming the file the folded tool results were saved to. */
   archive?: string;
-  /** Rooms quote several people under a heading of their own and keep fewer of their words. */
-  words?: { heading: string; maxBytes: number };
   /** Plan steps still open and questions still waiting, as the app holds them when the fold runs. */
   openWork?: { steps: readonly string[]; questions: readonly string[] };
 }
@@ -236,7 +234,7 @@ function openWorkSection(work: CheckpointOptions["openWork"]): string {
 /** The deterministic parts of a checkpoint: what no helper may paraphrase or drop. */
 export function checkpointAnchors(history: readonly ReplayEntry[], options: CheckpointOptions = {}): string {
   const previous = options.previous?.summary;
-  return [openWorkSection(options.openWork), personWords(history, previous, options.words?.maxBytes, options.words?.heading), identifierSection(history, previous, options.previous?.id), archiveSection(previous, options.archive)].filter(Boolean).join("\n\n");
+  return [openWorkSection(options.openWork), personWords(history, previous), identifierSection(history, previous, options.previous?.id), archiveSection(previous, options.archive)].filter(Boolean).join("\n\n");
 }
 
 /** A helper's checkpoint (or the excerpts standing in for one) followed by the anchors, within `maxBytes`. */

@@ -6,9 +6,9 @@ export type OneHomeFailing = { error: string | null; items?: OneHomeNotCarried[]
 export type OneHomeStayed = { name: string; needs?: string };
 type OneHomePhase =
   | { phase: "copy"; chats?: { done: number; total: number }; failing?: OneHomeFailing; updating?: true }
-  /** `waitingFor`: the bot or room whose work holds the move ("" when it has no name), and `waitingWhat` what it is;
+  /** `waitingFor`: the bot whose work holds the move ("" when it has no name), and `waitingWhat` what it is;
    * neither while it waits for a quiet moment or has not asked yet. */
-  | { phase: "wait"; waitingFor?: string; waitingWhat?: "bot" | "room" | "sign-in"; failing?: OneHomeFailing }
+  | { phase: "wait"; waitingFor?: string; waitingWhat?: "bot" | "sign-in"; failing?: OneHomeFailing }
   | { phase: "finishing"; failing?: OneHomeFailing }
   | { phase: "done"; at?: number; counts?: OneHomeCounts; phone: boolean; left?: OneHomeNotCarried[]; stayed?: OneHomeStayed[] };
 export interface OneHomeCounts { bots: number; skills: number; logins: number; onePassword: boolean; chats: number; routines: number }

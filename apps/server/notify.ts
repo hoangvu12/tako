@@ -1,5 +1,4 @@
 import type { Notification, NotifyKind } from "../../packages/shared/notification.ts";
-import { personMentionExcerpt } from "../../packages/shared/person-mention.ts";
 import { plainPreviewText } from "../web/src/lib/plain-preview.ts";
 import { conversationLanguage, serverLine, type ServerLineKey } from "./server-lines.ts";
 
@@ -45,13 +44,13 @@ export function buildNotification(
   bot: Omit<NotifyBot, "threadId"> & { threadId?: string },
   threadId: string,
   detail: string,
-  extra?: { avatarUrl?: string; group?: { id: string; name: string }; site?: string; label?: string; app?: string; check?: boolean; requestId?: string },
+  extra?: { avatarUrl?: string; site?: string; label?: string; app?: string; check?: boolean; requestId?: string },
 ): Notification | null {
   if (bot.notifications === false) return null;
 
   const body = summarize(detail, 140, { markdown: BOT_MARKDOWN_KINDS.has(kind) });
   const language = conversationLanguage(threadId);
-  const who = extra?.group ? serverLine(language, "server.notify.inRoom", { bot: bot.name, room: extra.group.name }) : bot.name;
+  const who = bot.name;
   const title = kind === "secret" ? serverLine(language, "server.notify.secret", { who, label: extra?.label ?? "" })
     : kind === "sign-in"
       ? extra?.app ? serverLine(language, "server.notify.connect", { who, app: extra.app })
@@ -64,34 +63,6 @@ export function buildNotification(
 
   const notification: Notification = { kind, botId: bot.id, botName: bot.name, threadId, title, body };
   if (extra?.avatarUrl) notification.avatarUrl = extra.avatarUrl;
-  if (extra?.group) notification.groupId = extra.group.id;
   if (extra?.requestId) notification.requestId = extra.requestId;
   return notification;
-}
-
-type MentionSource = {
-  activePath(threadId: string): readonly { role: string; kind: string; text?: string; turnId?: string; from?: { botId: string } }[];
-  bot(id: string): { name: string; hidden?: boolean } | null | undefined;
-};
-
-export function buildMentionNotification(
-  source: MentionSource,
-  bot: Omit<NotifyBot, "threadId"> & { avatarUrl?: string },
-  room: { id: string; name: string; dm?: boolean; memberIds: readonly string[] },
-  turn: { threadId: string; turnId?: string; reply: string; profileName?: string; tagged?: string },
-): Notification | null {
-  if (room.dm) return null;
-  const texts = turn.turnId
-    ? source.activePath(turn.threadId).filter((m) => m.role === "bot" && m.kind === "text" && m.turnId === turn.turnId && m.from?.botId === bot.id).map((m) => m.text ?? "")
-    : [turn.reply];
-  const botNames = room.memberIds.flatMap((id) => {
-    const member = source.bot(id);
-    return member && !member.hidden ? [member.name] : [];
-  });
-  for (const text of texts) {
-    const excerpt = personMentionExcerpt(text, { profileName: turn.profileName, botNames });
-    if (excerpt) return buildNotification("mention", { ...bot, threadId: turn.threadId }, turn.threadId, excerpt, { avatarUrl: bot.avatarUrl, group: room });
-  }
-  // `tagged`: the line that tagged the person as "@you" before the tag was rewritten as plain words; it still reaches them
-  return turn.tagged ? buildNotification("mention", { ...bot, threadId: turn.threadId }, turn.threadId, turn.tagged, { avatarUrl: bot.avatarUrl, group: room }) : null;
 }

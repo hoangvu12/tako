@@ -6,7 +6,7 @@ import { DUSK_MANAGE_PATH } from "../drivers/agents-manage-tool.ts";
 
 /** Security: app settings with no key, sign-in, safety, audit, computer or billing in them. */
 const MANAGED_APP_FIELDS = [
-  "defaultModelSelection", "newBots", "automaticRecovery", "cacheKeepWarm", "language", "computerName", "talkingStyle", "spokenProgress", "rooms", "context", "memory", "features",
+  "defaultModelSelection", "newBots", "automaticRecovery", "cacheKeepWarm", "language", "computerName", "talkingStyle", "spokenProgress", "context", "memory", "features",
 ] as const;
 
 const shown = (value: unknown): string => value === undefined ? "default" : JSON.stringify(value).slice(0, 200);

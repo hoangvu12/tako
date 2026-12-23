@@ -3,8 +3,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { escapeAttribute, splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import type { WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 
-const PATH_KEYS = new Set(["cwd", "pinnedCwd", "workspace", "configDir", "profileDirectory", "agentDir", "dataDir", "home", "cli", "path", "filePath", "localPath"]);
-const FOLDER_KEYS = new Set(["cwd", "pinnedCwd"]);
+const PATH_KEYS = new Set(["cwd", "workspace", "configDir", "profileDirectory", "agentDir", "dataDir", "home", "cli", "path", "filePath", "localPath"]);
 const FILE_KEYS = new Set(["path", "filePath", "localPath"]);
 const MAX_LEFT_BEHIND = 20;
 /** Standing instructions and memory, which name paths in prose. */
@@ -61,7 +60,7 @@ export function restorePaths(source: string, destination: string) {
       else if (typeof item !== "string" || !PATH_KEYS.has(key)) continue;
       else if (!definitions || !foreign(item)) value[key] = rebase(item);
       else if (FILE_KEYS.has(key)) leave(item);
-      else if (FOLDER_KEYS.has(key)) {
+      else if (key === "cwd") {
         leave(item);
         delete value[key];
         // Engine sessions are tied to the folder they started in, and their files stayed there too.
@@ -108,7 +107,7 @@ export function restorePaths(source: string, destination: string) {
   };
   return {
     fields: (value: unknown) => fields(value, false),
-    /** Bots, rooms, routines and settings: a working folder left on another kind of computer is cleared and noted. */
+    /** Bots, routines and settings: a working folder left on another kind of computer is cleared and noted. */
     definitions: (value: unknown, bot?: string) => fields(value, true, bot),
     text,
     message,

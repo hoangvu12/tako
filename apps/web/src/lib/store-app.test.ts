@@ -6,9 +6,8 @@ afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
 describe("store app", () => {
 
-  it("shows a bot's Designs on a computer only, and never a room's", () => {
+  it("shows a bot's Designs on a computer only", () => {
     expect(panelTabs()).toContain("designs");
-    expect(panelTabs("room")).not.toContain("designs");
     for (const kind of ["web", "android", "ios"]) {
       document.documentElement.dataset.mobileApp = kind;
       expect(panelTabs()).not.toContain("designs");
@@ -16,12 +15,11 @@ describe("store app", () => {
   });
 
   it("keeps the computer tab on the phone, the iPhone included, and leaves it out of the desktop panel", () => {
-    for (const of of ["bot", "room"] as const) expect(panelTabs(of)).not.toContain("computer");
+    expect(panelTabs()).not.toContain("computer");
     for (const kind of ["web", "android", "ios"]) {
       document.documentElement.dataset.mobileApp = kind;
       expect(screenViewAllowed()).toBe(true);
       expect(panelTabs()).toContain("computer");
-      expect(panelTabs("room")).toContain("computer");
     }
   });
 });

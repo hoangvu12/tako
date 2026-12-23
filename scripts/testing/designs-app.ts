@@ -190,8 +190,9 @@ export async function openDesignsApp(): Promise<DesignsApp> {
         page += 1;
         await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });
         await until("window.__frame", "the page");
-        await evaluate(`localStorage.clear(); localStorage.setItem(${JSON.stringify(SIDEBAR_DENSITY_KEY)}, "${sidebar}")`);
+        const { identifier } = await request("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.clear(); localStorage.setItem(${JSON.stringify(SIDEBAR_DENSITY_KEY)}, "${sidebar}")` });
         await reload();
+        await request("Page.removeScriptToEvaluateOnNewDocument", { identifier });
         if (width !== 1440) await app.resize(width, height);
         await app.slowTo(rate);
       },
@@ -235,7 +236,8 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       },
       type: async (text) => { await request("Input.insertText", { text }); },
       async settled() {
-        await until(`!document.getAnimations().some((one) => one.timeline === document.timeline && one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity)`, "the end of the move");
+        // Chrome leaves a transition with a negative currentTime running for good when Animation.setPlaybackRate changes under it.
+        await until(`!document.getAnimations().some((one) => one.timeline === document.timeline && one.playState === "running" && one.currentTime >= 0 && one.effect?.getComputedTiming().iterations !== Infinity)`, "the end of the move");
         await delay(50);
       },
       async slowTo(next) {

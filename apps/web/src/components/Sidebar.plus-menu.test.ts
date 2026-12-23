@@ -71,7 +71,9 @@ describe("the sidebar's + menu", () => {
     }
   });
 
-  it("offers neither to a User, who keeps New group chat", () => {
-    expect(plusMenu(false)).toEqual(["New group chat"]);
+  it("is not there for a User, who can't make a bot", () => {
+    fixture.values = [];
+    fixture.admin = false;
+    expect(render().filter((node) => node.type === "button" && String(node.props["aria-label"]).startsWith("New"))).toEqual([]);
   });
 });

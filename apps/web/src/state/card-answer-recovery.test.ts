@@ -3,7 +3,7 @@ import { createElement, type Dispatch } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Action, AppState, BotAnnouncement, Group, Message } from "./store";
+import type { Action, AppState, BotAnnouncement, Message } from "./store";
 
 class FixtureEventSource {
   static opened: FixtureEventSource[] = [];
@@ -26,10 +26,6 @@ const bot: BotAnnouncement = {
   tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
   messages: [question("ask"), question("again")],
 };
-const room = {
-  id: "room", threadId: "room-thread", name: "Room", memberIds: ["bot"], defaultResponder: { kind: "mentions" }, bulletin: "",
-  unread: false, createdAt: 1, messages: [question("room-ask")],
-} as unknown as Group;
 
 const answers: Record<string, unknown> = {
   "/api/instances": { instances: [] },
@@ -56,12 +52,11 @@ const send = async (frame: object) => {
 };
 const card = (owner: { messages: Message[] } | undefined, id: string) => owner?.messages.find((message) => message.id === id)?.card;
 const botCard = (id: string) => card(seen.bots.find((candidate) => candidate.id === "bot"), id);
-const roomCard = (id: string) => card(seen.groups.find((candidate) => candidate.id === "room"), id);
 
 beforeAll(async () => {
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string) => {
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], groups: [room] });
+    if (path.startsWith("/api/bots?")) return json({ bots: [bot] });
     if (path.endsWith("/respond")) return respond();
     return json(answers[path.replace(/\?since=[^&]*$/, "")] ?? {});
   });
@@ -86,13 +81,6 @@ describe("answering a waiting card", () => {
     expect(botCard("ask")?.answered).toBe("Left");
     await settle();
     expect(botCard("ask")?.answered).toBeUndefined();
-  });
-
-  it("does the same for a card in a room", async () => {
-    flushSync(() => dispatch({ type: "answerCard", botId: "bot", groupId: "room", threadId: "room-thread", messageId: "room-ask", answer: "Right" }));
-    expect(roomCard("room-ask")?.answered).toBe("Right");
-    await settle();
-    expect(roomCard("room-ask")?.answered).toBeUndefined();
   });
 
   it("keeps a card the server settled while the failed request was out", async () => {

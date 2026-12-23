@@ -851,10 +851,10 @@ export function clearChatMarkdownCache(): void {
   markdownCache.clear();
 }
 
-function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = NO_MENTION_PEERS, everyone = false, mentionPerson, delivered, reveal }: {
+function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = NO_MENTION_PEERS, mentionPerson, delivered, reveal }: {
   text: string; message?: MessageAttachmentContext;
   sourceStart?: number;
-  mentionPeers?: readonly MentionPeer[]; everyone?: boolean; mentionPerson?: MentionPerson;
+  mentionPeers?: readonly MentionPeer[]; mentionPerson?: MentionPerson;
   delivered?: DeliveredFiles;
   /** Words from this index on fade in (`.md-rv`), a step apart. */
   reveal?: { from: number; step: number };
@@ -881,11 +881,11 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
   }, [needsMath]);
   const mathPlugin = needsMath && katexReady ? katexPlugin : null;
   const mentions = source.includes("@"), linksThreads = threads.length > 0;
-  const variant = `${mathPlugin ? "math" : ""}\u0003${mentions ? `${peerSignature(mentionPeers)}\u0001${everyone ? 1 : 0}\u0001${mentionPerson?.profileName ?? ""}` : ""}\u0003${linksThreads ? `${threadListId(threads)}\u0001${currentBotId ?? ""}` : ""}`;
+  const variant = `${mathPlugin ? "math" : ""}\u0003${mentions ? `${peerSignature(mentionPeers)}\u0001${mentionPerson?.profileName ?? ""}` : ""}\u0003${linksThreads ? `${threadListId(threads)}\u0001${currentBotId ?? ""}` : ""}`;
   // Markdown is a plain function of its options (no hooks), so its elements can be kept and drawn again.
   const draw = () => {
     const remarkPlugins = [...BASE_REMARK_PLUGINS];
-    if (mentions) remarkPlugins.push([remarkMentions, { peers: mentionPeers, everyone, person: mentionPerson }]);
+    if (mentions) remarkPlugins.push([remarkMentions, { peers: mentionPeers, person: mentionPerson }]);
     if (linksThreads) remarkPlugins.push(remarkThreadRefs(threads, currentBotId));
     const rehypePlugins = reveal ? [...rehypePluginsFor(mathPlugin), rehypeRevealWords({ from: reveal.from })] : rehypePluginsFor(mathPlugin);
     return Markdown({ children: source, remarkPlugins, rehypePlugins, urlTransform: chatUrlTransform, components: MARKDOWN_COMPONENTS });
@@ -913,7 +913,7 @@ export const ChatMarkdown = memo(ChatMarkdownComponent, (previous, next) => (
   previous.text === next.text && previous.sourceStart === next.sourceStart
   && previous.reveal?.from === next.reveal?.from && previous.reveal?.step === next.reveal?.step
   && samePeers(previous.mentionPeers ?? NO_MENTION_PEERS, next.mentionPeers ?? NO_MENTION_PEERS)
-  && previous.everyone === next.everyone && sameMentionPerson(previous.mentionPerson, next.mentionPerson)
+  && sameMentionPerson(previous.mentionPerson, next.mentionPerson)
   && previous.message?.threadId === next.message?.threadId
   && previous.message?.messageId === next.message?.messageId
   && sameDelivered(previous.delivered, next.delivered)

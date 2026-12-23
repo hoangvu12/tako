@@ -47,7 +47,6 @@ export interface CloudMoveCheck {
     items: Array<{ key: string; kind: SendKind; label: string }>;
     parts: Array<{ key: string; label: string; parts: string[] }>;
     memory: Array<{ bot: string; path: string }>;
-    rooms: Array<{ id: string; name: string }>;
     connections: string[];
     conversations: string[];
     files: string[];

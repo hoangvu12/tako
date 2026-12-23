@@ -10,7 +10,6 @@ const REFUSED: Record<BotFilesRefusal, { status: number; error: string }> = {
   invalid: { status: 400, error: "That is not a chat's work folder." },
   missing: { status: 404, error: "That chat has no work folder." },
   linked: { status: 409, error: "That folder is a link to somewhere else, so it was left alone." },
-  room: { status: 409, error: "A room works in that folder, so it was left alone." },
   working: { status: 409, error: "The bot is working in that chat. Try again when it is done." },
   failed: { status: 500, error: "Some files could not be deleted. They may be open in another app." },
 };

@@ -25,11 +25,11 @@ function world() {
   const atlas = store.createBot({ name: "Atlas", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
   const pepper = store.createBot({ name: "Pepper", modelSelection: { instanceId: "codex", model: "gpt-5.5" } });
   const runs: Run[] = [];
-  const routineList: Array<{ botId: string; groupId?: string }> = [];
+  const routineList: Array<{ botId: string }> = [];
   const parked: TodaySources["parked"][number][] = [];
   const engines: Array<TodaySources["engines"][number]> = [];
   const sources = (): TodaySources => ({
-    bots: store.bots, groups: store.groups, engines, parked,
+    bots: store.bots, engines, parked,
     routines: { listRoutines: () => routineList, listRuns: () => runs },
   });
   const say = (threadId: string, message: Omit<Message, "id" | "at"> & { at: number }) => store.appendMessage(threadId, message);
@@ -147,14 +147,14 @@ describe("today's report", () => {
   it("shows a member only the bots they can see", () => {
     const w = seededDay();
     w.store.patchBot(w.pepper.id, { visibility: "admins" });
-    const visible = new VisibleSet(w.store.bots, w.store.groups, { kind: "member", email: "ada@example.test" });
+    const visible = new VisibleSet(w.store.bots, { kind: "member", email: "ada@example.test" });
     const member: TodayViewer = { admin: false, thread: (id) => visible.thread(id), routine: (run) => routineVisible(run, visible) };
     const report = todayReport(w.sources(), member, MIDNIGHT, NOW);
     expect(new Set(report.lines.map((line) => line.botId))).toEqual(new Set([w.atlas.id]));
     expect(report.tiles.map((tile) => tile.category)).toEqual(["emailRead", "draft", "emailSent", "report"]);
     expect(report.routines).toEqual({ ok: 1, failed: 1 });
     expect(report.routineCount).toBe(1);
-    const everyone = new VisibleSet(w.store.bots, w.store.groups, SEES_EVERYTHING);
+    const everyone = new VisibleSet(w.store.bots, SEES_EVERYTHING);
     expect(todayReport(w.sources(), { ...member, thread: (id) => everyone.thread(id), routine: (run) => routineVisible(run, everyone) }, MIDNIGHT, NOW).lines).toHaveLength(8);
   });
 

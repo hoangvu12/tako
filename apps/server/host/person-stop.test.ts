@@ -8,7 +8,7 @@ function world(over: { working?: string[]; asking?: boolean; threads?: string[] 
   const stop = createPersonStop({
     store: {
       appendMessage: (_threadId: string, row: Partial<Message>) => { rows.push(row); return row as Message; },
-      bot: () => ({ name: "Ada" }), botByThread: () => undefined, groupByThread: () => undefined, taskByThread: () => undefined,
+      bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined,
       tasks: () => (over.threads ?? ["t", "other"]).map((threadId) => ({ threadId })),
     } as unknown as PersonStopDeps["store"],
     routines: () => null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { stopped.push(threadId); },
@@ -115,7 +115,7 @@ describe("a Stop on a routine's run", () => {
   it("gives the routine's thread the Stop grace too, so a run whose engine never confirms still frees the chat", async () => {
     const graced: string[] = [], cancelled: string[] = [];
     const stop = createPersonStop({
-      store: { appendMessage: () => ({}) as Message, bot: () => ({ name: "Ada" }), botByThread: () => undefined, groupByThread: () => undefined, taskByThread: () => undefined, tasks: () => [] } as unknown as PersonStopDeps["store"],
+      store: { appendMessage: () => ({}) as Message, bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined, tasks: () => [] } as unknown as PersonStopDeps["store"],
       routines: () => ({ activeBotRunForBot: () => ({ id: "run-1", threadId: "t" }), cancelRun: async (id: string) => { cancelled.push(id); } }) as never,
       handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async () => {}, clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {},
       stopGrace: (threadId) => { graced.push(threadId); }, working: () => true, asking: () => false, language: () => undefined,

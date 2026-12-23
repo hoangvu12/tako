@@ -19,7 +19,7 @@ const bot = (id: string, name: string, more: Partial<Bot> = {}): Bot => ({ id, t
 function mountHome(bots: Bot[]) {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   setLocale("en");
-  let state: AppState = reducer({ ...initialState, connected: true }, { type: "hydrate", bots, groups: [], computerControl: {} });
+  let state: AppState = reducer({ ...initialState, connected: true }, { type: "hydrate", bots, computerControl: {} });
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   const draw = () => root!.render(createElement(PlatformContext.Provider, { value: webPlatform() },

@@ -42,18 +42,11 @@ const oneOff = (ask = "make me a chart"): ReviewMessage[] => [say("user", ask), 
 describe("counting tool steps", () => {
   it("counts the turn's tool rows, without setup chips or other turns", () => {
     const messages = [tool("t1", "Read"), tool("t1", "Bash"), tool("t1", "setting up", { setup: true }), tool("t2", "Edit"), say("bot", "done", "t1")];
-    expect(turnToolSteps(messages, "t1", BOT.id, false)).toBe(2);
+    expect(turnToolSteps(messages, "t1")).toBe(2);
   });
 
   it("counts only tool steps that worked", () => {
-    expect(turnToolSteps([tool("t1", "Read"), tool("t1", "Bash", { ok: false })], "t1", BOT.id, false)).toBe(1);
-  });
-
-  it("counts only the speaker's rows in a room", () => {
-    const me = { botId: BOT.id, name: BOT.name, color: "red" };
-    const other = { botId: "bot-2", name: "Pixel", color: "blue" };
-    const messages = [tool("t1", "Read", {}, me), tool("t1", "Bash", {}, other), tool("t1", "Edit", {}, me)];
-    expect(turnToolSteps(messages, "t1", BOT.id, true)).toBe(2);
+    expect(turnToolSteps([tool("t1", "Read"), tool("t1", "Bash", { ok: false })], "t1")).toBe(1);
   });
 });
 
@@ -65,7 +58,7 @@ describe("the review transcript", () => {
       messages.push(tool(`t${i}`, "Bash", { input: `ls ${i}` }));
       messages.push(say("bot", `answer ${i}`, `t${i}`));
     }
-    const text = reviewTranscript(messages, BOT, false);
+    const text = reviewTranscript(messages, BOT);
     expect(text).toContain("[Earlier in the conversation, summarised]");
     expect(text).toContain("Scout[tools: Bash]");
     expect(text).toContain("  [tool] Bash: ls 59");
@@ -76,20 +69,18 @@ describe("the review transcript", () => {
 
   it("stays within its size cap however long the turns are", () => {
     const messages = Array.from({ length: 200 }, (_, i) => say(i % 2 ? "bot" : "user", "y".repeat(5_000)));
-    expect(reviewTranscript(messages, BOT, false).length).toBeLessThanOrEqual(TRANSCRIPT_MAX_CHARS);
+    expect(reviewTranscript(messages, BOT).length).toBeLessThanOrEqual(TRANSCRIPT_MAX_CHARS);
   });
 
-  it("names other room speakers and notes skill receipts", () => {
-    const other = { botId: "bot-2", name: "Pixel", color: "blue" };
+  it("notes skill receipts", () => {
     const messages: ReviewMessage[] = [
       say("user", "make a chart"),
-      say("bot", "I can help", "t1", other),
+      say("bot", "I can help", "t1"),
       { role: "bot", kind: "options", from: { botId: BOT.id, name: BOT.name, color: "red" }, card: {
         title: "x", options: [], answered: "allow", skillRequest: { botId: BOT.id, name: "charting", action: "create" },
       } as unknown as ReviewMessage["card"] },
     ];
-    const text = reviewTranscript(messages, BOT, true);
-    expect(text).toContain("Pixel: I can help");
+    const text = reviewTranscript(messages, BOT);
     expect(text).toContain('[skill "charting" created]');
   });
 });
@@ -222,7 +213,7 @@ describe("the scheduler", () => {
         },
       }),
       busy: () => state.busy,
-      transcript: (_botId, threadId) => (threadId === "gone" ? null : { messages: overrides.messages?.(threadId) ?? [say("user", "make me a chart"), ...bigWorkflow("t1"), say("bot", "Here it is", "t1")], room: false }),
+      transcript: (_botId, threadId) => (threadId === "gone" ? null : { messages: overrides.messages?.(threadId) ?? [say("user", "make me a chart"), ...bigWorkflow("t1"), say("bot", "Here it is", "t1")] }),
       skills: () => skills.map((skill) => ({ ...skill, sha256: state.sha.get(skill.name) ?? skill.sha256 })),
       currentSha: (_botId, name) => state.sha.get(name) ?? null,
       apply: (_botId, threadId, change) => {
@@ -481,17 +472,17 @@ describe("the scheduler", () => {
     expect(await asked.review.run(BOT.id, "thread-a")).toMatchObject({ state: "applied", applied: ["chart-making"] });
     asked.review.stop();
 
-    const routine = harness({ transcript:() => ({ messages: oneOff("save this as a skill"), room: false, routine: "Morning brief" }) });
+    const routine = harness({ transcript:() => ({ messages: oneOff("save this as a skill"), routine: "Morning brief" }) });
     routine.review.noteTurn(BOT.id, "thread-r", 3);
     expect(await routine.review.run(BOT.id, "thread-r")).toMatchObject({ state: "nothing" });
   });
 
   it("calls a turn big only with enough steps across several tools, among the bot's latest turns", () => {
-    expect(bigWorkflowIn(bigWorkflow("t1"), BOT.id, false)).toBe(true);
-    expect(bigWorkflowIn(Array.from({ length: 30 }, () => tool("t1", "Bash")), BOT.id, false)).toBe(false);
-    expect(bigWorkflowIn(Array.from({ length: 30 }, (_, i) => tool(`t${i}`, ["Bash", "Read", "Edit"][i % 3]!)), BOT.id, false)).toBe(false);
+    expect(bigWorkflowIn(bigWorkflow("t1"))).toBe(true);
+    expect(bigWorkflowIn(Array.from({ length: 30 }, () => tool("t1", "Bash")))).toBe(false);
+    expect(bigWorkflowIn(Array.from({ length: 30 }, (_, i) => tool(`t${i}`, ["Bash", "Read", "Edit"][i % 3]!)))).toBe(false);
     const old = [...bigWorkflow("t0"), ...Array.from({ length: 5 }, (_, i) => tool(`t${i + 1}`, "Read"))];
-    expect(bigWorkflowIn(old, BOT.id, false)).toBe(false);
+    expect(bigWorkflowIn(old)).toBe(false);
   });
 
   it("tells the engine how long the review may take", async () => {

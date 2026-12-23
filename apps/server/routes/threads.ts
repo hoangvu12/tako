@@ -1,18 +1,17 @@
 import { basename, join } from "node:path";
 
-import type { WireBot, WireGroup } from "../../../packages/shared/wire.ts";
+import type { WireBot } from "../../../packages/shared/wire.ts";
 import {
   ATTACHMENTS_DIR, attachmentStorageUsage, clearAttachments, deleteAttachment, extensionForMime, FILE_MAX_BYTES, IMAGE_MAX_BYTES, imageMimeOf,
   parseAudioRange, readAttachment, saveFile, saveImageUpload, heifUploadAsPicture, refuseDamagedDocument, validateAttachmentUploadId, type SavedAttachment,
 } from "../attachments.ts";
+import { saysText } from "../delta-context.ts";
 import { deliveredCopy } from "../bot-attachment.ts";
 import { attachmentImageSize } from "../media-size.ts";
-import { memberBot, memberGroup, type Viewer, type VisibleSet } from "../bot-visibility.ts";
+import { memberBot, type Viewer, type VisibleSet } from "../bot-visibility.ts";
 import type { ComputerControl } from "../computer-control.ts";
 import { speakerOf, type PersonName } from "../replies.ts";
 import type { Coordinator } from "../coordinator.ts";
-import { saysText } from "../delta-context.ts";
-import type { GroupUsageReader } from "../group-thread-usage.ts";
 import { readMessage, searchMessagesAsync } from "../message-db.ts";
 import { pageMessage } from "../host/message-pages.ts";
 import {
@@ -21,7 +20,7 @@ import {
 } from "../message-file.ts";
 import { resolveRequestAuth, type RequestAuth, type ResolveOptions } from "../request-auth.ts";
 import type { queuedSteerSnapshot } from "../steer-queue.ts";
-import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
+import type { BotRecord, Message, Store } from "../store.ts";
 import type { ThreadPage } from "../thread-pages.ts";
 import { createJobRoutes } from "./jobs.ts";
 import { listReferenceFiles } from "../references.ts";
@@ -59,14 +58,12 @@ export type MessagePage = { messages: Array<Message | Record<string, unknown>>; 
 
 export interface ThreadRouteDeps {
   store: Pick<Store,
-    | "activeLeaf" | "activePath" | "bot" | "botByThread" | "bots" | "group" | "groupByThread" | "groupTaskByThread" | "groups" | "messagesFor"
+    | "activeLeaf" | "activePath" | "bot" | "botByThread" | "bots" | "messagesFor"
     | "onChange" | "sections" | "taskByThread" | "tasks" | "threadPreviews" | "withMediaSizes">;
   coordinator: Pick<Coordinator, "job">;
-  groupThreadIsWorking(groupId: string, threadId: string): boolean;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
   sessions: ResolveOptions["sessions"];
-  groupUsageReader: Pick<GroupUsageReader, "refresh">;
   sessionCookie: string;
   loopback: { trust: ResolveOptions["loopbackTrust"]; localBrowsers: boolean };
   /** The event stream's cursor now: a client that drew this snapshot resumes the stream from it instead of reading it again. */
@@ -80,15 +77,12 @@ export interface ThreadRouteDeps {
   olderPage(threadId: string, limit: number, before: string): MessagePage | null;
   messageWindow(threadId: string, messageId: string, limit: number): { messages: Array<Message | Record<string, unknown>>; hasMore: boolean } | null;
   publicBotQueuedMessages(): ReturnType<typeof queuedSteerSnapshot>;
-  publicGroupState(record: GroupRecord): WireGroup;
   wireBot(bot: BotRecord): WireBot;
   botComputerControlSnapshot(botId: string): ReturnType<ComputerControl["snapshot"]>;
   messageFileRootsForThread(senderId: string, threadId: string): string[];
   /** The folders a message in `threadId` may point at files in with @, for the bots in it. */
   referenceFileRoots?(auth: RequestAuth, threadId: string, botIds: readonly string[]): string[] | null;
   viewerFor(auth: RequestAuth): Viewer;
-  /** A room's unread mark as this person has read it (a Team Cloud); the room as it is anywhere else. */
-  groupFor?(auth: RequestAuth, group: WireGroup): WireGroup;
   visibleTo(viewer: Viewer): VisibleSet;
   /** Who uploaded each file: only its uploader discards it, and only while nothing uses it. */
   uploads: { note(auth: RequestAuth, name: string): void; owns(auth: RequestAuth, name: string): boolean };
@@ -98,12 +92,12 @@ export interface ThreadRouteDeps {
 
 export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
   const {
-    store, userName: userNameFor, sessions, groupUsageReader,
+    store, userName: userNameFor, sessions,
     sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
-    pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, publicGroupState, wireBot,
+    pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot,
     botComputerControlSnapshot, messageFileRootsForThread, viewerFor, visibleTo,
   } = deps;
-  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, groupThreadIsWorking: deps.groupThreadIsWorking, viewerFor, visibleTo, sessions });
+  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, viewerFor, visibleTo, sessions });
   const handle = async ({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<unknown> => {
     let m: RegExpMatchArray | null = null;
     const visible = visibleTo(viewerFor(auth));
@@ -111,17 +105,15 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     const companionMutationToken = deps.companionMutationToken();
     const cliOwnerToken = deps.cliOwnerToken();
     if (method === "GET" && path === "/api/bots") {
-      try { groupUsageReader.refresh(); } catch { }
       const cursor = deps.streamCursor?.();
       const limit = pageSize(url.searchParams.get("messages"));
       if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
       // tasks stays explicit: clients expect [] where wireBot() would omit the key.
       const shownBots = store.bots.filter((bot) => visible.bot(bot.id));
-      const shownGroups = store.groups.filter((group) => visible.group(group.id));
       const selective = url.searchParams.has("selected");
       const requested = url.searchParams.get("selected");
-      const selected = shownBots.some((bot) => bot.id === requested) || shownGroups.some((group) => group.id === requested)
-        ? requested : shownBots[0]?.id ?? shownGroups[0]?.id;
+      const selected = shownBots.some((bot) => bot.id === requested)
+        ? requested : shownBots[0]?.id;
       const loadedThreads: string[] = [];
       const botViews = shownBots.map((bot) => {
         const wired = wireBot(bot);
@@ -129,10 +121,8 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         return { bot, shown: memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible) };
       });
       const previews = selective
-        ? store.threadPreviews([
-          ...botViews.flatMap(({ bot, shown }) => bot.id !== selected && typeof shown.threadId === "string" ? [shown.threadId] : []),
-          ...shownGroups.filter((group) => group.id !== selected).map((group) => group.threadId),
-        ], limit ?? DEFAULT_PAGE)
+        ? store.threadPreviews(
+          botViews.flatMap(({ bot, shown }) => bot.id !== selected && typeof shown.threadId === "string" ? [shown.threadId] : []), limit ?? DEFAULT_PAGE)
         : new Map<string, ThreadPage>();
       const snapshotPage = (ownerId: string, threadId: string): MessagePage & { previewMessages?: Array<Message | Record<string, unknown>> } => {
         if (!selective || ownerId === selected) {
@@ -150,11 +140,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
           ({ ...shown, ...(typeof shown.threadId === "string" ? snapshotPage(bot.id, shown.threadId) : { messages: [], hasMore: false, activeLeafId: null }) })),
         botQueuedMessages: visible.everything ? queued : Object.fromEntries(Object.entries(queued).filter(([threadId]) => visible.thread(threadId))),
         sections: visible.sections(store.sections),
-        groups: shownGroups.map((g) => {
-          const group = publicGroupState(g);
-          const room = { ...(deps.groupFor?.(auth, group) ?? group), ...snapshotPage(g.id, g.threadId) };
-          return visible.everything || !visible.member ? room : memberGroup(room);
-        }),
         computerControl: Object.fromEntries(
           shownBots.map((bot) => {
             const snapshot = botComputerControlSnapshot(bot.id);
@@ -173,14 +158,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       if (!bot || !visible.bot(bot.id)) return json(res, 404, { error: "no such bot" });
       const wired = wireBot(bot);
       return json(res, 200, { bot: memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible) });
-    }
-
-    if (method === "GET" && (m = path.match(/^\/api\/groups\/([\w-]+)$/))) {
-      const record = store.group(m[1]!);
-      if (!record || !visible.group(record.id)) return json(res, 404, { error: "no such room" });
-      const group = publicGroupState(record);
-      const room = deps.groupFor?.(auth, group) ?? group;
-      return json(res, 200, { group: visible.everything || !visible.member ? room : memberGroup(room) });
     }
 
     if (method === "GET" && path === "/api/transcripts") {
@@ -204,14 +181,13 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         const main = shown.mainThreadId;
         if (typeof main === "string" && main !== shown.threadId && shown.tasks?.some((task) => task.threadId === main)) add(main);
       }
-      for (const group of store.groups) if (visible.group(group.id)) add(group.threadId);
       return json(res, 200, { threads });
     }
 
     m = path.match(/^\/api\/threads\/([\w-]+)\/messages$/);
     if (m && method === "GET") {
       const threadId = m[1];
-      if (!store.botByThread(threadId) && !store.groupByThread(threadId)) {
+      if (!store.botByThread(threadId)) {
         return json(res, 404, { error: "no such conversation" });
       }
       const limit = pageSize(url.searchParams.get("limit"));
@@ -235,7 +211,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     m = path.match(/^\/api\/threads\/([\w-]+)\/messages\/([\w-]+)\/image$/);
     if (m && method === "GET") {
       // messagesFor caches a ThreadState for any id it is handed, so unknown ids 404 first.
-      if (!store.botByThread(m[1]) && !store.groupByThread(m[1])) {
+      if (!store.botByThread(m[1])) {
         return json(res, 404, { error: "no such conversation" });
       }
       const message = store.messagesFor(m[1]).find((msg) => msg.id === m![2]);
@@ -251,7 +227,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
 
     m = path.match(/^\/api\/threads\/([\w-]+)\/messages\/([\w-]+)\/tool$/);
     if (m && method === "GET") {
-      if (!store.botByThread(m[1]) && !store.groupByThread(m[1])) return json(res, 404, { error: "no such conversation" });
+      if (!store.botByThread(m[1])) return json(res, 404, { error: "no such conversation" });
       const message = readMessage(m[1], m[2]);
       if (message?.tool?.output === undefined) return json(res, 404, { error: "no tool output on that message" });
       return json(res, 200, { output: message.tool.output });
@@ -268,8 +244,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       }
       const threadId = m[1]!;
       const directBot = store.botByThread(threadId);
-      const group = directBot ? undefined : store.groupByThread(threadId);
-      if (!directBot && !group) return json(res, 404, { error: "no such conversation" });
+      if (!directBot) return json(res, 404, { error: "no such conversation" });
 
       const message = store.messagesFor(threadId).find((candidate) => candidate.id === m![2]);
       if (!message) return json(res, 404, { error: "no such message" });
@@ -538,7 +513,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const rawLimit = url.searchParams.get("limit");
       const limit = rawLimit ? Math.min(Math.max(Number(rawLimit) || 0, 1), 100) : 40;
       const threadId = url.searchParams.get("threadId")?.trim() || undefined;
-      if (threadId && ((!store.botByThread(threadId) && !store.groupByThread(threadId)) || !visible.thread(threadId))) {
+      if (threadId && (!store.botByThread(threadId) || !visible.thread(threadId))) {
         return json(res, 404, { error: "no such conversation" });
       }
       const activePaths = new Map<string, Set<string>>();
@@ -562,18 +537,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         .slice(0, limit)
         .map((hit) => {
           const bot = store.botByThread(hit.threadId);
-          const group = bot ? undefined : store.groupByThread(hit.threadId);
-          if (!bot && !group) return null;
-          const active = onActivePath(hit.threadId, hit.messageId);
-          if (bot) {
-            const task = store.taskByThread(bot.id, hit.threadId);
-            return { ...hit, botId: bot.id, name: bot.name, task: task?.title, onActivePath: active };
-          }
-          if (group) {
-            const task = store.groupTaskByThread(group.id, hit.threadId);
-            return { ...hit, groupId: group.id, name: group.name, task: task?.title, onActivePath: active };
-          }
-          return null;
+          if (!bot) return null;
+          const task = store.taskByThread(bot.id, hit.threadId);
+          return { ...hit, botId: bot.id, name: bot.name, task: task?.title, onActivePath: onActivePath(hit.threadId, hit.messageId) };
         })
         .filter((hit): hit is NonNullable<typeof hit> => hit !== null);
       return json(res, 200, { hits });
@@ -583,10 +549,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     if (m && method === "GET") {
       const threadId = m[1]!;
       const bot = store.botByThread(threadId);
-      const group = bot ? undefined : store.groupByThread(threadId);
-      if ((!bot && !group) || !visible.thread(threadId)) return json(res, 404, { error: "no such conversation" });
+      if (!bot || !visible.thread(threadId)) return json(res, 404, { error: "no such conversation" });
       const query = (url.searchParams.get("q") ?? "").slice(0, 80);
-      const roots = deps.referenceFileRoots?.(auth, threadId, bot ? [bot.id] : group!.memberIds) ?? null;
+      const roots = deps.referenceFileRoots?.(auth, threadId, [bot.id]) ?? null;
       if (!roots) return json(res, 403, { error: "only the owner or an admin can point at this computer's files" });
       res.setHeader("cache-control", "private, no-store");
       return json(res, 200, { files: await listReferenceFiles(roots, query) });
@@ -596,15 +561,12 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     if (m && method === "GET") {
       const threadId = m[1];
       const bot = store.botByThread(threadId);
-      const group = bot ? undefined : store.groupByThread(threadId);
-      if (!bot && !group) return json(res, 404, { error: "no such conversation" });
+      if (!bot) return json(res, 404, { error: "no such conversation" });
       const format = url.searchParams.get("format") ?? "markdown";
       if (format !== "markdown" && format !== "json") {
         return json(res, 400, { error: "format must be markdown or json" });
       }
-      const title = bot
-        ? (store.taskByThread(bot.id, threadId)?.title || bot.name)
-        : (store.groupTaskByThread(group!.id, threadId)?.title || group!.name);
+      const title = store.taskByThread(bot.id, threadId)?.title || bot.name;
       const filename = (title.replace(/[^\w\- ]+/g, "").trim() || "conversation").slice(0, 60);
       const messages = store.activePath(threadId);
       if (format === "json") {
@@ -621,7 +583,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         const sentBy = speakerOf(userName, msg);
         const who = msg.role === "user"
           ? msg.via === "api" ? `${sentBy} (via the local API)` : sentBy
-          : (msg.from?.name ?? bot?.name ?? "Bot");
+          : (msg.from?.name ?? bot.name);
         if (saysText(msg) && msg.text) lines.push(`**${who}:**`, "", msg.text, "");
         else if (msg.kind === "activity" && msg.tool) lines.push(`> ${msg.tool.name}`, "");
         else if (msg.kind === "screen") lines.push("> [screen capture]", "");

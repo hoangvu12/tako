@@ -26,17 +26,8 @@ const MOTION_BEAT: Partial<Record<Exclude<MausMotion, "none">, "blink" | "spin" 
   surprise: "blink",
 };
 
-// a mark is one flat paint, no shading; a readable gradient paints with its middle stop
+// a mark is one flat paint, no shading; a gradient paints with its middle stop
 const inkFor = (color: MausColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
-
-export function roomAvatarGradient(color: MausColor): [string, string, string] {
-  const fill = `var(--identity-${color})`;
-  return [
-    `color-mix(in srgb, ${fill} 82%, #ffffff)`,
-    fill,
-    `color-mix(in srgb, ${fill} 82%, #000000)`,
-  ];
-}
 
 export type MausAvatarHandle = Pick<DuskMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<DuskMarkHandle, "greet" | "react">>;
 
@@ -145,7 +136,6 @@ function MausAvatarComponent(
 export const MausAvatar = memo(forwardRef(MausAvatarComponent));
 
 export type BotAvatarProps = Omit<MausAvatarProps, "color" | "gradient"> & {
-  readable?: boolean;
   apartFromBot?: boolean;
   bot: {
     id?: string;
@@ -177,7 +167,7 @@ export function resolveBotAvatarOutcome(params: {
   return "flatImage";
 }
 
-export function BotAvatar({ bot, size = 44, label, readable = false, apartFromBot = false, ...mascotProps }: BotAvatarProps) {
+export function BotAvatar({ bot, size = 44, label, apartFromBot = false, ...mascotProps }: BotAvatarProps) {
   const profile = botAvatarProfile(bot);
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -197,10 +187,9 @@ export function BotAvatar({ bot, size = 44, label, readable = false, apartFromBo
         {...mascotProps}
         color={bot.color}
         faceColor={bot.mascotFaceColor}
-        gradient={readable ? roomAvatarGradient(bot.color) : undefined}
         size={size}
         label={label ?? bot.name}
-        botId={apartFromBot || readable ? undefined : mascotProps.botId ?? bot.id}
+        botId={apartFromBot ? undefined : mascotProps.botId ?? bot.id}
       />
     );
   }

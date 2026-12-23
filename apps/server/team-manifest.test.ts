@@ -63,7 +63,7 @@ describe("team manifests", () => {
     expect(JSON.stringify(manifest)).not.toMatch(/bot-a|bot-b|thread|model|permission|message/i);
   });
 
-  it("parses legacy room files while dropping unrelated settings", () => {
+  it("parses a file made with a room, dropping the room and unrelated settings", () => {
     const manifest = parseTeamManifest({
       format: "dusk.team",
       version: 1,
@@ -97,11 +97,7 @@ describe("team manifests", () => {
       description: "Checks the evidence",
       appearance: { color: "green" },
     });
-    expect(manifest.team.room).toEqual({
-      name: "Research Room",
-      bulletin: "Compare sources",
-      defaultResponder: { kind: "member", member: "analyst" },
-    });
+    expect(manifest.team).not.toHaveProperty("room");
   });
 
   it("parses room-free version 2 files", () => {
@@ -126,29 +122,8 @@ describe("team manifests", () => {
     expect(manifest.team).not.toHaveProperty("room");
   });
 
-  it("rejects unsupported versions and dangling member references", () => {
+  it("rejects unsupported versions", () => {
     expect(() => parseTeamManifest({ format: "dusk.team", version: 99 })).toThrow("not supported");
-    expect(() =>
-      parseTeamManifest({
-        format: "dusk.team",
-        version: 1,
-        team: {
-          name: "Broken",
-          members: [
-            {
-              key: "one",
-              name: "One",
-              appearance: { color: "blue" },
-            },
-          ],
-          room: {
-            name: "Broken",
-            bulletin: "",
-            defaultResponder: { kind: "member", member: "missing" },
-          },
-        },
-      }),
-    ).toThrow("Unknown default responder");
   });
 
   it("rejects duplicate member keys and malformed appearance data", () => {

@@ -35,7 +35,6 @@ function setup(over: Partial<TeamMoveInDeps> = {}) {
       get bots() { return bots; },
       bot: (id) => bots.find((bot) => bot.id === id) ?? null,
       botByThread: (threadId) => bots.find((bot) => bot.threadId === threadId) ?? (threadId.startsWith(`${SCOUT}-`) ? { id: SCOUT } : threadId.startsWith("other-") ? { id: OTHER } : null),
-      groupByThread: (threadId) => (threadId === "room-1" ? { id: "room" } : null),
     },
     routines: () => ({ listRoutines: () => routines as never, update: (id: string, patch: { enabled?: boolean }) => { const found = routines.find((routine) => routine.id === id)!; Object.assign(found, patch); return found as never; } }),
     library: () => ({ "team-writing": {} }),
@@ -173,7 +172,7 @@ describe("what a move-in may write", () => {
     expect((await put("imported-skill:mine", {})).answer?.status).toBe(403);
   });
 
-  it("brings its conversations as the mover's own, never the team's main chat, a room's or another person's, with the owner's lines as the mover's", async () => {
+  it("brings its conversations as the mover's own, never the team's main chat or another person's, with the owner's lines as the mover's", async () => {
     const { moveIn, starters } = await moving();
     const owner = "p_mycloudownerkeyxxxxxxx";
     const sent = await call(moveIn.guard, "POST", "/api/cloud-send/chats", moveInSession(), { v: 1, dataDir: "/d", owner, conversations: [
@@ -188,10 +187,8 @@ describe("what a move-in may write", () => {
     expect([starters.get("my-main"), starters.get("my-task")]).toEqual([adaKey, adaKey]);
     const refused = (conversation: Record<string, unknown>) => call(moveIn.guard, "POST", "/api/cloud-send/chats", moveInSession(), { v: 1, dataDir: "/d", conversations: [{ task: null, rows: [], leaf: null, sent: false, ...conversation }] });
     expect((await refused({ bot: OTHER, threadId: "x1" })).answer?.status).toBe(403);
-    expect((await refused({ room: "room", threadId: "room-1" })).answer?.status).toBe(403);
     expect((await refused({ bot: SCOUT, threadId: `${SCOUT}-teammain` })).answer?.status, "the team's main chat").toBe(403);
     expect((await refused({ bot: SCOUT, threadId: `${SCOUT}-cleos` })).answer?.status, "Cleo opened it with the half-moved bot").toBe(403);
-    expect((await refused({ bot: SCOUT, threadId: "room-1" })).answer?.status).toBe(403);
     const verify = await call(moveIn.guard, "POST", "/api/cloud-send/chats/verify", moveInSession(), { v: 1, conversations: [{ threadId: "other-main", ids: [] }] });
     expect(verify.answer?.status).toBe(403);
   });

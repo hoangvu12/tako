@@ -20,8 +20,8 @@ Make a bot, tell it its job in plain words, and chat with it. It works on a comp
 | Asks before risky steps | Has its own computer |
 | --- | --- |
 | ![A bot asks which newsletter subject line to send](docs/readme/shots/chat-quill.webp) | ![A bot's own desktop with a browser open](docs/readme/shots/bot-screen.webp) |
-| **Runs on a schedule** | **Works with other bots** |
-| ![A bot's routines: an inbox sweep every two hours](docs/readme/shots/panel-routines.webp) | ![A room where four bots report in](docs/readme/shots/chat-room.webp) |
+| **Runs on a schedule** | **Shows its work** |
+| ![A bot's routines: an inbox sweep every two hours](docs/readme/shots/panel-routines.webp) | ![A bot compares prices and hands over the spreadsheet](docs/readme/shots/work.webp) |
 
 Bots also:
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { createAskRouting } from "./ask-routing.ts";
-import { memberAudience, roomAudience, type Audience } from "./audience.ts";
+import { memberAudience, type Audience } from "./audience.ts";
 
 const key = (email: string) => `p_${email.replace(/\W/g, "").padEnd(22, "x").slice(0, 22)}`;
 const ADA = key("ada"), BOB = key("bob"), OLIVE = key("olive");
@@ -12,7 +12,7 @@ const bots: Record<string, { createdBy?: string; reportsTo?: string; defaultBot?
   stray: {},
 };
 const audiences: Record<string, Audience> = {
-  "fox-main": "team", "fox-olive": memberAudience(OLIVE), "lead-main": "team", "stray-main": "team", "room-1": roomAudience("r1"),
+  "fox-main": "team", "fox-olive": memberAudience(OLIVE), "lead-main": "team", "stray-main": "team",
 };
 
 function routing(team = true, gone: string[] = []) {
@@ -28,7 +28,6 @@ describe("whose a bot's ask is on a Team Cloud", () => {
     expect([ada, bob, olive].map((viewer) => route.asks(viewer, "fox", "fox-main"))).toEqual([false, true, false]);
     expect(route.askedPerson("stray", "stray-main")).toBeNull();
     expect([ada, bob, olive].map((viewer) => route.asks(viewer, "stray", "stray-main"))).toEqual([true, false, true]);
-    expect(route.askedPerson("fox", "room-1")).toBe(BOB);
     // A member's own Dusk is theirs, whatever else it says.
     expect(route.askedPerson("bobs-dusk", "bobs-dusk-main")).toBe(BOB);
   });

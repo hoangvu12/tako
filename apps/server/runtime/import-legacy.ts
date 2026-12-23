@@ -10,9 +10,8 @@ const BRIEF_MAX = 12_000;
 
 const legacyNode = z.object({
   id: z.string(), rootId: z.string(), parentId: z.string().optional(),
-  groupId: z.string().optional(), threadId: z.string(), botId: z.string(),
+  threadId: z.string(), botId: z.string(),
   text: z.string().default(""), createdAt: z.number(),
-  requestBatchKey: z.string().optional(),
   status: z.enum(["source", "queued", "running", "waiting", "resume", "completed", "failed", "cancelled"]),
   result: z.string().default(""), reported: z.boolean().default(false),
   executions: z.number().int().nonnegative().default(0), startedAt: z.number().optional(),
@@ -60,8 +59,7 @@ export function importLegacyHandoffs(store: RuntimeStore, file: string, now: num
           ? { kind: "bot_turn", botId: parent.botId, threadId: parent.threadId }
           : { kind: "person", threadId: n.threadId, botId: n.botId },
         assignee: { botId: n.botId, destination: {
-          kind: n.groupId ? "room_thread" : parent ? "work_thread" : "standing_thread", threadId: n.threadId,
-          ...(n.groupId ? { groupId: n.groupId } : {}) } },
+          kind: parent ? "work_thread" : "standing_thread", threadId: n.threadId } },
         mode: "work", reply: "resume", brief: n.text.slice(0, 12_000), status,
         level: "ask", levelSource: "own",
         executions: n.status === "source" ? Math.max(1, n.executions) : n.executions, restarts: n.restarts,
@@ -71,7 +69,6 @@ export function importLegacyHandoffs(store: RuntimeStore, file: string, now: num
         ...(n.startedAt !== undefined ? { startedAt: n.startedAt } : {}),
         ...(n.restart ? { restart: n.restart } : {}),
         ...(n.approvalGranted ? { approved: true } : {}),
-        ...(n.requestBatchKey ? { batchKey: n.requestBatchKey } : {}),
         ...(terminal ? { finishedAt: n.lastProgressAt ?? now, outcome: status === "completed" ? "done" : status === "failed" ? "provider_error" : "stopped",
           ...(n.reported ? { reportedAt: n.lastProgressAt ?? now } : {}) } : {}),
       } as Assignment;

@@ -15,7 +15,7 @@ const CLOCK = new RegExp(`^Current time when this message was sent: \\w+day(?: (
 
 const minute = (at: number) => /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.exec(turnClockLine(at, REPORTED))![0];
 
-it("stamps every direct and room turn with the time it was sent", async () => {
+it("stamps every turn with the time it was sent", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "dusk-turn-clock-"));
   const prompts = join(scratch, "prompts.jsonl");
   const fixture = await launchVerificationServer({ ...process.env, TZ: ZONE, FAKE_CLAUDE_PROMPTS: prompts });
@@ -66,17 +66,6 @@ it("stamps every direct and room turn with the time it was sent", async () => {
     const second = await turn(bot.id, bot.threadId, "Second message in the same session");
     expectStamped("First message about the quarterly plan", first.from, first.to);
     expectStamped("Second message in the same session", second.from, second.to);
-
-    const { bot: mate } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Roommate" }, 201);
-    const room = (await api<{ group: { id: string } }>("/api/groups", "POST", {
-      name: "Clock room",
-      memberIds: [bot.id, mate.id],
-      setup: { bulletin: "" },
-    }, 201)).group;
-    const from = Date.now();
-    await api(`/api/groups/${room.id}/messages`, "POST", { text: "Room message about the launch date" }, 202);
-    await expect.poll(() => promptWith("Room message about the launch date") !== undefined, { timeout: 20_000 }).toBe(true);
-    expectStamped("Room message about the launch date", from, Date.now());
   } finally {
     await fixture.close();
     rmSync(scratch, { recursive: true, force: true });

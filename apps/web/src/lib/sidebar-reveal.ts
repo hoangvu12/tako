@@ -1,8 +1,8 @@
-/** Scrolls the sidebar just enough to show the row of the open bot or group chat. Returns whether that row is drawn. */
+/** Scrolls the sidebar just enough to show the row of the open bot. Returns whether that row is drawn. */
 export function revealSidebarRow(root: ParentNode | null | undefined, id: string | null | undefined): boolean {
   if (!root || !id) return false;
-  const row = [...root.querySelectorAll<HTMLElement>("[data-sidebar-bot-row], [data-sidebar-group-row]")]
-    .find((element) => element.dataset.sidebarBotRow === id || element.dataset.sidebarGroupRow === id);
+  const row = [...root.querySelectorAll<HTMLElement>("[data-sidebar-bot-row]")]
+    .find((element) => element.dataset.sidebarBotRow === id);
   row?.scrollIntoView({ block: "nearest" });
   return row !== undefined;
 }

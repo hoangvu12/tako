@@ -22,7 +22,7 @@ import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
-import { botRow, groupRow, type BotRow, type IndexView, type ListedRow, type OwnRows, type ThreadRow } from "../home-index/rows.ts";
+import { botRow, type BotRow, type IndexView, type OwnRows, type ThreadRow } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
@@ -32,9 +32,9 @@ import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
 import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
-interface Chat { bots?: Wire[]; groups?: Wire[]; sections?: string[] }
+interface Chat { bots?: Wire[]; sections?: string[] }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "group", "group.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted"]);
+const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted"]);
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;
@@ -43,7 +43,7 @@ const KNOWN_NOTIFICATIONS = 2_000;
 const KEPT_NEW = 500;
 const MOVING_ASK_MS = 3_000;
 const movingNow = linkRoute("moving-now", z.object({ ids: z.array(z.string().max(200)).max(500) }), z.object({ refusal: z.string().nullable(), livesOn: z.string().optional() }));
-const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "bot.left", "group", "group.deleted", "thread.deleted"]);
+const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "bot.left", "thread.deleted"]);
 const GONE_FROM_A_LIST = new Set(["routine.deleted", "webhook.deleted", "waits"]);
 const IN_AN_ATTACHMENTS_FOLDER = /[\\/]attachments[\\/]([A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10})$/;
 const ATTACHED = /<attached-(?:image|file) path="([^"]+)" name="([^"]*)"/g;
@@ -60,7 +60,7 @@ export interface HostedHere {
 }
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
-  store: Pick<Store, "bots" | "group" | "botByThread" | "groupByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
+  store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
   { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
@@ -69,7 +69,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const movedAway = (botId: string) => (store.bots.some((bot) => bot.id === botId) ? null : deps.movedOut(botId));
   let shownOnline = new Set<string>();
   const following = new Set<string>();
-  const owners = { bots: new Map<string, string>(), groups: new Map<string, string>(), threads: new Map<string, string>() };
+  const owners = { bots: new Map<string, string>(), threads: new Map<string, string>() };
   const threadBots = new Map<string, string>();
   const lastOwner = new Map<string, string>();
   const inboxLines = new Map<string, string>();
@@ -120,11 +120,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       owners.bots.set(bot.id, bot.owner);
       for (const id of threadIds(bot)) { owners.threads.set(id, bot.owner); threadBots.set(id, bot.id); }
     }
-    for (const group of view?.groups ?? []) {
-      if (group.owner === link.id) continue;
-      owners.groups.set(group.id, group.owner);
-      for (const id of threadIds(group)) owners.threads.set(id, group.owner);
-    }
     hostedRows.clear();
     for (const row of view?.threads ?? []) {
       if (!row.hostedTask) continue;
@@ -135,9 +130,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   };
 
   const deviceName = (id: string) => [...link.devices(), ...index.lastRead()?.devices ?? []].find((device) => device.id === id)?.name ?? id;
-  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, device: { id: owner, name: deviceName(owner) }, deviceOffline: !isOnline(owner), fromIndex: true });
+  const shown = ({ owner, ...row }: BotRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, device: { id: owner, name: deviceName(owner) }, deviceOffline: !isOnline(owner), fromIndex: true });
   const remoteBots = (view: IndexView | null) => (view?.bots ?? []).filter((row) => row.owner !== link.id && !here(row.id));
-  const remoteGroups = (view: IndexView | null) => (view?.groups ?? []).filter((row) => row.owner !== link.id);
   const inOrder = <T extends { id: string }>(bots: readonly T[], view: IndexView | null) => reorderStable(bots, view?.order ?? []);
   const everyBot = (view: IndexView | null) => inOrder([...store.bots.filter((bot) => here(bot.id)), ...remoteBots(view)].map(({ id }) => ({ id })), view);
 
@@ -161,10 +155,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
     const now = new Set([...remoteBots(view)].map((row) => row.id));
     for (const gone of remoteBots(before).filter((row) => !now.has(row.id))) broadcast({ kind: "bot.deleted", botId: gone.id, [RELAYED_FIELD]: gone.owner });
-    const groups = new Set(remoteGroups(view).map((row) => row.id));
-    const groupsBefore = new Set(remoteGroups(before).map((row) => row.id));
-    for (const gone of remoteGroups(before).filter((row) => !groups.has(row.id))) broadcast({ kind: "group.deleted", groupId: gone.id, [RELAYED_FIELD]: gone.owner });
-    for (const row of remoteGroups(view).filter((one) => !groupsBefore.has(one.id))) broadcast({ kind: "group", group: shown(row), [RELAYED_FIELD]: row.owner });
     for (const row of remoteBots(view)) {
       const was = before?.bots.find((one) => one.id === row.id);
       if (JSON.stringify(was) !== JSON.stringify(row)) broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: row.owner });
@@ -180,12 +170,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (answer.status !== 200) throw new Error(`/api/bots answered ${answer.status}`);
     const chat = JSON.parse(Buffer.from(answer.body, "base64").toString("utf8")) as Chat;
     const bots = (chat.bots ?? []).filter((bot) => here(bot.id)).map((bot) => botRow.parse({ ...bot, owner: link.id }));
-    const groups = (chat.groups ?? []).map((group) => groupRow.parse({ ...group, owner: link.id }));
     const titleOf = (owner: Wire, threadId: string) =>
       (Array.isArray(owner.tasks) ? owner.tasks.find((task: { threadId?: unknown }) => task.threadId === threadId)?.title : undefined) ?? String(owner.name ?? "");
-    const threads: ThreadRow[] = [...bots, ...groups].flatMap((owner) => threadIds(owner).map((id) => ({ id, owner: link.id, botId: owner.id, title: titleOf(owner, id) })));
+    const threads: ThreadRow[] = bots.flatMap((owner) => threadIds(owner).map((id) => ({ id, owner: link.id, botId: owner.id, title: titleOf(owner, id) })));
     for (const { botId, task } of hostedHere.threads()) threads.push({ id: task.threadId, owner: link.id, botId, title: task.title, hostedTask: task });
-    return { bots, groups, threads };
+    return { bots, threads };
   }
 
   const index = startHomeIndex({ link, home: deps.home, ownRows, changed: indexChanged });
@@ -197,7 +186,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const announce = (deviceId: string) => {
     if (listGap()) return;
     for (const row of remoteBots(index.lastRead()).filter((one) => one.owner === deviceId)) broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: deviceId });
-    for (const row of remoteGroups(index.lastRead()).filter((one) => one.owner === deviceId)) broadcast({ kind: "group", group: shown(row), [RELAYED_FIELD]: deviceId });
   };
 
   async function ask(deviceId: string, method: string, path: string, timeoutMs = 30_000, body?: Buffer) {
@@ -247,7 +235,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
     const listedOwner = kind === "bot.deleted" ? owners.bots.get(String(payload.botId)) : undefined;
     if (listedOwner && listedOwner !== deviceId) return;
-    if (kind === "group") owners.groups.set((payload.group as Wire).id, deviceId);
     const hostedThere = typeof payload.threadId === "string" && hostedRows.get(payload.threadId)?.owner === deviceId;
     const about = typeof payload.botId === "string" ? payload.botId : typeof payload.threadId === "string" ? threadBots.get(payload.threadId) : undefined;
     if (typeof payload.threadId === "string") owners.threads.set(payload.threadId, deviceId);
@@ -304,8 +291,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const view = index.lastRead();
     if (gap) {
       for (const row of remoteBots(view)) broadcast({ kind: "bot.deleted", botId: row.id, [RELAYED_FIELD]: row.owner });
-      for (const row of remoteGroups(view)) broadcast({ kind: "group.deleted", groupId: row.id, [RELAYED_FIELD]: row.owner });
-    } else for (const deviceId of new Set([...remoteBots(view), ...remoteGroups(view)].map((row) => row.owner))) announce(deviceId);
+    } else for (const deviceId of new Set(remoteBots(view).map((row) => row.owner))) announce(deviceId);
     broadcast({ kind: "sharedList", gap });
     shownGap = gap;
   };
@@ -371,8 +357,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const nameOf = (deviceId: string) => link.devices().find((device) => device.id === deviceId)?.name ?? "That device";
 
   function rememberMade(deviceId: string, body: string): void {
-    const { bot, bots = [], group, groups = [], routine, webhook, run, task } = JSON.parse(body) as { bot?: Wire; bots?: Wire[]; group?: Wire; groups?: Wire[]; routine?: Wire; webhook?: Wire; run?: Wire; task?: { threadId: string } };
-    const made = [bot, ...bots, group, ...groups].flatMap((one) => (one && !places.holderNow("bot", one.id) && !places.holderNow("room", one.id) ? [one.id, ...threadIds(one)] : []));
+    const { bot, bots = [], routine, webhook, run, task } = JSON.parse(body) as { bot?: Wire; bots?: Wire[]; routine?: Wire; webhook?: Wire; run?: Wire; task?: { threadId: string } };
+    const made = [bot, ...bots].flatMap((one) => (one && !places.holderNow("bot", one.id) ? [one.id, ...threadIds(one)] : []));
     for (const id of [...made, routine?.id, webhook?.id, run?.id, task?.threadId]) if (id) madeThere.set(id, deviceId);
     while (madeThere.size > KEPT_NEW) madeThere.delete(madeThere.keys().next().value!);
   }
@@ -462,7 +448,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       return {
         ...chat,
         bots: inOrder([...chat.bots.filter((bot) => !runElsewhere.has(bot.id)), ...bots].map(withHosted), view),
-        groups: [...(chat.groups ?? []), ...remoteGroups(view).map((row) => ({ ...shown(row), ...emptyTranscript }))],
         sections: view?.sections ?? chat.sections,
         sharedList: gap,
         botQueuedMessages: automations.queued(),
@@ -632,10 +617,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     askMoved,
     selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
-      if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);
       if (subject === "thread") {
         const bot = store.botByThread(id);
-        if (hostedHere.botOf(id) || (bot && here(bot.id)) || store.groupByThread(id)) return link.id;
+        if (hostedHere.botOf(id) || (bot && here(bot.id))) return link.id;
         return owners.threads.get(id) ?? (bot ? link.id : undefined);
       }
       return here(id) ? link.id : owners.bots.get(id) ?? movedAway(id)?.to ?? (store.bots.some((bot) => bot.id === id) ? link.id : undefined);

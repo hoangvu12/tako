@@ -7,7 +7,7 @@ type Last = { id: string; optimistic: boolean; userId: string | null; replied: b
 /** The newest row, the person's newest message, and whether a bot has said something in words since it. */
 function lastOf(state: AppState, chatId: string | null): Last {
   if (!chatId) return null;
-  const owner = state.bots.find((bot) => bot.id === chatId) ?? state.groups.find((group) => group.id === chatId);
+  const owner = state.bots.find((bot) => bot.id === chatId);
   const messages = owner?.messages ?? [];
   const newest = messages.at(-1);
   if (!newest) return null;

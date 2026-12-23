@@ -10,7 +10,6 @@ export type McpChangeResult = NonNullable<McpChangeRequest["result"]>;
 export type McpUpdateFields = Record<string, unknown>;
 /** `note`: the card's reason when it did not apply. `busy`: another change holds the config, so the card stays open. */
 export type McpApplied = (McpChangeResult & { note?: string }) | { state: "busy" };
-type RequestFrom = { botId: string; name: string; color: string };
 type Decision = "card-shown" | "user-approved" | "user-denied";
 
 const MCP_CARD_PROPOSED = "A card is now visible to the person. End this turn and wait for the decision.";
@@ -41,7 +40,7 @@ type CardLine = { id: string; card?: OptionCardData };
 export interface McpRequestOptions {
   store: {
     messagesFor(threadId: string): readonly CardLine[];
-    appendMessage(threadId: string, message: { role: "bot"; kind: "options"; card: OptionCardData; from?: RequestFrom }): { id: string };
+    appendMessage(threadId: string, message: { role: "bot"; kind: "options"; card: OptionCardData }): { id: string };
     patchMessage(threadId: string, messageId: string, patch: { card: OptionCardData }): unknown;
   };
   apply(request: McpChangeRequest, fields?: McpUpdateFields): Promise<McpApplied>;
@@ -62,7 +61,7 @@ export class McpRequestService {
 
   /** An older open card about the same server is superseded, so only the newest proposal can be answered, and every
    * earlier card's held fields are freed, a Stop-closed one's included. `fields`: an update's. */
-  propose(request: Omit<McpChangeRequest, "requestId" | "result" | "resumed">, subtitle: string, fields?: McpUpdateFields, from?: RequestFrom): { requestId: string; messageId: string; text: string } {
+  propose(request: Omit<McpChangeRequest, "requestId" | "result" | "resumed">, subtitle: string, fields?: McpUpdateFields): { requestId: string; messageId: string; text: string } {
     const { store } = this.options;
     for (const line of store.messagesFor(request.threadId)) {
       const card = line.card, earlier = card?.mcpRequest;
@@ -78,7 +77,7 @@ export class McpRequestService {
       options: [kind.option, "Cancel"], requestId, tool: "mcp_server", fixedOptions: true, mcpRequest: { ...request, requestId },
     };
     if (fields) this.held.set(requestId, fields);
-    const message = store.appendMessage(request.threadId, { role: "bot", kind: "options", ...(from ? { from } : {}), card });
+    const message = store.appendMessage(request.threadId, { role: "bot", kind: "options", card });
     this.options.decide({ threadId: request.threadId, requestId, botId: request.botId, summary: `${card.title}\n${shown}`, decision: "card-shown" });
     return { requestId, messageId: message.id, text: MCP_CARD_PROPOSED };
   }

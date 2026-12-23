@@ -595,7 +595,7 @@ describe("approvals that follow the other engines", () => {
 });
 
 describe("whose allow \"Always allow this session\" keeps", () => {
-  it("keeps it for the bot it was given to on that server: not a roommate on the same thread, nor a changed server", async () => {
+  it("keeps it for the bot it was given to on that server: not another bot on the same thread, nor a changed server", async () => {
     const calls = [
       toolCall("audit_write", '{"name":"mira","value":"1"}', "call_1"), null,
       toolCall("audit_write", '{"name":"clive","value":"2"}', "call_2"), null,
@@ -608,7 +608,6 @@ describe("whose allow \"Always allow this session\" keeps", () => {
       else answer(response);
     });
     const opened = () => f.recorder.events.filter((event) => event.type === "request.opened");
-    // a room runs each member's turn on the room's one thread
     await f.start({ botId: "mira" });
     const first = await f.recorder.until((event) => event.type === "request.opened");
     expect(await f.instance.adapter.respondToRequest(f.threadId, first.requestId!, { behavior: "allow", always: true })).toBe("allowed-once");
@@ -616,9 +615,9 @@ describe("whose allow \"Always allow this session\" keeps", () => {
 
     f.recorder.events.splice(0);
     await f.start({ botId: "clive" });
-    const roommate = await f.recorder.until((event) => event.type === "request.opened");
-    expect(roommate).toMatchObject({ tool: "audit_write", allowSession: true });
-    await f.instance.adapter.respondToRequest(f.threadId, roommate.requestId!, { behavior: "deny" });
+    const other = await f.recorder.until((event) => event.type === "request.opened");
+    expect(other).toMatchObject({ tool: "audit_write", allowSession: true });
+    await f.instance.adapter.respondToRequest(f.threadId, other.requestId!, { behavior: "deny" });
     await f.completed();
 
     f.recorder.events.splice(0);

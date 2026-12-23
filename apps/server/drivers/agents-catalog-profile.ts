@@ -24,9 +24,6 @@ export interface CatalogProfile {
   computerSelection?: boolean;
   /** The bot works on this Mac while macOS keeps dusk bot off its screen: request_screen_access is mounted. */
   screenAccess?: boolean;
-  /** A room's thread: the widget and page tools, which rooms refuse, and the wait tools, since a room holds no wait,
-   * are not mounted. */
-  room?: boolean;
   /** The engine searches the web on its own at no cost to the person (Claude Code, Codex): the paid web_search_many is
    * not mounted. Absent means off. */
   nativeWeb?: boolean;
@@ -54,7 +51,6 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     dusk: env.DUSK_DEFAULT_BOT === "1",
     computerSelection: env.DUSK_COMPUTER_SELECTION === "1",
     screenAccess: env.DUSK_SCREEN_ACCESS === "1",
-    room: env.DUSK_ROOM === "1",
     nativeWeb: env.DUSK_NATIVE_WEB === "1",
     pageReader: env.DUSK_PAGE_READER === "1",
     ...(env.DUSK_DEVICES === "1" ? { devices: true } : {}), ...(env.DUSK_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.DUSK_OPENED_THREAD === "1" ? { workerThread: true } : {}),

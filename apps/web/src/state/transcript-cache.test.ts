@@ -137,8 +137,7 @@ it("takes a sent message in place of its optimistic copy, and keeps unchanged ob
 
 const listOf = (...threads: string[]): SavedChatList => ({
   bots: threads.map((threadId) => ({ id: threadId, threadId, name: threadId, title: "", description: "", color: "green", notifications: true, unread: false,
-    modelSelection: { instanceId: "fake", model: "fake" }, messages: [], transcriptLoaded: false })),
-  groups: [], sections: [], savedAt: 1,
+    modelSelection: { instanceId: "fake", model: "fake" }, messages: [], transcriptLoaded: false })), sections: [], savedAt: 1,
 });
 
 it("reads the saved list and only the open chat's transcript first, the rest of the shelf after them", async () => {

@@ -151,11 +151,6 @@ describe("sharing learned skills with the team", () => {
     expect(result.skipped.map((bot) => bot.botId)).toEqual([mate.id, wide.id]);
     expect(result.skipped[0]?.reason).toContain("more people can see it");
     expect(wide.assignedSkills).toEqual([]);
-    author.visibility = undefined;
-    learn(author.id, "color-pass");
-    const fromRoom = share.shareLearnedSkill({ author, bots, name: "color-pass", patchAssigned, root, audience: { people: ["ed@example.com"] } });
-    if ("error" in fromRoom) throw new Error(fromRoom.error);
-    expect(fromRoom.assigned.map((bot) => bot.botId)).toEqual([author.id, narrow.id]);
   });
 
   it("refuses an update while a bot more people can see has the shared skill", () => {

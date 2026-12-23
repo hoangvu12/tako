@@ -80,7 +80,7 @@ export interface InterestsFile {
 }
 
 export interface OffersDeps {
-  store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "patchTask" | "groupByThread">;
+  store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "patchTask">;
   dataDir: string;
   frozen?: () => boolean;
   config: () => { language?: string; profile?: { aboutMe?: string }; features?: { suggestions?: boolean; suggestionsPerDay?: number } };
@@ -317,7 +317,7 @@ export function createOffers(deps: OffersDeps) {
   function home(owner: BotRecord, goalId: string): { bot: BotRecord; threadId: string } | null {
     const goal = load().goals[goalId];
     const bot = goal?.botId ? deps.store.bot(goal.botId) : null;
-    if (bot && goal?.threadId && suggests(bot) && !bot.hidden && deps.store.taskByThread(bot.id, goal.threadId) && !deps.store.groupByThread(goal.threadId)) {
+    if (bot && goal?.threadId && suggests(bot) && !bot.hidden && deps.store.taskByThread(bot.id, goal.threadId)) {
       return { bot, threadId: goal.threadId };
     }
     const threadId = deps.mainThread(owner.id);

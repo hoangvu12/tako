@@ -51,7 +51,6 @@ export interface WebhookEvent {
 
 export interface WebhookReceiveResult {
   runId?: string;
-  /** delivery:"post" room webhook: the room thread the message was appended to. */
   threadId?: string;
   deliveryId: string;
   duplicate: boolean;
@@ -80,15 +79,10 @@ export interface WebhookManagerOptions {
   /** Absent, every post delivery fails with 503 rather than falling back to an ambient thread
    *  (https://github.com/goatedgrokbotalternative/duskbot/issues/2071). */
   resolvePostThread?: (trigger: WebhookTrigger, forceNew: boolean) => string | undefined;
-  /** delivery:"post" with a groupId: the room sink. Absent, a room delivery fails with 503
-   *  rather than downgrading to a thread post. */
-  roomPost?: (trigger: WebhookTrigger, payload: JsonValue, deliveryId: string) => Promise<{ posted: true; attachments: number; threadId: string }>;
   findRun?: (webhookId: string, deliveryId: string) => { id: string } | null;
   findPost?: (endpointId: string, deliveryId: string) => boolean;
   /** A routine's instructions now, for a webhook that runs it; null once that routine is gone. */
   routinePrompt?: (routineId: string) => { name: string; prompt: string } | null;
-  /** membership + section rules for a (bot, room) pair; runs on create, on patch, and again per delivery. */
-  roomMember?: (botId: string, groupId: string) => { ok: true } | { ok: false; status: number; error: string };
 }
 
 export type WebhookManagerEvent =
@@ -118,7 +112,6 @@ const triggerInputSchema = z.object({
   botId: z.string(),
   runOn: runOnSchema.optional(),
   delivery: deliverySchema.optional(),
-  groupId: z.string().min(1).nullable().optional(),
   enabled: z.boolean().optional(),
   verificationPending: z.boolean().optional(),
   eventTypes: eventTypesSchema,
@@ -140,7 +133,6 @@ const storedWebhookSchema = z.object({
   botId: z.string().min(1),
   runOn: runOnSchema,
   delivery: deliverySchema.optional(),
-  groupId: z.string().min(1).optional(),
   enabled: z.boolean(),
   createdAt: z.number().finite().nonnegative(),
   updatedAt: z.number().finite().nonnegative(),
@@ -248,9 +240,6 @@ function cleanInput(input: WebhookTriggerInput): CleanWebhookInput {
   };
   if (eventTypes.length) clean.eventTypes = eventTypes;
   if (input.delivery) clean.delivery = input.delivery;
-  const groupId = typeof input.groupId === "string" ? input.groupId.trim() : "";
-  if (groupId && clean.delivery !== "post") fail(400, "a webhook room is only for delivery \"post\" webhooks");
-  if (groupId) clean.groupId = groupId;
   if (typeof input.maxPendingRuns === "number") clean.maxPendingRuns = input.maxPendingRuns;
   if (input.routineId) {
     if (clean.delivery === "post") fail(400, "A routine's address starts a run; it cannot post");
@@ -355,8 +344,6 @@ export class WebhookManager {
   private readonly options: WebhookManagerOptions;
   private webhooks: StoredWebhookTrigger[] = [];
   private deliveries: DeliveryReceipt[] = [];
-  /** Room deliveries between admit() and their receipt; a concurrent retry of the same id waits for the outcome. */
-  private roomInFlight = new Map<string, Promise<unknown>>();
   private attempts: WebhookAttempt[] = [];
   private deleted: Array<z.output<typeof deletedWebhookSchema>> = [];
   private rate = new Map<string, number[]>();
@@ -480,7 +467,6 @@ export class WebhookManager {
     this.assertWritable();
     const clean = cleanInput(parseTriggerInput(input));
     if (this.options.botState(clean.botId) === "missing") fail(400, "That MAUS no longer exists");
-    if (clean.groupId) this.assertRoomMember(clean.botId, clean.groupId);
     if (clean.routineId) {
       if (!this.options.routinePrompt?.(clean.routineId)) fail(404, "No routine with that id");
       if (this.forRoutine(clean.routineId)) fail(409, "That routine already has an address");
@@ -509,14 +495,13 @@ export class WebhookManager {
     this.assertWritable();
     const held = this.webhooks.find((candidate) => candidate.id === record.id);
     const clean = cleanInput({ name: record.name, prompt: record.prompt, botId: record.botId, runOn: record.runOn, delivery: record.delivery,
-      groupId: record.groupId ?? null, enabled: held?.enabled ?? false, eventTypes: record.eventTypes, maxPendingRuns: record.maxPendingRuns ?? null,
+      enabled: held?.enabled ?? false, eventTypes: record.eventTypes, maxPendingRuns: record.maxPendingRuns ?? null,
       ...(record.routineId ? { routineId: record.routineId } : {}) });
     if (this.options.botState(clean.botId) === "missing") fail(409, "Its bot is not on this server yet");
-    if (clean.groupId) this.assertRoomMember(clean.botId, clean.groupId);
     const definition = { ...clean, ...(record.resultsThreadId ? { resultsThreadId: record.resultsThreadId } : {}) };
     let trigger: StoredWebhookTrigger;
     if (held) {
-      for (const key of ["delivery", "groupId", "eventTypes", "maxPendingRuns", "resultsThreadId", "routineId"] as const) delete held[key];
+      for (const key of ["delivery", "eventTypes", "maxPendingRuns", "resultsThreadId", "routineId"] as const) delete held[key];
       trigger = Object.assign(held, definition, { verificationPending: held.verificationPending, updatedAt: this.now() });
     } else {
       const secret = newSecret();
@@ -541,7 +526,6 @@ export class WebhookManager {
       runOn: patch.runOn ?? trigger.runOn,
 
       delivery: patch.delivery ?? trigger.delivery,
-      groupId: patch.groupId === undefined ? trigger.groupId : patch.groupId,
       enabled: patch.enabled ?? trigger.enabled,
       verificationPending: patch.verificationPending ?? trigger.verificationPending,
       eventTypes: patch.eventTypes ?? trigger.eventTypes,
@@ -549,10 +533,8 @@ export class WebhookManager {
       routineId: trigger.routineId,
     });
     if (this.options.botState(clean.botId) === "missing") fail(400, "That MAUS no longer exists");
-    if (clean.groupId) this.assertRoomMember(clean.botId, clean.groupId);
     Object.assign(trigger, clean, { updatedAt: this.now() });
     if (!clean.eventTypes?.length) delete trigger.eventTypes;
-    if (!clean.groupId) delete trigger.groupId;
     if (clean.maxPendingRuns === undefined) delete trigger.maxPendingRuns;
     if (patch.enabled === false) {
       this.options.cancelQueued?.(trigger.id, "The webhook was paused before this delivery started");
@@ -660,26 +642,16 @@ export class WebhookManager {
     return Boolean(trigger && secretMatches(secret, trigger.secretHash));
   }
 
-  receive(endpointId: string, secret: string, event: WebhookEvent): WebhookReceiveResult | Promise<WebhookReceiveResult> {
+  receive(endpointId: string, secret: string, event: WebhookEvent): WebhookReceiveResult {
     const trigger = this.webhooks.find((candidate) => candidate.endpointId === endpointId);
     if (!trigger || !secretMatches(secret, trigger.secretHash)) fail(401, "Invalid webhook URL or secret");
     if (trigger.verificationPending && !trigger.enabled) return this.captureVerification(trigger, event);
     try {
-      const delivery = this.deliver(trigger, event, false);
-      if (!(delivery instanceof Promise)) return delivery;
-      return delivery.catch((asyncError: unknown) => {
-        this.rejectAttempt(trigger, event, asyncError);
-        throw asyncError;
-      });
+      return this.dispatch(trigger, event, false);
     } catch (error) {
       this.rejectAttempt(trigger, event, error);
       throw error;
     }
-  }
-
-  /** A room post synthesizes audio, so only that branch is a Promise; every other delivery stays synchronous. */
-  private deliver(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson: boolean): WebhookReceiveResult | Promise<WebhookReceiveResult> {
-    return trigger.delivery === "post" && trigger.groupId ? this.deliverRoom(trigger, event, byPerson) : this.dispatch(trigger, event, byPerson);
   }
 
   private rejectAttempt(trigger: StoredWebhookTrigger, event: WebhookEvent, error: unknown): void {
@@ -692,8 +664,6 @@ export class WebhookManager {
   test(id: string, sample?: JsonValue): WebhookReceiveResult | null {
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
     if (!trigger) return null;
-    // A room delivery synthesizes voice and stores images asynchronously; the test route stays synchronous.
-    if (trigger.delivery === "post" && trigger.groupId) fail(400, "a room webhook posts through its webhook URL, not the test button");
     const real = sample !== undefined;
     // Run now is the person's own test: like a schedule's, it runs while paused.
     return this.dispatch(trigger, {
@@ -747,7 +717,6 @@ export class WebhookManager {
         this.save();
         return { receipt: { runId: duplicate.runId, deliveryId: requestedDeliveryId, duplicate: true } };
       }
-      if (this.roomInFlight.has(key)) fail(409, "This delivery is still being posted; retry shortly");
     }
 
     // A retry of an accepted delivery stays idempotent even while the queue is full.
@@ -763,54 +732,6 @@ export class WebhookManager {
     recent.push(now);
     this.rate.set(trigger.endpointId, recent);
     return { deliveryId: requestedDeliveryId || randomUUID() };
-  }
-
-  /** A room post never starts a turn: it stages the whole message, voice note and images included, and only then
-   *  appends once. The receipt is written after the append, so a failed synthesis retries cleanly. */
-  private async deliverRoom(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson: boolean): Promise<WebhookReceiveResult> {
-    const inFlight = this.roomInFlight.get(`${trigger.endpointId}:${String(event.deliveryId ?? "").trim().slice(0, 200)}`);
-    if (inFlight) {
-      await inFlight.catch(() => undefined);
-      const current = this.webhooks.find((candidate) => candidate.id === trigger.id && candidate.endpointId === trigger.endpointId);
-      if (!current) fail(401, "Invalid webhook URL or secret");
-      return this.deliver(current, event, byPerson);
-    }
-    const now = this.now();
-    const admitted = this.admit(trigger, event, byPerson, now);
-    if ("receipt" in admitted) return admitted.receipt;
-    const { deliveryId } = admitted;
-    if (!this.options.roomPost) fail(503, "This server cannot post webhook messages to rooms");
-    const key = `${trigger.endpointId}:${deliveryId}`;
-    const posting = this.options.roomPost(publicTrigger(trigger), event.payload, deliveryId);
-    this.roomInFlight.set(key, posting);
-    let outcome: Awaited<typeof posting>;
-    try {
-      outcome = await posting;
-    } finally {
-      if (this.roomInFlight.get(key) === posting) this.roomInFlight.delete(key);
-    }
-    this.deliveries.push({ key, runId: "post", threadId: outcome.threadId, at: now });
-    if (this.deliveries.length > MAX_DELIVERIES) this.deliveries.splice(0, this.deliveries.length - MAX_DELIVERIES);
-    trigger.lastReceivedAt = now;
-    trigger.deliveryCount += 1;
-    trigger.updatedAt = now;
-    this.appendAttempt(trigger, event, {
-      outcome: "accepted",
-      statusCode: 202,
-      deliveryId,
-      threadId: outcome.threadId,
-      reason: outcome.attachments ? `Posted to the room with ${outcome.attachments} ${outcome.attachments === 1 ? "attachment" : "attachments"} (no task run)` : "Posted to the room (no task run)",
-    });
-    this.save();
-    this.emit(trigger);
-    return { threadId: outcome.threadId, deliveryId, duplicate: false };
-  }
-
-  private assertRoomMember(botId: string, groupId: string): void {
-    const check = this.options.roomMember;
-    if (!check) fail(503, "This server cannot check webhook room membership");
-    const verdict = check(botId, groupId);
-    if (!verdict.ok) fail(verdict.status, verdict.error);
   }
 
   /** Anyone who reaches the receiver can send a wrong secret: one rolling record per burst, saved with the next real change. */
@@ -829,7 +750,7 @@ export class WebhookManager {
     return attempt;
   }
 
-  /** run and thread-post deliveries: synchronous, one receipt, no awaits. Room triggers go through deliverRoom. */
+  /** run and thread-post deliveries: synchronous, one receipt, no awaits. */
   private dispatch(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson = false): WebhookReceiveResult {
     const now = this.now();
     const routine = trigger.routineId ? this.options.routinePrompt?.(trigger.routineId) ?? null : null;

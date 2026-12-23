@@ -1,4 +1,4 @@
-// Six sample conversations (casual chat, a task, a failure, a research ask, a reminder, a group room) run against one
+// Five sample conversations (casual chat, a task, a failure, a research ask, a reminder) run against one
 // checkout in a sandbox, written as JSON for a before/after page. Same sandbox, proxy and gateway as run.ts.
 //   node --experimental-strip-types scripts/behaviour-eval/samples.ts --repo <checkout> --model gpt-6.1-terra --out <file.json>
 import { writeFileSync } from "node:fs";
@@ -52,20 +52,6 @@ try {
     out.push({ id: chat.id, title: chat.title, lines: visible((await api.call("GET", `/api/threads/${threadId}/messages?limit=200`)).messages, "Sage") });
     console.log("done", chat.id);
   }
-  const ivy = await api.createBot("Ivy", values.model!);
-  const rex = await api.createBot("Rex", values.model!);
-  const { group } = await api.call("POST", "/api/groups", { name: "launch", memberIds: [ivy.id, rex.id] });
-  await api.call("PATCH", `/api/groups/${group.id}/setup`, { action: "skip" });
-  await api.call("POST", `/api/groups/${group.id}/messages`, { text: "@Ivy @Rex we ship dark mode on friday. one idea each for a tiny launch post?" });
-  await sleep(5_000);
-  for (let i = 0; i < 120; i++) {
-    const bots = await api.bots() as Array<{ id: string; busy?: boolean }>;
-    if (!bots.some((b) => (b.id === ivy.id || b.id === rex.id) && b.busy)) break;
-    await sleep(1_000);
-  }
-  await sleep(3_000);
-  const room = await api.call("GET", `/api/threads/${group.threadId}/messages?limit=200`);
-  out.push({ id: "room", title: "A group room", lines: visible(room.messages, "bot") });
 } finally {
   writeFileSync(values.out!, JSON.stringify(out, null, 2));
   await box.close();

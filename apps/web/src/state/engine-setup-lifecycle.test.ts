@@ -24,7 +24,7 @@ it("recovers from a failed install, installs, signs in and becomes ready on focu
       return new Response(JSON.stringify(listed()));
     }
     if (path.split("?")[0] === "/api/instances" || path === "/api/instances/kimi/refresh-models") return new Response(JSON.stringify(listed()));
-    return new Response(JSON.stringify(path.startsWith("/api/bots?") ? { bots: [], groups: [] } : {}));
+    return new Response(JSON.stringify(path.startsWith("/api/bots?") ? { bots: [] } : {}));
   });
   vi.stubGlobal("fetch", requests);
   vi.stubGlobal("EventSource", undefined);

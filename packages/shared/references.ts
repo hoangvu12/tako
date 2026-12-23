@@ -1,6 +1,6 @@
 export const MESSAGE_REFS_MAX = 5;
 
-/** One reference as the composer sends it. `botId` on a document names the bot that keeps it (a room's member). */
+/** One reference as the composer sends it. `botId` on a document names the bot that keeps it. */
 export type MessageRefInput =
   | { kind: "thread"; threadId: string }
   | { kind: "document"; id: string; botId?: string }

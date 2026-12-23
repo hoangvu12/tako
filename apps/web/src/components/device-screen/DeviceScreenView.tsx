@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
 import { Keyboard, Play } from "../../icons";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
-import { dialogPrimaryCls, rowButtonCls } from "../ui/GrokDialog";
+import { mdPrimaryCls, rowButtonCls } from "../ui/GrokDialog";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { ALT, sendInput, TAB, WINDOWS } from "./remote-input";
 import { deviceScreen, type DeviceScreenState } from "./screen-stream";
@@ -162,7 +162,7 @@ function AtRest({ name, closed, ended, ready, onWatch, onImage }: { name: string
       <span className="max-w-full truncate text-[15px] font-medium leading-[22px]">{name}</span>
       {closed ? <p className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{closed}</p> : (
         <>
-          <button type="button" disabled={!ready} onClick={onWatch} className={cn(dialogPrimaryCls, "gap-2", onImage && "bg-white text-black enabled:hover:bg-white/90")}>
+          <button type="button" disabled={!ready} onClick={onWatch} className={cn(mdPrimaryCls, "gap-2", onImage && "bg-white text-black enabled:hover:bg-white/90")}>
             <Play size={14} fill="currentColor" aria-hidden="true" />{t("deviceScreen.watch")}
           </button>
           {ended && <p className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{ended}</p>}

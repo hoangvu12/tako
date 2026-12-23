@@ -50,7 +50,7 @@ and the account selected in dusk bot; never request the user's keys or tokens.
 ## ACP internal-error recovery
 
 ```sh
-pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/acp-recovery.e2e.test.ts apps/server/resume-recovery.test.ts apps/server/delta-context.test.ts apps/server/incidents.test.ts apps/server/room-coordination.e2e.test.ts
+pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/acp-recovery.e2e.test.ts apps/server/resume-recovery.test.ts apps/server/delta-context.test.ts apps/server/incidents.test.ts apps/server/direct-coordination.e2e.test.ts
 ```
 
 The ACP transport fixture injects an internal RPC error, including one after

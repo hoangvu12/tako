@@ -11,7 +11,7 @@ export const SLIDE_EASE = "cubic-bezier(.22,1,.36,1)";
 
 /** A bot row as it stood when the drag began, in the list's scroll coordinates. */
 export type ReorderRow = { id: string; list: string; top: number; height: number };
-/** A section's box. `list` null: bots cannot be dropped there (group chats, pins). */
+/** A section's box. `list` null: bots cannot be dropped there (pins). */
 export type ReorderZone = { id: string; list: string | null; top: number; bottom: number };
 export type ReorderSnapshot = { rows: ReorderRow[]; zones: ReorderZone[]; gap: number };
 /** Where the dragged bot would go: `index` among its new list's other rows. A folded section takes it at its end. */

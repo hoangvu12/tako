@@ -1,7 +1,7 @@
 // Security: on a Team Cloud what a member may do with a bot is its level (packages/shared/bot-access.ts): viewing reads, chatting
 // writes, editing changes its setup. Seeing at all is the visibility gate's (404 for a bot they cannot see); this is the
-// second check every member request passes, on the bot its path names, the bot of the conversation it names, and every
-// bot of a room. Admins pass: they can edit every bot.
+// second check every member request passes, on the bot its path names, and the bot of the conversation it names.
+// Admins pass: they can edit every bot.
 import type { IncomingMessage } from "node:http";
 
 import { atLeast, type BotAccessLevel } from "../../../packages/shared/bot-access.ts";
@@ -12,11 +12,10 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { Store } from "../store.ts";
 
-type Target = { botId?: unknown; groupId?: unknown };
+type Target = { botId?: unknown };
 
 export interface BotAccessGateDeps {
   botName(botId: string): string | undefined;
-  roomBots(groupId: string): readonly string[] | undefined;
   threadOwner(threadId: string): ThreadOwner | undefined;
   routine(id: string): Target | undefined;
   run(id: string): Target | undefined;
@@ -24,7 +23,7 @@ export interface BotAccessGateDeps {
   routineWriter(id: string): string | undefined;
 }
 
-const OPEN_CONVERSATION = /^\/api\/(?:bots|groups)\/[\w-]+\/tasks\/(?!delete$)[\w-]+$/;
+const OPEN_CONVERSATION = /^\/api\/bots\/[\w-]+\/tasks\/(?!delete$)[\w-]+$/;
 
 /** What a member needs on what a request's path names; null where the route weighs the request itself (a bot's own
  * PATCH, which checks each field, and a routine, which its own writer may still change). */
@@ -34,7 +33,7 @@ export function levelNeeded(method: string, path: string): Exclude<BotAccessLeve
   if (/^\/api\/bots\/[\w-]+$/.test(path)) return null;
   if (/^\/api\/bots\/[\w-]+\/(?:access|bot-api(?:\/new-key)?)$/.test(path)) return "edit";
   if (/^\/api\/routines\/[\w-]+$/.test(path)) return null;
-  if (/^\/api\/(?:bots|groups)\/[\w-]+\/read$/.test(path) || /^\/api\/bots\/[\w-]+\/access-request$/.test(path)) return "view";
+  if (/^\/api\/bots\/[\w-]+\/read$/.test(path) || /^\/api\/bots\/[\w-]+\/access-request$/.test(path)) return "view";
   if (/^\/api\/bots\/[\w-]+\/designs\/\w+\/exports(?:\/[\w-]+)?$/.test(path)) return "view";
   if (verb === "POST" && OPEN_CONVERSATION.test(path)) return "view";
   if (/^\/api\/routine-runs\/[\w-]+\/seen$/.test(path)) return "view";
@@ -47,10 +46,9 @@ export function refusalFor(name: string, needed: BotAccessLevel): string {
 
 export function createBotAccessGate(deps: BotAccessGateDeps) {
   const ownerBots = (owner: ThreadOwner | undefined): readonly string[] =>
-    owner?.bot !== undefined ? [owner.bot] : owner?.group !== undefined ? deps.roomBots(owner.group) ?? [] : [];
+    owner?.bot !== undefined ? [owner.bot] : [];
   const targetBots = (target: Target | undefined): readonly string[] =>
-    typeof target?.groupId === "string" && target.groupId ? deps.roomBots(target.groupId) ?? []
-      : typeof target?.botId === "string" ? [target.botId] : [];
+    typeof target?.botId === "string" ? [target.botId] : [];
 
   /** The first of these bots the member sees but may not do this with. A bot they cannot see is the visibility gate's. */
   function short(visible: VisibleSet, botIds: readonly string[], needed: BotAccessLevel): string | null {
@@ -67,7 +65,7 @@ export function createBotAccessGate(deps: BotAccessGateDeps) {
     const needed = levelNeeded(method, path);
     const subject = pathSubject(path);
     const named = !subject ? [] : subject.kind === "bot" ? [subject.id] : subject.kind === "thread" ? ownerBots(deps.threadOwner(subject.id))
-      : subject.kind === "group" ? deps.roomBots(subject.id) ?? [] : subject.kind === "routine" ? targetBots(deps.routine(subject.id))
+      : subject.kind === "routine" ? targetBots(deps.routine(subject.id))
         : subject.kind === "routine-run" ? targetBots(deps.run(subject.id)) : [];
     const routine = subject?.kind === "routine" && needed === null ? subject.id : null;
     const own = routine !== null && deps.routineWriter(routine) === personKey(auth.session);
@@ -76,11 +74,10 @@ export function createBotAccessGate(deps: BotAccessGateDeps) {
     if (method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD") return null;
     const bodyNeeds = needed ?? "chat";
     onParsedBody(req, (body) => {
-      const record = body && typeof body === "object" && !Array.isArray(body) ? body as Target & { memberIds?: unknown } : {};
-      const added = path === "/api/groups" && Array.isArray(record.memberIds) ? record.memberIds.filter((id): id is string => typeof id === "string") : [];
+      const record = body && typeof body === "object" && !Array.isArray(body) ? body as Target : {};
       const targeted = path === "/api/routines" || routine !== null ? targetBots(record) : [];
       const threads = bodyThreadIds(body).flatMap((threadId) => ownerBots(deps.threadOwner(threadId)));
-      const error = short(visible, [...added, ...targeted, ...threads], bodyNeeds);
+      const error = short(visible, [...targeted, ...threads], bodyNeeds);
       return error ? { status: 403, error } : null;
     });
     return null;
@@ -90,7 +87,7 @@ export function createBotAccessGate(deps: BotAccessGateDeps) {
 export interface BotAccessHostDeps {
   visibleFor(auth: RequestAuth): VisibleSet;
   /** index.ts's store, made after this host. */
-  store(): Pick<Store, "bot" | "group">;
+  store(): Pick<Store, "bot">;
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns"> | null;
   threadOwner(threadId: string): ThreadOwner | undefined;
   routineWriter(id: string): string | undefined;
@@ -100,7 +97,6 @@ export function createBotAccessHost(deps: BotAccessHostDeps) {
   const levelOf = (auth: RequestAuth, botId: string): BotAccessLevel => deps.visibleFor(auth).level(botId);
   const accessRefusal = createBotAccessGate({
     botName: (id) => deps.store().bot(id)?.name,
-    roomBots: (id) => deps.store().group(id)?.memberIds,
     threadOwner: deps.threadOwner,
     routine: (id) => deps.routines()?.listRoutines().find((one) => one.id === id),
     run: (id) => deps.routines()?.listRuns().find((one) => one.id === id),

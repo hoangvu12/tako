@@ -113,39 +113,6 @@ describe("QueuedComposerMessages", () => {
     expect(interruptMarkup).not.toContain("aria-label=\"Add this message to what the bot is doing now\"");
   });
 
-  it("capable room chips offer the live head steer, one message at a time", () => {
-    const markup = renderToStaticMarkup(
-      createElement(QueuedComposerMessages, {
-        items: [
-          { queueId: "q1", text: "first queued in the room" },
-          { queueId: "q2", text: "second queued in the room" },
-        ],
-        onSteer: () => undefined,
-        steerMode: "next",
-        onCancel: () => undefined,
-      }),
-    );
-    expect(markup).toContain("aria-label=\"Add the next queued message to what the bot is doing now\"");
-    expect(markup).not.toContain("Stop the running turn");
-  });
-
-  it("room chips whose engine cannot steer live say the interrupt truth", () => {
-    const markup = renderToStaticMarkup(
-      createElement(QueuedComposerMessages, {
-        items: [
-          { queueId: "q1", text: "first queued in the room" },
-          { queueId: "q2", text: "second queued in the room" },
-        ],
-        onSteer: () => undefined,
-        steerMode: "next",
-        steerInterrupts: true,
-        onCancel: () => undefined,
-      }),
-    );
-    expect(markup).toContain("aria-label=\"Stop the running turn and send the next queued message now\"");
-    expect(markup).not.toContain("aria-label=\"Add the next queued message to what the bot is doing now\"");
-  });
-
   it("puts the queue-level Steer action on the head only and keeps every delete distinct", () => {
     const markup = renderToStaticMarkup(
       createElement(QueuedComposerMessages, {
@@ -154,7 +121,6 @@ describe("QueuedComposerMessages", () => {
           { queueId: "q2", text: "second" },
         ],
         onSteer: () => undefined,
-        steerMode: "all",
         onCancel: () => undefined,
       }),
     );
@@ -163,23 +129,6 @@ describe("QueuedComposerMessages", () => {
     expect(markup.match(/>Send all now</g)).toHaveLength(1);
     expect(markup).toContain('aria-label="Delete queued message 1 of 2"');
     expect(markup).toContain('aria-label="Delete queued message 2 of 2"');
-  });
-
-  it("describes room steering as advancing the next queued message", () => {
-    const markup = renderToStaticMarkup(
-      createElement(QueuedComposerMessages, {
-        items: [
-          { queueId: "q1", text: "first" },
-          { queueId: "q2", text: "second" },
-        ],
-        onSteer: () => undefined,
-        steerMode: "next",
-        onCancel: () => undefined,
-      }),
-    );
-
-    expect(markup).toContain('aria-label="Add the next queued message to what the bot is doing now"');
-    expect(markup).toContain("Send next now");
   });
 
   it("omits Send now when this conversation cannot be interrupted", () => {

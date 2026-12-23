@@ -11,7 +11,7 @@ import { folderElsewhere } from "./chats.ts";
 import { foldersOf, hasRecordedSteps, hasSavedData } from "./places.ts";
 import { notCopied } from "./whole-folder.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
-import type { BotRecord, GroupRecord } from "../store.ts";
+import type { BotRecord } from "../store.ts";
 import type { WaitRecord } from "../waits.ts";
 
 const OWN_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
@@ -33,8 +33,7 @@ export interface StaysBehindDeps {
   waits(): readonly WaitRecord[];
   waitTravels(wait: WaitRecord, deviceId: string): boolean;
   webhooks(botId: string): readonly Named[];
-  groups(): readonly Pick<GroupRecord, "name" | "memberIds" | "dm">[];
-  roomRoutines(botId: string): readonly Named[];
+  goalRoutines(botId: string): readonly Named[];
   jobs(botId: string): readonly string[];
   messengers(botId: string): readonly MessengerPlatform[];
   botApi(botId: string): boolean;
@@ -78,8 +77,8 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
   unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", approvalGrant: "not a setting", lastProfileRequestId: "not a setting",
   lastTeamSetupReceipt: "not a setting", soulHash: "not a setting", soulDrift: "not a setting", waitingForTeammates: "not a setting", mainThreadChoice: "not a setting", mainThreadId: "not a setting",
-  yourAccess: "not a setting", hidden: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", teamBot: "not a setting",
-  teamCopyOf: "not a setting", installedPackage: "not a setting", packageBase: "not a setting",
+  yourAccess: "not a setting", hidden: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", 
+  installedPackage: "not a setting", packageBase: "not a setting",
 };
 const isFilled = (value: unknown) => (value !== null && typeof value === "object" ? Object.keys(value).length > 0 : Boolean(value));
 function isOwnSetting(setting: OwnSetting, value: unknown): boolean {
@@ -102,8 +101,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   const waits = deps.waits().filter((wait) => !wait.ending);
   named("messenger", deps.messengers(bot.id).map((platform) => APPS[platform]));
   named("webhook", names(deps.webhooks(bot.id)));
-  named("room", names(deps.groups().filter((group) => !group.dm && group.memberIds.includes(bot.id))));
-  named("roomRoutine", names(deps.roomRoutines(bot.id)));
+  named("goalRoutine", names(deps.goalRoutines(bot.id)));
   named("job", deps.jobs(bot.id));
   named("wait", waits.filter((wait) => wait.botId === bot.id && !deps.waitTravels(wait, deviceId)).map((wait) => wait.label));
   named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
@@ -151,8 +149,7 @@ export function notYetTold(list: readonly StaysBehind[], told: readonly StaysBeh
 const LINE: Record<StaysBehindKind, ServerLineKey> = {
   messenger: "server.moves.stays.messenger",
   webhook: "server.moves.stays.webhook",
-  room: "server.moves.stays.room",
-  roomRoutine: "server.moves.stays.roomRoutine",
+  goalRoutine: "server.moves.stays.goalRoutine",
   job: "server.moves.stays.job",
   wait: "server.moves.stays.wait",
   otherWait: "server.moves.stays.otherWait",

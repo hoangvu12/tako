@@ -55,7 +55,6 @@ export interface Routine extends RoutineQuietFields, OwnModels {
   prompt: string;
   target: RoutineTarget;
   botId: string;
-  groupId?: string;
   runOn: RoutineRunOn;
   enabled: boolean;
   schedule: RoutineSchedule;
@@ -102,7 +101,6 @@ export interface RoutineRun {
   attachments?: RoutineContextAttachment[];
   target: RoutineTarget;
   goalStatus?: RoutineGoalStatus;
-  groupId?: string;
   botId: string;
   runOn: RoutineRunOn;
   scheduledFor: number;
@@ -151,7 +149,6 @@ export interface RoutineInput extends RoutineQuietInput, OwnModelsInput {
   prompt: string;
   target?: RoutineTarget;
   botId: string;
-  groupId?: string | null;
   runOn?: RoutineRunOn;
   enabled?: boolean;
   schedule: RoutineScheduleInput;
@@ -210,8 +207,6 @@ export interface RoutineManagerOptions {
   speaksBySend?: (event: Pick<RuntimeEvent, "threadId" | "providerInstanceId">) => boolean;
   isResultsThread?: (botId: string, threadId: string) => boolean;
   resolveResultsThread?: (routine: Routine, forceNew: boolean) => { threadId: string; main?: true } | undefined;
-  /** The open room a routine made in a room reports to, so it reads that way from the moment it is made. */
-  sourceResultsThread?: (routine: Routine) => string | undefined;
   eventResultsThread?: (event: { webhookId: string; webhookName: string; botId: string }) => string | undefined;
   frozenResultsThread?: (botId: string, threadId: string) => boolean;
   discardResultsThread?: (botId: string, threadId: string) => void;
@@ -534,10 +529,6 @@ export class RoutineManager {
       updatedAt: at,
     };
     const discardResults = this.applyResultsInput(routine, input.resultsThreadId);
-    if (routine.target === "bot" && input.resultsThreadId === undefined && routine.sourceThreadId) {
-      const here = this.options.sourceResultsThread?.(routine);
-      if (here) routine.resultsThreadId = here;
-    }
     this.commitMutation(() => {
       this.routines.unshift(routine);
       if (request) this.rememberRoutineRequest(request, routine.id, at);
@@ -1305,10 +1296,10 @@ export class RoutineManager {
       this.failRun(
         run,
         safeDetail ||
-          (status === "limit-reached" ? "The room goal reached its turn limit" : "The room goal is blocked"),
+          (status === "limit-reached" ? "The goal reached its turn limit" : "The goal is blocked"),
       );
     } else if (status === "needs-input" || status === "paused") {
-      this.wait(run, safeDetail.slice(0, 500) || (status === "paused" ? "The room goal is paused" : "The team needs your input"));
+      this.wait(run, safeDetail.slice(0, 500) || (status === "paused" ? "The goal is paused" : "The team needs your input"));
       run.error = undefined;
       this.saveLater();
       this.emitRun(run);

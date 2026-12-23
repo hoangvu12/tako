@@ -2,10 +2,9 @@ import { writeFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import type { BackupTask, TeamBackup } from "../../packages/shared/team-backup.ts";
-import type { WireBot, WireGroup, WireMessage } from "../../packages/shared/wire.ts";
+import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 
 type SnapshotBot = WireBot & { messages: WireMessage[]; previewMessages?: WireMessage[] };
-type SnapshotGroup = WireGroup & { messages: WireMessage[]; previewMessages?: WireMessage[] };
 
 function history(key: string): BackupTask {
   const messages = Array.from({ length: 220 }, (_, index) => ({
@@ -16,7 +15,7 @@ function history(key: string): BackupTask {
   return { key, title: key, createdAt: 1, activeLeafId: messages.at(-1)!.id, messages };
 }
 
-it("sends full history only for the selected conversation and preserves on-demand bot, group and sibling histories", async () => {
+it("sends full history only for the selected conversation and preserves on-demand bot and sibling histories", async () => {
   const fixture = await launchVerificationServer({});
   const evidence: unknown[] = [{ fixture: fixture.info }];
   const request = async (path: string, method = "GET", body?: unknown) => {
@@ -35,10 +34,8 @@ it("sends full history only for the selected conversation and preserves on-deman
         key: `bot-${index}`, name: `Fixture ${index}`, title: "", description: "", color: "green", chiefOfStaff: false,
         hidden: false, playbooks: [], activeTask: `bot-${index}-main`, tasks: [history(`bot-${index}-main`), history(`bot-${index}-sibling`)],
       })),
-      groups: [{ key: "group", name: "Fixture room", memberIds: ["bot-0", "bot-1"], dm: false, bulletin: "",
-        defaultResponder: { kind: "mentions" }, activeTask: "room-main", tasks: [history("room-main"), history("room-sibling")] }],
     };
-    const imported = (await request("/api/teams/import", "POST", backup)).body as { bots: SnapshotBot[]; groups: SnapshotGroup[] };
+    const imported = (await request("/api/teams/import", "POST", backup)).body as { bots: SnapshotBot[] };
     expect(imported.bots).toHaveLength(13);
     const selected = imported.bots[5]!;
     const full = await request("/api/bots?messages=200");
@@ -49,8 +46,6 @@ it("sends full history only for the selected conversation and preserves on-deman
     expect(slimBots.find((bot) => bot.id === selected.id)!.messages).toEqual(fullBots.find((bot) => bot.id === selected.id)!.messages);
     expect(slimBots.filter((bot) => bot.id !== selected.id).every((bot) => (bot.messages?.length ?? 0) <= 1)).toBe(true);
     expect(slimBots.every((bot) => (bot.previewMessages?.length ?? 0) <= 4)).toBe(true);
-    expect(slim.body.groups.every((group: SnapshotGroup) => group.messages.length <= 1)).toBe(true);
-    expect(slim.body.groups.every((group: SnapshotGroup) => (group.previewMessages?.length ?? 0) <= 4)).toBe(true);
     expect(slim.bytes).toBeLessThan(full.bytes / 4);
 
     const other = imported.bots[2]!;
@@ -61,11 +56,6 @@ it("sends full history only for the selected conversation and preserves on-deman
     expect(older.messages).toHaveLength(20);
     expect(older.hasMore).toBe(false);
 
-    const group = imported.groups[0]!;
-    const room = (await request(`/api/bots?messages=200&selected=${group.id}`)).body;
-    expect(room.loadedThreads).toEqual([group.threadId]);
-    expect(room.groups[0].messages).toEqual(full.body.groups[0].messages);
-    expect(room.bots.every((bot: SnapshotBot) => bot.messages.length <= 1)).toBe(true);
     const sibling = other.tasks!.find((task) => task.threadId !== other.threadId)!;
     const switched = (await request(`/api/bots/${other.id}/tasks/${sibling.threadId}?messages=200`, "POST", {})).body.bot;
     expect(switched.threadId).toBe(sibling.threadId);

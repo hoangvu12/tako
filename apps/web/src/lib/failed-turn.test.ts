@@ -28,8 +28,8 @@ describe("failed turn text", () => {
     expect(activityPreview(loginRow, engine())).toBe("Claude isn't signed in on this computer. Sign in to keep going.");
   });
 
-  it("previews a turn the room stopped for making no progress in plain words", () => {
-    expect(activityPreview({ name: "error: Rivet's room turn made no progress for 1 minute and was stopped", ok: false, reason: "timeout" }, engine()))
+  it("previews a turn stopped for making no progress in plain words", () => {
+    expect(activityPreview({ name: "error: the turn made no progress for 1 minute and was stopped", ok: false, reason: "timeout" }, engine()))
       .toBe("Your AI took too long to answer. Try again.");
   });
 

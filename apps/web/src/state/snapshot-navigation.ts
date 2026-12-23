@@ -1,6 +1,6 @@
 import { sinceCleared } from "../../../../packages/shared/chat-commands";
 import { optimisticMessageId } from "./optimistic-send";
-import type { Bot, Group, Message } from "./store";
+import type { Bot, Message } from "./store";
 import { reconcileTranscript } from "./transcript-cache";
 
 // One branch per transcript array and leaf: every sidebar row, the composer and the chat ask for it on each store
@@ -68,43 +68,21 @@ export function openElsewhere(previous: Bot | undefined, incoming: Pick<Bot, "th
     && Boolean(incoming.tasks?.some((task) => task.threadId === previous.threadId));
 }
 
-export function keepGroupNavigation(previous: Group | undefined, incoming: Group, preserve: boolean, taskIdsAtStart?: ReadonlySet<string>): Group {
-  if (!preserve || !previous) return incoming;
-  return {
-    ...incoming,
-    threadId: previous.threadId,
-    tasks: keepNewTasks(previous.tasks, incoming.tasks, taskIdsAtStart),
-    messages: previous.messages,
-    transcriptLoaded: previous.transcriptLoaded,
-    transcriptStale: previous.transcriptStale,
-    hasMore: previous.hasMore,
-    pinnedCwd: previous.pinnedCwd,
-    pinnedMessageId: previous.pinnedMessageId,
-    usage: previous.usage,
-    busyBotId: previous.busyBotId,
-    turnStartedAt: previous.turnStartedAt,
-  };
-}
-
 /** A snapshot's conversation, keeping the transcript this device already holds for the same thread. A thread the
  * snapshot only previews keeps it as is, marked stale until its newest page confirms it; a thread the snapshot sends
  * whole keeps the older history above that page and every message object that did not change. */
-export function heldTranscript<T extends Bot | Group>(previous: T | undefined, incoming: T, loaded: boolean): T {
+export function heldTranscript(previous: Bot | undefined, incoming: Bot, loaded: boolean): Bot {
   const held = previous && previous.threadId === incoming.threadId && previous.transcriptLoaded !== false ? previous : undefined;
   if (loaded) {
     if (!held) return { ...incoming, transcriptLoaded: true, transcriptStale: undefined };
     const kept = reconcileTranscript(held.messages, new Set(held.messages), incoming.messages, Boolean(incoming.hasMore), held.hasMore);
-    const leaves = "modelSelection" in incoming && "modelSelection" in held ? { held: held.activeLeafId, incoming: incoming.activeLeafId } : null;
-    const following = leaves && pendingSendFollows(kept.messages, leaves.held, leaves.incoming);
-    if (following) return { ...incoming, ...kept, messages: following, activeLeafId: leaves.held, transcriptLoaded: true, transcriptStale: undefined };
-    const leaf = leaves ? leafAfterSnapshot(kept.messages, leaves.held, leaves.incoming) : undefined;
-    return { ...incoming, ...kept, ...(leaf !== undefined ? { activeLeafId: leaf } : {}), transcriptLoaded: true, transcriptStale: undefined };
+    const following = pendingSendFollows(kept.messages, held.activeLeafId, incoming.activeLeafId);
+    if (following) return { ...incoming, ...kept, messages: following, activeLeafId: held.activeLeafId, transcriptLoaded: true, transcriptStale: undefined };
+    return { ...incoming, ...kept, activeLeafId: leafAfterSnapshot(kept.messages, held.activeLeafId, incoming.activeLeafId), transcriptLoaded: true, transcriptStale: undefined };
   }
   if (!held) return { ...incoming, transcriptLoaded: false, transcriptStale: undefined };
-  const kept = { ...incoming, messages: held.messages, hasMore: held.hasMore, transcriptLoaded: true, transcriptStale: true };
-  if (!("modelSelection" in kept) || !("modelSelection" in held)) return kept;
-  const leaf = kept.activeLeafId && held.messages.some((message) => message.id === kept.activeLeafId) ? kept.activeLeafId : held.activeLeafId;
-  return { ...kept, activeLeafId: leaf };
+  const leaf = incoming.activeLeafId && held.messages.some((message) => message.id === incoming.activeLeafId) ? incoming.activeLeafId : held.activeLeafId;
+  return { ...incoming, messages: held.messages, hasMore: held.hasMore, transcriptLoaded: true, transcriptStale: true, activeLeafId: leaf };
 }
 
 /** A snapshot asked for before a send can land after it: its leaf is then an ancestor of the one held (the send, or

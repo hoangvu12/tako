@@ -12,7 +12,7 @@ const optionalText = z.string().optional();
 
 /** The decision and extraction models (apps/server/decider, apps/server/extractor):
  * fast classifiers and extractors that pick and read things for bots, starting
- * with who answers a room message. `key` is the Jev key, `workersAiToken` a
+ * with which emails need the person. `key` is the Jev key, `workersAiToken` a
  * Cloudflare Workers AI token for `workersAiAccountId` (Clef and Clairic), and
  * `openrouterKey` the OpenRouter one, `gatewayKey` Vercel AI Gateway's: write-only like every credential, and
  * kept apart from each other and from the engine's OpenRouter key. `baseUrl` / `openrouterBaseUrl` point at a compatible
@@ -68,7 +68,7 @@ export const deciderConfigSchema = z.object({
     .max(2048)
     .refine((value) => !value || /^https?:\/\//i.test(value), "the OpenRouter address must start with http:// or https://")
     .optional(),
-  jobs: z.object({ roomRouting: z.boolean().optional(), inboxTriage: z.boolean().optional() }).optional(),
+  jobs: z.object({ inboxTriage: z.boolean().optional() }).optional(),
 });
 
 /** The decision model; see `deciderConfigSchema`. */
@@ -91,5 +91,5 @@ export interface DeciderConfig {
   workersAiAccountId?: string;
   /** An operator setting with no UI, like `baseUrl`: Workers AI's REST root, `/client/v4` included. */
   workersAiBaseUrl?: string;
-  jobs?: { roomRouting?: boolean; inboxTriage?: boolean };
+  jobs?: { inboxTriage?: boolean };
 }

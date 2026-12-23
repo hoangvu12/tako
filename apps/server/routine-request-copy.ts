@@ -32,6 +32,6 @@ export function chainLines(chain: RoutineRequestDefinition["chain"], manager: Ro
   return [
     ...(chain?.readFrom?.length ? [serverLine(undefined, "server.routine.chainReads", { routines: chain.readFrom.map(name).join(", ") })] : []),
     ...(chain?.after?.length ? [serverLine(undefined, "server.routine.chainAfter", { routines: chain.after.map(name).join(", ") })] : []),
-    ...(chain?.handTo ? [serverLine(undefined, "botId" in chain.handTo ? "server.routine.chainToBot" : "server.routine.chainToRoom")] : []),
+    ...(chain?.handTo ? [serverLine(undefined, "server.routine.chainToBot")] : []),
   ];
 }

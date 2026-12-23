@@ -53,7 +53,7 @@ describe("moving a turn to the person's own Chrome", () => {
   });
 
   it.each([
-    ["a routine, a guest, a room or the Bot API", turn(), { ownRequest: () => false }],
+    ["a routine, a guest or the Bot API", turn(), { ownRequest: () => false }],
     ["another bot's request", turn({ depth: 1 }), {}],
   ])("never moves %s, and never asks", async (_label, value, over) => {
     const options = deps({ asks: () => true, ...over });

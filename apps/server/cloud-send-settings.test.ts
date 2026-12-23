@@ -3,18 +3,15 @@ import { adoptConversationSettings, conversationSettings } from "./cloud-send-ch
 import { listConnections, connectionFingerprints, answerConnection } from "./cloud-connections.ts";
 import type { AppConfig } from "./config.ts";
 
-/** A bot with one conversation, and a room with one, as My Cloud holds them; each change is recorded. */
-function held(task: Record<string, unknown> = {}, room: Record<string, unknown> = {}) {
+/** A bot with one conversation, as My Cloud holds it; each change is recorded. */
+function held(task: Record<string, unknown> = {}) {
   const bot = { id: "b1", threadId: "t-main", modelSelection: { instanceId: "claude", model: "s" }, projects: [{ id: "p1", name: "Launch" }], tasks: [{ threadId: "t1", ...task }] };
-  const group = { id: "g1", threadId: "t-room", tasks: [{ threadId: "t-room" }], ...room };
   const changes: unknown[] = [];
   const store = {
-    bots: [bot], groups: [group],
-    bot: (id: string) => (id === "b1" ? bot : undefined), group: (id: string) => (id === "g1" ? group : undefined),
+    bots: [bot],
+    bot: (id: string) => (id === "b1" ? bot : undefined),
     taskByThread: (_bot: string, threadId: string) => bot.tasks.find((entry) => entry.threadId === threadId),
     patchTask: (_bot: string, threadId: string, patch: object) => { changes.push(["task", threadId, patch]); Object.assign(bot.tasks.find((entry) => entry.threadId === threadId)!, patch); return {}; },
-    patchGroupTask: (_group: string, threadId: string, patch: object) => { changes.push(["room-task", threadId, patch]); return {}; },
-    patchGroup: (_group: string, patch: object) => { changes.push(["room", patch]); return {}; },
   };
   return { store: store as never, changes, bot };
 }
@@ -24,11 +21,9 @@ describe("a conversation's own settings", () => {
   it("go as this computer has them, without Custom approval", () => {
     const { store } = held({ approvalMode: "custom", autoApprove: false, snoozedUntil: 5, projectId: "p1", modelSelection: { instanceId: "claude", model: "o" } });
     expect(conversationSettings(store, { bot: "b1", threadId: "t1" })).toEqual({ snoozedUntil: 5, projectId: "p1", modelSelection: { instanceId: "claude", model: "o" } });
-    expect(conversationSettings(held({}, { audienceFloor: "admins", tasks: [{ threadId: "t-room", turnTimeoutMinutes: 45 }] }).store, { room: "g1", threadId: "t-room" }))
-      .toEqual({ turnTimeoutMinutes: 45, audienceFloor: "admins" });
   });
 
-  it("fill only what My Cloud's copy lacks, with an engine, approval level and project it has; the audience floor only narrows", () => {
+  it("fill only what My Cloud's copy lacks, with an engine, approval level and project it has", () => {
     const settings = { modelSelection: { instanceId: "claude", model: "o" }, approvalMode: "edits" as const, snoozedUntil: 9, projectId: "p1" };
     const fresh = held();
     expect(adoptConversationSettings(fresh.store, [{ threadId: "t1", settings }], allowed)).toBe(1);
@@ -41,13 +36,6 @@ describe("a conversation's own settings", () => {
     const full = held();
     adoptConversationSettings(full.store, [{ threadId: "t1", settings: { approvalMode: "full" } }], allowed);
     expect(full.changes, "an approval level My Cloud does not allow on that model is left out").toEqual([]);
-
-    const room = held({}, { audienceFloor: { people: ["p_a"] } });
-    expect(adoptConversationSettings(room.store, [{ threadId: "t-room", settings: { turnTimeoutMinutes: 45, audienceFloor: "everyone" } }], allowed)).toBe(1);
-    expect(room.changes).toEqual([["room-task", "t-room", { turnTimeoutMinutes: 45 }]]);
-    const wide = held();
-    adoptConversationSettings(wide.store, [{ threadId: "t-room", settings: { audienceFloor: "admins" } }], allowed);
-    expect(wide.changes).toEqual([["room", { audienceFloor: "admins" }]]);
   });
 });
 

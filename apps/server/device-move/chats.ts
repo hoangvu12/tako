@@ -74,7 +74,7 @@ export function pagesShown(store: Pick<Store, "messagesFor">, bot: BotRecord, da
   return [...new Set(shown.flatMap((doc) => docs.filesOf(doc)))].map((path) => `${PAGES_FOLDER}/${path}`);
 }
 
-type ArrivingStore = Pick<Store, "messagesFor" | "activeLeaf" | "replaceTranscript" | "ownBot" | "botByThread" | "groupByThread" | "patchBot" | "deleteTasks">;
+type ArrivingStore = Pick<Store, "messagesFor" | "activeLeaf" | "replaceTranscript" | "ownBot" | "botByThread" | "patchBot" | "deleteTasks">;
 
 export function chatsThatDiffer(store: ArrivingStore, dataDir: string, carried: CarriedChats): string[] {
   const back = restorePaths(dataDir, carried.dataDir);
@@ -91,7 +91,7 @@ export async function attachmentsMissing({ attachments }: CarriedChats): Promise
 export function placeTranscript(store: ArrivingStore, botId: string, dataDir: string, carried: CarriedChats, threadId: string, rows: Message[]): void {
   const sent = carried.transcripts.find((one) => one.threadId === threadId);
   const owner = store.botByThread(threadId);
-  if (!sent || store.groupByThread(threadId) || (owner && owner.id !== botId)) throw new Error("This move only reaches its own bot.");
+  if (!sent || (owner && owner.id !== botId)) throw new Error("This move only reaches its own bot.");
   const paths = restorePaths(carried.dataDir, dataDir);
   if (dataDir !== carried.dataDir) for (const row of rows) paths.message(row);
   store.replaceTranscript(threadId, rows, sent.leaf);

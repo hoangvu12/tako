@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ASK_USER_TOOL_DEFINITION } from "../../../packages/shared/ask-question.ts";
 import { recordEvents } from "../testing/events.ts";
-import { contextWindowFor } from "../context-budget.ts";
 import { CerebrasDriver } from "./cerebras.ts";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -13,7 +12,7 @@ const create = (config = {}) => CerebrasDriver.create({
 
 describe("Cerebras provider", () => {
   it("declares the free tier's context limit for every known model", () => {
-    for (const { id } of CerebrasDriver.models.options) expect(contextWindowFor(id, CerebrasDriver.models)).toBeLessThanOrEqual(65536);
+    for (const { contextWindow } of CerebrasDriver.models.options) expect(contextWindow).toBeLessThanOrEqual(65536);
   });
   it("rejects invalid tools flags and non-TLS remote endpoints", () => {
     expect(() => CerebrasDriver.decodeConfig({ tools: "false" })).toThrow();

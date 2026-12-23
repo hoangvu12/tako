@@ -208,9 +208,9 @@ describe("Runtime: one tree, one lane", () => {
     expect(w.store.events(stuck.id).filter(e => e.kind === "held")).toHaveLength(1);
     expect(w.store.events(stuck.id).filter(e => e.kind === "admitted")).toHaveLength(0);
     expect(w.store.events(stuck.id).at(-1)?.detail).toBe("builder is busy on another thread");
-    w.runner.canStartAnswer = "builder's room turn is running";
+    w.runner.canStartAnswer = "builder is compacting";
     w.runtime.tick();
-    expect(w.store.events(stuck.id).filter(e => e.kind === "held").map(e => e.detail)).toEqual(["builder is busy on another thread", "builder's room turn is running"]);
+    expect(w.store.events(stuck.id).filter(e => e.kind === "held").map(e => e.detail)).toEqual(["builder is busy on another thread", "builder is compacting"]);
     w.clock.advance(7 * 24 * 60 * 60_000);
     w.runtime.tick();
     expect(w.store.get(stuck.id)?.status).toBe("queued");
@@ -599,7 +599,7 @@ describe("Runtime: one tree, one lane", () => {
     invariants(w);
   });
 
-  it("never overlaps turns in one conversation, waits on a running same-room speaker, and batches change notices per tick", async () => {
+  it("never overlaps turns in one conversation, waits on a running earlier turn, and batches change notices per tick", async () => {
     const w = world(() => "hold");
     const root = w.runtime.begin(beginReq());
     const sameThread = { botId: "builder", destination: { kind: "work_thread" as const, threadId: "builder-work" } };
@@ -639,18 +639,17 @@ describe("Runtime: host-named roots and request marks", () => {
     expect(fresh.rootId).toBe(fresh.id);
   });
 
-  it("copies approved and batchKey onto the row and keeps them through the store", async () => {
+  it("copies approved onto the row and keeps it through the store", async () => {
     const w = world();
     const root = w.runtime.begin(beginReq({ id: "gen-2" }));
-    const marked = ok(w.runtime.enqueue(toBot("builder", root.id, undefined, { approved: true, batchKey: "batch-1" })));
-    expect(marked).toMatchObject({ approved: true, batchKey: "batch-1" });
-    expect(w.store.get(marked.id)).toMatchObject({ approved: true, batchKey: "batch-1" });
+    const marked = ok(w.runtime.enqueue(toBot("builder", root.id, undefined, { approved: true })));
+    expect(marked).toMatchObject({ approved: true });
+    expect(w.store.get(marked.id)).toMatchObject({ approved: true });
     const plain = ok(w.runtime.enqueue(toBot("tester", root.id)));
     expect(plain.approved).toBeUndefined();
-    expect(plain.batchKey).toBeUndefined();
     expect("approved" in w.store.get(plain.id)!).toBe(false);
     w.runtime.tick(); await flush();
-    expect(w.store.get(marked.id)).toMatchObject({ status: "completed", approved: true, batchKey: "batch-1" });
+    expect(w.store.get(marked.id)).toMatchObject({ status: "completed", approved: true });
     invariants(w);
   });
 
@@ -674,16 +673,16 @@ describe("access rechecked while work runs", () => {
     w.runtime.tick();
     expect(w.store.get(child.id)?.status).toBe("running");
     const signal = w.runner.runs[0]!.signal;
-    w.runner.validate = a => a.id === child.id ? "Destination room setup is unfinished" : undefined;
+    w.runner.validate = a => a.id === child.id ? "Destination setup is unfinished" : undefined;
     w.runtime.tick();
-    expect(w.store.get(child.id)).toMatchObject({ status: "failed", outcome: "refused", result: "Destination room setup is unfinished" });
+    expect(w.store.get(child.id)).toMatchObject({ status: "failed", outcome: "refused", result: "Destination setup is unfinished" });
     expect(signal.aborted).toBe(true);
     await w.runner.release(child.id, { kind: "completed", text: "PRIVATE_RESULT" });
     expect(w.store.get(child.id)?.result).not.toContain("PRIVATE");
     w.runtime.end(root.id, { ok: true, text: "handed out" });
     w.runtime.tick();
     const resume = w.runner.runs.find(r => r.a.id === root.id && r.input.resumed);
-    expect(resume?.input.settled?.map(s => s.result)).toEqual(["Destination room setup is unfinished"]);
+    expect(resume?.input.settled?.map(s => s.result)).toEqual(["Destination setup is unfinished"]);
     invariants(w);
   });
 

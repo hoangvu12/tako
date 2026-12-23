@@ -1,4 +1,4 @@
-import type { Bot, Group, Message } from "@/state/store";
+import type { Bot, Message } from "@/state/store";
 import { isQuestionCard } from "@/lib/question-card";
 import { t } from "@/lib/i18n";
 import { followUpKeyGlyphs } from "@/lib/follow-up";
@@ -16,13 +16,8 @@ export const SIMPLE_COMPOSER = "composer-pill flex flex-col justify-end bg-compo
 /** Simple mode's small round controls in the composer: the +, the mic and Stop beside the round button. */
 export const SIMPLE_CONTROL = "composer-press size-7 rounded-full bg-ink/[0.06] inset-ring-[0.5px] inset-ring-ink/[0.08] text-ink/[0.56] hover:bg-ink/10 hover:text-ink";
 
-const ROOM_FILL = { fill: "var(--color-accent)", ink: "var(--color-accent-ink)" };
-
-/** The round call, Send and Stop button: the bot's own button, or the accent in a room. */
-export function slotColors(color: Bot["color"] | undefined, room: boolean): { fill: string; ink: string; button: BotButton; vars?: CSSProperties } {
-  if (room) {
-    return { ...ROOM_FILL, button: { className: "hover:brightness-110 disabled:opacity-40", style: { backgroundColor: ROOM_FILL.fill, color: ROOM_FILL.ink } } };
-  }
+/** The round call, Send and Stop button: the bot's own button. */
+export function slotColors(color: Bot["color"] | undefined): { fill: string; ink: string; button: BotButton; vars?: CSSProperties } {
   const own = color ?? "green";
   const tone = botButtonTone(own);
   const grok = GROK_BOT_FILLS[own];
@@ -31,25 +26,22 @@ export function slotColors(color: Bot["color"] | undefined, room: boolean): { fi
   return { fill: grok ? `var(--grok-cta, ${tone.fill})` : tone.fill, ink: tone.ink, button: { className: cn(BOT_BUTTON, grok && "grok-cta"), style: { ...botButtonStyle(own), ...vars } }, vars };
 }
 
-export function composerPlaceholder({ locked, approval, attaching, attached = false, listening, replying, busy, group, goal, botName, invitation, setupHint, question = false, narrow = false }: {
+export function composerPlaceholder({ approval, attaching, attached = false, listening, replying, busy, goal, botName, invitation, setupHint, question = false, narrow = false }: {
   /** A question card waits for the person's answer: grok says the field answers it, or talks past it. */
   question?: boolean;
   /** A phone's field: too narrow for the longer hints, so it keeps to the short ones. */
   narrow?: boolean;
-  locked: boolean;
   approval: boolean;
   attaching: boolean;
   attached?: boolean;
   listening: boolean;
   replying: boolean;
   busy: boolean;
-  group?: Group;
   goal: boolean;
   botName: string;
   invitation?: string;
   setupHint: string | null | undefined;
 }): string {
-  if (locked) return t("composer.placeholder.lockedChat");
   if (approval) return t(narrow ? "mobile.composer.approval" : "composer.placeholder.approval");
   if (attaching) return t("composer.placeholder.attaching");
   if (listening) return t("composer.placeholder.listening");
@@ -57,8 +49,8 @@ export function composerPlaceholder({ locked, approval, attaching, attached = fa
   if (question) return t(narrow ? "question.answerPlaceholder" : "composer.placeholder.question");
   if (attached && !narrow) return t("composer.placeholder.attached");
   if (!busy && goal) return t("composer.placeholder.goalSolo", { name: botName });
-  if (!busy && !group && setupHint) return setupHint;
-  return invitation ?? t("composer.placeholder.bot", { name: group ? group.name : botName });
+  if (!busy && setupHint) return setupHint;
+  return invitation ?? t("composer.placeholder.bot", { name: botName });
 }
 
 /** The round Send button's name: what pressing it does now, in the bot's terms. */

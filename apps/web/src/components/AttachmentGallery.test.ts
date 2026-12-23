@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { FILE_MAX_BYTES } from "@/lib/composer-attachments";
-import { AttachmentGallery, collectMessageFiles, isAudioAttachment, isVideoAttachment, loadMessageAudio, loadMessageVideo, MessageAttachmentGallery, splitMessageAttachments } from "./AttachmentGallery";
+import { AttachmentGallery, collectMessageFiles, isAudioAttachment, isVideoAttachment, loadMessageAudio, loadMessageVideo, replyAttachmentGroup, splitMessageAttachments } from "./AttachmentGallery";
 
 const message = { threadId: "thread/one", messageId: "message two" };
 const file = { path: "/workspace/demo.mp4", name: "demo.mp4", linked: true };
@@ -32,7 +32,7 @@ describe("bot-attached files", () => {
   });
 
   it("shows an attached clip as a play button and a deck as a save chip, without repeating a linked one", () => {
-    const render = (text: string) => renderToStaticMarkup(createElement(MessageAttachmentGallery, { text, attachments, message }));
+    const render = (text: string) => renderToStaticMarkup(createElement(AttachmentGallery, { files: replyAttachmentGroup(text, attachments).files, message }));
     const html = render("");
     expect(html).toContain("song.mp3");
     expect(html).toContain("deck.pptx");

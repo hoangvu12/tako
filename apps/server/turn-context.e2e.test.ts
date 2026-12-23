@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import type { WireBot } from "../../packages/shared/wire.ts";
-import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";
 import { splitLaunchNote } from "./testing/launch-note.ts";
 import { NEXT_STEP_LEAD } from "./tool-next-step.ts";
 
@@ -87,21 +86,3 @@ it("a failed call to the person's own MCP server reads with what to do next", as
   expect(failed.tool.output).toContain("HTTP 429 Too Many Requests");
   expect(failed.tool.output).toContain(`${NEXT_STEP_LEAD}the service is limiting requests`);
 }, 60_000);
-
-it("a room member's turn is told that a hand-off brief stands alone", async () => {
-  const lead = await newBot("Lead"), mate = await newBot("Mate");
-  const room = (await api<{ group: { id: string; threadId: string } }>("/api/groups", "POST", {
-    name: "Brief room",
-    memberIds: [lead.id, mate.id],
-    setup: { bulletin: "" },
-  })).body.group;
-  expect((await api(`/api/groups/${room.id}/messages`, "POST", { text: "Plan the launch email" })).status).toBe(202);
-  await expect.poll(() => promptWith("Plan the launch email") !== undefined, { timeout: 20_000 }).toBe(true);
-  // the rule rides the instructions: the system prompt, or the volatile half a new session's first message carries
-  await expect.poll(() => {
-    let dump: { systemPrompt?: unknown; prompt?: unknown };
-    try { dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")); } catch { return false; }
-    const seen = JSON.stringify([dump.systemPrompt, dump.prompt]);
-    return seen.includes("Plan the launch email") && seen.includes(JSON.stringify(HANDOFF_BRIEF_RULE).slice(1, -1));
-  }, { timeout: 20_000 }).toBe(true);
-}, 90_000);

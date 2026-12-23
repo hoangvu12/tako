@@ -8,7 +8,6 @@ import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausColor } from "@/
 import { useStore } from "@/state/store";
 import { prefetchBotDefaults } from "@/lib/bot-defaults-prefetch";
 import { CREATE_BOT_EVENT, openCreateBot, takeCreateBotSection } from "@/lib/create-bot-request";
-import { openNewGroup } from "@/lib/new-group-request";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { MausAvatar, type MausAvatarHandle } from "./Avatar";
@@ -202,14 +201,6 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           </div>
           {error && <p role="alert" data-create-bot-error="" className="m-0 shrink-0 px-6 pb-2 text-[13px] leading-[18px] text-danger">{error}</p>}
           <div className={cn("flex shrink-0 items-center justify-end gap-2 px-6 pb-5 pt-1", SIMPLE_BUTTONS)}>
-            <button
-              type="button"
-              data-group-instead=""
-              onClick={() => { onClose(); openNewGroup(); }}
-              className="mr-auto cursor-pointer rounded-[6px] border-0 bg-transparent p-0 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary transition-colors duration-[120ms] ease-[ease-out] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              {t("createBot.groupInstead")}
-            </button>
             <button type="button" disabled={creating} onClick={leave} className="ui-button"><span>{t("common.cancel")}</span></button>
             <button type="button" disabled={!canCreate} aria-busy={creating} onClick={create} className="ui-button ui-button-primary">
               <span>{creating ? t("createBot.creating") : t("createBot.create")}</span>

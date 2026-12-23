@@ -10,23 +10,21 @@ function host(team: { id: string; name: string } | null) {
   const starters = new Map([["ada-chat", "p_ada"], ["cleo-chat", "p_cleo"], ["main-chat", "nobody"]]);
   return createCloudTeamHost({
     team, dataDir: mkdtempSync(join(tmpdir(), "dusk-team-host-")),
-    store: { groupByThread: (threadId) => (threadId === "room-chat" ? { id: "launch" } : undefined) },
-    starters, markers: new Set(["nobody"]),
+    store: {}, starters, markers: new Set(["nobody"]),
   });
 }
 
 describe("whose browser a conversation uses", () => {
-  it("on a Team Cloud: the member's for her private chat, the group chat's, the team's for the bot's main chat", () => {
+  it("on a Team Cloud: the member's for her private chat, the team's for the bot's main chat", () => {
     const team = host({ id: "team-acme-1", name: "Acme" });
     expect(team.browserAudience("ada-chat")).toBe("member:p_ada");
     expect(team.browserAudience("cleo-chat")).toBe("member:p_cleo");
-    expect(team.browserAudience("room-chat")).toBe("room:launch");
     expect(team.browserAudience("main-chat")).toBe("team");
   });
 
   it("elsewhere: always the bot's own, whoever opened the conversation", () => {
     const mine = host(null);
-    for (const thread of ["ada-chat", "room-chat", "main-chat"]) expect(mine.browserAudience(thread)).toBe("team");
+    for (const thread of ["ada-chat", "main-chat"]) expect(mine.browserAudience(thread)).toBe("team");
     expect(mine.viewerBrowserAudience({ threadId: "cleo-chat", sees: () => false, person: "p_ada" })).toBe("team");
   });
 });
@@ -39,7 +37,6 @@ describe("whose browser a person's live view shows", () => {
     expect(team.viewerBrowserAudience({ threadId: "ada-chat", sees: sees(["ada-chat"]), person: "p_ada" })).toBe("member:p_ada");
     expect(team.viewerBrowserAudience({ threadId: "ada-chat", sees: sees(["ada-chat", "cleo-chat"]), person: "p_ben" }), "an admin reading Ada's chat sees Ada's browser").toBe("member:p_ada");
     expect(team.viewerBrowserAudience({ threadId: "cleo-chat", sees: sees(["ada-chat"]), person: "p_ada" })).toBeNull();
-    expect(team.viewerBrowserAudience({ threadId: "room-chat", sees: sees(["room-chat"]), person: "p_cleo" })).toBe("room:launch");
   });
 
   it("their own with no conversation named (the phone's view), and the team's for a session that names no person", () => {
@@ -52,11 +49,10 @@ describe("which of a bot's folders a conversation's box puts back", () => {
   const made = (team: { id: string; name: string } | null) => {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-team-host-"));
     const chats = join(dataDir, "task-workspaces", "scout");
-    for (const thread of ["ada-chat", "ada-later", "cleo-chat", "main-chat", "team-later", "room-chat"]) mkdirSync(join(chats, thread), { recursive: true });
+    for (const thread of ["ada-chat", "ada-later", "cleo-chat", "main-chat", "team-later"]) mkdirSync(join(chats, thread), { recursive: true });
     const starters = new Map([["ada-chat", "p_ada"], ["ada-later", "p_ada"], ["cleo-chat", "p_cleo"], ["main-chat", "nobody"]]);
     const host = createCloudTeamHost({
-      team, dataDir, starters, markers: new Set(["nobody"]),
-      store: { groupByThread: (threadId) => (threadId === "room-chat" ? { id: "launch" } : undefined) },
+      team, dataDir, store: {}, starters, markers: new Set(["nobody"]),
     });
     return { host, dataDir, chats };
   };
@@ -66,11 +62,10 @@ describe("which of a bot's folders a conversation's box puts back", () => {
     expect(host.boxFolders("scout", "main-chat")).toEqual([chats]);
   });
 
-  it("on a team: only the bot's conversations with the same audience, never another member's or a room's", () => {
+  it("on a team: only the bot's conversations with the same audience, never another member's", () => {
     const { host, chats } = made({ id: "team-acme-1", name: "Acme" });
     expect(host.boxFolders("scout", "main-chat")).toEqual([join(chats, "team-later")]);
     expect(host.boxFolders("scout", "ada-chat")).toEqual([workspaceDir("scout--member-p_ada"), join(chats, "ada-later")]);
-    expect(host.boxFolders("scout", "room-chat")).toEqual([workspaceDir("scout--room-launch")]);
   });
 });
 
@@ -81,11 +76,10 @@ describe("whose memory a forget also clears", () => {
     expect(host(null).sameOwnerLayers("scout", "main-chat", bots)).toEqual(["pepper", "atlas"]);
   });
 
-  it("on a Team Cloud: only the member's own layers with other bots, never the team's, a room's or another member's", () => {
+  it("on a Team Cloud: only the member's own layers with other bots, never the team's or another member's", () => {
     const team = host({ id: "team-acme-1", name: "Acme" });
-    for (const id of ["pepper--member-p_ada", "pepper--member-p_cleo", "pepper--room-launch"]) mkdirSync(workspaceDir(id), { recursive: true });
+    for (const id of ["pepper--member-p_ada", "pepper--member-p_cleo"]) mkdirSync(workspaceDir(id), { recursive: true });
     expect(team.sameOwnerLayers("scout--member-p_ada", "ada-chat", bots)).toEqual(["pepper--member-p_ada"]);
     expect(team.sameOwnerLayers("scout", "main-chat", bots)).toEqual([]);
-    expect(team.sameOwnerLayers("scout--room-launch", "room-chat", bots)).toEqual([]);
   });
 });

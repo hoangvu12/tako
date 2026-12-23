@@ -71,7 +71,6 @@ describe("callRecordLines", () => {
         kind: "activity",
         requestMessageId: "m1",
         tool: { name: "Sent to Ada", ok: true },
-        comm: { groupId: "g1", withBotId: "b2", withName: "Ada", withColor: "blue" },
       }),
       approval("q1", "m1", { title: "Your bot has a question", options: ["Main", "Savings"], tool: undefined }),
     ];

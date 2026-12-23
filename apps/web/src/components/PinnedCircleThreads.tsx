@@ -234,7 +234,7 @@ export function PinnedCircleThreadSection({
       <SidebarSectionHeader
         name={name}
         collapsed={collapsed}
-        attention={collapsed ? sidebarSectionAttention(bots, []) : undefined}
+        attention={collapsed ? sidebarSectionAttention(bots) : undefined}
         onToggle={onToggle}
         reorderable={false}
         dragging={false}

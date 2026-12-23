@@ -81,25 +81,15 @@ describe("a conversation resting on the person", () => {
 
   it("lists every conversation resting on the person by its card's kind, newest first, for an inbox", () => {
     const { store, waits, bot, thread, card } = fixture();
-    const room = store.createGroup("Launch", [bot.id]);
+    const other = store.createTask(bot.id, "Other", false)!;
     const password = card();
-    const signIn = store.appendMessage(room.threadId, { role: "bot", kind: "signin", text: "sign in", at: password.at + 1, from: { botId: bot.id, name: bot.name, color: bot.color }, signIn: { ...SIGN_IN } });
+    const signIn = store.appendMessage(other.threadId, { role: "bot", kind: "signin", text: "sign in", at: password.at + 1, from: { botId: bot.id, name: bot.name, color: bot.color }, signIn: { ...SIGN_IN } });
     expect(waits.waiting()).toEqual([
-      expect.objectContaining({ kind: "sign-in", label: "example.com", threadId: room.threadId, botId: bot.id, messageId: signIn.id }),
+      expect.objectContaining({ kind: "sign-in", label: "example.com", threadId: other.threadId, botId: bot.id, messageId: signIn.id }),
       expect.objectContaining({ kind: "password", label: "Mailbox password", threadId: thread, botId: bot.id, messageId: password.id }),
     ]);
     store.patchMessage(thread, password.id, { secret: { ...SECRET, provided: true } });
     expect(waits.waiting().map((wait) => wait.kind)).toEqual(["sign-in"]);
-  });
-
-  it("shows a card asked in a room on the room's thread", () => {
-    const { store, bot } = fixture();
-    const room = store.createGroup("Launch", [bot.id]);
-    const asked = store.appendMessage(room.threadId, { role: "bot", kind: "secret", text: "enter it", from: { botId: bot.id, name: bot.name, color: bot.color }, secret: { ...SECRET } });
-    expect(store.groupTaskByThread(room.id, room.threadId)?.activity).toBe("waiting-on-you");
-    expect(Boolean(store.bot(bot.id)?.busy)).toBe(false);
-    store.patchMessage(room.threadId, asked.id, { secret: { ...SECRET, provided: true } });
-    expect(store.groupTaskByThread(room.id, room.threadId)?.activity).toBeUndefined();
   });
 
   it("follows the branch the person is on", () => {

@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import { BOT_PROFILE_LIMITS } from "../../../packages/shared/bot-profile.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { loadTeamFile, ROOM_BRIEF_MAX_CHARS, serverFolder, SKILL_MAX_BYTES, TEAM_BRIEF_MAX_BYTES } from "./team-file.ts";
+import { loadTeamFile, serverFolder, SKILL_MAX_BYTES, TEAM_BRIEF_MAX_BYTES } from "./team-file.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "dusk-team-file-"));
 afterAll(() => removeTempDir(dir));
@@ -57,8 +57,6 @@ bots:
     skills: [{ file: skills/launch-report/SKILL.md }]
   - name: Priya
     soul: You are Priya.
-rooms:
-  - { name: Rehearsal, members: [Room Lead, Priya] }
 `));
     expect(team.bots[0]).toEqual({
       name: "Room Lead", team: "Launch Room", chief: true, manages: ["Support"], soul: "Lead the rehearsal.\n",
@@ -70,7 +68,6 @@ rooms:
       browser: { enabled: true, profile: "guest" }, tools: { deny: ["native:Bash"] }, soul: "You are Priya.", skills: [], manages: [] });
     expect(team.bots[1]).not.toHaveProperty("chief");
     expect(team.teams).toEqual([{ name: "Launch Room", brief: "We rehearse.", prune: true }]);
-    expect(team.rooms).toEqual([{ name: "Rehearsal", members: ["Room Lead", "Priya"] }]);
     expect(team.engines).toEqual([
       { kind: "claude", key: { env: "ANTHROPIC_API_KEY" }, baseUrl: "https://gateway.example", everyClaudeBot: true },
       { kind: "openai-compatible", key: { file: join(dir, "keys", "compat") }, baseUrl: { env: "COMPAT_URL" } },
@@ -122,12 +119,10 @@ rooms:
     ["Custom approval", "bots: [{ name: A, approval: custom }]", "custom is set in the desktop app"],
     ["a soul file that is not there", "bots: [{ name: A, soul: { file: souls/nobody.md } }]", "souls/nobody.md could not be read (ENOENT)"],
     ["a bad tool selector", 'bots: [{ name: A, tools: { deny: ["Bash"] } }]', "selectors look like native:Bash"],
-    ["a room member listed twice", "bots: [{ name: A }]\nrooms: [{ name: R, members: [A, a] }]", "a member is listed twice"],
     ["a title on two lines", 'bots: [{ name: A, title: "Buyer\\nand critic" }]', "bots[0].title: a title must fit on one line"],
     ["a name too long", `bots: [{ name: ${"n".repeat(BOT_PROFILE_LIMITS.name + 1)} }]`, `bots[0].name: must be at most ${BOT_PROFILE_LIMITS.name} characters`],
     ["a soul too long", `bots: [{ name: A, soul: ${"s".repeat(BOT_PROFILE_LIMITS.soul + 1)} }]`, `soul is over ${BOT_PROFILE_LIMITS.soul} bytes`],
     ["a team brief too long", `teams: [{ name: T, brief: ${"b".repeat(TEAM_BRIEF_MAX_BYTES + 1)} }]\nbots: [{ name: A }]`, `brief is over ${TEAM_BRIEF_MAX_BYTES} bytes`],
-    ["a room brief too long", `bots: [{ name: A }]\nrooms: [{ name: R, members: [A], brief: ${"b".repeat(ROOM_BRIEF_MAX_CHARS + 1)} }]`, `brief is over ${ROOM_BRIEF_MAX_CHARS} characters`],
     ["a skill too big", "bots: [{ name: A, skills: [{ file: skills/huge/SKILL.md }] }]", "skills/huge/SKILL.md is over 256 KiB"],
   ])("refuses %s (exit 2)", (_what, body, message) => {
     expect(refused(`version: 1\n${body}\n`)).toEqual({ message: expect.stringContaining(message), exitCode: 2 });
@@ -135,11 +130,6 @@ rooms:
 
   it("holds a file to the limits the server holds each write to", async () => {
     expect(TEAM_BRIEF_MAX_BYTES).toBe(24_000);
-    // a room's brief goes through MCP's create_channel, which holds it to the same length
-    const { handleToolCall } = await import("../../../scripts/mcp-server.ts");
-    const fetcher = async () => ({ group: { id: "g1", name: "R", memberIds: ["a"] } });
-    await expect(handleToolCall("create_channel", { name: "R", member_ids: ["a"], bulletin: "b".repeat(ROOM_BRIEF_MAX_CHARS) }, fetcher)).resolves.toMatchObject({ success: true });
-    await expect(handleToolCall("create_channel", { name: "R", member_ids: ["a"], bulletin: "b".repeat(ROOM_BRIEF_MAX_CHARS + 1) }, fetcher)).rejects.toThrow();
     const skill = { name: "big", description: "", source: "x", enabled: true };
     expect(botSkillTemplateSchema.safeParse({ ...skill, text: "x".repeat(SKILL_MAX_BYTES) }).success).toBe(true);
     expect(botSkillTemplateSchema.safeParse({ ...skill, text: "x".repeat(SKILL_MAX_BYTES + 1) }).success).toBe(false);

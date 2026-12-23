@@ -8,7 +8,6 @@ import {
   credentialResumeOutcome,
   credentialSaveRequest,
   desktopCredentialSlot,
-  isPendingCredentialRequest,
   isPendingCustomSecretRequest,
   isCredentialTargetId,
   type ConfigCredentialTargetId,
@@ -87,33 +86,18 @@ describe("credential request allowlist", () => {
     expect(desktopCredentialSlot("onePasswordToken")).toBeNull();
   });
 
-  it("supersedes a bot's own pending custom secret of the same name only", () => {
-    const card = { kind: "secret", secret: { target: CUSTOM_SECRET_TARGET, label: "Stripe secret key" }, from: { botId: "atlas" } };
-    expect(isPendingCustomSecretRequest(card, "stripe SECRET key", "atlas", true)).toBe(true);
-    expect(isPendingCustomSecretRequest(card, "Stripe webhook secret", "atlas", true)).toBe(false);
-    expect(isPendingCustomSecretRequest(card, "Stripe secret key", "pixel", true)).toBe(false);
-    expect(isPendingCustomSecretRequest({ ...card, secret: { ...card.secret, provided: true } }, "Stripe secret key", "atlas", true)).toBe(false);
-    expect(isPendingCustomSecretRequest({ ...card, secret: { ...card.secret, target: "xaiApiKey" } }, "Stripe secret key", "atlas", true)).toBe(false);
+  it("supersedes a pending custom secret of the same name only", () => {
+    const card = { kind: "secret", secret: { target: CUSTOM_SECRET_TARGET, label: "Stripe secret key" } };
+    expect(isPendingCustomSecretRequest(card, "stripe SECRET key")).toBe(true);
+    expect(isPendingCustomSecretRequest(card, "Stripe webhook secret")).toBe(false);
+    expect(isPendingCustomSecretRequest({ ...card, secret: { ...card.secret, provided: true } }, "Stripe secret key")).toBe(false);
+    expect(isPendingCustomSecretRequest({ ...card, secret: { ...card.secret, target: "xaiApiKey" } }, "Stripe secret key")).toBe(false);
   });
 
   // The key becomes OPENCODE_API_KEY, which only OpenCode Zen and Go read: the
   // card must not promise other providers a key it never reaches.
   it("says the OpenCode key is for Zen and Go only", () => {
     expect(CREDENTIAL_TARGETS.opencodeGoApiKey.description).toBe("Used for OpenCode Zen and Go.");
-  });
-
-  it("supersedes open room cards only for the bot that requested them", () => {
-    const card = {
-      kind: "secret",
-      secret: { target: "xaiApiKey" },
-      from: { botId: "atlas" },
-    };
-    expect(isPendingCredentialRequest(card, "xaiApiKey", "atlas", true)).toBe(true);
-    expect(isPendingCredentialRequest(card, "xaiApiKey", "pixel", true)).toBe(false);
-    expect(isPendingCredentialRequest(card, "xaiApiKey", "pixel", false)).toBe(true);
-    expect(isPendingCredentialRequest({ ...card, secret: { ...card.secret, provided: true } }, "xaiApiKey", "atlas", true)).toBe(false);
-    expect(isPendingCredentialRequest({ ...card, secret: { ...card.secret, dismissed: true } }, "xaiApiKey", "atlas", true)).toBe(false);
-    expect(isPendingCredentialRequest({ ...card, secret: { ...card.secret, superseded: true } }, "xaiApiKey", "atlas", true)).toBe(false);
   });
 
   it("preserves the original save or decline outcome when retrying", () => {

@@ -117,9 +117,8 @@ export interface RoutineChain {
   /** Routines whose finished runs start this one: its `runs` check, limited to them. A run that said nothing new starts
    * nothing. */
   after?: string[];
-  /** Each report also goes to another bot, whose chat gets it as a new turn, or into a room as a post that starts no
-   * turn. */
-  handTo?: { botId: string } | { groupId: string };
+  /** Each report also goes to another bot, whose chat gets it as a new turn. */
+  handTo?: { botId: string };
 }
 
 /** `around`: the run may move up to ROUTINE_AROUND_MS either way, so a Cloud home can fold it into a wake it has
@@ -230,8 +229,6 @@ export interface Routine extends RoutineQuietFields {
   prompt: string;
   target: RoutineTarget;
   botId: string;
-  /** A room a routine file may still name; ignored, since every goal runs in its bot's own chat. */
-  groupId?: string;
   runOn: RoutineRunOn;
   /** The AI its runs use. Absent: its bot's, or the conversation's own when a run continues one. */
   modelSelection?: Pick<ModelSelection, "instanceId" | "model">;
@@ -291,7 +288,6 @@ export interface RoutineRun {
   target: RoutineTarget;
   goalStatus?: RoutineGoalStatus;
   botId: string;
-  groupId?: string;
   runOn: RoutineRunOn;
   scheduledFor: number;
   status: RoutineRunStatus;
@@ -304,7 +300,7 @@ export interface RoutineRun {
   eventSource?: "app" | "wait" | "job" | "routine";
   webhookId?: string;
   deliveryId?: string;
-  /** Room task created for a team-goal run. */
+  /** The conversation a goal run works in. */
   executionThreadId?: string;
   sourceThreadId?: string;
   resultsThreadId?: string;
@@ -340,7 +336,6 @@ export interface RoutineInput extends RoutineQuietInput {
   prompt: string;
   target?: RoutineTarget;
   botId: string;
-  groupId?: string | null;
   runOn?: RoutineRunOn;
   /** `null` goes back to the bot's AI; omission preserves it on updates. */
   modelSelection?: Pick<ModelSelection, "instanceId" | "model"> | null;

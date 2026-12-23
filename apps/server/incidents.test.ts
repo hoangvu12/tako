@@ -40,19 +40,18 @@ describe("incident wording", () => {
     expect(incidentChip(incident)).toBe('Ada hit a problem: its run in its thread #Invoice reconciliation failed: "exit_before_result"');
   });
 
-  it("words a stall, a start failure, a routine and a room each in their own terms", () => {
+  it("words a stall, a start failure and a routine each in their own terms", () => {
     expect(incidentChip({ ...incident, kind: "stalled", detail: "" })).toBe("Ada hit a problem: its run in its thread #Invoice reconciliation stopped after showing no activity");
     expect(incidentChip({ ...incident, kind: "could-not-start", title: null })).toContain("Ada hit a problem: its run in its main conversation could not start");
     expect(incidentChip({ ...incident, kind: "routine-failed", title: "Inbox digest" })).toContain("Ada hit a problem: its scheduled routine in its thread #Inbox digest failed");
-    expect(incidentChip({ ...incident, room: "Standup" })).toContain('Ada hit a problem: its run in the room "Standup" failed');
   });
 
   it("tells the person in their language", () => {
     expect(incidentChip(incident, "de")).toBe("Ada hatte ein Problem: Die Ausführung im Thread #Invoice reconciliation ist fehlgeschlagen: „exit_before_result“");
     expect(incidentChip({ ...incident, kind: "stalled", detail: "" }, "de"))
       .toBe("Ada hatte ein Problem: Die Ausführung im Thread #Invoice reconciliation wurde gestoppt, weil sie keine Aktivität mehr zeigte");
-    expect(incidentChip({ ...incident, kind: "routine-failed", title: null, room: "Standup" }, "de"))
-      .toBe("Ada hatte ein Problem: Die geplante Routine im Raum „Standup“ ist fehlgeschlagen: „exit_before_result“");
+    expect(incidentChip({ ...incident, kind: "routine-failed", title: "Standup" }, "de"))
+      .toBe("Ada hatte ein Problem: Die geplante Routine im Thread #Standup ist fehlgeschlagen: „exit_before_result“");
     expect(incidentChip({ ...incident, kind: "could-not-start", title: null, detail: "" }, "de")).toBe("Ada hatte ein Problem: Die Ausführung in der Hauptunterhaltung konnte nicht starten");
   });
 });

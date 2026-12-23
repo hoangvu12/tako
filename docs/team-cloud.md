@@ -9,7 +9,7 @@ keeps people apart on it. The bot box ([bot-box.md](bot-box.md)) is what makes t
 
 - **Signing in.** Each person pairs from the app with a link the Admin signs for them; the machine shows the team's name
   wherever a server names itself. Owners and Admins get everything an admin session can do (Super admin and Admin in the
-  app); a Member (User) uses each bot as far as it is shared with them (below, "Who can use a bot"), uses rooms and
+  app); a Member (User) uses each bot as far as it is shared with them (below, "Who can use a bot") and
   makes routines, and connects no app and makes no webhook. Owners and Admins also get **Invite someone** under People in
   the sidebar, in Simple too and when they are alone on the team: it opens the team's People page on the Cloud in their
   browser, where they sign in if that browser hasn't yet.
@@ -19,9 +19,7 @@ keeps people apart on it. The bot box ([bot-box.md](bot-box.md)) is what makes t
 - **Conversations.** A bot's main chat is the team's: everyone who sees the bot reads and writes it. Teammates are
   in the @ list too, and whatever is addressed to one of them reaches their inbox (below, "One inbox per person"). "New conversation"
   is yours alone: no other Member and no Admin, the Super admin included, sees it, writes in it or learns of it, in
-  lists, counts, unread marks, searches, files, notifications, streams, a bot's tools or another bot. A group chat is
-  seen by whoever sees it, and its unread mark is each person's own: a bot's reply there is unread for everyone until
-  they read it, and one person reading it clears it for nobody else (`room-reads.json`). A bot's shared chats say who can read them, *"Shared · everyone in Acme can see"* or, on a bot set to Only people added (`onlyPeopleAdded` on everyone's copy of it), *"Shared · only people added and admins can see"*. Every private chat says so in its header, *"Private · only you"*, and the first one on a
+  lists, counts, unread marks, searches, files, notifications, streams, a bot's tools or another bot. A bot's shared chats say who can read them, *"Shared · everyone in Acme can see"* or, on a bot set to Only people added (`onlyPeopleAdded` on everyone's copy of it), *"Shared · only people added and admins can see"*. Every private chat says so in its header, *"Private · only you"*, and the first one on a
   device also says it as a sentence: *"Your chats in Acme are private. Only you can see them: not other members, not
   Acme's admins."* The server marks such a conversation `private: true` on the wire (`WireTask.private`). When you leave
   the team (or are removed), your private chats and everything only yours there are deleted, never handed to an admin
@@ -43,16 +41,16 @@ keeps people apart on it. The bot box ([bot-box.md](bot-box.md)) is what makes t
   marked information only can borrow the person's authority. A note a bot, a relay, a caller or a webhook writes
   into a line's body is escaped before another bot reads it (`escapeNotes`, `apps/server/peer-provenance.ts`), so only
   the Cloud opens one (`apps/server/provenance-label.ts`).
-- **Memory.** Each bot keeps three kinds of notes: the team's, a group chat's and a person's. A turn reads the team's notes and
-  the notes of where it is, and saves into where it is. What you tell a bot privately never reaches a room or another
-  person's chat; what a group chat decides never reaches your private chat. You can open, edit and delete what a bot
+- **Memory.** Each bot keeps two kinds of notes: the team's and a person's. A turn reads the team's notes and
+  the notes of where it is, and saves into where it is. What you tell a bot privately never reaches another
+  person's chat. You can open, edit and delete what a bot
   remembers about you (the bot panel's What it remembers, `/api/bots/<bot>/memory/mine`); nobody else can. "About you" is yours alone: `GET`/`PUT /api/me`
   (the app's Profile on a team), read into your own conversations only.
 - **Profile.** "You" is the person signed in: your own name, picture and About you (`people/<person>/profile.json` and
   `about.json`, `GET`/`PUT /api/me`), with the address of your verified sign-in, which nothing here changes. Settings →
   Profile saves yours only (an older app's `PUT /api/config` `profile` lands on the caller's own too), and `GET
   /api/config` and every config frame on your stream carry yours. Your lines, cards and reactions carry your name; a bot
-  names you in your private chat, each speaker on a group chat's lines, and a routine's run its writer. config.json's one
+  names you in your private chat, each speaker on a shared chat's lines, and a routine's run its writer. config.json's one
   `profile` is nobody's on a team: it is never shown or read as anyone, and when the person whose address it names signs
   in it becomes theirs (filling only what they have not set) and is cleared. When the desktop app opens a team, the name
   and picture of that computer's own Settings → Profile fill what the person's team profile lacks (`PUT /api/me` with
@@ -71,8 +69,7 @@ keeps people apart on it. The bot box ([bot-box.md](bot-box.md)) is what makes t
   connections from elsewhere have no way in: a share code or a moved MCP sign-in is refused with
   *"Personal connections never enter Acme. Ask an admin to connect it for Acme."* A login from a sign-in card is saved by
   an Admin only, for the whole team.
-- **Browsers.** Each private chat with a bot drives that person's own browser of the bot, each group chat the group
-  chat's, and the bot's main chat the team's: separate Chrome profiles, saved sign-ins and live views, so a site one
+- **Browsers.** Each private chat with a bot drives that person's own browser of the bot, and the bot's main chat the team's: separate Chrome profiles, saved sign-ins and live views, so a site one
   member signed in to in their chat never opens signed in for another member. The live view shows the browser of the
   conversation it is opened from, to whoever may read that conversation (a member's own browser to that member alone);
   with no conversation named (a phone) it is the person's own. Every Chrome runs in its own box (below).
@@ -112,7 +109,7 @@ process restarts without what is now blocked.
 
 - **One enforcement.** The document is projected into the one policy object (`server/managed-policy.ts`) every refusal site
   and every "Managed by" screen already reads. Nothing restricted: no object at all, as on a team with no rules. Admins are not exempt.
-- **What passes through it.** Every turn start, direct or in a group chat, whoever or whatever asked: a person, a routine, a
+- **What passes through it.** Every turn start, whoever or whatever asked: a person, a routine, a
   webhook, another bot, a retry, a backup engine and every side job meet `policyModelRefusal`. Every computer claim meets
   `bindTurnComputer`. A turn's MCP servers
   all come through `mcpServersHost.mounted`, which drops what isn't allowed, whoever connected it; adding or signing in to one is
@@ -151,8 +148,8 @@ language new bots start in); a value that isn't a locale is ignored, never refus
 What came in from outside (a webhook, an app's event) is confined, and the conversation it reached stays that way for good: a run or a hand-off ends, its words stay in the thread. The record is on the conversation (`outside`, `apps/server/host/outside-lineage.ts`), and every turn is judged from it, at any level and after a restart.
 
 - **What it starts stays outside.** A thread it hands work to, a one-way notice still queued when the run ends, a retry, a wake and a routine it makes or changes all run confined. A routine it made runs without full access until someone opens it and saves it once. An event's own results chat counts too.
-- **It reaches nothing else.** A confined turn can't open a thread, hand work to, post to or retry into a conversation or room that isn't already outside, can't answer a question in a person's work or be folded into a turn running there, and can't change, start, pause, resume or delete a person's routine. A skill its words name stays plain text, and a page it shows keeps its frame. It hears why in plain words and finishes where it is. Of the server's own routes it reaches only those `apps/server/host/outside-fence.ts` lists; anything else is refused, whether or not its engine pre-allows the tool.
-- **What it writes for later turns waits on a card.** A room's bulletin and a bot's memory load into later turns as instructions, so an admin sees a card and nothing is saved until they say yes (`apps/server/host/outside-writes.ts`). A memory log line and a preference are refused, and nothing such a conversation says reaches memory or the daily log on its own.
+- **It reaches nothing else.** A confined turn can't open a thread, hand work to, post to or retry into a conversation that isn't already outside, can't answer a question in a person's work or be folded into a turn running there, and can't change, start, pause, resume or delete a person's routine. A skill its words name stays plain text, and a page it shows keeps its frame. It hears why in plain words and finishes where it is. Of the server's own routes it reaches only those `apps/server/host/outside-fence.ts` lists; anything else is refused, whether or not its engine pre-allows the tool.
+- **What it writes for later turns waits on a card.** A bot's memory loads into later turns as instructions, so an admin sees a card and nothing is saved until they say yes (`apps/server/host/outside-writes.ts`). A memory log line and a preference are refused, and nothing such a conversation says reaches memory or the daily log on its own.
 - **Its problems reach a person.** A confined run that fails or needs someone notifies a person; it starts no turn on a Chief at the Chief's own level. None of what it says lands in a person's inbox thread, by naming them or as a copy of its question or report: the person gets the notification and opens the conversation.
 - **A person's own line there runs confined too.** The engine reads the outside words as context, whoever typed last, so the bot works without its shell and says so once. A new conversation with the same bot runs at the bot's own level; it doesn't read that conversation on its own (recall and the recent-work brief leave it out), and a person can paste what they want into it.
 
@@ -170,12 +167,12 @@ their team page in dusk cloud (the Admin's Cloud page calls the routes below as 
   restart keeps it). A turn stops acting for anyone once another person's words join it after it began (a line of theirs,
   queued or sent into it, or their answer to one of its cards); a routine, a webhook and a bot's own work act for nobody.
   Each step that uses one says whose ("using Ada's Gmail").
-- **Work they start where others read.** Their own line in a group chat or the bot's main chat never uses their own
+- **Work they start where others read.** Their own line in the bot's main chat never uses their own
   connections there; the bot is told to hand that part on. When they have connected anything of their own, the work their
   request hands on opens in the receiving bot's chat with them (a thread private to them, as their own chats are: no
   other member and no admin sees it), where their own connections work. What that chat hands back to the place they
   asked in is only where the result is ("Done. The result is in Clerk's chat with Ada."), never the result: a private chat
-  never reaches a room or the team (apps/server/host/room-access.ts).
+  never reaches the team.
 - **Apps.** A member's own apps are their own installation on the connected-apps service (their own Composio user),
   registered the first time they press Connect. Their turn gets a second bridge, `own_apps`, beside the team's
   `composio`; the relay checks every frame again: the team's bridge refuses a `person` app (and code that calls apps
@@ -267,7 +264,6 @@ Everything stored on a Team Cloud carries an audience (`apps/server/audience.ts`
 | Audience | Who | What carries it |
 |---|---|---|
 | `team` | everyone who sees the bot | a bot's main chat, its own folder (`workspaces/<bot>`: MEMORY.md, memory/, skills), team files, routines nobody opened |
-| `room:<id>` | whoever sees the room | the room's threads, `workspaces/<bot>--room-<id>` |
 | `member:<person>` | that person only (never an Admin) | the conversations they opened (`thread-starters.json`), `workspaces/<bot>--member-<person>`, their uploads, `people/<person>/about.json` |
 
 **A turn reads only inputs whose audience includes everyone who will see its answer, and writes only into its own
@@ -276,13 +272,12 @@ audience.** `mayRead(input, turn)` is true for the team's things and for the tur
 | Turn | Reads | Writes into |
 |---|---|---|
 | Mira's private chat with Scout | Scout's setup, the team's notes, Mira's layer, Mira's About you, Mira's conversations with Scout | Mira's layer (memory_update, the memory file, the turn's log line, captured facts; About-you facts to Mira's About you) |
-| A room with Mira and Ben | Scout's setup, the team's notes, the room's layer and threads | the room's layer |
 | Scout's main chat | the team's notes, the team's conversations | the team's notes |
 
 Where it is applied: visibility (`VisibleSet.thread` with each conversation's audience, for a member and an admin alike:
-an admin session is a viewer with a person, `{ kind: "all", email }`, that sees every bot and room but only its own
+an admin session is a viewer with a person, `{ kind: "all", email }`, that sees every bot but only its own
 private chats; `apps/server/host/visibility-host.ts`). Every request names its conversations through one gate: the path
-(`/api/threads/<id>`, a bot's or room's `/tasks/<id>`), `?threadId=`, and any `threadId`, `…ThreadId` or `threadIds` in
+(`/api/threads/<id>`, a bot's `/tasks/<id>`), `?threadId=`, and any `threadId`, `…ThreadId` or `threadIds` in
 its JSON body (`apps/server/host/team-private.ts`): another person's chat answers 404 *no such conversation*, as one that
 does not exist, and so does a route that would fall back to the bot's selected conversation when that one is someone
 else's. A bot sent to anyone carries only the conversations they may read; when its selected conversation is someone
@@ -290,8 +285,7 @@ else's, the main chat is named instead, without the other's messages, and its un
 Search, SSE (live and replayed), attachments, notifications, usage traces, routine runs, the activity and decision rows
 (kept as when, bot, tool and outcome, without their words), a bot's activity, synced folders and a team backup go
 through the same check, a deleted private chat included. A failed run is told to its person, never put into a
-Chief's thread; work handed on from a private chat runs in a thread of that same person's, and nothing
-from a private chat is handed into a room or posted in one; a conversation a bot opens from a shared chat is the
+Chief's thread; work handed on from a private chat runs in a thread of that same person's, and a conversation a bot opens from a shared chat is the
 team's, never the last speaker's; `retry_thread`, `close_thread` and `session_search` reading a message reach only what the turn may read;
 and team memory is never published from a private chat. Then the memory system prompt
 (the turn's layer, plus the team's notes read-only), recall (`buildRecall.memoryIds`: the layer and the team's), recent
@@ -308,8 +302,8 @@ never gets the answer Ben's got, so each of them is answered on its own.
 
 The engines keep each conversation's transcript and session files in their HOME (`~/.claude/projects`,
 `~/.codex/sessions`, prompt history, file snapshots). On a Team Cloud each audience has its own engine home,
-`engine-homes/<key>` in the data folder, keyed like its browser: `team`, `room-<hash>` or `member-<hash>` (16 hex
-characters of the room id's or person key's SHA-256). Every engine a turn starts runs with HOME set to its
+`engine-homes/<key>` in the data folder, keyed like its browser: `team` or `member-<hash>` (16 hex
+characters of the person key's SHA-256). Every engine a turn starts runs with HOME set to its
 conversation's home (`apps/server/engine-homes`): the drivers' spawns know their conversation (each adapter's `sendTurn` and
 keep-warm ping run inside it), and an engine folder the environment names (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
 `GROK_HOME`, the XDG folders, a ChatGPT plan's or a hosted model's folder) moves into that home too. Engines that share
@@ -330,13 +324,12 @@ within an audience: its home is the same at each turn. A member who leaves takes
 HOME. A Claude Code project's session (`projects/<folder>/<session>.jsonl` and its session folder, `file-history`,
 `session-env`, `todos`, `debug`) or a Codex rollout (`sessions/…/rollout-…-<id>.jsonl`, `archived_sessions`) goes to
 the home of the conversation whose saved resume session id it is, or, for Claude, the conversation that alone runs in
-that project's folder. What matches no conversation (a group chat's session, which the server keeps only in memory,
-one of a deleted conversation, the prompt history, shell snapshots, Codex's logs) goes to the **held folder**,
+that project's folder. What matches no conversation (one of a deleted conversation, the prompt history, shell snapshots, Codex's logs) goes to the **held folder**,
 `engine-homes/.held/<time>`: no route serves it, no box binds it, no backup carries it (the workspace backup leaves out
 all of `engine-homes`), and it is deleted 30 days later. `engine-homes/.migrated` marks the move done.
 
 Browsers follow the same rule (`apps/server/browser/audience.ts`). A non-team audience adds a fixed suffix to the browser's
-name, `--member-<hash>` or `--room-<hash>` (16 hex characters of the person key's or the room id's SHA-256: agent-browser
+name, `--member-<hash>` (16 hex characters of the person key's SHA-256: agent-browser
 refuses a socket path over 103 bytes), to the agent-browser session, its saved state, its profile folder, the new
 engine's profile key (`bot:<bot>--member-…`, `shared:<profile>--member-…`) and a temporary browser. Which suffixes exist
 is kept in `browser/audiences.json`, so deleting a bot or a shared profile erases every audience's browser, after a
@@ -379,7 +372,7 @@ the person's picture from their team profile, or their initial when they have no
 
 **Routing** (`apps/server/ask-routing.ts`). A bot's ask is a question or approval card, a sign-in, a failure, or a routine's
 result. In a member's private chat it is that member's alone: never the owner's, never an Admin's. Anywhere else (the
-bot's shared chats, a group chat, a routine nobody opened) it is the owner's, or the Admins' when nobody owns the bot.
+bot's shared chats, a routine nobody opened) it is the owner's, or the Admins' when nobody owns the bot.
 The asked person alone gets it in their Needs you (`/api/needs-you`, `/api/today`) and in their inbox (below), with the
 one notification about it (live and in the feed). The card itself stays in its conversation, where everyone who sees it
 may answer it, and says "Asking Ada"; the asked person may answer it too, there or from their inbox. Routing decides only
@@ -402,8 +395,7 @@ someone else. Reaching a bot gives no authority over it: supervision,
 the inbox, setup changes and automations follow ownership and departments as above (`hasAuthority`, `canManage`).
 Only three things narrow reach: a bot's own peers list (a person can open it again in the bot's settings, under
 Permissions), archived bots, and the audience rule below (a bot shared with different people). A turn in someone's
-private chat may ask any bot, and the work it hands on stays in that person's audience; it never hands work into a room
-or posts in one.
+private chat may ask any bot, and the work it hands on stays in that person's audience.
 
 On a My Cloud and on a desktop no bot has an owner: nothing is routed, and one Chief of Staff oversees every bot.
 Every bot still reaches every bot there.
@@ -428,9 +420,9 @@ listed.
 
 | Level | What they can do |
 |---|---|
-| No access | Nothing: the bot is not listed for them, and every route naming it, its conversations, its rooms, routines and files answers 404 as for one that does not exist |
-| Can view | See the bot, its main chat and the conversations shared with them (rooms, their own earlier chats), read only; open them and mark them read |
-| Can chat | Also write to it, start their own conversations, answer its cards, react, stop it, write in its rooms, run its routines and make routines for it (and change or delete their own) |
+| No access | Nothing: the bot is not listed for them, and every route naming it, its conversations, routines and files answers 404 as for one that does not exist |
+| Can view | See the bot, its main chat and the conversations shared with them (their own earlier chats), read only; open them and mark them read |
+| Can chat | Also write to it, start their own conversations, answer its cards, react, stop it, run its routines and make routines for it (and change or delete their own) |
 | Can edit | Also change its instructions, profile and model, which of the team's connected apps and MCP servers it uses, any of its routines, its sharing, and approve a card that changes the bot itself (instructions, model, skills, team, triggers) |
 
 Can edit never reaches what only an admin sets on any bot: what it may do on its computer (approval level, always
@@ -451,9 +443,9 @@ allow, folders), where it runs, its department, whom it answers to or directs, c
 - **The owner.** Handing a bot on (`PUT /api/bots/<id>/reports-to`) keeps the previous owner at Can edit, as a document
   handed on does, and the new owner sees it.
 - **Where it is enforced** (`apps/server/host/bot-access-gate.ts`, after the visibility gate): every member request naming
-  a bot, a conversation (by path, query or body), a room (needing the level on every bot in it), a routine or a run.
+  a bot, a conversation (by path, query or body), a routine or a run.
   Reads need Can view, everything that writes Can chat, sharing Can edit; `PATCH /api/bots/<id>` takes each level's own
-  fields (`memberBotPatchViolation`), a routine needs Can edit unless its writer is changing it, a new room or routine
+  fields (`memberBotPatchViolation`), a routine needs Can edit unless its writer is changing it, a new routine
   needs Can chat on what it names, and a card that changes the bot needs Can edit to answer (`cardAnswerRefusal`). A
   message another app relays for a person (the guarded route's `onBehalfOf`) needs that person to be able to chat; one
   that names nobody needs everyone to be able to. The live stream sends each person their own `yourAccess` with every
@@ -465,7 +457,7 @@ allow, folders), where it runs, its department, whom it answers to or directs, c
   who looks after the bot and each person added, with Remove and the handover; it shows no Can view / Can chat / Can
   edit menu. A person added gets `chat`; a `view` or `edit` stored earlier (or set through the API) stays as it is
   until they are removed, so the levels keep working underneath for a finer switch later. Someone who can only view a
-  bot sees "You can view Payroll, not chat with it." where the composer would be (and in a room with that bot), opens
+  bot sees "You can view Payroll, not chat with it." where the composer would be, opens
   its main chat rather than a new one of their own, and is offered no New conversation. Off a team none of this shows.
 - **Bot access** (its own Settings page, for a team's admins): one row per team bot (each person's own Dusk stays
   out) with who looks after it, what everyone gets and the faces of those added; a row opens that bot's Share dialog.
@@ -511,7 +503,7 @@ inbox is unread.
 | `message_person` ("tell Ben that…"), from any conversation | the message, `kind: "message"` | the bot that asked, in that conversation |
 | @Ben in a teammate's line, anywhere (only their words travel) | the line or paragraph, `"message"` | the teammate's own inbox |
 | @Ben in a bot's settled reply, where Ben can see it | the same | that bot, in that conversation |
-| a question or approval routed to Ben (`ask-routing.ts`), from a shared chat, a room, a routine or work handed on | a copy of the card, `"ask"` | the card where it was asked: the copy's buttons answer it there (`answeredIn`) and the copy follows it |
+| a question or approval routed to Ben (`ask-routing.ts`), from a shared chat, a routine or work handed on | a copy of the card, `"ask"` | the card where it was asked: the copy's buttons answer it there (`answeredIn`) and the copy follows it |
 | a routine's report or a failure routed to Ben | the report, `"result"` / `"notice"` | nothing |
 | a routine Ben wrote that tried to hand work to a bot it may not reach | what was refused, `"notice"` | nothing |
 
@@ -569,7 +561,7 @@ it, with the one notification saying so. What it reads is built by the server, n
   and they connected theirs (`person-calendar.ts`): start and end only, never a title, place, description or guest. It
   is the one use of a member's own connection outside their own turn, and it reads nothing else of it.
 - **Shared notes**: the team layer (`workspaces/<bot>`) of the inbox's bot and the bots the person owns that everyone on
-  the team sees; never a member layer, a room's, About you or a private chat.
+  the team sees; never a member layer, About you or a private chat.
 - **Work status**: those bots' status and the titles of their shared conversations that are working.
 
 It has **no tools**: one text call on its bot's engine (`SideJob` `"representative"`, `generateText` only, never an agent

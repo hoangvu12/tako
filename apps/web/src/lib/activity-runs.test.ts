@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { describeRun, groupActivityRuns, groupTranscript, isRecoveryActivity, isToolStep, statusActivity } from "./activity-runs";
+import { describeRun, groupTranscript, isRecoveryActivity, isToolStep, statusActivity } from "./activity-runs";
 import type { Message } from "@/state/store";
 
 let seq = 0;
@@ -12,56 +12,48 @@ const running = (name: string): Message =>
 const text = (body: string): Message => ({ id: `m${++seq}`, at: seq, role: "bot", kind: "text", text: body });
 
 describe("a reaction's own line", () => {
-  it("draws no bubble in a conversation or a room: the reaction shows on the message it answered", () => {
+  it("draws no bubble in a chat: the reaction shows on the message it answered", () => {
     const asked = text("Shall I send it?");
     const reaction: Message = { id: `u${++seq}`, at: seq, role: "user", kind: "text", text: "👍", replyToId: asked.id, reaction: "👍" };
     const typed: Message = { id: `u${++seq}`, at: seq, role: "user", kind: "text", text: "👍", replyToId: asked.id };
-    for (const items of [groupTranscript([asked, reaction, typed]), groupActivityRuns([asked, reaction, typed])]) {
-      expect(items.map((item) => item.kind === "message" ? item.message.id : item.id)).toEqual([asked.id, typed.id]);
-    }
+    const items = groupTranscript([asked, reaction, typed]);
+    expect(items.map((item) => item.kind === "message" ? item.message.id : item.id)).toEqual([asked.id, typed.id]);
   });
 });
 
-describe("groupActivityRuns", () => {
+describe("runs of tool steps", () => {
   it("folds consecutive tool steps into one run", () => {
-    const items = groupActivityRuns([tool("Edit"), tool("Bash"), tool("Edit")]);
+    const items = groupTranscript([tool("Edit"), tool("Bash"), tool("Edit")]);
     expect(items).toHaveLength(1);
     expect(items[0].kind).toBe("run");
     expect(items[0].kind === "run" && items[0].messages).toHaveLength(3);
   });
 
   it("keeps text between runs, so a run never swallows what the bot said", () => {
-    const items = groupActivityRuns([tool("Edit"), tool("Edit"), text("Now the sitemap:"), tool("Write"), tool("Write")]);
+    const items = groupTranscript([tool("Edit"), tool("Edit"), text("Now the sitemap:"), tool("Write"), tool("Write")]);
     expect(items.map((i) => i.kind)).toEqual(["run", "message", "run"]);
   });
 
   it("never folds an opened-thread chip into a run: it is navigation, not work", () => {
     const opened: Message = { ...tool("opened thread #QA PR 245 on Scout"),
       threadRef: { botId: "scout", threadId: "qa-245", title: "QA PR 245" } };
-    const items = groupActivityRuns([tool("Edit"), tool("Edit"), opened, tool("Write"), tool("Write")]);
-    expect(items.map((i) => i.kind)).toEqual(["run", "message", "run"]);
-  });
-
-  it("never folds a bot-to-bot chip into a run: it links to the other conversation", () => {
-    const messaged: Message = { ...tool("Messaged @Ada"),
-      comm: { groupId: "g1", withBotId: "ada", withName: "Ada", withColor: "blue" } };
-    const items = groupActivityRuns([tool("Edit"), tool("Edit"), messaged, tool("Write"), tool("Write")]);
+    const items = groupTranscript([tool("Edit"), tool("Edit"), opened, tool("Write"), tool("Write")]);
     expect(items.map((i) => i.kind)).toEqual(["run", "message", "run"]);
   });
 
   it("leaves a lone tool step as an ordinary message", () => {
-    const items = groupActivityRuns([text("hi"), tool("Edit"), text("done")]);
+    const items = groupTranscript([text("hi"), tool("Edit"), text("done")]);
     expect(items.map((i) => i.kind)).toEqual(["message", "message", "message"]);
   });
 
   it("keeps a step that is still running out of the run, so live progress stays visible", () => {
-    const items = groupActivityRuns([tool("Edit"), tool("Edit"), running("Bash")]);
+    const items = groupTranscript([tool("Edit"), tool("Edit"), running("Bash")]);
     expect(items.map((i) => i.kind)).toEqual(["run", "message"]);
     expect(items[1].kind === "message" && items[1].message.tool?.name).toBe("Bash");
   });
 
   it("never folds a failed turn, which renders as an error not a tool run", () => {
-    const items = groupActivityRuns([tool("Edit"), tool("error: the CLI exited")]);
+    const items = groupTranscript([tool("Edit"), tool("error: the CLI exited")]);
     expect(items.map((i) => i.kind)).toEqual(["message", "message"]);
   });
 
@@ -70,22 +62,18 @@ describe("groupActivityRuns", () => {
     const messages = [tool("Read"), tool("Edit"), recovery, tool("Bash"), tool("Write")];
     expect(isRecoveryActivity(recovery)).toBe(true);
     expect(isRecoveryActivity(text("recovery: ordinary text"))).toBe(false);
-    for (const group of [groupActivityRuns, groupTranscript]) {
-      const items = group(messages);
-      expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
-      expect(items[1]).toEqual({ kind: "message", message: recovery });
-    }
+    const items = groupTranscript(messages);
+    expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
+    expect(items[1]).toEqual({ kind: "message", message: recovery });
   });
 
   it("keeps a stopped turn visible between successful tool runs", () => {
     const stopped = tool("stopped: stopped");
     const messages = [tool("Read"), tool("Edit"), stopped, tool("Bash"), tool("Write")];
     expect(statusActivity(stopped)).toEqual({ kind: "stopped", text: "stopped" });
-    for (const group of [groupActivityRuns, groupTranscript]) {
-      const items = group(messages);
-      expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
-      expect(items[1]).toEqual({ kind: "message", message: stopped });
-    }
+    const items = groupTranscript(messages);
+    expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
+    expect(items[1]).toEqual({ kind: "message", message: stopped });
   });
 
   it("keeps a model notice visible between successful tool runs", () => {
@@ -96,15 +84,13 @@ describe("groupActivityRuns", () => {
     });
     expect(isRecoveryActivity(notice)).toBe(false);
     expect(statusActivity(text("notice: ordinary text"))).toBeNull();
-    for (const group of [groupActivityRuns, groupTranscript]) {
-      const items = group(messages);
-      expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
-      expect(items[1]).toEqual({ kind: "message", message: notice });
-    }
+    const items = groupTranscript(messages);
+    expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
+    expect(items[1]).toEqual({ kind: "message", message: notice });
   });
 
   it("keeps ordinary failed tools visible between successful runs", () => {
-    const items = groupActivityRuns([
+    const items = groupTranscript([
       tool("Read"),
       tool("Edit"),
       tool("Bash", false),
@@ -116,24 +102,8 @@ describe("groupActivityRuns", () => {
 
   it("gives a run a stable id taken from its first step", () => {
     const steps = [tool("Edit"), tool("Edit")];
-    const items = groupActivityRuns(steps);
+    const items = groupTranscript(steps);
     expect(items[0].kind === "run" && items[0].id).toBe(`run:${steps[0].id}`);
-  });
-
-  it("does not attribute consecutive room steps from different bots to one sender", () => {
-    const roomTool = (name: string, botId: string): Message => ({
-      ...tool(name),
-      from: { botId, name: botId, color: "blue" },
-    });
-
-    expect(
-      groupActivityRuns([
-        roomTool("Read", "alice"),
-        roomTool("Edit", "alice"),
-        roomTool("Write", "bob"),
-        roomTool("Bash", "bob"),
-      ]).map((item) => item.kind),
-    ).toEqual(["run", "run"]);
   });
 
   it("keeps local calendar-day boundaries between activity runs", () => {
@@ -142,7 +112,7 @@ describe("groupActivityRuns", () => {
     const stepAt = (name: string, at: number): Message => ({ ...tool(name), at });
 
     expect(
-      groupActivityRuns([
+      groupTranscript([
         stepAt("Read", beforeMidnight),
         stepAt("Edit", beforeMidnight),
         stepAt("Write", afterMidnight),
@@ -155,8 +125,6 @@ describe("groupActivityRuns", () => {
 describe("isToolStep", () => {
   const opened: Message = { ...tool("opened thread #QA PR 245 on Scout"),
     threadRef: { botId: "scout", threadId: "qa-245", title: "QA PR 245" } };
-  const messaged: Message = { ...tool("Messaged @Ada"),
-    comm: { groupId: "g1", withBotId: "ada", withName: "Ada", withColor: "blue" } };
 
   it("is true for a tool the bot ran, whether it is running, finished or failed", () => {
     const steps = [tool("Edit"), running("Bash"), tool("Bash", false)];
@@ -168,7 +136,6 @@ describe("isToolStep", () => {
   it("is false for what is not work: chips that link elsewhere, status rows and a failed turn", () => {
     const rows = [
       opened,
-      messaged,
       tool("notice: the engine runs another model"),
       tool("recovery: automatic recovery: trying a backup once."),
       tool("error: the CLI exited"),
@@ -180,7 +147,7 @@ describe("isToolStep", () => {
     const receipt = tool("approved Bash (full access): pnpm test");
     expect(receipt.tool).not.toHaveProperty("itemId");
     expect(isToolStep(receipt)).toBe(true);
-    const items = groupActivityRuns([tool("Edit"), receipt, tool("Write")]);
+    const items = groupTranscript([tool("Edit"), receipt, tool("Write")]);
     expect(items.map((i) => i.kind)).toEqual(["run"]);
     expect(items[0].kind === "run" && items[0].messages).toHaveLength(3);
   });

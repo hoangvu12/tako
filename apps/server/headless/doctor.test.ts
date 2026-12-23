@@ -12,7 +12,7 @@ function workspace(instances: Rec[], bots: Rec[], config: Rec = {}, args = ["--j
     if (path === "/.well-known/duskbot/environment") return { version: "0.0.0", label: "Fixture", capabilities: { jobs: true } };
     if (path === "/api/auth/session") return { kind: "loopback", scopes: ["admin", "client"] };
     if (path === "/api/config") return config;
-    if (path === "/api/bots?messages=0") return { bots, groups: [] };
+    if (path === "/api/bots?messages=0") return { bots };
     throw new Error(`unexpected ${path}`);
   });
   const callTool = vi.fn(async (name: string) => {

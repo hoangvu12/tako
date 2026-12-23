@@ -63,7 +63,6 @@ describe("MCP JSON-RPC protocol", () => {
     const names = response.result.tools.map((tool: any) => tool.name);
     expect(names).toEqual(TOOLS.map((tool) => tool.name));
     expect(names).toContain("create_bot");
-    expect(names).toContain("create_channel");
     expect(names).toContain("wait_for_conversation");
     expect(names).toContain("interrupt_conversation");
     expect(names).not.toContain("wait_for_bot");
@@ -125,7 +124,7 @@ describe("MCP JSON-RPC protocol", () => {
       method: "tools/call",
       params: {
         name: "wait_for_conversation",
-        arguments: { target_type: "bot", target_id: "bot-1" },
+        arguments: { bot_id: "bot-1" },
       },
     }), handler);
     expect(await processMcpMessage(JSON.stringify({
@@ -190,7 +189,7 @@ describe("MCP tool execution", () => {
     expect(result.hasMore).toBe(true);
   });
 
-  it("pins bot sends to any owned task and channel sends to the active task", async () => {
+  it("pins bot sends to any owned task", async () => {
     const fetcher = vi.fn(async (path: string, options?: RequestInit) => {
       if (path === "/api/bots?messages=0") return {
         bots: [{
@@ -199,22 +198,12 @@ describe("MCP tool execution", () => {
             { threadId: "bot-old" },
           ],
         }],
-        groups: [{
-          id: "channel-1", threadId: "channel-task", tasks: [
-            { threadId: "channel-task" },
-            { threadId: "channel-old" },
-          ],
-        }],
       };
       if (path === "/api/bots/bot-1/messages") {
         const body = JSON.parse(String(options?.body));
         expect(body).toEqual(body.text === "Background investigation"
           ? { text: "Background investigation", threadId: "bot-old" }
           : { text: "Investigate", threadId: "bot-task" });
-        return { ok: true };
-      }
-      if (path === "/api/groups/channel-1/messages") {
-        expect(JSON.parse(String(options?.body))).toEqual({ text: "Ship it", threadId: "channel-task" });
         return { ok: true };
       }
       throw new Error(`unexpected path ${path}`);
@@ -226,16 +215,10 @@ describe("MCP tool execution", () => {
     await expect(handleToolCall("send_bot_message", {
       bot_id: "bot-1", task_id: "bot-old", text: "Background investigation",
     }, fetcher)).resolves.toMatchObject({ success: true, taskId: "bot-old" });
-    await expect(handleToolCall("send_channel_message", {
-      channel_id: "channel-1", task_id: "channel-old", text: "Wrong task",
-    }, fetcher)).rejects.toThrow("not active");
 
     await expect(handleToolCall("send_bot_message", {
       bot_id: "bot-1", text: "Investigate",
     }, fetcher)).resolves.toMatchObject({ success: true, taskId: "bot-task" });
-    await expect(handleToolCall("send_channel_message", {
-      channel_id: "channel-1", text: "Ship it",
-    }, fetcher)).resolves.toMatchObject({ success: true, taskId: "channel-task" });
   });
 
   it("creates a bot through the safe profile boundary", async () => {
@@ -261,29 +244,10 @@ describe("MCP tool execution", () => {
     expect(calls).toEqual(["POST /api/bots"]);
   });
 
-  it("creates and completes channel setup in one request", async () => {
+  it("routes task mutations", async () => {
     const fetcher = vi.fn(async (path: string, options?: RequestInit) => {
-      if (path === "/api/groups") {
-        expect(JSON.parse(String(options?.body))).toEqual({
-          name: "Launch",
-          memberIds: ["bot-1", "bot-2"],
-          section: "Work",
-          setup: { bulletin: "Ship safely" },
-        });
-        return { group: { id: "channel-1", name: "Launch", memberIds: ["bot-1", "bot-2"], threadId: "task-1", tasks: [] } };
-      }
-      throw new Error(`unexpected path ${path}`);
-    });
-    const result: any = await handleToolCall("create_channel", {
-      name: "Launch", member_ids: ["bot-1", "bot-2"], section: "Work", bulletin: "Ship safely",
-    }, fetcher);
-    expect(result.channel.id).toBe("channel-1");
-  });
-
-  it("routes bot and channel task mutations", async () => {
-    const fetcher = vi.fn(async (path: string, options?: RequestInit) => {
-      if (path === "/api/groups/channel-1/tasks") {
-        return { task: { threadId: "task-2", title: "Fresh" }, group: { threadId: "task-2" } };
+      if (path === "/api/bots/bot-1/tasks") {
+        return { task: { threadId: "task-2", title: "Fresh" } };
       }
       if (path === "/api/bots/bot-1/tasks/task-2?messages=0") {
         return {
@@ -297,11 +261,11 @@ describe("MCP tool execution", () => {
       }
       return { path, method: options?.method, task: { threadId: "task-2", title: "Fresh" } };
     });
-    const created: any = await handleToolCall("create_task", { target_type: "channel", target_id: "channel-1", title: "Fresh" }, fetcher);
-    expect(fetcher).toHaveBeenLastCalledWith("/api/groups/channel-1/tasks", expect.objectContaining({ method: "POST" }));
+    const created: any = await handleToolCall("create_task", { bot_id: "bot-1", title: "Fresh" }, fetcher);
+    expect(fetcher).toHaveBeenLastCalledWith("/api/bots/bot-1/tasks", expect.objectContaining({ method: "POST" }));
     expect(created.task.taskId).toBe("task-2");
     const switched: any = await handleToolCall("switch_task", {
-      target_type: "bot", target_id: "bot-1", task_id: "task-2",
+      bot_id: "bot-1", task_id: "task-2",
     }, fetcher);
     expect(fetcher).toHaveBeenLastCalledWith("/api/bots/bot-1/tasks/task-2?messages=0", expect.objectContaining({ method: "POST" }));
     expect(JSON.stringify(switched)).not.toContain("/private/project");
@@ -316,14 +280,11 @@ describe("MCP tool execution", () => {
     await expect(handleToolCall("update_bot_profile", {
       bot_id: "bot-1", name: "Mira",
     }, fetcher)).rejects.toThrow("dusk bot did not return the updated bot");
-    await expect(handleToolCall("update_channel", {
-      channel_id: "channel-1", name: "Launch",
-    }, fetcher)).rejects.toThrow("dusk bot did not return the updated channel");
     await expect(handleToolCall("create_task", {
-      target_type: "bot", target_id: "bot-1", title: "Fresh",
+      bot_id: "bot-1", title: "Fresh",
     }, fetcher)).rejects.toThrow("dusk bot did not return the created task");
     await expect(handleToolCall("rename_task", {
-      target_type: "bot", target_id: "bot-1", task_id: "task-1", title: "Renamed",
+      bot_id: "bot-1", task_id: "task-1", title: "Renamed",
     }, fetcher)).rejects.toThrow("dusk bot did not return the renamed task");
   });
 
@@ -476,39 +437,12 @@ describe("MCP tool execution", () => {
       throw new Error(`unexpected path ${path}`);
     });
     await expect(handleToolCall("interrupt_conversation", {
-      target_type: "bot", target_id: "bot-1", task_id: "task-a",
-    }, fetcher)).resolves.toEqual({ success: true, targetType: "bot", targetId: "bot-1", taskId: "task-a" });
+      bot_id: "bot-1", task_id: "task-a",
+    }, fetcher)).resolves.toEqual({ success: true, botId: "bot-1", taskId: "task-a" });
     await expect(handleToolCall("interrupt_conversation", {
-      target_type: "bot", target_id: "bot-1", task_id: "another-task",
+      bot_id: "bot-1", task_id: "another-task",
     }, fetcher)).rejects.toThrow("does not belong");
     expect(fetcher.mock.calls.filter(([path]) => path.endsWith("/interrupt"))).toHaveLength(1);
-  });
-
-  it("guards a bot speaking in a room thread, sends to a room's parallel thread, and stops a room on its exact thread", async () => {
-    const sent: Array<{ path: string; body: unknown }> = [];
-    const fetcher = vi.fn(async (path: string, options?: RequestInit) => {
-      if (path === "/api/bots?messages=0") return {
-        bots: [{ id: "bot-1", threadId: "own", busy: true, activity: "working", tasks: [] }],
-        groups: [{ id: "channel-1", name: "Launch", memberIds: ["bot-1"], threadId: "task-1", busyBotId: null, tasks: [
-          { threadId: "task-1", title: "Open", working: false, busyBotId: null },
-          { threadId: "task-2", title: "Background", working: true, busyBotId: "bot-1" },
-        ] }],
-      };
-      if (path === "/api/groups/channel-1/messages" || path === "/api/groups/channel-1/interrupt") {
-        sent.push({ path, body: JSON.parse(String(options?.body)) });
-        return { ok: true };
-      }
-      throw new Error(`unexpected path ${path}`);
-    });
-    await expect(handleToolCall("send_bot_message", { bot_id: "bot-1", text: "hi" }, fetcher)).rejects.toThrow("is working in channel 'channel-1'");
-    await expect(handleToolCall("send_channel_message", { channel_id: "channel-1", task_id: "task-2", text: "More" }, fetcher))
-      .resolves.toMatchObject({ success: true, taskId: "task-2" });
-    await expect(handleToolCall("interrupt_conversation", { target_type: "channel", target_id: "channel-1", task_id: "task-2" }, fetcher))
-      .resolves.toEqual({ success: true, targetType: "channel", targetId: "channel-1", taskId: "task-2" });
-    expect(sent).toEqual([
-      { path: "/api/groups/channel-1/messages", body: { text: "More", threadId: "task-2" } },
-      { path: "/api/groups/channel-1/interrupt", body: { threadId: "task-2" } },
-    ]);
   });
 
   it("does not expose executable paths from the model catalog", async () => {
@@ -558,7 +492,7 @@ describe("waiting on a conversation's job", () => {
     });
     return { fetcher, reads };
   }
-  const bot = (patch: Record<string, unknown> = {}) => ({ bots: [{ id: "bot-1", name: "Mira", threadId: "task-1", busy: false, activity: "idle", tasks: [], ...patch }], groups: [] });
+  const bot = (patch: Record<string, unknown> = {}) => ({ bots: [{ id: "bot-1", name: "Mira", threadId: "task-1", busy: false, activity: "idle", tasks: [], ...patch }] });
 
   it("asks again only with the version it saw, held by the server, until the job is done", async () => {
     const { fetcher, reads } = server({ fleet: bot(), tail: [{ id: "m1", at: 1, role: "bot", kind: "text", text: "Report ready" }], jobs: [
@@ -567,7 +501,7 @@ describe("waiting on a conversation's job", () => {
       { state: "completed", version: "v3", reason: "Mira finished" },
     ] });
     const progress: string[] = [];
-    const result: any = await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 30 },
+    const result: any = await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 30 },
       fetcher, undefined, { onProgress: (job) => progress.push(job.reason) });
     expect(result).toMatchObject({ status: "settled", state: "completed", taskId: "task-1", messages: [{ text: "Report ready" }],
       job: { state: "completed", version: "v3" } });
@@ -582,48 +516,47 @@ describe("waiting on a conversation's job", () => {
   it("reports the person's turn, failures and stalls in the legacy words, with the job", async () => {
     const needs = server({ fleet: bot({ activity: "waiting-on-you" }), tail: [{ id: "m1", at: 1, role: "bot", kind: "text", text: "Approve?" }],
       jobs: [{ state: "needs-input", version: "v1", needsInput: [{ botName: "Priya", question: "Which tier?" }] }] });
-    expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, needs.fetcher))
+    expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, needs.fetcher))
       .toMatchObject({ status: "needs-user", state: "needs-input", messages: [{ text: "Approve?" }], job: { needsInput: [{ question: "Which tier?" }] } });
     for (const [activity, state] of [["dead", "failed"], ["no-signal", "stalled"]] as const) {
       const ended = server({ fleet: bot(), jobs: [{ state, version: "v1", conversation: { kind: "bot", busy: false, activity, queued: 0 } }] });
-      expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, ended.fetcher))
+      expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, ended.fetcher))
         .toMatchObject({ status: state, state });
     }
     const stopped = server({ fleet: bot(), tail: [{ id: "m1", at: 1, role: "bot", kind: "text", text: "Partial answer" }],
       jobs: [{ state: "failed", version: "v1", conversation: { kind: "bot", busy: false, activity: "idle", queued: 0 } }] });
-    expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, stopped.fetcher))
+    expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, stopped.fetcher))
       .toMatchObject({ status: "settled", state: "failed" });
     const undispatched = server({ fleet: bot(), tail: [{ id: "u1", at: 1, role: "user", kind: "text", text: "Go" },
       { id: "m2", at: 2, role: "bot", kind: "activity", tool: { name: "Error: could not start", ok: false, terminal: true } }],
     jobs: [{ state: "completed", version: "v1" }] });
-    expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, undispatched.fetcher))
+    expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, undispatched.fetcher))
       .toMatchObject({ status: "failed", state: "failed" });
     const idle = server({ fleet: bot(), jobs: [{ state: "idle", version: "v1" }] });
-    expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, idle.fetcher))
+    expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, idle.fetcher))
       .toMatchObject({ status: "settled", state: "idle" });
   });
 
   it("times out with the job as it stands", async () => {
     const { fetcher } = server({ fleet: bot({ busy: true }), jobs: [{ state: "running", version: "v1" }] });
-    const result: any = await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, fetcher);
+    const result: any = await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, fetcher);
     expect(result).toMatchObject({ status: "timed-out", state: "timed-out", job: { state: "running" } });
   });
 
   it("waits past a state it was already told about, and keeps the job it was given", async () => {
     const { fetcher, reads } = server({ fleet: bot(), jobs: [{ state: "needs-input", version: "v1" }, { state: "running", version: "v2" }, { state: "completed", version: "v3" }] });
     const result: any = await handleToolCall("wait_for_conversation", {
-      target_type: "bot", target_id: "bot-1", timeout_seconds: 30, since_ms: 42, after_version: "v1", scope: "turn",
+      bot_id: "bot-1", timeout_seconds: 30, since_ms: 42, after_version: "v1", scope: "turn",
     }, fetcher);
     expect(result).toMatchObject({ status: "settled", job: { version: "v3" } });
     expect(Object.fromEntries(reads[0]!)).toMatchObject({ scope: "turn", since: "42", version: "v1", wait: expect.any(String) });
   });
 
   it("reads what the transcript shows: an open card, or a dispatch that failed after the last message", async () => {
-    const card = server({ fleet: { bots: [{ id: "bot-1", activity: "waiting-on-you" }],
-      groups: [{ id: "channel-1", name: "Launch", memberIds: ["bot-1"], threadId: "task-1", tasks: [], busyBotId: "bot-1" }] },
+    const card = server({ fleet: bot({ activity: "waiting-on-you" }),
       tail: [{ id: "m1", at: 1, role: "bot", kind: "options", card: { title: "Approve?", requestId: "private", allowKey: "Bash:git" } }],
       jobs: [{ state: "completed", version: "v1" }] });
-    const waited: any = await handleToolCall("wait_for_conversation", { target_type: "channel", target_id: "channel-1", timeout_seconds: 1 }, card.fetcher);
+    const waited: any = await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, card.fetcher);
     expect(waited.status).toBe("needs-user");
     expect(waited.messages[0].card).not.toHaveProperty("requestId");
     expect(waited.messages[0].card).not.toHaveProperty("allowKey");
@@ -632,14 +565,14 @@ describe("waiting on a conversation's job", () => {
       { id: "e1", at: 2, role: "bot", kind: "activity", tool: { name: "error: provider failed to start", ok: false } },
     ];
     const failed = server({ fleet: bot(), tail: failure, jobs: [{ state: "completed", version: "v1" }] });
-    expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, failed.fetcher))
+    expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, failed.fetcher))
       .toMatchObject({ status: "failed" });
     for (const [terminal, status] of [[undefined, "settled"], [true, "failed"]] as const) {
       const tail = [{ id: "u1", at: 1, role: "user", kind: "text", text: "Create the file" },
         { id: "m1", at: 2, role: "bot", kind: "text", text: "The operation was denied." },
         { id: "e1", at: 3, role: "bot", kind: "activity", tool: { name: "error: A requested tool operation failed or was denied", ok: false, terminal } }];
       const answered = server({ fleet: bot(), tail, jobs: [{ state: "completed", version: "v1" }] });
-      expect(await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 }, answered.fetcher))
+      expect(await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, answered.fetcher))
         .toMatchObject({ status });
     }
   });
@@ -649,7 +582,7 @@ describe("waiting on a conversation's job", () => {
       { id: "u1", at: 1, role: "user", kind: "text", text: "Summarise the quarter" },
       { id: "e1", at: 2, role: "bot", kind: "activity", tool: { name: "error: This Claude account has reached its usage limit.", ok: false } },
     ];
-    const wait = (card: Record<string, unknown>) => handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", timeout_seconds: 1 },
+    const wait = (card: Record<string, unknown>) => handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 },
       server({ fleet: bot(), tail: [...failure, { id: "c1", at: 3, role: "bot", kind: "options", card }], jobs: [{ state: "completed", version: "v1" }] }).fetcher);
     const question = { title: "Which quarter?", subtitle: "", options: ["Q3", "Q4"], requestId: "r1" };
     expect(await wait(question)).toMatchObject({ status: "needs-user" });
@@ -667,11 +600,11 @@ describe("waiting on a conversation's job", () => {
       if (path !== "/api/bots?messages=0") return fetcher(path, init);
       fleetReads += 1;
       return { bots: [{ id: "bot-1", threadId: fleetReads === 1 ? "task-a" : "task-b", busy: true, activity: "working",
-        tasks: [{ threadId: "task-a", busy: fleetReads === 1 }, { threadId: "task-b", busy: true }] }], groups: [] };
+        tasks: [{ threadId: "task-a", busy: fleetReads === 1 }, { threadId: "task-b", busy: true }] }] };
     });
-    const result: any = await handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", task_id: "task-a", timeout_seconds: 30 }, wrapped);
-    expect(result).toMatchObject({ status: "settled", taskId: "task-a", messages: [{ text: "A done" }], target: { activeTaskId: "task-b", busy: true } });
-    await expect(handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1", task_id: "not-owned" }, wrapped))
+    const result: any = await handleToolCall("wait_for_conversation", { bot_id: "bot-1", task_id: "task-a", timeout_seconds: 30 }, wrapped);
+    expect(result).toMatchObject({ status: "settled", taskId: "task-a", messages: [{ text: "A done" }], bot: { activeTaskId: "task-b", busy: true } });
+    await expect(handleToolCall("wait_for_conversation", { bot_id: "bot-1", task_id: "not-owned" }, wrapped))
       .rejects.toThrow("does not belong");
   });
 
@@ -680,43 +613,30 @@ describe("waiting on a conversation's job", () => {
       if (path === "/api/bots?messages=0") return bot();
       throw new DuskBotApiError(404, `dusk bot API error (404): ${body}`);
     });
-    await expect(handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1" }, answering("not found")))
+    await expect(handleToolCall("wait_for_conversation", { bot_id: "bot-1" }, answering("not found")))
       .rejects.toThrow("cannot report a conversation's job");
-    await expect(handleToolCall("wait_for_conversation", { target_type: "bot", target_id: "bot-1" }, answering('{"error":"no such conversation"}')))
+    await expect(handleToolCall("wait_for_conversation", { bot_id: "bot-1" }, answering('{"error":"no such conversation"}')))
       .rejects.toThrow('dusk bot API error (404): {"error":"no such conversation"}');
   });
 
   it("sends with the caller's send id, returns the receipt, and refuses a malformed id before sending", async () => {
     const sent: unknown[] = [];
     const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === "/api/bots?messages=0") return { bots: [{ id: "bot-1", threadId: "task-1", tasks: [] }],
-        groups: [{ id: "channel-1", threadId: "room-1", tasks: [{ threadId: "room-1", working: true }] }] };
+      if (path === "/api/bots?messages=0") return { bots: [{ id: "bot-1", threadId: "task-1", tasks: [] }, { id: "bot-2", threadId: "task-2", busy: true, tasks: [] }] };
       sent.push(JSON.parse(String(init?.body)));
-      return path.startsWith("/api/bots/")
+      return path.startsWith("/api/bots/bot-1/")
         ? { ok: true, threadId: "task-1", message: { id: "msg-1", at: 1234, text: "Go" } }
-        : { ok: true, queued: true, queueId: "q-1", threadId: "room-1" };
+        : { ok: true, queued: true, queueId: "q-1", threadId: "task-2" };
     });
     expect(await handleToolCall("send_bot_message", { bot_id: "bot-1", text: "Go", send_id: "run-0123456789abcdef" }, fetcher))
       .toEqual({ success: true, botId: "bot-1", taskId: "task-1", messageId: "msg-1", at: 1234 });
-    expect(await handleToolCall("send_channel_message", { channel_id: "channel-1", text: "Go", send_id: "run-0123456789abcdef" }, fetcher))
-      .toEqual({ success: true, channelId: "channel-1", taskId: "room-1", queued: true, queueId: "q-1" });
-    expect(sent).toEqual([{ text: "Go", threadId: "task-1", sendId: "run-0123456789abcdef" }, { text: "Go", threadId: "room-1", sendId: "run-0123456789abcdef" }]);
+    expect(await handleToolCall("send_bot_message", { bot_id: "bot-2", text: "Go", send_id: "run-0123456789abcdef" }, fetcher))
+      .toEqual({ success: true, botId: "bot-2", taskId: "task-2", queued: true, queueId: "q-1" });
+    expect(sent).toEqual([{ text: "Go", threadId: "task-1", sendId: "run-0123456789abcdef" }, { text: "Go", threadId: "task-2", sendId: "run-0123456789abcdef" }]);
     await expect(handleToolCall("send_bot_message", { bot_id: "bot-1", text: "Go", send_id: "short" }, fetcher)).rejects.toThrow("send_id must be");
     expect(sent).toHaveLength(2);
   });
 
-  it("sends a channel message with the ids of the bots it means when two share a name", async () => {
-    const sent: unknown[] = [];
-    const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === "/api/bots?messages=0") return { bots: [], groups: [{ id: "channel-1", threadId: "room-1", tasks: [] }] };
-      sent.push(JSON.parse(String(init?.body)));
-      return { ok: true, threadId: "room-1", message: { id: "msg-1", at: 1, text: "@Quill go" } };
-    });
-    await handleToolCall("send_channel_message", { channel_id: "channel-1", text: "@Quill go", mentions: ["quill-chief"] }, fetcher);
-    expect(sent).toEqual([{ text: "@Quill go", threadId: "room-1", mentions: ["quill-chief"] }]);
-    await expect(handleToolCall("send_channel_message", { channel_id: "channel-1", text: "@Quill go", mentions: "quill-chief" }, fetcher))
-      .rejects.toThrow("arguments.mentions must be array");
-  });
 });
 
 describe("connection security and discovery", () => {

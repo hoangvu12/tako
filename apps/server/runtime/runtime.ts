@@ -201,7 +201,7 @@ export class Runtime {
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
       status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
       rework: Boolean(req.rework), ...(req.approved !== undefined ? { approved: req.approved } : {}),
-      ...(req.batchKey !== undefined ? { batchKey: req.batchKey } : {}), version: 1,
+      version: 1,
     };
     if (!parent) node.rootId = node.id;
     const problem = this.safe("validate", () => this.runner.validate(node, parent));
@@ -292,11 +292,9 @@ export class Runtime {
         continue;
       }
       const thread = n.assignee.destination.threadId;
-      // Same-conversation turns never overlap; same-room speakers take turns.
+      // Same-conversation turns never overlap.
       if (busyThreads.has(thread)) { this.heldBehindTurn(n, "an earlier turn in its conversation is running"); continue; }
       const parent = n.parentId ? this.store.get(n.parentId) : undefined;
-      const group = n.assignee.destination.groupId;
-      if (parent?.status === "running" && group !== undefined && parent.assignee.destination.groupId === group) { this.heldBehindTurn(n, "its requester's turn in the room is running"); continue; }
       const resumed = n.status === "resume";
       const problem = this.safe("validate", () => this.runner.validate(n, parent));
       if (this.lastThrew) continue;
@@ -334,7 +332,7 @@ export class Runtime {
         turn,
         resumed: turn !== "first",
         restartNote: purpose === "answers_question" ? "" : restartNote(n, children, child => this.names(child, n).assignee, n.restart === "rerun" ? this.progressOf(n) : []),
-        envelope: composeEnvelope(n, names, parent),
+        envelope: composeEnvelope(n, names),
         ...(n.answer !== undefined ? { answer: n.answer } : {}),
         ...(n.continuation ? { continuation: { note: n.continuation.note, ...(n.continuation.handoffPath ? { handoffPath: n.continuation.handoffPath } : {}) } } : {}),
         ...(settled.length ? { settled } : {}),
@@ -593,8 +591,7 @@ export class Runtime {
       const parent = this.store.get(n.parentId);
       if (!parent || parent.assignee.botId === n.assignee.botId) continue;
       const state: LiveEdge["state"] = n.status === "resume" ? "waiting" : n.status as LiveEdge["state"];
-      edges.push({ sourceBotId: parent.assignee.botId, targetBotId: n.assignee.botId, state, threadId: n.assignee.destination.threadId,
-        ...(n.assignee.destination.groupId ? { groupId: n.assignee.destination.groupId } : {}) });
+      edges.push({ sourceBotId: parent.assignee.botId, targetBotId: n.assignee.botId, state, threadId: n.assignee.destination.threadId });
     }
     return edges;
   }

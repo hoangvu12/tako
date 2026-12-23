@@ -19,7 +19,7 @@ import { storeThreads, type StoreBotThreads } from "../engine-homes/migrate.ts";
 export interface CloudTeamHostDeps {
   team: CloudTeam | null;
   dataDir: string;
-  store: { groupByThread(threadId: string): { id: string } | undefined; readonly bots?: StoreBotThreads };
+  store: { readonly bots?: StoreBotThreads };
   starters: { get(threadId: string): string | undefined };
   /** Keys that name no person (nobody, outside). */
   markers: ReadonlySet<string>;
@@ -53,10 +53,10 @@ export function createCloudTeamHost(deps: CloudTeamHostDeps) {
   const team = deps.team;
   const people: PeopleAbout = createPeopleAbout(deps.dataDir);
   const audienceOf = (threadId: string): Audience =>
-    threadAudienceFrom({ room: deps.store.groupByThread(threadId)?.id, starter: deps.starters.get(threadId), markers: deps.markers });
+    threadAudienceFrom({ starter: deps.starters.get(threadId), markers: deps.markers });
   if (team) deps.engineHomes?.start({ dataDir: deps.dataDir, audienceOf, threads: () => storeThreads(deps.store.bots ?? []) });
   /** The layer a turn in this conversation writes into: the bot's own folder off a team or for the team's conversations,
-   * a sibling folder for a room's or a member's. The folder exists before the turn starts, so the box can bind it. */
+   * a sibling folder for a member's. The folder exists before the turn starts, so the box can bind it. */
   const layer = (botId: string, threadId: string): string => {
     if (!team) return botId;
     const id = layerId(botId, audienceOf(threadId));
@@ -105,7 +105,7 @@ export function createCloudTeamHost(deps: CloudTeamHostDeps) {
     layer,
     /** The same person's memory with every other bot, which their "forget" clears too: off a team every other bot's own
      * folder (one person owns them all); on a team only that member's own layers with other bots that exist, never the
-     * team's, a room's or another member's. */
+     * team's or another member's. */
     sameOwnerLayers(botId: string, threadId: string, botIds: readonly string[]): string[] {
       const others = botIds.filter((id) => id !== baseBotId(botId));
       if (!team) return others;
@@ -134,7 +134,7 @@ export function createCloudTeamHost(deps: CloudTeamHostDeps) {
       const turn = audienceOf(threadId);
       return (other) => mayRead(audienceOf(other), turn);
     },
-    /** The team's notes, read-only, for a turn that writes elsewhere (a room's or a member's layer). */
+    /** The team's notes, read-only, for a turn that writes elsewhere (a member's layer). */
     sharedNotesPrompt(botId: string, threadId: string): string {
       if (!team || layer(botId, threadId) === botId) return "";
       const shared = notesText(botScope(botId));
@@ -188,7 +188,7 @@ export function createCloudTeamHost(deps: CloudTeamHostDeps) {
       const email = deps.serverProfile?.read()?.email?.trim().toLowerCase();
       return Boolean(email) && knownEmails.some((known) => known.trim().toLowerCase() === email) && adoptServerProfile(email!);
     },
-    /** The person whose "About you" a layer's captured facts belong to; null for the team's and a room's. */
+    /** The person whose "About you" a layer's captured facts belong to; null for the team's. */
     aboutPerson(layerOrBotId: string): string | null {
       return team ? audienceMember(layerAudience(layerOrBotId)) : null;
     },
@@ -204,7 +204,7 @@ export function createCloudTeamHost(deps: CloudTeamHostDeps) {
       if (!team || (viewer.kind === "all" && viewer.email === undefined)) return undefined;
       return { of: audienceOf, person: viewer.email ? personKey({ id: "", email: viewer.email }) : null };
     },
-    /** Whose browser a conversation's turns use: on a team its audience's (the member's, the group chat's or the team's),
+    /** Whose browser a conversation's turns use: on a team its audience's (the member's or the team's),
      * the bot's own elsewhere. */
     browserAudience(threadId: string): Audience {
       return team ? audienceOf(threadId) : "team";
@@ -220,7 +220,7 @@ export function createCloudTeamHost(deps: CloudTeamHostDeps) {
     sessionInfo(session: { teamRole?: TeamRole }): TeamSessionInfo | null {
       return team && session.teamRole ? { id: team.id, name: team.name, role: session.teamRole } : null;
     },
-    /** The person a conversation is private to on a team (theirs alone, audience.ts); null for the team's, a room's and
+    /** The person a conversation is private to on a team (theirs alone, audience.ts); null for the team's and
      * anywhere off a team. */
     privateTo(threadId: string): string | null {
       return team ? audienceMember(audienceOf(threadId)) : null;

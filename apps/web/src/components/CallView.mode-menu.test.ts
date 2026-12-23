@@ -27,7 +27,7 @@ vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: true, engine: "apple-speech", onDevice: true } }, ready: true }),
 }));
 
-import { CallModeMenu, CallTargetButton } from "./CallView";
+import { CallButton, CallModeMenu } from "./CallView";
 import { setCallMode } from "@/lib/call-mode";
 import { currentCall, endCall, startCall } from "@/lib/call";
 import { configureLiveMedia, liveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
@@ -42,25 +42,23 @@ function findElement(tree: ReactNode, match: (props: ElementProps) => boolean): 
   }
 }
 
-const bot: Pick<Bot, "id" | "threadId" | "name"> = { id: "atlas", threadId: "thread-atlas", name: "Atlas" };
+const bot: Bot = {
+  id: "atlas", threadId: "thread-atlas", name: "Atlas", title: "", description: "", color: "green",
+  notifications: true, unread: false, messages: [], voice: "v",
+  modelSelection: { instanceId: "claude", model: "m" },
+};
 const phoneCall: NonNullable<AppState["liveCall"]> = {
   callId: "c9", botId: "juniper", threadId: "t9", client: "ios", voice: "marin", startedAt: 0, status: "live",
 };
 
 function renderButton(): string {
-  return renderToStaticMarkup(createElement(CallTargetButton, {
-    targetId: bot.id, targetName: bot.name, threadId: bot.threadId, voices: ["v"],
-    requireExplicitVoices: false, liveCapable: true,
-  }));
+  return renderToStaticMarkup(createElement(CallButton, { bot }));
 }
 
 function pressPhone() {
   let tree: ReactNode = null;
   function Capture() {
-    tree = CallTargetButton({
-      targetId: bot.id, targetName: bot.name, threadId: bot.threadId, voices: ["v"],
-      requireExplicitVoices: false, liveCapable: true,
-    });
+    tree = CallButton({ bot });
     return tree;
   }
   renderToStaticMarkup(createElement(Capture));
@@ -163,10 +161,9 @@ describe("the call button", () => {
 });
 
 describe("the call mode menu", () => {
-  it("opens upward from the composer and downward from the header", () => {
+  it("opens upward from the composer", () => {
     const props = { id: "m", mode: "live" as const, onChoose: vi.fn(), onClose: vi.fn() };
-    expect(renderToStaticMarkup(createElement(CallModeMenu, { ...props, placement: "composer" }))).toContain("bottom-full");
-    expect(renderToStaticMarkup(createElement(CallModeMenu, props))).toContain("top-full");
+    expect(renderToStaticMarkup(createElement(CallModeMenu, props))).toContain("bottom-full");
   });
 
   it("offers both modes as radio items, the current one checked", () => {

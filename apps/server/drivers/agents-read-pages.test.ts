@@ -8,7 +8,7 @@ import { callReadPages } from "./agents-read-pages.ts";
 
 const HOST: AgentsConversation["host"] = { skillAuthoring: false, voiceNotes: false, x: true, research: true };
 const listedFor = (engine: string | undefined) => {
-  const env = agentsServerEnv({ threadId: "t", bot: { id: "b" }, room: false, teamComputer: false, host: HOST, engine }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9");
+  const env = agentsServerEnv({ threadId: "t", bot: { id: "b" }, teamComputer: false, host: HOST, engine }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9");
   return availableTools(catalogProfileFromEnv(env)).map((tool) => tool.name);
 };
 

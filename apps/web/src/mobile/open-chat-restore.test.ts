@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { placeForTarget, readOpenChat, rememberOpenChat, rereadDue, restoredChat } from "./open-chat-restore";
 import { notePageServer } from "@/lib/page-server";
 
 const bot = (id: string, transcriptLoaded = true) => ({ id, threadId: `t-${id}`, messages: [], transcriptLoaded }) as unknown as Bot;
-const room = (id: string) => ({ id, threadId: `t-${id}`, messages: [] }) as unknown as Group;
 
 describe("reopening the chat open when the app closed", () => {
   const stored = new Map<string, string>();
@@ -16,24 +15,22 @@ describe("reopening the chat open when the app closed", () => {
   });
 
   it("waits for the snapshot while nothing is shown, and for a chat the saved list does not have", () => {
-    expect(restoredChat("nova", { source: "none", bots: [], groups: [] })).toBe("wait");
-    expect(restoredChat("nova", { source: "none", bots: [bot("nova")], groups: [] })).toBe("wait");
-    expect(restoredChat("nova", { source: "saved", bots: [bot("other")], groups: [] })).toBe("wait");
+    expect(restoredChat("nova", { source: "none", bots: [] })).toBe("wait");
+    expect(restoredChat("nova", { source: "none", bots: [bot("nova")] })).toBe("wait");
+    expect(restoredChat("nova", { source: "saved", bots: [bot("other")] })).toBe("wait");
   });
 
-  it("opens the bot or room from the saved list, before the server answers", () => {
-    expect(restoredChat("nova", { source: "saved", bots: [bot("nova")], groups: [] })).toBe("nova");
-    expect(restoredChat("team", { source: "saved", bots: [], groups: [room("team")] })).toBe("team");
-    expect(restoredChat("nova", { source: "saved", bots: [{ ...bot("nova"), hidden: true }], groups: [] }), "a hidden bot waits for the snapshot").toBe("wait");
+  it("opens the bot from the saved list, before the server answers", () => {
+    expect(restoredChat("nova", { source: "saved", bots: [bot("nova")] })).toBe("nova");
+    expect(restoredChat("nova", { source: "saved", bots: [{ ...bot("nova"), hidden: true }] }), "a hidden bot waits for the snapshot").toBe("wait");
   });
 
-  it("opens the bot or room once the snapshot has it", () => {
-    expect(restoredChat("nova", { hydrated: true, source: "fresh", bots: [bot("nova")], groups: [] })).toBe("nova");
-    expect(restoredChat("team", { hydrated: true, source: "fresh", bots: [], groups: [room("team")] })).toBe("team");
+  it("opens the bot once the snapshot has it", () => {
+    expect(restoredChat("nova", { hydrated: true, source: "fresh", bots: [bot("nova")] })).toBe("nova");
   });
 
   it("goes to the list for a bot that was deleted or belongs to another workspace", () => {
-    expect(restoredChat("gone", { hydrated: true, source: "fresh", bots: [bot("nova")], groups: [room("team")] })).toBeNull();
+    expect(restoredChat("gone", { hydrated: true, source: "fresh", bots: [bot("nova")] })).toBeNull();
   });
 
   it("remembers the open chat across an app kill, per place, and forgets it on the way to the list", () => {
@@ -67,9 +64,9 @@ describe("reopening the chat open when the app closed", () => {
 
 describe("the stream-down reread", () => {
   it("never runs while a transcript is still loading, since a snapshot read aborts it", () => {
-    expect(rereadDue({ bots: [bot("nova", false)], groups: [] }, false)).toBe(false);
-    expect(rereadDue({ bots: [bot("nova")], groups: [] }, false)).toBe(true);
-    expect(rereadDue({ bots: [bot("nova")], groups: [] }, true)).toBe(false);
+    expect(rereadDue({ bots: [bot("nova", false)] }, false)).toBe(false);
+    expect(rereadDue({ bots: [bot("nova")] }, false)).toBe(true);
+    expect(rereadDue({ bots: [bot("nova")] }, true)).toBe(false);
   });
 });
 

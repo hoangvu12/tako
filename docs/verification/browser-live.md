@@ -244,6 +244,6 @@ composer and panel must keep the real destination highlighted during sends.
 
 Ctrl-C closes the exact fixture and removes the copied sign-in and browser
 data. VM/cloud transport and turn-bound switching are separately covered by
-`apps/server/group-local-vm.e2e.test.ts`, `apps/server/vps-routing.test.ts` and
+`apps/server/chat-vps.e2e.test.ts`, `apps/server/vps-routing.test.ts` and
 `apps/server/index.test.ts` with
 isolated providers. These are not evidence of real cloud provisioning.

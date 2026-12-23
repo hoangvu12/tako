@@ -102,26 +102,6 @@ describe("peer approval card lifecycle", () => {
     expect(frames).toHaveLength(1);
   });
 
-  it("aims the notification and legacy activity at the room when the card is raised there", () => {
-    const frames: Array<Notification | null> = [];
-    bus = { store, broadcast: () => {}, notify: (frame) => frames.push(frame) };
-    const room = store.createGroup("Standup", [from.id, target.id], false);
-    store.setActivity(from.id, "working");
-
-    void requestPeerApproval(bus, from, target, "ping", "post_to_room", room.threadId);
-
-    expect(frames[0]).toMatchObject({
-      kind: "approval",
-      threadId: room.threadId,
-      groupId: room.id,
-      title: "Asker in Standup needs approval",
-    });
-    expect(store.bot(from.id)?.activity).toBe("waiting-on-you");
-    expect(store.taskByThread(from.id, from.threadId)?.activity).toBe("idle");
-    cancelPeerApprovalsForThread(room.threadId);
-    expect(store.bot(from.id)?.activity).toBe("working");
-  });
-
   it("answers task A's approval after switching to B without unblocking B", async () => {
     const threadA = from.threadId;
     const taskB = store.createTask(from.id, "Independent B", true)!;
@@ -164,7 +144,7 @@ describe("peer approval card lifecycle", () => {
     store.patchBot(from.id, { approvalMode: "full" });
     bus = { store, broadcast: () => {}, notify: frame => frames.push(frame),
       autoApply: (botId, threadId) => botId === from.id && threadId === fullThread };
-    for (const action of ["ask_bot", "delegate_bot", "post_to_room"] as const) {
+    for (const action of ["ask_bot", "delegate_bot"] as const) {
       await expect(requestPeerApproval(bus, from, target, "ping", action, fullThread)).resolves.toBe("allow");
     }
     expect(store.messagesFor(fullThread).some(message => message.card?.requestId)).toBe(false);
@@ -260,45 +240,6 @@ describe("peer approval card lifecycle", () => {
     expect(
       store.messagesFor(background.threadId).find((message) => message.id === orphan.id)?.card?.dismissed,
     ).toBe(true);
-  });
-
-  it("dismisses a stale card left in a room's thread, not just a bot's", () => {
-    const room = store.createGroup("Standup", [from.id, target.id]);
-    const orphan = store.appendMessage(room.threadId, {
-      role: "bot",
-      kind: "options",
-      card: {
-        title: "@Asker wants to post in “Standup”",
-        subtitle: "deploy is green",
-        options: ["Allow", "Deny"],
-        requestId: "room-card-from-a-dead-process",
-        tool: "post_to_room",
-      },
-    });
-
-    expect(dismissStalePeerCards(bus)).toBe(1);
-    const settled = store.messagesFor(room.threadId).find((message) => message.id === orphan.id);
-    expect(settled?.card?.dismissed, "a room's composer stayed blocked after a restart").toBe(true);
-    expect(settled?.card?.answered).toBe("deny");
-    expect(dismissStalePeerCards(bus)).toBe(0);
-  });
-
-  it("dismisses a stale card left in a room's background task thread", () => {
-    const room = store.createGroup("Release", [from.id, target.id]);
-    const task = store.createGroupTask(room.id, "Cut 1.2", false)!;
-    store.appendMessage(task.threadId, {
-      role: "bot",
-      kind: "options",
-      card: {
-        title: "@Asker wants to contact @Helper",
-        subtitle: "ping",
-        options: ["Allow", "Deny"],
-        requestId: "room-task-card-from-a-dead-process",
-        tool: "ask_bot",
-      },
-    });
-
-    expect(dismissStalePeerCards(bus)).toBe(1);
   });
 
   it("leaves a live card alone at boot", async () => {

@@ -6,12 +6,12 @@ import { gapKey, gapSummary, STAYED_MAX, stayedBehind } from "./move-gaps.mjs";
 const report = (extra = {}) => ({
   ok: false,
   gaps: { items: [{ key: "bot:b9", kind: "bot", label: "Archie" }], parts: [], memory: [{ bot: "b1", path: "memory/notes.md" }, { bot: "b1", path: "memory/log/2026-10-03.md" }],
-    rooms: [], connections: ["mcp:linear"], conversations: ["t2"], files: ["workspaces/b1/drafts/report.docx"], runs: [], journal: [], learned: [], teams: [], settings: [] },
+    connections: ["mcp:linear"], conversations: ["t2"], files: ["workspaces/b1/drafts/report.docx"], runs: [], journal: [], learned: [], teams: [], settings: [] },
   chats: [{ threadId: "t1", missing: 3, unstamped: 0, path: "equal" }, { threadId: "t3", missing: 0, unstamped: 0, path: "broken" }, { threadId: "t4", missing: 0, unstamped: 0, path: "inside" }],
   attachments: ["0b6c9f2e-1d4a-4b6e-9f1a-2c3d4e5f6a7b.mp3"],
   secrets: { equal: ["key:openrouter"], differs: [], missing: ["login:example.test|alice"] },
-  names: { b1: "Scout", b9: "Archie", "room:r1": "Launch room" },
-  owners: { t1: "b1", t2: "b1", t3: "room:r1" },
+  names: { b1: "Scout", b9: "Archie", b2: "Juno" },
+  owners: { t1: "b1", t2: "b1", t3: "b2" },
   ...extra,
 });
 
@@ -33,13 +33,13 @@ test("the Admin hears kinds and counts only: never a name, an id, a path or a cr
   assert.equal(gapSummary({}), "something");
 });
 
-test("what stayed behind is said in the person's words, one line for each thing they know, by its bot or room", () => {
+test("what stayed behind is said in the person's words, one line for each thing they know, by its bot", () => {
   assert.deepEqual(stayedBehind(report()), [
     { label: "Archie", error: "It didn't reach the other computer." },
     { label: "Scout", error: "2 of its memory notes didn't reach the other computer." },
     { label: "Scout", error: "One of its files didn't reach the other computer." },
     { label: "Scout", error: "Parts of 2 chats didn't reach the other computer." },
-    { label: "Launch room", error: "Part of one chat didn't reach the other computer." },
+    { label: "Juno", error: "Part of one chat didn't reach the other computer." },
     { label: "linear", error: "It didn't reach the other computer. Add it there again if a bot needs it." },
     { label: "An attachment", error: "It didn't reach the other computer." },
     { label: "A sign-in or key", error: "It didn't reach the other computer. Add it there again if a bot needs it." },

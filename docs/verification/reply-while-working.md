@@ -10,8 +10,8 @@ Matches Claude Desktop 19.46022 with Claude Code 2.1.353.
   a bot turn.
 - Only for a non-empty message of at most 4,000 characters, sent with plain
   Enter (no explicit Queue or Send now), with no files or images, not opening
-  with a slash command (`/name` or a plugin's `/plugin:command`). Never in
-  rooms, for apps, teammates, routines, relayed lines, calls, or a turn waiting
+  with a slash command (`/name` or a plugin's `/plugin:command`). Never
+  for apps, teammates, routines, relayed lines, calls, or a turn waiting
   on the person. A message the person types on one of their devices to a bot
   that lives on another (a server made their home) is their own there too.
 - A message that gets no quick reply leaves one log line saying why
@@ -61,8 +61,7 @@ stops the turn and starts over with the message.
 
 In advanced mode (`features.advancedStopInComposer`, which follows advanced mode
 unless set) the composer's call button is Stop while a turn runs and the call
-button again once it ends; where there is no call button (live calls off, a
-room) Stop takes the mic's place the same way.
+button again once it ends; where there is no call button (live calls off) Stop takes the mic's place the same way.
 
 ## Driving it
 

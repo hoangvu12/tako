@@ -290,7 +290,7 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     const nodes = readHandoffs(dataDir);
     evidence.push({ nodes });
     expect(nodes).toHaveLength(2);
-    expect(nodes.every((node) => !node.groupId && node.status === "completed" && node.reported)).toBe(true);
+    expect(nodes.every((node) => node.status === "completed" && node.reported)).toBe(true);
     const child = nodes.find((node) => node.botId === specialist.id)!;
     expect(child.result).toBe(specialistReply);
     expect(nodes.find((node) => node.botId === chief.id)!.executions).toBe(2);
@@ -312,7 +312,6 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     expect(specialistMessages.some((message) => message.role === "user")).toBe(false);
     expect(specialistMessages.filter((message) => message.tool?.name?.startsWith("recovery:"))).toHaveLength(1);
     const fleet = await api("GET", "/api/bots");
-    expect(fleet.groups).toEqual([]);
     const after = fleet.bots.find((bot: any) => bot.id === specialist.id);
     expect(after.modelSelection).toEqual(primary);
     // one chat per bot: the work ran in the specialist's own chat, which moves to the backup the recovery chose and keeps

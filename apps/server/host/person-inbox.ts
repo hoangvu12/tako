@@ -51,7 +51,7 @@ const itemSchema = z.object({
   /** Who an answer goes to: the bot that asked, in its conversation, or the teammate who wrote, in their inbox. */
   to: z.enum(["bot", "person"]).optional(),
   asker: person.optional(),
-  origin: z.object({ botId: id, threadId: id, groupId: id.optional(), messageId: id.optional() }).optional(),
+  origin: z.object({ botId: id, threadId: id, messageId: id.optional() }).optional(),
   requestId: z.string().max(200).optional(),
   text: z.string().max(400),
   at: z.number(),
@@ -95,7 +95,7 @@ export interface PersonInboxDeps {
   confined?(threadId: string): boolean;
   team: CloudTeam | null;
   dataDir: string;
-  store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "patchTask" | "patchGroup" | "appendMessage" | "patchMessage" | "messagesFor" | "groupByThread" | "onChange">;
+  store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "patchTask" | "appendMessage" | "patchMessage" | "messagesFor" | "onChange">;
   starters: { get(threadId: string): string | undefined; set(threadId: string, person: string): void };
   audienceOf(threadId: string): Audience;
   personKeyOf(email: string): string;
@@ -204,8 +204,6 @@ export function createPersonInbox(deps: PersonInboxDeps) {
   }
 
   function titleOf(origin: Origin): string {
-    const group = origin.groupId ? store.groupByThread(origin.threadId) : undefined;
-    if (group) return group.name;
     const bot = store.bot(origin.botId);
     const task = store.taskByThread(origin.botId, origin.threadId);
     const first = store.tasks(origin.botId).filter((one) => !one.routineRunId).sort((a, b) => a.createdAt - b.createdAt)[0];
@@ -282,7 +280,7 @@ export function createPersonInbox(deps: PersonInboxDeps) {
     const origin = delivery.origin;
     if (!at) {
       const bot = origin && deps.sees(to, origin.threadId) && !delivery.card ? store.bot(origin.botId) : null;
-      if (bot && !delivery.quiet) deps.send({ kind: delivery.notify, botId: bot.id, botName: bot.name, threadId: origin!.threadId, title: delivery.title, body: oneLine(delivery.text, 200), forPerson: to, ...(origin!.groupId ? { groupId: origin!.groupId } : {}) });
+      if (bot && !delivery.quiet) deps.send({ kind: delivery.notify, botId: bot.id, botName: bot.name, threadId: origin!.threadId, title: delivery.title, body: oneLine(delivery.text, 200), forPerson: to });
       return null;
     }
     const wire: InboxItem = {
@@ -337,21 +335,15 @@ export function createPersonInbox(deps: PersonInboxDeps) {
     const relay: Relay = { kind: by === "assistant" ? "assistant" : "reply", email: replier.email, name: replier.name };
     let passed: Passed;
     if (item.to === "bot" && item.origin) {
-      const { botId, threadId, groupId } = item.origin;
+      const { botId, threadId } = item.origin;
       const asker = store.bot(botId), rep = store.bot(item.botId);
-      const group = groupId ? store.groupByThread(threadId) : undefined;
-      if (!asker || !rep || (groupId ? !group?.memberIds.includes(botId) : !store.taskByThread(botId, threadId))) {
+      if (!asker || !rep || !store.taskByThread(botId, threadId)) {
         return { status: 410, text: `The conversation ${item.from} asked from is gone, so the answer can't reach it.` };
       }
-      if (group) {
-        store.appendMessage(threadId, { role: "bot", kind: "text", text: `${label(threadId)}: ${text}`, relay, from: { botId: asker.id, name: asker.name, color: asker.color } });
-        store.patchGroup(group.id, { unread: true });
-      } else {
-        const quoted = JSON.stringify(oneLine(item.text, 160));
-        deps.continueTurn(botId, threadId, by === "assistant"
-          ? `${replier.name}'s assistant answered your message (${quoted}), from what ${replier.name} shares with the team: ${text}`
-          : `${replier.name} replied to your message (${quoted}): ${text}`, { botId: rep.id, name: rep.name }, relay);
-      }
+      const quoted = JSON.stringify(oneLine(item.text, 160));
+      deps.continueTurn(botId, threadId, by === "assistant"
+        ? `${replier.name}'s assistant answered your message (${quoted}), from what ${replier.name} shares with the team: ${text}`
+        : `${replier.name} replied to your message (${quoted}): ${text}`, { botId: rep.id, name: rep.name }, relay);
       passed = { status: 200, text: `Passed back to ${item.from}, who carries on with it.` };
     } else if (item.to === "person" && item.asker) {
       const delivered = deliver(item.asker, {
@@ -390,13 +382,13 @@ export function createPersonInbox(deps: PersonInboxDeps) {
     const kind: Item["kind"] = card || notification.kind === "approval" || notification.kind === "question" ? "ask" : result ? "result" : "notice";
     const delivered = copied || deliver(person, {
       kind, from: { name: notification.botName, botId: notification.botId },
-      origin: { botId: notification.botId, threadId: notification.threadId, ...(notification.groupId ? { groupId: notification.groupId } : {}) },
+      origin: { botId: notification.botId, threadId: notification.threadId },
       text: notification.body || notification.title, title: notification.title, notify: notification.kind, ...(card ? { card } : {}), quiet: true,
     });
     if (!delivered) return notification;
     const bot = store.bot(delivered.botId);
     if (!bot || bot.notifications === false) return null;
-    const { groupId: _room, avatarUrl: _face, ...rest } = notification;
+    const { avatarUrl: _face, ...rest } = notification;
     return { ...rest, botId: bot.id, botName: bot.name, threadId: delivered.threadId, forPerson: person, ...(bot.avatarUrl ? { avatarUrl: bot.avatarUrl } : {}) };
   }
 

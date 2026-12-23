@@ -15,7 +15,7 @@ const LOST_CODEX = "019a2b3c-4d5e-7f60-8a9b-ffffffffffff";
 
 let root = "", home = "", dataDir = "";
 const put = (path: string, text = "x") => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
-const audiences: Record<string, Audience> = { "t-owner": "member:p_olive", "t-bob": "member:p_bob", "t-main": "team", "t-pinned": "room:r1" };
+const audiences: Record<string, Audience> = { "t-owner": "member:p_olive", "t-bob": "member:p_bob", "t-main": "team", "t-pinned": "member:p_pinned" };
 const input = (now = 1_000_000) => ({
   dataDir, serverHome: home, env: { HOME: home }, now,
   threads: () => storeThreads([
@@ -61,7 +61,7 @@ describe("the first start with engine homes", () => {
     expect(readFileSync(join(bob, ".claude", "file-history", BOB_SESSION, "v1"), "utf8")).toBe("bob's file");
     expect(readFileSync(join(owner, ".codex", "sessions", "2026", "10", "20", `rollout-2026-10-20T10-00-00-${CODEX_THREAD}.jsonl`), "utf8")).toBe("owner's codex");
     // A folder only one conversation runs in names that conversation, whatever the session.
-    expect(existsSync(join(audienceHome(dataDir, "room:r1"), ".claude", "projects", claudeProjectSlug("/srv/site"), "older-session.jsonl"))).toBe(true);
+    expect(existsSync(join(audienceHome(dataDir, "member:p_pinned"), ".claude", "projects", claudeProjectSlug("/srv/site"), "older-session.jsonl"))).toBe(true);
     const held = join(dataDir, "engine-homes", ".held", "1000000");
     expect(readFileSync(join(held, ".claude", "projects", botSlug, `${LOST_SESSION}.jsonl`), "utf8")).toBe("nobody's");
     expect(readFileSync(join(held, ".claude", "history.jsonl"), "utf8")).toBe("every prompt");

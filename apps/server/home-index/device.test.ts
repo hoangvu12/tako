@@ -5,7 +5,7 @@ import { startHomeIndex } from "./device.ts";
 import type { IndexView } from "./rows.ts";
 
 const SCOUT_ON_LAPTOP: IndexView = {
-  version: 1, devices: [{ id: "self", name: "Self", alwaysOn: true }], bots: [{ id: "scout", owner: "laptop", name: "Scout" }], groups: [], threads: [], order: [], sections: [],
+  version: 1, devices: [{ id: "self", name: "Self", alwaysOn: true }], bots: [{ id: "scout", owner: "laptop", name: "Scout" }], threads: [], order: [], sections: [],
 };
 
 function indexWith(home: () => string, readFrom: (home: string) => Promise<IndexView>) {
@@ -13,7 +13,7 @@ function indexWith(home: () => string, readFrom: (home: string) => Promise<Index
     id: "self", devices: () => [], hasLeft: () => false, onLeftChanged: () => {},
     call: (from: string, _route: unknown, { after }: { after: number }) => (after ? new Promise(() => {}) : readFrom(from)),
   } as unknown as DeviceLink;
-  return startHomeIndex({ link, home, ownRows: async () => ({ bots: [], groups: [], threads: [] }), changed: () => {} });
+  return startHomeIndex({ link, home, ownRows: async () => ({ bots: [], threads: [] }), changed: () => {} });
 }
 
 describe("reading Home's list at once", () => {

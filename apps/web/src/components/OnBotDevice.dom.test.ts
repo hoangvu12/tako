@@ -5,12 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { setLocale } from "@/lib/i18n";
 import { useEngineLimits } from "@/lib/limit-resets";
-import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, type Bot, type Group, type InstanceInfo } from "@/state/store";
+import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, type Bot, type InstanceInfo } from "@/state/store";
 import { ModelPicker } from "./ModelPicker";
 import { OnBotDevice } from "./OnBotDevice";
 import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
-import { RoomWorkingFolder } from "./RoomWorkingFolder";
-import { RoomComposer } from "./bot-access/RoomComposer";
 import { ComputerTab } from "./bot-panel/ComputerTab";
 import { useBotApps } from "./bot-settings/useBotApps";
 
@@ -25,8 +23,6 @@ const engine = (instanceId: string, displayName: string, model: string): Instanc
 const laptop = { id: "laptop-c", name: "laptop-c" };
 const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", device: laptop, deviceOffline: false,
   modelSelection: { instanceId: "there", model: "ledger-model" }, notifications: true, unread: false, messages: [] };
-const room: Group = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], defaultResponder: { kind: "mentions" },
-  bulletin: "", unread: false, createdAt: 1, device: laptop, deviceOffline: false };
 
 let root: Root | undefined;
 let asked: string[];
@@ -42,10 +38,10 @@ beforeEach(() => {
 afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.duskDesktop; document.body.innerHTML = ""; });
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
-async function show(of: Bot | Group, children: ReactNode, state: Partial<AppState> = {}, beside?: ReactNode) {
+async function show(of: Bot, children: ReactNode, state: Partial<AppState> = {}, beside?: ReactNode) {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  const value = { state: { ...initialState, connected: true, instances: [engine("here", "Desk AI", "desk-model")], bots: [juniper], groups: [room], ...state },
+  const value = { state: { ...initialState, connected: true, instances: [engine("here", "Desk AI", "desk-model")], bots: [juniper], ...state },
     dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root!.render(createElement(BotEditorStore, { value, children: [createElement(OnBotDevice, { key: "screens", of, children }), createElement(Fragment, { key: "beside" }, beside)] })));
   await settle();
@@ -71,26 +67,12 @@ describe("the screens of a bot on another device", () => {
     expect(host.textContent).not.toMatch(/this computer/i);
   });
 
-  it("lets a person type a folder there instead of offering this computer's folders", async () => {
-    window.duskDesktop = { pickFolder: async () => "/this/computer" } as unknown as typeof window.duskDesktop;
-    const host = await show(room, createElement(RoomWorkingFolder, { group: room }));
-    expect(host.querySelector("input")).not.toBeNull();
-    expect([...host.querySelectorAll("button")].map((button) => button.textContent?.trim())).not.toContain("Choose…");
-  });
-
   it("offline, names the device, turns its settings off and leaves that device alone", async () => {
     const away = { ...juniper, deviceOffline: true };
     const host = await show(away, [createElement(OfflineLine, { key: "line", name: away.name }), createElement(OffWhileOffline, { key: "form", children: createElement("input") })]);
     expect(host.textContent).toContain("laptop-c is offline. You can change Juniper once it's back.");
     expect(host.querySelector("input")!.closest("fieldset")?.disabled).toBe(true);
     expect(asked.filter((ask) => ask.includes("onDevice"))).toEqual([]);
-  });
-
-  it("offline, a room says so where its composer was", async () => {
-    const away = { ...room, deviceOffline: true };
-    const host = await show(away, createElement(RoomComposer, { group: away, members: [juniper] } as unknown as Parameters<typeof RoomComposer>[0]), { groups: [away] });
-    expect(host.querySelector("[role=status]")?.textContent).toBe("laptop-c is offline. You can write to Desk once it's back.");
-    expect(host.querySelector("textarea")).toBeNull();
   });
 });
 
@@ -103,7 +85,7 @@ describe("a model for all bots", () => {
 
   const seen: { store?: ReturnType<typeof useStore> } = {};
   const models = () => Object.fromEntries(seen.store!.state.bots.map((bot) => [bot.name, (bot.tasks?.find((task) => task.threadId === bot.threadId)?.modelSelection ?? bot.modelSelection).model]));
-  const hydrate = (bots: Bot[]) => act(async () => { seen.store!.dispatch({ type: "hydrate", bots, groups: [], computerControl: {} }); });
+  const hydrate = (bots: Bot[]) => act(async () => { seen.store!.dispatch({ type: "hydrate", bots, computerControl: {} }); });
   const row = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("[data-model-picker-content] button")].find((one) => one.textContent?.trim() === name);
   const press = async (name: string) => { await act(async () => row(name)!.click()); await settle(); };
   let laptopAnswers = () => {};
@@ -249,7 +231,7 @@ it("stops showing a bot as working when its device goes offline mid-reply, and s
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root!.render(createElement(StoreProvider, null, createElement(Probe))));
   const working = { ...juniper, busy: true, tasks: [{ threadId: "thread", title: "Main", createdAt: 1, busy: true }] } as Bot;
-  await act(async () => seen.store!.dispatch({ type: "hydrate", bots: [working], groups: [], computerControl: {} }));
+  await act(async () => seen.store!.dispatch({ type: "hydrate", bots: [working], computerControl: {} }));
   const busy = () => [seen.store!.state.bots[0]!.busy, seen.store!.state.bots[0]!.tasks![0]!.busy];
   expect(busy()).toEqual([true, true]);
   await act(async () => seen.store!.dispatch({ type: "botPatched", bot: { ...working, deviceOffline: true } }));
@@ -266,7 +248,7 @@ it("leaves an offline device's chat unread without an error, and reads it once t
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root!.render(createElement(StoreProvider, null, createElement(Probe))));
   const away = { ...juniper, deviceOffline: true, transcriptLoaded: false } as Bot;
-  await act(async () => seen.store!.dispatch({ type: "hydrate", bots: [away], groups: [], computerControl: {} }));
+  await act(async () => seen.store!.dispatch({ type: "hydrate", bots: [away], computerControl: {} }));
   await act(async () => seen.store!.dispatch({ type: "select", id: away.id }));
   await act(async () => seen.store!.dispatch({ type: "botPatched", bot: away }));
   await settle();

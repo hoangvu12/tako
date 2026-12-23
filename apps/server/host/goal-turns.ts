@@ -1,4 +1,4 @@
-// A goal lead's own turns: their text is held back until the private envelope is stripped, in a room or a one-on-one chat.
+// A goal lead's own turns: their text is held back until the private envelope is stripped.
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 
 export type GoalLeadTurn = {
@@ -33,7 +33,7 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
       .some((turn) => turn.discard && !turn.turnId);
   }
 
-  /** Per provider turn, never per room thread; most adapters emit turn.started before sendTurn resolves. */
+  /** Per provider turn, never per chat; most adapters emit turn.started before sendTurn resolves. */
   function forEvent(event: RuntimeEvent): GoalLeadTurn | undefined {
     const turns = turnsByThread.get(event.threadId);
     if (!turns?.size) return undefined;
@@ -73,7 +73,7 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
   function end(threadId: string, turn: GoalLeadTurn, outcome: string | undefined): void {
     if (!turnsByThread.get(threadId)?.has(turn)) return;
     if (outcome === "timed_out" || outcome === "stalled") {
-      // interruptTurn is async: keep a discard-only guard so a late private envelope never reaches the room; the token check keeps an old timer off a newer turn.
+      // interruptTurn is async: keep a discard-only guard so a late private envelope never reaches the chat; the token check keeps an old timer off a newer turn.
       turn.discard = true;
       turn.assistantItems = [];
       const cleanupTimer = setTimeout(() => {

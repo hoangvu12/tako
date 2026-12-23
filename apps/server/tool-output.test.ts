@@ -92,15 +92,15 @@ it("reads only this bot's files in this chat, whatever the path says", () => {
 });
 
 it("deletes every bot's saved outputs in a deleted chat and nothing else", () => {
-  const room = "thread-room";
-  const one = saveToolOutput({ botId: "bot-a", threadId: room }, "a".repeat(30_000)).saved!.path;
-  const two = saveToolOutput({ botId: "bot-b", threadId: room }, "b".repeat(30_000)).saved!.path;
-  const picture = savePictureOutput({ botId: "bot-b", threadId: room }, Buffer.from("a picture"));
+  const shared = "thread-shared";
+  const one = saveToolOutput({ botId: "bot-a", threadId: shared }, "a".repeat(30_000)).saved!.path;
+  const two = saveToolOutput({ botId: "bot-b", threadId: shared }, "b".repeat(30_000)).saved!.path;
+  const picture = savePictureOutput({ botId: "bot-b", threadId: shared }, Buffer.from("a picture"));
   const kept = saveToolOutput(owner, "c".repeat(30_000)).saved!.path;
   const note = join(dirname(one), "notes.md");
   writeFileSync(note, "mine");
   expect(readFileSync(picture, "utf8")).toBe("a picture");
-  deleteThreadToolOutputs(room);
+  deleteThreadToolOutputs(shared);
   expect([one, two, picture, kept, note].map((path) => existsSync(path))).toEqual([false, false, false, true, true]);
   expect(readdirSync(dirname(one))).toEqual(["notes.md"]);
 });

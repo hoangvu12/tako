@@ -1,4 +1,4 @@
-// The decision and language models Vercel AI Gateway lists at its public /v1/models, for the room's Jev picker.
+// The decision and language models Vercel AI Gateway lists at its public /v1/models, for the Jev picker.
 import { OPENROUTER_MODEL_ID, OPENROUTER_MODEL_ID_MAX } from "./config.ts";
 import { GATEWAY_DEFAULT_MODEL, gatewayEndpoint } from "./gateway.ts";
 
@@ -44,7 +44,7 @@ export function gatewayModels(body: unknown): GatewayModelList | null {
     else if (entry.type === "language" && takesSchema(entry) && !entry.id.endsWith("-batch")) language.push({ id: entry.id, name, group: "more", api: "chat" });
   }
   if (!decisions.length && !language.length) return null;
-  // jev first, the way the room uses it
+  // jev first, the way dusk bot uses it
   decisions.sort((a, b) => Number(b.id === GATEWAY_DEFAULT_MODEL) - Number(a.id === GATEWAY_DEFAULT_MODEL) || a.name.localeCompare(b.name));
   language.sort((a, b) => a.name.localeCompare(b.name));
   return { source: "gateway", models: [...decisions, ...language.slice(0, MORE_MAX)] };

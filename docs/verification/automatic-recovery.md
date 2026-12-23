@@ -20,8 +20,7 @@ dusk bot tries the backup in the same thread with the canonical conversation.
 The thread keeps the backup selection; bot defaults and sibling threads do not
 change. A visible activity line explains the switch.
 
-Direct bot threads, Chief and direct coordinated work use this path. Channels
-and drivers without the startup-proof contract do not. Credential-card
+Direct bot threads, Chief and direct coordinated work use this path. Drivers without the startup-proof contract do not. Credential-card
 continuations are excluded. This is not recovery from an accepted prompt that
 has gone silent: even without output, the engine might have performed actions.
 Other authentication failures, quota, invalid-model, safety and approval

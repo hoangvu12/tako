@@ -71,7 +71,7 @@ Two runs drive real clients:
 | Pairing a second phone | pass | each pairing is its own device and session on the workspace (`apps/server/mobile/link.ts`); not driven with two phones |
 | Push for the right bot, opening the right chat | **unverified** | the tap target is parsed and opened (`MobileApp.tsx`, `notificationTarget`); needs APNs keys and a device |
 | Permission asks answered once | **unverified here** | the phone renders the shared approval card and the workspace refuses a second answer (server tests). Not driven with two clients: the fake engine's approval recipe was not wired into the run |
-| Group chats, attachments and file cards across two clients | **unverified here** | rooms render and send on the phone (fixture); file upload and download are in the existing run. Not driven with two clients |
+| Attachments and file cards across two clients | **unverified here** | file upload and download are in the existing run. Not driven with two clients |
 | Routines switched on or off | **unverified here** | the routines sheet reads the same store; not driven |
 | A dusk cloud computer that is asleep | **fixed** (wording), **unverified** | the store stops reconnecting to a sleeping Cloud by design, and the phone's home said "Reconnecting" though it was not trying. It now says "Asleep · wakes when you type", then "Waking up", from the same power state the desktop reads (`apps/web/src/lib/cloud-power.ts`). Not checked against a real Cloud computer |
 
@@ -149,7 +149,7 @@ Two runs drive real clients:
 | Haptics | pass | one tap as a message leaves, one as a reply lands, a tick on switches, an error buzz; collapsed within 40 ms; a Settings switch turns them off |
 | Dark and light | **fixed** (status bar) | screenshots in `docs/store/ios/*/04-dark.png` and the light set |
 | Larger Text | **fixed**, **unverified** on device | the page's text zoom follows the system body size, 90 to 135 percent (`text-scale.ts`). Checked at 135 percent in headless Chrome: home, chat and settings hold, nothing clips |
-| VoiceOver names | pass | a sweep of intro, pairing, code entry, sign-in, home, room, create and search found no control without a name and no image without alt text |
+| VoiceOver names | pass | a sweep of intro, pairing, code entry, sign-in, home, create and search found no control without a name and no image without alt text |
 | Touch targets | **fixed** (one of mine) and one finding | the demo pill was 32 tall, now 44. Message action buttons: see "Observed" |
 | Reduced motion | pass | `MotionConfig reducedMotion="user"`, CSS branches, the nav stack cross-fades instead of sliding |
 | Orientation, iPad | **fixed** | portrait only; iPhone only (`TARGETED_DEVICE_FAMILY = 1`) |
@@ -288,8 +288,8 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 
 - Listing drafts, age rating answers, privacy label answers, export compliance and review notes:
   `docs/store/ios-listing.md`.
-- Screenshots: `docs/store/ios/6.9/` (1320 x 2868) and `docs/store/ios/6.5/` (1284 x 2778), five each: the team, a chat,
-  a room, dark, pairing. They are the app's real screens against an isolated fixture with the test bots, drawn by
+- Screenshots: `docs/store/ios/6.9/` (1320 x 2868) and `docs/store/ios/6.5/` (1284 x 2778), four each: the team, a chat,
+  dark, pairing. They are the app's real screens against an isolated fixture with the test bots, drawn by
   `apps/mobile/scripts/store-shots.ts` in a headless Chrome at the store sizes. **They are not simulator captures**: a
   browser draws no status bar and no home indicator. Retake them in
   the simulator before submitting (steps below).
@@ -327,7 +327,7 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | Android debug build | `cd apps/mobile/android && ./gradlew assembleDebug` | BUILD SUCCESSFUL |
 | Two real clients | `node --experimental-strip-types scripts/mobile-two-client-e2e.ts` | 33/33 |
 | Relay and companion routes | `node --experimental-strip-types scripts/mobile-sync-e2e.ts` | 34/34 |
-| Screens at phone size | headless Chrome, 390 x 844 and the store sizes | home, chat, room, create, search, notifications, settings, sign-in, pairing; light, dark, 135 percent text |
+| Screens at phone size | headless Chrome, 390 x 844 and the store sizes | home, chat, create, search, notifications, settings, sign-in, pairing; light, dark, 135 percent text |
 
 **Not done: the simulator run.** This Mac has Xcode 27.2 and the simulator SDK but no simulator runtime
 (`xcrun simctl list runtimes` is empty). I started `xcodebuild -downloadPlatform iOS` (noted, several GB); it sat at

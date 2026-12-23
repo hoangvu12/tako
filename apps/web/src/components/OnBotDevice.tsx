@@ -3,7 +3,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { apiOf, configWithOwnChoices, noteDeviceFacts, readDeviceInstances, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
-import { api, StoreContext, useStore, type Action, type AppState, type Bot, type Group } from "@/state/store";
+import { api, StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";
 import { StoreRefContext, type StoreRef } from "@/state/store-ref-context";
 import type { DevicesView } from "../../../../packages/shared/device-link";
 import { AsksOnDevice } from "./AskConfirm";
@@ -23,7 +23,7 @@ const askPlatforms = () => api<DevicesView>("/api/devices", { background: true }
   for (const device of view.devices) if (!device.self) noteDeviceFacts(device.id, { platform: device.platform });
 }, () => {});
 
-export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "id" | "device" | "deviceOffline">; children: ReactNode }) {
+export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | "deviceOffline">; children: ReactNode }) {
   const here = useStore();
   const hereRef = useContext(StoreRefContext);
   const editor = useBotEditor();

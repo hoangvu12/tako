@@ -71,8 +71,6 @@ on copied there (answering the copy answers it):
 | A webhook's `post` delivery | a hidden "Updates" thread | the starred chat (off a Cloud) |
 | Another bot's hand-off | the starred chat, or a hidden work thread where it must stay apart | the sender, and the starred chat |
 | A Bot API ask | a hidden thread only the caller continues | the caller, and the starred chat (off a Cloud) |
-| A room's parallel job | a hidden lane | the room |
-| `start_thread` | refused outside a room; in a room a hidden thread | that room |
 | A new Dusk's intro | the open chat | there |
 | A suggestion the person accepts | the starred chat | there |
 | A Team Cloud person's inbox | their own chat with their bot | there |

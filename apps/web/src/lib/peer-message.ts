@@ -51,7 +51,6 @@ export type ThreadMail = MailFrom & (
 );
 
 export interface MailPlace {
-  room?: boolean;
   titleOf?: (threadId: string) => string | undefined;
 }
 
@@ -64,9 +63,9 @@ type MailRow = Pick<Message, "role" | "text" | "peerAsk" | "relayed" | "sender" 
 const carriesPersonsWords = (message: MailRow) => Boolean(message.sender || message.relay || message.via || message.fromApp);
 
 export function threadMail(message: MailRow, place: MailPlace = {}): ThreadMail | null {
-  if (message.role !== "user" || carriesPersonsWords(message) || !(message.peerAsk || (place.room && message.relayed))) return null;
+  if (message.role !== "user" || carriesPersonsWords(message) || !message.peerAsk) return null;
   const text = message.text ?? "";
-  const sender = message.peerAsk ? { botId: message.peerAsk.botId, name: message.peerAsk.name } : {};
+  const sender = { botId: message.peerAsk.botId, name: message.peerAsk.name };
   const result = RESULT.exec(text);
   if (result) {
     const [head, shown, word, threadId] = result;

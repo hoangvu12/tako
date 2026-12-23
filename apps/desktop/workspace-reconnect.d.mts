@@ -2,7 +2,6 @@
 export interface WorkspaceFrame {
   at: number;
   bots: Array<{ id: string; name: string; chats: Array<{ id: string; title: string }> }>;
-  groups: Array<{ id: string; name: string }>;
 }
 
 /** What the reconnect page shows while the chosen server isn't answering. `nextAt`: when it is looked at again (this

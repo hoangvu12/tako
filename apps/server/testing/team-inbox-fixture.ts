@@ -1,12 +1,12 @@
 // A small Team Cloud in memory for the inbox's unit tests: Acme's Owner Cleo, a member Ben, an Admin Ada and Carl,
-// who left; a shared bot Scout that Cleo owns, each person's own Chief, a bot of Ben's, and a room.
+// who left; a shared bot Scout that Cleo owns, each person's own Chief, and a bot of Ben's.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { botOwner } from "../../../packages/shared/bot-owner.ts";
 import type { Notification } from "../../../packages/shared/notification.ts";
-import { audienceMember, memberAudience, roomAudience, type Audience } from "../audience.ts";
+import { audienceMember, memberAudience, type Audience } from "../audience.ts";
 import { createTeamMessages, type TeamMessagesDeps } from "../host/team-messages.ts";
 import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -29,7 +29,7 @@ export function teamInbox(options: { team?: boolean; representative?: TeamMessag
   const emit = (change: StoreChange) => { for (const listener of listeners) listener(change); };
   const threads = new Map<string, Message[]>();
   const audiences = new Map<string, Audience>([
-    ["cleo-private", memberAudience(key(CLEO.email))], ["ben-private", memberAudience(key(BEN.email))], ["room-thread", roomAudience("room")],
+    ["cleo-private", memberAudience(key(CLEO.email))], ["ben-private", memberAudience(key(BEN.email))],
   ]);
   const starters = new Map<string, string>();
   const bots: Bot[] = [
@@ -41,8 +41,6 @@ export function teamInbox(options: { team?: boolean; representative?: TeamMessag
     { id: "reporter", name: "Reporter", title: "Writes the reports", color: "teal", threadId: "rep-main", reportsTo: BEN.email, activity: "working",
       tasks: [{ threadId: "rep-main", title: "Reporter" }, { threadId: "rep-q4", title: "Q4 report", activity: "working" }] },
   ].filter((bot) => !(options.noChiefFor ?? []).includes(bot.reportsTo ?? "") || !bot.chiefOfStaff) as Bot[];
-  const groups = [{ id: "room", name: "Launch", threadId: "room-thread", memberIds: ["scout"] }];
-  const roomPeople = new Set([key(CLEO.email), key(BEN.email)]);
   let made = 0, ids = 0, clock = 0;
   const tick = () => (clock = Math.max(Date.now(), clock + 1));
   const unread: string[] = [];
@@ -50,7 +48,6 @@ export function teamInbox(options: { team?: boolean; representative?: TeamMessag
     bots,
     bot: (id: string) => bots.find((bot) => bot.id === id) ?? null,
     botByThread: (threadId: string) => bots.find((bot) => bot.tasks.some((task) => task.threadId === threadId)) ?? null,
-    groupByThread: (threadId: string) => groups.find((group) => group.threadId === threadId),
     tasks: (botId: string) => bots.find((bot) => bot.id === botId)?.tasks ?? [],
     taskByThread: (botId: string, threadId: string) => bots.find((bot) => bot.id === botId)?.tasks.find((task) => task.threadId === threadId),
     createTask: (botId: string, title: string) => {
@@ -77,7 +74,6 @@ export function teamInbox(options: { team?: boolean; representative?: TeamMessag
       if (patch.unread) unread.push(threadId);
       return null;
     },
-    patchGroup: (id: string) => { unread.push(id); return null; },
     messagesFor: (threadId: string) => threads.get(threadId) ?? [],
     activePath: (threadId: string) => threads.get(threadId) ?? [],
     onChange: (listener: (change: StoreChange) => void) => { listeners.add(listener); return () => listeners.delete(listener); },
@@ -102,7 +98,6 @@ export function teamInbox(options: { team?: boolean; representative?: TeamMessag
       thread: (threadId) => {
         const audience = audienceOf(threadId);
         if (audience === "team") return true;
-        if (audience.startsWith("room:")) return person.role !== "member" || roomPeople.has(key(person.email));
         return audience === memberAudience(key(person.email));
       },
     }),

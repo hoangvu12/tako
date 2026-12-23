@@ -13,7 +13,7 @@ const bot: BotAnnouncement = {
   messages: [], tasks: [{ threadId: "fixture-thread", title: "Fixture", createdAt: 1 }],
 };
 const bootReply = () => new Response(JSON.stringify({
-  chat: { bots: [bot], groups: [], loadedThreads: [bot.threadId], cursor: "boot-7" },
+  chat: { bots: [bot], loadedThreads: [bot.threadId], cursor: "boot-7" },
   instances: { instances: [] }, config: {}, routines: { routines: [], runs: [] }, notifications: { notifications: [] }, webhooks: { webhooks: [] },
 }));
 const unanswered = (init?: RequestInit) => new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));

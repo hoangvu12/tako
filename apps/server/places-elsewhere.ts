@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
-import { mentionedBots } from "./store.ts";
+import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
 
 const FILE = "places-elsewhere.json";
 const name = z.string().trim().min(1).max(80);
@@ -32,19 +32,19 @@ export const ONE_PLACE = "Bots work together only within one place, so a bot on 
 
 const fold = (value: string) => value.replace(/^@/u, "").replace(/[-_]+/gu, " ").replace(/\s+/gu, " ").trim().toLowerCase();
 
-function bringTogether(place: Place, self: Elsewhere["self"], to: "bot" | "person"): string {
+function bringTogether(place: Place, self: Elsewhere["self"]): string {
   if (place.kind === self.kind) {
-    return `To bring ${to === "bot" ? "their" : "your"} bots together by hand, export a backup in Settings → Advanced → Storage and backups on one place and import it on the other.`;
+    return "To bring their bots together by hand, export a backup in Settings → Advanced → Storage and backups on one place and import it on the other.";
   }
   const home = place.kind === "server" ? place : self;
-  const how = `in the app on ${to === "bot" ? "their" : "your"} computer, choose "Bring them together"`;
-  return to === "bot" ? `Offer to bring their bots together on ${home.name}: ${how}.` : `To bring your bots together on ${home.name}, ${how}.`;
+  const how = `in the app on their computer, choose "Bring them together"`;
+  return `Offer to bring their bots together on ${home.name}: ${how}.`;
 }
 
 /** What a bot is told when `bot` lives in another of the person's places. */
 export function livesElsewhere(bot: string, place: Place, self: Elsewhere["self"]): string {
   const where = place.kind === "computer" ? `on ${place.name}, the person's computer` : `on ${place.name}`;
-  return `${bot} lives ${where}, not here. Bots work together only within one place, so it can't be reached from here. Tell the person plainly. ${bringTogether(place, self, "bot")}`;
+  return `${bot} lives ${where}, not here. Bots work together only within one place, so it can't be reached from here. Tell the person plainly. ${bringTogether(place, self)}`;
 }
 
 /** The bots of the person's other places that `text` @mentions, none named like a bot here. */
@@ -52,7 +52,7 @@ function mentionsOf(known: Elsewhere, text: string, here: ReadonlyArray<{ name: 
   if (!text.includes("@")) return [];
   const local = new Set(here.map((bot) => fold(bot.name)));
   const names = known.places.flatMap((place) => place.bots.filter((bot) => !local.has(fold(bot))).map((bot) => ({ name: bot, place })));
-  return mentionedBots(text, names).map(({ name: bot, place }) => ({ bot, place }));
+  return resolveMentions(text, names).bots.map(({ name: bot, place }) => ({ bot, place }));
 }
 
 export function createPlacesElsewhere({ dataDir, now = Date.now }: { dataDir: string; now?: () => number }) {
@@ -98,12 +98,6 @@ export function createPlacesElsewhere({ dataDir, now = Date.now }: { dataDir: st
     mentioned(text: string, here: ReadonlyArray<{ name: string }>): string {
       const known = read();
       return known ? mentionsOf(known, text, here).map(({ bot, place }) => ` The user named @${bot}, a bot of theirs that is not here: ${livesElsewhere(bot, place, known.self)}`).join("") : "";
-    },
-    /** The same, as one plain line each for the chat, for the person. */
-    missed(text: string, here: ReadonlyArray<{ name: string }>): string[] {
-      const known = read();
-      return known ? mentionsOf(known, text, here).map(({ bot, place }) =>
-        `${bot} lives on ${place.name}, so that mention didn't reach it: bots work together only within one place. ${bringTogether(place, known.self, "person")}`) : [];
     },
   };
 }

@@ -70,17 +70,15 @@ describe("inMyFolderCwd", () => {
   const project = join(dir, "dusk-data-site");
   const privateFolder = join(data, "task-workspaces", "bot", "thread");
 
-  it("shares the sender's project folder outside a room unless asked not to", () => {
-    expect(inMyFolderCwd(undefined, true, project, data)).toEqual({ cwd: project });
-    expect(inMyFolderCwd(true, true, project, data)).toEqual({ cwd: project });
-    expect(inMyFolderCwd(false, true, project, data)).toEqual({});
+  it("shares the sender's project folder unless asked not to", () => {
+    expect(inMyFolderCwd(undefined, project, data)).toEqual({ cwd: project });
+    expect(inMyFolderCwd(true, project, data)).toEqual({ cwd: project });
+    expect(inMyFolderCwd(false, project, data)).toEqual({});
   });
 
   it("stays silent when left out, and refuses an explicit true, where there is nothing to share", () => {
-    expect(inMyFolderCwd(undefined, false, project, data)).toEqual({});
-    expect(inMyFolderCwd(undefined, true, privateFolder, data)).toEqual({});
-    expect(inMyFolderCwd(true, false, project, data)).toEqual({ error: expect.stringMatching(/room/) });
-    expect(inMyFolderCwd(true, true, privateFolder, data)).toEqual({ error: expect.stringMatching(/no project folder/) });
+    expect(inMyFolderCwd(undefined, privateFolder, data)).toEqual({});
+    expect(inMyFolderCwd(true, privateFolder, data)).toEqual({ error: expect.stringMatching(/no project folder/) });
   });
 });
 

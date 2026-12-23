@@ -110,7 +110,7 @@ function openStream(as: string, lastEventId?: string) {
   return { frames, state, ready: () => waitFor(() => state.hello, 10_000), close: () => controller.abort() };
 }
 
-const ids = { pub: "", pubSeat: "", pubThread: "", hr: "", hrSeat: "", hrThread: "", board: "", roomPub: "", roomMixed: "", roomMixedThread: "", hrRoutine: "", hrHook: "", hrImage: "", avatar: "", fresh: "" };
+const ids = { pub: "", pubThread: "", hr: "", hrThread: "", board: "", hrRoutine: "", hrHook: "", hrImage: "", avatar: "", fresh: "" };
 
 async function makeBot(name: string, section?: string) {
   const created = await api("POST", "/api/bots", { name, ...(section ? { section } : {}) }, BOSS);
@@ -157,15 +157,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     const hr = await makeBot("Payroll Zebra", "People");
     const board = await makeBot("Board Heron", "People");
     Object.assign(ids, { pub: pub.id, pubThread: pub.threadId, hr: hr.id, hrThread: hr.threadId, board: board.id });
-    const roomPub = await api("POST", "/api/groups", { memberIds: [pub.id], name: "Front desk" }, BOSS);
-    const roomMixed = await api("POST", "/api/groups", { memberIds: [pub.id, hr.id], name: "Pay questions",
-      setup: { bulletin: "" } }, BOSS);
-    expect(roomPub.status).toBe(201);
-    expect(roomMixed.status).toBe(201);
-    ids.roomPub = roomPub.body.group.id;
-    ids.roomMixed = roomMixed.body.group.id;
-    ids.pubSeat = roomPub.body.group.memberIds[0];
-    ids.hrSeat = roomMixed.body.group.memberIds.find((id: string) => id !== ids.pubSeat);
     const later = Date.now() + 86_400_000;
     const routine = await api("POST", "/api/routines", { name: "Payslips", botId: hr.id, prompt: "Prepare payslips.", enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: later } }, BOSS);
@@ -185,14 +176,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     ids.avatar = nameOf(avatar);
     expect((await api("PATCH", `/api/bots/${hr.id}`, { avatarUrl: `/api/attachments/${ids.avatar}` }, BOSS)).status).toBe(200);
     ids.fresh = nameOf(await upload());
-    // The helpdesk and Payroll talk in their shared room before Payroll is restricted.
-    expect((await api("POST", `/api/groups/${ids.roomMixed}/messages`, { text: "SECRET-ROOM-42 layoffs list" }, BOSS)).status).toBe(202);
-    expect(await waitFor(async () => {
-      const { body } = await api("GET", `/api/threads/${roomMixed.body.group.threadId}/messages`, undefined, BOSS);
-      return (body.messages ?? []).some((m: any) => m.role === "bot" && m.from?.botId === ids.pubSeat && m.text);
-    }), log.slice(-2_000)).toBe(true);
-    ids.roomMixedThread = roomMixed.body.group.threadId;
-
     const restricted = await api("PATCH", `/api/bots/${hr.id}`, { visibility: "admins" }, BOSS);
     expect(restricted.status, JSON.stringify(restricted.body)).toBe(200);
     expect(restricted.body.bot.visibility).toBe("admins");
@@ -204,27 +187,25 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     await removeTempDir(home);
   });
 
-  it("lists a non-admin only the bots and rooms everyone may see", async () => {
+  it("lists a non-admin only the bots everyone may see", async () => {
     const bob = (await api("GET", "/api/bots?messages=5", undefined, BOB)).body;
     const bobBots = bob.bots.map((bot: any) => bot.id);
     expect(bobBots).toContain(ids.pub);
     expect(bobBots).not.toContain(ids.hr);
     expect(bobBots).not.toContain(ids.board);
-    expect(bob.groups.map((group: any) => group.id)).toEqual([ids.roomPub]);
-    expect(bob.sections).toEqual(["Ops", "Team Bots"]);
+    expect(bob.sections).toEqual(["Ops"]);
     expect(Object.keys(bob.computerControl).sort()).toEqual([...bobBots].sort());
     const text = JSON.stringify(bob);
-    for (const hidden of [ids.hr, ids.hrThread, ids.board, ids.roomMixed, "Payroll Zebra", "Board Heron"]) expect(text).not.toContain(hidden);
+    for (const hidden of [ids.hr, ids.hrThread, ids.board, "Payroll Zebra", "Board Heron"]) expect(text).not.toContain(hidden);
 
     const boss = (await api("GET", "/api/bots?messages=0", undefined, BOSS)).body;
-    expect(boss.bots.map((bot: any) => bot.id).sort()).toEqual([...bobBots, ids.hr, ids.hrSeat, ids.board].sort());
-    expect(boss.groups.map((group: any) => group.id).sort()).toEqual([ids.roomPub, ids.roomMixed].sort());
-    expect(boss.sections.sort()).toEqual(["Ops", "People", "Team Bots"]);
+    expect(boss.bots.map((bot: any) => bot.id).sort()).toEqual([...bobBots, ids.hr, ids.board].sort());
+    expect(boss.sections.sort()).toEqual(["Ops", "People"]);
     expect(boss.bots.find((bot: any) => bot.id === ids.board).visibility).toBe("admins");
-    expect((await api("GET", "/api/bots?messages=0")).body.bots).toHaveLength(bobBots.length + 3);
+    expect((await api("GET", "/api/bots?messages=0")).body.bots).toHaveLength(bobBots.length + 2);
   });
 
-  it("answers a non-admin's every route to a hidden bot, thread or room as not found", async () => {
+  it("answers a non-admin's every route to a hidden bot or thread as not found", async () => {
     const hrMessage = (await api("GET", `/api/threads/${ids.hrThread}/messages`, undefined, BOSS)).body.messages[0].id;
     const refused: Array<[string, string, unknown?]> = [
       ["GET", `/api/threads/${ids.hrThread}/messages`],
@@ -241,9 +222,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       ["POST", `/api/bots/${ids.hr}/interrupt`, { threadId: ids.hrThread }],
       ["POST", `/api/bots/${ids.hr}/respond`, { requestId: "x", behavior: "deny", threadId: ids.hrThread }],
       ["PATCH", `/api/bots/${ids.hr}`, { pinned: true }],
-      ["POST", `/api/groups/${ids.roomMixed}/read`],
-      ["POST", `/api/groups/${ids.roomMixed}/messages`, { text: "hi" }],
-      ["PATCH", `/api/groups/${ids.roomMixed}`, { name: "mine now" }],
       ["PATCH", `/api/routines/${ids.hrRoutine}`, { enabled: true }],
       ["POST", `/api/routines/${ids.hrRoutine}/run`],
       ["DELETE", `/api/routines/${ids.hrRoutine}`],
@@ -257,9 +235,7 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       expect(JSON.stringify(res.body)).not.toContain("forbidden");
     }
     expect(await status("POST", "/api/routines", BOB, { name: "Mine", botId: ids.hr, prompt: "x", schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 86_400_000 } })).toBe(404);
-    expect(await status("POST", "/api/groups", BOB, { memberIds: [ids.pub, ids.hr], name: "Sneaky" })).toBe(400);
     expect((await api("GET", "/api/routines", undefined, BOSS)).body.routines.find((r: any) => r.id === ids.hrRoutine).enabled).toBe(false);
-    expect((await api("GET", `/api/bots?messages=0`, undefined, BOSS)).body.groups.find((g: any) => g.id === ids.roomMixed).name).toBe("Pay questions");
 
     expect(await status("GET", `/api/threads/${ids.hrThread}/messages`, BOSS)).toBe(200);
     expect(await status("GET", `/api/threads/${ids.hrThread}/export`, BOSS)).toBe(200);
@@ -271,7 +247,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect(await status("GET", `/api/attachments/${ids.avatar}`, BOSS)).toBe(200);
     expect(await status("GET", `/api/attachments/${ids.fresh}`, BOB)).toBe(200);
     expect(await status("GET", `/api/threads/${ids.pubThread}/messages`, BOB)).toBe(200);
-    expect(await status("POST", `/api/groups/${ids.roomPub}/read`, BOB)).toBe(200);
   });
 
   it("narrows search, routines, webhooks and the team map", async () => {
@@ -372,7 +347,7 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       expect(await waitFor(() => admin.frames.some((f) => f.kind === "runtime" && f.event?.threadId === ids.hrThread))).toBe(true);
       expect((await api("POST", `/api/bots/${ids.pub}/messages`, { text: "Printer help", threadId: ids.pubThread }, BOSS)).status).toBe(202);
       expect(await waitFor(() => bob.frames.some((f) => f.kind === "message" && f.threadId === ids.pubThread))).toBe(true);
-      for (const hidden of [ids.hr, ids.hrThread, ids.board, ids.roomMixed, "Quarterly bonus plan", "Payroll Zebra"]) expect(JSON.stringify(bob.frames)).not.toContain(hidden);
+      for (const hidden of [ids.hr, ids.hrThread, ids.board, "Quarterly bonus plan", "Payroll Zebra"]) expect(JSON.stringify(bob.frames)).not.toContain(hidden);
 
       expect((await api("PATCH", `/api/bots/${ids.hr}`, { visibility: "everyone" }, BOSS)).status).toBe(200);
       const arrived = await waitFor(() => bob.frames.find((f) => f.kind === "bot" && f.bot?.id === ids.hr));
@@ -384,7 +359,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       admin.close();
       bob = openStream(BOB, bob.state.cursor);
       expect((await bob.ready())?.resumed).toBe(false);
-      expect((await api("GET", "/api/bots?messages=5", undefined, BOB)).body.groups.map((g: any) => g.id)).not.toContain(ids.roomMixed);
 
       const away = bob.state.cursor;
       bob.close();
@@ -393,7 +367,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       expect((await bob.ready())?.resumed).toBe(false);
       const bobNow = (await api("GET", "/api/bots?messages=5", undefined, BOB)).body;
       expect(bobNow.bots.map((b: any) => b.id)).not.toContain(ids.hr);
-      expect(bobNow.groups.map((g: any) => g.id)).not.toContain(ids.roomMixed);
       expect(await status("GET", `/api/threads/${ids.hrThread}/messages`, BOB)).toBe(404);
       expect((await api("PATCH", `/api/bots/${ids.pub}`, { color: "green" }, BOSS)).status).toBe(200);
       expect(await waitFor(() => bob.frames.some((f) => f.kind === "bot" && f.bot?.id === ids.pub))).toBe(true);
@@ -504,62 +477,6 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect((await api("PATCH", `/api/bots/${ids.pub}`, { peers: null, acknowledgePeerScope: true }, BOSS)).status).toBe(200);
   });
 
-  it("keeps a room fewer people can see out of a visible bot's recall, and refuses to mix audiences in a room", async () => {
-    // An engine that records its prompts shows exactly what the helpdesk was told.
-    const asked = (await api("POST", `/api/bots/${ids.pub}/tasks`, { title: "Bob's question" }, BOB)).body.task.threadId as string;
-    expect((await api("PATCH", `/api/bots/${ids.pub}/tasks/${asked}`, { modelSelection: { instanceId: "groktold", model: "fake-model" } }, BOSS)).status).toBe(200);
-    const sent = await api("POST", `/api/bots/${ids.pub}/messages`, { text: "What have you been up to?", threadId: asked }, BOB);
-    expect(sent.status, JSON.stringify(sent.body)).toBe(202);
-    expect(await settledReply(asked, "What have you been up to?")).not.toBeNull();
-    const told = readFileSync(join(home, "told.prompts.jsonl"), "utf8");
-    expect(told).toContain("What have you been up to?");
-    expect(told).not.toContain("Pay questions");
-    expect(told).not.toContain("SECRET-ROOM-42");
-    const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
-      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: ids.pub, threadId: ids.pubThread }),
-    });
-    const { token } = await minted.json() as { token: string };
-    const search = await fetch(`${BASE}/api/internal/session-search?fromBotId=${ids.pub}&q=SECRET-ROOM-42`, { headers: { authorization: `Bearer ${token}` } });
-    const found = await search.json() as { hits: Array<{ threadId: string }> };
-    expect(search.status, JSON.stringify(found)).toBe(200);
-    expect(found.hits.map((hit) => hit.threadId)).not.toContain(ids.roomMixedThread);
-
-    expect((await api("POST", `/api/groups/${ids.roomMixed}/messages`, { text: "SECRET-AFTER-77 severance list" }, BOSS)).status).toBe(202);
-    expect(await waitFor(async () => {
-      const { body } = await api("GET", `/api/threads/${ids.roomMixedThread}/messages`, undefined, BOSS);
-      const messages = body.messages ?? [];
-      const asked = messages.findIndex((m: any) => m.text?.includes("SECRET-AFTER-77"));
-      return asked >= 0 && messages.slice(asked + 1).some((m: any) => m.role === "bot" && m.from?.botId === ids.pubSeat && m.text);
-    })).toBe(true);
-    const roomToken = await fetch(`${BASE}/api/testing/internal-capability`, {
-      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: ids.pubSeat, threadId: ids.roomMixedThread }),
-    });
-    const note = await fetch(`${BASE}/api/internal/memory`, {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${(await roomToken.json() as { token: string }).token}` },
-      body: JSON.stringify({ action: "write", type: "workstream", fact: "Severance list: SECRET-AFTER-77 noted", meta: { name: "Severance list" } }),
-    });
-    expect(note.status).toBe(403);
-    expect(((await note.json()) as { error: string }).error).toMatch(/visible to fewer people than you are/);
-    expect((await api("PATCH", `/api/groups/${ids.roomMixed}`, { resetAudience: true }, BOSS)).status).toBe(200);
-    const hrMinted = await fetch(`${BASE}/api/testing/internal-capability`, {
-      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: ids.hrSeat, threadId: ids.roomMixedThread }),
-    });
-    const hrSearch = await fetch(`${BASE}/api/internal/session-search?fromBotId=${ids.hrSeat}&q=SECRET-ROOM-42`, {
-      headers: { authorization: `Bearer ${(await hrMinted.json() as { token: string }).token}` },
-    });
-    expect(((await hrSearch.json()) as { hits: Array<{ threadId: string }> }).hits.map((hit) => hit.threadId)).toContain(ids.roomMixedThread);
-
-    const mixed = await api("POST", "/api/groups", { memberIds: [ids.pub, ids.hr], name: "Another mix" }, BOSS);
-    expect(mixed.status).toBe(400);
-    expect(mixed.body.error).toMatch(/Bots in one room must be visible to the same people\. .+ and .+ are not/);
-    const added = await api("PATCH", `/api/groups/${ids.roomPub}`, { memberIds: [ids.pub, ids.board] }, BOSS);
-    expect(added.status).toBe(400);
-    expect(added.body.error).toMatch(/Bots in one room must be visible to the same people/);
-  }, 90_000);
-
   it("gives a bot a restricted Chief creates the Chief's own audience", async () => {
     expect((await api("PATCH", `/api/bots/${ids.board}`, { chiefOfStaff: true, approvalMode: "ask" }, BOSS)).status).toBe(200);
     const bob = openStream(BOB);
@@ -615,29 +532,4 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect((await api("PATCH", `/api/bots/${ids.board}`, { visibility: "admins" }, BOSS)).status).toBe(200);
   });
 
-  it("never widens a room because a restricted bot left it; only an admin's reset does", async () => {
-    expect((await api("PATCH", `/api/groups/${ids.roomMixed}`, { memberIds: [ids.pub] }, BOSS)).status).toBe(200);
-    expect(await status("GET", `/api/threads/${ids.roomMixedThread}/messages`, BOB)).toBe(404);
-    expect((await api("GET", "/api/bots?messages=0", undefined, BOB)).body.groups.map((g: any) => g.id)).not.toContain(ids.roomMixed);
-    const floor = (await api("GET", "/api/bots?messages=0", undefined, BOSS)).body.groups.find((g: any) => g.id === ids.roomMixed).audienceFloor;
-    expect(floor).toBe("admins");
-    expect(await status("GET", `/api/threads/${ids.roomMixedThread}/messages`, BOSS)).toBe(200);
-    const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
-      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: ids.pub, threadId: ids.pubThread }),
-    });
-    const search = await fetch(`${BASE}/api/internal/session-search?fromBotId=${ids.pub}&q=SECRET-ROOM-42`, {
-      headers: { authorization: `Bearer ${(await minted.json() as { token: string }).token}` },
-    });
-    expect(((await search.json()) as { hits: Array<{ threadId: string }> }).hits.map((hit) => hit.threadId)).not.toContain(ids.roomMixedThread);
-    expect((await api("PATCH", `/api/groups/${ids.roomMixed}`, { resetAudience: true }, BOB)).status).toBe(404);
-    expect((await api("PATCH", `/api/groups/${ids.roomPub}`, { resetAudience: true }, BOB)).status).toBe(403);
-    expect((await api("PATCH", `/api/groups/${ids.roomMixed}`, { resetAudience: true }, BOSS)).status).toBe(200);
-    expect(await status("GET", `/api/threads/${ids.roomMixedThread}/messages`, BOB)).toBe(200);
-    // Audit writes run after the response: the earlier reset may be the
-    // newest row until this reset reaches disk. Wait for this receipt.
-    const reset = await waitFor(async () => (await api("GET", "/api/admin-activity?what=visibility", undefined, BOSS)).body.entries.find((entry: any) =>
-      entry.action === "room.audience-reset" && entry.target?.id === ids.roomMixed && entry.after?.audienceFloor === "everyone"), 3_000);
-    expect(reset).toMatchObject({ who: BOSS, target: { id: ids.roomMixed }, before: { audienceFloor: "admins" }, after: { audienceFloor: "everyone" } });
-  });
 });

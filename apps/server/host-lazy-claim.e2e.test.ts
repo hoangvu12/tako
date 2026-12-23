@@ -82,7 +82,7 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     base = `http://127.0.0.1:${port}`;
     output = "";
     // The desktop app's own server: it hears the app's driver record over its parent port, as Electron hands it over.
-    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/group-local-vm-hooks.mjs")).href,
+    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
         DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",

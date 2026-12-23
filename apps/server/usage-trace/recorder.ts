@@ -81,11 +81,11 @@ interface Turn {
   flushed: boolean;
 }
 
-type Expectation = { node: string; resumed?: boolean } | { parent: TraceParent };
+type Expectation = { node: string; resumed?: boolean };
 
 /** A turn not seen to finish by then is closed as stopped: its engine went away without saying so. */
 const STALE_MS = 30 * 60_000;
-/** An expected start that never came (a refused dispatch, a held room member) must not adopt a later turn. */
+/** An expected start that never came (a refused dispatch) must not adopt a later turn. */
 const EXPECT_TTL_MS = 60_000;
 
 /** Claude reports each model call; Codex a thread's running total; the OpenAI-style chat engines a turn's running total. */
@@ -159,7 +159,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     expected.delete(threadId);
     if (!entry || now() - entry.at > EXPECT_TTL_MS) return undefined;
     const { expectation } = entry;
-    if ("parent" in expectation) return expectation.parent;
     if (expectation.resumed) return nodeTurns.get(expectation.node);
     if (!nodeTurns.has(expectation.node)) remember(nodeTurns, expectation.node, { threadId, turnId });
     return nodeParents.get(expectation.node);
@@ -444,7 +443,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     timeServed,
     settle,
     liveTurns,
-    /** The next turn to start on `threadId` belongs to coordinator node `node`, or to an explicit parent turn. */
+    /** The next turn to start on `threadId` belongs to coordinator node `node`. */
     expect(threadId: string, expectation: Expectation): void {
       expected.set(threadId, { expectation, at: now() });
     },

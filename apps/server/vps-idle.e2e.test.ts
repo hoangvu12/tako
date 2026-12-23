@@ -119,12 +119,14 @@ it.skipIf(process.platform === "win32")("keeps an active GUI turn awake, sleeps 
     expect(first.status, JSON.stringify(first.body)).toBe(202);
     const used = await callComputer();
     expect(used.result, JSON.stringify(used)).toBeTruthy();
+    const changedBeforeUse = h.mutations();
     await delay(1_700);
     expect(h.row()?.State.Running).toBe(true);
-    expect(h.mutations().filter((action) => action === "stop")).toHaveLength(0);
+    expect(h.mutations()).toEqual(changedBeforeUse);
     expect((await h.api("POST", `/api/bots/${h.bot.id}/interrupt`, {})).status).toBe(200);
     await expect.poll(() => h.row()?.State.Running, { timeout: 8_000, interval: 50 }).toBe(false);
     rmSync(dumpFile, { force: true });
+    const changedBeforeWake = h.mutations();
     const again = await h.api("POST", `/api/bots/${h.bot.id}/messages`, { text: "Use this computer again." });
     expect(again.status, JSON.stringify(again.body)).toBe(202);
     await expect.poll(() => existsSync(dumpFile), { timeout: 10_000, interval: 50 }).toBe(true);
@@ -134,8 +136,7 @@ it.skipIf(process.platform === "win32")("keeps an active GUI turn awake, sleeps 
     expect(woke.result, JSON.stringify(woke)).toBeTruthy();
     expect(h.row()?.State.Running).toBe(true);
     expect(h.row()?.Id).toBe(identity);
-    expect(h.mutations().filter((action) => action === "start")).toHaveLength(1);
-    expect(h.mutations()).not.toContain("rm");
+    expect(h.mutations()).toEqual([...changedBeforeWake, "start"]);
     expect((await h.api("POST", `/api/bots/${h.bot.id}/interrupt`, {})).status).toBe(200);
   } finally { await h.close(); }
 }, 35_000);
