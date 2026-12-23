@@ -237,7 +237,7 @@ export async function readMessage(account: EmailAccount, guard: EmailGuard, inpu
 }
 
 export interface SendInput {
-  to: string[]; cc?: string[]; bcc?: string[]; subject: string; text: string; inReplyTo?: string; references?: string; attachments?: Array<{ filename: string; path: string }>;
+  to: string[]; cc?: string[]; bcc?: string[]; subject: string; text: string; inReplyTo?: string; references?: string; attachments?: Array<{ name: string; bytes: Uint8Array }>;
   /** A Message-ID chosen ahead, so the caller can record it before the send. */
   messageId?: string;
   headers?: Record<string, string>;
@@ -249,7 +249,7 @@ export async function composeMail(from: string, input: SendInput) {
   const composed = new MailComposer({
     from, to: input.to, ...(input.cc?.length ? { cc: input.cc } : {}), ...(input.bcc?.length ? { bcc: input.bcc } : {}),
     subject: input.subject, text: input.text, ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.references ?? input.inReplyTo } : {}),
-    ...(input.attachments?.length ? { attachments: input.attachments.map(({ filename, path }) => ({ filename, path })) } : {}),
+    ...(input.attachments?.length ? { attachments: input.attachments.map(({ name, bytes }) => ({ filename: name, content: Buffer.from(bytes) })) } : {}),
     ...(input.messageId ? { messageId: input.messageId } : {}), ...(input.headers ? { headers: input.headers } : {}),
   }).compile();
   return { composed, envelope: composed.getEnvelope(), raw: await composed.build() };

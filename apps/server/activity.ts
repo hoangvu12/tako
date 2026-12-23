@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../../packages/shared/agents-tool-names.ts";
-import { appActionWords, isConnectedAppsServer, usedActionNamed, usedAppAction } from "../../packages/shared/own-apps.ts";
+import { actionWordsWithoutAppName, isConnectedAppsServer, usedActionNamed, usedAppAction } from "../../packages/shared/own-apps.ts";
 import { builtInCatalog } from "./app-actions/catalog.ts";
 import { bridgedCallName } from "./agents-bridge-names.ts";
 import { readDecisions, type DecisionKind, type DecisionRow } from "./decision-log.ts";
@@ -98,7 +98,7 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
   if (builtin) return { app: null, label: builtin };
 
   const used = usedAppAction(name, input) ?? usedActionNamed(name);
-  if (used) return { app: toolkitName(used.app), label: humanize(appActionWords(used).join("_")) };
+  if (used) return { app: toolkitName(used.app), label: humanize(actionWordsWithoutAppName(used).join("_")) };
 
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");

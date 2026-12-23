@@ -2,7 +2,6 @@ import { appSlug, changesApp, sendsWithApp, type AppCall } from "../../../packag
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../../packages/shared/failed-turn.ts";
-import { draftReviewOf, type EmailReview } from "../../../packages/shared/email-review.ts";
 import type { ConnectorCall, SendResult } from "../../../packages/shared/outbound.ts";
 import { AppConnectError } from "../app-accounts/connect-error.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
@@ -10,6 +9,8 @@ import { AppAccountError } from "../app-accounts/errors.ts";
 import type { AppAccess, AppActions, AppFile, AppRunResult } from "../app-actions/contract.ts";
 import type { AccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
+import { appMailDetails } from "../email/app-mail.ts";
+import type { Attachment } from "../email/attachments.ts";
 import { draftDetour, reserveGmailDraft } from "../gmail-draft-policy.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
@@ -48,13 +49,13 @@ export interface AppDoorDeps {
   askForChange: AskForChange;
   decide(row: Omit<DecisionRow, "at">): void;
   files: {
-    read(botId: string, threadId: string, paths: string[]): AppFile[] | string;
+    read(botId: string, threadId: string, paths: string[]): { files: AppFile[]; attachments: Attachment[] } | string;
   };
 }
 
 export type DoorAnswer =
   | { ok: true; call: AppCall; output: unknown; files: AppFile[] }
-  | { ok: false; text: string; app?: AppListing; reconnect?: { account?: ConnectedAccount } };
+  | { ok: false; text: string; waits?: true; app?: AppListing; reconnect?: { account?: ConnectedAccount } };
 
 export interface AppRead {
   botId: string;
@@ -179,22 +180,15 @@ export function createAppDoor(deps: AppDoorDeps) {
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
-  async function savedDraft(turn: DoorTurn, call: AppCall, id: string): Promise<EmailReview | null> {
-    const app = listingOf(call.app.id), read = actionOf("gmail", "gmail_get_draft"), account = (await accounts.list()).find((one) => one.id === call.app.account);
-    if (app?.id !== "gmail" || !read || !account) return null;
-    const result = await start(turn, callOf(app, read, { draft_id: id }, account), []);
-    return result.ok ? draftReviewOf(result.output) : null;
-  }
-
-  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string }> {
+  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string; waits?: true }> {
     const full = deps.fullAccess(turn.botId, turn.threadId), outside = deps.outsideDriven(turn.threadId);
     const ask = async () => {
       const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
       return refused ? { text: refused } : {};
     };
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, readDraft: (id) => savedDraft(turn, call, id) });
-      if (!answer.ok) return { text: answer.text };
+      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
+      if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       const held = { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) };
       return { held, ...(outside && !answer.approved ? await ask() : {}) };
     }
@@ -229,13 +223,13 @@ export function createAppDoor(deps: AppDoorDeps) {
       if ("ok" in found) return found;
       account = found;
       const call = callOf(app, action, input, account);
-      const files = deps.files.read(bot.id, turn.threadId, filePaths(input));
-      if (typeof files === "string") return { ok: false, text: files };
+      const read = deps.files.read(bot.id, turn.threadId, filePaths(input));
+      if (typeof read === "string") return { ok: false, text: read };
       log("auto-approved", bot.connectorTools ? `connectorTools.${app.id}` : bot.connectorScopes ? `scope:${app.id}` : "apps");
-      const { held, text } = await approval(turn, bot, app, call);
-      if (text) return { ok: false, text };
+      const { held, text, waits } = await approval(turn, bot, app, call, read.attachments);
+      if (text) return { ok: false, text, ...(waits ? { waits } : {}) };
       card = held?.card;
-      const result = await start(turn, call, files, () => {
+      const result = await start(turn, call, read.files, () => {
         if (!turn.active()) throw new Error("the turn that asked for this has ended.");
         const repeated = reserveGmailDraft(call, turn.drafts);
         if (repeated) throw new Error(repeated);
@@ -303,6 +297,12 @@ export function createAppDoor(deps: AppDoorDeps) {
     return { action: raw.name, input: { method: "GET", path } };
   }
 
+  async function withAccountNow({ app: target, arguments: input }: ConnectorCall): Promise<AppCall | null> {
+    const app = target && listingOf(target.id), action = target && actionOf(target.id, target.action);
+    const account = (await accounts.list()).find((one) => one.id === target?.account && one.app === app?.id);
+    return app && action && account ? callOf(app, action, isRecord(input) ? input : {}, account) : null;
+  }
+
   async function runRead({ botId, app: appId, account: accountId, action: name, input, get, signal }: AppRead): Promise<unknown> {
     const app = listingOf(appId), action = actionOf(appId, name);
     if (!app || !action || action.effect !== "read" || action.raw) throw new AppReadError("refused", "Only an app's own reading actions run here.");
@@ -346,7 +346,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     return Boolean(bot && app && action?.effect === "read" && open(bot, app)(action));
   }
 
-  return { run, runAppMail, runRead, mayRead, choices, open, listingOf, actionOf };
+  return { run, runAppMail, runRead, mayRead, withAccountNow, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;

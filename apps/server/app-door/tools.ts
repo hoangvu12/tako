@@ -111,6 +111,7 @@ export function createAppTools(deps: AppToolsDeps) {
       const records = recordsText(door.listingOf(request.app)?.label ?? request.app, [...kept].reduce((shown, [ref, path]) => shown.replaceAll(JSON.stringify(ref), JSON.stringify(path)), output));
       return said(files.length ? `${records}\nFiles you can open: ${files.join(", ")}` : records);
     }
+    if (answer.waits) return said(answer.text);
     if (!answer.reconnect || !answer.app) return refused(answer.text);
     const note = `Takodachi note: ${answer.text}`;
     if (deps.unattended.confines(turn.threadId)) return refused(`${note} Say so in your answer; the person reconnects it.`);

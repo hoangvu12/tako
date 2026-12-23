@@ -13,7 +13,6 @@ export const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const picks = z.record(z.string().regex(/^[a-z0-9_][a-z0-9_-]{0,80}$/), z.string().regex(ACCOUNT_ID));
 const MAX_ENTRIES = 500;
 
-/** A choice that uses the app through an MCP server the person added. */
 export const isDirectLink = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
 
 const choicesSchema = z.object({ defaults: picks.default({}), bots: z.record(z.string().regex(BOT_ID), picks).default({}) });
@@ -67,8 +66,6 @@ export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
   if (held) writeAccountChoices({ ...choices, bots }, dir);
 }
 
-/** Keeps an app's default on an account that is there: the first one connected becomes it, and one that is gone is dropped.
- * A bot's own pick stays as it is, so the bot never moves to someone's other account by itself. */
 export function keepDefaultAccount(app: string, accounts: readonly ConnectedAccount[], dir = DATA_DIR): void {
   const { [app]: held } = readAccountChoices(dir).defaults;
   const own = accounts.filter((account) => account.app === app);

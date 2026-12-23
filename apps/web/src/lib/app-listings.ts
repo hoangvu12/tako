@@ -7,10 +7,15 @@ import { EMAIL_SLUG } from "../../../../packages/shared/email";
 let listings: AppListing[] | null = null;
 let request: Promise<AppListing[]> | null = null;
 
+function listed<T>(answer: T[]): T[] {
+  if (!Array.isArray(answer)) throw new Error("Invalid answer: not a list");
+  return answer;
+}
+
 export function loadAppListings(): Promise<AppListing[]> {
   if (listings) return Promise.resolve(listings);
   request ??= api<AppListing[]>("/api/connectors/apps")
-    .then((answer) => (listings = answer))
+    .then((answer) => (listings = listed(answer)))
     .finally(() => { request = null; });
   return request;
 }
@@ -27,7 +32,7 @@ export function loadAppActions(app: string, deviceId = THIS_DEVICE): Promise<App
   const key = app === EMAIL_SLUG ? `${app} ${deviceId}` : app;
   const asked = actionRequests.get(key);
   if (asked) return asked;
-  const pending = (app === EMAIL_SLUG ? mailboxActions(deviceId) : api<AppActionListing[]>(`/api/connectors/apps/${encodeURIComponent(app)}/actions`))
+  const pending = (app === EMAIL_SLUG ? mailboxActions(deviceId) : api<AppActionListing[]>(`/api/connectors/apps/${encodeURIComponent(app)}/actions`).then(listed))
     .catch((cause: unknown) => { actionRequests.delete(key); throw cause; });
   actionRequests.set(key, pending);
   return pending;

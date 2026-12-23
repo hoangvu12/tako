@@ -16,7 +16,7 @@ const CATALOG: Record<string, { label: string; categories?: string[]; actions: A
     action("google_calendar_list_events", "read"), action("google_calendar_list_calendars", "read"), action("google_calendar_create_event", "write"), action("google_calendar_delete_event", "delete"),
     action("custom_api_call", "write", "Custom API Call", true),
   ] },
-  slack: { label: "Slack", actions: [action("get_channels", "read", "List Channels"), action("send_channel_message", "write", "Send Message To A Channel"), action("custom_api_call", "write", "Custom API Call", true)] },
+  slack: { label: "Slack", actions: [action("get_channels", "read", "List Channels"), action("send_channel_message", "write", "Send Message To A Channel"), action("slack_post_message", "write", "Post Message"), action("custom_api_call", "write", "Custom API Call", true)] },
   notes: { label: "Notes", actions: [
     action("find_note", "read", "Find Note"), action("find_or_create_note", "write", "Find or Create Note"), action("addNote", "write", "Add Note"), action("delete_note", "delete", "Delete Note"),
     action("custom_api_call", "write", "Custom API Call", true),

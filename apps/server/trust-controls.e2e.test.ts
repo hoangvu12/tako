@@ -68,8 +68,17 @@ const pending = async (thread: string) => {
 };
 const respond = async (thread: string, behavior: "allow" | "deny") => {
   const card = await pending(thread);
-  await api("POST", `/api/threads/${thread}/respond`, { requestId: card.card.requestId, behavior });
+  await api("POST", `/api/threads/${thread}/respond`, { requestId: card.card.requestId, behavior, revision: card.card.revision });
   return card;
+};
+const notSent = (answer: { text: string }) => expect(answer.text).toMatch(/has not sent this yet|did not send this/);
+const turnsDone = async (thread: string) => (await cards(thread)).filter((row) => row.kind === "digest").length;
+const throughTurn = async (b: { id: string; threadId: string }, begin: () => Promise<unknown>) => {
+  const before = await turnsDone(b.threadId);
+  await begin();
+  await expect.poll(() => turnsDone(b.threadId), { timeout: 10_000 }).toBeGreaterThan(before);
+  await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id).busy, { timeout: 10_000 }).toBe(false);
+  return mint(b.id, b.threadId);
 };
 
 beforeAll(async () => {
@@ -160,21 +169,20 @@ it("keeps activity and policy changes admin-only", async () => {
 it("honors outbound approval and the daily allowance at Full access, and still refuses apps outside scope", async () => {
   const b = fullBot;
   expect((await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id).approvalMode).toBe("full");
-  const token = await mint(b.id, b.threadId);
+  let token = await mint(b.id, b.threadId);
   const before = apps.calls.length;
   const denied = act(token, "gmail/gmail_send_email", mail("first@fixture.test"));
+  notSent(await denied);
   await respond(b.threadId, "deny");
-  expect((await denied).failed).toBe(true);
   // a declined send is final for the chat: the same one again is refused with no new card
   const asked = async () => (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
   const afterDeny = await asked();
   expect((await act(token, "gmail/gmail_send_email", mail("first@fixture.test"))).failed).toBe(true);
   expect(await asked()).toBe(afterDeny);
-  const allowed = act(token, "gmail/gmail_send_email", mail("second@fixture.test"));
-  await pending(b.threadId);
+  notSent(await act(token, "gmail/gmail_send_email", mail("second@fixture.test")));
+  const card = await pending(b.threadId);
   expect(did(before)).toEqual([]);
-  const card = await respond(b.threadId, "allow");
-  expect((await allowed).failed).toBe(false);
+  token = await throughTurn(b, () => respond(b.threadId, "allow"));
   expect(apps.calls.slice(before)).toEqual([{ app: "gmail", action: "gmail_send_email", input: mail("second@fixture.test") }]);
   expect((await cards(b.threadId)).find(row => row.id === card.id).card.sendResult).toEqual({ state: "sent" });
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today, "the approved email counts once it goes out").toBe(1);
@@ -184,9 +192,8 @@ it("honors outbound approval and the daily allowance at Full access, and still r
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(2);
   expect((await act(token, "slack/slack_post_message", { channel: "fixture", text: "Over the limit" })).failed).toBe(true);
   expect(await asked()).toBe(cardCount);
-  const direct = act(token, "gmail/custom_api_call", RAW_SEND);
+  notSent(await act(token, "gmail/custom_api_call", RAW_SEND));
   await respond(b.threadId, "deny");
-  expect((await direct).failed, "a direct call that mails waits also when sends are allowed").toBe(true);
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
   expect((await act(token, "gmail/gmail_send_email", mail("third@fixture.test"))).failed).toBe(true);
   expect(did(before)).toEqual(["gmail_send_email", "slack_post_message"]);
@@ -202,13 +209,13 @@ it("honors Ask every time at Full access whatever the person wrote, and for ever
     await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === b.id).busy, { timeout: 10_000 }).toBe(false);
     const send = act(await mint(b.id, b.threadId), "gmail/gmail_send_email", mail("sam@example.test", `Never sent without consent: ${text}`));
     await respond(b.threadId, "deny");
-    expect((await send).failed).toBe(true);
+    notSent(await send);
   }
   const token = await mint(b.id, b.threadId);
   for (const [what, input] of [["gmail/gmail_send_email", mail("lee@example.test")], ["slack/slack_post_message", { channel: "team", text: "Hi" }], ["gmail/custom_api_call", RAW_SEND]] as const) {
     const send = act(token, what, input);
     await respond(b.threadId, "deny");
-    expect((await send).failed).toBe(true);
+    notSent(await send);
   }
   expect(did(before)).toEqual([]);
 });
@@ -228,15 +235,9 @@ it("honors the daily allowance for explicit draft-and-send requests without clas
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
 });
 
-it("writes one draft per Gmail thread and request, revises it later, and shows its text before it goes out", async () => {
+it("writes one draft per Gmail thread and request, revises it later, and sends it only as its card shows it", async () => {
   const b = draftBot;
-  const begin = async (text: string) => {
-    const previous = (await cards(b.threadId)).filter(row => row.role === "bot" && row.kind === "text").length;
-    expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202);
-    await expect.poll(async () => (await cards(b.threadId)).filter(row => row.role === "bot" && row.kind === "text").length, { timeout: 10_000 }).toBeGreaterThan(previous);
-    await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id).busy, { timeout: 10_000 }).toBe(false);
-    return mint(b.id, b.threadId);
-  };
+  const begin = (text: string) => throughTurn(b, async () => expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202));
   const token = await begin("Create exactly one reply draft for MEGA. Do not send it.");
   const before = apps.calls.length;
   const draft = { ...mail("support@example.test", "Original reply"), thread_id: "mega-thread" };
@@ -247,14 +248,18 @@ it("writes one draft per Gmail thread and request, revises it later, and shows i
   expect((await act(revision, "gmail/gmail_update_draft", { ...draft, draft_id: draftId, body: "Revised reply" })).failed).toBe(false);
   expect([...gmailDrafts.values()]).toEqual([expect.objectContaining({ body: "Revised reply", thread_id: "mega-thread" })]);
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 }, emailReview: false });
-  const sending = act(revision, "gmail/gmail_send_draft", { draft_id: draftId });
+  notSent(await act(revision, "gmail/gmail_send_draft", { draft_id: draftId }));
   const card = await pending(b.threadId);
   expect(card.card.email, "a saved draft waits whatever the switch says").toMatchObject({ to: ["support@example.test"], subject: "Hi", body: "Revised reply", draft: true });
   expect(did(before)).toEqual(["gmail_create_draft", "gmail_update_draft", "gmail_get_draft"]);
+  const shown = async () => (await cards(b.threadId)).find(row => row.id === card.id).card;
+  gmailDrafts.set(draftId!, { ...gmailDrafts.get(draftId!), body: "Changed in Gmail" });
   await respond(b.threadId, "allow");
-  expect((await sending).failed).toBe(false);
+  await expect.poll(shown).toMatchObject({ email: { body: "Changed in Gmail" }, emailProblem: { kind: "changed" } });
+  expect(did(before)).not.toContain("gmail_send_draft");
+  await throughTurn(b, () => respond(b.threadId, "allow"));
   expect(did(before).at(-1)).toBe("gmail_send_draft");
-  expect((await cards(b.threadId)).find(row => row.id === card.id).card.sendResult).toEqual({ state: "sent" });
+  expect((await shown()).sendResult).toEqual({ state: "sent" });
 });
 
 it("retains Gmail draft limits through delegated work and the requester's resumed turn", async () => {
@@ -265,7 +270,7 @@ it("retains Gmail draft limits through delegated work and the requester's resume
   }
   const draft = { ...mail("sam@example.test", "Draft response"), thread_id: "continued-thread" };
   const write = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_create_draft", draft) };
-  const send = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_send_email", mail("sam@example.test", "Draft response")), expectError: true };
+  const send = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_send_email", mail("sam@example.test", "Draft response")) };
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
     [b.id]: {
       timeoutMs: 60_000,
@@ -300,7 +305,7 @@ it("honors Ask every time on Full-access delegated and resumed turns without rel
   for (const bot of [b, helper]) {
     expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: bot.threadId, peers: [b.id, helper.id].filter(id => id !== bot.id), acknowledgePeerScope: true, outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
   }
-  const send = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_send_email", mail("sam@example.test", "From a teammate")), expectError: true };
+  const send = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_send_email", mail("sam@example.test", "From a teammate")) };
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
     [b.id]: { timeoutMs: 60_000, steps: [{ arguments: { title: "Check", bot_ids: [helper.id], message: "Check the response" } }],
       reply: "Waiting for review", resumeSteps: [send], resumeReply: "Outbound policy retained" },
@@ -358,12 +363,12 @@ it.each(["scope", "turn"])("rechecks %s revocation after the person's yes and ri
   const b = await bot("Late race " + revocation);
   const token = await mint(b.id, b.threadId);
   const before = apps.calls.length;
-  const sending = act(token, "gmail/gmail_send_email", mail("sam@example.test"));
+  const sending = act(token, "slack/slack_post_message", { channel: "team", text: "Hi" });
   await pending(b.threadId);
-  const download = holdBeforeStart("gmail");
+  const download = holdBeforeStart("slack");
   await respond(b.threadId, "allow");
   await download.asked;
-  if (revocation === "scope") await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
+  if (revocation === "scope") await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { slack: "read" } } });
   else await mint(b.id, b.threadId);
   download.release();
   expect((await sending).failed).toBe(true);
@@ -402,7 +407,7 @@ it("honors Ask every time enabled while a Full-access send is waiting for dispat
   expect(did(before)).toEqual([]);
   const nextSend = act(token, "gmail/gmail_send_email", mail("kim@example.test"));
   await respond(b.threadId, "deny");
-  expect((await nextSend).failed).toBe(true);
+  notSent(await nextSend);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 } })).status).toBe(200);
   // the send declined on the card stays declined; another goes out at once
   expect((await act(token, "gmail/gmail_send_email", mail("kim@example.test"))).failed).toBe(true);
@@ -420,7 +425,7 @@ it("settles only the source task after approval or Stop, leaving the selected si
     const state = async () => (await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id);
     await expect.poll(async () => (await state()).tasks.find((row: any) => row.threadId === b.threadId).busy).toBe(true);
     const token = await mint(b.id, b.threadId);
-    const held = act(token, "gmail/gmail_send_email", mail("sam@example.test"));
+    const held = act(token, "slack/slack_post_message", { channel: "team", text: "Hi" });
     const card = await pending(b.threadId);
     expect((await state()).tasks.find((row: any) => row.threadId === b.threadId).activity).toBe("waiting-on-you");
     expect((await state()).tasks.find((row: any) => row.threadId === siblingId).busy).toBe(false);

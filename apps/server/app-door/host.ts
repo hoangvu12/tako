@@ -7,7 +7,7 @@ import { boxUploadsDir } from "../bot-box/plan.ts";
 import { keepDefaultAccount, readAccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { emailAttachments } from "../email/attachments.ts";
-import { APP_TOOLS_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
+import { APP_TOOLS_SESSION_KEY_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import { HomeOffline } from "../home/vault.ts";
 import type { Notification } from "../notify.ts";
 import type { OutboundHold } from "../outbound-hold.ts";
@@ -58,11 +58,12 @@ export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
   const door = createAppDoor({
     actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, outsideDriven: deps.outsideDriven, unattended: deps.unattended,
-    hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, notify: deps.notify, decide }), decide,
+    hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), decide,
     files: {
       read(botId, threadId, paths) {
         const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), boxUploadsDir(dataDir, botId, threadId)]);
-        return found.ok ? found.files.map((file, index) => ({ ref: paths[index]!, name: file.filename, bytes: readFileSync(file.path) })) : found.error;
+        if (!found.ok) return found.error;
+        return { attachments: found.files, files: found.files.map((file, index) => ({ ref: paths[index]!, name: file.filename, bytes: readFileSync(file.path) })) };
       },
     },
   });
@@ -84,13 +85,14 @@ export function createAppsHost(deps: AppsHostDeps) {
     runAppMail: door.runAppMail,
     runRead: door.runRead,
     mayRead: door.mayRead,
+    withAccountNow: door.withAccountNow,
     connectedApps,
     markCardsConnected: cards.connected,
     available: () => actions.apps().length > 0,
     async mount({ token, bot, names }: { token: string; bot: DoorBot; names: PlainNames }): Promise<{ command: string; args: string[]; env: Record<string, string> }> {
       const listed = (await tools.plain(bot, names)).map((tool) => tool.name).join(",");
       return { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "connectors"],
-        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("connectors")]: token, DUSK_HARNESS_URL: deps.harnessUrl, ...(listed ? { [APP_TOOLS_ENV]: listed } : {}) } };
+        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("connectors")]: token, DUSK_HARNESS_URL: deps.harnessUrl, ...(listed ? { [APP_TOOLS_SESSION_KEY_ENV]: listed } : {}) } };
     },
     async handle(body: unknown, turn: DoorTurn, names: PlainNames): Promise<{ tools: unknown[] } | AppToolResult> {
       const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown; arguments?: unknown } };

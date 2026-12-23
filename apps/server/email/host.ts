@@ -6,15 +6,15 @@ import { join } from "node:path";
 
 import { EMAIL_MCP_SERVER, EMAIL_SLUG, type EmailToolName } from "../../../packages/shared/email.ts";
 import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
-import type { SendResult } from "../../../packages/shared/outbound.ts";
 import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
 import { connectorRefusalText, connectorScopeRefusalText, evaluateConnectorTools } from "../connector-verdict.ts";
 import { appendDecision } from "../decision-log.ts";
 import { boxUploadsDir } from "../bot-box/plan.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
-import type { OwnEmailAnswer } from "../outbound-hold.ts";
+import type { EmailCardDetails, OwnEmailAnswer } from "../outbound-hold.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
-import { emailAttachments, type Attachment } from "./attachments.ts";
+import { emailAttachments, readUnchanged, type MailFile } from "./attachments.ts";
+import type { CardEmail, MailOutcome } from "./cards.ts";
 import { EmailError, LIST_MAX, listMailboxes, listMessages, readMessage, searchMessages, sendMessage } from "./client.ts";
 import { EMAIL_INSTRUCTIONS, EMAIL_NOT_CONNECTED_TEXT, EMAIL_PROMPT } from "./instructions.ts";
 import type { EmailService } from "./service.ts";
@@ -41,8 +41,7 @@ export interface EmailHostDeps {
   attachableRoots?(botId: string, threadId: string): string[];
   /** Mail is outside text: the conversation that read some is outside work from then on (apps/server/host/outside-lineage.ts). */
   markOutside(threadId: string): void;
-  /** Shows the person the email on its "Send this email?" card and waits; edits they make are written into `call.arguments`. */
-  reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mailbox: string; files: Array<{ name: string; size: number }>; active: () => boolean }): Promise<OwnEmailAnswer>;
+  reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mail: EmailCardDetails; active: () => boolean }): Promise<OwnEmailAnswer>;
   /** An organisation's policy can keep this app off. */
   appAllowed?(): boolean;
   /** Calls back on what the store changes. */
@@ -98,7 +97,7 @@ export function createEmailHost(deps: EmailHostDeps) {
     return accounts[0]!;
   }
 
-  async function call(name: EmailToolName, args: Record<string, any>, mailbox: EmailAccount, files: Attachment[], capability: { botId: string; threadId: string }, showSendResult: (result: SendResult) => void): Promise<EmailToolResult> {
+  async function call(name: EmailToolName, args: Record<string, any>, mailbox: EmailAccount, files: MailFile[], inReplyToId: string | undefined, capability: { botId: string; threadId: string }): Promise<EmailToolResult> {
     const { guard } = service;
     const box = typeof args.mailbox === "string" && args.mailbox ? args.mailbox : "INBOX";
     const limit = Math.min(args.limit ?? 20, LIST_MAX);
@@ -109,20 +108,44 @@ export function createEmailHost(deps: EmailHostDeps) {
       case "EMAIL_SEARCH_MESSAGES": return emailText({ account: from, mailbox: box, ...await run.searchMessages(mailbox, guard, { mailbox: box, limit, ...pick(args, ["text", "from", "to", "subject", "since", "before", "unread"]) }) });
       case "EMAIL_READ_MESSAGE": return emailText({ account: from, mailbox: box, ...await run.readMessage(mailbox, guard, { mailbox: box, uid: args.uid, ...(args.save_attachments === true ? { saveTo: boxUploadsDir(deps.dataDir, capability.botId, capability.threadId) } : {}) }) });
       case "EMAIL_SEND_MESSAGE": {
-        let threading = {};
-        if (args.reply_to_uid) {
-          const original = await run.readMessage(mailbox, guard, { mailbox: box, uid: args.reply_to_uid });
-          if (original.messageId) threading = { inReplyTo: original.messageId };
-        }
-        const sent = await run.sendMessage(mailbox, guard, { to: args.to, subject: args.subject, text: args.text, ...pick(args, ["cc", "bcc"]), ...threading, ...(files.length ? { attachments: files } : {}) });
-        showSendResult({ state: "sent", ...(sent.rejected.length ? { refused: sent.rejected } : {}) });
-        return emailText({ account: from, ...sent, ...(files.length ? { attached: files.map((file) => file.filename) } : {}) });
+        return emailText({ account: from, ...await send(args, mailbox, files, inReplyToId), ...(files.length ? { attached: files.map((file) => file.name) } : {}) });
       }
     }
   }
 
+  async function answered(args: Record<string, any>, mailbox: EmailAccount): Promise<{ inReplyToId?: string; inReplyTo?: string }> {
+    if (!args.reply_to_uid) return {};
+    const { messageId, subject, from } = await run.readMessage(mailbox, service.guard, { mailbox: args.mailbox || "INBOX", uid: args.reply_to_uid });
+    return { inReplyToId: messageId, inReplyTo: [subject, from].filter(Boolean).join(" · ") };
+  }
+
+  function send(args: Record<string, any>, mailbox: EmailAccount, files: MailFile[], inReplyTo: string | undefined) {
+    return run.sendMessage(mailbox, service.guard, { to: args.to ?? [], subject: args.subject, text: args.text, ...pick(args, ["cc", "bcc"]), ...(inReplyTo ? { inReplyTo } : {}), ...(files.length ? { attachments: files } : {}) });
+  }
+
+  function failureOf(error: unknown, mailbox: EmailAccount): EmailError {
+    const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server did not finish this call.");
+    if (failed.code === "password") service.store.markProblem(mailbox.address, mailbox.password, "The mail server stopped accepting this password. Connect it again.");
+    return failed;
+  }
+
   return {
     mounts,
+
+    async sendApproved(email: CardEmail, files: MailFile[]): Promise<MailOutcome> {
+      const bot = deps.bot(email.botId);
+      const access = bot && emailAccess(bot, email.call.slug);
+      if (!access?.ok) return { outcome: "failed", reason: access?.text ?? "This bot no longer exists." };
+      const mailbox = service.store.get(email.ownMailbox ?? "");
+      if (!mailbox || !allowedHere()) return { outcome: "failed", reason: `The mailbox ${email.ownMailbox} is not connected any more.` };
+      try {
+        const sent = await send(email.call.arguments as Record<string, unknown>, mailbox, files, email.inReplyToId);
+        return { outcome: "sent", messageId: sent.messageId, refused: sent.rejected };
+      } catch (error) {
+        const { code, message } = failureOf(error, mailbox);
+        return { outcome: code === "maybe-sent" ? "unknown" : "failed", reason: code === "password" ? `The mail server stopped accepting the password for ${mailbox.address}. Connect the mailbox again.` : message };
+      }
+    },
     integration(bot: EmailBot, mint: () => string, harnessUrl: string): { command: string; args: string[]; env: Record<string, string> } | null {
       if (!mounts(bot)) return null;
       return { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, EMAIL_MCP_SERVER], env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("email")]: mint(), DUSK_HARNESS_URL: harnessUrl } };
@@ -159,24 +182,28 @@ export function createEmailHost(deps: EmailHostDeps) {
       const mailbox = account(args.account);
       if ("content" in mailbox) return mailbox;
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
-      let files: Attachment[] = [], showSendResult: (result: SendResult) => void = () => {};
+      let files: MailFile[] = [], inReplyToId: string | undefined;
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
       else {
+        if (![args.to, args.cc, args.bcc].some(Boolean)) return emailError("Say who it goes to, in to, cc or bcc.");
         const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), boxUploadsDir(deps.dataDir, capability.botId, capability.threadId)]);
         if (!attached.ok) return emailError(attached.error);
-        files = attached.files;
         const active = () => { try { assertActive(); return true; } catch { return false; } };
-        const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mailbox: mailbox.address, files: files.map((file) => ({ name: file.filename, size: file.size })), active });
-        if (!review.ok) return emailError(review.text);
-        showSendResult = review.showSendResult;
+        let answers: Awaited<ReturnType<typeof answered>>;
+        try { answers = await answered(args, mailbox); } catch (error) { return emailError(failureOf(error, mailbox).message); }
+        inReplyToId = answers.inReplyToId;
+        const mail = { files: attached.files, ownMailbox: mailbox.address, inReplyToId, reviewOverrides: { app: mailbox.address, from: mailbox.address, ...(answers.inReplyTo ? { inReplyTo: answers.inReplyTo } : {}) } };
+        const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mail, active });
+        if (!review.ok) return review.waits ? { content: [{ type: "text", text: review.text }] } : emailError(review.text);
+        const read = readUnchanged(attached.files);
+        if ("problem" in read) return emailError(`${read.problem.what} ${read.problem.kind === "gone" ? "was removed" : "changed"} while this email was being sent. Nothing was sent; send it again.`);
+        files = read.files;
       }
       let result: EmailToolResult;
       try {
-        result = await call(name, args, mailbox, files, capability, showSendResult);
+        result = await call(name, args, mailbox, files, inReplyToId, capability);
       } catch (error) {
-        const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server did not finish this call.");
-        showSendResult({ state: failed.code === "maybe-sent" ? "unknown" : "failed" });
-        if (failed.code === "password") service.store.markProblem(mailbox.address, mailbox.password, "The mail server stopped accepting this password. Connect it again.");
+        const failed = failureOf(error, mailbox);
         return emailError(failed.code === "password"
           ? `The mail server stopped accepting the password for ${mailbox.address}. Ask the person to connect it again with request_credential, credential_id email, then end this turn.`
           : failed.message);
@@ -185,7 +212,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       if (mailbox.problem && !result.isError) service.store.markProblem(mailbox.address, mailbox.password, mailbox.smtp ? undefined : mailbox.problem);
       if (name === "EMAIL_SEND_MESSAGE" && !result.isError) {
         deps.appendMessage(capability.threadId, {
-          role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${(args.to as string[]).length} recipient(s)` },
+          role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${[args.to, args.cc, args.bcc].flat().filter(Boolean).length} recipient(s)` },
         });
       }
       return result;
