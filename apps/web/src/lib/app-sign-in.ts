@@ -150,7 +150,7 @@ function wait(mine: Attempt): void {
 }
 
 /** Call it from the click itself: a browser opens a window only then. */
-export async function startAppSignIn(request: AppSignInRequest): Promise<void> {
+export async function startAppSignIn(request: AppSignInRequest): Promise<boolean> {
   cancelAppSignIn();
   if (place() === "browser") popup = openWindow("");
   const mine: AppSignInFlow = { request, step: "opening", askAddress: false, popupBlocked: false };
@@ -158,18 +158,20 @@ export async function startAppSignIn(request: AppSignInRequest): Promise<void> {
   const { app, ...body } = request;
   try {
     const start = await api<SignInStart>(`/api/connectors/apps/${encodeURIComponent(app)}/sign-in`, { method: "POST", body: JSON.stringify(body) });
-    if (flow !== mine) return;
+    if (flow !== mine) return true;
     const started = { ...start, since: Date.now() };
     attempt = started;
     const opened = await openPage(start, "one-button");
-    if (attempt !== started) return;
+    if (attempt !== started) return true;
     show({ ...mine, step: "waiting", popupBlocked: !opened, askAddress: place() === "phone" });
     keep();
     wait(started);
+    return true;
   } catch (cause) {
-    if (flow !== mine && attempt === null) return;
+    if (flow !== mine && attempt === null) return true;
     popup?.close();
     settle("failed", { problem: signInProblem(cause) });
+    return false;
   }
 }
 

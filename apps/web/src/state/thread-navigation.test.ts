@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setTeamChats } from "./team-chats";
 import { markedThread, openBotRow } from "./thread-navigation";
 
-type Task = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: string; background?: true; archivedAt?: number; createdAt?: number; updatedAt?: number };
+type Task = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: string; background?: true; archivedAt?: number; createdAt?: number; updatedAt?: number; openedBy?: { botId: string } };
 const chief = (tasks: Task[], threadId = "main", mainThreadId = "main") => ({ id: "cos", threadId, mainThreadId, tasks: [{ threadId: "main", createdAt: 1 }, ...tasks] });
 const opened = (bot: ReturnType<typeof chief>, onScreen = false) => {
   const dispatch = vi.fn();
@@ -13,6 +13,13 @@ const opened = (bot: ReturnType<typeof chief>, onScreen = false) => {
 afterEach(() => setTeamChats(null));
 
 describe("what a bot's row or tile is marked for", () => {
+
+  it("opens a helper the bot started on itself only while that helper asks the person", () => {
+    const helper = (activity: string) => ({ threadId: "helper", activity, busy: true, background: true as const, openedBy: { botId: "cos" } });
+    expect(opened(chief([helper("waiting-on-you")]))).toEqual([{ type: "switchTask", botId: "cos", threadId: "helper" }]);
+    expect(opened(chief([helper("working")]))).toEqual([{ type: "select", id: "cos" }]);
+    expect(opened(chief([{ ...helper("waiting-on-you"), openedBy: { botId: "other" } }]))).toEqual([{ type: "select", id: "cos" }]);
+  });
 
   it("is only a question waiting on the person while threads are hidden, the bot being one conversation", () => {
     const working = { threadId: "work", busy: true }, unread = { threadId: "reply", unread: true }, waiting = { threadId: "ask", activity: "waiting-on-you" };
