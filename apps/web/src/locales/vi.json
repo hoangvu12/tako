@@ -3279,6 +3279,7 @@
   "botPanel.backups.hint": "Chỉ dùng khi AI của {name} chạm giới hạn sử dụng hoặc không thể bắt đầu xử lý tin nhắn. Khi đó AI đầu tiên ở đây có thể tiếp quản sẽ làm thay, chỉ trong cuộc trò chuyện đó. Khi giới hạn sử dụng được đặt lại, cuộc trò chuyện sẽ quay về.",
   "botPanel.backups.row": "Dự phòng {position}: {model}",
   "botPanel.backups.remove": "Xóa {model} khỏi danh sách dự phòng",
+  "botPanel.backups.useAutomatic": "Dùng AI dự phòng tự động",
   "botPanel.backups.choose": "Chọn AI dự phòng",
   "model.fallback.add": "Thêm AI dự phòng",
   "limits.used": "{engine}: đã dùng {percent}%",

@@ -3426,6 +3426,7 @@
   "botPanel.backups.hint": "Nur genutzt, wenn die KI von {name} ihr Nutzungslimit erreicht hat oder mit einer Nachricht gar nicht erst beginnen kann. Dann übernimmt die erste hier, die das kann, nur in diesem Gespräch. Sobald ein Nutzungslimit zurückgesetzt ist, wechselt das Gespräch zurück.",
   "botPanel.backups.row": "Ersatz {position}: {model}",
   "botPanel.backups.remove": "{model} aus den Ersatz-KIs entfernen",
+  "botPanel.backups.useAutomatic": "Automatische Backups verwenden",
   "botPanel.backups.choose": "Ersatz-KI wählen",
   "botPanel.backups.sameAccount": "Dasselbe Konto wie die eigene KI dieses Bots, daher ist das Limit gleichzeitig aufgebraucht.",
   "botPanel.limitMode.title": "Wenn die AI ein Limit erreicht",

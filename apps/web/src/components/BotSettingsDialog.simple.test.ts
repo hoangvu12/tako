@@ -187,6 +187,8 @@ const dialog = (bot: Bot) => capture(() => {
   return (panel.type as (props: { bot: Bot }) => ReactNode)(panel.props);
 });
 const botTab = (bot: Bot) => capture(() => DetailsTab({ bot, derived: derived(), onOpen }));
+const connected = (instanceId: string, driverKind: string, model: string) =>
+  ({ instanceId, driverKind, displayName: instanceId, snapshot: { state: "available", authenticated: true }, models: { default: model, options: [{ id: model, label: model }] } });
 const settingsPage = (bot: Bot) =>
   capture(() => SettingsPage({ bot, derived: derived(), onOpen }));
 /** The dialog a link asked the Advanced tab to open, cleared as it is read. */
@@ -609,20 +611,25 @@ describe("the Bot settings page", () => {
   });
 
   it("draws every row on one line with its value on the right, as Grok's Voice row, and no helper lines", () => {
+    fixture.storeState = { ...fixture.storeState, instances: [connected("claude", "claudeAgent", "claude-opus-5-5"), connected("codex", "codexAgent", "gpt-6")] };
     const rendered = settingsPage(makeBot({ memoryEnabled: false }));
     const row = (page: string) => find(rendered, "data-panel-page", page).props;
     expect(row("memory").value).toBe("Off");
     expect(row("skills").value).toBe("None");
-    expect(row("backups").value).toBe("None");
+    expect(row("backups").value).toBe("Automatic");
     for (const page of ["instructions", "memory", "skills", "folder", "backups"]) expect(row(page).hint, page).toBeUndefined();
     // instructions already written need no value; an empty one says None
     expect(row("instructions").value).toBeUndefined();
     expect(find(settingsPage(makeBot({ soul: "" })), "data-panel-page", "instructions").props.value).toBe("None");
   });
 
-  it("shows a backup saved as Automatic, Off or a list on Backup AIs, and no backup row on the Details tab", () => {
+  it("shows a backup saved as Automatic, Off or a list on Backup AIs, None with no other AI connected, and no backup row on the Details tab", () => {
     const backups = (fallback?: Array<{ instanceId: string; model: string }>) => find(settingsPage(makeBot(fallback ? { fallback } : {})), "data-panel-page", "backups").props.value;
+    const claude = connected("claude", "claudeAgent", "claude-opus-5-5");
+    fixture.storeState = { ...fixture.storeState, instances: [claude] };
     expect(backups()).toBe("None");
+    fixture.storeState = { ...fixture.storeState, instances: [claude, connected("codex", "codexAgent", "gpt-6")] };
+    expect(backups()).toBe("Automatic");
     expect(backups([])).toBe("None");
     expect(backups([{ instanceId: "codex", model: "gpt-6" }])).toBe("1 set up");
     for (const fallback of [undefined, [], [{ instanceId: "codex", model: "gpt-6" }]]) {

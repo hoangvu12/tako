@@ -1750,6 +1750,7 @@
   "botPanel.backups.hint": "Utilisées seulement quand l'IA de {name} atteint sa limite d'utilisation ou ne peut pas commencer un message. La première d'ici qui le peut prend alors le relais, dans cette conversation seulement. Une fois la limite d'utilisation réinitialisée, la conversation revient.",
   "botPanel.backups.row": "Secours {position} : {model}",
   "botPanel.backups.remove": "Retirer {model} des IA de secours",
+  "botPanel.backups.useAutomatic": "Choisir les IA de secours automatiquement",
   "botPanel.backups.choose": "Choisir une IA de secours",
   "model.fallback.add": "Ajouter une IA de secours",
   "planUsage.fiveHour": "5 heures",

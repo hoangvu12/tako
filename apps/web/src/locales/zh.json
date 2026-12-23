@@ -2721,6 +2721,7 @@
   "botPanel.backups.hint": "仅在 {name} 的 AI 达到使用上限，或无法开始处理消息时使用。由这里第一个能接手的 AI 接手，且只限该对话。使用上限重置后，对话会切换回来。",
   "botPanel.backups.row": "备用 {position}：{model}",
   "botPanel.backups.remove": "从备用中移除 {model}",
+  "botPanel.backups.useAutomatic": "使用自动备用 AI",
   "botPanel.backups.choose": "选择备用 AI",
   "botPanel.limitMode.title": "AI 达到限额时",
   "botPanel.limitMode.hint": "在没有备用 AI 可以接手时使用。",

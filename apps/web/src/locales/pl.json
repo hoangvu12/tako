@@ -4039,6 +4039,7 @@
   "botPanel.backups.hint": "Używane tylko wtedy, gdy AI bota {name} osiągnie limit użycia albo nie może zacząć pracy nad wiadomością. Wtedy przejmuje pierwsze z listy, które może, tylko w tej rozmowie. Po zresetowaniu limitu użycia rozmowa wraca.",
   "botPanel.backups.row": "Zapasowe {position}: {model}",
   "botPanel.backups.remove": "Usuń {model} z zapasowych",
+  "botPanel.backups.useAutomatic": "Wybieraj zapasowe AI automatycznie",
   "botPanel.backups.choose": "Wybierz zapasowe AI",
   "model.fallback.add": "Dodaj zapasowe AI",
   "limits.windowAtLimit": "Osiągnięto limit",

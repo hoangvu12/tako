@@ -3279,6 +3279,7 @@
   "botPanel.backups.hint": "Yalnızca {name} adlı botun yapay zekâsı kullanım sınırına ulaştığında ya da bir mesaja hiç başlayamadığında kullanılır. Devralabilen ilk yedek, yalnızca o sohbette devralır. Kullanım sınırı sıfırlanınca sohbet geri döner.",
   "botPanel.backups.row": "Yedek {position}: {model}",
   "botPanel.backups.remove": "{model} modelini yedeklerden kaldır",
+  "botPanel.backups.useAutomatic": "Otomatik yedekleri kullan",
   "botPanel.backups.choose": "Yedek yapay zekâ seç",
   "model.fallback.add": "Yedek yapay zekâ ekle",
   "limits.used": "{engine}: %{percent} kullanıldı",

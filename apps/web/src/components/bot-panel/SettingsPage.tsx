@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
@@ -11,7 +12,7 @@ import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { SoulField } from "../SoulField";
 import { LIMIT_MODES } from "../../../../../packages/shared/wire";
-import { BackupAis } from "./BackupAis";
+import { BackupAis, MAX_BACKUPS } from "./BackupAis";
 import { radioArrows, RadioRow } from "./rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
@@ -46,7 +47,9 @@ export function SettingsPage({ bot, onOpen, more }: {
   const open = (page: SheetPage) => () => onOpen?.(page);
 
   const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
-  const backups = bot.fallback?.length ?? 0;
+  const backupChain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
+  const backups = backupChain.length === 0 ? t("botPanel.none")
+    : bot.fallback ? t("botPanel.backups.count", { count: backupChain.length }) : t("botPanel.backupModel.automatic");
   const engineCoordinates = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId)?.capabilities?.agentsMcp;
   const editable = bot.yourAccess !== "view";
 
@@ -65,7 +68,7 @@ export function SettingsPage({ bot, onOpen, more }: {
           <NavRow data-panel-page="tools" title={t("botPanel.page.tools")} value={bot.toolScope !== undefined ? t("botPanel.tools.custom") : undefined} onClick={open("tools")} />
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />
           <NavRow data-panel-page="folder" title={t("botPanel.page.folder")} value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")} tooltip={bot.cwd ?? undefined} onClick={open("folder")} />
-          <NavRow data-panel-page="backups" title={t("botPanel.page.backups")} value={backups > 0 ? t("botPanel.backups.count", { count: backups }) : t("botPanel.none")} onClick={open("backups")} />
+          <NavRow data-panel-page="backups" title={t("botPanel.page.backups")} value={backups} onClick={open("backups")} />
         </Card>
 
         {editable && (

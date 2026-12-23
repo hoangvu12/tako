@@ -3912,6 +3912,7 @@
   "botPanel.backups.hint": "Usate solo quando l'IA di {name} raggiunge il limite di utilizzo o non riesce a iniziare un messaggio. Subentra allora la prima qui che può farlo, solo in quella conversazione. Quando il limite di utilizzo si azzera, la conversazione torna indietro.",
   "botPanel.backups.row": "Riserva {position}: {model}",
   "botPanel.backups.remove": "Rimuovi {model} dalle riserve",
+  "botPanel.backups.useAutomatic": "Usa i backup automatici",
   "botPanel.backups.choose": "Scegli un'IA di riserva",
   "model.fallback.add": "Aggiungi un'IA di riserva",
   "limits.windowAtLimit": "Al limite",

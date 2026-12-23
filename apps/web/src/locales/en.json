@@ -3716,6 +3716,7 @@
   "botPanel.backups.row": "Backup {position}: {model}",
   "botPanel.backups.remove": "Remove {model} from backups",
   "botPanel.backups.automaticOrder": "Automatic: your other AIs, tried in this order. Move or change one to set your own.",
+  "botPanel.backups.useAutomatic": "Use automatic backups",
   "botPanel.backups.moveUp": "Try {model} sooner",
   "botPanel.backups.moveDown": "Try {model} later",
   "botPanel.backups.choose": "Choose a backup AI",

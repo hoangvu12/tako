@@ -3334,6 +3334,7 @@
   "botPanel.backups.hint": "Solo se usan cuando la IA de {name} llega a su límite de uso o no puede empezar con un mensaje. Entonces se encarga la primera de aquí que pueda, solo en esa conversación. Cuando el límite de uso se restablece, la conversación vuelve.",
   "botPanel.backups.row": "Respaldo {position}: {model}",
   "botPanel.backups.remove": "Quitar {model} de los respaldos",
+  "botPanel.backups.useAutomatic": "Usar respaldos automáticos",
   "botPanel.backups.choose": "Elegir una IA de respaldo",
   "botPanel.backups.sameAccount": "La misma cuenta que la IA propia de este bot, así que se agota al mismo tiempo.",
   "botPanel.limitMode.title": "Cuando la AI alcanza un límite",

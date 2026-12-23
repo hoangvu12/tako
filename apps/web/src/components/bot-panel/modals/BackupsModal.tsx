@@ -1,5 +1,6 @@
 import { useRef } from "react";
 
+import { automaticBackupList } from "@/lib/automatic-backups";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { shortModelLabel } from "@/lib/model-friendly";
@@ -9,13 +10,14 @@ import { useStore, type Bot } from "@/state/store";
 import { Icon } from "../../Icon";
 import { InstanceProviderMark } from "../../ProviderIcons";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
-import { Card, NoteRow, rowCls, SheetPane } from "../../ListRows";
+import { Card, NavRow, NoteRow, rowCls, SheetPane } from "../../ListRows";
 import { RowIconButton } from "../../ui/GrokDialog";
 import { BackupChooser, MAX_BACKUPS, modelKey, type Backup } from "../BackupAis";
 import { LimitModeCard } from "../SettingsPage";
 
 const chooserRowCls = cn(rowCls, "min-w-0 flex-1 cursor-pointer text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default");
-const textCls = "text-[13px] leading-[18px] tracking-[0.015em]";
+const nameCls = "min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink";
+const providerCls = "min-w-0 max-w-[45%] shrink-0 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
 /** The bot's backup AIs as an ordered list under its own: change one, move it up or down, remove it, add another. */
 export function BackupsModal({ bot, derived }: {
@@ -24,7 +26,8 @@ export function BackupsModal({ bot, derived }: {
   onClose: () => void;
 }) {
   const { state } = useStore();
-  const chain = bot.fallback ?? [];
+  const automatic = bot.fallback === undefined;
+  const chain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
   const addRef = useRef<HTMLButtonElement>(null);
   const editable = bot.yourAccess !== "view";
   const onChange = (fallback: Backup[]) => derived.patch({ fallback });
@@ -54,23 +57,24 @@ export function BackupsModal({ bot, derived }: {
       <Card label={t("botPanel.sheet.mainAi")} data-sheet-group="main">
         <div data-backup-main title={t("botPanel.backups.hint", { name: bot.name })} className={rowCls}>
           {mark(main.instance)}
-          <span className={cn(textCls, "min-w-0 flex-1 truncate text-ink")}>{main.short}</span>
-          {main.instance && <span className={cn(textCls, "min-w-0 max-w-[50%] shrink-0 truncate text-ink-secondary")}>{main.instance.displayName}</span>}
+          <span data-row-title="" className={nameCls}>{main.short}</span>
+          {main.instance && <span data-panel-value="" className={providerCls}>{main.instance.displayName}</span>}
         </div>
       </Card>
 
       <Card
         label={t("botPanel.sheet.backups")}
         data-sheet-group="backups"
-        footnote={chain.length >= MAX_BACKUPS ? t("sheet.rows.backupsFull") : t("botPanel.sheet.backupsHint")}
+        footnote={automatic && chain.length > 0 ? t("botPanel.backups.automaticOrder")
+          : chain.length >= MAX_BACKUPS ? t("sheet.rows.backupsFull") : t("botPanel.sheet.backupsHint")}
       >
-        {chain.length === 0 && !(editable && chain.length < MAX_BACKUPS) && <NoteRow>{t("botPanel.sheet.noBackups")}</NoteRow>}
+        {chain.length === 0 && <NoteRow>{t("botPanel.sheet.noBackups")}</NoteRow>}
         {chain.length > 0 && (
           <ol aria-label={t("botPanel.backups.title")} className="m-0 flex list-none flex-col p-0">
             {chain.map((entry, index) => {
               const { instance, name, short } = describe(entry);
               return (
-                <li key={modelKey(entry.instanceId, entry.model)} data-backup={entry.instanceId} className="group/row flex items-center rounded-lg has-[>button:first-child:hover]:bg-ink/[0.035] has-[>button[aria-expanded=true]]:bg-ink/[0.035]">
+                <li key={modelKey(entry.instanceId, entry.model)} data-backup={entry.instanceId} className="flex items-center rounded-[10px] pr-2.5 has-[>button:first-child:hover]:bg-ink/[0.035] has-[>button[aria-expanded=true]]:bg-ink/[0.035]">
                   <BackupChooser
                     bot={bot}
                     current={entry}
@@ -81,24 +85,22 @@ export function BackupsModal({ bot, derived }: {
                     data-panel-action="backup-change"
                     className={chooserRowCls}
                   >
-                    <span className="w-3 shrink-0 text-center text-[12px] tabular-nums text-ink-tertiary" aria-hidden="true">{index + 1}</span>
                     {mark(instance)}
-                    <span className={cn(textCls, "min-w-0 flex-1 truncate text-ink")}>{short}</span>
+                    <span data-row-title="" className={nameCls}>{short}</span>
                     {instance
-                      ? <span className={cn(textCls, "min-w-0 max-w-[45%] shrink-0 truncate text-ink-secondary")}>{instance.displayName}</span>
+                      ? <span data-panel-value="" className={providerCls}>{instance.displayName}</span>
                       : <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
                     <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                   </BackupChooser>
                   {editable && (
-                    <span className="flex shrink-0 items-center pr-0.5">
+                    <span className="-mr-[7px] ml-1 flex shrink-0 items-center">
                       {chain.length > 1 && (
                         <>
-                          <RowIconButton reveal icon="arrow-up" data-modal-action="backup-up" label={`Move ${name} up`} disabled={index === 0} onClick={() => move(index, index - 1)} />
-                          <RowIconButton reveal icon="arrow-down" data-modal-action="backup-down" label={`Move ${name} down`} disabled={index === chain.length - 1} onClick={() => move(index, index + 1)} />
+                          <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />
+                          <RowIconButton icon="arrow-down" data-modal-action="backup-down" label={t("botPanel.backups.moveDown", { model: name })} disabled={index === chain.length - 1} onClick={() => move(index, index + 1)} />
                         </>
                       )}
                       <RowIconButton
-                        reveal
                         icon="trash"
                         data-modal-action="backup-remove"
                         label={t("botPanel.backups.remove", { model: name })}
@@ -125,9 +127,12 @@ export function BackupsModal({ bot, derived }: {
             data-panel-action="backup-add"
             className={cn(chooserRowCls, "flex-none hover:bg-ink/[0.035] aria-expanded:bg-ink/[0.035]")}
           >
-            <span className={cn(textCls, "min-w-0 flex-1 text-ink")}>{t("botPanel.ui.modelFallbackAdd")}</span>
+            <span data-row-title="" className={nameCls}>{t("botPanel.ui.modelFallbackAdd")}</span>
             <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
           </BackupChooser>
+        )}
+        {editable && !automatic && (
+          <NavRow drill={false} data-sheet-row="backups-automatic" title={t("botPanel.backups.useAutomatic")} onClick={() => derived.patch({ fallback: null })} />
         )}
       </Card>
 
