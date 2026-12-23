@@ -407,10 +407,11 @@ test("Windows and Linux are given their own installer, or the releases page", as
   assert.equal(await installerUrl("1.1.0", null), DOWNLOAD_PAGE);
 });
 
-test("a release names its files Takodachi, and one from before the rename still reads as DuskBot", () => {
-  const both = `${"a".repeat(64)}  DuskBot-2.0.0-setup.exe\n${"b".repeat(64)}  Takodachi-2.0.0-setup.exe\n${"c".repeat(64)}  Takodachi-2.0.0-x86_64.AppImage\n`;
-  assert.deepEqual(setupIn(both, "2.0.0"), { name: "Takodachi-2.0.0-setup.exe", sha256: "b".repeat(64) });
-  assert.equal(installerIn(both, "2.0.0", "linux", { appImage: true }), "Takodachi-2.0.0-x86_64.AppImage");
+test("a release names its files Tako, and one from before either rename still reads under its old name", () => {
+  const both = `${"a".repeat(64)}  DuskBot-2.0.0-setup.exe\n${"b".repeat(64)}  Takodachi-2.0.0-setup.exe\n${"d".repeat(64)}  Tako-2.0.0-setup.exe\n${"c".repeat(64)}  Tako-2.0.0-x86_64.AppImage\n`;
+  assert.deepEqual(setupIn(both, "2.0.0"), { name: "Tako-2.0.0-setup.exe", sha256: "d".repeat(64) });
+  assert.equal(installerIn(both, "2.0.0", "linux", { appImage: true }), "Tako-2.0.0-x86_64.AppImage");
+  assert.deepEqual(setupIn(`${"b".repeat(64)}  Takodachi-1.9.5-setup.exe\n`, "1.9.5"), { name: "Takodachi-1.9.5-setup.exe", sha256: "b".repeat(64) });
   assert.deepEqual(setupIn(`${"a".repeat(64)}  DuskBot-1.9.0-setup.exe\n`, "1.9.0"), { name: "DuskBot-1.9.0-setup.exe", sha256: "a".repeat(64) });
   assert.equal(setupIn(`${"a".repeat(64)}  Other-2.0.0-setup.exe\n`, "2.0.0"), null);
 });

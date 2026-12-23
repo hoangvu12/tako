@@ -2,6 +2,7 @@ import { compareVersions, RELEASE_VERSION } from "./update-guard.ts";
 
 export const GITHUB_RELEASES_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases?per_page=30";
 export const RELEASES_PAGE = "https://github.com/hoangvu12/takodachi/releases";
+const OUR_DOWNLOAD = /^https:\/\/github\.com\/hoangvu12\/(?:tako|takodachi)\/releases\//;
 export const LATEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 
 export type ReleaseArea = "desktop" | "phone" | "server" | "cli" | "all";
@@ -93,7 +94,7 @@ export function parseLatestFeed(body: unknown): LatestFeed {
   const version = typeof raw?.version === "string" && VERSION.test(raw.version) ? raw.version : null;
   const android = raw?.android;
   const androidVersion = typeof android?.version === "string" && RELEASE_VERSION.test(android.version) ? android.version : null;
-  const url = typeof android?.url === "string" && android.url.startsWith(`${RELEASES_PAGE}/`) ? android.url : RELEASES_PAGE;
+  const url = typeof android?.url === "string" && OUR_DOWNLOAD.test(android.url) ? android.url : RELEASES_PAGE;
   return { version, android: androidVersion ? { version: androidVersion, code: count(android?.code) ?? null, url } : null };
 }
 

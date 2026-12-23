@@ -366,6 +366,7 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/helper-followup$/ }, // Dusk's own person only: see mayFollowUp
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/import-note$/ }, // the first bot's own person only (see mayFollowUp), any other bot's chat as its intro
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/interrupt$/ },
+  { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/bot-jobs\/[\w-]+\/stop$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/cancel-tool$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/read$/ },
   { methods: ["DELETE"], path: /^\/api\/bots\/[\w-]+\/queue\/[\w-]+$/ },
@@ -426,8 +427,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/today$/ },
   // configured-or-not booleans; the handler strips the few identifying fields for clients
   { methods: ["GET"], path: /^\/api\/config$/ },
-  // a person's own "About you" on a Team Cloud
-  { methods: ["GET", "PUT"], path: /^\/api\/me$/ },
   // the person opened the app: their own brief on a Team Cloud, nothing recorded for anyone else
   { methods: ["POST"], path: /^\/api\/presence\/active$/ },
   // what a bot asks of this person: their own questions and approvals only
@@ -435,20 +434,11 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   // a person's own inbox: its lines, how many wait, and one of them read or done; the handler serves the session's own alone
   { methods: ["GET"], path: /^\/api\/inbox(?:\/count)?$/ },
   { methods: ["POST"], path: /^\/api\/inbox\/[\w-]+\/(?:read|done)$/ },
-  // who a Team Cloud bot can report to, and handing over a bot the member owns: the handler checks who may
-  { methods: ["GET"], path: /^\/api\/team\/people$/ },
   // the workspace's banner picture: everyone signed in here sees it; changing it (PUT, DELETE) is an admin's
   { methods: ["GET"], path: /^\/api\/workspace\/banner$/ },
-  // a teammate's picture: the handler serves it to the team's own members only
-  { methods: ["GET"], path: /^\/api\/team\/people\/p_[\w-]{22}\/picture$/ },
-  { methods: ["PUT"], path: /^\/api\/bots\/[\w-]+\/reports-to$/ },
-  // a Team Cloud bot's sharing: the handler lets only someone who can edit the bot change it
-  { methods: ["PUT"], path: /^\/api\/bots\/[\w-]+\/access$/ },
   // a bot's API: anyone who sees the bot reads whether it is on; the handler lets only someone who can edit the bot change it
   { methods: ["GET", "POST"], path: /^\/api\/bots\/[\w-]+\/bot-api$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/bot-api\/new-key$/ },
-  // asking to chat with a team bot one can view: the handler puts a card in the inbox of whoever can let them in
-  { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/access-request$/ },
 ];
 
 export function requiredScope(method: string, path: string): Scope {

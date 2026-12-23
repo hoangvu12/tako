@@ -105,6 +105,9 @@ describe("service units", () => {
     const renamed = "/Applications/Takodachi.app/Contents";
     const fresh = new Set([`${renamed}/MacOS/Takodachi`, `${renamed}/Resources/server/duskbot.js`]);
     expect(shippedSentinelCli("darwin", "/Users/maus", (path) => fresh.has(path))).toEqual({ node: `${renamed}/MacOS/Takodachi`, script: `${renamed}/Resources/server/duskbot.js` });
+    const tako = "/Applications/Tako.app/Contents";
+    const bothInstalled = new Set([...fresh, `${tako}/MacOS/Tako`, `${tako}/Resources/server/duskbot.js`]);
+    expect(shippedSentinelCli("darwin", "/Users/maus", (path) => bothInstalled.has(path))).toEqual({ node: `${tako}/MacOS/Tako`, script: `${tako}/Resources/server/duskbot.js` });
     expect(shippedSentinelCli("linux", "/home/maus", (path) => path.startsWith("/opt/dusk-bot/"))).toEqual({ node: "/opt/dusk-bot/duskbot", script: "/opt/dusk-bot/resources/server/duskbot.js" });
     // an app with its script missing, or one released before Sentinel, is no CLI for it
     expect(shippedSentinelCli("darwin", "/Users/maus", (path) => path.endsWith("MacOS/Dusk Bot"))).toBeNull();

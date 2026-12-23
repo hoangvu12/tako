@@ -20,6 +20,7 @@ export const originSchema = z.object({
   onBehalfOf: z.string().optional(),
 });
 
+export const stoppedBySchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]);
 export const jobFilesSchema = z.array(z.object({ stored: z.string().regex(/^[\w-]+\.\w+$/), name: z.string(), image: z.literal(true).optional() }));
 
 const assignmentSchema = z.object({
@@ -84,11 +85,11 @@ const assignmentSchema = z.object({
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
   carrying: z.array(z.string()).optional(),
   helpers: z.array(z.object({
-    threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(),
+    threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(), files: jobFilesSchema.optional(),
     results: z.array(z.object({ id: z.string(), text: z.string(), inTurn: z.literal(true).optional() })),
   })).optional(),
   changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), inTurn: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
-  stoppedBy: z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]).optional(),
+  stoppedBy: stoppedBySchema.optional(),
   stopNotTold: z.literal(true).optional(),
   approved: z.boolean().optional(),
   version: z.literal(1),
@@ -242,7 +243,7 @@ export function openRuntimeStore(path: string): RuntimeStore {
     deliver: db.prepare("UPDATE inbox SET delivered_at = ? WHERE id = ? AND delivered_at IS NULL"),
     prunable: db.prepare(`SELECT id FROM assignments r WHERE r.parent_id IS NULL AND r.status IN (${terminalList})
       AND r.finished_at IS NOT NULL AND r.finished_at < ?
-      AND NOT EXISTS (SELECT 1 FROM assignments c WHERE c.root_id = r.id AND c.status NOT IN (${terminalList}))`),
+      AND NOT EXISTS (SELECT 1 FROM assignments c WHERE c.root_id = r.id AND (c.status NOT IN (${terminalList}) OR json_extract(c.json, '$.stopNotTold')))`),
     pruneEvents: db.prepare("DELETE FROM assignment_events WHERE assignment_id IN (SELECT id FROM assignments WHERE root_id = ?)"),
     pruneInbox: db.prepare("DELETE FROM inbox WHERE assignment_id IN (SELECT id FROM assignments WHERE root_id = ?)"),
     pruneRows: db.prepare("DELETE FROM assignments WHERE root_id = ?"),

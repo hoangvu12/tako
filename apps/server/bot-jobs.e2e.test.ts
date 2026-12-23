@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -276,8 +276,7 @@ it.concurrent("keeps a job from work a webhook started in a conversation of its 
     { key: "hook-read", ...ended });
   bots.script(press, { key: "hook-menu", match: ["HOOK-MENU"], reply: "Printed." }, { key: "hook-order", match: ["HOOK-ORDER"], reply: "Noted." });
   await bots.say(desk, "HOOK-OWN");
-  const { credential } = (await bots.api(server, "POST", "webhooks", { name: "Orders", prompt: "HOOK-RUN: pass it on", botId: desk.id })).body;
-  expect((await fetch(credential.url, { method: "POST", headers: { authorization: `Bearer ${credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text: "one table" }) })).status).toBe(202);
+  await bots.fireWebhook(desk, "HOOK-RUN: pass it on");
 
   await soon(() => bots.answers(desk).sort()).toEqual(["Noted.", "Printed."]);
   const asked = await Promise.all((await bots.half(press, desk)).map(async ({ threadId }) => (await bots.messages(server, threadId)).filter((row) => row.jobPart?.part === "request").map((row) => row.text)));
@@ -307,3 +306,62 @@ it.concurrent("lets the person read a chat between two bots, but not write in it
   expect(await bots.messages(server, threadId)).toEqual(before);
   expect((await bots.tasks(press)).find((task) => task.threadId === threadId)!.unread).toBeFalsy();
 }, 120_000);
+
+it.concurrent.each([
+  { name: "Raise", asker: { approvalMode: "full", chiefOfStaff: true }, own: "ask", inJob: "bypassPermissions", after: "default" },
+  { name: "Lower", asker: { approvalMode: "ask" }, own: "full", inJob: "default", after: "bypassPermissions" },
+] as const)("runs a job's subagent at the level the job has, and at the working bot's own once the job is done ($name)", async ({ name, asker, own, inJob, after }) => {
+  const desk = await bots.bot(server, `${name} Desk`), press = await bots.bot(server, `${name} Press`, own), id = name.toUpperCase();
+  expect((await bots.api(server, "PATCH", `bots/${desk.id}`, { ...asker, applyToAllThreads: true })).status).toBe(200);
+  bots.script(desk, { key: `${name}-go`, match: [`${id}-GO`], steps: [ask(press, "Roof", `${id}-ROOF: build it`)], reply: "Asked." }, { key: `${name}-read`, ...ended });
+  bots.script(press,
+    { key: `${name}-roof`, match: [`${id}-ROOF`], steps: [{ tool: "start_thread", arguments: { title: "Beams", message: `${id}-BEAMS: cut them` } }], reply: "I've started a subagent." },
+    { key: `${name}-beams`, match: [`${id}-BEAMS`], reply: "Cut." },
+    { key: `${name}-done`, match: ["#Beams finished"], repeat: true, reply: "The roof is on." });
+  await bots.say(desk, `${id}-GO`);
+  await soon(() => bots.answers(desk)).toEqual(["The roof is on."]);
+  const beams = (await bots.tasks(press)).find((task) => task.title === "Beams")!.threadId;
+  bots.script(press,
+    { key: `${name}-more`, match: [`${id}-MORE`], steps: [{ tool: "message_thread", arguments: { thread_id: beams, message: `${id}-LONGER: longer ones` } }], reply: "On it." },
+    { key: `${name}-longer`, match: [`${id}-LONGER`], reply: "Cut longer." });
+  await bots.say(press, `${id}-MORE`);
+
+  await soon(() => bots.ran(`${name}-longer`)).toEqual(1);
+  expect(bots.levels(`${name}-beams`, `${name}-longer`)).toEqual([inJob, after]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("lets a chat-app conversation reach only the jobs asked in it, not those of the person's own chat", async () => {
+  const [desk, press] = await pair("Phone");
+  const chat = (await bots.api(server, "POST", `bots/${desk.id}/tasks`, { title: "Phone chat" })).body.task.threadId;
+  await server.stop();
+  writeFileSync(join(server.dataDir, "messenger-state.json"), JSON.stringify({ version: 1, pending: [], offsets: {}, knocks: [], offers: [], listening: [],
+    conversations: { [`telegram:${desk.id}:555`]: { botId: desk.id, platform: "telegram", chatId: "555", threadId: chat, createdAt: Date.now() } } }));
+  await server.start();
+  bots.script(desk, { key: "phone-go", match: ["PHONE-GO"], steps: [ask(press, "Salaries", "PHONE-SALARIES: list them"), ask(press, "Rota", "PHONE-ROTA: write it")], reply: "Asked." }, { key: "phone-read", ...ended });
+  bots.script(press,
+    { key: "phone-salaries", match: ["PHONE-SALARIES"], reply: "Ann earns 100." },
+    { key: "phone-rota", match: ["PHONE-ROTA"], readyFile: bots.gate("rota-runs"), gateFile: bots.gate("rota"), echoSteered: true, reply: "Rota written." },
+    { key: "phone-hours", match: ["PHONE-HOURS"], reply: "Nine to five." });
+  await bots.say(desk, "PHONE-GO");
+  await bots.reached("rota-runs");
+  await soon(() => states(desk)).toEqual({ Salaries: "replied", Rota: "working" });
+  const salaries = await jobId(desk, "Salaries"), rota = await jobId(desk, "Rota");
+  const tried = (tool: string, args: object) => ({ tool, arguments: args, anyOutcome: true });
+  bots.script(desk, { key: "phone-tries", match: ["PHONE-WHO"], steps: [
+    tried("list_threads", {}), tried("assignment_status", { id: salaries }), tried("assignment_control", { id: salaries, action: "read" }),
+    tried("coordinate_bots", { job: rota, message: "Also mine" }), tried("assignment_control", { id: rota, action: "cancel", message: "Stop" }),
+    ask(press, "Hours", "PHONE-HOURS: when are you open?"),
+  ], reply: "Let me ask." });
+  expect((await bots.api(server, "POST", `bots/${desk.id}/messages`, { threadId: chat, text: "PHONE-WHO: what do they earn?" })).status).toBe(202);
+
+  await soon(() => bots.ran("phone-tries")).toEqual(1);
+  expect(bots.told("phone-tries").slice(0, 5).join("\n")).not.toMatch(/earns|Rota|Salaries|has it in the turn/);
+  expect(await states(desk)).toEqual({ Salaries: "replied", Rota: "working" });
+  bots.open("rota");
+  await soon(() => bots.answers(desk)).toEqual(["Ann earns 100.", "Rota written.", "Nine to five."]);
+  const hours = (await bots.messages(server, chat)).find((row) => row.botJob?.title === "Hours")!.botJob!.id;
+  bots.script(desk, { key: "phone-own", match: ["PHONE-OWN"], steps: [tried("assignment_control", { id: hours, action: "read" })], reply: "Nine to five." });
+  expect((await bots.api(server, "POST", `bots/${desk.id}/messages`, { threadId: chat, text: "PHONE-OWN: and your hours?" })).status).toBe(202);
+  await soon(() => bots.told("phone-own")).toEqual([expect.stringContaining("Nine to five.")]);
+}, 180_000);
