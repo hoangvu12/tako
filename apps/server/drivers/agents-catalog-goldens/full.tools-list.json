@@ -100,7 +100,7 @@
           },
           "message": {
             "type": "string",
-            "description": "Question or task for these teammates, standing alone: the goal, what is already done or found (facts, links, exact paths, constraints), and what you need back; never \"as discussed\". message, expecting and context together may run to 120,000 characters; nothing is cut. Send separate requests when responsibilities differ."
+            "description": "Question or task for these teammates, standing alone: the goal, what is already done or found (facts, links, exact paths, constraints), and what you need back; never \"as discussed\". Files on your Device don't travel with it: for a teammate on another Device, put their contents here. message, expecting and context together may run to 120,000 characters; nothing is cut. Send separate requests when responsibilities differ."
           },
           "reason": {
             "type": "string",
@@ -269,7 +269,7 @@
     },
     {
       "name": "list_bots",
-      "description": "Every other bot you can contact: id, Device, what it is doing since when, model. A working bot still takes new work. Never answer from earlier messages or your prompt.",
+      "description": "Every other bot you can contact: id, section, Device, what it is doing since when, model. A working bot still takes new work. Never answer from earlier messages or your prompt.",
       "inputSchema": {
         "type": "object",
         "properties": {}

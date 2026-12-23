@@ -516,7 +516,7 @@ describe("encrypted full workspace backups", () => {
     expect(existsSync(join(target, "hook-tokens"))).toBe(false);
   });
 
-  it("rejects authenticated credential metadata, saved auth paths, and connection-bearing config", async () => {
+  it("rejects authenticated credential metadata, saved auth paths, and webhook credentials", async () => {
     const source = directory();
     const exported = await createWorkspaceBackup(source, { password: PASSWORD });
     const staged = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
@@ -542,8 +542,6 @@ describe("encrypted full workspace backups", () => {
       ["Config.json", '{"xai":{"key":"secret"}}'],
       ["Webhooks.json", '{"webhooks":[{"secretHash":"secret"}]}'],
       ["browser-engine-key", "secret"],
-      ["config.json", '{"xai":{"key":"secret","url":"https://source.example"}}'],
-      ["config.json", '{"futureAuth":{"field":"secret"}}'],
       ["webhooks.json", '{"webhooks":[{"secretHash":"secret"}]}'],
       ["webhooks.json", '{"webhooks":[{"sealedSecret":"secret"}]}'],
       ["webhooks.json", '{"webhooks":[],"deleted":[{"at":1,"webhook":{"sealedSecret":"secret"}}]}'],
@@ -552,8 +550,29 @@ describe("encrypted full workspace backups", () => {
       const parents = name.split("/").slice(0, -1).map((_part, index) => name.split("/").slice(0, index + 1).join("/"));
       const manifest = { ...base, entries: [...parents.map((path) => ({ path, type: "directory", size: 0, mode: 0o700 })), entry], summary: { ...base.summary, directories: parents.length, files: 1, bytes: entry.size } };
       const path = encryptedPayload(source, Buffer.concat([tarEntry("manifest.json", "File", JSON.stringify(manifest)), tarEntry("data", "Directory"), ...parents.map((parent) => tarEntry(`data/${parent}`, "Directory")), tarEntry(`data/${name}`, "File", content), Buffer.alloc(1024)]));
-      await expect(stageWorkspaceBackup(directory(), path, { password: PASSWORD })).rejects.toThrow(/Unsafe|connection settings|webhook credentials/);
+      await expect(stageWorkspaceBackup(directory(), path, { password: PASSWORD })).rejects.toThrow(/Unsafe|webhook credentials/);
     }
+  });
+
+  it("restores the settings this version knows from an older backup, and never its connections", async () => {
+    const source = directory();
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    const probe = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
+    const base = readJson(join(source, ".backups", probe.id, "staged", "manifest.json"));
+    const content = JSON.stringify({
+      language: "ja", features: { browser: true, parallelRoomJobs: true }, rooms: { turnTimeoutMinutes: 30 },
+      xai: { key: "SOURCE_SECRET", url: "https://source.example" }, futureAuth: { field: "SOURCE_SECRET" },
+    });
+    const entry = { path: "config.json", type: "file", size: Buffer.byteLength(content), mode: 0o600, sha256: createHash("sha256").update(content).digest("hex") };
+    const manifest = { ...base, entries: [entry], summary: { ...base.summary, directories: 0, files: 1, bytes: entry.size } };
+    const path = encryptedPayload(source, Buffer.concat([tarEntry("manifest.json", "File", JSON.stringify(manifest)), tarEntry("data", "Directory"), tarEntry("data/config.json", "File", content), Buffer.alloc(1024)]));
+    const target = directory();
+    const xai = { key: "destination-key", url: "https://destination.example" };
+    json(join(target, "config.json"), { xai, language: "en" });
+    const staged = await stageWorkspaceBackup(target, path, { password: PASSWORD });
+    commitPendingWorkspaceRestore(target, staged.id);
+    applyPendingWorkspaceRestore(target);
+    expect(readJson(join(target, "config.json"))).toEqual({ xai, language: "ja", features: { browser: true } });
   });
 
   it("retains differently cased destination auth roots and refuses them in recovery journals", async () => {

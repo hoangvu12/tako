@@ -132,7 +132,7 @@ function palette(stage: HTMLElement, m: DesktopMotion): number {
   const list = h("div", "position:relative;padding:8px;display:flex;flex-direction:column;gap:2px;", "", box);
   const glide = m.palette.glideMs > 0;
   const hi = h("div", `position:absolute;left:8px;right:8px;top:8px;height:49px;border-radius:10px;background:${C.hover};`, "", list);
-  const rowsA = [["dusk bot", "Your own bot, on this Mac"], ["New bot", "Make another bot"], ["New group chat", "Bots and people together"], ["Keyboard shortcuts", ""], ["Settings: General", ""], ["Settings: Texting", ""], ["Settings: Computer", ""], ["Settings: Permissions", ""]];
+  const rowsA = [["dusk bot", "Your own bot, on this Mac"], ["New bot", "Make another bot"], ["Keyboard shortcuts", ""], ["Settings: General", ""], ["Settings: Texting", ""], ["Settings: Computer", ""], ["Settings: Permissions", ""]];
   const rowsB = [["Settings: General", ""], ["Settings: Texting", ""], ["Settings: Computer", ""], ["Settings: Permissions", ""]];
   const draw = (items: string[][]) => items.map(([name, detail], i) => {
     const row = h("div", `position:relative;height:49px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:10px;font-size:13px;color:${C.ink};`, "", list);

@@ -598,10 +598,6 @@ function validateStaged(directory: string, expected?: Map<string, { type: string
   }
   const data = join(directory, "data");
   if (countJsonArray(join(data, "bots.json")) !== manifest.summary.bots) throw new Error("The backup roster does not match its summary.");
-  if (existsSync(join(data, "config.json"))) {
-    const config = privateJson(join(data, "config.json"));
-    if (JSON.stringify(config) !== JSON.stringify(portableWorkspaceConfig(config))) throw new Error("Workspace backup contains non-portable connection settings.");
-  }
   if (existsSync(join(data, "webhooks.json"))) {
     const value = privateJson(join(data, "webhooks.json"));
     const carries = (webhook: unknown, fields: string[]) => record(webhook) && fields.some((field) => Object.hasOwn(webhook, field));

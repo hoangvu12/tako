@@ -217,9 +217,9 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
         if (path !== "/api/internal/agents") return PASS;
         const { members, incomplete } = await directory(true);
         const bots = reachablePeers(members, from).map((member) => {
-          const { id, name, title, device, owner, now: at, offline, chiefOfStaff } = member;
+          const { id, name, title, section, device, owner, now: at, offline, chiefOfStaff } = member;
           return {
-            id, name, ...(title ? { title } : {}), device, online: owner === link.id || offline === undefined, ...(chiefOfStaff ? { chiefOfStaff: true } : {}),
+            id, name, ...(title ? { title } : {}), ...(section ? { section } : {}), device, online: owner === link.id || offline === undefined, ...(chiefOfStaff ? { chiefOfStaff: true } : {}),
             ...(chiefLevel(from) && !hasAuthority(from, member) ? { othersTeam: true } : {}),
             state: at ? stateText(at) : offline, ...(at ? { status: at.status, busy: at.status === "working", model: at.model, runsCommands: at.runsCommands } : {}),
           };
