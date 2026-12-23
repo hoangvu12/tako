@@ -74,6 +74,7 @@ const TOOLBAR_BUTTON = "flex size-8 shrink-0 items-center justify-center rounded
 const MENU_ROW = `${MENU_ITEM} text-ink hover:bg-menu-hover [&>svg]:text-ink-secondary`;
 const CONTROLS_REST_MS = 1600;
 const FIT_MARGIN = 64;
+const PICTURE_CORNER = 8;
 const STRIP_BAND = 80;
 const SWIPE_SLOP = 8;
 const SWIPE_COMMIT = 0.2;
@@ -461,11 +462,13 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
     wake();
     setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
   };
-  const transition = smooth && !reduced ? "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)" : "none";
+  const zooming = "200ms cubic-bezier(0.23, 1, 0.32, 1)";
+  const transition = smooth && !reduced ? `transform ${zooming}, border-radius ${zooming}` : "none";
   const placed: React.CSSProperties | undefined = natural && {
     width: natural.w,
     height: natural.h,
     transform: `translate(-50%, -50%) translate(${view.centreOffset.x}px, ${view.centreOffset.y}px) scale(${view.scale})`,
+    borderRadius: Math.min(PICTURE_CORNER / view.scale, Math.min(natural.w, natural.h) / 8),
     transition,
   };
   const percent = `${Math.round(view.scale * 100)}%`;
@@ -554,6 +557,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
             onLostPointerCapture={(event) => { drag.current = null; cancelSwipe(event.currentTarget); }}
             style={placed ? {
               ...placed,
+              boxShadow: `0 0 0 ${0.5 / view.scale}px color-mix(in srgb, var(--color-ink) 12%, transparent)`,
               touchAction: strip && !canPan ? "pan-y pinch-zoom" : undefined,
               imageRendering: view.scale > 1 ? "pixelated" : undefined,
             } : { transform: "translate(-50%, -50%)" }}
