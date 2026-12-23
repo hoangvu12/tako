@@ -16,7 +16,7 @@ export function SettingsSection({ title, hint, card = false, children }: { title
   );
 }
 
-export function SettingsRow({ icon, label, detail, value, onClick, href, chevron = Boolean(onClick || href), danger = false }: {
+export function SettingsRow({ icon, label, detail, value, onClick, href, chevron = Boolean(onClick || href), danger = false, expanded }: {
   icon?: ReactNode;
   label: string;
   detail?: string;
@@ -25,6 +25,7 @@ export function SettingsRow({ icon, label, detail, value, onClick, href, chevron
   href?: string;
   chevron?: boolean;
   danger?: boolean;
+  expanded?: boolean;
 }) {
   const className = cn("flex min-h-[52px] w-full items-center gap-3 rounded-2xl px-4 py-2 text-left", (onClick || href) && "mobile-row", danger ? "text-danger" : "text-ink");
   const content = <>
@@ -34,10 +35,10 @@ export function SettingsRow({ icon, label, detail, value, onClick, href, chevron
       {detail && <span className="mt-0.5 block text-[13px] leading-[18px] text-ink-secondary">{detail}</span>}
     </span>
     {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}
-    {chevron && <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" />}
+    {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
   </>;
   if (href) return <a href={href} onClick={onClick} data-settings-row="" className={className}>{content}</a>;
-  if (onClick) return <button type="button" onClick={onClick} data-settings-row="" className={className}>{content}</button>;
+  if (onClick) return <button type="button" aria-expanded={expanded} onClick={onClick} data-settings-row="" className={className}>{content}</button>;
   return <div data-settings-row="" className={className}>{content}</div>;
 }
 
