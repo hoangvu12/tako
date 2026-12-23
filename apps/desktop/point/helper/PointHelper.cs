@@ -46,12 +46,13 @@ static class PointHelper {
   // Chromium 159 tells accessibility where moving elements are only twice a second (AXObjectCacheImpl::GetLocationSerializationDelay).
   const int ChromiumPlaceDelayMs = 550;
 
-  static void AddPicture(Dictionary<string, object> answer, Rectangle area, List<ScreenWindow> windows, Func<List<Rectangle>> passwords) {
+  static void AddPicture(Dictionary<string, object> answer, Rectangle area, List<ScreenWindow> windows, Budget budget) {
     answer["box"] = Box(area);
-    List<Rectangle> covered = passwords();
+    List<Rectangle> covered = PasswordsIn(windows, area, budget);
     Picture picture = Desktop.Picture(area, windows, IsRefused, covered);
     if (covered.Count > 0) Thread.Sleep(ChromiumPlaceDelayMs);
-    if (!covered.SequenceEqual(passwords())) throw new InvalidOperationException("A password field moved");
+    if (!covered.SequenceEqual(PasswordsIn(windows, area, budget))) throw new InvalidOperationException("A password field moved");
+    if (!windows.TrueForAll(Desktop.IsWhereItWas)) throw new InvalidOperationException("A window or a page moved");
     answer["picture"] = Convert.ToBase64String(picture.Bytes);
     answer["pictureType"] = picture.Type;
   }
@@ -79,29 +80,27 @@ static class PointHelper {
     answer["link"] = thing.Link;
     answer["text"] = thing.Text;
     answer["selection"] = thing.Selection;
-    AddPicture(answer, area, new List<ScreenWindow> { window }, thing.PasswordsNow);
+    AddPicture(answer, area, new List<ScreenWindow> { window }, budget);
     if (thing.BoundsNow() != thing.Bounds) throw new InvalidOperationException("It moved");
     return answer;
   }
 
   static Dictionary<string, object> In(Rectangle area) {
-    List<ScreenWindow> windows = Desktop.Windows(overlays).FindAll(each => each.Frame.IntersectsWith(area));
+    List<ScreenWindow> windows = Desktop.SeenIn(area, Desktop.Windows(overlays));
     Point middle = new Point(area.X + area.Width / 2, area.Y + area.Height / 2);
     ScreenWindow window = windows.Find(each => each.Frame.Contains(middle));
     if (window == null) return Answer("nothing", null);
     if (IsRefused(window)) return Answer("refused", null);
-    Budget budget = new Budget(TakeAtMostMs);
     Dictionary<string, object> answer = Answer("area", window);
     answer["window"] = window.Title;
-    AddPicture(answer, area, windows, () => PasswordsIn(windows, area, budget));
+    AddPicture(answer, area, windows, new Budget(TakeAtMostMs));
     return answer;
   }
 
   static List<Rectangle> PasswordsIn(List<ScreenWindow> windows, Rectangle area, Budget budget) {
     List<Rectangle> passwords = new List<Rectangle>();
     foreach (ScreenWindow each in windows) {
-      if (!IsRefused(each) && !IsDesktop(each)) passwords.AddRange(WebThings.Handles(each.Class) ? WebThings.PasswordsIn(each, Rectangle.Intersect(area, each.Frame), budget) : AppThings.PasswordsIn(each.Handle));
-      if (each.Frame.Contains(area)) break;
+      if (!IsRefused(each) && !IsDesktop(each)) passwords.AddRange(WebThings.PasswordsIn(each, Rectangle.Intersect(area, each.Frame), budget));
     }
     return passwords;
   }

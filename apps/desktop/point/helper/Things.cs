@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -16,7 +17,6 @@ class Thing {
   public Rectangle Bounds;
   public bool IsPassword, IsWholeWindow;
   public Func<Rectangle> BoundsNow;
-  public Func<List<Rectangle>> PasswordsNow;
 }
 
 class Budget {
@@ -41,7 +41,7 @@ static class WebThings {
   [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible parent, int from, int count, [Out, MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.Struct, SizeParamIndex = 2)] object[] children, out int found);
   [DllImport("oleacc.dll", CharSet = CharSet.Unicode)] static extern uint GetRoleText(uint role, StringBuilder text, uint size);
 
-  const string PageClass = "Chrome_RenderWidgetHostHWND";
+  const string Firefox = "MozillaWindowClass";
   const uint Client = 0xFFFFFFFC;
   enum Role { MenuItem = 12, Document = 15, Grouping = 20, Cell = 29, Link = 30, ListItem = 34, TreeItem = 36, Tab = 37, Picture = 40, Text = 41, Editable = 42, Button = 43, CheckBox = 44, RadioButton = 45, ComboBox = 46 }
   const int Protected = 0x20000000;
@@ -70,7 +70,7 @@ static class WebThings {
     }
   }
 
-  public static bool Handles(string kind) { return kind.StartsWith("Chrome_WidgetWin_") || kind == "MozillaWindowClass"; }
+  public static bool Handles(string kind) { return kind.StartsWith("Chrome_WidgetWin_") || kind == Firefox; }
 
   static string Try(Func<string> read) {
     try { return read() ?? ""; }
@@ -149,7 +149,7 @@ static class WebThings {
   }
 
   public static Thing At(ScreenWindow window, Point at, bool isPicked, Budget budget) {
-    IntPtr page = Desktop.ChildrenIn(window.Handle, PageClass, new Rectangle(at, new Size(1, 1))).Find(child => true);
+    IntPtr page = window.Pages.Find(part => part.Bounds.Contains(at)).Handle;
     Node? hit = page == IntPtr.Zero ? Hit(Root(window.Handle), at) : HitPage(Read(page, budget), at, budget);
     if (hit == null) return new Thing { IsWholeWindow = true };
     if (IsInPassword(hit.Value)) return new Thing { IsPassword = true };
@@ -171,19 +171,15 @@ static class WebThings {
     }
     if (thing.Value == thing.Link) thing.Value = "";
     thing.Text = TextIn(node, thing.Bounds, budget, Words.Longest);
-    if (page != IntPtr.Zero) thing.Selection = SelectionIn(window.Handle);
+    if (page != IntPtr.Zero) thing.Selection = SelectionIn(window.Handle, thing, at);
     thing.BoundsNow = () => node.Bounds;
-    thing.PasswordsNow = () => PasswordsIn(window, thing.Bounds, budget);
     return thing;
   }
 
-  static string SelectionIn(IntPtr window) {
+  static string SelectionIn(IntPtr window, Thing picked, Point at) {
     Task<string> reading = Task.Run(() => {
-      foreach (AutomationElement document in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document))) {
-        string selected = AppThings.SelectionIn(document);
-        if (selected.Length > 0) return selected;
-      }
-      return "";
+      List<AutomationElement> documents = AppThings.DocumentsAt(window, at, picked.Page, picked.Address);
+      return documents.Count == 1 ? AppThings.SelectionIn(documents[0]) : "";
     });
     try { return reading.Wait(SelectionAtMostMs) ? reading.Result : ""; }
     catch (AggregateException) { return ""; }
@@ -229,15 +225,10 @@ static class WebThings {
   }
 
   public static List<Rectangle> PasswordsIn(ScreenWindow window, Rectangle area, Budget budget) {
-    List<IntPtr> pages = Desktop.ChildrenIn(window.Handle, PageClass, area);
-    if (pages.Count == 0) return PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, area, budget);
-    List<Rectangle> passwords = new List<Rectangle>();
-    foreach (IntPtr page in pages) {
-      Read(page, budget);
-      if (budget.Spent) throw new TimeoutException("Too much to look through for passwords");
-      passwords.AddRange(AppThings.PasswordsIn(page));
-    }
-    return passwords;
+    if (window.Class == Firefox) return PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, area, budget);
+    foreach (PagePart page in window.Pages.FindAll(part => part.Bounds.IntersectsWith(area))) Read(page.Handle, budget);
+    if (budget.Spent) throw new TimeoutException("Too much to look through for passwords");
+    return AppThings.PasswordsIn(window.Handle);
   }
 }
 
@@ -297,8 +288,7 @@ static class AppThings {
       thing.Value = ValueOf(element);
       if (element.Cached.ControlType == ControlType.Hyperlink) { thing.Link = thing.Value; thing.Value = ""; }
       thing.BoundsNow = () => { using (Details().Activate()) return BoundsOf(element.GetUpdatedCache(CacheRequest.Current)); };
-      thing.PasswordsNow = () => PasswordsUnder(element);
-      bool hasPassword = thing.PasswordsNow().Count > 0;
+      bool hasPassword = PasswordsUnder(element).Count > 0;
       thing.Text = hasPassword ? NamesUnder(element) : TextOf(element, thing.Value);
       for (int index = last; index >= 0 && thing.Selection.Length == 0 && !hasPassword; index--) thing.Selection = SelectionIn(path[index]);
       return thing;
@@ -327,14 +317,31 @@ static class AppThings {
     return Words.Cut(text.ToString());
   }
 
+  public static List<AutomationElement> DocumentsAt(IntPtr window, Point at, string name, string address) {
+    List<AutomationElement> documents = new List<AutomationElement>();
+    using (Details().Activate()) {
+      foreach (AutomationElement document in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document))) {
+        if (BoundsOf(document).Contains(at) && document.Cached.Name == name && ValueOf(document) == address) documents.Add(document);
+      }
+    }
+    return documents;
+  }
+
   public static string SelectionIn(AutomationElement element) {
     object pattern;
     if (!element.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return "";
     TextPattern written = (TextPattern)pattern;
     if (written.SupportedTextSelection == SupportedTextSelection.None) return "";
     StringBuilder text = new StringBuilder();
-    foreach (TextPatternRange range in written.GetSelection()) Words.Add(text, range.GetText(Words.Longest));
+    foreach (TextPatternRange range in written.GetSelection()) {
+      if (IsPrivate(range)) return "";
+      Words.Add(text, range.GetText(Words.Longest));
+    }
     return Words.Cut(text.ToString());
+  }
+
+  static bool IsPrivate(TextPatternRange range) {
+    return range.GetEnclosingElement().Current.IsPassword || range.GetChildren().Any(child => child.Current.IsPassword);
   }
 
   public static List<Rectangle> PasswordsIn(IntPtr window) { return PasswordsUnder(AutomationElement.FromHandle(window)); }

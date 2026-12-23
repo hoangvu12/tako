@@ -5,14 +5,21 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+
+struct PagePart {
+  public IntPtr Handle;
+  public Rectangle Bounds;
+}
 
 class ScreenWindow {
   public IntPtr Handle;
   public uint Process;
   public string Program, Class, Title;
   public Rectangle Bounds, Frame;
+  public List<PagePart> Pages;
 }
 
 class Program {
@@ -50,6 +57,7 @@ static class Desktop {
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
 
+  const string PageClass = "Chrome_RenderWidgetHostHWND";
   const uint Nearest = 2;
   const int ExtendedStyle = -20, FrameBounds = 9, Cloaked = 14;
   const long ClicksFallThrough = 0x20;
@@ -120,14 +128,24 @@ static class Desktop {
       StringBuilder title = new StringBuilder(512);
       InternalGetWindowText(window, title, title.Capacity);
       uint process = OwnerOf(window, kind);
-      found.Add(new ScreenWindow { Handle = window, Process = process, Program = ProgramOf(process), Class = kind, Title = title.ToString(), Bounds = bounds, Frame = seen });
+      found.Add(new ScreenWindow { Handle = window, Process = process, Program = ProgramOf(process), Class = kind, Title = title.ToString(), Bounds = bounds, Frame = seen, Pages = PagesOf(window) });
       return true;
     }, IntPtr.Zero);
     return found;
   }
 
-  public static List<IntPtr> ChildrenIn(IntPtr window, string kind, Rectangle area) {
-    return ChildrenOf(window).FindAll(child => IsWindowVisible(child) && ClassOf(child) == kind && BoundsOf(child).IntersectsWith(area));
+  static List<PagePart> PagesOf(IntPtr window) {
+    return ChildrenOf(window).FindAll(child => IsWindowVisible(child) && ClassOf(child) == PageClass).ConvertAll(child => new PagePart { Handle = child, Bounds = BoundsOf(child) });
+  }
+
+  public static bool IsWhereItWas(ScreenWindow window) {
+    return BoundsOf(window.Handle) == window.Bounds && PagesOf(window.Handle).SequenceEqual(window.Pages);
+  }
+
+  public static List<ScreenWindow> SeenIn(Rectangle area, List<ScreenWindow> windows) {
+    List<ScreenWindow> seen = windows.FindAll(window => window.Frame.IntersectsWith(area));
+    int covering = seen.FindIndex(window => window.Frame.Contains(area));
+    return covering < 0 ? seen : seen.GetRange(0, covering + 1);
   }
 
   public static Rectangle DisplayAt(Point at) {
@@ -174,18 +192,11 @@ static class Desktop {
   /// <summary>Security invariant: a window for which
   /// <paramref name="hidden"/> is true, and every rectangle in <paramref name="covered"/>, is only a plain block.</summary>
   public static Picture Picture(Rectangle area, List<ScreenWindow> windows, Predicate<ScreenWindow> hidden, List<Rectangle> covered) {
-    List<ScreenWindow> shown = new List<ScreenWindow>();
-    foreach (ScreenWindow window in windows) {
-      if (!window.Frame.IntersectsWith(area)) continue;
-      shown.Add(window);
-      if (window.Frame.Contains(area)) break;
-    }
-    shown.Reverse();
     using (Bitmap picture = new Bitmap(area.Width, area.Height, PixelFormat.Format24bppRgb)) {
       using (Graphics canvas = Graphics.FromImage(picture)) {
         canvas.InterpolationMode = InterpolationMode.NearestNeighbor;
         canvas.PixelOffsetMode = PixelOffsetMode.Half;
-        foreach (ScreenWindow window in shown) {
+        foreach (ScreenWindow window in Enumerable.Reverse(windows)) {
           if (hidden(window)) canvas.FillRectangle(Brushes.Gray, Moved(window.Frame, area));
           else Draw(canvas, window, area);
         }
