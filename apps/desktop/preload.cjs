@@ -270,7 +270,7 @@ const bridge = {
     disable: () => ipcRenderer.invoke("cua:linux-disable"),
     retry: () => ipcRenderer.invoke("cua:linux-retry"),
   },
-  /** While held, the reload shortcut goes to the page instead of reloading it. */
+  /** While held, the reload and menu shortcuts go to the page. */
   holdKeys: (held) => ipcRenderer.send("keys:hold", held === true),
   /** Arms exactly one display-media request from the current renderer frame. */
   beginScreenPreviewIntent: () => ipcRenderer.sendSync("screen:preview-intent"),

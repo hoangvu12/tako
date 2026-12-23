@@ -18,8 +18,12 @@ export function reloadFrom(contents, fromContents) {
 export function installReloadKeys({ app, fromContents, platform = process.platform }) {
   app.on("web-contents-created", (_event, contents) => {
     let held = false;
-    contents.on("ipc-message", (_message, channel, on) => { if (channel === "keys:hold") held = on; });
-    contents.on("did-navigate", () => { held = false; });
+    const hold = (on) => {
+      held = on;
+      contents.setIgnoreMenuShortcuts(on);
+    };
+    contents.on("ipc-message", (_message, channel, on) => { if (channel === "keys:hold") hold(on); });
+    contents.on("did-navigate", () => { if (held) hold(false); });
     contents.on("before-input-event", (event, input) => {
       if (held || !isReloadKey(input, platform)) return;
       event.preventDefault();
