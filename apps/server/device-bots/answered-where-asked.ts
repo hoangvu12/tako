@@ -246,7 +246,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "tool servers run on their own device",
     routes: [
-      "GET /api/mcp/servers", "POST /api/mcp/servers", "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})", "PATCH /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
+      "GET /api/mcp/servers", "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})", "PATCH /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
       "PUT /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
       "POST /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?",
       "GET /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?",
