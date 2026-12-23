@@ -1,10 +1,8 @@
 import { desktopCapturer, powerMonitor, screen, session } from "electron";
 
-import { startControlHelper } from "./control-helper.mjs";
+import { startControl } from "./control.mjs";
 import { showWatchedBar } from "./watched-bar.mjs";
 import { openPage } from "./window.mjs";
-
-const STILL = { width: 48, height: 27 };
 
 const displays = () => screen.getAllDisplays()
   .sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
@@ -23,25 +21,30 @@ function createScreens({ prefs, log }) {
   let encodersListed = null;
   let current = null;
 
+  // Electron 43 on Windows blocks the whole app here, for 3.4 s on one computer, so the answer is kept until the displays change.
   const lookUpSources = () => {
-    const looking = desktopCapturer.getSources({ types: ["screen"], thumbnailSize: STILL });
+    const looking = desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } });
     looking.catch(() => { if (sources === looking) sources = null; });
     return (sources = looking);
   };
-  const sourceOf = async (displayId, looking = sources ?? lookUpSources()) => (await looking).find((source) => source.display_id === displayId);
-  const listEncoders = async () => {
+  const sourceOf = async (displayId) => (await (sources ?? lookUpSources())).find((source) => source.display_id === displayId);
+  const askPage = async (question, data) => {
     const win = await openPage("./capture.html", { session: captureSession() });
-    await new Promise((resolve) => {
-      win.webContents.ipc.once("encoders-listed", resolve);
-      win.webContents.send("list-encoders");
-    });
-    win.destroy();
+    try {
+      return await new Promise((resolve, reject) => {
+        win.webContents.ipc.once(`${question}-done`, (_event, answer) => resolve(answer));
+        win.webContents.once("render-process-gone", () => reject(new Error(`The hidden page crashed (${question}).`)));
+        win.webContents.send(question, data);
+      });
+    } finally {
+      win.destroy();
+    }
   };
 
   function startWatch({ displayId, viewer }) {
     let page = null;
     let bar = null;
-    let helper = null;
+    let control = null;
     let controlled = false;
     let failStart = () => {};
     const watch = { displayId, ended: false, end, displaysChanged, start };
@@ -53,27 +56,24 @@ function createScreens({ prefs, log }) {
       bar?.letClicksThrough(controlled);
     };
 
-    function stopControl(because) {
-      if (!helper) return;
-      helper.stop();
-      helper = null;
+    function stopControl() {
+      control?.stop();
+      control = null;
       controlled = false;
-      tell({ control: "off", ...(because ? { because } : {}) });
       sayWho();
     }
-    function startControl() {
-      if (helper) return;
-      helper = startControlHelper({
+    function takeControl() {
+      if (control) return;
+      const own = control = startControl({
+        page: page.webContents,
         area: area(),
-        onReady() {
+        onNews(news) {
+          if (control !== own || !news.control) return;
+          if (news.control === "off") return stopControl();
           controlled = true;
-          tell({ control: "on" });
           sayWho();
         },
-        onPerson: () => stopControl("person"),
-        onRefused: (refused) => tell({ refused }),
-        onAllowed: () => tell({ refused: null }),
-        onGone: () => stopControl("failed"),
+        onGone: () => { if (control === own) stopControl(); },
       });
     }
     function end(reason) {
@@ -93,7 +93,7 @@ function createScreens({ prefs, log }) {
     function displaysChanged() {
       const now = area();
       if (!now) return end("display");
-      helper?.move(now);
+      control?.move(now);
       bar?.place();
       tell({ displays: displays() });
     }
@@ -110,11 +110,7 @@ function createScreens({ prefs, log }) {
       page.webContents.on("render-process-gone", () => end("failed"));
       const { ipc } = page.webContents;
       ipc.on("ended", (_event, reason) => end(reason));
-      ipc.on("viewer-message", (_event, message) => {
-        if (message.control === true) startControl();
-        else if (message.control === false) stopControl();
-        else if (message.input && controlled) helper.act(message.input);
-      });
+      ipc.on("control", (_event, on) => (on ? takeControl() : stopControl()));
       const answer = await new Promise((resolve, reject) => {
         failStart = reject;
         ipc.once("answer", (_event, sdp) => resolve(sdp));
@@ -146,14 +142,13 @@ function createScreens({ prefs, log }) {
     open({ path }) {
       if (!prefs().screensShared()) return { state: "off", path };
       if (isLocked()) return { state: "locked", path };
-      lookUpSources();
-      encodersListed ??= listEncoders().catch((error) => { encodersListed = null; log(`screens: ${error.message}`); });
+      encodersListed ??= askPage("list-encoders").catch((error) => { encodersListed = null; log(`screens: ${error.message}`); });
       return { state: "ready", path, displays: displays() };
     },
     async still({ display }) {
       refuseUnlessOpen();
       const source = await sourceOf(display);
-      return { image: source && !source.thumbnail.isEmpty() ? source.thumbnail.toDataURL() : null };
+      return { image: source ? await askPage("still", source.id) : null };
     },
     async watch({ display, offer, viewer, path }) {
       refuseUnlessOpen();
