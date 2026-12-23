@@ -144,6 +144,8 @@
   "server.routine.fatigue": "“{routine}” pausada após {count} execuções falharem da mesma forma: {error}. Ative a rotina de novo quando o problema for resolvido.",
   "server.routine.recheck": "Ainda não. Vou verificar de novo às {time}.",
   "server.notify.approval": "{who} precisa de aprovação",
+  "server.approval.title": "Aprovação necessária",
+  "server.approval.charactersLeft": "{count} caracteres a mais",
   "server.notify.question": "{who} tem uma pergunta",
   "server.notify.signIn": "{who} precisa que você faça login em {site}",
   "server.notify.signInWebsite": "{who} precisa que você faça login em um site",

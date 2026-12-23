@@ -85,7 +85,7 @@ it("names one route order, connected tools before any screen", () => {
 });
 
 it("drafts, says it is not sent and how to connect, when asked to send or post through an app that is not connected", () => {
-  for (const habits of both) expect(habits).toContain("the finished draft, one line that it isn't sent because the app isn't connected, and the way to connect it");
+  for (const habits of both) expect(habits).toContain("the finished draft, that it isn't sent because the app isn't connected, and how to connect it");
 });
 
 it("without a tool that runs code, never claims a run and does the job another way instead of refusing", () => {

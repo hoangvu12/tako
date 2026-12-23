@@ -152,6 +152,8 @@
   "server.routine.fatigue": "Wstrzymano „{routine}” po {count} uruchomieniach z tym samym błędem: {error}. Włącz rutynę ponownie po usunięciu problemu.",
   "server.routine.recheck": "Jeszcze nie. Kolejne sprawdzenie o {time}.",
   "server.notify.approval": "{who} potrzebuje zatwierdzenia",
+  "server.approval.title": "Potrzebne zatwierdzenie",
+  "server.approval.charactersLeft": "{count} zn. więcej",
   "server.notify.question": "{who} ma pytanie",
   "server.notify.signIn": "{who} prosi o zalogowanie się do {site}",
   "server.notify.signInWebsite": "{who} prosi o zalogowanie się na stronie",

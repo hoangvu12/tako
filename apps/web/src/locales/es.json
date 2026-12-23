@@ -259,6 +259,8 @@
   "server.routine.recheck": "Todavía no. Lo comprobaré de nuevo a las {time}.",
   "server.notify.workingFor": "{who}, trabajando para {other}",
   "server.notify.approval": "{who} necesita aprobación",
+  "server.approval.title": "Se necesita aprobación",
+  "server.approval.charactersLeft": "{count} caracteres más",
   "server.notify.question": "{who} tiene una pregunta",
   "server.notify.signIn": "{who} necesita que inicies sesión en {site}",
   "server.notify.signInWebsite": "{who} necesita que inicies sesión en un sitio web",

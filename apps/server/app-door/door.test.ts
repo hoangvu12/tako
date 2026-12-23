@@ -16,6 +16,7 @@ import { OutboundRequestService } from "../outbound-requests.ts";
 import { createReadAndDraft } from "../read-and-draft.ts";
 import type { RoutineRun } from "../routines.ts";
 import { account, accountsForTests, appsForTests } from "../testing/fake-app-door.ts";
+import "../server-line-packs.ts";
 import { createChangeCard } from "./change-card.ts";
 import { AppReadError, createAppDoor, type AppRequest, type DoorAnswer, type DoorBot } from "./door.ts";
 
@@ -35,6 +36,7 @@ interface Setup {
   full?: boolean;
   testRun?: boolean;
   outside?: boolean;
+  language?: string;
   unattended?: { mayDraft(threadId: string, to: string | undefined): boolean };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   person?: (card: Card) => "allow" | "deny" | { body: string } | null;
@@ -42,7 +44,7 @@ interface Setup {
 
 const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
 
-function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, outside = false, unattended, answer, person = () => "allow" }: Setup = {}) {
+function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, outside = false, language, unattended, answer, person = () => "allow" }: Setup = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "app-door-"));
   dirs.push(dataDir);
   const state = { bot: { id: "b1", name: "Scout", color: "green", ...given } as DoorBot, full, active: true };
@@ -73,7 +75,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const door = createAppDoor({
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
     fullAccess: () => state.full, testRun: () => testRun, outsideDriven: () => outside, unattended: fence, hold,
-    askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, notify: () => {}, decide }), decide,
+    askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide }), decide,
     files: { read: (_bot, _thread, paths) => paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })) },
   });
   const turn = { botId: "b1", threadId: "t1", active: () => state.active, drafts: new Set<string>() };
@@ -160,6 +162,13 @@ describe("what waits for the person", () => {
     await call("notes", "delete_note", { id: "n1" });
     expect(cards.map((card) => card.appAction)).toEqual([{ app: "Notes", action: "Add note", target: "Launch plan" }, expect.objectContaining({ app: "Notes", action: "Delete note" })]);
     expect(ran()).toEqual(["notes/find_note", "notes/addNote", "notes/delete_note"]);
+  });
+
+  it("asks in the person's language, and says how much of a long input the card leaves out", async () => {
+    const { call, cards } = world({ language: "de" });
+    await call("notes", "addNote", { title: "x".repeat(3_000) });
+    expect(cards[0].title).toBe("Freigabe nötig");
+    expect(cards[0].subtitle).toMatch(/… \(\d+ weitere Zeichen\)$/u);
   });
 
   it("a no and no answer both mean the change did not happen", async () => {

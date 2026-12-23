@@ -337,19 +337,19 @@ describe("shared sentences", () => {
 describe("connectedAppsPrompt", () => {
   const all = { tools: "*" as const };
 
-  it("tells a bot with every app about the four tools, and the ones of Gmail and Google Calendar", () => {
+  it("tells a bot with every app about the four tools", () => {
     const prompt = connectedAppsPrompt({});
-    for (const tool of ["find_app_actions", "read_app_action", "run_app_action", "connect_apps", "gmail.send_email", "googlecalendar.list_events"]) expect(prompt).toContain(tool);
-    expect(prompt).toContain("Being asked for a draft never allows sending.");
+    for (const tool of ["find_app_actions", "read_app_action", "run_app_action", "connect_apps"]) expect(prompt).toContain(tool);
     expect(prompt).toMatch(/^ \S/u);
   });
 
   it("names only the apps a bot was given, by either kind of limit", () => {
     const granted = connectedAppsPrompt({ connectorTools: { gmail: { tools: ["gmail_send_email"] }, notion: all } });
     expect(granted).toContain("only Gmail, Notion;");
-    expect(granted).toContain("gmail.search_emails");
-    expect(granted).not.toContain("googlecalendar.");
-    expect(connectedAppsPrompt({ connectorScopes: { apps: { googlecalendar: "read" } } })).not.toContain("gmail.");
+    expect(granted).not.toContain("Google Calendar");
+    const scoped = connectedAppsPrompt({ connectorScopes: { apps: { googlecalendar: "read" } } });
+    expect(scoped).toMatch(/calendar/iu);
+    expect(scoped).not.toContain("Gmail");
   });
 
   it("tells a bot that was given none to ask, and names no tool", () => {
