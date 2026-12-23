@@ -11,7 +11,7 @@ const labels = (picks) => picks.map(({ label }) => label);
 const seen = (read) => vi.waitFor(() => { const value = read(); expect(value).toBeTruthy(); return value; }, 5_000);
 
 const pickingWith = (asked) => createPicking({
-  helper: asked, areaLabel: ({ width, height }) => `Area ${width} × ${height}`,
+  helper: asked, readsUntil: () => new AbortController().signal, areaLabel: ({ width, height }) => `Area ${width} × ${height}`,
   onChange: () => hovered.push(picking.hover()?.label ?? picking.hover()?.found), onPick: () => told.push(picking.picks().map(({ app }) => app)), onMiss: (why) => missed.push(why),
 });
 
@@ -125,7 +125,7 @@ it("keeps the order of the clicks, whichever is known first, and a plain pick re
 
   picking.click(SLOW, false);
   picking.area(AREA, true);
-  expect(labels(picking.picks())).toEqual(["Area 300 × 90", "Order", "Area 300 × 90"]);
+  expect(labels(picking.picks())).toEqual(["Area 300 × 90"]);
   await seen(() => picking.picks().length === 2);
   expect(labels(picking.picks())).toEqual(["Slow", "Area 300 × 90"]);
 });
@@ -136,6 +136,40 @@ it("does not bring back what a plain pick replaced when that pick is taken away"
   picking.click(SLOW, true);
   picking.click(BUTTON, false);
   picking.click(BUTTON, true);
+  expect((await picking.handOver()).picks).toEqual([]);
+});
+
+const area = (width) => ({ ...AREA, width });
+
+it("hands over the last five picks and none before them when one of the five cannot be read", async () => {
+  for (const width of [1, 2, 3, 4, 5]) picking.area(area(width), true);
+  picking.click(EMPTY, true);
+  expect(labels(picking.picks())).toEqual(["Area 2 × 90", "Area 3 × 90", "Area 4 × 90", "Area 5 × 90"]);
+  const { picks, hasLostPicks } = await picking.handOver();
+  expect(labels(picks)).toEqual(["Area 2 × 90", "Area 3 × 90", "Area 4 × 90", "Area 5 × 90"]);
+  expect(hasLostPicks).toBe(true);
+});
+
+it("does not bring a pushed out pick back when another one is taken away", async () => {
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
+  for (const width of [1, 2, 3, 4]) picking.area(area(width), true);
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
+  picking.click(BUTTON, true);
+  picking.area(area(5), true);
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
+  picking.click(BUTTON, true);
+  expect(labels(picking.picks())).toEqual(["Area 2 × 90", "Area 3 × 90", "Area 4 × 90", "Area 5 × 90"]);
+});
+
+it("takes away what a plain click replaces at once, also when the click picks nothing", async () => {
+  picking.area(AREA, false);
+  picking.click(PAINTED, false);
+  expect(picking.picks()).toEqual([]);
+  await seen(() => missed[0] === "window");
+  expect(picking.picks()).toEqual([]);
   expect((await picking.handOver()).picks).toEqual([]);
 });
 

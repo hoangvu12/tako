@@ -8,7 +8,7 @@ import type { AmbientBot, AmbientSnapshot } from "../types";
 import { Hint } from "./Hint";
 import { LevelMark } from "./LevelMark";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
-import { rememberArrivals, type Talk } from "./talk";
+import { newTalk, rememberArrivals, talkRows, type Talk } from "./talk";
 import { TalkList } from "./TalkList";
 import type { PointBarBridge, PointPick, PointPlaceDip, PointState } from "./types";
 import { useBarSize } from "./useBarSize";
@@ -94,8 +94,8 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
     seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
     const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks), hasLostPicks: false, isSent: true, hasArrived: false };
     setTalks((was) => {
-      const talk = was[bot.id] ?? { newestAtFirstSend: bot.chat?.at(-1)?.at ?? 0, sent: [] };
-      return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
+      const talk = was[bot.id] ?? newTalk(bot);
+      return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, { ...sent, belowRowId: talkRows(bot.chat ?? [], talk).at(-1)?.id }] } };
     });
     if (!isChat) setBarHeight(size.height * ZOOM);
     setText("");

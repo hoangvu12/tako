@@ -6,7 +6,7 @@ const START_WITHIN_MS = 20_000;
 const FAILED = Object.freeze({ found: "failed" });
 
 export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS, log = () => {} }) {
-  let running = null, isOpen = false, overlays = [], lastId = 0, round = 0, queue = Promise.resolve();
+  let running = null, isOpen = false, overlays = [], lastId = 0, queue = Promise.resolve();
 
   function start() {
     const child = spawn(command, args, { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
@@ -49,22 +49,26 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
     return running;
   }
 
-  function ask(verb, numbers) {
-    const during = round;
+  function ask(verb, numbers, signal) {
     const answer = queue.then(async () => {
-      if (during !== round) return FAILED;
+      if (signal.aborted) return FAILED;
       const helper = running ?? startForOpening();
-      if (!await helper.started || during !== round) return FAILED;
+      if (!await helper.started || signal.aborted) return FAILED;
       return new Promise((resolve) => {
-        const tooLong = setTimeout(() => {
+        const giveUp = () => {
           helper.child.kill();
           running = null;
-          log(`point helper: no answer to ${verb}`);
           helper.answered(FAILED);
+        };
+        const tooLong = setTimeout(() => {
+          log(`point helper: no answer to ${verb}`);
+          giveUp();
         }, answerWithinMs);
+        signal.addEventListener("abort", giveUp);
         helper.answered = (found) => {
           helper.answered = null;
           clearTimeout(tooLong);
+          signal.removeEventListener("abort", giveUp);
           resolve(found);
         };
         helper.child.stdin.write(`${++lastId} ${verb} ${numbers.map(Math.round).join(",")}\n`);
@@ -84,9 +88,9 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
       overlays = overlayHandles;
       if (running) tellOverlays(running); else startForOpening();
     },
-    look: (physicalPoint) => ask("look", [physicalPoint.x, physicalPoint.y]),
-    take: (physicalPoint) => ask("take", [physicalPoint.x, physicalPoint.y]),
-    takeArea: (physicalBox) => ask("area", [physicalBox.x, physicalBox.y, physicalBox.width, physicalBox.height]),
+    look: (physicalPoint, signal) => ask("look", [physicalPoint.x, physicalPoint.y], signal),
+    take: (physicalPoint, signal) => ask("take", [physicalPoint.x, physicalPoint.y], signal),
+    takeArea: (physicalBox, signal) => ask("area", [physicalBox.x, physicalBox.y, physicalBox.width, physicalBox.height], signal),
     closeWhenAnswered() {
       isOpen = false;
       queue = queue.then(() => {
@@ -94,16 +98,6 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
         running?.child.stdin.end();
         running = null;
       });
-    },
-    closeNow() {
-      isOpen = false;
-      round += 1;
-      const helper = running;
-      running = null;
-      if (helper?.answered) {
-        helper.child.kill();
-        helper.answered(FAILED);
-      } else helper?.child.stdin.end();
     },
   };
 }

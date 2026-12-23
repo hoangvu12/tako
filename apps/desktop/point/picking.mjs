@@ -28,9 +28,7 @@ const isSameThing = (outlined, found) => outlined.in === found.in && outlined.ki
   && ["x", "y"].every((edge) => Math.abs(outlined.box[edge] - found.box[edge]) <= MOVED_AT_MOST)
   && [["x", "width"], ["y", "height"]].every(([edge, size]) => Math.abs(outlined.box[edge] + outlined.box[size] - found.box[edge] - found.box[size]) <= MOVED_AT_MOST);
 
-const fromLastPlain = (clicks) => clicks.slice(Math.max(0, clicks.findLastIndex(({ adds }) => !adds)));
-
-export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
+export function createPicking({ helper, readsUntil, areaLabel, onChange, onPick, onMiss }) {
   const icons = new Map();
   let at = null, asked = null, askedWhen = 0, isLooking = false, again = null;
   let hover = null, clicks = [], lastId = 0, round = 0;
@@ -65,7 +63,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
     if (!isAtRest) {
       const point = at, during = round;
       isLooking = true;
-      const found = await answered(helper.look(point));
+      const found = await answered(helper.look(point, readsUntil()));
       isLooking = false;
       if (during !== round || !at) return;
       asked = point;
@@ -80,7 +78,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
     again = setTimeout(look, LOOK_AGAIN_MS);
   }
 
-  const picks = () => clicks.filter(({ box }) => box).slice(-MOST_PICKS);
+  const picks = () => clicks.filter(({ box }) => box);
   const drop = (click) => { clicks = clicks.filter((each) => each !== click); };
   function changed() {
     onChange();
@@ -88,14 +86,13 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
   }
   function outline(click, seen) {
     Object.assign(click, seen, { outlined: seen });
-    if (!click.adds) clicks = clicks.slice(clicks.indexOf(click));
     changed();
   }
 
   function pick(question, seen, { at: point, adds }) {
-    const click = { id: ++lastId, at: point, adds, box: null, outlined: null, record: null, picture: null };
-    clicks.push(click);
-    if (seen) outline(click, seen);
+    const click = { id: ++lastId, at: point, box: null, outlined: null, record: null, picture: null };
+    clicks = adds ? [...clicks, click].slice(-MOST_PICKS) : [click];
+    if (seen) outline(click, seen); else onChange();
     click.taken = answered(question).then((found) => {
       const isWaitedFor = clicks.includes(click), isRead = ["thing", "area"].includes(found.found);
       if (!isRead) {
@@ -125,19 +122,19 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
         drop(same);
         return changed();
       }
-      pick(helper.take(point), seen, { at: point, adds });
+      pick(helper.take(point, readsUntil()), seen, { at: point, adds });
     },
     area(box, adds) {
       leave();
-      pick(helper.takeArea(box), { box, app: "", icon: null, label: areaLabel(box) }, { at: box, adds });
+      pick(helper.takeArea(box, readsUntil()), { box, app: "", icon: null, label: areaLabel(box) }, { at: box, adds });
     },
     async handOver() {
-      const handed = fromLastPlain(clicks);
+      const handed = clicks;
       clicks = [];
       onChange();
       await Promise.all(handed.map(({ taken }) => taken));
       const read = handed.filter(({ record }) => record);
-      return { picks: read.slice(-MOST_PICKS), hasLostPicks: read.length < handed.length };
+      return { picks: read, hasLostPicks: read.length < handed.length };
     },
     stop() {
       round += 1;

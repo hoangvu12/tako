@@ -70,10 +70,12 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
     <div ref={list} className="point-list" role="log" aria-label={bot.name} aria-busy={isWorking || undefined}>
       {rows.map((row) => (
         <Fragment key={row.id}>
-          <div className="point-row" data-from={row.from} data-newest={row === last ? "" : undefined}>
-            {row.icons.length > 0 && <span className="point-icons">{row.icons.map((icon, index) => <img key={index} src={`data:image/png;base64,${icon}`} alt="" />)}</span>}
-            <div className="point-bubble" dir="auto">{row.from === "bot" ? <Answer text={row.text} onLink={onLink} /> : row.text}</div>
-          </div>
+          {row.isSent && (
+            <div className="point-row" data-from={row.from} data-newest={row === last ? "" : undefined}>
+              {row.icons.length > 0 && <span className="point-icons">{row.icons.map((icon, index) => <img key={index} src={`data:image/png;base64,${icon}`} alt="" />)}</span>}
+              <div className="point-bubble" dir="auto">{row.from === "bot" ? <Answer text={row.text} onLink={onLink} /> : row.text}</div>
+            </div>
+          )}
           {row.hasLostPicks && <p className="point-lost">{say(labels, "pointLost")}</p>}
         </Fragment>
       ))}

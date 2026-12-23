@@ -7,14 +7,14 @@ type Dispatch = ReturnType<typeof useStore>["dispatch"];
 
 let sending: Promise<void> = Promise.resolve();
 
-export function sendPointed(act: PointAct, state: AppState, dispatch: Dispatch): void {
-  const bot = state.bots.find((entry) => entry.id === act.botId);
-  if (bot?.threadId !== act.threadId) return;
+export function sendPointed(act: PointAct, stateNow: () => AppState, dispatch: Dispatch): void {
+  const isStillThere = () => stateNow().bots.some(({ id, threadId }) => id === act.botId && threadId === act.threadId);
   sending = sending.then(async () => {
+    if (!isStillThere()) return;
     const images = await Promise.all(act.picks.map(({ picture }, index) => uploadedOrNull(picture, index, act.threadId)));
     const pointed = act.picks.map(({ record }, index): ScreenPick => ({ ...withoutSecretsInAddresses(record), picture: images[index]?.name ?? "" }));
     const text = composeMessage(act.text, images.filter((image) => image !== null));
-    dispatch({ type: "send", botId: bot.id, threadId: act.threadId, text, sendId: act.sendId, ...(pointed.length ? { pointed } : {}) });
+    if (isStillThere()) dispatch({ type: "send", botId: act.botId, threadId: act.threadId, text, sendId: act.sendId, ...(pointed.length ? { pointed } : {}) });
   });
 }
 

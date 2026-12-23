@@ -32,12 +32,13 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   const scenes = new Map();
   let openings = 0, opening = 0, isPointing = false, isChatting = false, isClosing = false, wasMinimizedHere = false;
   let display = null, place = null, botId = null, threadId = null, lastUsed = null, held = { adds: false, away: false };
-  let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, readyTimer = null, settledTimer = null, sending = Promise.resolve(), sendRound = 0;
+  let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, readyTimer = null, settledTimer = null, sending = Promise.resolve(), anchor = null;
+  let untilClosed = new AbortController(), untilScreensChange = new AbortController(), untilPlaceChanges = new AbortController();
 
   const bots = ambient.connectPointSurface((next) => {
     snapshot = next && { ...next, bots: next.bots.filter(({ inSidebar }) => inSidebar) };
     shortcut?.refresh();
-    if (!isSupported() || (opening && bot()?.threadId !== threadId)) end();
+    if (!isSupported()) leavePlace(); else if (opening && bot()?.threadId !== threadId) hide();
     askForBots();
     if (!isSupported()) return;
     settledTimer ??= setTimeout(startHelperOnce, SETTLED_AFTER_MS);
@@ -55,6 +56,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   const startHelperOnce = () => { if (!opening && shortcut.state().enabled) void helper.startOnce(); };
   const picking = createPicking({
     helper,
+    readsUntil: () => AbortSignal.any([untilClosed, untilScreensChange, untilPlaceChanges].map(({ signal }) => signal)),
     areaLabel: ({ width, height }) => word("pointArea", { width, height }),
     onChange: tellScenes,
     onPick: () => { moveBar(); hush(); },
@@ -67,7 +69,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     if (!bar || bar.isDestroyed()) {
       barUrl = url;
       const win = bar = openBar({ BrowserWindow, url, log });
-      win.on("closed", () => { if (bar === win) { bar = null; end(); } });
+      win.on("closed", () => { if (bar === win) { bar = null; hide(); } });
       win.on("blur", () => {
         if (!isPointing && !readyTimer) return;
         if (!isChatting) return close();
@@ -94,7 +96,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       win.on("closed", () => {
         if (scenes.get(each.id) !== scene) return;
         scenes.delete(each.id);
-        if (isPointing) end();
+        if (isPointing) hide();
       });
       const toScreen = ({ x, y }) => ({ x: x + scene.display.bounds.x, y: y + scene.display.bounds.y });
       const { ipc } = win.webContents;
@@ -106,7 +108,11 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       });
       ipc.on("move", (_event, at) => { if (isPointing) picking.pointerAt(screen.dipToScreenPoint(toScreen(at))); });
       ipc.on("leave", picking.pointerLeft);
-      ipc.on("click", (_event, { adds, ...at }) => { if (isPointing) picking.click(screen.dipToScreenPoint(toScreen(at)), adds); });
+      ipc.on("click", (_event, { adds, ...at }) => {
+        if (!isPointing) return;
+        picking.click(screen.dipToScreenPoint(toScreen(at)), adds);
+        tellBar();
+      });
       ipc.on("area", (_event, { adds, width, height, ...at }) => { if (isPointing) picking.area(screen.dipToScreenRect(null, { ...toScreen(at), width, height }), adds); });
     }
   }
@@ -162,9 +168,12 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   }
 
   function moveBar() {
-    const newest = picking.picks().at(-1);
     if (isChatting) return tellBar();
-    const pick = newest ? screen.screenToDipRect(null, newest.box) : null;
+    anchor = picking.picks().at(-1)?.box ?? null;
+    placeAtAnchor();
+  }
+  function placeAtAnchor() {
+    const pick = anchor && screen.screenToDipRect(null, anchor);
     const before = place;
     display = pick ? screen.getDisplayMatching(pick) : display;
     place = placeBar(display.workArea, pick);
@@ -187,12 +196,16 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     if (bar && opening) bar.setOpacity(1);
   }
 
-  function startPointing() {
-    isPointing = true;
-    held = { adds: false, away: false };
+  function coverScreens() {
     openScenes();
     showScenes();
     helper.open([bar, ...sceneWindows().map(({ win }) => win)].map(handleOf));
+  }
+
+  function startPointing() {
+    isPointing = true;
+    held = { adds: false, away: false };
+    coverScreens();
     greet();
     endName();
     nameTimer = setTimeout(hint, NAME_STAYS_MS);
@@ -223,6 +236,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     clearTimeout(closeTimer);
     stopPointing();
     openWindows();
+    untilClosed = new AbortController();
     opening = ++openings;
     isChatting = isClosing = false;
     display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -246,19 +260,33 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     ({ threadId } = bot());
   }
 
-  function dropWaiting() {
-    sendRound += 1;
-    helper.closeNow();
+  function dropReads() {
+    untilScreensChange.abort();
+    untilScreensChange = new AbortController();
   }
 
-  function end() {
-    dropWaiting();
+  function leavePlace() {
+    untilPlaceChanges.abort();
+    untilPlaceChanges = new AbortController();
     hide();
+  }
+
+  function followScreens() {
+    dropReads();
+    if (!isSupported()) return;
+    if (isPointing) {
+      picking.pointerLeft();
+      coverScreens();
+      tellScenes();
+    } else openWindows();
+    if (!opening || isClosing) return;
+    display = screen.getDisplayMatching(bar.getBounds());
+    placeAtAnchor();
   }
 
   function close() {
     if (!opening || isClosing) return;
-    dropWaiting();
+    untilClosed.abort();
     shrink();
   }
 
@@ -289,35 +317,39 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   }
 
   function onMiss(why) {
-    if (why === "window") return say(word("pointBox"));
     if (why === "nothing" && !isChatting) return close();
-    say(word(why === "nothing" ? "pointMiss" : why === "refused" ? "pointRefused" : "pointFailed"));
-    bar.webContents.send("point:shake");
+    say(word({ window: "pointBox", nothing: "pointMiss", refused: "pointRefused", failed: "pointFailed" }[why]));
+    if (why !== "window") bar.webContents.send("point:shake");
     moveBar();
   }
 
   function send({ id: sendId, text, ...to }) {
     if (!opening || isClosing) return NOTHING_SENT;
     if (to.botId !== botId || to.threadId !== threadId) {
-      end();
+      hide();
       return NOTHING_SENT;
     }
-    const words = text.trim().slice(0, LONGEST_MESSAGE), during = sendRound;
+    const words = text.trim().slice(0, LONGEST_MESSAGE), until = [untilClosed.signal, untilPlaceChanges.signal];
     isChatting = true;
     lastUsed = { botId, at: Date.now() };
-    const handed = picking.handOver().then((read) => ({ ...read, isSent: Boolean(words || read.picks.length) }));
+    const handed = picking.handOver();
     stopPointing();
     bots.receive("ambient:viewing", { botId, limit: MESSAGES_SHOWN, written: true });
     tellBar();
-    sending = sending.then(async () => {
-      const { picks, isSent } = await handed;
-      if (!isSent || during !== sendRound) return;
-      bots.sendToApp("ambient:act", {
-        kind: "point", ...to, sendId, text: words || word("pointAsk"),
-        picks: picks.map(({ record, picture }) => ({ record, picture })),
-      });
+    const sent = sending.then(async () => {
+      const { picks, hasLostPicks } = await handed;
+      const isStillThere = snapshot?.bots.some((each) => each.id === to.botId && each.threadId === to.threadId) && !until.some(({ aborted }) => aborted);
+      const isSent = Boolean(isStillThere && (words || picks.length));
+      if (isSent) {
+        bots.sendToApp("ambient:act", {
+          kind: "point", ...to, sendId, text: words || word("pointAsk"),
+          picks: picks.map(({ record, picture }) => ({ record, picture })),
+        });
+      }
+      return { picks: forBar(picks), hasLostPicks, isSent };
     });
-    return handed.then((read) => ({ ...read, picks: forBar(read.picks) }));
+    sending = sent;
+    return sent;
   }
 
   function choose(id) {
@@ -379,14 +411,14 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       screen = ready;
       const saved = { isOn: prefs.pointShortcut, turn: prefs.setPointShortcut, key: prefs.pointKey, setKey: prefs.setPointKey };
       shortcut = createShortcut({ globalShortcut, keys: POINT_KEYS, saved, available: isSupported, onPress: () => (opening && !isClosing ? close() : open()) });
-      for (const event of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(event, () => { hide(); if (isSupported()) openWindows(); });
-      for (const event of ["lock-screen", "suspend"]) powerMonitor.on(event, end);
+      for (const event of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(event, followScreens);
+      for (const event of ["lock-screen", "suspend"]) powerMonitor.on(event, () => { dropReads(); hide(); });
       askForBots();
     },
     close() {
       clearTimeout(settledTimer);
       shortcut?.close();
-      end();
+      leavePlace();
       closeScenes();
       bar?.destroy();
     },

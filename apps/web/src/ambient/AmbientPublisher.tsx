@@ -126,6 +126,6 @@ export function AmbientPublisher() {
     return () => { window.removeEventListener("focus", schedule); window.removeEventListener("blur", schedule); document.removeEventListener("visibilitychange", schedule); };
   }, [wanted, schedule]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  useEffect(() => bridge?.onAct((act) => (act.kind === "point" ? sendPointed(act, latest.current, dispatch) : runAmbientAct(act, latest.current, dispatch))), [bridge, dispatch]);
+  useEffect(() => bridge?.onAct((act) => (act.kind === "point" ? sendPointed(act, () => latest.current, dispatch) : runAmbientAct(act, latest.current, dispatch))), [bridge, dispatch]);
   return <DesktopBots />;
 }
