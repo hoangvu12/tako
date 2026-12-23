@@ -90,6 +90,25 @@ describe("show usage as", () => {
     expect(stored.get(USAGE_DISPLAY_KEY)).toBe("used");
   });
 
+  it("shows each model's own limit and the money spent on top on the plan's card, and neither for a plan without them", () => {
+    const plain = mount(engine(38, 12)).textContent!;
+    expect(plain).not.toContain("Opus");
+    expect(plain).not.toContain("$");
+    root!.unmount();
+    document.body.innerHTML = "";
+    const page = mount({ ...engine(38, 12),
+      models: [{ name: "Opus", window: "weekly", usedPercent: 30, resetsAt: NOW + 72 * HOUR }, { name: "Fable", window: "other", usedPercent: 100, resetsAt: null }],
+      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, extra: true } });
+    const card = () => page.querySelector("[data-usage-provider='claude']")!.textContent;
+    expect(card()).toContain("Opus weekly 30%");
+    expect(card()).toContain("Fable At its limit");
+    expect(card()).toContain("$46.31 of $500.00 extra");
+    expect(card()).toContain("38%Used");
+    flushSync(() => setUsageDisplay("left"));
+    expect(card()).toContain("Opus weekly 70%");
+    expect(card()).toContain("$46.31 of $500.00 extra");
+  });
+
   it("words the near-limit warning to match", () => {
     const page = mount(engine(92, 40));
     const banner = () => page.querySelector("[data-usage-banner]")!.textContent;
