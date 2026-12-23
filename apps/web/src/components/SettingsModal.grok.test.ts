@@ -234,6 +234,12 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(open("engines"))).toBe("general");
   });
 
+  it("keeps the built-in browser's switch on Computer while it is off, where this server has one", () => {
+    expect(groups(open("computer"))).not.toContain("Browser");
+    fixture.config = { features: { browser: false }, browserEngine: { kind: "unavailable", offered: true } };
+    expect(groups(open("computer"))).toContain("Browser");
+  });
+
 
 });
 

@@ -9,7 +9,7 @@ import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
-import { builtInBrowserEnabled, skillsLibraryEnabled } from "@/lib/feature-flags";
+import { builtInBrowserOffered, skillsLibraryEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { resolveSkin } from "@/lib/skins";
 import { setDressUp, useDressUp } from "@/lib/halloween-dress";
@@ -250,7 +250,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const sub = useSubPage();
   const { at } = sub;
   const [more, setMore] = useState(false);
-  const browserOn = builtInBrowserEnabled(useStore().state.config);
+  const browserOffered = builtInBrowserOffered(useStore().state.config);
   if (at === "computers" || at === PRIVATE_SETUP_PAGE) return <div data-settings-block="computer" className="flex flex-col gap-5"><AdminOnly><LocalComputerSection /></AdminOnly></div>;
   if (at === CLOUD_SETUP_PAGE) return <AdminOnly><CloudDesktopKeys /></AdminOnly>;
   if (isAddPlacePage(at)) return <AddPlacePage />;
@@ -270,7 +270,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
           </SettingsRows>
         )}
         <RoutineWakeRow />
-        {has("computer") && browserOn && (
+        {has("computer") && browserOffered && (
           <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
             <SettingsRows>
               <BuiltInBrowserRow />
