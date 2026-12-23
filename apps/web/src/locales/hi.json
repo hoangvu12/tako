@@ -546,6 +546,7 @@
   "dm.title": "{a} और {b}",
   "dm.message": "{name} को संदेश लिखें",
   "dm.halfAway": "{device} के वापस आने पर {name} के संदेश दिखेंगे",
+  "dm.loadFailed": "सभी संदेश लोड नहीं हो सके।",
   "chats.withBots": "दूसरे बॉट के साथ चैट",
   "fold.show": "पूरे हुए {count} दिखाएँ",
   "fold.hide": "पूरे हुए छिपाएँ",

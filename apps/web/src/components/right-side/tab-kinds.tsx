@@ -16,6 +16,7 @@ interface TabContents {
   document: { botId: string; documentId: string; name: string };
   file: { threadId: string; messageId: string; path: string; name: string };
   helper: { botId: string; threadId: string; name: string };
+  dm: { botId: string; withBotId: string; name: string };
   computer: { botId: string; wake?: true };
   screen: { deviceId: string; name: string };
 }
@@ -29,7 +30,7 @@ interface Kind<Tab> {
   belongsTo: "bot" | "app";
   size: "narrow" | "wide";
   expands: (tab: Tab) => boolean;
-  icon: (tab: Tab) => GlyphIcon | "face";
+  icon: (tab: Tab) => GlyphIcon | "face" | "two-faces";
   title: (tab: Tab, bot: Bot | undefined) => string;
   identity: ReadonlyArray<keyof Tab & string>;
   named: boolean;
@@ -66,6 +67,11 @@ const KINDS: { [K in TabKind]: Kind<TabOf<K>> } = {
     icon: () => "face", title: ({ name }) => name,
     Draw: lazyScreen("HelperTab", async () => (await import("./HelperTab")).HelperTab),
     offers: { under: "chat", Rows: lazyScreen("HelperOffers", async () => (await import("./offers")).HelperOffers) },
+  },
+  dm: {
+    belongsTo: "bot", size: "wide", expands: () => false, identity: ["botId", "withBotId"], named: true,
+    icon: () => "two-faces", title: ({ name }) => name,
+    Draw: lazyScreen("DmTab", async () => (await import("./DmTab")).DmTab),
   },
   browser: {
     belongsTo: "bot", size: "wide", expands: () => true, identity: ["botId"], named: false,

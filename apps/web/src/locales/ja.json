@@ -1045,6 +1045,7 @@
   "dm.title": "{a} と {b}",
   "dm.message": "{name} にメッセージ",
   "dm.halfAway": "{name} のメッセージは {device} が戻ると表示されます",
+  "dm.loadFailed": "すべてのメッセージを読み込めませんでした。",
   "chats.withBots": "ほかのボットとのチャット",
   "fold.show": "完了した {count} 件を表示",
   "fold.hide": "完了した項目を隠す",

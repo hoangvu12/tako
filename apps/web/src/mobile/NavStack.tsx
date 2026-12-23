@@ -104,7 +104,7 @@ function slideLayers(layers: { page: HTMLElement; base: HTMLElement | null; dim:
 
 /** Two layers: the list, and a page pushed over it. The page follows the finger back to the list from anywhere on it
  * (a horizontal scroller inside keeps its own drag), and a release finishes or returns by where the flick would land. */
-export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKeep, onSettled, onSlide, onLeave, snappy = false }: {
+export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKeep, onSettled, onSlide, onLeave, snappy = false, ignoresBackGesture = false }: {
   base: ReactNode;
   /** The pushed page, or null for the list alone. */
   page: ReactNode | null;
@@ -124,6 +124,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   onLeave?: () => void;
   /** Use UIKit's unscaled navigation push spring (for sheet sub-pages on non-native platforms). */
   snappy?: boolean;
+  ignoresBackGesture?: boolean;
 }) {
   const navRef = useRef<HTMLDivElement>(null);
   const width = useWidth(navRef);
@@ -332,9 +333,11 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   const backed = useRef(onBack);
   backed.current = onBack;
   const gesture = useRef(false);
+  const ignoresBack = useRef(ignoresBackGesture);
+  ignoresBack.current = ignoresBackGesture;
   useEffect(() => platform?.onBackGesture?.((event) => {
     if (event.phase === "start") {
-      if (!shownNow.current || popping.current) return false;
+      if (!shownNow.current || popping.current || ignoresBack.current) return false;
       takeHold();
       gesture.current = true;
     }

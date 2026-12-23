@@ -996,6 +996,7 @@
   "dm.title": "{a} i {b}",
   "dm.message": "Napisz do: {name}",
   "dm.halfAway": "Wiadomości od {name} pojawią się, gdy {device} wróci",
+  "dm.loadFailed": "Nie udało się wczytać wszystkich wiadomości.",
   "chats.withBots": "Czaty z innymi botami",
   "fold.show": "Pokaż ukończone: {count}",
   "fold.hide": "Ukryj ukończone",

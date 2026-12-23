@@ -930,6 +930,7 @@
   "dm.title": "{a} ve {b}",
   "dm.message": "Mesaj yazın: {name}",
   "dm.halfAway": "{device} geri geldiğinde {name} mesajları görünür",
+  "dm.loadFailed": "Tüm mesajlar yüklenemedi.",
   "chats.withBots": "Diğer botlarla sohbetler",
   "fold.show": "Biten {count} öğeyi göster",
   "fold.hide": "Bitenleri gizle",

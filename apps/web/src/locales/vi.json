@@ -930,6 +930,7 @@
   "dm.title": "{a} và {b}",
   "dm.message": "Nhắn cho {name}",
   "dm.halfAway": "Tin nhắn của {name} sẽ hiện khi {device} hoạt động trở lại",
+  "dm.loadFailed": "Không tải được hết tin nhắn.",
   "chats.withBots": "Trò chuyện với các bot khác",
   "fold.show": "Hiện {count} mục đã xong",
   "fold.hide": "Ẩn mục đã xong",

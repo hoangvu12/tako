@@ -1083,6 +1083,7 @@
   "dm.title": "{a} 和 {b}",
   "dm.message": "傳訊息給 {name}",
   "dm.halfAway": "{device} 恢復後會顯示 {name} 的訊息",
+  "dm.loadFailed": "無法載入所有訊息。",
   "chats.withBots": "與其他機器人的聊天",
   "fold.show": "顯示 {count} 個已完成",
   "fold.hide": "隱藏已完成",

@@ -1,5 +1,5 @@
 import { useContext, useState, type ReactNode } from "react";
-import { Check, Clock3, ShieldCheck, X } from "../icons";
+import { Check, ShieldCheck, X } from "../icons";
 import { api, StoreContext, type Bot, type Message, type OptionCardData } from "@/state/store";
 import { shareLearnedSkillsMode } from "@/lib/feature-flags";
 import { cn } from "@/lib/cn";
@@ -19,9 +19,9 @@ import { yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "./TriggerCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
-import { EventChip, EventLabel, EventLine } from "./EventLine";
-import { Icon, type IconName } from "./Icon";
-import { BotAvatar } from "./Avatar";
+import { EventRow, LINE_ACTION } from "./EventRow";
+import { listOf, type EventLine, type LineIcon } from "@/lib/event-of";
+import type { IconName } from "./Icon";
 import { CardHint } from "./CardHint";
 import { lowerFirst } from "../lib/lower-first";
 import { appActionLine } from "@/lib/app-action";
@@ -221,128 +221,65 @@ export function appliedChange(card: OptionCardData, name: string): { line: strin
   return undefined;
 }
 
-const ROUTINE_EVENT = {
-  create: "chat.event.routineCreated",
-  update: "chat.event.routineUpdated",
-  pause: "chat.event.routinePaused",
-  resume: "chat.event.routineResumed",
-  run_now: "chat.event.routineRan",
-  delete: "chat.event.routineDeleted",
-} as const satisfies Record<string, LocaleKey>;
-const WAIT_EVENT = {
-  waiting: "chat.event.waiting",
-  fired: "chat.event.waitFired",
-  expired: "chat.event.waitExpired",
-  cancelled: "chat.event.waitCancelled",
+const ROUTINE_LINE = {
+  create: ["chat.line.routineCreated", "chat.event.routineCreated"],
+  update: ["chat.line.routineUpdated", "chat.event.routineUpdated"],
+  pause: ["chat.line.routinePaused", "chat.event.routinePaused"],
+  resume: ["chat.line.routineResumed", "chat.event.routineResumed"],
+  run_now: ["chat.line.routineRan", "chat.event.routineRan"],
+  delete: ["chat.line.routineDeleted", "chat.event.routineDeleted"],
+} as const satisfies Record<string, readonly [LocaleKey, LocaleKey]>;
+const WAIT_LINE = {
+  waiting: "chat.line.waitingFor",
+  fired: "chat.line.finishedWaiting",
+  expired: "chat.line.stoppedWaiting",
+  cancelled: "chat.line.stoppedWaiting",
 } as const satisfies Record<string, LocaleKey>;
 
-interface AppliedEvent {
-  label: string;
-  chip?: { icon: IconName; name: string; title?: string };
-  /** Bots the change made or changed, each drawn as its mascot. */
-  bots?: Array<{ name: string; botId?: string }>;
-  forBot?: { name: string; botId?: string };
-}
+const quiet = (icon: LineIcon, words: string, behind?: string, ring = false): EventLine =>
+  ({ icon, words, ring, arrow: Boolean(behind) && !ring, tone: "quiet", ...(behind ? { opens: { kind: "text" as const, text: behind } } : {}) });
+const glyph = (name: IconName): LineIcon => ({ kind: "glyph", name });
+const forBot = (line: EventLine, bot: { name: string } | undefined): EventLine =>
+  bot ? { ...line, words: t("chat.line.forBot", { line: line.words, name: bot.name }) } : line;
+const routineWords = (action: keyof typeof ROUTINE_LINE, name: string) => name ? t(ROUTINE_LINE[action][0], { name }) : t(ROUTINE_LINE[action][1]);
 
-/** An applied change as grok's transcript events read it: what happened, then the thing it happened to. */
-export function appliedEvent(card: OptionCardData): AppliedEvent | undefined {
+export function appliedLines(card: OptionCardData): EventLine[] {
   const routine = card.routineRequest;
   if (routine) {
     const operation = routine.operation;
     const name = routine.undo?.name ?? (operation.action === "create" ? operation.routine.name : "");
     const when = routine.undo?.schedule && operation.action !== "pause" && operation.action !== "delete" && operation.action !== "run_now"
       ? plainWhen(routine.undo.schedule) : "";
-    return {
-      label: t(ROUTINE_EVENT[operation.action]),
-      ...(name ? { chip: { icon: "clock" as const, name, title: when ? `${name}, ${when}` : name } } : {}),
-      ...(operation.forBot ? { forBot: { name: operation.forBot.name, botId: operation.forBot.botId } } : {}),
-    };
+    return [forBot(quiet(glyph("clock"), routineWords(operation.action, name), when), operation.forBot)];
   }
   const wait = card.waitRequest;
-  if (wait) return { label: t(WAIT_EVENT[wait.settled ?? "waiting"]), chip: { icon: "hourglass", name: wait.label } };
+  if (wait) return [quiet(glyph("hourglass"), t(WAIT_LINE[wait.settled ?? "waiting"], { name: wait.label }), undefined, !wait.settled)];
   const webhook = card.webhookRequest;
-  if (webhook) {
-    const name = webhook.undo?.name ?? "";
-    return {
-      label: t(ROUTINE_EVENT[webhook.operation.action]),
-      ...(name ? { chip: { icon: "lightning" as const, name } } : {}),
-      ...(webhook.operation.forBot ? { forBot: { name: webhook.operation.forBot.name, botId: webhook.operation.forBot.botId } } : {}),
-    };
-  }
+  if (webhook) return [forBot(quiet(glyph("lightning"), routineWords(webhook.operation.action, webhook.undo?.name ?? "")), webhook.operation.forBot)];
   const skill = card.skillRequest;
-  if (skill?.learnedBy === "review") return { label: t(skill.action === "create" ? "chat.event.skillLearned" : "chat.event.skillImproved"), chip: { icon: "skills", name: skill.name } };
-  if (skill) return { label: t(skill.action === "create" ? "chat.event.skillAdded" : "chat.event.skillUpdated"), chip: { icon: "skills", name: skill.name } };
+  if (skill) {
+    const key = skill.learnedBy === "review" ? (skill.action === "create" ? "chat.line.skillLearned" : "chat.line.skillImproved")
+      : skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
+    return [quiet(glyph("skills"), t(key, { name: skill.name }))];
+  }
   const profile = card.profileRequest;
-  if (profile) {
-    return { label: t("chat.event.settingsUpdated"), ...(profile.targetBotId !== profile.botId ? { forBot: { name: profile.targetName, botId: profile.targetBotId } } : {}) };
-  }
+  if (profile) return [forBot(quiet(glyph("settings-gear"), t("chat.event.settingsUpdated")), profile.targetBotId !== profile.botId ? { name: profile.targetName } : undefined)];
   const model = card.modelRequest;
-  if (model) {
-    return {
-      label: t("chat.event.modelChanged"), chip: { icon: "chip", name: model.selection.model },
-      ...(model.targetBotId !== model.botId ? { forBot: { name: model.targetName, botId: model.targetBotId } } : {}),
-    };
-  }
+  if (model) return [forBot(quiet(glyph("chip"), t("chat.line.switchedTo", { name: model.selection.model })), model.targetBotId !== model.botId ? { name: model.targetName } : undefined)];
   const setup = card.teamSetupRequest;
-  if (setup?.deletion) return { label: t("chat.event.botDeleted"), chip: { icon: "robot", name: setup.deletion.name } };
-  if (setup?.result) return setupEvents(setup.result)[0] ?? { label: t("chat.event.botsUpdated") };
-  if (card.teamMemoryRequest) {
-    const title = card.subtitle.split(" — ")[0] ?? "";
-    return { label: t("chat.event.teamMemorySaved"), ...(title ? { chip: { icon: "brain" as const, name: title } } : {}) };
+  if (setup?.deletion) return [quiet({ kind: "bot", name: setup.deletion.name }, t("chat.line.botDeleted", { name: setup.deletion.name }))];
+  if (setup?.result) {
+    const bots = (action: "created" | "updated") => setup.result!.bots.filter((bot) => bot.action === action);
+    const named = (key: "chat.line.botCreated" | "chat.line.botUpdated", made: ReturnType<typeof bots>) =>
+      made.length ? [quiet({ kind: "bot", botId: made[0]!.id, name: made[0]!.name }, t(key, { name: listOf(made.map((bot) => bot.name)) }))] : [];
+    return [
+      ...named("chat.line.botCreated", bots("created")),
+      ...named("chat.line.botUpdated", bots("updated")),
+      ...setup.result.newTeams.map((name) => quiet(glyph("people"), t("chat.line.sectionCreated", { name }))),
+    ];
   }
-  return undefined;
-}
-
-/** A setup as plain events: the bots it made, the ones it changed, and any group it made, one line each. */
-function setupEvents(result: NonNullable<NonNullable<OptionCardData["teamSetupRequest"]>["result"]>): AppliedEvent[] {
-  const bots = (action: "created" | "updated") => result.bots.filter((bot) => bot.action === action).map((bot) => ({ name: bot.name, botId: bot.id }));
-  const created = bots("created"), updated = bots("updated");
-  return [
-    ...(created.length ? [{ label: t("chat.event.botCreated"), bots: created }] : []),
-    ...(updated.length ? [{ label: t("chat.event.botsUpdated"), bots: updated }] : []),
-    ...result.newTeams.map((name) => ({ label: t("chat.event.groupMade"), chip: { icon: "people" as const, name } })),
-  ];
-}
-
-function botChip(bot: { name: string; botId?: string }, known: readonly Bot[] | undefined) {
-  const found = known?.find((one) => one.id === bot.botId || one.name === bot.name);
-  return (
-    <EventChip key={bot.botId ?? bot.name} wideGap title={bot.name}
-      leading={<BotAvatar bot={found ?? { name: bot.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />}>
-      {bot.name}
-    </EventChip>
-  );
-}
-
-function AppliedEventLine({ event, bots }: { event: AppliedEvent; bots: readonly Bot[] | undefined }) {
-  return <EventLine><AppliedEventParts event={event} bots={bots} /></EventLine>;
-}
-
-function AppliedEventParts({ event, bots }: { event: AppliedEvent; bots: readonly Bot[] | undefined }) {
-  const chip = event.chip;
-  const many = event.bots && event.bots.length > 2;
-  return (
-    <>
-      <EventLabel>{event.label}</EventLabel>
-      {chip && (
-        <EventChip
-          leading={<Icon name={chip.icon} size={12} />}
-          title={chip.title ?? chip.name}
-        >
-          {chip.name}
-        </EventChip>
-      )}
-      {event.bots && (many
-        ? <>{botChip(event.bots[0]!, bots)}<EventLabel tone="tertiary">{t("chat.event.andMore", { count: event.bots.length - 1 })}</EventLabel></>
-        : event.bots.map((bot, index) => index ? [<EventLabel key={`and-${index}`} tone="tertiary">{t("chat.event.and")}</EventLabel>, botChip(bot, bots)] : botChip(bot, bots)))}
-      {event.forBot && (
-        <>
-          <EventLabel tone="tertiary">{t("chat.event.for")}</EventLabel>
-          {botChip(event.forBot, bots)}
-        </>
-      )}
-    </>
-  );
+  if (card.teamMemoryRequest) return [quiet(glyph("brain"), t("chat.event.teamMemorySaved"), card.subtitle.split(" — ")[0])];
+  return [];
 }
 
 function AppliedChangeLine({
@@ -388,31 +325,19 @@ function AppliedChangeLine({
   };
   const sharedNames = shared?.assigned.filter((bot) => bot.botId !== skill?.botId).map((bot) => bot.name) ?? [];
   const skippedNames = shared?.skipped.map((bot) => bot.name) ?? [];
-  const setup = card.teamSetupRequest?.result && !card.teamSetupRequest.deletion ? setupEvents(card.teamSetupRequest.result) : null;
-  const events = setup?.length ? setup : [appliedEvent(card)].filter((event) => event !== undefined);
-  const bots = store?.state.bots;
-  const last = events.length - 1;
+  const lines = appliedLines(card);
+  const last = lines.length - 1;
+  const note = "shrink-0 whitespace-nowrap text-ink-tertiary";
   return (
     <div className="flex w-full flex-col items-center gap-1" data-applied-change="">
-      {events.map((event, index) => index < last ? <AppliedEventLine key={index} event={event} bots={bots} /> : (
-        <EventLine key={index}>
-          <AppliedEventParts event={event} bots={bots} />
-          {shared && !undone && (
-            <EventLabel tone="tertiary">· {sharedNames.length ? t("approval.applied.sharedSkill", { names: sharedNames.join(", ") }) : t("approval.applied.sharedSkillNobody")}</EventLabel>
-          )}
-          {undone && !card.waitRequest && <EventLabel tone="tertiary">· {t("approval.applied.undone")}</EventLabel>}
-          {canUndo && (
-            <EventChip onClick={undo} disabled={undoing} className="disabled:opacity-60">
-              {undoing ? t("automations.card.undoing") : t("automations.card.undo")}
-            </EventChip>
-          )}
-          {canShare && (
-            <EventChip onClick={share} disabled={sharing} className="disabled:opacity-60">
-              {sharing ? t("approval.applied.sharingSkill") : t("approval.applied.shareSkill")}
-            </EventChip>
-          )}
-        </EventLine>
-      ))}
+      {lines.map((line, index) => <EventRow key={index} line={line} botId="" beside={index === last && (
+        <>
+          {shared && !undone && <span className={note}>· {sharedNames.length ? t("approval.applied.sharedSkill", { names: sharedNames.join(", ") }) : t("approval.applied.sharedSkillNobody")}</span>}
+          {undone && !card.waitRequest && <span className={note}>· {t("approval.applied.undone")}</span>}
+          {canUndo && <button type="button" onClick={undo} disabled={undoing} className={LINE_ACTION}>{undoing ? t("automations.card.undoing") : t("automations.card.undo")}</button>}
+          {canShare && <button type="button" onClick={share} disabled={sharing} className={LINE_ACTION}>{sharing ? t("approval.applied.sharingSkill") : t("approval.applied.shareSkill")}</button>}
+        </>
+      )} />)}
       {shared && !undone && skippedNames.length > 0 && (
         <div className="text-center text-[12px] leading-4 text-ink-tertiary">{t("approval.applied.shareSkipped", { names: skippedNames.join(", ") })}</div>
       )}
@@ -426,7 +351,7 @@ function AppliedChangeLine({
 
 /** Whether a settled card left a change grok would show as a transcript event. */
 export function showsSettledChange(card: OptionCardData | undefined): card is OptionCardData {
-  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && appliedEvent(card) && appliedChange(card, ""));
+  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && appliedLines(card).length > 0 && appliedChange(card, ""));
 }
 
 /** A settled change, in a chat that talks in bubbles: one event line. Only a change that applied on its own can be undone here. */
@@ -469,6 +394,18 @@ export function doneStepLine(tool: string | undefined): string | null {
   return key ? t(key) : null;
 }
 
+const DENIED_STEP: Partial<Record<string, LocaleKey>> = {
+  Bash: "chat.line.deniedCommand", shell: "chat.line.deniedCommand", execute: "chat.line.deniedCommand",
+  Write: "chat.line.deniedEdit", Edit: "chat.line.deniedEdit", edit: "chat.line.deniedEdit",
+  Read: "chat.line.deniedRead", read: "chat.line.deniedRead",
+  WebFetch: "chat.line.deniedPage", fetch: "chat.line.deniedPage",
+};
+
+function deniedLine(tool: string | undefined): string {
+  const key = tool ? DENIED_STEP[tool] : undefined;
+  return key ? t(key) : t("chat.line.deniedOther", { what: lowerFirst(toolLabel(tool)) });
+}
+
 function firstLineOf(text: string): string {
   const line = text.split("\n", 1)[0] ?? "";
   return line.length > 80 ? `${line.slice(0, 79)}…` : line;
@@ -480,25 +417,18 @@ function CompactApprovalRow({
   detail,
   showDetailInline,
   outcome,
-  allowed,
-  expired = false,
   byVoice,
   waiting,
   answeredBelow,
-  quietOutcome = false,
 }: {
   header: string;
   summary?: string;
   detail: string;
   showDetailInline: boolean;
   outcome?: string;
-  allowed: boolean;
-  expired?: boolean;
   byVoice: ReactNode;
   waiting: boolean;
   answeredBelow: boolean;
-  /** An allowed step needs no "Allowed": the line already says what it did. */
-  quietOutcome?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const toggle = () => setOpen((value) => !value);
@@ -510,48 +440,30 @@ function CompactApprovalRow({
     );
   }
   if (!waiting) {
-    // grok's answered permission: one centered grey line of what was decided, nothing to press but the details
+    const behind = [summary, detail].filter(Boolean).join("\n");
     return (
-      <div data-approval-row="settled" className="flex w-full flex-col items-center text-center text-[12px] leading-4 text-ink-secondary">
-        <p className="max-w-[560px] break-words">
-          <span>{header}</span>
-          {summary && <span> · {summary}</span>}
-          {quietOutcome
-            ? <span className="sr-only" aria-live="polite">{outcome}</span>
-            : <span aria-live="polite"> · {outcome ?? t("approval.status.waitingAnswer")}</span>}
-          {byVoice && <> {byVoice}</>}
-          {detail && (
-            <> <button type="button" aria-expanded={open} onClick={toggle}
-              className="rounded px-0.5 text-ink-tertiary underline-offset-2 hover:text-ink-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-              {open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-            </button></>
-          )}
-        </p>
-        {open && (
-          <pre tabIndex={0} aria-label={t("approval.aria.details")}
-            className="mt-1.5 max-h-40 w-full max-w-[560px] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-[13px] leading-[18px] text-ink">
-            <RevealedText text={detail} />
-          </pre>
-        )}
+      <div data-approval-row="settled" className="contents">
+        <span className="sr-only" aria-live="polite">{outcome}</span>
+        <EventRow botId="" line={{ icon: { kind: "glyph", name: "shield" }, words: header, ring: false, arrow: Boolean(behind), tone: "quiet" }} beside={byVoice}
+          behind={behind ? (
+            <pre tabIndex={0} aria-label={t("approval.aria.details")}
+              className="max-h-40 w-full max-w-[560px] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-[13px] leading-[18px] text-ink">
+              <RevealedText text={behind} />
+            </pre>
+          ) : undefined} />
       </div>
     );
   }
   return (
     <div
-      data-tour={waiting ? "approval" : undefined}
-      data-approval-row={waiting ? "pending" : "settled"}
-      className={cn("w-full max-w-[840px] text-[13px]", waiting ? "text-ink-secondary" : "text-ink-tertiary")}
+      data-tour="approval"
+      data-approval-row="pending"
+      className="w-full max-w-[840px] text-[13px] text-ink-secondary"
     >
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
-        {waiting
-          ? <ShieldCheck size={14} className="shrink-0 self-center text-accent" aria-hidden="true" />
-          : allowed
-            ? <Check size={14} className="shrink-0 self-center text-success" aria-hidden="true" />
-            : expired
-              ? <Clock3 size={14} className="shrink-0 self-center" aria-hidden="true" />
-              : <X size={14} className="shrink-0 self-center" aria-hidden="true" />}
-        <span className={cn("min-w-0 break-words", waiting && "text-ink")}>{header}</span>
-        {summary && <span className="min-w-0 break-words">{waiting ? summary : `· ${summary}`}</span>}
+        <ShieldCheck size={14} className="shrink-0 self-center text-accent" aria-hidden="true" />
+        <span className="min-w-0 break-words text-ink">{header}</span>
+        {summary && <span className="min-w-0 break-words">{summary}</span>}
         {detail && showDetailInline && (
           <span role="group" aria-label={t("approval.aria.details")} className="min-w-0 max-w-full">
             <button
@@ -565,9 +477,7 @@ function CompactApprovalRow({
             </button>
           </span>
         )}
-        {quietOutcome
-          ? <span className="sr-only" aria-live="polite">{outcome}</span>
-          : <span className="shrink-0" aria-live="polite">· {outcome ?? t("approval.status.waitingAnswer")}</span>}
+        <span className="shrink-0" aria-live="polite">· {outcome ?? t("approval.status.waitingAnswer")}</span>
         {byVoice}
         {detail && !showDetailInline && (
           <button
@@ -645,7 +555,8 @@ export function ApprovalCard({
     const allowed = settled === "allow" && !expired;
     const done = !waiting && allowed && !ask && !outbound ? doneStepLine(displayTool) : null;
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
-    const header = done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
+    const settledWords = waiting ? null : expired ? t("chat.line.didntRun") : allowed ? null : deniedLine(displayTool);
+    const header = settledWords ?? done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
       ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
       : bot
         ? t("approval.card.namedWantsTo", { name: bot.name, action: lowerFirst(toolLabel(displayTool)) })
@@ -656,10 +567,7 @@ export function ApprovalCard({
         summary={outbound?.summary || undefined}
         detail={ask?.detail ?? card.subtitle}
         showDetailInline={waiting && !outbound && !appLine}
-        quietOutcome={!waiting && allowed}
         outcome={outcome}
-        allowed={allowed}
-        expired={expired}
         byVoice={byVoice}
         waiting={waiting}
         answeredBelow={Boolean(card.requestId && card.tool && !card.dismissed)}

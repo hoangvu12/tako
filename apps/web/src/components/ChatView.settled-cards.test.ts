@@ -88,12 +88,11 @@ describe("a settled card in a simple chat", () => {
     expect(dismissed?.querySelector("button")).toBeNull();
   });
 
-  it("folds a decided permission to one centred grey line", async () => {
+  it("folds a decided permission to one grey line that says what the person decided", async () => {
     await draw(transcript([card("c1", { ...permission, answered: "deny" })]));
     const row = document.querySelector<HTMLElement>('[data-approval-row="settled"]');
     expect(row).not.toBeNull();
-    expect(row!.className).toContain("text-center");
-    expect(row!.textContent).toContain(t("approval.status.denied"));
+    expect(row!.textContent).toContain(t("chat.line.deniedCommand"));
   });
 
   it("leaves no row for a stopped question", async () => {

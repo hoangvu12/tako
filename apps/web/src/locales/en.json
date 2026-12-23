@@ -1608,6 +1608,7 @@
   "dm.title": "{a} and {b}",
   "dm.message": "Message {name}",
   "dm.halfAway": "{name}'s messages show when {device} is back",
+  "dm.loadFailed": "Couldn't load all messages.",
   "chats.withBots": "Chats with other bots",
   "fold.show": "Show {count} finished",
   "fold.hide": "Hide finished",

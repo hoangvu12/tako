@@ -1536,6 +1536,7 @@
   "dm.title": "{a} und {b}",
   "dm.message": "Nachricht an {name}",
   "dm.halfAway": "Die Nachrichten von {name} erscheinen, wenn {device} wieder da ist",
+  "dm.loadFailed": "Nicht alle Nachrichten konnten geladen werden.",
   "chats.withBots": "Chats mit anderen Bots",
   "fold.show": "{count} fertige anzeigen",
   "fold.hide": "Fertige ausblenden",

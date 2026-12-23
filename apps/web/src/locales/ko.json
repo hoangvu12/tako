@@ -1122,6 +1122,7 @@
   "dm.title": "{a}, {b}",
   "dm.message": "{name}에게 메시지 보내기",
   "dm.halfAway": "{device}이(가) 돌아오면 {name}의 메시지가 표시돼요",
+  "dm.loadFailed": "모든 메시지를 불러오지 못했습니다.",
   "chats.withBots": "다른 봇과의 채팅",
   "fold.show": "완료된 {count}개 보기",
   "fold.hide": "완료된 항목 숨기기",

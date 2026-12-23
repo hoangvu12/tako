@@ -2,6 +2,7 @@ import { approvalCardOutcome } from "./ApprovalCard";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 import { peerLine } from "@/lib/peer-message";
+import { eventOf } from "@/lib/event-of";
 import { isReceipt } from "@/lib/receipts"; import { hiddenChatLine } from "@/lib/hidden-chat-line";
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
 import { t } from "@/lib/i18n";
@@ -107,6 +108,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
     if (last.helperIntro) return t(bot.chiefOfStaff ? "helperIntro.single" : "helperIntro.hi.helper", { name: bot.name });
     return (last.card.requestId && last.card.tool && !last.card.questionRequest && approvalCardOutcome(last.card)) || last.card.title;
   }
+  if (last.botJob || last.opened || last.event) return eventOf(last, { botId: bot.id })?.words ?? "";
   if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances), last.dataResult);
   if (last.kind === "connector" && last.connector) return sidebarConnectorPreview(last.connector, t);
   if (last.kind === "routine.run" && last.routineRun) return automationRunPreview(last.routineRun);

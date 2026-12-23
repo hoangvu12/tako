@@ -50,6 +50,7 @@ const draw = (bot: Bot) => {
 const ask: Message = { id: "u1", role: "user", kind: "text", text: "Write a 250 word poem about cheese", at: Date.now() - 2_000 };
 
 const stopped = () => container.querySelector("[data-turn-stopped]");
+const lines = () => [...container.querySelectorAll("[data-event-line]")].map((line) => line.textContent);
 const said = () => [...container.querySelectorAll("[data-message-row]")].map((row) => row.textContent ?? "");
 // the word comes once the working line has left (140ms)
 const settle = () => new Promise((done) => setTimeout(done, LINE_SPECS[WORKING_LINE].exitMs + 80));
@@ -63,10 +64,10 @@ it("says Stopped once, quietly, as soon as the working line has left, before the
   await settle();
   expect(stopped()?.textContent).toBe(t("chat.turnStopped"));
   expect(stopped()?.getAttribute("role")).toBe("status");
-  // still there once the server says the bot is idle, and no second row says it again
   draw(scout([ask, { id: "s1", role: "bot", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true }, at: Date.now() }], false));
-  expect(container.querySelectorAll("[data-turn-stopped]")).toHaveLength(1);
-  expect(container.textContent?.split(t("chat.turnStopped")).length).toBe(2);
+  expect(stopped()).toBeNull();
+  expect(lines()).toEqual([t("chat.line.youStoppedThis")]);
+  expect(container.textContent).not.toContain(t("chat.turnStopped"));
 });
 
 it("keeps what the bot said before the press, and never lets in a bubble of that turn that lands after it", async () => {
@@ -95,12 +96,13 @@ it("settles the words streamed by the press as a bubble at once, and the server'
   expect(container.querySelector('[data-message-row][data-arrival]')).toBeNull();
 });
 
-it("remembers a Stop from another window by the server's row, and says nothing once the person writes again", () => {
+it("says a Stop from another window by the server's row, and keeps that line in place when the person writes again", () => {
   const stopRow: Message = { id: "s1", role: "bot", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true }, at: Date.now() };
   draw(scout([ask, { id: "b1", role: "bot", kind: "text", text: "Cheese, oh cheese", at: Date.now() }, stopRow], false));
-  expect(stopped()).not.toBeNull();
+  expect(lines()).toEqual([t("chat.line.youStoppedThis")]);
   draw(scout([ask, stopRow, { id: "u2", role: "user", kind: "text", text: "Go on", at: Date.now() }], false));
   expect(stopped()).toBeNull();
+  expect(lines()).toEqual([t("chat.line.youStoppedThis")]);
 });
 
 it("says nothing for a turn nobody stopped", () => {

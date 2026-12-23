@@ -23,6 +23,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => null }));
 
 const { FailedTurnRow } = await import("./ChatView");
 const { activityPreview } = await import("@/lib/failed-turn");
+const { eventOf } = await import("@/lib/event-of");
 const cause = "Stopped because the tool call “read_file” failed. The bot's reply isn't proof the work was done; the failed step shows the error.";
 const show = (tool: NonNullable<Message["tool"]>) => renderToStaticMarkup(createElement(FailedTurnRow, { tool, engine: undefined, onRetry: vi.fn() }));
 
@@ -30,14 +31,10 @@ beforeEach(() => setLocale("en"));
 afterEach(() => setLocale("en"));
 
 describe("a turn whose reply came back but a step failed", () => {
-  it("reads as partly done, not as a broken turn, with the cause kept off screen for Copy details, and Retry kept", () => {
-    const html = show(failedTurnTool(cause, { terminal: true, partial: true }));
-    expect(html).toContain("Partly done. The reply came back, but a step didn&#x27;t work");
-    expect(html).toContain("warning");
-    expect(html).not.toMatch(/danger|gi-triangle-alert|gi-alert-triangle/);
-    expect(html).not.toContain("Stopped because the tool call");
-    expect(html).toContain(">Copy details</span>");
-    expect(html).toContain("Retry");
+  it("reads as one quiet line, not as a broken turn, with the cause one press away", () => {
+    const tool = failedTurnTool(cause, { terminal: true, partial: true });
+    expect(show(tool)).toBe("");
+    expect(eventOf({ id: "m1", role: "bot", kind: "activity", at: 1, tool }, { botId: "fox" })).toMatchObject({ words: "Partly done", tone: "quiet", opens: { kind: "text", text: cause } });
   });
 
   it("shows nothing under a reply that already said what failed", () => {
