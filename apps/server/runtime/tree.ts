@@ -139,6 +139,6 @@ export function restartNote(n: Assignment, children: readonly Assignment[], name
       : child.status === "completed" ? "resumed once in place and told to check what it had already done"
       : !isTerminal(child) ? "resuming once in place, told to check what it had already done"
       : `set to resume once but ended ${child.status} before finishing, so it may be partly done: see its result`})`);
-  const teammates = cut.length ? `A restart cut these teammates' turns: ${cut.join("; ")}. Check their results as usual.` : "";
-  return own || teammates ? `${[own, teammates].filter(Boolean).join(" ")}\n` : "";
+  const others = cut.length ? `A restart cut these bots' turns: ${cut.join("; ")}. Check their results as usual.` : "";
+  return own || others ? `${[own, others].filter(Boolean).join(" ")}\n` : "";
 }

@@ -9,7 +9,7 @@ const root: Assignment = {
   requester: { kind: "person", threadId: "chief-chat" },
   assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "chief-chat" } },
   mode: "work", reply: "resume", brief: "Tell the builder", status: "waiting", level: "ask", levelSource: "own",
-  executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, result: "", rework: false, version: 1,
+  executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, result: "", version: 1,
 };
 const child: Assignment = {
   ...root, id: "as-1", parentId: "gen-1", depth: 1, brief: "FYI: the mailbox moved.", status: "running",

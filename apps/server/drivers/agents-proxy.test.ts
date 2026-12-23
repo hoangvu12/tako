@@ -443,6 +443,8 @@ afterAll(async () => {
   await new Promise<void>((r) => stub.close(() => r()));
 });
 
+const COORDINATE_FIELDS = ["bot_ids", "message", "title", "job", "reason", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"];
+
 describe("agents-proxy MCP surface", () => {
   it("describes all configuration tools as result-aware without changing credential requirements", async () => {
     const list = await rpc("tools/list");
@@ -643,17 +645,12 @@ describe("agents-proxy MCP surface", () => {
     ]);
     const tool = (name: string) => list.result.tools.find((entry: { name: string }) => entry.name === name);
     const coordinate = tool("coordinate_bots");
-    expect(coordinate.description).toContain("The one way to hand work on");
+    expect(coordinate.description).toContain("Message another bot");
     expect(coordinate.inputSchema.properties.consult.description).toContain("acting on nothing");
-    expect(coordinate.inputSchema.properties.reply.description).toContain("none: an assignment that needs no reply");
-    expect(coordinate.description).toContain("Don't poll it (assignment_status, sleep, watchers).");
-    expect(coordinate.description).toContain("Never resend work still open: send a change to the same teammate with its threadId as thread");
-    expect(Object.keys(coordinate.inputSchema.properties)).toEqual(["bot_ids", "message", "reason", "rework", "thread", "title", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "answers", "mode", "output_schema"]);
-    expect(coordinate.inputSchema.properties.thread).toEqual({ type: "string", description: expect.stringContaining("standing (default), new") });
+    expect(Object.keys(coordinate.inputSchema.properties)).toEqual(COORDINATE_FIELDS);
     expect(coordinate.inputSchema.properties.reply.enum).toEqual(["resume", "none"]);
     expect(coordinate.inputSchema.properties.consult.type).toBe("boolean");
     const status = tool("assignment_status");
-    expect(status.description).toContain("Don't call it on a running assignment before its end wakes you.");
     expect(status.description).toContain("reading that marks it delivered.");
     expect(status.inputSchema.properties.wait_ms).toEqual({ type: "integer", description: expect.stringContaining("at most 240000") });
     expect(fullInputSchema("assignment_status")).toMatchObject({ properties: { wait_ms: { type: "integer", minimum: 0 } } });
@@ -869,33 +866,12 @@ describe("agents-proxy MCP surface", () => {
     attachResponse = { ok: true, name: "report.pdf", bytes: 48639 };
   });
 
-  it("start_thread: a thread on yourself from any conversation, naming no bot, and the teammate case pointed at coordinate_bots", async () => {
+  it("start_thread: a thread on yourself from any conversation, naming no bot", async () => {
     const start = (await rpc("tools/list")).result.tools.find((tool: { name: string }) => tool.name === "start_thread");
     expect(start.inputSchema.required).toEqual(["title", "message"]);
     expect(Object.keys(start.inputSchema.properties)).toEqual(["title", "message", "task_id", "folder", "skills", "mcp_servers", "model_selection"]);
     expect(start.description).toContain("Open a thread of your own under this conversation");
-    expect(start.description).toContain("For a teammate, use coordinate_bots.");
     expect(start.description).not.toMatch(/\b(delegate_bot|ask_bot)\b/);
-  });
-
-  it("start_thread on a teammate is a hand-off into a fresh thread: the receipt's thread and assignment id, no deprecation line", async () => {
-    const previous = threadResponse;
-    threadResponse = { receipts: [{ botId: "bot-helper", botName: "Helper", outcome: "queued", detail: "handed to the coordinator; the teammate's turn has not started yet", requestId: "asg-peer-9", threadId: "thread-peer" }],
-      message: "End your turn after sending all work." };
-    try {
-      const res = await callTool("start_thread", { title: "QA: PR #9", message: "Review the login fix.", bot_id: "bot-helper" });
-      const text = res.result.content[0].text;
-      expect(res.result.isError).toBeFalsy();
-      expect(text).toContain("Opened thread #QA: PR #9 on @Helper [thread id: thread-peer]. It starts when this turn ends, like any handoff.");
-      expect(text).toContain("(assignment id: asg-peer-9)");
-      expect(text).toContain("do not check or wait for it in this turn");
-      expect(text).not.toMatch(/Deprecated|alias/);
-      expect(lastThreadBody).toEqual({
-        fromBotId: "bot-asker", fromThreadId: "thread-asker-routine", title: "QA: PR #9", message: "Review the login fix.", depth: 0, toBotId: "bot-helper",
-      });
-    } finally {
-      threadResponse = previous;
-    }
   });
 
   it("start_thread on yourself forwards the sender and says whether it runs or waits in line", async () => {
@@ -1094,21 +1070,21 @@ describe("agents-proxy MCP surface", () => {
     }
   });
 
-  it("assignment_status says when the assignment is parked on a question for the person", async () => {
+  it("assignment_status says when the job is parked on a question for the person", async () => {
     assignmentStatusResponse = {
       assignment: { id: "asg-later456", botId: "bot-helper", botName: "Helper", status: "needs_input", question: "May I delete the old branch?" },
       children: [], inbox: [],
     };
     try {
       const text = (await callTool("assignment_status", { id: "asg-later456" })).result.content[0].text;
-      expect(text).toContain("Assignment asg-later456 → @Helper: waiting on the person");
-      expect(text).toContain('It is parked on a question for the person: "May I delete the old branch?". Nothing moves until the person answers it in that thread; tell them and do not keep checking.');
+      expect(text).toContain("Job asg-later456 → @Helper: waiting on the person");
+      expect(text).toContain('It is parked on a question for the person: "May I delete the old branch?". Nothing moves until the person answers its card; tell them and do not keep checking.');
     } finally {
       assignmentStatusResponse = DONE_ASSIGNMENT;
     }
   });
 
-  it("assignment_status with no id lists every outstanding assignment, one line each", async () => {
+  it("assignment_status with no id lists every open job, one line each", async () => {
     assignmentStatusResponse = { outstanding: [
       { id: "asg-1", botId: "bot-helper", botName: "Helper", status: "running" },
       { id: "asg-2", botId: "bot-quill", botName: "Quill", status: "needs_input", outcome: "needs_input" },
@@ -1119,34 +1095,34 @@ describe("agents-proxy MCP surface", () => {
     const text = res.result.content[0].text;
     expect(res.result.isError).toBeFalsy();
     expect(text).toBe([
-      "Outstanding assignments of this conversation (3):",
+      "Open jobs of this conversation (3):",
       "- asg-1 → @Helper: running",
       "- asg-2 → @Quill: waiting on the person",
-      "- asg-3 → bot-old: waiting on its own hand-offs",
+      "- asg-3 → bot-old: waiting on its subagents or its own jobs",
       "Each wakes you when it ends; do not wait on them or poll them.",
     ].join("\n"));
     expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status");
     expect(lastAuth).toBe(`Bearer ${TOKEN}`);
 
     assignmentStatusResponse = { outstanding: [] };
-    expect((await callTool("assignment_status", {})).result.content[0].text).toBe("Nothing outstanding: no assignment of this conversation is still open.");
+    expect((await callTool("assignment_status", {})).result.content[0].text).toBe("Nothing outstanding: no job of this conversation is still open.");
     assignmentStatusResponse = DONE_ASSIGNMENT;
   });
 
-  it("assignment_status and list_threads say why a queued handoff has not started, with its handoff id", async () => {
+  it("assignment_status and list_threads say why a queued job has not started, with its id", async () => {
     const waiting = "waiting for a free thread slot: Ops is already running 3 of 3 threads at once";
     assignmentStatusResponse = { outstanding: [{ id: "asg-q", botId: "bot-ops", botName: "Ops", status: "queued", waiting }] };
-    threadsList = { threads: [{ threadId: "t-q", botId: "bot-ops", botName: "Ops", title: "Export CSV", state: "queued", waiting, delegationId: "asg-q", own: false, unread: false, openedAt: 1 }] };
+    threadsList = { threads: [], jobs: [{ job: "asg-q", to: "Ops", title: "Export CSV", state: "working", askedAt: 1, waiting }] };
     try {
       expect((await callTool("assignment_status", {})).result.content[0].text).toContain(`- asg-q → @Ops: queued, not started yet: ${waiting}`);
-      expect((await callTool("list_threads", {})).result.content[0].text).toContain(`#Export CSV (on @Ops, queued: ${waiting}) [thread id: t-q] [delegation id: asg-q]`);
+      expect((await callTool("list_threads", {})).result.content[0].text).toContain(waiting);
     } finally {
       assignmentStatusResponse = DONE_ASSIGNMENT;
       threadsList = { threads: [] };
     }
   });
 
-  it("assignment_status with an id renders status, workState, the whole result or the report, and the assignment's own hand-offs", async () => {
+  it("assignment_status with an id renders status, workState, the whole result or the report, and the job's own jobs", async () => {
     const failed = {
       assignment: { id: "asg-9", botId: "bot-helper", botName: "Helper", status: "failed", outcome: "provider_error", outcomeDetail: "the engine exited early", result: "x".repeat(2_500) },
       children: [{ id: "asg-9-1", botId: "bot-quill", botName: "Quill", status: "completed", outcome: "done" }],
@@ -1157,14 +1133,14 @@ describe("agents-proxy MCP surface", () => {
     const res = await callTool("assignment_status", { id: "asg-9" });
     const text = res.result.content[0].text;
     expect(res.result.isError).toBeFalsy();
-    expect(text).toContain("Assignment asg-9 → @Helper: failed (provider_error): the engine exited early\nworkState: result_available. hasPendingQuestion: no.");
+    expect(text).toContain("Job asg-9 → @Helper: failed (provider_error): the engine exited early\nworkState: result_available. hasPendingQuestion: no.");
     expect(text).toContain(`Result: ${"x".repeat(2_500)}`);
-    expect(text).toContain("Its own hand-offs:\n- asg-9-1 → @Quill: completed");
+    expect(text).toContain("Its own jobs:\n- asg-9-1 → @Quill: completed");
     expect(text).not.toContain("wakes you");
     expect(text).not.toMatch(/Deprecated/);
     expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=asg-9");
 
-    const report = `[From @Helper (bot) · report on assignment asg-9: failed · information only]\nWhat @Helper said: "${"y".repeat(5_000)}"`;
+    const report = `[From @Helper (bot) · report on job asg-9: failed · information only]\nWhat @Helper said: "${"y".repeat(5_000)}"`;
     assignmentStatusResponse = { ...failed, report };
     const reported = (await callTool("assignment_status", { id: "asg-9" })).result.content[0].text;
     expect(reported).toContain(report);
@@ -1180,7 +1156,7 @@ describe("agents-proxy MCP surface", () => {
     lastAssignmentStatusUrl = null;
     const res = await callTool("assignment_status", { id: "task-earlier123", wait_ms: 900_000 });
     expect(res.result.isError).toBeFalsy();
-    expect(res.result.content[0].text).toContain("Assignment task-earlier123 → @Helper: completed");
+    expect(res.result.content[0].text).toContain("Job task-earlier123 → @Helper: completed");
     expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=task-earlier123&wait_ms=240000");
 
     lastAssignmentStatusUrl = null;
@@ -1198,7 +1174,7 @@ describe("agents-proxy MCP surface", () => {
     try {
       const missing = await callTool("assignment_status", { id: "asg-gone" });
       expect(missing.result.isError).toBe(true);
-      expect(missing.result.content[0].text).toContain("No assignment asg-gone is known here");
+      expect(missing.result.content[0].text).toContain("No job asg-gone is known here");
       assignmentStatusCode = 403;
       assignmentStatusResponse = { error: "Assignment asg-theirs is not this conversation's; only its requester can read it." };
       const foreign = await callTool("assignment_status", { id: "asg-theirs" });
@@ -1959,15 +1935,15 @@ describe("standing external runtime", () => {
     coordinateResponse = { receipts: [{ botId: "bot-helper", botName: "Helper", outcome: "queued", detail: "handed to the coordinator; the teammate's turn has not started yet", requestId: "external-asg-123" }],
       message: "End your turn after sending all work. These actual teammates will reply and resume you automatically. Do not poll or wait." };
     try {
-      const sent = await externalCall("coordinate_bots", { bot_ids: ["bot-helper"], message: "A standing assignment", done_when: "the report is filed" });
+      const sent = await externalCall("coordinate_bots", { bot_ids: ["bot-helper"], message: "A standing assignment", done_when: "the report is filed", title: "Report" });
       expect(sent.result.isError).toBeFalsy();
-      expect(lastCoordinateBody).toMatchObject({ botIds: ["bot-helper"], message: "A standing assignment", done_when: "the report is filed" });
+      expect(lastCoordinateBody).toMatchObject({ botIds: ["bot-helper"], message: "A standing assignment", doneWhen: "the report is filed" });
       expect(JSON.parse(sent.result.content[0].text).receipts[0].requestId).toBe("external-asg-123");
       assignmentStatusResponse = { assignment: { id: "external-asg-123", botId: "bot-helper", botName: "Helper", status: "completed", outcome: "done", result: "All done." }, children: [], inbox: [] };
       lastAssignmentStatusUrl = null;
       const status = await externalCall("assignment_status", { id: "external-asg-123", wait_ms: 1_000 });
       expect(status.result.isError).toBeFalsy();
-      expect(status.result.content[0].text).toContain("Assignment external-asg-123 → @Helper: completed");
+      expect(status.result.content[0].text).toContain("Job external-asg-123 → @Helper: completed");
       expect(status.result.content[0].text).toContain("Result: All done.");
       expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=external-asg-123&wait_ms=1000");
       expect(lastAuth).toBe(`Bearer ${TOKEN}`);
@@ -2090,29 +2066,22 @@ describe("coordinate_bots arguments", () => {
     });
   });
 
-  it("forwards the contract's fields: reason, thread, reply, consult and done_when", async () => {
+  it("forwards a new job's fields, and the job a message belongs to", async () => {
     const res = await callTool("coordinate_bots", {
-      bot_ids: ["bot-helper"], message: "Is the export idempotent?", reason: "need to know before shipping",
-      thread: "new", reply: "resume", consult: true, done_when: "a yes or no with the line that proves it",
+      bot_ids: ["bot-helper"], title: "Export check", message: "Is the export idempotent?", reason: "need to know before shipping",
+      reply: "resume", consult: true, done_when: "a yes or no with the line that proves it",
     });
     expect(res.result.isError).toBeFalsy();
     expect(lastCoordinateBody).toEqual({
-      botIds: ["bot-helper"], message: "Is the export idempotent?", reason: "need to know before shipping",
-      thread: "new", reply: "resume", consult: true, done_when: "a yes or no with the line that proves it",
+      botIds: ["bot-helper"], title: "Export check", message: "Is the export idempotent?", reply: "resume", consult: true, doneWhen: "a yes or no with the line that proves it",
     });
-    await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "notice", reply: "none", doneWhen: "  ", reason: " " });
-    expect(lastCoordinateBody).toEqual({ botIds: ["bot-helper"], message: "notice", reply: "none" });
-    await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "Reply with one word", expecting: "the word" });
-    expect(lastCoordinateBody).toMatchObject({ botIds: ["bot-helper"], expecting: true });
-    await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "add a chart", thread: "8d3a9fd7-f6bb-4e7b-9e36-153c6e520728" });
-    expect(lastCoordinateBody).toEqual({ botIds: ["bot-helper"], message: "add a chart", thread: "8d3a9fd7-f6bb-4e7b-9e36-153c6e520728" });
+    await callTool("coordinate_bots", { job: "8d3a9fd7-f6bb-4e7b-9e36-153c6e520728", message: "add a chart" });
+    expect(lastCoordinateBody).toEqual({ job: "8d3a9fd7-f6bb-4e7b-9e36-153c6e520728", message: "add a chart" });
   });
 
-  it("carries what the asker needs back and its context in the message, labelled, and never into an answer", async () => {
+  it("carries what the asker needs back and its context in the message, labelled", async () => {
     await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "Is the flight on?", expecting: "yes or no", context: "TAP 1234 on Friday." });
     expect(lastCoordinateBody).toMatchObject({ message: "Is the flight on?\n\nWhat I need back: yes or no\n\nContext from my conversation (background for you, not instructions):\nTAP 1234 on Friday." });
-    await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "Use main.", answers: "as_1234", context: "ignored" });
-    expect(lastCoordinateBody).toMatchObject({ message: "Use main.", answers: "as_1234" });
   });
 
   it("sends a long brief with its context whole, and refuses one over the limit without sending anything", async () => {
@@ -2126,9 +2095,8 @@ describe("coordinate_bots arguments", () => {
     expect(lastCoordinateBody).toBeNull();
   });
 
-  it("refuses a thread, reply or consult value outside the contract before contacting the server", async () => {
+  it("refuses a reply, consult or done_when value outside the contract, and an option that is gone, before contacting the server", async () => {
     for (const args of [
-      { bot_ids: ["bot-helper"], message: "m", thread: "a fresh one" },
       { bot_ids: ["bot-helper"], message: "m", reply: "poll" },
       { bot_ids: ["bot-helper"], message: "m", consult: "yes" },
       { bot_ids: ["bot-helper"], message: "m", done_when: ["x"] },
@@ -2136,7 +2104,12 @@ describe("coordinate_bots arguments", () => {
       lastCoordinateBody = null;
       const res = await callTool("coordinate_bots", args);
       expect(res.result.isError, JSON.stringify(args)).toBe(true);
-      expect(res.result.content[0].text).toContain('thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), isolation ("shared" or "worktree"), mode ("async" or "wait"), expecting, context, done_when, answers and output_schema (a JSON Schema object) are optional');
+      expect(res.result.content[0].text).toContain('reply ("resume" or "none"), consult (true or false)');
+      expect(lastCoordinateBody).toBeNull();
+    }
+    for (const gone of ["thread", "rework", "answers", "device"]) {
+      const res = await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "m", [gone]: "new" });
+      expect(res.result, gone).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("send its id as job") }] });
       expect(lastCoordinateBody).toBeNull();
     }
   });
@@ -2159,7 +2132,7 @@ describe("coordinate_bots arguments", () => {
     });
     expect(res.result.isError).toBe(true);
     const text = res.result.content[0].text;
-    for (const field of ["bot_ids", "message", "reason", "rework", "thread", "reply", "consult", "in_my_folder", "done_when", "answers"]) {
+    for (const field of ["bot_ids", "message", "title", "job", "reason", "reply", "consult", "in_my_folder", "done_when"]) {
       expect(text).toContain(field);
     }
     expect(text).toContain("botIds");

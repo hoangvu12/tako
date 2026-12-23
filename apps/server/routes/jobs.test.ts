@@ -76,7 +76,7 @@ function fixture(): Fixture & { botId: string; threadId: string; root: (patch?: 
     requester: { kind: "person", threadId: bot.threadId, botId: bot.id },
     assignee: { botId: bot.id, destination: { kind: "standing_thread", threadId: bot.threadId } },
     mode: "work", reply: "resume", brief: "Rehearse", status: "running", level: "full", levelSource: "own",
-    executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", rework: false, version: 1, ...patch,
+    executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", version: 1, ...patch,
   });
   return { store, rows: [], reads: 0, hidden: new Set(), subscribers: () => 0, botId: bot.id, threadId: bot.threadId, root };
 }

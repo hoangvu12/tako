@@ -326,7 +326,7 @@ describe("Runtime: one tree, one lane", () => {
     expect(rootAsked!.input.restartNote).toBe("");
     expect(rootWakes.every(r => r.input.resumed && r.input.asked === undefined)).toBe(true);
     expect(rootWakes.flatMap(r => r.input.settled?.map(s => s.id) ?? []).sort()).toEqual([solo.id, lead.id, asker.id].sort());
-    expect(rootWakes[0]!.input.restartNote).toMatch(/restarted before your previous turn here finished.*A restart cut these teammates' turns: solo \(resumed once in place/);
+    expect(rootWakes[0]!.input.restartNote).toMatch(/restarted before your previous turn here finished.*A restart cut these bots' turns: solo \(resumed once in place/);
     await flush();
     expect(store.get(root.id)?.status).toBe("completed");
     invariants(second);
@@ -366,9 +366,6 @@ describe("Runtime: one tree, one lane", () => {
     expect(signals.every(s => s.aborted)).toBe(true);
     expect(w.runner.reports.map(r => r.a.id)).toEqual([helper.id, lead.id]);
     expect(w.runtime.liveEdges()).toEqual([]);
-    const other = ok(w.runtime.enqueue(toBot("other", root.id)));
-    w.runtime.cancel(other.id, "Provider reloaded", "failed");
-    expect(w.store.get(other.id)).toMatchObject({ status: "failed", outcome: "interrupted", outcomeDetail: "Provider reloaded" });
     w.runtime.cancel(root.id);
     expect(w.store.get(root.id)?.status).toBe("cancelled");
     expect(w.runner.reports.at(-1)?.a.id).toBe(root.id);
@@ -1038,7 +1035,7 @@ describe("Runtime: a cut turn that already acted outward (contract §5)", () => 
     const [resume, next] = second.runner.runs.filter(r => r.a.id === root.id);
     expect(resume!.input.turn).toBe("resume");
     expect([resume, next].map(r => r!.input.settled?.map(s => [s.id, s.outcome]))).toEqual([[[sender.id, "interrupted"]], [[quiet.id, "done"]]]);
-    expect(resume!.input.restartNote).toBe("A restart cut these teammates' turns: sender (cut after an outward action, not resumed: see its result); quiet (resuming once in place, told to check what it had already done). Check their results as usual.\n");
+    expect(resume!.input.restartNote).toBe("A restart cut these bots' turns: sender (cut after an outward action, not resumed: see its result); quiet (resuming once in place, told to check what it had already done). Check their results as usual.\n");
     await flush();
     expect(store.get(root.id)?.status).toBe("completed");
     invariants(second);
@@ -1305,7 +1302,7 @@ describe("Runtime: at Full access a question is its requester's to answer, and o
   const runsOf = (w: World, id: string) => w.runner.runs.filter(r => r.a.id === id);
   const full = (botId: string, parentId: string, patch: Partial<EnqueueRequest> = {}) =>
     toBot(botId, parentId, `Build it, ${botId}`, { levels: { own: "full" }, ...patch });
-  const decides: Script = (a, input) => a.assignee.botId === "builder" && input.answer === undefined
+  const decides: Script = (a, input) => a.assignee.botId === "builder" && !input.changes?.length
     ? { kind: "needs_input", question: "CSV or Excel?", decide: true } : undefined;
 
   it("resumes the requester once with the question; unanswered when that turn ends, the asker stays blocked until someone answers", async () => {
@@ -1327,26 +1324,26 @@ describe("Runtime: at Full access a question is its requester's to answer, and o
     expect(runsOf(w, root.id)).toHaveLength(1);
     expect(runsOf(w, builder.id)).toHaveLength(1);
 
-    expect(w.runtime.answer(builder.id, "Excel", { kind: "bot", botId: "chief" })).toBe(true);
+    expect(w.runtime.change(builder.id, { id: "change-1", text: "Excel" })).toBe(true);
     w.runtime.tick(); await flush();
-    expect(runsOf(w, builder.id).at(-1)?.input).toMatchObject({ turn: "answered", answer: "Excel" });
+    expect(runsOf(w, builder.id).at(-1)?.input).toMatchObject({ changes: [{ text: "Excel", asked: "CSV or Excel?" }] });
     w.runtime.tick(); await flush();
     expect(w.store.get(root.id)?.status).toBe("completed");
     invariants(w);
   });
 
-  it("takes the requester's own answer, given while its turn carries the question", async () => {
+  it("goes on with what the requester sends while its turn carries the question", async () => {
     const w = world((a, input) => a.assignee.botId === "chief" && input.asked?.length ? "hold" : decides(a, input));
     const root = w.runtime.begin(beginReq({ level: "full" }));
     const builder = ok(w.runtime.enqueue(full("builder", root.id)));
     w.runtime.end(root.id, { ok: true, text: "Handed out" });
     w.runtime.tick(); await flush();
     w.runtime.tick();
-    expect(w.runtime.answer(builder.id, "Excel", { kind: "bot", botId: "chief" })).toBe(true);
+    expect(w.runtime.change(builder.id, { id: "change-1", text: "Excel" })).toBe(true);
     await w.runner.release(root.id, { kind: "completed", text: "Told the builder: Excel" });
-    expect(w.store.get(builder.id)).toMatchObject({ status: "queued", answer: "Excel", answeredBy: { kind: "bot", botId: "chief" } });
+    expect(w.store.get(builder.id)).toMatchObject({ status: "resume" });
     w.runtime.tick(); await flush();
-    expect(runsOf(w, builder.id).at(-1)?.input.envelope).toContain('@chief answered: "Excel".');
+    expect(runsOf(w, builder.id).at(-1)?.input).toMatchObject({ changes: [{ text: "Excel", asked: "CSV or Excel?" }] });
     w.runtime.tick(); await flush();
     expect(w.store.get(root.id)?.status).toBe("completed");
     invariants(w);

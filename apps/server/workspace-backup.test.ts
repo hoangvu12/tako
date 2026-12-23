@@ -26,7 +26,7 @@ const RUNTIME_ROW: Assignment = {
   requester: { kind: "person", threadId: "thread" },
   assignee: { botId: "bot", destination: { kind: "standing_thread", threadId: "thread" } },
   mode: "work", reply: "resume", brief: "Ship it", status: "completed", outcome: "done", level: "ask", levelSource: "own",
-  executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, finishedAt: 2_000, result: "Built", rework: false, version: 1,
+  executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, finishedAt: 2_000, result: "Built", version: 1,
 };
 const RUNTIME_LIVE_ROW: Assignment = {
   ...RUNTIME_ROW, id: "live", rootId: "live", status: "running", executions: 1, restarts: 0, restart: "rerun", result: "",

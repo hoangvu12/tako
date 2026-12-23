@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { HandoffView } from "../coordinator.ts";
-import type { Answerer } from "../runtime/types.ts";
 import type { BotRecord, Message } from "../store.ts";
 import { createQuestionRouting, type QuestionRoutingDeps } from "./question-routing.ts";
 
@@ -10,7 +9,7 @@ const FUCHS = bot("fuchs", "Fuchs", { chiefOfStaff: true });
 const DACHS = bot("dachs", "Dachs");
 const OTTER = bot("otter", "Otter");
 
-function world(options: { live?: string[]; steers?: boolean; takesAnswers?: boolean; unattended?: string[]; confined?: string[]; ownerDriven?: string[]; request?: string } = {}) {
+function world(options: { live?: string[]; steers?: boolean; takesAnswers?: boolean; unattended?: string[]; ownerDriven?: string[]; request?: string } = {}) {
   const threads = new Map<string, Message[]>();
   let ids = 0;
   const rows = (threadId: string) => threads.get(threadId) ?? [];
@@ -20,7 +19,6 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
     { threadId: "chat", title: "Dachs", activity: "waiting-on-you" }, { threadId: "old-chat", title: "Old", activity: "waiting-on-you", archivedAt: 1 },
     { threadId: "chief-work", title: "Chief", activity: "waiting-on-you", openedBy: { botId: "fuchs" } }] };
   const store = {
-    bot: (id: string) => [FUCHS, DACHS, OTTER].find((one) => one.id === id),
     tasks: (botId: string) => tasks[botId] ?? [],
     taskByThread: (botId: string, threadId: string) => (tasks[botId] ?? []).find((task) => task.threadId === threadId),
     messagesFor: rows,
@@ -38,38 +36,25 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
   };
   const nodes = new Map<string, HandoffView>();
   const node = (over: Partial<HandoffView>): HandoffView => {
-    const made = { id: "as_1", rootId: "root", parentId: "root", threadId: "work", botId: "dachs", key: "dachs", text: "Fix it", createdAt: 1_000,
+    const made = { id: "as_1", rootId: "root", parentId: "root", threadId: "work", botId: "dachs", job: true, requester: { kind: "bot_turn", botId: "fuchs", threadId: "inbox" }, text: "Fix it", createdAt: 1_000,
       status: "waiting", result: "", reported: false, executions: 1, approvalGranted: false, kind: "work", restarts: 0, mode: "work", reply: "resume", ...over } as HandoffView;
     nodes.set(made.id, made);
     return made;
   };
-  nodes.set("root", { id: "root", rootId: "root", threadId: "inbox", botId: "fuchs", status: "waiting" } as HandoffView);
-  const answeredNodes: Array<{ id: string; text: string; by: Answerer; passedOn: string[] }> = [];
   const answeredLive: Array<{ threadId: string; requestId: string; text: string }> = [];
-  const settled: string[] = [];
   const steered: Array<{ threadId: string; text: string }> = [];
   const deps: QuestionRoutingDeps = {
     store: store as unknown as QuestionRoutingDeps["store"],
     active: () => [...nodes.values()],
-    node: (id) => nodes.get(id),
-    parkedFor: (botId) => [...nodes.values()].filter((one) => one.botId === botId && one.status === "waiting" && one.question !== undefined),
-    answerNode: (id, text, by, passedOn) => {
-      const parked = nodes.get(id);
-      if (!parked || parked.status !== "waiting") return false;
-      answeredNodes.push({ id, text, by, passedOn: passedOn.map((message) => message.text) });
-      nodes.set(id, { ...parked, status: "queued", question: undefined });
-      return true;
-    },
+    name: (id) => [FUCHS, DACHS, OTTER].find((one) => one.id === id)?.name,
     live: (_threadId, requestId) => (options.live ?? []).includes(requestId),
     unattended: (_botId, threadId) => (options.unattended ?? []).includes(threadId),
     answerLive: async (threadId, requestId, text) => { if (options.takesAnswers === false) return false; answeredLive.push({ threadId, requestId, text }); return true; },
-    settleSignIns: (parked) => { settled.push(parked.id); },
     steer: async (threadId, text) => { if (options.steers === false) return false; steered.push({ threadId, text }); return true; },
-    mayReach: (fromThreadId, toThreadId) => !(options.confined ?? []).includes(fromThreadId) || (options.confined ?? []).includes(toThreadId),
     ownerDriven: (_botId, threadId) => (options.ownerDriven ?? []).includes(threadId),
     request: () => options.request ?? "line-1",
   };
-  return { routing: createQuestionRouting(deps), store, rows, node, nodes, answeredNodes, answeredLive, settled, steered };
+  return { routing: createQuestionRouting(deps), store, rows, node, answeredLive, steered };
 }
 
 describe("at Full access a question asked with an ask tool", () => {
@@ -134,119 +119,6 @@ describe("at Full access, in a turn the owner drove in their own chat", () => {
   });
 });
 
-describe("an answer passed on by another bot", () => {
-  const parked = (w: ReturnType<typeof world>, over: Partial<HandoffView> = {}) => {
-    const node = w.node({ question: "Welche Formulierung?", ...over });
-    w.store.appendMessage(node.threadId, { role: "bot", kind: "options", text: "Welche Formulierung?", card: { title: "Your bot has a question", subtitle: "Welche Formulierung?", options: [], requestId: `needs-input-${node.id}-1`, requestType: "question" } });
-    return node;
-  };
-
-  it("answers the question it names, from any conversation, with what the person wrote since, and the card says which bot answered", async () => {
-    const w = world();
-    const node = parked(w, { passedOn: [{ id: "p1", text: "Schreib Anna" }] });
-    const receipt = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Marco sagt: kurz und freundlich", answers: node.id, passedOn: [{ id: "p1", text: "Schreib Anna" }, { id: "p2", text: "kurz und freundlich" }] });
-    expect(receipt).toMatchObject({ botId: "dachs", outcome: "injected", threadId: "work", requestId: node.id });
-    expect(receipt?.detail).toContain('answered its question "Welche Formulierung?"');
-    expect(w.answeredNodes).toEqual([{ id: node.id, text: "Marco sagt: kurz und freundlich", by: { kind: "bot", botId: "fuchs" }, passedOn: ["kurz und freundlich"] }]);
-    expect(w.rows("work")[0]!.card).toMatchObject({ answered: "answer", answeredText: "Marco sagt: kurz und freundlich", answeredBy: { kind: "bot", name: "Fuchs" } });
-    expect(w.rows("inbox").map((row) => row.tool?.name)).toEqual(["Answered Dachs's question"]);
-  });
-
-  it("refuses a message that does not name the question, from the turn resumed with it or to the thread the work waits in, and says how to answer it", async () => {
-    const w = world();
-    const node = parked(w);
-    const blocked = `nothing was sent: Dachs is waiting on a question on assignment ${node.id}, and a message cannot reach it. Read the question with assignment_status id "${node.id}". `
-      + `Answer it with coordinate_bots answers "${node.id}" only when the answer follows from the user's instructions; otherwise ask the user. Never guess an answer`;
-    const resumed = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", senderNode: { id: "root", carrying: [node.id] } as HandoffView, target: DACHS, message: "Excel" });
-    expect(resumed).toMatchObject({ botId: "dachs", outcome: "failed", threadId: "work", requestId: node.id, detail: blocked });
-    const later = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", senderNode: { id: "root-2" } as HandoffView, target: DACHS, message: "Kurz und freundlich", threadId: "work" });
-    expect(later).toMatchObject({ outcome: "failed", detail: blocked });
-    expect(w.answeredNodes).toEqual([]);
-    expect(w.rows("work")[0]!.card!.answered).toBeUndefined();
-  });
-
-  it("takes nothing for an answer sent to another thread, by a bot that did not hand the work on, in the turn that handed it out, or once its requester ended", async () => {
-    const send = async (w: ReturnType<typeof world>, over: { sender?: BotRecord; threadId?: string; sentThisTurn?: ReadonlySet<string> }) =>
-      w.routing.relay({ sender: over.sender ?? FUCHS, senderThreadId: "inbox", target: DACHS, message: "Neue Aufgabe: prüf das Logo",
-        ...(over.threadId !== undefined ? { threadId: over.threadId } : {}), ...(over.sentThisTurn ? { sentThisTurn: over.sentThisTurn } : {}) });
-    const w = world();
-    const node = parked(w);
-    expect(await send(w, {})).toBeUndefined();
-    expect(await send(w, { threadId: "other-work" })).toBeUndefined();
-    expect(await send(w, { sender: OTTER, threadId: "work" })).toBeUndefined();
-    expect(await send(w, { threadId: "work", sentThisTurn: new Set([node.id]) })).toBeUndefined();
-    w.nodes.set("root", { ...w.nodes.get("root")!, status: "cancelled" });
-    expect(await send(w, { threadId: "work" })).toBeUndefined();
-    expect(w.answeredNodes).toEqual([]);
-    expect(w.rows("work")[0]!.card!.answered).toBeUndefined();
-  });
-
-  it("does not take the requester's later message for a sign-in only the person can do", async () => {
-    const w = world();
-    w.store.appendMessage("work", { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://notion.so", site: "notion.so", place: "browser" } });
-    w.node({ question: "Waiting on the person: sign in to notion.so", cards: ["m1"] });
-    expect(await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Prüf auch die Unterseiten", threadId: "work" })).toBeUndefined();
-    expect(w.answeredNodes).toEqual([]);
-    expect(w.settled).toEqual([]);
-  });
-
-  it("refuses a teammate's answer to which of the person's own accounts to use: only the person settles it, where it was asked", async () => {
-    const w = world();
-    const node = parked(w, { question: "Which email account should be connected — Gmail or another provider?" });
-    const named = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Gmail, the person's address", answers: node.id });
-    expect(named).toMatchObject({ botId: "dachs", outcome: "failed" });
-    expect(named?.detail).toContain("only the person can answer");
-    // Unnamed too: from the turn that was resumed with it, and to the thread the requester's earlier work waits in.
-    expect(await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", senderNode: { id: "root", carrying: [node.id] } as HandoffView, target: DACHS, message: "Gmail" }))
-      .toMatchObject({ outcome: "failed" });
-    expect(await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", senderNode: { id: "root-2" } as HandoffView, target: DACHS, message: "Gmail", threadId: "work" }))
-      .toMatchObject({ outcome: "failed" });
-    expect(w.answeredNodes).toEqual([]);
-    expect(w.rows("work")[0]!.card?.answered).toBeUndefined();
-  });
-
-  it("refuses an unnamed message to the thread where the requester's earlier work waits on its question card", async () => {
-    const w = world({ live: ["req-1"] });
-    w.node({ id: "as_live", status: "running" });
-    w.store.appendMessage("work", { role: "bot", kind: "options", text: "Soll ich?", card: { title: "Your bot has a question", subtitle: "Soll ich?", options: ["Ja", "Nein"], requestId: "req-1", requestType: "question" } });
-    const receipt = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Ja", threadId: "work" });
-    expect(receipt).toMatchObject({ outcome: "failed", requestId: "as_live" });
-    expect(receipt?.detail).toContain('Answer it with coordinate_bots answers "as_live"');
-    expect(w.answeredLive).toEqual([]);
-    expect(w.steered).toEqual([]);
-  });
-
-  it("refuses an answer to work that no longer asks, saying how to send it as work instead", async () => {
-    const w = world();
-    const receipt = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "kurz", answers: "as_gone" });
-    expect(receipt).toMatchObject({ outcome: "failed" });
-    expect(receipt?.detail).toBe("nothing of Dachs's waits on an answer as as_gone: it was answered or its work ended. Send it without answers if it still needs doing");
-  });
-
-  it("answers the question card a teammate's turn waits on, saying which bot answered, and settles a sign-in only wait", async () => {
-    const w = world({ live: ["req-1"] });
-    w.node({ id: "as_live", status: "running" });
-    w.store.appendMessage("work", { role: "bot", kind: "options", text: "Soll ich?", card: { title: "Your bot has a question", subtitle: "Soll ich?", options: ["Ja", "Nein"], requestId: "req-1", requestType: "question" } });
-    expect(await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Ja", answers: "as_live" })).toMatchObject({ outcome: "injected" });
-    expect(w.answeredLive).toEqual([{ threadId: "work", requestId: "req-1", text: "@Fuchs answered: Ja" }]);
-    expect(w.rows("work")[0]!.card).toMatchObject({ answered: "answer", answeredText: "Ja", answeredBy: { kind: "bot", name: "Fuchs" } });
-
-    const signIn = world();
-    signIn.store.appendMessage("work", { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://notion.so", site: "notion.so", place: "browser" } });
-    const node = signIn.node({ question: "Waiting on the person: sign in to notion.so", cards: ["m1"] });
-    expect(await signIn.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Marco ist angemeldet", answers: node.id })).toMatchObject({ outcome: "injected" });
-    expect(signIn.settled).toEqual([node.id]);
-  });
-
-  it("does not answer work that waits on a card no bot can settle", async () => {
-    const connect = world();
-    connect.store.appendMessage("work", { role: "bot", kind: "connector", text: "Connect" });
-    const node = connect.node({ question: "Waiting on the person: connect Notion", cards: ["m1"] });
-    expect(await connect.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "verbunden", answers: node.id })).toMatchObject({ outcome: "failed" });
-    expect(connect.answeredNodes).toEqual([]);
-  });
-});
-
 describe("a Chief's answer, for the person, to a question a teammate asks them", () => {
   const QUESTION = "Soll ich die alte Version behalten?";
   const asks = (w: ReturnType<typeof world>, threadId: string, question = QUESTION, requestId = "req-p") =>
@@ -262,8 +134,7 @@ describe("a Chief's answer, for the person, to a question a teammate asks them",
     expect(receipt?.detail).toBe(`answered its question "${QUESTION}" for the person; it carries on with your answer, and the person can still give their own in that thread`);
     expect(w.answeredLive).toEqual([{ threadId: "chat", requestId: "req-p", text: "@Fuchs answered for the person: Ja, behalten" }]);
     expect(w.rows("chat")[0]!.card).toMatchObject({ answered: "answer", answeredText: "Ja, behalten", answeredBy: { kind: "bot", name: "Fuchs" } });
-    expect(w.rows("inbox")).toEqual([expect.objectContaining({ kind: "activity", tool: expect.objectContaining({ name: "Answered Dachs's question for the person" }),
-      threadRef: { botId: "dachs", threadId: "chat", title: "Dachs" } })]);
+    expect(w.rows("inbox")).toEqual([expect.objectContaining({ event: { kind: "answered-for-you", peer: { botId: "dachs", name: "Dachs" } } })]);
   });
 
   it("leaves to the usual thread rules a thread with no live question, one only the person can answer, an archived one and one the Chief opened", async () => {
@@ -308,57 +179,37 @@ describe("a Chief's answer, for the person, to a question a teammate asks them",
   });
 });
 
-describe("a message to the thread where work the sender handed on is running", () => {
-  it("goes to that running turn, framed as its requester's, and shows in both conversations; no new work", async () => {
-    const w = world();
-    const node = w.node({ status: "running" });
-    const receipt = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Nimm auch die Steuerspalte mit", threadId: "work" });
-    expect(receipt).toMatchObject({ botId: "dachs", outcome: "injected", threadId: "work", requestId: node.id });
-    expect(w.steered).toHaveLength(1);
-    expect(w.steered[0]!.threadId).toBe("work");
-    expect(w.steered[0]!.text).toContain(`[From @Fuchs (bot) · addition to assignment ${node.id}, while you work on it · `);
-    expect(w.steered[0]!.text).toContain(JSON.stringify("Nimm auch die Steuerspalte mit"));
-    expect(w.rows("work")).toEqual([expect.objectContaining({ role: "user", text: "Nimm auch die Steuerspalte mit", peerAsk: { botId: "fuchs", name: "Fuchs" }, aside: true, steered: true })]);
-    expect(w.rows("inbox")).toEqual([expect.objectContaining({ kind: "activity", tool: expect.objectContaining({ name: "Sent to Dachs" }), threadRef: { botId: "dachs", threadId: "work", title: "Fix" } })]);
-    expect(w.answeredNodes).toEqual([]);
-  });
+describe("what the asking bot sends to a job whose turn runs", () => {
+  const FROM = { botId: "fuchs", name: "Fuchs" };
+  const send = (w: ReturnType<typeof world>, job = w.node({ status: "running" })) =>
+    w.routing.intoTurn(job, FROM, "Excel, please", (asked) => (asked ? `Fuchs on "${asked}": Excel, please` : "Fuchs adds: Excel, please"));
+  const asks = (w: ReturnType<typeof world>, question: string) =>
+    w.store.appendMessage("work", { role: "bot", kind: "options", text: question, card: { title: "Dachs has a question", subtitle: question, options: ["CSV", "Excel"], requestId: "req-1", requestType: "question" } });
 
-  it("is left to become new work when the engine cannot take it now, or the work there is someone else's or handed out this turn", async () => {
-    const send = (w: ReturnType<typeof world>, sender: BotRecord, sentThisTurn?: ReadonlySet<string>) =>
-      w.routing.relay({ sender, senderThreadId: "inbox", target: DACHS, message: "Nimm auch die Steuerspalte mit", threadId: "work", ...(sentThisTurn ? { sentThisTurn } : {}) });
-    const refusing = world({ steers: false });
-    refusing.node({ status: "running" });
-    expect(await send(refusing, FUCHS)).toBeUndefined();
-    expect(refusing.rows("work")).toEqual([]);
-    expect(refusing.rows("inbox")).toEqual([]);
-    const w = world();
-    const node = w.node({ status: "running" });
-    expect(await send(w, OTTER)).toBeUndefined();
-    expect(await send(w, FUCHS, new Set([node.id]))).toBeUndefined();
+  it("answers the question card that turn waits on, and the card says which bot answered", async () => {
+    const w = world({ live: ["req-1"] });
+    asks(w, "CSV or Excel?");
+    expect(await send(w)).toBe(true);
+    expect(w.answeredLive).toEqual([{ threadId: "work", requestId: "req-1", text: 'Fuchs on "CSV or Excel?": Excel, please' }]);
+    expect(w.rows("work")[0]!.card).toMatchObject({ answered: "answer", answeredText: "Excel, please", answeredBy: { kind: "bot", name: "Fuchs" } });
     expect(w.steered).toEqual([]);
   });
-});
 
-describe("work from outside stays out of a person's work", () => {
-  it("neither answers a parked question nor steers into running work in a thread that is not confined", async () => {
-    const parked = world({ confined: ["inbox"] });
-    parked.node({ question: "Which format?" });
-    expect(await parked.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Excel", threadId: "work" })).toBeUndefined();
-    expect(parked.answeredNodes).toEqual([]);
-    const named = world({ confined: ["inbox"] });
-    const asked = named.node({ question: "Which format?" });
-    expect(await named.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Excel", answers: asked.id })).toMatchObject({ outcome: "failed" });
-    expect(named.answeredNodes).toEqual([]);
-    const running = world({ confined: ["inbox"] });
-    running.node({ status: "running" });
-    expect(await running.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Excel", threadId: "work" })).toBeUndefined();
-    expect(running.steered).toEqual([]);
+  it("leaves a question only the person can answer to them", async () => {
+    const w = world({ live: ["req-1"] });
+    asks(w, "Which email account should be connected — Gmail or another provider?");
+    expect(await send(w)).toBe(false);
+    expect(w.answeredLive).toEqual([]);
+    expect(w.rows("work")[0]!.card!.answered).toBeUndefined();
   });
 
-  it("still reaches work of its own lineage", async () => {
-    const own = world({ confined: ["inbox", "work"] });
-    own.node({ status: "running" });
-    expect(await own.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Excel", threadId: "work" })).toMatchObject({ outcome: "injected" });
-    expect(own.steered).toHaveLength(1);
+  it("reaches a turn that asks nothing at its next step, unless its engine cannot take it now or the turn is over", async () => {
+    const w = world();
+    expect(await send(w)).toBe(true);
+    expect(w.steered).toEqual([{ threadId: "work", text: "Fuchs adds: Excel, please" }]);
+    expect(await send(world({ steers: false }))).toBe(false);
+    const parked = world();
+    expect(await send(parked, parked.node({ status: "waiting" }))).toBe(false);
+    expect(parked.steered).toEqual([]);
   });
 });

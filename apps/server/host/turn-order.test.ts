@@ -13,9 +13,8 @@ describe("a person's own work", () => {
     expect(first({ turn: () => ({ kind: "person", personLine: true }) })).toBe(true);
   });
 
-  it("is a turn going on from what they answered on a card, not what a bot answered", () => {
+  it("is a turn going on from what they answered on a card", () => {
     expect(first({ running: () => [node({ answer: "the password is saved" })] })).toBe(true);
-    expect(first({ running: () => [node({ answer: "Tuesday", answeredBy: { kind: "bot", botId: "b" } })] })).toBe(false);
   });
 
   it("is a turn going on from a line of theirs, unless a bot drives it", () => {
@@ -24,7 +23,7 @@ describe("a person's own work", () => {
     expect(first({ turn: () => ({ kind: "continuation" }) })).toBe(false);
   });
 
-  it("is not a hand-off, a teammate's results coming back, a routine or a webhook", () => {
+  it("is not a job, another bot's results coming back, a routine or a webhook", () => {
     for (const kind of ["handoff", "routine", "webhook"] as const) expect(first({ turn: () => ({ kind, personLine: true }) }), kind).toBe(false);
     expect(first({ running: () => [node({ status: "running" })] })).toBe(false);
   });

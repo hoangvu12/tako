@@ -214,16 +214,16 @@ describe("resolveTeammate", () => {
 });
 
 describe("peerRosterSystemPrompt", () => {
-  it("says how to reach teammates, granting no new authority", () => {
+  it("says how to reach other bots, granting no new authority", () => {
     const prompt = peerRosterSystemPrompt(self);
 
     expect(prompt).not.toMatch(/department/i);
     expect(prompt).toContain("Bring one in with coordinate_bots when the person asked you to");
-    expect(prompt).toContain("check your own tools and hand-off results");
+    expect(prompt).toContain("check your own tools and the answers you already have");
     expect(prompt).not.toMatch(/allowed peer|team membership|under Permissions/i);
-    expect(prompt).toContain("Never message a teammate just to inform, thank or acknowledge");
+    expect(prompt).toContain("Never message a bot just to inform, thank or acknowledge");
     expect(prompt).not.toMatch(/\b(delegate_bot|ask_bot|send_to_bot|check_delegation|wait_delegation)\b/);
-    expect(prompt).toContain("Teammates are peers with their own permissions");
+    expect(prompt).toContain("Other bots are peers with their own permissions");
     expect(prompt).not.toContain("create_bot");
     expect(prompt).not.toContain("Chief of Staff for the");
   });

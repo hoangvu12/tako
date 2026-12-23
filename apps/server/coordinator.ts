@@ -203,8 +203,6 @@ export interface Coordinator {
   endTurn(id: string, result: HostTurnResult): void;
   /** The parked node's next turn carries what the person answered. */
   answerNode(id: string, text: string): boolean;
-  /** Live nodes assigned to this bot that are parked on the person or on their requester. */
-  parkedFor(botId: string): HandoffView[];
   parkedDirect(threadId: string): HandoffView | undefined;
   /** A newer card replaced `from`: work parked on it in this conversation waits on `to`. */
   followCard(threadId: string, from: string, to: string): void;
@@ -217,7 +215,6 @@ export interface Coordinator {
   restartAssignment(id: string, note: string): boolean;
   activeDirect(threadId: string): boolean;
   assignerOf(threadId: string): HandoffView | undefined;
-  outstandingDirect(threadId: string): HandoffView[];
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
   /** The running turn of `id` opens this thread, or writes to it: `id` stays open until the thread's result was given to
@@ -232,7 +229,6 @@ export interface Coordinator {
   stopFromTurn(threadId: string, turnId: string): HandoffView[];
   /** The next start goes on with this thread's turn, so a shutdown's "cut" line would be false. */
   continuesAfterRestart(threadId: string): boolean;
-  note(id: string): string | undefined;
   tick(): void;
   /** How soon the next tick() matters (Runtime.pace). */
   pace(): "busy" | "parked" | "idle";

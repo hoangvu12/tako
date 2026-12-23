@@ -469,7 +469,7 @@ describe("randomized record sequences", () => {
 });
 
 describe("isContextMessage", () => {
-  it("is what a provider reads: text, compaction records and hand-off results, never a Live call's row", () => {
+  it("is what a provider reads: text, compaction records and jobs that came in from another bot, never a Live call's row", () => {
     expect(isContextMessage({ kind: "text", text: "what is six times seven" })).toBe(true);
     expect(isContextMessage({ kind: "text", text: "" })).toBe(false);
     // A voice-only reply: its words sit on the audio attachment, and the provider still reads them.
@@ -477,7 +477,9 @@ describe("isContextMessage", () => {
     expect(isContextMessage({ kind: "text", text: "", attachments: [{ kind: "audio", path: "/attachments/n.mp3", mime: "audio/mpeg" }] })).toBe(false);
     expect(isContextMessage({ kind: "text", text: "", webhookPost: true, attachments: [{ kind: "audio", path: "/attachments/n.mp3", mime: "audio/mpeg", text: "Spoken words" }] })).toBe(false);
     expect(isContextMessage({ kind: "compaction" })).toBe(true);
-    expect(isContextMessage({ kind: "text", roomRequest: { id: "r1", phase: "result" } })).toBe(true);
+    const job = { id: "j1", peer: { botId: "ada", name: "Ada" }, threadId: "t2", title: "Export", state: "working" as const, since: 1 };
+    expect(isContextMessage({ kind: "activity", botJob: { ...job, side: "received" } })).toBe(true);
+    expect(isContextMessage({ kind: "activity", botJob: { ...job, side: "asked" } })).toBe(false);
     expect(isContextMessage({ kind: "activity", text: "Bash" })).toBe(false);
     expect(isContextMessage({ kind: "call", text: "Call with Ada · 0:42" })).toBe(false);
   });

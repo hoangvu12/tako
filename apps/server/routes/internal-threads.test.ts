@@ -1,42 +1,37 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
 import type { HandoffView } from "../coordinator.ts";
 import type { BotRecord, TaskRecord } from "../store.ts";
 import { createInternalThreadRoutes } from "./internal-threads.ts";
 
-const lead = { id: "bot-lead", name: "Lead", section: "Work" } as BotRecord;
-const ops = { id: "bot-ops", name: "Ops", section: "Work" } as BotRecord;
-const task = (threadId: string, title: string, openedBy?: unknown) => ({ threadId, title, createdAt: 1, openedBy }) as TaskRecord;
-const handoff = { id: "h-42", rootId: "h-1", parentId: "h-1", threadId: "t-ops-new", botId: "bot-ops", status: "queued" } as HandoffView;
-const tasks: Record<string, TaskRecord[]> = {
-  "bot-lead": [task("t-lead", "Lead main")],
-  "bot-ops": [task("t-ops-busy", "Weekly report"), task("t-ops-new", "Export CSV", { botId: "bot-lead", name: "Lead", at: 5 })],
-};
+const lead = { id: "bot-lead", name: "Lead" } as BotRecord;
+const ops = { id: "bot-ops", name: "Ops" } as BotRecord;
+const job = (id: string, title: string, from: BotRecord, to: BotRecord, more: Partial<HandoffView> = {}) => ({
+  id, title, job: true, requester: { kind: "bot_turn", botId: from.id, threadId: `t-${from.id}` }, botId: to.id, threadId: `t-${to.id}`, status: "running", createdAt: 5, helpers: [], ...more,
+}) as unknown as HandoffView;
+const JOBS = [job("j-export", "Export CSV", lead, ops, { status: "queued" }), job("j-logo", "Logo", ops, lead, { helpers: [{ threadId: "t-draw", title: "Draw it" }] })];
+const tasks: Record<string, TaskRecord[]> = { "bot-lead": [{ threadId: "t-lead", title: "Lead main", createdAt: 1 } as TaskRecord], "bot-ops": [{ threadId: "t-ops", title: "Weekly report", createdAt: 1 } as TaskRecord] };
 
 async function listThreads(from: BotRecord) {
   const route = createInternalThreadRoutes({
-    store: { bot: (id: string) => [lead, ops].find((bot) => bot.id === id), bots: [lead, ops], tasks: (id: string) => tasks[id] ?? [] } as never,
-    coordinator: { awaitingAnswer: () => false, parkedDirect: () => undefined, activeDirect: (threadId: string) => threadId === "t-ops-new" ? handoff : undefined, active: () => [handoff] } as never,
-    from, fromThreadId: "t-own", ownsThread: () => true, shown: () => true,
-    threadBusy: (_bot, threadId) => threadId === "t-ops-busy", queuedThreadPosition: () => null,
-    queuedReason: (node, showTitle) => `${node.id} waits${showTitle ? " (titles)" : ""}`, away: async () => ({ threads: [] }), questionsChiefMayAnswer: () => [],
+    store: { tasks: (id: string) => tasks[id] ?? [] } as never,
+    coordinator: { awaitingAnswer: () => false, activeDirect: () => false, parkedDirect: () => undefined, active: () => JOBS } as never,
+    from, fromThreadId: "t-own", ownsThread: () => true, shown: () => true, threadBusy: () => false, queuedThreadPosition: () => null, inReach: () => true,
+    jobState: () => ({ state: "working" }), name: (id) => (id === lead.id ? lead : ops).name,
+    queuedReason: (node, showTitle) => `${node.id} waits${showTitle ? " (titles)" : ""}`, questionsChiefMayAnswer: () => [],
   });
-  let body: { threads: Array<Record<string, unknown>> } | undefined;
+  let body: { threads: Array<Record<string, unknown>>; jobs: Array<Record<string, unknown>> } | undefined;
   await route({ res: {}, path: "/api/internal/threads", method: "GET", json: (_res: unknown, _status: number, value: never) => { body = value; } } as never);
-  return body!.threads;
+  return body!;
 }
 
-describe("list_threads on a queued handoff", () => {
-  it("tells the sender why it waits and which handoff it is, without the receiver's thread titles", async () => {
-    const row = (await listThreads(lead)).find((thread) => thread.threadId === "t-ops-new");
-    expect(row).toMatchObject({ state: "queued", waiting: "h-42 waits", delegationId: "h-42", own: false });
-  });
-
-  it("lets the receiver name its own busy threads, and adds nothing to a thread that is not queued", async () => {
-    const rows = await listThreads(ops);
-    expect(rows.find((thread) => thread.threadId === "t-ops-new")).toMatchObject({ state: "queued", waiting: "h-42 waits (titles)", delegationId: "h-42", own: true });
-    const running = rows.find((thread) => thread.threadId === "t-ops-busy");
-    expect(running).toMatchObject({ state: "running" });
-    expect(running).not.toHaveProperty("waiting");
-  });
+it("lists a bot's own threads, and the open jobs between it and other bots from its side", async () => {
+  const mine = await listThreads(lead);
+  expect(mine.threads.map((thread) => thread.title)).toEqual(["Lead main"]);
+  expect(mine.jobs).toEqual([
+    { job: "j-export", title: "Export CSV", state: "working", askedAt: 5, to: "Ops", waiting: "j-export waits" },
+    { job: "j-logo", title: "Logo", state: "working", askedAt: 5, from: "Ops", subagents: [{ threadId: "t-draw", title: "Draw it" }] },
+  ]);
+  const theirs = await listThreads(ops);
+  expect(theirs.jobs.map((row) => [row.job, row.from ?? row.to, row.waiting])).toEqual([["j-export", "Lead", "j-export waits (titles)"], ["j-logo", "Lead", undefined]]);
 });

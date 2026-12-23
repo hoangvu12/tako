@@ -7,6 +7,7 @@ import { closeMessageDb } from "../message-db.ts";
 import { flushDeferredSaves } from "../save-batch.ts";
 import { Store } from "../store.ts";
 import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
+import { createOpenedLines } from "./opened-lines.ts";
 import { createThreadResults } from "./thread-results.ts";
 
 const sonnet: ModelSelection = { instanceId: "claude", model: "claude-sonnet-5" };
@@ -20,7 +21,7 @@ beforeEach(() => {
 
 function watch(store: Store, busy = { now: false }) {
   const delivered: Array<[string, string]> = [];
-  const watcher = createThreadResults({ store, busy: () => busy.now, awaitsAnswerOrHandOff: () => false, workUnder: () => false, wentQuiet: () => {},
+  const watcher = createThreadResults({ store, busy: () => busy.now, awaitsAnswerOrHandOff: () => false, workUnder: () => false, wentQuiet: () => {}, lines: createOpenedLines(store),
     deliver: (_bot, _task, parentThreadId, outcome, accepted) => { delivered.push([parentThreadId, outcome.result]); accepted(); } });
   return { watcher, delivered, busy };
 }

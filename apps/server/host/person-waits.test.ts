@@ -127,9 +127,9 @@ describe("a person who moved on from a question", () => {
     const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
     const live = new Set<string>();
     const cards = createAskCards({
-      store, node: () => undefined, delegatorOf: () => undefined, notify: () => {}, copiedInto: () => false,
+      store, node: () => undefined, name: () => undefined, notify: () => {},
       live: (_threadId, requestId) => live.has(requestId), answerNode: () => false,
-      answerCard: async () => ({ ok: true as const }), answeredIn: (threadId) => threadId, elsewhere: () => undefined,
+      answerCard: async () => ({ ok: true as const }), answeredIn: (threadId) => threadId,
     } satisfies AskCardsDeps);
     const known = new Set<string>();
     const waits = () => createPersonWaits({ store, notify: () => {}, threadsWithCards: () => [...known], settle: (threadId) => cards.movedOn(threadId) });

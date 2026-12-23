@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, JobFromAway, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
-import { composeChange, composeEnded, composeEnvelope, composeHelperResults, composeHelperToTell, composeOpen, composeOpenHelper, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
+import { composeChange, composeEnded, composeHelperResults, composeHelperToTell, composeOpen, composeOpenHelper, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
 import { importLegacyDelegations, importLegacyHandoffs, type LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import { checkOutput } from "./runtime/output-check.ts";
@@ -106,7 +106,7 @@ function announcingWrites(store: RuntimeStore, wrote: () => void): RuntimeStore 
 
 /** How often a request that joined another looks at it. */
 const JOIN_POLL_MS = 1_000;
-const JOINED_NOTE = "Another teammate asked this a moment ago, so it was answered once, for both of you:";
+const JOINED_NOTE = "Another bot asked this a moment ago, so it was answered once, for both of you:";
 
 export class RuntimeCoordinator implements Coordinator {
   private readonly host: CoordinatorHost;
@@ -422,11 +422,6 @@ export class RuntimeCoordinator implements Coordinator {
     if (this.store.get(id)?.status === "needs_input") this.runtime.cancel(id, reason);
   }
 
-  parkedFor(botId: string): HandoffView[] {
-    this.ready();
-    return this.live().filter(n => n.status === "needs_input" && n.assignee.botId === botId).map(n => view(n));
-  }
-
   parkedDirect(threadId: string): HandoffView | undefined {
     this.ready();
     const a = this.live().find(n => !isJob(n) && n.status === "needs_input" && n.assignee.destination.threadId === threadId);
@@ -504,17 +499,6 @@ export class RuntimeCoordinator implements Coordinator {
     return undefined;
   }
 
-  outstandingDirect(threadId: string): HandoffView[] {
-    this.ready();
-    const out: HandoffView[] = [];
-    for (const n of this.live()) {
-      if (!n.parentId || n.reply === "none") continue;
-      const parent = this.store.get(n.parentId);
-      if (parent && !isTerminal(parent) && parent.assignee.destination.threadId === threadId) out.push(view(n));
-    }
-    return out;
-  }
-
   awaitingTeammateThreads(): Set<string> {
     this.ready();
     const threads = new Set<string>();
@@ -542,14 +526,6 @@ export class RuntimeCoordinator implements Coordinator {
     return this.live().some(n => n.assignee.destination.threadId === threadId && (
       (n.status === "running" && (n.restart !== "rerun" || childrenSince(this.store, n).length > 0)) ||
       ((n.status === "queued" || n.status === "resume") && n.restart === "rerun")));
-  }
-
-  note(id: string): string | undefined {
-    this.ready();
-    const a = this.store.get(id);
-    if (!a) return undefined;
-    const parent = a.parentId ? this.store.get(a.parentId) : undefined;
-    return envelopeNote(composeEnvelope(a, this.host.names(view(a), parent && view(parent))));
   }
 
   tick(): void {

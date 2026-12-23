@@ -76,9 +76,6 @@ const ownQuestionCard = (message: Message): boolean =>
 const parkedNodeId = (requestId: string): string =>
   requestId.startsWith(OPEN_QUESTION) ? requestId.slice(OPEN_QUESTION.length).replace(/-\d+$/, "") : "";
 
-/** The person's own line that takes the conversation on: not another bot's, an automation's, a relay's, or their answer
- * to a card. */
-
 export function createAskCards(deps: AskCardsDeps) {
   const { store, notify } = deps;
   /** The card a parked question asks with, in place of its NEEDS INPUT line; `card` presets its state. False when it was
