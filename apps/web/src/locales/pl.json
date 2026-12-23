@@ -1892,6 +1892,8 @@
   "planUsage.weekly": "Tygodniowe",
   "planUsage.left": "Pozostało: {remaining}%",
   "planUsage.used": "Wykorzystano: {used}%",
+  "planUsage.spendAmounts": "Wydano {used} z {limit}",
+  "planUsage.extraAmounts": "{used} z {limit} dodatkowo",
   "planUsage.byModel": "Według modelu",
   "planUsage.resetsIn": "Czas do resetu: {when}",
   "usage.bot.empty": "Nie zapisano jeszcze wykorzystania dla tego bota.",

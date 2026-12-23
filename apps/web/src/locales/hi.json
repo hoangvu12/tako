@@ -1672,6 +1672,8 @@
   "planUsage.fiveHour": "5 घंटे",
   "planUsage.weekly": "साप्ताहिक",
   "planUsage.left": "{remaining}% बाकी",
+  "planUsage.spendAmounts": "{limit} में से {used} खर्च",
+  "planUsage.extraAmounts": "{limit} में से {used} अतिरिक्त",
   "limits.used": "{engine}: {percent}% इस्तेमाल हुआ",
   "limits.atLimit": "{engine}: सीमा पूरी",
   "limits.resets": "{time} पर रीसेट",

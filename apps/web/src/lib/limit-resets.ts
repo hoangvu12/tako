@@ -3,7 +3,7 @@
 import { lowerFirst } from "./lower-first";
 import { useEffect, useState } from "react";
 
-import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName } from "../../../../packages/shared/limit-reset";
+import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
 import { t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { unlessRefused } from "@/lib/admin-scope";
@@ -146,17 +146,19 @@ export interface UsageRow {
   tone: UsageTone;
 }
 
+export function usageRow({ window, usedPercent, resetsAt }: LimitWindowUsage): UsageRow {
+  const tone = usageTone({ usedPercent, blocked: false });
+  return { window, left: tone === "out" ? 0 : Math.max(0, 100 - Math.round(usedPercent)), resetsAt, tone };
+}
+
 /** One row per window the engine reported, or the deciding window alone from a server that sends no list. A blocked
  * engine's deciding window is at its limit until the engine's own reset, which a refusal can name apart from usage. */
 export function usageRows(limit: EngineLimit): UsageRow[] {
   const windows = limit.windows?.length ? limit.windows : reportsUsage(limit)
     ? [{ window: limit.window ?? "other", usedPercent: limit.usedPercent ?? 100, resetsAt: limit.resetsAt }] : [];
   const deciding = windows.some((entry) => entry.window === limit.window) ? limit.window : windows[0]?.window;
-  return windows.map((entry) => {
-    const refused = limit.blocked && entry.window === deciding;
-    const tone = refused ? "out" : usageTone({ usedPercent: entry.usedPercent, blocked: false });
-    return { window: entry.window, left: tone === "out" ? 0 : Math.max(0, 100 - Math.round(entry.usedPercent)), resetsAt: refused ? limit.resetsAt : entry.resetsAt, tone };
-  });
+  return windows.map((entry) => limit.blocked && entry.window === deciding
+    ? { window: entry.window, left: 0, resetsAt: limit.resetsAt, tone: "out" } : usageRow(entry));
 }
 
 /** The whole percent a window's figure shows: the share used, or the share left. */

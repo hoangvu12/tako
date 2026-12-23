@@ -3052,6 +3052,8 @@
   "planUsage.monthly": "Monthly",
   "planUsage.left": "{remaining}% left",
   "planUsage.used": "{used}% used",
+  "planUsage.spendAmounts": "{used} of {limit} spent",
+  "planUsage.extraAmounts": "{used} of {limit} extra",
   "planUsage.byModel": "By model",
   "planUsage.resetsIn": "Resets in {when}",
   "planUsage.empty": "No signed-in AI plan is configured.",

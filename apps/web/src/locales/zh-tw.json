@@ -1853,6 +1853,8 @@
   "planUsage.weekly": "每週",
   "planUsage.left": "剩餘 {remaining}%",
   "planUsage.used": "已使用 {used}%",
+  "planUsage.spendAmounts": "已花費 {used}，上限 {limit}",
+  "planUsage.extraAmounts": "額外 {used}，上限 {limit}",
   "planUsage.byModel": "依模型",
   "planUsage.resetsIn": "{when}後重設",
   "usage.bot.empty": "此機器人尚未記錄任何用量。",

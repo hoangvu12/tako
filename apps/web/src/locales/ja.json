@@ -1940,6 +1940,8 @@
   "planUsage.weekly": "週間",
   "planUsage.left": "残り {remaining}%",
   "planUsage.used": "{used}% 使用済み",
+  "planUsage.spendAmounts": "{limit} のうち {used} を使用",
+  "planUsage.extraAmounts": "追加分 {limit} のうち {used}",
   "planUsage.byModel": "モデル別",
   "planUsage.resetsIn": "{when} 後にリセット",
   "usage.bot.empty": "このボットの使用量はまだ記録されていません。",

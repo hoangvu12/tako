@@ -3,7 +3,7 @@
 // straight to another AI while one is held. The holds are saved: a restart or a sleep the Cloud was stopped for keeps them.
 import { readFileSync } from "node:fs";
 
-import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName, type PlanDriver } from "../../packages/shared/limit-reset.ts";
+import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName, type LimitWindowUsage, type ModelLimitUsage, type PlanDriver } from "../../packages/shared/limit-reset.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { loadPlanUsage, usageNeedsSignIn, type PlanAccount, type PlanProviderRow, type PlanUsageReport, type PlanWindow } from "./plan-usage.ts";
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
@@ -22,14 +22,18 @@ function windowLine(name: LimitWindowName, window: PlanWindow): { window: LimitW
   return { window: name, used: window.usedPercent, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null };
 }
 
-type WindowLine = { window: LimitWindowName; usedPercent: number; resetsAt: number | null };
-
 const DRIVERS: ReadonlySet<string> = new Set<PlanDriver>(["claude", "codex", "grok", "antigravity", "cursor", "opencode"]);
 const WINDOW_NAMES: ReadonlySet<string> = new Set<LimitWindowName>(["5-hour", "weekly", "monthly", "other"]);
 
-function extraWindowLine(name: LimitWindowName, extra: PlanProviderRow["extra"][number]): WindowLine {
+function extraWindowLine(name: LimitWindowName, extra: PlanProviderRow["extra"][number]): LimitWindowUsage {
   const resetsAt = extra.resetsAt ? Date.parse(extra.resetsAt) : NaN;
   return { window: name, usedPercent: extra.usedPercent, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null };
+}
+
+const WINDOW_BY_LABEL: Record<string, LimitWindowName> = { "5-hour": "5-hour", Weekly: "weekly", Monthly: "monthly" };
+
+function modelLines(row: PlanProviderRow): ModelLimitUsage[] {
+  return row.models.flatMap(({ name, windows }) => windows.map((window) => ({ name, ...extraWindowLine(WINDOW_BY_LABEL[window.label] ?? "other", window) })));
 }
 
 /** An engine's limit from its plan-usage row. The windows at their limit decide, and all must reset, so the latest of
@@ -39,16 +43,20 @@ export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
   const windows = [windowLine("5-hour", row.fiveHour), windowLine("weekly", row.weekly)].filter((line) => line !== null)
     .map(({ window, used, resetsAt }) => ({ window, usedPercent: used, resetsAt }));
   const primaryMonthly = row.extra.find((entry) => entry.label === "Monthly" || entry.label === "30-day");
+  const budget = windows.length || primaryMonthly ? undefined : row.extra.find((entry) => entry.label === "Monthly spend");
   if (primaryMonthly && (row.driver === "opencode" || windows.length === 0)) {
     windows.push(extraWindowLine("monthly", primaryMonthly));
-  } else if (windows.length === 0) {
-    const monthlySpend = row.extra.find((entry) => entry.label === "Monthly spend");
-    if (monthlySpend) windows.push(extraWindowLine("monthly", monthlySpend));
-  }
-  return limitFromWindows({ engine: row.id, name: row.name, driver: row.driver as Driver }, windows);
+  } else if (budget) windows.push(extraWindowLine("monthly", budget));
+  const models = modelLines(row);
+  const money = row.extra.find((entry) => entry.spend);
+  return limitFromWindows({
+    engine: row.id, name: row.name, driver: row.driver as Driver,
+    ...(models.length ? { models } : {}),
+    ...(money?.spend ? { spend: { ...money.spend, extra: money !== budget } } : {}),
+  }, windows);
 }
 
-function limitFromWindows(base: Pick<EngineLimit, "engine" | "name" | "driver">, windows: WindowLine[]): EngineLimit {
+function limitFromWindows(base: Pick<EngineLimit, "engine" | "name" | "driver" | "models" | "spend">, windows: LimitWindowUsage[]): EngineLimit {
   const known = { ...base, windows };
   if (!windows.length) return { ...known, window: null, usedPercent: null, resetsAt: null, blocked: false };
   const full = windows.filter((line) => line.usedPercent >= 100);
@@ -62,8 +70,9 @@ function limitFromWindows(base: Pick<EngineLimit, "engine" | "name" | "driver">,
 
 /** A usage read kept from before: without the windows that have reset since, whose share is no longer known. */
 function stillCurrent(limit: EngineLimit, now: number): EngineLimit | null {
-  const windows = (limit.windows ?? []).filter((line) => line.resetsAt === null || line.resetsAt > now);
-  return windows.length ? limitFromWindows(limit, windows) : null;
+  const running = (line: LimitWindowUsage) => line.resetsAt === null || line.resetsAt > now;
+  const windows = (limit.windows ?? []).filter(running);
+  return windows.length ? limitFromWindows({ ...limit, models: limit.models?.filter(running) }, windows) : null;
 }
 
 function savedLimit(engine: string, value: unknown): EngineLimit | null {

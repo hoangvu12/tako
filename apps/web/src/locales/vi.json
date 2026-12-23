@@ -1712,6 +1712,8 @@
   "planUsage.weekly": "Hàng tuần",
   "planUsage.left": "Còn lại {remaining}%",
   "planUsage.used": "Đã dùng {used}%",
+  "planUsage.spendAmounts": "Đã chi {used} trên {limit}",
+  "planUsage.extraAmounts": "{used} trên {limit} dùng thêm",
   "planUsage.byModel": "Theo mô hình",
   "planUsage.resetsIn": "Đặt lại sau {when}",
   "usage.bot.empty": "Chưa ghi nhận mức sử dụng nào cho bot này.",

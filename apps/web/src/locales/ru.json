@@ -1914,6 +1914,8 @@
   "planUsage.weekly": "Недельный",
   "planUsage.left": "Осталось {remaining}%",
   "planUsage.used": "Использовано {used}%",
+  "planUsage.spendAmounts": "Потрачено {used} из {limit}",
+  "planUsage.extraAmounts": "{used} из {limit} дополнительно",
   "planUsage.byModel": "По моделям",
   "planUsage.resetsIn": "Обновится через {when}",
   "usage.bot.empty": "Для этого бота пока ничего не записано.",

@@ -1712,6 +1712,8 @@
   "planUsage.weekly": "Haftalık",
   "planUsage.left": "%{remaining} kaldı",
   "planUsage.used": "%{used} kullanıldı",
+  "planUsage.spendAmounts": "{limit} içinden {used} harcandı",
+  "planUsage.extraAmounts": "Ek {limit} içinden {used}",
   "planUsage.byModel": "Modele göre",
   "planUsage.resetsIn": "{when} içinde sıfırlanır",
   "usage.bot.empty": "Bu bot için henüz kullanım kaydedilmedi.",

@@ -1671,6 +1671,8 @@
   "planUsage.fiveHour": "5 heures",
   "planUsage.weekly": "Hebdomadaire",
   "planUsage.left": "{remaining} % restants",
+  "planUsage.spendAmounts": "{used} sur {limit} dépensés",
+  "planUsage.extraAmounts": "{used} sur {limit} en plus",
   "limits.used": "{engine} : {percent} % utilisés",
   "limits.atLimit": "{engine} : limite atteinte",
   "limits.resets": "Réinitialisation {time}",

@@ -2723,6 +2723,8 @@
   "planUsage.weekly": "Semanal",
   "planUsage.left": "{remaining}% restante",
   "planUsage.used": "{used}% usado",
+  "planUsage.spendAmounts": "{used} de {limit} gastados",
+  "planUsage.extraAmounts": "{used} de {limit} extra",
   "planUsage.byModel": "Por modelo",
   "planUsage.resetsIn": "Se restablece en {when}",
   "usage.bot.empty": "Aún no hay uso registrado para este bot.",

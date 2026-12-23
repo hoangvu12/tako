@@ -7204,7 +7204,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -14307,7 +14309,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -16953,7 +16957,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -19598,7 +19604,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -24134,7 +24142,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -28810,7 +28820,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -33782,7 +33794,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -38438,7 +38452,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -42997,7 +43013,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -47658,7 +47676,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -51611,7 +51631,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -54504,7 +54526,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -58457,7 +58481,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -64124,7 +64150,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -68713,7 +68741,9 @@
       "chat.line.skillsOn": "5a7a945c9bdf1fb963a2a357e8ebb56a0820740abb567f9805128e2210aca3bf",
       "chat.line.skillsOff": "801db18afe3d4557785cabe6938359a34a2e9c488911afbfeaa7b78971fa2748",
       "chat.line.skillsRemoved": "1f0f010b10890d5cf125105e9f9ba22ed86e1fba98e530c3fd25aa198177bd59",
-      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb"
+      "chat.line.everyBot": "cb6c00b167167483a4a3afbe3a7a80b1bc0adca4a64c1ec1f15a697e2912ccfb",
+      "planUsage.spendAmounts": "5e98824d2436c6d11bf3cfb6ea93f009289ce3b39132c1c589929346bde96afe",
+      "planUsage.extraAmounts": "bc98780c21bf0aae90b3e8219ab8f87e42d1f66070fb38f538dd4d2abaa61f33"
     }
   }
 }

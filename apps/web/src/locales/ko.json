@@ -2089,6 +2089,8 @@
   "planUsage.weekly": "주간",
   "planUsage.left": "{remaining}% 남음",
   "planUsage.used": "{used}% 사용",
+  "planUsage.spendAmounts": "{limit} 중 {used} 사용",
+  "planUsage.extraAmounts": "추가 {limit} 중 {used}",
   "planUsage.byModel": "모델별",
   "planUsage.resetsIn": "{when} 후 초기화",
   "usage.bot.empty": "이 봇에 기록된 사용량이 아직 없어요.",

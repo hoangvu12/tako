@@ -2258,6 +2258,8 @@
   "planUsage.weekly": "每周",
   "planUsage.left": "剩余 {remaining}%",
   "planUsage.used": "已用 {used}%",
+  "planUsage.spendAmounts": "已花费 {used}，上限 {limit}",
+  "planUsage.extraAmounts": "额外 {used}，上限 {limit}",
   "planUsage.byModel": "按模型",
   "planUsage.resetsIn": "{when}后重置",
   "usage.bot.empty": "此机器人尚未记录任何用量。",

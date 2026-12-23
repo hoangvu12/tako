@@ -1925,6 +1925,8 @@
   "planUsage.fiveHour": "5-годинний",
   "planUsage.weekly": "Тижневий",
   "planUsage.left": "Залишилося {remaining}%",
+  "planUsage.spendAmounts": "Витрачено {used} із {limit}",
+  "planUsage.extraAmounts": "{used} із {limit} додатково",
   "limits.used": "{engine}: використано {percent}%",
   "limits.atLimit": "{engine}: досягнуто ліміту",
   "limits.resets": "Скидання {time}",
