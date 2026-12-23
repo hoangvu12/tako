@@ -35,6 +35,7 @@ import { RenameTitle } from "./RenameTitle";
 import { navigateThreadMenu } from "./BotProjects";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNeedsYou, usePinnedCircles, useUniversalPins, type SidebarDensity } from "@/lib/sidebar-preferences";
+import { busyOnRow } from "@/lib/bot-row";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import { stepKey } from "@/lib/sidebar-bot-drop";
@@ -70,7 +71,7 @@ import { SidebarToggle, useSidebarToggle } from "./SidebarToggle";
 import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
-import { AvatarActivityDot, OfflineAvatarMark, RowDot, RowStatusText, rowSurface } from "./SidebarRowMarkers";
+import { AvatarActivityDot, FadedWhenOffline, RowDot, RowStatusText, rowSurface } from "./SidebarRowMarkers";
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
@@ -172,8 +173,8 @@ export function botRowProps(
 }
 
 export function useVisibleMessages(bot: Bot): Message[] {
-  const { messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale } = bot;
-  return useMemo(() => listedMessages({ messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale }), [messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale]);
+  const { threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale } = bot;
+  return useMemo(() => listedMessages({ threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale }), [threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale]);
 }
 
 /** grok's waiting row names what it waits on: "Waiting for you: send the reply?" */
@@ -249,7 +250,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   // grok's expanded row shows no corner dot while working: the mascot works and the preview says what it does
   const rowActivity = working ? (simpleRow ? null : "working") : teammateWait ? "teammate" : queued && !waiting ? "queued" : null;
   const { unread } = useBotUnread(bot);
-  const markState = useBotMarkState(bot);
+  const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const workingLabel = useWorkingLabel(bot, simpleRow && working);
   const slot = useShortcutSlot(bot.id, simpleRow && !renaming && !deleting);
   const bold = simpleRow && unread && !waiting;
@@ -263,17 +264,19 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const body = (
     <>
       <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
-        <RowGazeAvatar
-          bot={bot}
-          state={markState}
-          size={avatarSize}
-          motion={mascotMotion?.kind ?? "none"}
-          motionKey={mascotMotion?.nonce ?? 0}
-          animated={avatarAnimated}
-          idleBeats={SIDEBAR_IDLE_BEATS}
-        />
+        <FadedWhenOffline bot={bot}>
+          <RowGazeAvatar
+            bot={bot}
+            state={markState}
+            size={avatarSize}
+            motion={mascotMotion?.kind ?? "none"}
+            motionKey={mascotMotion?.nonce ?? 0}
+            animated={avatarAnimated}
+            idleBeats={SIDEBAR_IDLE_BEATS}
+          />
+        </FadedWhenOffline>
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
-        {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark device={bot.device} />}
+        {simpleRow && <AvatarActivityDot activity={rowActivity} />}
         {!simpleRow && working && (
           <span
             data-testid="working-dot"

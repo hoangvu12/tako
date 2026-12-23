@@ -7,7 +7,7 @@ import type { Bot } from "@/state/store";
 export const MODAL_PAGES = ["instructions", "memory", "skills", "folder", "backups"] as const;
 export type ModalPage = (typeof MODAL_PAGES)[number];
 
-export const SHEET_PAGES = ["instructions", "memory", "skills", "identity", "tools", "permissions", "folder", "where", "backups"] as const;
+export const SHEET_PAGES = ["instructions", "memory", "skills", "identity", "tools", "permissions", "chatApps", "folder", "where", "backups"] as const;
 export type SheetPage = (typeof SHEET_PAGES)[number];
 
 export function sheetLabel(page: SheetPage, bot: Pick<Bot, "name">): string {
@@ -18,6 +18,7 @@ export function sheetLabel(page: SheetPage, bot: Pick<Bot, "name">): string {
     case "identity": return t("botPanel.ui.botSettingsSectionsIdentity");
     case "tools": return t("botPanel.page.tools");
     case "permissions": return t("botPanel.ui.botSettingsSectionsPermissions");
+    case "chatApps": return t("chatApps.title");
     case "folder": return t("botPanel.page.folder");
     case "where": return t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name });
     case "backups": return t("botPanel.page.backups");

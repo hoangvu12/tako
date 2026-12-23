@@ -37,9 +37,7 @@ const routeModules = readdirSync(ROUTES_DIR, { recursive: true, encoding: "utf8"
 const featureRouteModules = ["data/routes.ts", "workspace-backup-http.ts", "bot-reactions.ts", "messengers/host.ts", "mobile/link.ts"].map((name) => join(ROOT, "apps", "server", name));
 const serverSource = [join(ROOT, "apps", "server", "index.ts"), ...routeModules, ...featureRouteModules]
   .map((file) => readFileSync(file, "utf8")).join("\n");
-// chat apps' hooks are matched by a pattern beside their messenger (TELEGRAM_HOOK_PATH, SMS_HOOK_PATH), read unescaped
-const hooksSource = ["webhook-ingress.ts", "messengers/telegram.ts", "messengers/sms.ts"]
-  .map((name) => readFileSync(join(ROOT, "apps", "server", name), "utf8").replaceAll("\\/", "/")).join("\n");
+const hooksSource = ["webhook-ingress.ts"].map((name) => readFileSync(join(ROOT, "apps", "server", name), "utf8").replaceAll("\\/", "/")).join("\n");
 // apps/server/index.ts matches routes two ways: `path === "/api/x"` and
 // `path.match(/^\/api\/x\/(a|b)$/)`. Collect the regex form too.
 const routePatterns = [...serverSource.matchAll(/\/(\^\\\/api\\\/(?:\[(?:[^\]\\]|\\.)*\]|[^/\\\n[]|\\.)*)\/[a-z]*/g)].map((match) => new RegExp(match[1]!));

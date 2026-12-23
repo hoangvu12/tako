@@ -103,6 +103,14 @@ describe("a bot's conversations", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "pepper", patch: { mainThreadChoice: "older" } });
   });
 
+  it("doesn't offer to make a group's chat the main one", () => {
+    show(pill(bot("main", [...two, task("club", "Book club", 2, { chatGroup: { app: "telegram", chatId: "-100200" } })])));
+    click(host.querySelector("[data-chathead-crumb]"));
+    expect(host.querySelector("[data-conversation=club] [data-conversation-open]")).not.toBeNull();
+    expect(host.querySelector("[data-conversation=club] [data-conversation-set-main]")).toBeNull();
+    expect(host.querySelector("[data-conversation=older] [data-conversation-set-main]")).not.toBeNull();
+  });
+
   it("offers no search for a few conversations, and a title search once there are many", () => {
     show(pill(bot("main", two)));
     click(host.querySelector("[data-chathead-crumb]"));

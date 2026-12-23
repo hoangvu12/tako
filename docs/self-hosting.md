@@ -511,13 +511,13 @@ loopback request **without a session** is trusted, and logs it:
 
 ```
 local requests: owner trust (self-hosted default)
-local requests: service trust (DUSK_LOOPBACK_TRUST); without a session, loopback may use only health, the Slack worker's guarded routes and bot capability routes
+local requests: service trust (DUSK_LOOPBACK_TRUST); without a session, loopback may use only health, reading bots and threads, opening a thread, following a request and bot capability routes
 ```
 
 | Trust | Default for | A session-less loopback request may |
 |---|---|---|
 | `owner` | a self-hosted server, the desktop app | do everything, as today |
-| `service` | dusk cloud; any server with `DUSK_LOOPBACK_TRUST=service` | read health, who-am-I, the bot list, a thread's messages and a bot's picture; open a thread; send through the guarded route; watch and stop its exact request; withdraw a queued line; **decline** a card; use the bots' own capability routes (`/api/internal/*`, which check their own per-turn token) |
+| `service` | dusk cloud; any server with `DUSK_LOOPBACK_TRUST=service` | read health, who-am-I, the bot list, a thread's messages and a bot's picture; open a thread; watch and stop an exact request; withdraw a queued line; **decline** a card; use the bots' own capability routes (`/api/internal/*`, which check their own per-turn token) |
 
 Under `service`, everything else from loopback needs a real session and
 answers 403: settings and keys (`/api/config`), instances, MCP servers,
@@ -544,20 +544,12 @@ With `service` on a self-hosted server:
 - A browser on an SSH tunnel gets the sign-in page instead of the app.
 - The MCP server script works with `DUSK_TOKEN` set to a paired session.
 
-**What `service` does not close yet.** Any bot's shell can still do
-everything the Slack worker does, and on a shared workspace that is a real
-gap: it can post into any bot's thread through the guarded route, including
-an existing Full-access thread (`expectedApprovalMode: "full"`), and while
-shared Full access is on it can open new Full-access threads. Either way the
-work runs with Full access and no card, so a user who can talk to a bot
-can get Full access through it. It can also stop a request and decline a
-card. It cannot approve a card, change settings, keys, people or sessions,
-or loosen a bot's permissions. The planned fix is a relay token that only
-the Slack worker holds, so these routes stop answering session-less loopback
-at all; until then, turn shared Full access on only where every user may
-have Full access. Files the server's user owns (`config.json`, the engine's
-environment) are also still readable from a bot's shell; that needs a
-second user for engines, a separate change.
+**What `service` does not close yet.** Any bot's shell can still read
+every bot's threads, open a thread, stop a request and decline a card. It
+cannot approve a card, change settings, keys, people or sessions, or loosen a
+bot's permissions. Files the server's user owns (`config.json`, the engine's
+environment) are also still readable from a bot's shell; that needs a second
+user for engines, a separate change.
 
 ### Who may answer a card
 
@@ -572,9 +564,8 @@ be traced to a person:
   a teammate with `coordinate_bots`) is traced back to that person, so the cards of work done
   for them are theirs too;
 - a card that names nobody — sent by the owner on this machine, by a
-  routine or webhook, from Slack (until Slack passes the asker through), or
-  in a thread from before this existed — may be answered by any user, as
-  before;
+  routine or webhook, or in a thread from before this existed — may be
+  answered by any user, as before;
 - a session-less local caller under `service` trust may only decline.
 
 On a workspace with one person, anyone who can chat may answer, as before.
@@ -617,7 +608,7 @@ alone.
   Chief creates (directly, or in a reviewed team setup) gets exactly the
   Chief's audience, and a copy of the Chief's connected apps.
 - **Who sees everything.** Admin sessions, the owner on this machine, and a
-  session-less local service (the Slack worker under `service` trust) see
+  session-less local service (under `service` trust) see
   every bot. A pairing-code device with no email sees only bots everyone
   can see. Users never receive a bot's audience list.
 - **Files.** An attachment is refused only when everything that uses it —

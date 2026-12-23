@@ -133,9 +133,16 @@ export function editedEmailReview(review: EmailReview, edits: EmailEdits): Email
 
 export const reachesSomeone = (review: EmailReview): boolean => Boolean(review.reply || review.to.length || review.cc?.length || review.bcc?.length);
 
+export function emailProblemText(problem: EmailProblem): string {
+  if (problem.kind === "failed") return `Not sent. ${problem.reason}`;
+  return problem.kind === "gone" ? `Not sent. ${problem.what} is no longer there. Ask the bot to write this email again.`
+    : `Not sent. ${problem.what} changed after the bot wrote this. Read it again before you send it.`;
+}
+
 export function emailText(email: EmailReview): string {
+  const answered = email.toEveryone ? "To everyone in that conversation" : "To the sender of the message it answers";
   const head = [
-    email.to.length ? `To ${email.to.join(", ")}` : "", email.cc?.length ? `Cc ${email.cc.join(", ")}` : "", email.bcc?.length ? `Bcc ${email.bcc.join(", ")}` : "",
+    email.inReplyTo ? `In reply to ${email.inReplyTo}` : "", email.to.length ? `To ${email.to.join(", ")}` : email.reply ? answered : "", email.cc?.length ? `Cc ${email.cc.join(", ")}` : "", email.bcc?.length ? `Bcc ${email.bcc.join(", ")}` : "",
     email.files?.length ? `Files ${email.files.map((file) => file.name).join(", ")}` : "", email.subject ? `Subject ${email.subject}` : "",
   ];
   return `${head.filter(Boolean).join("\n")}\n\n${email.body}`;

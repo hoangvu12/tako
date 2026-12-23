@@ -17,6 +17,7 @@ import { radioArrows, CheckRow } from "./rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
+import { useConnectedChatApps } from "./use-chat-apps";
 import { useMemoryCount } from "./use-memory-library";
 import { usePlaceChoices } from "./use-place-choices";
 
@@ -44,6 +45,7 @@ export function SettingsPage({ bot, onOpen, more }: {
   const { currentLabel } = usePlaceChoices(bot);
   const clearThreads = useDeleteAllThreads(true);
   const team = useTeamName();
+  const chatApps = useConnectedChatApps(bot);
   const open = (page: SheetPage) => () => onOpen?.(page);
 
   const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
@@ -67,6 +69,7 @@ export function SettingsPage({ bot, onOpen, more }: {
           <NavRow data-panel-page="where" title={t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name })} value={currentLabel} onClick={open("where")} />
           <NavRow data-panel-page="tools" title={t("botPanel.page.tools")} value={bot.toolScope !== undefined ? t("botPanel.tools.custom") : undefined} onClick={open("tools")} />
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />
+          <NavRow data-panel-page="chatApps" title={t("chatApps.title")} value={chatApps} onClick={open("chatApps")} />
           <NavRow data-panel-page="folder" title={t("botPanel.page.folder")} value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")} tooltip={bot.cwd ?? undefined} onClick={open("folder")} />
           <NavRow data-panel-page="backups" title={t("botPanel.page.backups")} value={backups} onClick={open("backups")} />
         </Card>

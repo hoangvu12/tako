@@ -1,6 +1,5 @@
 // A restartable fixture home lets tests seed bots.json between boots: the sourceless pin shapes only exist on disk.
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -432,35 +431,6 @@ describe("surface pin provenance against the real server", () => {
     const cleared = savedTask(bot.id, task.threadId)!;
     expect(cleared.surface).toBeUndefined();
     expect(cleared.surfaceSource).toBeUndefined();
-    await apiOk("DELETE", `/api/bots/${bot.id}`);
-    await stop();
-  });
-
-  it("never takes a relayed line's conversation for where the person writes, when select_computer continues its turn", async () => {
-    await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Relayed place bot" });
-    // An Ask thread, as a Slack relay's guarded send expects.
-    const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, { approvalMode: "ask" });
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { autoStartVps: false });
-    await apiOk("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
-    const lastRow = async () => {
-      const { messages } = await apiOk("GET", `/api/threads/${task.threadId}/messages?limit=30`);
-      return String(messages.filter((message: any) => message.kind !== "digest").at(-1)?.tool?.name ?? "");
-    };
-    resetTurn();
-    await apiOk("POST", `/api/bots/${bot.id}/messages/guarded`, {
-      threadId: task.threadId, sendId: randomUUID(), text: "Check the dashboard on the cloud computer.", expectedActiveLeafId: null,
-    });
-    const sent = await dump();
-    const token = agentsEnv(sent.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
-    const selected = await fetch(base + "/api/internal/computer/select", { method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: "cloud" }) });
-    expect(await selected.json()).toMatchObject({ status: "pending", surface: "cloud" });
-    vpsState({ unreachable: "the fixture VPS does not answer" });
-    writeFileSync(finishFile, "finish");
-    await until(() => lastRow(), row => row.startsWith("error:"));
-    await idle(bot.id, task.threadId);
-    expect(savedTask(bot.id, task.threadId)).not.toHaveProperty("askedAt");
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
   });

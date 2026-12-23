@@ -1,4 +1,5 @@
 import { api, type ConfigStatus } from "@/state/store";
+import { isMessengerPlatform } from "../../../../packages/shared/messengers";
 
 export type OwnProfile = NonNullable<ConfigStatus["profile"]>;
 
@@ -8,9 +9,8 @@ export function saveTeamProfile(patch: Partial<Pick<OwnProfile, "name" | "aboutM
   return api<OwnProfile>("/api/me", { method: "PUT", body: JSON.stringify(patch), timeoutMs: 10_000 });
 }
 
-/** On a Team Cloud, whose words a person's line is when they are not the viewer's: their name over the line. Null on the
- * viewer's own lines, and wherever one person uses the server (`viewer` null). */
-export function otherSpeaker(message: { role: string; sender?: { name: string; id?: string } }, viewer: string | null): string | null {
-  if (!viewer || message.role !== "user" || !message.sender?.id || message.sender.id === viewer) return null;
+export function otherSpeaker(message: { role: string; via?: string; sender?: { name: string; id?: string } }, teamViewerId: string | null): string | null {
+  if (message.role === "user" && isMessengerPlatform(message.via)) return message.sender?.name.trim() || null;
+  if (!teamViewerId || message.role !== "user" || !message.sender?.id || message.sender.id === teamViewerId) return null;
   return message.sender.name.trim() || null;
 }

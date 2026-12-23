@@ -9,8 +9,7 @@
 - Book each turn to the sender of the message that started it, captured when
   the message was accepted. A message that queues behind someone else's turn,
   or is steered into it, or someone pressing Steer, does not re-book that
-  turn; the queued message's own turn is booked to its sender. A guarded relay
-  (the Slack worker) may name the person it acts for with `onBehalfOf`.
+  turn; the queued message's own turn is booked to its sender.
 - Name the asker: the email a person signed in with, else their device label;
   this computer for loopback; the routine; or "bot to bot" for a peer hop.
 - Read a period back grouped by bot, model, person, day or engine, and export
@@ -52,9 +51,7 @@ and Codex engines in a disposable home and reads the month file back: an ACP
 turn on `grok-4.7` is booked at xAI's list price and marked estimated while an
 unlisted model stays unpriced; a paired person's queued message, a live steer
 and a queue Steer leave the owner's running turn booked to the owner, while
-the queued message's own turn is the person's; and a
-guarded send with `onBehalfOf` is booked to that person, one without it to
-this machine, and a chat-only device cannot reach the route at all. It also
+the queued message's own turn is the person's. It also
 sends two turns to a Claude bot whose fake CLI restores the session's running
 cost on `--resume` (`FAKE_CLAUDE_COST_STATE`), the way the real CLI does: the
 second turn's result says 0.02, and both rows must still read 0.01.

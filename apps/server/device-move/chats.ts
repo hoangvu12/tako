@@ -17,7 +17,7 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   threadId: "travels", title: "travels", titleFromFirstMessage: "travels", createdAt: "travels", updatedAt: "travels", lastThreadOrderAt: "travels", askedAt: "travels",
   openedBy: "travels", closedBy: "travels", archivedAt: "travels", pinned: "travels", pinnedMessageId: "travels", snoozedUntil: "travels", projectId: "travels",
   unread: "travels", lastReadMessageId: "travels", rewound: "travels", link: "travels", linkAuto: "travels",
-  parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", botApi: "travels", private: "travels", inbox: "travels",
+  parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", botApi: "travels", chatGroup: "travels", private: "travels", inbox: "travels",
   modelSelection: "travels", modelChosen: "travels", fallback: "travels", approvalMode: "travels", autoApprove: "travels", alwaysAllow: "travels",
   surface: "travels", surfaceSource: "travels", cwd: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
   busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", appliedCompactionId: "this device only",

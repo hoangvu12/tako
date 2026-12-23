@@ -1,4 +1,5 @@
 import { storableMessage, type SavedStart } from "./transcript-cache";
+import { inGroupChat } from "@/lib/bot-row";
 import type { Action, AppState, Bot, Message } from "./store";
 
 /** Where the list and the open chat on screen came from: nothing yet, this device's saved copy, or the server. */
@@ -22,12 +23,16 @@ export interface SavedChatList {
 const SAVED_PREVIEW_MESSAGES = 4;
 
 /** The newest few lines a list row can show, from what the server previewed and what this device holds. */
-function previewLines(owner: Pick<Bot, "messages" | "previewMessages">): Message[] {
+function previewLines(owner: Pick<Bot, "threadId" | "tasks" | "messages" | "previewMessages">): Message[] {
   const rows = new Map((owner.previewMessages ?? []).map((message) => [message.id, message]));
-  for (const message of owner.messages.slice(-SAVED_PREVIEW_MESSAGES)) {
+  for (const message of inGroupChat(owner) ? [] : owner.messages.slice(-SAVED_PREVIEW_MESSAGES)) {
     if (!message.id.startsWith("optimistic-")) rows.set(message.id, message);
   }
   return [...rows.values()].sort((a, b) => a.at - b.at).slice(-SAVED_PREVIEW_MESSAGES).map(storableMessage);
+}
+
+export function rowPreviewFor(bot: Bot, threadId: string): Pick<Bot, "previewMessages"> {
+  return { previewMessages: inGroupChat({ ...bot, threadId }) ? previewLines(bot) : bot.previewMessages };
 }
 
 /** What of the list is worth saving: every row without its transcript, which the transcript cache keeps apart. */

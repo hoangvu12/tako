@@ -13,4 +13,10 @@ describe("whose line a person sees", () => {
     expect(otherSpeaker({ role: "user" }, "p_bob")).toBeNull();
     expect(otherSpeaker({ role: "user", sender: { name: "Someone" } }, "p_bob")).toBeNull();
   });
+  it("names whoever wrote in a chat app's group, where one person uses the server too", () => {
+    const robin = { role: "user", via: "telegram", sender: { name: "Robin" } };
+    expect(otherSpeaker(robin, null)).toBe("Robin");
+    expect(otherSpeaker(robin, "p_bob")).toBe("Robin");
+    expect(otherSpeaker({ role: "user", via: "telegram" }, null)).toBeNull();
+  });
 });
