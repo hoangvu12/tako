@@ -4,6 +4,7 @@
 // unless the bot has a rule of its own. A read-and-draft routine run never
 // reaches them: the relay refuses every send there. Shared by the harness (which
 // enforces it) and the app.
+import type { AppCallTarget } from "./connected-apps.ts";
 import { isConnectedAppsServer } from "./own-apps.ts";
 import { isPurchaseTool } from "./purchase.ts";
 
@@ -131,6 +132,8 @@ export function effectiveOutboundPolicy(rule: OutboundPolicy | undefined, fullAc
 export interface ConnectorCall {
   slug: string;
   arguments?: unknown;
+  /** Set for an action of a connected app, from the list of apps: never from what the bot sent. */
+  app?: AppCallTarget;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

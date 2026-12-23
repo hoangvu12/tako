@@ -7,7 +7,7 @@
 //   checks handed it, to that thread's sender, once;
 // - what those reads return reaches it only as records;
 // - no browser, computer, phone or other tools are mounted, and nothing it says is captured into memory.
-import { connectorCallsIn, isReadOnlyTool, KNOWN_READ_SLUGS } from "../../packages/shared/outbound.ts";
+import type { AppCall } from "../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import type { ProviderAdapter } from "./contracts.ts";
 import { SEND_MESSAGE_PATH } from "./drivers/agents-send-message-tool.ts";
@@ -21,10 +21,10 @@ type Bot = { id: string; name: string; modelSelection: { instanceId: string } };
 
 /** The system prompt a read-and-draft run keeps: who the person is, where its files are, its connected apps and what a
  * routine run is. No memory, recent work, team notes, skills or tool guides: less to leak, and a smaller turn. */
-export const READ_AND_DRAFT_PARTS: ReadonlySet<string> = new Set(["user-profile", "files", "composio", "routine-execution", "automation-reply", "webhook", "channel"]);
+export const READ_AND_DRAFT_PARTS: ReadonlySet<string> = new Set(["user-profile", "files", "apps", "routine-execution", "automation-reply", "webhook", "channel"]);
 /** The integrations a read-and-draft run keeps: dusk bot's own tools (fenced by route), the connected apps (fenced
  * by call) and the engine's hooks. */
-export const READ_AND_DRAFT_TOOLS: ReadonlySet<string> = new Set(["agents", "composio", "hooks"]);
+export const READ_AND_DRAFT_TOOLS: ReadonlySet<string> = new Set(["agents", "apps", "hooks"]);
 
 export const READ_AND_DRAFT_REFUSAL = "This work reads and drafts only: Takodachi refused this. Do not try another way.";
 const RULE = "read-and-draft";
@@ -40,16 +40,19 @@ const ROUTES: ReadonlySet<string> = new Set([
   `POST ${SEND_MESSAGE_PATH}`,
 ]);
 
-/** Composio's meta tools that only describe tools; connecting an account waits for a person, so it is not here. */
-const DISCOVERY: ReadonlySet<string> = new Set(["COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS"]);
-/** A read verb does not make a tool safe here: a read on another app can take a URL and carry the run's text to it. */
-const READ_APPS = ["GMAIL_", "GOOGLECALENDAR_"] as const;
-export const DRAFT_TOOL = "GMAIL_CREATE_EMAIL_DRAFT";
-/** Fields of a draft that would add someone the reply is not to. */
-const OTHER_RECIPIENTS = ["cc", "bcc", "extra_recipients", "recipients"] as const;
+/** Named one by one: a read of another app can take a URL and carry the run's text to it. */
+const READS: ReadonlySet<string> = new Set([
+  "gmail/gmail_search_email", "gmail/gmail_list_threads", "gmail/gmail_get_message", "gmail/gmail_get_thread", "gmail/gmail_get_profile",
+  "gmail/gmail_list_drafts", "gmail/gmail_get_draft",
+  "googlecalendar/google_calendar_list_events", "googlecalendar/google_calendar_list_calendars", "googlecalendar/google_calendar_get_event",
+  "googlecalendar/google_calendar_get_calendar", "googlecalendar/google_calendar_search_events_all_calendars",
+  "googlecalendar/google_calendar_find_free_slots", "googlecalendar/google_calendar_find_busy_periods", "googlecalendar/google_calendar_list_recurring_event_instances",
+]);
+const DRAFT = "gmail/gmail_create_draft";
+const REPLY_FIELDS: ReadonlySet<string> = new Set(["thread_id", "receiver", "subject", "body", "body_type"]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const mayRead = (slug: string): boolean => READ_APPS.some((app) => slug.startsWith(app)) && (KNOWN_READ_SLUGS.has(slug) || isReadOnlyTool(slug));
+const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
 
 export interface ReadAndDraftDeps {
   /** The routine run this conversation belongs to, if any. */
@@ -68,27 +71,11 @@ export interface DraftReply { threadId: string; to?: string }
 /** The reply a draft call writes, or null when it is not a reply in one thread to one person. */
 export function draftReply(args: unknown): DraftReply | null {
   if (!isRecord(args) || typeof args.thread_id !== "string" || !args.thread_id) return null;
-  if (OTHER_RECIPIENTS.some((name) => args[name] !== undefined && args[name] !== null && !(Array.isArray(args[name]) && (args[name] as unknown[]).length === 0) && args[name] !== "")) return null;
-  const to = args.recipient_email;
-  if (to !== undefined && typeof to !== "string") return null;
-  return { threadId: args.thread_id, ...(typeof to === "string" ? { to } : {}) };
-}
-
-/** The first app tool of a relay frame a read-and-draft run may not run, or null when it only reads, drafts as allowed or
- * describes tools. Initialize, list and notification frames carry no tool. */
-export function refusedConnectorCall(frame: unknown, draft: (reply: DraftReply) => boolean): string | null {
-  if (!isRecord(frame) || frame.method !== "tools/call") return null;
-  const call = isRecord(frame.params) ? frame.params : {};
-  if (typeof call.name !== "string" || !call.name) return "tools/call";
-  if (DISCOVERY.has(call.name)) return null;
-  const calls = connectorCallsIn(call.name, call.arguments);
-  if (!calls.length) return call.name;
-  for (const one of calls) {
-    if (mayRead(one.slug)) continue;
-    const reply = one.slug === DRAFT_TOOL ? draftReply(one.arguments) : null;
-    if (!reply || !draft(reply)) return one.slug;
-  }
-  return null;
+  if (Object.entries(args).some(([field, value]) => !REPLY_FIELDS.has(field) && !isEmpty(value))) return null;
+  if (isEmpty(args.receiver)) return { threadId: args.thread_id };
+  const [to, ...others] = Array.isArray(args.receiver) ? args.receiver : [args.receiver];
+  if (others.length || typeof to !== "string" || /[,;]/.test(to)) return null;
+  return { threadId: args.thread_id, to: to.trim() };
 }
 
 export function createReadAndDraft(deps: ReadAndDraftDeps) {
@@ -127,21 +114,18 @@ export function createReadAndDraft(deps: ReadAndDraftDeps) {
     return !ROUTES.has(route) && confines(threadId) && refuse(bot, threadId, route);
   }
 
-  /** True when the frame was refused; an allowed draft is counted, so a retry of the run never writes it twice. */
-  function refusesConnectorCall(bot: Pick<Bot, "id" | "name">, threadId: string, frame: unknown): boolean {
+  /** True when the call was refused; an allowed draft is counted, so a retry of the run never writes it twice. */
+  function refusesAppCall(bot: Pick<Bot, "id" | "name">, threadId: string, call: AppCall): boolean {
     const run = runOf(threadId);
-    if (!run) return false;
-    const drafts: DraftReply[] = [];
-    const refused = refusedConnectorCall(frame, (reply) => {
-      if (drafts.some((one) => one.threadId === reply.threadId)) return false;
-      const ok = run.checkKey !== undefined && deps.mayDraft(run.checkKey, reply.threadId, reply.to);
-      if (ok) drafts.push(reply);
-      return ok;
-    });
-    if (refused !== null) return refuse(bot, threadId, refused);
-    for (const reply of drafts) deps.drafted(run.checkKey!, reply.threadId);
+    if (!run || (READS.has(call.slug) && call.app.effect === "read")) return false;
+    const reply = call.slug === DRAFT ? draftReply(call.arguments) : null;
+    if (!reply || run.checkKey === undefined || !deps.mayDraft(run.checkKey, reply.threadId, reply.to)) return refuse(bot, threadId, call.slug);
+    deps.drafted(run.checkKey, reply.threadId);
     return false;
   }
 
-  return { confines, answers, refusesRoute, refusesConnectorCall };
+  /** Connecting an account waits for a person, and nobody is there. */
+  const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
+
+  return { confines, answers, refusesRoute, refusesAppCall, refusesConnecting };
 }

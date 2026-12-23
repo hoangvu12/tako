@@ -1,3 +1,5 @@
+import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
+import { appMailOf } from "../../packages/shared/app-mail.ts";
 import { DECLINED_BEFORE, declinedBefore, sendKey } from "../../packages/shared/declined-sends.ts";
 
 import { draftSent, editedEmailArguments, editedEmailReview, emailReviewOf, type EmailEdits, type EmailReview } from "../../packages/shared/email-review.ts";
@@ -50,9 +52,13 @@ export const APP_PURCHASE_REFUSAL = "Takodachi did not do this: it buys, books, 
 
 /** What the card asks: a purchase to confirm, an email or a message to review, or any other send. */
 type CardAsk = { kind: "purchase" } | { kind: "email"; email: EmailReview } | { kind: "draft"; draftId: string } | { kind: "message"; message: MessageReview } | { kind: "send" };
+/** An email from a connected app waits for the person whatever the bot's sending rule says. */
+type AppMailAsk = CardAsk & { appMail?: true };
 
-function cardAsk(calls: ConnectorCall[]): CardAsk {
-  if (calls.some((call) => isPurchaseTool(call.slug))) return { kind: "purchase" };
+function cardAsk(calls: ConnectorCall[]): AppMailAsk {
+  if (calls.some((call) => call.app ? buysWithApp(call as AppCall) : isPurchaseTool(call.slug))) return { kind: "purchase" };
+  const appMail = calls.length === 1 ? appMailOf(calls[0]!) : null;
+  if (appMail) return { ...(appMail.review ? { kind: "email", email: appMail.review } : { kind: "send" }), appMail: true };
   const email = emailReviewOf(calls);
   if (email) return { kind: "email", email };
   const draftId = draftSent(calls);
@@ -64,8 +70,8 @@ function cardAsk(calls: ConnectorCall[]): CardAsk {
 /** How many sends a day go out on their own, or null when each waits on the card. At Full access a bot with no sending
  * rule of its own sends without asking, up to the default cap, except an email, which the person reviews first; a stored
  * rule is kept exactly as set. A purchase always waits on the card. */
-function outboundDailyCap(rule: OutboundPolicy | undefined, fullAccess: boolean, opaque: boolean, ask: CardAsk): { cap: number; fullAccess: boolean } | null {
-  if (ask.kind === "purchase") return null;
+function outboundDailyCap(rule: OutboundPolicy | undefined, fullAccess: boolean, opaque: boolean, ask: AppMailAsk): { cap: number; fullAccess: boolean } | null {
+  if (ask.kind === "purchase" || ask.appMail) return null;
   if (fullAccess && rule === undefined) return ask.kind === "email" || ask.kind === "draft" ? null : { cap: OUTBOUND_DEFAULT_CAP, fullAccess: true };
   const policy = rule ?? DEFAULT_OUTBOUND_POLICY;
   return policy.policy === "allow" && !opaque ? { cap: policy.dailyCap, fullAccess: false } : null;
