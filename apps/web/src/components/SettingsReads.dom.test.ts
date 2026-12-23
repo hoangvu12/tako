@@ -88,6 +88,7 @@ it.each([
   expect(asked).toEqual([]);
   await press(answer);
   expect(asked.filter((one) => one.startsWith("DELETE"))).toEqual(deleted);
+  await vi.waitFor(() => expect(buttons(answer)).toEqual([]));
 });
 
 it.each([
