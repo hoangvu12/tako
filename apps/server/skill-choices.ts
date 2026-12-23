@@ -32,10 +32,6 @@ export function borrowedSkillOffFor(botId: string): (name: string) => boolean {
   return (name) => choiceOff(choices, name);
 }
 
-export function chosenSkills(botId: string): ReadonlySet<string> {
-  return new Set(readSkillChoices(botId).onlyOn);
-}
-
 export function withSkillChoice(choices: SkillChoices, name: string, on: boolean): SkillChoices {
   const others = (names: readonly string[]) => names.filter((other) => other !== name);
   return {

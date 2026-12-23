@@ -14,7 +14,6 @@ export interface NativeSkill extends ImportedSkillView {
   /** The skills folder it was found in. */
   source: string;
   sha256: string;
-  hiddenFromModel: boolean;
 }
 
 /** Claude Code (2.1.304) loads `.claude/skills` from a turn's folder and each folder above it, up to the nearest git
@@ -80,10 +79,9 @@ function readNativeSkill(root: string, name: string): NativeSkill | null {
   if (!text) return null;
   const frontmatter = readSkillFrontmatter(text);
   if (/^(?:false|no|off|0)$/i.test(frontmatter?.fields["user-invocable"] ?? "")) return null;
-  const hiddenFromModel = /^(?:true|yes|on|1)$/i.test(frontmatter?.fields["disable-model-invocation"] ?? "");
   const firstParagraph = (frontmatter?.body ?? text).trim().split(/\r?\n\s*\r?\n/)[0]!.replace(/\s+/g, " ");
   const description = (frontmatter?.fields.description || firstParagraph).slice(0, DESCRIPTION_MAX);
-  return { name, description, folder, file, source: root, sha256: createHash("sha256").update(text).digest("hex"), hiddenFromModel };
+  return { name, description, folder, file, source: root, sha256: createHash("sha256").update(text).digest("hex") };
 }
 
 /** The skills an engine loads by itself for turns in `cwd` (null: no folder of its own), read only. The person's own
