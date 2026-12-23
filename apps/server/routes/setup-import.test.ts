@@ -38,7 +38,7 @@ function fixtureHome() {
   return home;
 }
 
-type Connect = (botId: string, platform: "telegram" | "discord", token: string, allowed: string[]) => Promise<{ platform: "telegram" | "discord"; state: "online"; handle: string; allowed: []; knocked: [] }>;
+type Connect = (botId: string, platform: "telegram" | "discord", token: string, allowed: string[]) => Promise<{ platform: "telegram" | "discord"; state: "online"; handle: string; groups: []; waiting: [] }>;
 async function serve({ local = true, home = fixtureHome(), dataDir, connectChannel }: { local?: boolean; home?: string; dataDir?: string; connectChannel?: Connect } = {}) {
   const cfg = { mcpServers: {} } as Pick<AppConfig, "mcpServers">;
   const bot = { id: `bot-${randomUUID().slice(0, 8)}` };
@@ -174,7 +174,7 @@ describe("chat apps carried over in a move", () => {
     const connected: unknown[] = [];
     const { call, bot } = await serve({ home, connectChannel: async (botId, platform, value, allowed) => {
       connected.push({ botId, platform, value, allowed });
-      return { platform, state: "online", handle: "@nova_test_bot", allowed: [], knocked: [] };
+      return { platform, state: "online", handle: "@nova_test_bot", groups: [], waiting: [] };
     } });
     const ref = `hermes:${join(home, ".hermes")}`;
     expect((await call("POST", "/api/setup-import/channels", { auth: "service", body: { ref, botId: bot.id } })).status).toBe(403);

@@ -1,6 +1,6 @@
 import type { Action, AppState } from "./store";
 import { openOwnTeamChat, teamChats } from "./team-chats";
-import { apartThread, betweenBots } from "../../../../packages/shared/wire";
+import { betweenBots, onBotRow } from "../../../../packages/shared/wire";
 
 interface NotificationThreadOwner {
   id: string;
@@ -9,7 +9,7 @@ interface NotificationThreadOwner {
   tasks?: Array<RowThread>;
 }
 
-type RowThread = { threadId: string; openedBy?: { botId: string; kind?: unknown }; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; updatedAt?: number; createdAt?: number };
+type RowThread = { threadId: string; openedBy?: { botId: string; kind?: unknown }; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; chatGroup?: unknown; updatedAt?: number; createdAt?: number };
 
 export function visibleNotificationThread(
   state: { bots: NotificationThreadOwner[] } & Pick<AppState, "activeView" | "selectedId">,
@@ -44,7 +44,7 @@ const threadStamp = (task: RowThread) => task.updatedAt ?? task.createdAt ?? 0;
 
 function newestOf(bot: Pick<NotificationThreadOwner, "threadId" | "mainThreadId" | "tasks">, picked: (task: RowThread) => boolean): string | null {
   const home = botOpensTo(bot);
-  const found = (bot.tasks ?? []).filter((task) => !apartThread(task) && picked(task))
+  const found = (bot.tasks ?? []).filter((task) => onBotRow(task) && picked(task))
     .sort((a, b) => Number(b.threadId === home) - Number(a.threadId === home) || threadStamp(b) - threadStamp(a));
   return found[0]?.threadId ?? null;
 }

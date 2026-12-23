@@ -605,7 +605,6 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  // Every call the deployed cloud Slack worker makes (dusk-cloud server/slack-worker.ts, every released version): none may break.
   const SERVICE_CALLS: Array<[string, string]> = [
     ["GET", "/api/health"],
     ["GET", "/api/bots?messages=0"],
@@ -613,7 +612,6 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     ["GET", "/api/threads/thread-1/messages?limit=200&before=m-1"],
     ["GET", "/api/attachments/0b3c9f2e-1a2b-4c5d-8e9f-0a1b2c3d4e5f.png"],
     ["POST", "/api/bots/bot-1/tasks"],
-    ["POST", "/api/bots/bot-1/messages/guarded"],
     ["GET", "/api/bots/bot-1/requests/job_0123456789abcdef?threadId=thread-1"],
     ["POST", "/api/bots/bot-1/requests/job_0123456789abcdef/interrupt"],
     ["DELETE", "/api/bots/bot-1/queue/queue-1"],

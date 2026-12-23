@@ -1,11 +1,12 @@
+import { inGroupChat } from "@/lib/bot-row";
 import { visibleMessages, type Action, type Bot, type Message } from "@/state/store";
 import { openBotRow, openJobAsk } from "@/state/thread-navigation";
 import { sidebarBotStatus } from "./SidebarBotActivity";
 import { jobAsk, lastPreviewable, openWait, sidebarPreviewMessages } from "./sidebar-preview";
 
-export function listedMessages(bot: Pick<Bot, "messages" | "activeLeafId" | "previewMessages" | "transcriptLoaded" | "transcriptStale">): Message[] {
+export function listedMessages(bot: Pick<Bot, "threadId" | "tasks" | "messages" | "activeLeafId" | "previewMessages" | "transcriptLoaded" | "transcriptStale">): Message[] {
   const { messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale } = bot;
-  if (transcriptLoaded === false) return sidebarPreviewMessages(bot);
+  if (transcriptLoaded === false || inGroupChat(bot)) return sidebarPreviewMessages(bot);
   const visible = visibleMessages({ messages, activeLeafId });
   return transcriptStale ? sidebarPreviewMessages({ messages: visible, previewMessages, transcriptStale }) : visible;
 }

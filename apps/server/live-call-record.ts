@@ -1,14 +1,14 @@
 // Never holds anything said on a call beyond the requests the bot already received.
 // steer-queue.ts imports this at runtime, so it stays light: store and title machinery arrive as injected deps.
 import { liveCallRowText } from "../../packages/shared/live-call.ts";
-import type { LiveCallRecord } from "../../packages/shared/wire.ts";
+import type { LineVia, LiveCallRecord } from "../../packages/shared/wire.ts";
 import type { Message } from "./store.ts";
 
-export function spokenLineFields(
-  via: "api" | "call" | undefined,
+export function lineViaFields(
+  via: "api" | LineVia | undefined,
   callId: string | undefined,
-): { via?: "call"; callId?: string } {
-  if (via !== "call") return {};
+): { via?: LineVia; callId?: string } {
+  if (!via || via === "api") return {};
   return callId ? { via, callId } : { via };
 }
 

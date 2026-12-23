@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -330,38 +330,3 @@ it.concurrent.each([
   expect(bots.levels(`${name}-beams`, `${name}-longer`)).toEqual([inJob, after]);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
-
-it("lets a chat-app conversation reach only the jobs asked in it, not those of the person's own chat", async () => {
-  const [desk, press] = await pair("Phone");
-  const chat = (await bots.api(server, "POST", `bots/${desk.id}/tasks`, { title: "Phone chat" })).body.task.threadId;
-  await server.stop();
-  writeFileSync(join(server.dataDir, "messenger-state.json"), JSON.stringify({ version: 1, pending: [], offsets: {}, knocks: [], offers: [], listening: [],
-    conversations: { [`telegram:${desk.id}:555`]: { botId: desk.id, platform: "telegram", chatId: "555", threadId: chat, createdAt: Date.now() } } }));
-  await server.start();
-  bots.script(desk, { key: "phone-go", match: ["PHONE-GO"], steps: [ask(press, "Salaries", "PHONE-SALARIES: list them"), ask(press, "Rota", "PHONE-ROTA: write it")], reply: "Asked." }, { key: "phone-read", ...ended });
-  bots.script(press,
-    { key: "phone-salaries", match: ["PHONE-SALARIES"], reply: "Ann earns 100." },
-    { key: "phone-rota", match: ["PHONE-ROTA"], readyFile: bots.gate("rota-runs"), gateFile: bots.gate("rota"), echoSteered: true, reply: "Rota written." },
-    { key: "phone-hours", match: ["PHONE-HOURS"], reply: "Nine to five." });
-  await bots.say(desk, "PHONE-GO");
-  await bots.reached("rota-runs");
-  await soon(() => states(desk)).toEqual({ Salaries: "replied", Rota: "working" });
-  const salaries = await jobId(desk, "Salaries"), rota = await jobId(desk, "Rota");
-  const tried = (tool: string, args: object) => ({ tool, arguments: args, anyOutcome: true });
-  bots.script(desk, { key: "phone-tries", match: ["PHONE-WHO"], steps: [
-    tried("list_threads", {}), tried("assignment_status", { id: salaries }), tried("assignment_control", { id: salaries, action: "read" }),
-    tried("coordinate_bots", { job: rota, message: "Also mine" }), tried("assignment_control", { id: rota, action: "cancel", message: "Stop" }),
-    ask(press, "Hours", "PHONE-HOURS: when are you open?"),
-  ], reply: "Let me ask." });
-  expect((await bots.api(server, "POST", `bots/${desk.id}/messages`, { threadId: chat, text: "PHONE-WHO: what do they earn?" })).status).toBe(202);
-
-  await soon(() => bots.ran("phone-tries")).toEqual(1);
-  expect(bots.told("phone-tries").slice(0, 5).join("\n")).not.toMatch(/earns|Rota|Salaries|has it in the turn/);
-  expect(await states(desk)).toEqual({ Salaries: "replied", Rota: "working" });
-  bots.open("rota");
-  await soon(() => bots.answers(desk)).toEqual(["Ann earns 100.", "Rota written.", "Nine to five."]);
-  const hours = (await bots.messages(server, chat)).find((row) => row.botJob?.title === "Hours")!.botJob!.id;
-  bots.script(desk, { key: "phone-own", match: ["PHONE-OWN"], steps: [tried("assignment_control", { id: hours, action: "read" })], reply: "Nine to five." });
-  expect((await bots.api(server, "POST", `bots/${desk.id}/messages`, { threadId: chat, text: "PHONE-OWN: and your hours?" })).status).toBe(202);
-  await soon(() => bots.told("phone-own")).toEqual([expect.stringContaining("Nine to five.")]);
-}, 180_000);

@@ -162,7 +162,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
       if (waiting.some((email) => email.threadId === threadId && store.messagesFor(threadId).find((message) => message.id === email.messageId)?.card?.send?.key === key)) return ALREADY_WAITS;
       if (waiting.length >= MAX_WAITING) return TOO_MANY_WAIT;
       const requestId = randomUUID();
-      const { app, calls, summary } = outboundCard([call]);
+      const { app, calls, summary } = outboundCard([call], Infinity);
       const subtitle = review ? emailText(review) : summary;
       const message = store.appendMessage(threadId, {
         role: "bot", kind: "options",

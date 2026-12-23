@@ -53,18 +53,16 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     accepted: AcceptInput[]; hold: Promise<void> | null; refuse: DirectSendRefused | null; busy: boolean;
     prompts: string[];
     started: Array<{ text: string; opts: StartOpts }>;
-    relayed: Array<Parameters<BotMessageRouteDeps["relayedReaction"]>>;
     serverPresses: Array<{ threadId: string; messageId: string; type: string }>; serverAnswer: "handled" | "refused" | null; records: string | null;
-  } = { accepted: [], hold: null, refuse: null, busy: false, prompts: [], started: [], relayed: [], serverPresses: [], serverAnswer: null, records: null };
+  } = { accepted: [], hold: null, refuse: null, busy: false, prompts: [], started: [], serverPresses: [], serverAnswer: null, records: null };
   const startTurn: BotMessageRouteDeps["startTurn"] = async (botId, text, opts = {}) => {
     state.started.push({ text, opts });
     state.prompts.push(promptWithReply(text, opts.replyTo));
     return store.appendMessage(opts.threadId ?? store.bot(botId)!.threadId, { role: "user", kind: "text", text, replyToId: opts.replyTo?.id, sendId: opts.sendId });
   };
 
-  const accept: BotMessageRouteDeps["acceptDirectSend"] = (input, guardedStart) => {
+  const accept: BotMessageRouteDeps["acceptDirectSend"] = (input) => {
     state.accepted.push(input);
-    if (guardedStart) return guardedStart(store.projectBotForTask(input.botId, input.threadId)!);
     state.prompts.push(promptWithReply(input.text, input.replyTo));
     return sequencer.run(input.sendId ? `bot:${input.botId}:${input.threadId}:${input.sendId}` : undefined, sendFingerprint(input.text, input.replyTo?.id), async () => {
       if (state.hold) await state.hold;
@@ -107,13 +105,10 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     requestedTaskBot: (botId: string, rawThreadId: unknown) => store.projectBotForTask(botId, String(rawThreadId))!,
     startTurn,
     threadBusy: () => false,
-    botAtThreadCapacity: () => false,
-    parksBehindCoordination: () => false,
     activeGroupTurnForBot: () => null,
     phoneSecretSubmissions: { hasThread: () => false },
     turnSelection: () => undefined,
     registry: { get: () => ({ instanceId: "claude", driverKind: "claudeAgent" }) },
-    relayedReaction: (...args: Parameters<BotMessageRouteDeps["relayedReaction"]>) => { state.relayed.push(args); },
     pressRecords: () => state.records,
     serverPress: (_bot: unknown, thread: string, messageId: string, action: { type: string }) => {
       state.serverPresses.push({ threadId: thread, messageId, type: action.type });
@@ -227,15 +222,11 @@ describe("POST /api/bots/:id/messages and who typed it", () => {
     expect(typedWords(threadId, [plain.body.message])).toBe(words);
   });
 
-  it("takes neither a press, whose words the widget wrote, nor a relay as a person's", async () => {
-    const { store, bot, threadId, post, show } = await fixture();
+  it("does not take a press, whose words the widget wrote, as a person's", async () => {
+    const { threadId, post, show } = await fixture();
     const pressed = await post({ threadId, sendId: SEND, text: words, widgetAction: { messageId: show("routineForm"), ref: "confirm", values: { days: "mon,tue,wed,thu,fri,sat,sun", report: "discord:releases" } } });
     expect(pressed.status, JSON.stringify(pressed.body)).toBe(202);
     expect(typedWords(threadId, [pressed.body.message])).toBe("");
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    const relayed = await post({ threadId, sendId: OTHER_SEND, text: words, expectedActiveLeafId: store.activeLeaf(threadId), expectedApprovalMode: "ask" }, "/guarded");
-    expect(relayed.status, JSON.stringify(relayed.body)).toBe(202);
-    expect(typedWords(threadId, [relayed.body.message])).toBe("");
   });
 
   it("does not take a bare loopback send as a person's on a headless server, where it may be a bot's shell", async () => {
@@ -247,14 +238,12 @@ describe("POST /api/bots/:id/messages and who typed it", () => {
 });
 
 describe("a line typed while a send card waits", () => {
-  it("stops the card's wait for a typed line, never for a press or a relay", async () => {
+  it("stops the card's wait for a typed line, never for a press", async () => {
     const stopped: string[] = [];
-    const { store, bot, threadId, post, show } = await fixture({ typedOverHeldCards: (thread: string) => { stopped.push(thread); } });
+    const { threadId, post, show } = await fixture({ typedOverHeldCards: (thread: string) => { stopped.push(thread); } });
     await post({ threadId, sendId: SEND, text: "cancel that, book 10am instead" });
     expect(stopped).toEqual([threadId]);
     await post({ threadId, sendId: OTHER_SEND, text: "x", widgetAction: { messageId: show("routineForm"), ref: "confirm", values: { days: "mon", report: "discord:releases" } } });
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    await post({ threadId, sendId: "send-3", text: "y", expectedActiveLeafId: store.activeLeaf(threadId), expectedApprovalMode: "ask" }, "/guarded");
     expect(stopped).toEqual([threadId]);
   });
 });
@@ -414,8 +403,6 @@ describe("POST /api/bots/:id/messages with widgetAction", () => {
     }
     expect((await press({ messageId: widgetId, ref: "confirm" }, { sendId: "short" })).status).toBe(400);
     expect((await press({ messageId: widgetId, ref: "confirm" }, { threadId: "thread-of-nobody" })).status).toBe(409);
-    expect(await post({ threadId, sendId: SEND, text: "Hi", expectedActiveLeafId: null, widgetAction: { messageId: widgetId, ref: "confirm" } }, "/guarded"))
-      .toEqual({ status: 400, body: { error: "guarded sends cannot answer a widget" } });
     expect(state.accepted).toHaveLength(0);
     expect(store.messagesFor(threadId).filter((message) => message.role === "user")).toHaveLength(0);
     expect(store.messagesFor(threadId).find((message) => message.id === widgetId)!.widget!.settled).toBeUndefined();
@@ -482,8 +469,8 @@ describe("POST /api/bots/:id/messages with widgetAction", () => {
     expect(row(widgetId).widget!.settled).toMatchObject({ ref: "confirm", label: "Merge the two ready", sendId: SEND });
   });
 
-  it("never reports a typed reply as a press, on the plain, guarded and edit routes, even when its words are a control's label", async () => {
-    const { store, bot, threadId, state, post, edit, show, row, sent } = await fixture();
+  it("never reports a typed reply as a press, on the plain and edit routes, even when its words are a control's label", async () => {
+    const { threadId, state, post, edit, show, row, sent } = await fixture();
     const widgetId = show("pullRequests");
     const typedForm = (text: string) => [
       "The current message is a reply to a widget you showed with show_widget. The person typed it; they did not press anything on the widget.",
@@ -504,14 +491,6 @@ describe("POST /api/bots/:id/messages with widgetAction", () => {
     expect(state.prompts.at(-1)).toBe(typedForm("Merge the two ready"));
     noPress();
 
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    const guarded = await post({ threadId, sendId: OTHER_SEND, text: "Merge the two ready", replyToId: widgetId, expectedActiveLeafId: store.activeLeaf(threadId), expectedApprovalMode: "ask" }, "/guarded");
-    expect(guarded.status, JSON.stringify(guarded.body)).toBe(202);
-    expect(state.started.at(-1)).toMatchObject({ text: "Merge the two ready", opts: { relayed: true, replyTo: { id: widgetId } } });
-    expect(state.started.at(-1)!.opts.replyTo).not.toHaveProperty("widgetPress");
-    expect(state.prompts.at(-1)).toBe(typedForm("Merge the two ready"));
-    noPress();
-
     const pressed = await post({ threadId, sendId: "send-press-0123456789ab", widgetAction: { messageId: widgetId, ref: "confirm" } });
     expect(pressed.status, JSON.stringify(pressed.body)).toBe(202);
     expect(state.prompts.at(-1)).toContain('\npressed: "Merge the two ready"\naction: pr.merge\npayload: {"prs":[750,739]}\n--- end widget ---\n');
@@ -520,7 +499,7 @@ describe("POST /api/bots/:id/messages with widgetAction", () => {
     expect(state.started.at(-1)).toMatchObject({ text: "Merge the two ready", opts: { editedMessageId: pressed.body.message.id, replyTo: { id: widgetId } } });
     expect(state.started.at(-1)!.opts.replyTo).not.toHaveProperty("widgetPress");
     expect(state.prompts.at(-1)).toBe(typedForm("Merge the two ready"));
-    expect(sent().map((message) => message.replyToId)).toEqual([widgetId, widgetId, widgetId, widgetId]);
+    expect(sent().map((message) => message.replyToId)).toEqual([widgetId, widgetId, widgetId]);
   });
 
   it("keeps an ordinary send as it was: text required, and a null widgetAction means no press", async () => {
@@ -579,24 +558,7 @@ describe("POST /api/bots/:id/messages with uiAction", () => {
   });
 });
 
-describe("POST /api/bots/:id/messages/guarded with a reaction another app relayed", () => {
-  const relay = (threadId: string, replyToId: string | undefined, leaf: string | null, patch: Record<string, unknown> = {}) => ({
-    threadId, sendId: SEND, reaction: "+1", replyToId, expectedActiveLeafId: leaf, expectedApprovalMode: "ask",
-    onBehalfOf: { email: "sam@example.test", name: "Sam" }, ...patch,
-  });
-
-  it("sends a Slack 👍 as that person's reply to the bot's message, and shows it on the message as theirs", async () => {
-    const { store, bot, threadId, state, post } = await fixture();
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    const asked = store.appendMessage(threadId, { role: "bot", kind: "text", text: "I drafted the email to Sam. Shall I send it?" });
-    const sent = await post(relay(threadId, asked.id, store.activeLeaf(threadId)), "/guarded");
-    expect(sent.status, JSON.stringify(sent.body)).toBe(202);
-    expect(state.started).toHaveLength(1);
-    expect(state.started[0]).toMatchObject({ text: "👍", opts: { relayed: true, sendId: SEND, replyTo: { id: asked.id, reactedWith: "👍" } } });
-    expect(state.prompts.at(-1)).toContain("The current message is the person's reaction: they reacted 👍 to your earlier message instead of typing a reply.");
-    expect(state.relayed).toEqual([[threadId, asked.id, { email: "sam@example.test", name: "Sam" }, "👍"]]);
-  });
-
+describe("editing a line that was a reaction", () => {
   it("retries a reaction as that reaction, and an edited one as typed words", async () => {
     const { store, threadId, state, edit } = await fixture();
     const asked = store.appendMessage(threadId, { role: "bot", kind: "text", text: "Shall I send it?" });
@@ -607,27 +569,6 @@ describe("POST /api/bots/:id/messages/guarded with a reaction another app relaye
     expect((await edit(line.id, { threadId, text: "Yes, but tomorrow" })).status).toBe(202);
     expect(state.started.at(-1)!.opts.replyTo).toMatchObject({ id: asked.id });
     expect(state.started.at(-1)!.opts.replyTo).not.toHaveProperty("reactedWith");
-  });
-
-  it("refuses a relayed reaction that is no yes or no, names no message or person, or answers a person's line", async () => {
-    const { store, bot, threadId, state, post } = await fixture();
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    const typed = store.appendMessage(threadId, { role: "user", kind: "text", text: "Draft it" });
-    const asked = store.appendMessage(threadId, { role: "bot", kind: "text", text: "Shall I send it?" });
-    const leaf = store.activeLeaf(threadId);
-    const refused = "a relayed reaction is a 👍 or 👎 on the message in replyToId, made by the person in onBehalfOf";
-    for (const body of [
-      relay(threadId, asked.id, leaf, { reaction: "heart" }),
-      relay(threadId, asked.id, leaf, { reaction: "white_check_mark" }),
-      relay(threadId, undefined, leaf),
-      relay(threadId, asked.id, leaf, { onBehalfOf: undefined }),
-    ]) {
-      expect(await post(body, "/guarded"), JSON.stringify(body)).toEqual({ status: 400, body: { error: refused } });
-    }
-    expect(await post(relay(threadId, typed.id, leaf), "/guarded")).toEqual({ status: 400, body: { error: "a relayed reaction answers a bot's message" } });
-    expect((await post(relay(threadId, asked.id, leaf, { text: "👍" }), "/guarded")).status).toBe(400);
-    expect(state.started).toEqual([]);
-    expect(state.relayed).toEqual([]);
   });
 });
 

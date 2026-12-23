@@ -56,7 +56,7 @@ export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof 
 }
 
 /** A row of a bot's settings on the Bots pane, each opening its page there. */
-export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
+export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "chatApps" | "folder" | "where" | "backups";
 
 export type SettingsBotTarget = { id: string; row?: BotSettingsRow; nonce: number };
 

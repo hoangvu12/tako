@@ -56,8 +56,7 @@ self-hosted server). Picked in bot settings, it applies to the bot and every
 one of its existing threads at once; picked in the composer, to that thread;
 Refresh permissions copies it onto one thread. Every engine runs it (see
 Provider mappings). On a hosted company workspace, Full access still comes
-only from the operator's dedicated policy
-([guarded messages](verification/guarded-messages.md)).
+only from the operator's dedicated policy.
 
 Custom is different: it can only be entered or left from a packaged local
 desktop app, where the choice crosses a private process channel rather than the
