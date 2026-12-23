@@ -35,4 +35,11 @@ export const Warnings = ({ of: { warnings } }: { of: AppSkillWire }) => warnings
 
 export const Description = ({ of: { description } }: { of: { description: string } }) => <span data-tip-clipped={description} className="block truncate">{description}</span>;
 
+export const SkillHint = ({ of: skill }: { of: AppSkillWire }) =>
+  skill.waiting === "read" && skill.warnings[0] ? <span className="block whitespace-normal text-warning [overflow-wrap:anywhere]">{skillWarning(skill.warnings[0])}</span> : <Description of={skill} />;
+
+export function SameWidth({ words, shown }: { words: readonly string[]; shown: string | undefined }) {
+  return <span className="grid justify-items-center">{words.map((word) => <span key={word} aria-hidden={word !== shown || undefined} className={cn("[grid-area:1/1]", word !== shown && "invisible")}>{word}</span>)}</span>;
+}
+
 export const BotFace = ({ bot }: { bot: Bot }) => <BotAvatar bot={bot} size={20} animated={false} trackPointer={false} />;

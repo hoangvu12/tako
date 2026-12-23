@@ -1,17 +1,19 @@
-import { cn } from "@/lib/cn";
+import { useState } from "react";
+
 import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { switchIsOn, type AppSkillWire } from "../../../../../packages/shared/app-skills";
 import { askConfirm } from "../ConfirmDialog";
-import { Card, ItemRow, NavRow, NoteRow, pillCls, pillPrimaryCls, rowCls, RowText, SwitchRow, useSubPage } from "../ListRows";
+import { Card, ItemRow, NavRow, NoteRow, pillPrimaryCls, rowCls, RowText, SwitchRow, useSubPage } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
 import { BotFace, LoadFailed, SaveFailed, Warnings } from "./parts";
-import type { SkillsView } from "./SkillsPane";
+import { UpdateButton, type SkillsView } from "./SkillsPane";
 import { skillAppName, switchKey, switchLocked, useSkillsRead } from "./use-skills";
 
 export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWire; view: SkillsView }) {
   const { open, back } = useSubPage();
-  const { name, update, everyBot } = skill;
+  const { name, everyBot } = skill;
+  const [update] = useState(skill.update);
   const busy = saves.busy(skill.id);
   const users = bots.filter((bot) => switchIsOn(bot, skill));
 
@@ -23,10 +25,10 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
   return (
     <>
       <Card>
-        <NavRow title={skill.description} value={t("appSkills.read")} onClick={() => open(`read:${skill.id}`, name)} />
+        <NavRow title={skill.description} value={t(skill.waiting === "read" ? "appSkills.review" : "appSkills.read")} onClick={() => open(`read:${skill.id}`, name)} />
         {update && (
           <ItemRow title={update.app === "folder" ? t("appSkills.changedInFolder") : t("appSkills.changedIn", { app: skillAppName(update.app) })}>
-            <button type="button" className={cn(pillCls, "shrink-0")} disabled={busy} onClick={() => void saves.update(skill)}>{t("appSkills.update")}</button>
+            <UpdateButton skill={skill} saves={saves} />
           </ItemRow>
         )}
         {skill.waiting === "read" && <NoteRow tone="warn">{t("appSkills.waits.read")}</NoteRow>}
@@ -56,8 +58,8 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
 export function ReadSkill({ skill, view }: { skill: AppSkillWire; view: SkillsView }) {
   const { back } = useSubPage();
   const { value, failed, reload } = useSkillsRead<{ text: string | null; files: Array<{ path: string; content: string }> }>(`/api/app-skills/${skill.id}`, view.deviceId);
+  const [waits] = useState(skill.waiting === "read");
   if (!value) return failed && <LoadFailed reload={reload} />;
-  const waits = skill.waiting === "read";
   return (
     <>
       {waits && <Card label={t("appSkills.found")}><Warnings of={skill} /></Card>}
