@@ -56,7 +56,8 @@ export function restorePaths(source: string, destination: string) {
     if (Array.isArray(value)) { for (const item of value) fields(item, definitions, bot); return; }
     if (!record(value)) return;
     for (const [key, item] of Object.entries(value)) {
-      if (typeof item === "object") fields(item, definitions, bot);
+      if (key === "fileRoots" && Array.isArray(item)) value[key] = item.filter((folder) => !definitions || !foreign(folder)).map(rebase);
+      else if (typeof item === "object") fields(item, definitions, bot);
       else if (typeof item !== "string" || !PATH_KEYS.has(key)) continue;
       else if (!definitions || !foreign(item)) value[key] = rebase(item);
       else if (FILE_KEYS.has(key)) leave(item);
