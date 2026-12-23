@@ -74,7 +74,6 @@
 //   FAKE_CLAUDE_STREAM_CADENCE  "chars:ms" (happy mode): stream each scripted reply as
 //     text_delta chunks of `chars` chars every `ms` ms before its assistant message, after FAKE_CLAUDE_TOOL_CALLS_FILE's calls
 //   FAKE_CLAUDE_USES_CLOUD_COMPUTER  1: claim the mounted computer's control gate before continuing
-//   FAKE_CLAUDE_CONNECT_APPS  toolkits (gmail,slack): first call COMPOSIO_MANAGE_CONNECTIONS via `composio`
 //   FAKE_CLAUDE_MCP_TOOLS  JSON [{server?, tool, arguments?}] each turn first calls on its launch's MCP servers (server
 //     default "agents", the card tools), e.g. request_credential or show_widget, so a run draws the real cards those tools post
 //   FAKE_CLAUDE_MCP_TOOLS_FILE  path of the same JSON, read again each turn; missing: none
@@ -814,8 +813,6 @@ const mcpToolCall = (serverName: string, name: string, input: Record<string, unk
 
 /** COMPOSIO_MANAGE_CONNECTIONS through the launched connected-apps server, if
  * this turn has one: the bridge turns it into a Connect card in the chat. */
-const connectApps = (toolkits: string[]) => callMcpTool("composio", "COMPOSIO_MANAGE_CONNECTIONS", { toolkits });
-
 const callMcpTool = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> }> } | null)
@@ -1356,7 +1353,6 @@ const playTurn = (prompt: JsonValue, late = false) => {
     });
   }
 
-  if (process.env.FAKE_CLAUDE_CONNECT_APPS) connectApps(process.env.FAKE_CLAUDE_CONNECT_APPS.split(",").filter(Boolean));
   let mcpTools = process.env.FAKE_CLAUDE_MCP_TOOLS;
   if (!mcpTools && process.env.FAKE_CLAUDE_MCP_TOOLS_FILE) { try { mcpTools = readFileSync(process.env.FAKE_CLAUDE_MCP_TOOLS_FILE, "utf8"); } catch {} }
   let mcpAnswer: string | undefined;

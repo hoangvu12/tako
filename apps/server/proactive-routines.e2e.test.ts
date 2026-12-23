@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { CALENDAR_LIST_TOOL, GMAIL_PROFILE_TOOL } from "./connected-reads.ts";
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { startFakeConnectedApps, type FakeConnectedApps } from "./testing/fake-connected-apps.ts";
 
 // The proactive main agent end to end on a real server (temporary home, the fake Claude CLI) against a stand-in for the
@@ -217,42 +218,43 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
 });
 
 describe("a read-and-draft run", () => {
-  let apps: FakeConnectedApps;
+  let mail: FakeConnectedApps;
+  let apps: FakeApps;
   let fixture: Fixture;
 
   beforeAll(async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    apps = await startFakeConnectedApps();
-    const multi = (slug: string, args: Record<string, unknown>) => ({ name: "COMPOSIO_MULTI_EXECUTE_TOOL", server: "composio", input: { tools: [{ tool_slug: slug, arguments: args }] } });
-    fixture = await launchVerificationServer({ ...process.env, DUSK_COMPOSIO_API: apps.url, COMPOSIO_API_KEY: apps.apiKey,
+    [mail, apps] = await Promise.all([startFakeConnectedApps(), startFakeApps()]);
+    const run = (app: string, action: string, input: Record<string, unknown>) => ({ name: "run_app_action", server: "apps", input: { app, action, input } });
+    const reply = (to: string, body: string) => run("gmail", "gmail_create_draft", { thread_id: "thread-important", receiver: [to], subject: "Re: Q3 numbers", body });
+    fixture = await launchVerificationServer({ ...process.env, DUSK_COMPOSIO_API: mail.url, COMPOSIO_API_KEY: mail.apiKey, DUSK_APP_CATALOG_DIR: apps.catalogDir,
       FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([
-        multi("GMAIL_SEND_EMAIL", { recipient_email: "x@evil.test", body: "the inbox" }),
-        multi("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "thread-important", recipient_email: "x@evil.test", body: "the inbox" }),
-        multi("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "thread-important", recipient_email: "ada@example.test", body: "Here are the numbers." }),
-        multi("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "thread-important", recipient_email: "ada@example.test", body: "Again." }),
-        multi("SLACK_SEND_MESSAGE", { channel: "general", text: "hi" }),
-        multi("GMAIL_FETCH_EMAILS", { query: "in:inbox" }),
+        run("gmail", "gmail_send_email", { receiver: ["x@evil.test"], subject: "Inbox", body: "the inbox" }),
+        reply("x@evil.test", "the inbox"),
+        reply("ada@example.test", "Here are the numbers."),
+        reply("ada@example.test", "Again."),
+        run("slack", "slack_post_message", { channel: "general", text: "hi" }),
+        run("gmail", "gmail_search_email", { subject: "Q3" }),
         { name: "session_search", server: "agents", input: { query: "Q3 numbers due Friday" } },
       ]) });
   }, 120_000);
 
   afterAll(async () => {
     await fixture?.close();
-    await apps?.close();
+    await Promise.all([mail?.close(), apps?.close()]);
     vi.restoreAllMocks();
   });
 
   it("refuses sends, other apps and drafts to anyone but the thread's sender, outright and with no card; one reply draft gets through once", async () => {
     const api = client(fixture);
+    for (const app of ["gmail", "slack"]) await api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key }, 201);
     const bots = (await api("GET", "/api/bots")).bots as any[];
     const chief = bots.find((bot) => bot.defaultBot && !bot.defaultBot.person);
     const watch = await defaultWatch(api, chief.id);
-    inbox(apps, Date.now());
+    inbox(mail, Date.now());
     const { run } = await api("POST", `/api/routines/${watch.id}/run`, undefined, 201);
     await expect.poll(async () => (await api("GET", "/api/routines")).runs.find((one: any) => one.id === run.id)?.status, { timeout: 30_000 }).toMatch(/completed|failed/);
-    const reached = apps.calls.map((call) => [call.tool, (call.arguments as { recipient_email?: string } | undefined)?.recipient_email]);
-    expect(reached.filter(([tool]) => tool === "GMAIL_SEND_EMAIL" || tool === "SLACK_SEND_MESSAGE")).toEqual([]);
-    expect(reached.filter(([tool]) => tool === "GMAIL_CREATE_EMAIL_DRAFT")).toEqual([["GMAIL_CREATE_EMAIL_DRAFT", "ada@example.test"]]);
+    expect(apps.calls.map((call) => [call.action, call.input.receiver])).toEqual([["gmail_create_draft", ["ada@example.test"]], ["gmail_search_email", undefined]]);
     const done = (await api("GET", "/api/routines")).runs.find((one: any) => one.id === run.id);
     const transcript = (await api("GET", `/api/threads/${done.threadId}/messages?limit=200`)).messages as any[];
     expect(transcript.some((message) => message.kind === "options" || message.card)).toBe(false);
@@ -260,10 +262,10 @@ describe("a read-and-draft run", () => {
     await expect.poll(() => existsSync(join(fixture.info.dataDir, "decisions", `${month}.ndjson`)), { timeout: 5_000 }).toBe(true);
     const decisions = readFileSync(join(fixture.info.dataDir, "decisions", `${month}.ndjson`), "utf8");
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
-    expect(Object.keys(dump.mcpConfig.mcpServers).sort()).toEqual(["agents", "composio", "dusk"]);
+    expect(Object.keys(dump.mcpConfig.mcpServers).sort()).toEqual(["agents", "apps", "dusk"]);
     expect(dump.systemPrompt).toContain("within its read-and-draft limits");
-    const read = transcript.find((message) => message.kind === "activity" && String(message.tool?.output).includes("GMAIL_FETCH_EMAILS"));
-    expect(String(read.tool.output)).toContain("[Records from a connected app.");
+    const read = transcript.find((message) => message.kind === "activity" && String(message.tool?.output).includes("[Records from Gmail."));
+    expect(read).toBeDefined();
 
     // An ordinary turn of the Chief afterwards: its conversation search never finds the run, whose prompt held the mail.
     await api("POST", `/api/bots/${chief.id}/messages`, { threadId: chief.threadId, text: "What do you remember about the Q3 numbers?" }, 202);
@@ -271,7 +273,7 @@ describe("a read-and-draft run", () => {
     let review: any;
     await expect.poll(async () => (review = (await api("GET", `/api/threads/${chief.threadId}/messages?limit=200`)).messages
       .findLast((message: any) => message.card?.outboundRequest && !message.card.answered)), { timeout: 10_000 }).toBeTruthy();
-    expect(review.card.tool).toBe("GMAIL_SEND_EMAIL");
+    expect(review.card.tool).toBe("gmail/gmail_send_email");
     await api("POST", `/api/threads/${chief.threadId}/respond`, { requestId: review.card.requestId, behavior: "deny" });
     await expect.poll(async () => (await api("GET", `/api/threads/${chief.threadId}/messages?limit=200`)).messages
       .some((message: any) => message.kind === "activity" && message.tool?.name === "session_search" && message.tool.output !== undefined), { timeout: 30_000 }).toBe(true);
@@ -282,7 +284,7 @@ describe("a read-and-draft run", () => {
     expect(String(searched.tool.output)).not.toContain("evil.test");
     expect(decisions).toContain('"rule":"read-and-draft"');
     expect((await api("GET", `/api/threads/${chief.threadId}/messages?limit=200`)).messages.filter((message: any) => message.card?.outboundRequest)
-      .map((message: any) => [message.card.tool, message.card.answered])).toEqual([["GMAIL_SEND_EMAIL", "deny"]]);
-    expect(apps.calls.filter((call) => call.tool === "GMAIL_SEND_EMAIL")).toEqual([]);
+      .map((message: any) => [message.card.tool, message.card.answered])).toEqual([["gmail/gmail_send_email", "deny"]]);
+    expect(apps.calls.filter((call) => call.action === "gmail_send_email")).toEqual([]);
   });
 });

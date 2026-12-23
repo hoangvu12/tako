@@ -283,7 +283,7 @@ describe("runs nobody watches", () => {
 
   it("an unattended run reads mail and calendar and writes one reply draft to the sender, nothing else", async () => {
     const drafts = { mayDraft: (thread: string, to: string | undefined) => thread === "t-ada" && to === "ada@example.com" };
-    const { call, ran } = world({ unattended: drafts, full: true });
+    const { call, ran, cards } = world({ unattended: drafts, person: () => null });
     const reply = { thread_id: "t-ada", receiver: ["ada@example.com"], subject: "Re: Hi", body: "Hello", body_type: "plain_text" };
     expect(await call("gmail", "gmail_get_thread", { thread_id: "t-ada" })).toMatchObject({ ok: true });
     expect(await call("googlecalendar", "google_calendar_list_events")).toMatchObject({ ok: true });
@@ -295,6 +295,7 @@ describe("runs nobody watches", () => {
     }
     expect(await call("gmail", "gmail_create_draft", reply)).toMatchObject({ ok: true });
     expect(ran()).toEqual(["gmail/gmail_get_thread", "googlecalendar/google_calendar_list_events", "gmail/gmail_create_draft"]);
+    expect(cards).toEqual([]);
   });
 });
 

@@ -190,7 +190,8 @@ export function createAppDoor(deps: AppDoorDeps) {
       const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, readDraft: (id) => savedDraft(turn, call, id) });
       return answer.ok ? { held: { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) } } : { text: answer.text };
     }
-    if (!changesApp(call) || (full && !call.app.raw)) return {};
+    const answeredByFence = deps.unattended.confines(turn.threadId);
+    if (!changesApp(call) || (full && !call.app.raw) || answeredByFence) return {};
     const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
     return refused ? { text: refused } : {};
   }
