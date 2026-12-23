@@ -159,6 +159,7 @@ export interface Message extends Pick<import("../../../../packages/shared/wire")
   tool?: { name: string; ok?: boolean; spoken?: string; setup?: boolean; signIn?: boolean; pickModel?: boolean; newSession?: true; claudeUpdate?: boolean; place?: PlaceRow; resolvedAt?: number; limitResetsAt?: number; limitHold?: import("../../../../packages/shared/wire").LimitHoldState; partial?: boolean; owned?: boolean; reason?: import("../../../../packages/shared/failed-turn").FailedReplyReason; blocker?: import("../../../../packages/shared/failed-turn").BrowserBlocker; errorRef?: string; verifyUrl?: string; summary?: string; input?: string; output?: string ; itemId?: string; outputPath?: string; fullResult?: boolean; savedOutput?: { file: string; bytes: number; lines: number; cut: boolean }; clipped?: boolean; ms?: number; rescue?: import("../../../../packages/shared/first-reply-rescue").FirstReplyRescue; step?: import("../../../../packages/shared/turn-progress").LiveStep; whose?: { person: string; app: string }; label?: string };
   steered?: boolean;
   via?: import("../../../../packages/shared/wire").WireMessage["via"];
+  notSent?: import("../../../../packages/shared/wire").WireMessage["notSent"];
   callId?: string;
   requestMessageId?: string;
   turnId?: string;

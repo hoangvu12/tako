@@ -2,6 +2,7 @@ import { AppWindow, Crosshair } from "../icons";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { numbersOf } from "../../../../packages/shared/app-frame/point";
+import { isMessengerPlatform, MESSENGER_LABELS } from "../../../../packages/shared/messengers";
 import { isDesignPick } from "../../../../packages/shared/design/pick";
 import { AppMessage } from "./app/AppMessage";
 import { GoalRunRow } from "./GoalRunCard";
@@ -81,6 +82,13 @@ export function UserLineNote({ message }: { message: Message }) {
     );
   }
   if (message.via === "api") return <span data-via-bot-api className="mt-1 text-[11px] text-ink-tertiary" title={t("chat.viaBotApi")}>{t("chat.viaBotApi")}</span>;
+  if (isMessengerPlatform(message.via)) return <span data-from-chat-app={message.via} className="mt-1 text-[11px] text-ink-tertiary">{t("chatApps.from", { app: MESSENGER_LABELS[message.via] })}</span>;
   if (message.via !== "call") return null;
   return <span className="mt-1 text-[11px] text-ink-tertiary" title={t("chat.viaCall")}>{t("chat.viaCall")}</span>;
+}
+
+export function chatAppDelivery(message: Message): string | null {
+  if (message.role !== "bot") return null;
+  if (message.notSent) return t("chatApps.notSentTo", { app: MESSENGER_LABELS[message.notSent] });
+  return isMessengerPlatform(message.via) ? t("chatApps.sentTo", { app: MESSENGER_LABELS[message.via] }) : null;
 }
