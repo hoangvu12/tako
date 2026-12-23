@@ -259,7 +259,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
     if (a.kind !== "image") return [];
     const image = previewImage(a.path, a.name);
     const src = image?.src ?? a.previewUrl;
-    return src ? [{ id: a.id, image: { ...(image ?? { src, name: a.name }), attachmentId: a.id } }] : [];
+    return src ? [{ id: a.id, image: { ...(image ?? { src, name: a.name }), waitingAttachmentId: a.id } }] : [];
   });
   const remove = (id: string) => { onNotice(null); onRemove(id); };
   const retry = (id: string) => { onNotice(null); onRetry(id); };
@@ -346,7 +346,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
           ))}
         </div>
       )}
-      {preview && <AttachmentPreviewDialog image={preview.images[preview.index]!} images={preview.images} initialIndex={preview.index} onMarkedUpSent={(image) => { if (image.attachmentId) remove(image.attachmentId); }} onClose={() => setPreview(null)} />}
+      {preview && <AttachmentPreviewDialog image={preview.images[preview.index]!} images={preview.images} initialIndex={preview.index} onMarkedUpSent={(image) => { if (image.waitingAttachmentId) remove(image.waitingAttachmentId); }} onClose={() => setPreview(null)} />}
     </div>
   );
 }

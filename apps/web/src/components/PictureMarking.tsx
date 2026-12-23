@@ -22,7 +22,6 @@ interface ChatPictures {
 const UNMARKED: MarkedPicture = { drawing: EMPTY_DRAWING, sending: false };
 const ChatPicturesContext = createContext<ChatPictures | null>(null);
 
-/** Lets the pictures of one chat be marked up and sent back to its bot. Unsent marks stay as long as this is mounted. */
 export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite: boolean; children: ReactNode }) {
   const { state, dispatch } = useStore();
   const preferred = useFollowUpDefault();
@@ -68,7 +67,7 @@ export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite
 
   const chat = useMemo<ChatPictures | null>(() => {
     if (!canWrite || !seesPictures) return null;
-    const keyOf = (image: ViewerImage) => `${threadId}:${image.attachmentId ?? image.path ?? image.src}`;
+    const keyOf = (image: ViewerImage) => `${threadId}:${image.waitingAttachmentId ?? image.path ?? image.src}`;
     return {
       pictureOf: (image) => pictures[keyOf(image)] ?? UNMARKED,
       draw: (image, next) => change(keyOf(image), (picture) => ({ ...picture, drawing: next(picture.drawing) })),
@@ -78,7 +77,6 @@ export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite
   return <ChatPicturesContext value={chat}>{children}</ChatPicturesContext>;
 }
 
-/** A box or line on its way, in fractions of the picture. A press that hasn't moved far enough is still a click. */
 export type Stroke = MarkShape & { moved: boolean };
 
 interface OpenNote { image: ViewerImage; id: number; before: string }
@@ -93,8 +91,7 @@ export interface PictureMarks {
   full: boolean;
   colourOf: (kind: Mark["kind"]) => string;
   stroke: Stroke | null;
-  /** The stroke as of the last event, which the last render may not show yet. */
-  strokeNow: () => Stroke | null;
+  latestStroke: () => Stroke | null;
   setStroke: (stroke: Stroke | null) => void;
   toggleDrawing: () => void;
   place: (shape: MarkShape) => void;
@@ -109,11 +106,9 @@ export interface PictureMarks {
   remove: (ids: readonly number[]) => void;
   clear: () => void;
   send: () => void;
-  /** Whether the key was for the marks and must not do anything else. */
   takesKey: (event: KeyboardEvent) => boolean;
 }
 
-/** The marks on the picture in the viewer, or null where it can't be marked up. */
 export function usePictureMarks(image: ViewerImage, natural: Size | undefined, after: { sent: (image: ViewerImage) => void; failed: () => void }): PictureMarks | null {
   const chat = useContext(ChatPicturesContext);
   const [pencil, setPencil] = useState(false);
@@ -177,7 +172,7 @@ export function usePictureMarks(image: ViewerImage, natural: Size | undefined, a
   return {
     marks, edits, open, editing: Boolean(noted?.before), sending, full, stroke, setStroke, batch, setBatch, listed, setListed,
     drawing: !sending && (pencil || edits.length > 0),
-    strokeNow: () => latestStroke.current,
+    latestStroke: () => latestStroke.current,
     colourOf: (kind) => nextColour(kept, kind),
     toggleDrawing: () => setPencil(!pencil),
     place, write, closeNote, submitNote, remove, takesKey,
