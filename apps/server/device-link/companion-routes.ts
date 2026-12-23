@@ -214,6 +214,8 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/connectors\/apps$/ },
   { method: "GET", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/actions$/ },
   { method: "GET", path: /^\/api\/connectors\/accounts$/ },
+  { method: "GET", path: /^\/api\/connectors\/account-choices$/ },
+  { method: "PUT", path: /^\/api\/connectors\/[a-z0-9_][a-z0-9_-]{0,80}\/account-choice$/ },
   { method: "DELETE", path: /^\/api\/connectors\/accounts\/[a-f0-9]{16}$/ },
   { method: "POST", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/sign-in$/ },
   { method: "GET", path: /^\/api\/connectors\/sign-ins\/[a-f0-9]{32}$/ },

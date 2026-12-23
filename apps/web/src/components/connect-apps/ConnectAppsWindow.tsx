@@ -7,9 +7,12 @@ import { t } from "@/lib/i18n";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
 import { connectorDescription } from "@/lib/app-catalog";
+import { loadAppListings } from "@/lib/app-listings";
+import { clearSettledSignIn } from "@/lib/app-sign-in";
 import { closeExternalPage } from "@/lib/app-links";
+import { phoneApp } from "@/lib/store-app";
 import { listLogins } from "@/lib/logins";
-import { connectorStatusMemory, preloadConnectedApps } from "@/lib/connected-apps";
+import { preloadConnectedApps } from "@/lib/connected-apps";
 import { useMcpServers } from "@/lib/mcp-servers";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
@@ -20,10 +23,9 @@ import { AppsSection } from "../AppsSection";
 import { McpServersPanel } from "../McpServersPanel";
 import { XCard } from "../XCard";
 import { EmailCard } from "../EmailCard";
-import { openKeySettings } from "../keys/key-focus";
 import { botsUsingService } from "./connector-helpers";
 import { AppRow, AppTile, GlyphTile, type RowAction } from "./AppRow";
-import { AppFacts, AppPage, appFacts, type AppPageModel, type Way } from "./AppPage";
+import { AppFacts, AppPage, appFacts, type AppPageModel, type Way, type WayKey } from "./AppPage";
 import { OnePasswordBody } from "./OnePasswordBody";
 import { GmailPasswordNote, TokenCard } from "./TokenCard";
 import { useTokenApps } from "./use-token-apps";
@@ -37,13 +39,11 @@ import {
   type AppEntry, type Category, type Connection,
 } from "./catalog";
 import { MCP_SERVERS_ID as MCP_PAGE, type ConnectAppsPage } from "./open";
-import { cachedConnectorCatalog, loadConnectorCatalog, useConnectors, type ConnectorPhase } from "./use-connectors";
-import { loadComposioSnapshot, snapshotToolkit } from "./composio-snapshot";
+import { connectsInOneClick, keyWay, signInWay, useAppConnections } from "./use-app-connections";
 import { prefetchRemoteApps, useRemoteApps } from "./use-remote-apps";
 import { idsOf, mergeEntries } from "./merge";
 import { WindowedRows } from "./WindowedRows";
-import type { ToolkitCard } from "../ServiceIcon";
-import { CUSTOM_MCP, GMAIL, cardIcon, nativeEntries, remoteIcon } from "./native-entries";
+import { CUSTOM_MCP, GMAIL, listingEntry, nativeEntries, remoteIcon } from "./native-entries";
 import { Group, Option, ResultGroup, ScrollThumb } from "./window-parts";
 import "./connect-apps.css";
 
@@ -89,13 +89,11 @@ function decodeImage(src: string): Promise<void> {
 /** What the window's first frame shows, read ahead: the catalog, what is connected and every bundled logo, so it opens
  * complete instead of filling in. */
 export function prepareConnectApps(): Promise<void> {
-  const logos = (cards: readonly ToolkitCard[]) => Promise.all([...nativeEntries().map((entry) => entry.icon), ...cards.map(cardIcon)]
-    .flatMap((icon) => (icon.image ? [decodeImage(icon.image)] : [])));
-  const catalog = cachedConnectorCatalog();
+  const icons = (entries: readonly AppEntry[]) => Promise.all(entries.flatMap(({ icon }) => (icon.image ? [decodeImage(icon.image)] : [])));
   return Promise.allSettled([
-    catalog ? logos(catalog.cards ?? []) : loadConnectorCatalog().then((answer) => logos(answer.cards ?? [])),
-    connectorStatusMemory() ? null : preloadConnectedApps(),
-    loadComposioSnapshot(),
+    icons(nativeEntries()),
+    loadAppListings().then((listings) => icons(listings.map(listingEntry))),
+    preloadConnectedApps(),
     prefetchRemoteApps(),
     memory.onePassword ? null : listLogins().then((answer) => { memory.onePassword ??= answer.onePassword ?? { connected: false }; }),
   ]).then(() => {});
@@ -110,7 +108,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   onTemplates: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const connectors = useConnectors();
+  const connections = useAppConnections();
   const tokens = useTokenApps();
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
   const remote = useRemoteApps({
@@ -128,8 +126,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   // the token app whose page leads with its token over its ready sign-in
   const [tokenFirst, setTokenFirst] = useState<string | null>(null);
-  // the app whose own card was picked from under the other ways, when Composio leads its page
-  const [ownPicked, setOwnPicked] = useState<string | null>(null);
+  const [ownCardPickedFor, setOwnCardPickedFor] = useState<string | null>(null);
   const [natives, setNatives] = useState<Record<NativeId, boolean | null>>(() => memory.natives);
   const [hosted, setHosted] = useState<HostedConnections | null>(() => memory.hosted);
   const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => memory.onePassword);
@@ -184,15 +181,10 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     return () => previous?.focus();
   }, []);
 
-  const cards = useMemo(() => new Map((connectors.cards ?? []).map((card) => [card.slug, card])), [connectors.cards]);
-  const ready = (connectors.ready && remote.settled && mcpServers !== null) || waited;
+  const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
+  const ready = (connections.ready && remote.settled && mcpServers !== null) || waited;
   const entries = useMemo<AppEntry[]>(() => {
-    const own = nativeEntries();
-    const catalog = (connectors.cards ?? [])
-      .map((card): AppEntry => ({
-        id: card.slug, kind: "composio", label: card.label, description: connectorDescription(card), categories: grokCategories(card.categories),
-        icon: cardIcon(card), website: card.domain ?? undefined, keywords: card.slug,
-      }));
+    const catalog = (connections.listings ?? []).map(listingEntry);
     const vendors = remote.apps
       .map((app): AppEntry => ({
         id: app.id, kind: "remote", label: app.label, description: connectorDescription({ label: app.label, blurb: app.description }), categories: grokCategories(app.categories),
@@ -202,14 +194,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     const custom = (mcpServers ?? [])
       .filter((server) => !server.bot && !remote.ownsServer(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
       .map((server): AppEntry => ({ id: `mcp:${server.name}`, kind: "custom", label: server.name, description: t("connectApps.mcpServer"), categories: [], icon: { glyph: "server" }, keywords: "mcp custom" }));
-    // one row per app: our card, composio's listings and the vendor's own server fold together
-    // a token is only the way in for an app nothing else connects: one Composio covers stays a normal Composio row,
-    // unless this build signs in to it natively
-    const first = mergeEntries([...own, ...catalog, ...vendors]);
-    const covered = new Set(first.filter((entry) => (entry.kind === "token" || entry.id === GMAIL) && (entry.composio !== undefined || entry.aliases?.length) && tokens.status?.native[entry.id] !== true).map((entry) => entry.id));
-    const merged = [...(covered.size ? mergeEntries([...own.filter((entry) => !covered.has(entry.id)), ...catalog, ...vendors]) : first), ...custom];
+    const merged = [...mergeEntries([...nativeEntries(), ...catalog, ...vendors]), ...custom];
     return ready ? stableOrder(merged) : merged;
-  }, [connectors.cards, remote, mcpServers, ready, tokens.status]);
+  }, [connections.listings, remote, mcpServers, ready]);
   const serverOn = useMemo(() => new Map((mcpServers ?? []).map((server) => [`mcp:${server.name}`, server.enabled])), [mcpServers]);
   const remoteApps = useMemo(() => new Map(remote.apps.map((app) => [app.id, app])), [remote.apps]);
   // a merged row answers to every id it folds in, its own winning
@@ -224,7 +211,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const ownConnection = useCallback((entry: AppEntry): Connection => {
     const id = entry.id;
     const known = (value: boolean | null | undefined): Connection => value == null ? "unknown" : value ? "connected" : "disconnected";
-    if (entry.kind === "composio") return connectors.isConnected(id) ? "connected" : "disconnected";
+    if (entry.kind === "app") return connections.isConnected(id) ? "connected" : "disconnected";
     if (entry.kind === "remote") return remote.connection(id);
     if (entry.kind === "custom") return known(serverOn.get(id));
     if (entry.kind === "logins") return known(onePassword?.connected);
@@ -232,9 +219,13 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (entry.kind === "token") return tokens.status ? (tokens.accounts(id).length ? "connected" : "disconnected") : "unknown";
     if (id === GMAIL) return known(gmailConnected);
     return known(natives[id as NativeId]);
-  }, [connectors, hosted, natives, onePassword, remote, serverOn, tokens, gmailConnected]);
-  const composioConnected = useCallback((entry: AppEntry) => [entry.kind === "composio" ? entry.id : entry.composio, ...(entry.aliases ?? [])]
-    .some((slug) => slug !== undefined && connectors.isConnected(slug)), [connectors]);
+  }, [connections, hosted, natives, onePassword, remote, serverOn, tokens, gmailConnected]);
+  const listingOf = (entry: AppEntry) => {
+    const id = entry.kind === "app" ? entry.id : entry.app;
+    return id === undefined ? undefined : listings.get(id);
+  };
+  const listConnected = useCallback((entry: AppEntry) => [entry.kind === "app" ? entry.id : entry.app, ...(entry.aliases ?? [])]
+    .some((id) => id !== undefined && connections.isConnected(id)), [connections]);
 
   // connected through any of its ways
   const connection = useCallback((id: string): Connection => {
@@ -242,8 +233,8 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (!entry) return "unknown";
     const own = ownConnection(entry);
     if (own === "connected") return own;
-    return composioConnected(entry) || (entry.remote !== undefined && remote.connection(entry.remote) === "connected") ? "connected" : own;
-  }, [byId, composioConnected, ownConnection, remote]);
+    return listConnected(entry) || (entry.remote !== undefined && remote.connection(entry.remote) === "connected") ? "connected" : own;
+  }, [byId, listConnected, ownConnection, remote]);
 
   const connected = useMemo(() => entries.filter((entry) => connection(entry.id) === "connected"), [entries, connection]);
   const isConnected = useMemo(() => new Set(connected.map((entry) => entry.id)), [connected]);
@@ -251,7 +242,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   useEffect(() => {
     let added: AppEntry | undefined;
     for (const entry of entries) {
-      if (entry.kind === "composio" && connectors.phase !== "ready") continue;
+      if (entry.kind === "app" && connections.state !== "ready") continue;
       const now = connection(entry.id);
       if (now === "connected" && known.current.get(entry.id) === "disconnected") added ??= entry;
       if (now !== "unknown") known.current.set(entry.id, now);
@@ -259,13 +250,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (!added) return;
     closeExternalPage();
     setToast({ kind: "success", text: t("connectApps.added", { name: added.label }) });
-  }, [entries, connection, connectors.phase]);
-  useEffect(() => {
-    if (!connectors.error) return;
-    const text = typeof connectors.error === "string" ? connectors.error : t(connectors.error.key);
-    if (connectors.aliasFor) return;
-    setToast({ kind: "error", text });
-  }, [connectors.error, connectors.aliasFor]);
+  }, [entries, connection, connections.state]);
+  const settled = connections.flow?.step === "connected";
+  useEffect(() => { if (settled) clearSettledSignIn(); }, [settled]);
   useEffect(() => {
     if (!remote.error) return;
     setToast({ kind: "error", text: remote.error });
@@ -283,105 +270,101 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     goTo(next);
   };
   const leaveFor = (action: Action) => { onClose(); dispatch(action); };
-  // a row's Connect that opened Composio lands on the app's page, which says what to do there
   const detailId = page.kind === "detail" ? byId.get(page.id)?.id ?? page.id : null;
-  useEffect(() => {
-    const slug = connectors.setupFor ?? connectors.keyFor;
-    const target = slug ? byId.get(slug)?.id ?? slug : null;
-    if (target && detailId !== target) go({ kind: "detail", id: target });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectors.setupFor, connectors.keyFor]);
 
-  const composioReady = connectors.configured || connectors.via?.signedIn === true;
-  // an app page through Composio Connect asks Composio once, reading only, whether it is connected already
-  const detailSlug = page.kind === "detail" ? (byId.get(page.id)?.kind === "composio" ? byId.get(page.id)!.id : byId.get(page.id)?.composio) : undefined;
-  useEffect(() => {
-    if (detailSlug && connectors.via?.signedIn && connectors.viaRoute(detailSlug)) connectors.checkVia(detailSlug);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detailSlug, connectors.via?.signedIn]);
-  const composioSlug = (entry: AppEntry) => entry.kind === "composio" ? entry.id : entry.composio;
-  const composioPhase = (slug: string | undefined): ConnectorPhase | null => {
-    const card = slug ? cards.get(slug) : undefined;
-    return card ? connectors.phaseOf(card) : null;
+  const vendorOf = (entry: AppEntry) => entry.kind === "remote" ? remoteApps.get(entry.id) : entry.remote ? remoteApps.get(entry.remote) : undefined;
+  const hasOwnCard = (entry: AppEntry) => OWN_KINDS.has(entry.kind);
+  const ownConnected = (entry: AppEntry) => hasOwnCard(entry) && ownConnection(entry) === "connected";
+  const waysOf = (entry: AppEntry): WayKey[] => {
+    const listing = listingOf(entry);
+    const accounts = listing ? connections.accountsOf(listing.id) : [];
+    const own = hasOwnCard(entry);
+    const ownFirst = own && entry.ownCardInOneClick === true && (entry.kind !== "token" || tokens.status?.native[entry.id] !== false);
+    const ownCardTakesKey = own && !accounts.some((account) => account.way === "key");
+    const ordered: WayKey[] = [];
+    if (ownFirst) ordered.push("own");
+    if (vendorOf(entry)) ordered.push("remote");
+    if (listing && signInWay(listing)) ordered.push("sign-in");
+    if (own && !ownFirst) ordered.push("own");
+    if (listing && keyWay(listing) && !ownCardTakesKey) ordered.push("key");
+    if (listing?.ways.some((way) => way.kind === "none")) ordered.push("none");
+    const takesSecret = (key: WayKey) => key === "key"
+      || (key === "own" && (entry.id === GMAIL || (entry.kind === "token" && tokenApp(entry.id)!.fields.length > 0 && tokens.status?.native[entry.id] !== true)));
+    const inUse = (key: WayKey) => key === "own" ? ownConnected(entry) : key === "remote" ? (remote.accounts(vendorOf(entry)!.id).some((account) => account.signedIn || account.stale))
+      : accounts.some((account) => account.way === key);
+    const here = phoneApp() ? ordered.filter((key) => inUse(key) || !takesSecret(key)) : ordered;
+    const offered = here.length ? here : ordered;
+    return [...offered.filter(inUse), ...offered.filter((key) => !inUse(key))];
   };
-  const phaseOf = (entry: AppEntry): ConnectorPhase | null => entry.kind === "composio" ? composioPhase(entry.id) : null;
-  // composio not set up: the vendor's own server signs in with one click, so it is the row's way in
-  const vendorOf = (entry: AppEntry) => entry.kind === "remote" ? remoteApps.get(entry.id) : entry.remote && !composioReady ? remoteApps.get(entry.remote) : undefined;
   const startConnect = (entry: AppEntry) => {
-    const vendor = vendorOf(entry);
-    if (vendor) return void remote.connect(vendor);
-    const ready = composioReady;
-    const remoteClient = window.duskDesktop?.remoteClient?.active === true;
-    // clicked before Composio Connect was read: read it now rather than take a signed-in person to the app's page
-    if (entry.kind === "composio" && !ready && connectors.via === null && !remoteClient) {
-      void connectors.connectIfSignedIn(entry.id).then((started) => {
-        if (started) return;
-        connectors.askKey(entry.id);
-        go({ kind: "detail", id: entry.id });
-      });
-      return;
-    }
-    if (entry.kind === "composio" && !ready && !remoteClient) connectors.askKey(entry.id);
-    if (entry.kind !== "composio" || !ready) return go({ kind: "detail", id: entry.id });
-    void connectors.connect(entry.id);
+    const listing = listingOf(entry);
+    const lead = waysOf(entry)[0];
+    if (lead === "remote") return void remote.connect(vendorOf(entry)!);
+    if (lead === "sign-in" && listing && connectsInOneClick(listing)) connections.signIn({ app: listing.id });
+    go({ kind: "detail", id: entry.id });
   };
-  /** An app whose sign-in was refused (expired or revoked) and has no other way in that works: one click signs in again in
-   * its place, so every bot keeps its access. */
   const reconnectOf = (entry: AppEntry): Extract<RowAction, { kind: "button" }> | null => {
+    if (connection(entry.id) === "connected" && !(entry.kind === "token" && !listConnected(entry))) return null;
+    const label = t("connectors.action.reconnect");
     if (entry.kind === "token") {
       const accounts = tokens.accounts(entry.id);
       const stale = accounts.find((account) => account.needsReconnect);
-      if (!stale || accounts.some((account) => !account.needsReconnect) || composioConnected(entry)) return null;
-      const signIn = tokenApp(entry.id)?.native === true && tokens.status?.native[entry.id] === true;
-      return { kind: "button", label: t("connectors.action.reconnect"), title: t("connectors.reconnectAria", { account: stale.label, service: entry.label }), onClick: () => {
-        setReplacing({ app: entry.id, id: stale.id });
-        if (signIn) void tokens.startDevice(entry.id as TokenAppId, stale.id);
-        go({ kind: "detail", id: entry.id });
-      } };
+      if (stale && accounts.every((account) => account.needsReconnect)) {
+        const signIn = tokenApp(entry.id)?.native === true && tokens.status?.native[entry.id] === true;
+        return { kind: "button", label, title: t("connectors.reconnectAria", { account: stale.label, service: entry.label }), onClick: () => {
+          setReplacing({ app: entry.id, id: stale.id });
+          if (signIn) void tokens.startDevice(entry.id as TokenAppId, stale.id);
+          go({ kind: "detail", id: entry.id });
+        } };
+      }
+      if (accounts.length) return null;
     }
-    const vendor = entry.kind === "remote" ? remoteApps.get(entry.id) : entry.remote ? remoteApps.get(entry.remote) : undefined;
-    const stale = vendor && !composioConnected(entry) ? remote.toReconnect(vendor.id) : undefined;
-    if (!vendor || !stale) return null;
-    return { kind: "button", label: t("connectors.action.reconnect"), busy: remote.busy[vendor.id] === true, onCancel: () => remote.cancel(vendor.id),
-      onClick: () => void remote.connect(vendor, { server: stale.name }) };
+    const vendor = vendorOf(entry);
+    const staleServer = vendor && remote.toReconnect(vendor.id);
+    if (staleServer) {
+      return { kind: "button", label, busy: remote.busy[vendor.id] === true, onCancel: () => remote.cancel(vendor.id), onClick: () => void remote.connect(vendor, { server: staleServer.name }) };
+    }
+    const listing = listingOf(entry);
+    const phase = listing ? connections.phaseOf(listing) : null;
+    if (!listing || phase?.kind !== "reconnect") return null;
+    const { account } = phase;
+    return { kind: "button", label, title: t("connectors.reconnectAria", { account: account.label, service: entry.label }), onClick: () => {
+      if (account.way === "sign-in" && connectsInOneClick(listing)) connections.signIn({ app: listing.id, replaces: account.id });
+      go({ kind: "detail", id: entry.id });
+    } };
   };
   const rowAction = (entry: AppEntry): RowAction => {
     if (entry.id === CUSTOM_MCP) return { kind: "button", label: t("common.add"), onClick: () => go({ kind: "detail", id: CUSTOM_MCP }) };
+    if (entry.kind === "custom") return connection(entry.id) === "connected" ? { kind: "connected" } : { kind: "status", label: t("connectApps.off"), tone: "quiet" };
+    const listing = listingOf(entry);
+    const phase = listing ? connections.phaseOf(listing) : null;
+    if (phase?.kind === "opening" || phase?.kind === "waiting") {
+      return { kind: "button", label: t("connectors.action.connect"), ...(phase.kind === "opening" ? { busy: true } : { pending: true, title: t("connectors.finishSetup") }),
+        onClick: () => openEntry(entry), onCancel: connections.cancel };
+    }
     const reconnect = reconnectOf(entry);
     if (reconnect) return reconnect;
-    if (entry.kind === "custom") return connection(entry.id) === "connected" ? { kind: "connected" } : { kind: "status", label: t("connectApps.off"), tone: "quiet" };
-    if (connection(entry.id) === "connected" && (entry.kind !== "composio" || !connectors.isConnected(entry.id))) return { kind: "connected" };
-    const phase = phaseOf(entry);
-    // the next step said for what it is: Authorize when Composio must be authorized first, Connect when it signs in to the app
-    const authorizeFirst = entry.kind === "composio" && !composioReady;
-    const connect: RowAction = { kind: "button", label: t(authorizeFirst ? "connectApps.authorize" : "connectors.action.connect"), onClick: () => startConnect(entry) };
-    const vendor = vendorOf(entry);
-    if (vendor) return { ...connect, busy: remote.busy[vendor.id] === true, onCancel: () => remote.cancel(vendor.id),
-      ...(remote.stalled[vendor.id] ? { label: t("connectors.action.retry") } : {}) };
-    if (!phase) return connect;
-    // anything that says Connecting… can be left: Cancel stops it and the row says Connect again
-    const cancel = () => connectors.cancel(entry.id);
-    switch (phase.kind) {
-      case "connected": case "included": return { kind: "connected" };
-      case "connecting": return { ...connect, busy: true, onCancel: cancel };
-      case "continue": return { ...connect, label: t("connectApps.via.openAgain"), pending: true, title: t("connectors.finishSetup"), onClick: () => connectors.resume(entry.id), onCancel: cancel };
-      case "failed": return phase.why === "signedOut"
-        ? { ...connect, label: t("connectApps.authorize"), onClick: () => go({ kind: "detail", id: entry.id }) }
-        : { ...connect, label: t("connectors.action.retry"), onClick: () => void connectors.connect(entry.id) };
-      case "setup": return { ...connect, label: t("common.checkAgain"), onClick: () => void connectors.connect(entry.id) };
-      case "reconnect": return { kind: "button", label: t("connectors.action.reconnect"), onClick: () => void connectors.connect(entry.id, phase.account.alias, phase.account) };
-      default: return connect;
+    if (connection(entry.id) === "connected") return { kind: "connected" };
+    const connect: RowAction = { kind: "button", label: t("connectors.action.connect"), onClick: () => startConnect(entry) };
+    const lead = waysOf(entry)[0];
+    if (lead === "none") return { kind: "status", label: t("connectors.action.included"), tone: "quiet" };
+    if (lead === "remote") {
+      const vendor = vendorOf(entry)!;
+      return { ...connect, busy: remote.busy[vendor.id] === true, onCancel: () => remote.cancel(vendor.id),
+        ...(remote.stalled[vendor.id] ? { label: t("connectors.action.retry") } : {}) };
     }
+    if (phase?.kind === "failed") return { ...connect, label: t("connectors.action.retry") };
+    return connect;
   };
   // grok's rows always say what the app does, under its name
   /** Who a connected row is signed in as: its accounts' names, else what the app does. */
   const subtitleOf = (entry: AppEntry): string => {
     if (reconnectOf(entry)) return t("connectApps.account.needsReconnect");
     if (connection(entry.id) !== "connected") return entry.description;
-    const slug = composioSlug(entry);
+    const listing = listingOf(entry);
     const names = [
       ...(entry.kind === "token" ? tokens.accounts(entry.id).map((account) => account.label) : []),
-      ...(slug ? (connectors.status[slug]?.accounts ?? []).filter((account) => /^active$/i.test(account.status)).map((account) => account.alias).filter((name): name is string => Boolean(name)) : []),
+      ...(listing ? connections.accountsOf(listing.id).filter((account) => !account.needsReconnect).map((account) => account.identity ?? account.label) : []),
     ];
     return names.length ? names.join(", ") : entry.description;
   };
@@ -507,23 +490,12 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     go({ kind: "home" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missingId]);
-  // our own card leads only when it is one click; otherwise Composio's sign-in does, and ours waits under the other ways
-  // gmail's app password card stays on its page even when Composio's listing is the row
-  const hasOwnCard = (entry: AppEntry) => OWN_KINDS.has(entry.kind) || entry.id === GMAIL;
-  const ownConnected = (entry: AppEntry) => entry.id === GMAIL ? gmailConnected === true : ownConnection(entry) === "connected";
-  const composioLeads = (entry: AppEntry): boolean => {
-    if (!hasOwnCard(entry)) return false;
-    const phase = composioPhase(composioSlug(entry));
-    if (!phase) return false;
-    return !(entry.oneClick === true && (entry.kind !== "token" || tokens.status?.native[entry.id] !== false));
-  };
-  const detailComposioLeads = detailEntry ? composioLeads(detailEntry) : false;
+  const detailWays = detailEntry ? waysOf(detailEntry) : [];
   // the own card under the other ways shows once picked there, or while it holds an account
-  const ownShown = !detailComposioLeads || (detailEntry !== undefined && (ownPicked === detailEntry.id || ownConnected(detailEntry)));
+  const ownLeads = detailWays[0] === "own" || detailWays.length === 0;
+  const ownShown = ownLeads || (detailEntry !== undefined && (ownCardPickedFor === detailEntry.id || ownConnected(detailEntry)));
   const tokenShown = detailEntry?.kind === "token" && ownShown ? detailEntry.id as TokenAppId : null;
-  // gmail's app password leads its page only when Composio cannot; Composio connected, it is not shown unless picked
-  const gmailShown = detailEntry?.id === GMAIL && ownShown
-    && (detailComposioLeads || !(composioConnected(detailEntry) && gmailConnected !== true));
+  const gmailShown = detailEntry?.id === GMAIL && ownShown;
   const sub = page.kind === "detail" || page.kind === "yours";
   const phoneBarTitle = page.kind === "yours" ? t("connectApps.manage")
     : page.kind === "detail" ? (page.id === MCP_PAGE ? t("connectApps.mcp") : page.id === CUSTOM_MCP ? t("connectApps.customMcp") : detailEntry?.label ?? t("connectApps.title"))
@@ -546,54 +518,46 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     }
     if (page.kind === "detail") {
       if (!detailEntry) return ready ? null : <p className="ca-loading">{t("connectors.loadingCatalog")}</p>;
-      const slug = composioSlug(detailEntry);
-      const card = slug ? cards.get(slug) : undefined;
-      const phase = composioPhase(slug);
-      const vendor = detailEntry.kind === "remote" ? remoteApps.get(detailEntry.id) : detailEntry.remote ? remoteApps.get(detailEntry.remote) : undefined;
-      const ways: Way[] = [];
+      const listing = listingOf(detailEntry);
+      const vendor = vendorOf(detailEntry);
       // a token app with a ready sign-in has two ways of its own: the one its card shows, the other a row beside the rest
       const spec = detailEntry.kind === "token" ? tokenApp(detailEntry.id) : undefined;
       const bothOwn = spec !== undefined && spec.fields.length > 0 && spec.native === true && tokens.status?.native[spec.id] === true;
       const byToken = spec !== undefined && spec.fields.length > 0 && (!bothOwn || tokenFirst === spec.id);
-      if (OWN_KINDS.has(detailEntry.kind) || (detailComposioLeads && hasOwnCard(detailEntry))) {
-        const own: LocaleKey = detailEntry.kind === "logins" ? "connectApps.way.vault"
-          : spec ? (byToken ? "connectApps.way.token" : "connectApps.way.device")
+      const signInLabel = t("tokenApps.signIn", { name: detailEntry.label });
+      const wayOf = (key: WayKey): Way => {
+        const accounts = listing ? connections.accountsOf(listing.id) : [];
+        if (key === "own") {
+          const own: LocaleKey = detailEntry.kind === "logins" ? "connectApps.way.vault" : spec ? (byToken ? "connectApps.way.token" : "connectApps.way.device")
             : detailEntry.id === GMAIL ? "connectApps.way.appPassword" : "connectApps.way.builtIn";
-        ways.push({ key: "own", label: bothOwn && !byToken ? t("tokenApps.signIn", { name: spec.label }) : t(own), connected: ownConnected(detailEntry),
-          ...(detailComposioLeads && !ownShown ? { action: { kind: "button" as const, label: t("connectors.action.connect"), onClick: () => setOwnPicked(detailEntry.id) } } : {}) });
-      }
-      if (bothOwn) {
-        ways.push({ key: "token", label: byToken ? t("tokenApps.signIn", { name: spec.label }) : t("connectApps.way.token"), connected: false,
+          return { key, label: bothOwn && !byToken ? signInLabel : t(own), connected: ownConnected(detailEntry),
+            ...(ownShown ? {} : { action: { kind: "button", label: t("connectors.action.connect"), onClick: () => setOwnCardPickedFor(detailEntry.id) } }) };
+        }
+        if (key === "remote" && vendor) {
+          const stale = remote.toReconnect(vendor.id);
+          return { key, label: t("connectApps.way.server", { name: detailEntry.label }), connected: remote.connection(vendor.id) === "connected",
+            action: { kind: "button", label: t(remote.stalled[vendor.id] ? "connectors.action.retry" : stale ? "connectors.action.reconnect" : "connectors.action.connect"),
+              busy: remote.busy[vendor.id] === true, disabled: remote.connection(vendor.id) === "unknown",
+              onClick: () => void remote.connect(vendor, stale ? { server: stale.name } : {}), onCancel: () => remote.cancel(vendor.id) } };
+        }
+        return { key, label: key === "key" ? t("connectApps.way.key") : key === "none" ? t("connectors.action.included") : signInLabel,
+          connected: accounts.some((account) => account.way === key && !account.needsReconnect) };
+      };
+      const ways = detailWays.map(wayOf);
+      if (bothOwn && !phoneApp()) {
+        ways.push({ key: "token", label: byToken ? signInLabel : t("connectApps.way.token"), connected: false,
           action: { kind: "button", label: t("connectors.action.connect"), disabled: tokens.device?.app === spec.id,
-            onClick: () => setTokenFirst(byToken ? null : spec.id) } });
+            onClick: () => { setOwnCardPickedFor(spec.id); setTokenFirst(byToken ? null : spec.id); } } });
       }
-      if (vendor) {
-        ways.push({ key: "remote", label: t("connectApps.way.server", { name: detailEntry.label }), connected: remote.connection(vendor.id) === "connected",
-          action: ((stale) => ({ kind: "button" as const, label: t(remote.stalled[vendor.id] ? "connectors.action.retry" : stale ? "connectors.action.reconnect" : "connectors.action.connect"), busy: remote.busy[vendor.id] === true, disabled: remote.connection(vendor.id) === "unknown",
-            onClick: () => void remote.connect(vendor, stale ? { server: stale.name } : {}), onCancel: () => remote.cancel(vendor.id) }))(remote.toReconnect(vendor.id)) });
-      }
-      if (slug && card) {
-        const connect = { kind: "button" as const, label: t(composioReady ? "connectors.action.connect" : "connectApps.authorize"), onClick: () => composioReady ? void connectors.connect(slug) : connectors.askKey(slug) };
-        ways.push({ key: "composio", label: t("connectApps.way.composio"), connected: composioConnected(detailEntry),
-          action: phase?.kind === "connecting" ? { ...connect, busy: true, onCancel: () => connectors.cancel(slug) }
-            : phase?.kind === "continue" ? { ...connect, label: t("connectApps.via.openAgain"), pending: true, title: t("connectors.finishSetup"), onClick: () => connectors.resume(slug), onCancel: () => connectors.cancel(slug) }
-              : { ...connect, disabled: !composioReady && window.duskDesktop?.remoteClient?.active === true } });
-      }
+      const appBots = listing ? botsUsingService(state.bots, state.instances, listing.id) : [];
       const model: AppPageModel = {
         entry: detailEntry,
-        connection: connection(detailEntry.id),
-        phase,
-        card,
-        ...(slug ? { composioSlug: slug } : {}),
+        ...(listing ? { listing } : {}),
         ways,
-        connectors,
-        ownFirst: !detailComposioLeads && (gmailShown || (OWN_KINDS.has(detailEntry.kind) && ways.length > 1)),
-        usedBy: card && connection(detailEntry.id) === "connected" ? botsUsingService(state.bots, state.instances, card.slug).map((bot) => bot.name) : [],
-        appBots: card ? botsUsingService(state.bots, state.instances, card.slug).map((bot) => ({ id: bot.id, name: bot.name, offline: bot.deviceOffline })) : [],
-        ...(detailEntry.kind === "composio" ? { toolkit: snapshotToolkit(detailEntry.id) } : {}),
-        remoteClient: window.duskDesktop?.remoteClient?.active === true,
-        onOpenLogins: () => leaveFor(SETTINGS("logins")),
-        onOpenKeys: () => leaveFor(openKeySettings("composio")),
+        connection: connection(detailEntry.id),
+        connections,
+        usedBy: listing && connections.isConnected(listing.id) ? appBots.map((bot) => bot.name) : [],
+        bots: appBots.map((bot) => ({ id: bot.id, name: bot.name, offline: bot.deviceOffline })),
         ...(vendor ? { remote: {
           open: vendor.auth === "none",
           busy: remote.busy[vendor.id] === true,
@@ -709,10 +673,10 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                   <div className="ca-home">
                     <div className="ca-head">
                       <h2 className="ca-title" id="ca-title">{t("connectApps.title")}</h2>
-                      {connectors.stale && connected.length === 0 ? (
+                      {connections.state === "home-offline" || connections.state === "failed" || connections.listFailed ? (
                         <div className="ca-unchecked" role="alert">
-                          <span>{t("connectApps.unchecked")}</span>
-                          <button type="button" className="ca-pill" onClick={connectors.reload}>{t("connectApps.retry")}</button>
+                          <span>{t(connections.state === "home-offline" ? "connectApps.homeOffline.short" : "connectApps.unchecked")}</span>
+                          <button type="button" className="ca-pill" onClick={connections.reload}><span>{t("connectApps.retry")}</span></button>
                         </div>
                       ) : (
                         <button type="button" className="ca-installed" aria-label={t("connectApps.yours")} onClick={() => go({ kind: "yours" })}>
@@ -809,7 +773,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                 )}
                 {body}
                 <div className={(nativeCardsShown || hostedShown || onePasswordShown || tokenShown || gmailShown) && ownShown ? "ca-native-host" : "hidden"} data-native-host=""
-                  data-after-ways={detailComposioLeads ? "" : undefined}>
+                  data-after-ways={ownLeads ? undefined : ""}>
                   {tokenShown && <TokenCard key={`${tokenShown}:${replacing?.app === tokenShown ? replacing.id : ""}`} app={tokenShown} tokens={tokens}
                     {...(replacing?.app === tokenShown ? { replacing: replacing.id } : {})} preferToken={tokenFirst === tokenShown} />}
                   {gmailShown && <GmailPasswordNote connected={gmailConnected === true} />}
@@ -821,7 +785,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                   {gmailShown && gmailConnected !== true && <p className="ca-fine">{t("tokenApps.gmail.work")}</p>}
                   {onePasswordShown && <OnePasswordBody status={onePassword} onChange={setOnePassword} onManage={() => leaveFor(SETTINGS("logins"))} />}
                 </div>
-                {detailEntry && detailEntry.kind !== "composio" && detailEntry.id !== CUSTOM_MCP && (
+                {detailEntry && OWN_KINDS.has(detailEntry.kind) && detailEntry.id !== CUSTOM_MCP && (
                   <div className="ca-native-facts">
                     <AppFacts facts={appFacts({ entry: detailEntry, usedBy: [] })} />
                   </div>

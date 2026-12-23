@@ -4,7 +4,6 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { extract } from "tar";
 
 import type { CatalogFile } from "./catalog.ts";
 
@@ -24,6 +23,7 @@ async function fetchFile(file: CatalogFile, into: string): Promise<void> {
   if (`sha512-${createHash("sha512").update(bytes).digest("base64")}` !== file.integrity) throw new Error("The app's package isn't the one this version of Tako was made with.");
   const cwd = join(into, file.unpackInto);
   await mkdir(cwd, { recursive: true });
+  const { extract } = await import("tar");
   await pipeline(Readable.from([bytes]), extract({ cwd, strip: 1, filter: (_path, entry) => "type" in entry && (entry.type === "File" || entry.type === "Directory" || entry.type === "OldFile") }));
 }
 

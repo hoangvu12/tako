@@ -70,6 +70,7 @@
   outline: none;
   outline-offset: 1px;
 }
+:root[data-focus-nav] .ca-dialog select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 
 .ca-icon-button {
   display: inline-flex;
@@ -232,18 +233,15 @@
   transform: translateY(-50%);
 }
 .ca-installed:hover { background: var(--ca-hover); }
+.ca-head:has(> .ca-unchecked) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .ca-unchecked {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin-block: -4px;
   color: var(--ca-ink-68);
   font-size: 12px;
   line-height: 16px;
-  white-space: nowrap;
-  transform: translateY(-50%);
 }
 .ca-installed > [data-chevron] { color: var(--ca-ink-56); }
 .ca-stack { display: inline-flex; align-items: center; }
@@ -709,6 +707,9 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-card-row > .ca-primary:first-child,
 .ca-card-row > .ca-pill:first-child { flex: 0 0 auto; }
 /* grok's accounts: a name, a needs-reconnect mark, Disconnect that asks once more in place */
+.ca-account-row { flex-wrap: wrap; }
+.ca-account-row > [data-glyph] + * { flex-basis: 160px; overflow-wrap: anywhere; }
+.ca-account-actions { display: flex; gap: 8px; margin-inline-start: 24px; }
 .ca-account-tag { margin-inline-start: 6px; color: var(--color-danger); font-size: 12px; }
 .ca-pill[data-tone="danger"] { color: var(--color-danger); }
 .ca-pill[data-tone="danger-solid"] { background: var(--color-danger); color: var(--color-app); }
@@ -720,10 +721,8 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-window .ca-row { height: 64px; }
 .ca-native-host { margin-top: 24px; }
 
-/* an app page reads top down: name, the one way in (ours or Composio's), the other ways folded, then the facts */
 .ca-pane:has(> .ca-detail) { display: flex; flex-direction: column; }
 .ca-pane:has(> .ca-detail) > .ca-other-ways { order: 1; }
-/* composio leads: our own card is one of the other ways, so it sits under their rows */
 .ca-pane:has(> .ca-detail) > .ca-native-host[data-after-ways] { order: 1; }
 .ca-pane:has(> .ca-detail) > .ca-facts,
 .ca-pane:has(> .ca-detail) > .ca-native-facts { order: 2; }
@@ -732,26 +731,19 @@ a.ca-pill { color: inherit; text-decoration: none; }
 
 /* the one way in: a short line, then the button with Cancel and where it stands beside it */
 .ca-connect { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.ca-connect-title { margin: 0; color: var(--color-ink); font-size: inherit; font-weight: inherit; line-height: 18px; }
 .ca-connect-note { margin: 0; color: var(--ca-ink-68); line-height: 18px; }
 .ca-connect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; }
-.ca-connect-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ca-ink-68); font-size: 13px; line-height: 18px; }
-.ca-connect-status > svg { flex: 0 0 auto; }
+.ca-connect-status { display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--ca-ink-68); font-size: 13px; line-height: 18px; }
+.ca-connect-status > svg { flex: 0 0 auto; height: 1lh; }
 .ca-connect-status[data-tone="alert"] { color: var(--color-danger); }
 .ca-connect-status[data-tone="done"] > svg { color: var(--color-success); }
-.ca-connect-alt { display: inline-flex; align-items: center; min-height: 24px; font-size: 12px; line-height: 16px; }
 .ca-connect .ca-guide { align-self: stretch; }
-/* on an app's page every way to connect is a step of its own, on the same surface as the cards below it: its title
-   over its reason, then its actions. A step's second ways (an API key, Advanced) are quiet words, not underlined links. */
 .ca-pane .ca-connect { align-self: stretch; gap: 4px; padding: 14px; border: 1px solid transparent; border-radius: 14px; }
-.ca-pane .ca-connect > .ca-connect-title { font-weight: 500; }
-.ca-pane .ca-connect > * + :is(.ca-connect-row, .ca-guide) { margin-top: 10px; }
-.ca-pane .ca-connect > .ca-connect-advanced { margin-top: 6px; }
+.ca-pane .ca-connect > * + :is(.ca-connect-row, .ca-guide, .ca-fields) { margin-top: 10px; }
 .ca-pane :is(.ca-connect, .ca-card) .ca-link { text-decoration: none; }
 @media (hover: hover) {
   .ca-pane :is(.ca-connect, .ca-card) .ca-link:hover { color: var(--color-ink); text-decoration: underline; }
 }
-.ca-connect-advanced > .ca-other-body { margin-top: 4px; }
 
 /* every other way to connect, behind one quiet toggle */
 .ca-other-ways { margin-top: 24px; }
@@ -797,6 +789,7 @@ a.ca-pill { color: inherit; text-decoration: none; }
   line-height: 18px;
 }
 .ca-notice[data-tone="danger"] { color: var(--color-danger); }
+.ca-notice:empty { margin: 0; padding: 0; border: 0; }
 
 .ca-kit {
   display: flex;
@@ -811,42 +804,13 @@ a.ca-pill { color: inherit; text-decoration: none; }
 }
 .ca-kit-text[data-tone="danger"] { color: var(--color-danger); }
 .ca-kit-text[data-tone="warning"] { color: var(--color-warning); }
-.ca-kit-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ca-kit-steps > li { display: flex; gap: 12px; }
-.ca-kit-steps > li > span:first-child {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  background: var(--ca-ink-6);
-  color: var(--ca-ink-68);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
-}
-.ca-kit-steps > li > span:last-child {
-  padding-top: 2px;
-  color: var(--ca-ink-68);
-  line-height: 18px;
-  letter-spacing: -0.006em;
-}
 .ca-kit-field {
   display: flex;
   flex-direction: column;
   align-self: stretch;
   gap: 4px;
 }
-.ca-kit-field > span {
+.ca-kit-field > :is(span, label) {
   color: var(--ca-ink-68);
   font-size: 11px;
   line-height: 16px;
@@ -869,6 +833,27 @@ a.ca-pill { color: inherit; text-decoration: none; }
   outline: none;
 }
 .ca-kit-field > input::placeholder { color: var(--ca-ink-56); opacity: 1; }
+.ca-fields { display: flex; flex-direction: column; align-items: flex-start; align-self: stretch; gap: 14px; max-width: 420px; }
+.ca-fields .ca-kit-field > label { font-size: 12px; }
+.ca-fields :is(.ca-kit-field, .ca-field-switch) small { color: var(--ca-ink-68); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.ca-dialog small[data-tone="danger"] { color: var(--color-danger); }
+.ca-fields small:empty, .ca-field-problem:empty { display: none; }
+.ca-fields .ca-kit-field > input,
+.ca-fields .ca-kit-input { border-color: var(--ca-ink-24); }
+.ca-fields .ca-kit-field > input:focus-visible,
+.ca-fields .ca-kit-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.ca-fields .ca-kit-field [aria-invalid="true"] { border-color: var(--color-danger); }
+.ca-fields textarea.ca-kit-input { height: auto; min-height: 88px; padding-block: 7px; resize: vertical; }
+.ca-field-switch { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 12px; }
+.ca-field-switch small { display: block; }
+.ca-field-switch [role="switch"][aria-checked="false"] { background: var(--ca-ink-24); }
+.ca-field-problem { margin: 0; color: var(--color-danger); line-height: 18px; }
+.ca-connect-help { white-space: pre-line; overflow-wrap: anywhere; }
+.ca-connect-help[data-folded] { display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.ca-help-toggle { align-self: flex-start; min-height: 24px; }
+.ca-pane .ca-connect-help .ca-link { display: inline; text-decoration: underline; }
+.ca-disconnect { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px 38px; }
+.ca-disconnect > p { margin: 0; color: var(--ca-ink-68); line-height: 18px; }
 .ca-kit-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1075,6 +1060,7 @@ a.ca-pill { color: inherit; text-decoration: none; }
 }
 .ca-abilities-search:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .ca-card-row.ca-abilities-label { min-height: 0; margin: 0; padding-block: 10px 2px; color: var(--ca-ink-56); font-size: 12px; line-height: 16px; }
+.ca-card-row[role]:empty { min-height: 0; padding: 0; border: 0; }
 /* the list folds by sliding its height (grid rows) and fading, at settings' pace; reduced motion keeps the fade only */
 .ca-abilities-fold {
   display: grid;
@@ -1086,13 +1072,11 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-abilities-fold > .ca-abilities { min-height: 0; overflow: hidden; }
 .ca-abilities [data-ability] { min-height: 0; padding-block: 6px; }
 /* the abilities flow into as many columns as the window has room for, so 7 or 500 of them read as one tidy block */
-.ca-abilities [data-ability-group] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+.ca-abilities [data-ability-group] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .ca-abilities [data-ability-group] > .ca-abilities-label { grid-column: 1 / -1; }
 .ca-abilities [data-ability] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Show more and the whole list on Composio: one row of quiet words, the way out on the far side */
-.ca-card-row.ca-abilities-foot { justify-content: space-between; margin-top: 4px; font-size: 13px; }
+.ca-card-row.ca-abilities-foot { margin-top: 4px; font-size: 13px; }
 .ca-card-row.ca-abilities-foot > .ca-link { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 24px; }
-.ca-abilities-foot > a.ca-link { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) {
   .ca-abilities-toggle > i, .ca-abilities-toggle > svg { transition: none; }
   .ca-abilities-fold { transition: opacity 180ms var(--dusk-ease-out); }
