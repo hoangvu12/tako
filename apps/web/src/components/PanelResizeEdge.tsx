@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { PANEL_MIN, PANEL_NARROW, panelRestMax, panelWidthNow, resizePanel, usePanelWidth } from "@/lib/panel-wide";
 
 const STEP = 16;
 
@@ -11,13 +10,16 @@ function holdPageCursor(held: boolean) {
   document.body.style.userSelect = held ? "none" : "";
 }
 
-/** The panel's left edge: its 0.5px hairline, and a strip over it that a drag or the arrow keys resize the panel by, from
- * the width it shows (a panel the browser widened too). A double-click takes it back to its usual width. The width it
- * is left at is kept for the next open. */
-export function PanelResizeEdge() {
-  const width = usePanelWidth();
+/** The right side's left edge: its hairline, and a strip over it that a drag or the arrow keys resize the side by. A
+ * double-click takes it back to the width it has until it's dragged. */
+export function PanelResizeEdge({ column, onResize, onResized }: {
+  column: RefObject<HTMLElement | null>;
+  onResize: (width: number) => void;
+  onResized: (width: number | null) => void;
+}) {
   const drag = useRef<{ x: number; from: number; to: number | null; frame: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const widthNow = () => Math.round(column.current?.getBoundingClientRect().width ?? 0);
   useEffect(() => () => {
     if (drag.current) cancelAnimationFrame(drag.current.frame);
     holdPageCursor(false);
@@ -29,19 +31,17 @@ export function PanelResizeEdge() {
     cancelAnimationFrame(ended.frame);
     setDragging(false);
     holdPageCursor(false);
-    resizePanel(ended.to ?? panelWidthNow(), true);
+    if (ended.to === null) return;
+    onResize(ended.to);
+    onResized(widthNow());
   };
-  const max = panelRestMax();
   return (
     <>
       <span aria-hidden="true" data-panel-edge className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[0.5px] bg-edge max-md:hidden" />
       <div
         role="separator"
-        aria-label={t("computer.resizeAria")}
+        aria-label={t("side.resize")}
         aria-orientation="vertical"
-        aria-valuemin={PANEL_MIN}
-        aria-valuemax={max}
-        aria-valuenow={Math.max(PANEL_MIN, Math.min(width, max))}
         tabIndex={0}
         data-panel-resize={dragging ? "dragging" : ""}
         className={cn("absolute inset-y-0 left-0 z-20 hidden w-2 cursor-col-resize touch-none outline-none md:block",
@@ -51,7 +51,7 @@ export function PanelResizeEdge() {
           if (event.button !== 0) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { x: event.clientX, from: panelWidthNow(), to: null, frame: 0 };
+          drag.current = { x: event.clientX, from: widthNow(), to: null, frame: 0 };
           setDragging(true);
           holdPageCursor(true);
         }}
@@ -62,16 +62,17 @@ export function PanelResizeEdge() {
           if (current.frame) return;
           current.frame = requestAnimationFrame(() => {
             current.frame = 0;
-            if (drag.current === current && current.to !== null) resizePanel(current.to);
+            if (drag.current === current && current.to !== null) onResize(current.to);
           });
         }}
         onPointerUp={end}
         onPointerCancel={end}
-        onDoubleClick={() => resizePanel(PANEL_NARROW, true)}
+        onDoubleClick={() => onResized(null)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
-          resizePanel(panelWidthNow() + (event.key === "ArrowLeft" ? STEP : -STEP), true);
+          onResize(widthNow() + (event.key === "ArrowLeft" ? STEP : -STEP));
+          onResized(widthNow());
         }}
       />
     </>

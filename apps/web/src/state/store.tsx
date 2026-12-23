@@ -22,6 +22,9 @@ import type { SharedListGap } from "../../../../packages/shared/home";
 import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
+import { phoneApp } from "@/lib/store-app";
+import { BOT_TAB, tabId } from "@/components/right-side/tab-kinds";
+import { emptyRightSide, forgetChat, frontId, isSideAction, reduceRightSide, savedRightSide, saveRightSide, sideShown, sizeAfter, type RightSide, type SideAction } from "./right-side";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
@@ -77,7 +80,7 @@ import { parseComputerHelp } from "@/lib/computer-control";
 import { answerResponse, dismissResponse } from "@/lib/card-answer";
 import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
-import { rememberBotPanelOpen, rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
+import { rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
 import { hasUnreadNotification, withdrawNotifications } from "@/lib/notify";
 import { receiveNotification } from "./notify-frame";
 import { randomUuid } from "@/lib/random-uuid";
@@ -558,7 +561,10 @@ export interface AppState {
   webhooks: WebhookTrigger[];
   webhookAttempts: WebhookAttempt[];
   webhookIngress: WebhookIngressStatus | null;
+  /** The bot's own panel is on screen: its sheet on the phone, its tab in front of the right side everywhere else. */
   settingsOpen: boolean;
+  /** Null in the phone app, which opens sheets. */
+  rightSide: RightSide | null;
   pluginsOpen: boolean;
   pluginsSurface: "apps" | "mcp";
   botCreationPending: boolean;
@@ -794,6 +800,7 @@ export type Action =
   | { type: "revealThread"; threadId: string }
   | { type: "toggleSettings"; open?: boolean; section?: BotSettingsSection; botId?: string }
   | { type: "togglePlugins"; open?: boolean; surface?: "apps" | "mcp" }
+  | SideAction
   | { type: "toggleComputer"; open?: boolean; botId?: string }
   | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../../../packages/shared/wire").Surface }
   | { type: "signInFocusConsumed"; requestId: number }
@@ -896,7 +903,25 @@ const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.h
 const lostRow = (row: Bot | Group | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
-  return reduceWithSideThread(state, action, reduceOpenChats);
+  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
+}
+
+const isBot = (state: AppState, id: string): boolean => state.bots.some((bot) => bot.id === id);
+
+function settleRightSide(before: AppState, after: AppState, action: Action): AppState {
+  const { rightSide: side, selectedId: chatId } = after;
+  if (!side || !before.rightSide || (side === before.rightSide && chatId === before.selectedId)) return after;
+  const size = sizeAfter({ side: before.rightSide, chatId: before.selectedId }, { side, chatId }, action.type === "closeTab");
+  return {
+    ...after,
+    rightSide: size === side.size ? side : { ...side, size },
+    settingsOpen: isBot(after, chatId) ? sideShown(side, chatId) && frontId(side, chatId) === tabId(BOT_TAB) : after.settingsOpen,
+  };
+}
+
+function withBotTab(state: AppState, botId: string, open: boolean): RightSide | null {
+  if (!state.rightSide || !isBot(state, botId)) return state.rightSide;
+  return reduceRightSide(state.rightSide, open ? { type: "openTab", tab: BOT_TAB } : { type: "closeSide" }, botId);
 }
 
 function reduceOpenChats(state: AppState, action: Action): AppState {
@@ -910,6 +935,7 @@ function reduceOpenChats(state: AppState, action: Action): AppState {
         : action.type === "messageAdded" ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at) : buffered;
     }
   }
+  if (isSideAction(action)) return state.rightSide ? { ...state, rightSide: reduceRightSide(state.rightSide, action, state.selectedId) } : state;
   if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
   switch (action.type) {
     case "hydrate": {
@@ -1216,7 +1242,7 @@ function reduceOpenChats(state: AppState, action: Action): AppState {
     case "deleteBot": {
       const bots = state.bots.filter((b) => b.id !== action.botId);
       const { [action.botId]: _deleted, ...deletingBots } = state.deletingBots;
-      return reconcileModelVariantSessions({ ...state, ...closePanelAndSelectNext(state, action.botId, bots), lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, deletingBots });
+      return reconcileModelVariantSessions({ ...state, ...closePanelAndSelectNext(state, action.botId, bots), rightSide: state.rightSide && forgetChat(state.rightSide, action.botId), lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, deletingBots });
     }
     case "botDeletionPending": {
       if (action.on) {
@@ -1500,6 +1526,7 @@ function reduceOpenChats(state: AppState, action: Action): AppState {
         ...state,
         selectedId,
         settingsOpen: open,
+        rightSide: withBotTab(state, selectedId, open),
         botSettingsSection: action.section ?? state.botSettingsSection,
         botSettingsExpandAccordion: open ? named || (freshOpen && state.botSettingsSectionStored) : false,
         botSettingsExpandRemembered: open ? !named && freshOpen && state.botSettingsSectionStored : false,
@@ -1554,8 +1581,10 @@ function reduceOpenChats(state: AppState, action: Action): AppState {
     case "unreadDividerDone":
       return state.unreadDivider?.threadId === action.threadId ? { ...state, unreadDivider: null } : state;
     case "openSignIn": {
-      if (!state.bots.some((bot) => bot.id === action.botId)) return state;
-      const selected = reducer(reducer(state, { type: "select", id: action.botId }), { type: "toggleComputer", open: true });
+      const asker = state.bots.find((bot) => bot.id === action.botId);
+      if (!asker) return state;
+      const inBrowserTab = action.place === "browser" && state.rightSide !== null;
+      const selected = reducer(reducer(state, { type: "select", id: action.botId }), inBrowserTab ? { type: "openTab", tab: { kind: "browser", botId: asker.id, threadId: asker.threadId } } : { type: "toggleComputer", open: true });
       const { type: _, ...request } = action;
       return { ...selected, signInFocus: { ...request, requestId: (state.signInFocus?.requestId ?? 0) + 1, consumed: false } };
     }
@@ -1905,6 +1934,7 @@ export const initialState: AppState = {
   webhookAttempts: [],
   webhookIngress: null,
   settingsOpen: false,
+  rightSide: emptyRightSide,
   pluginsOpen: false,
   pluginsSurface: "apps",
   botCreationPending: false,
@@ -2121,7 +2151,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(globalThis.indexedDB, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
-  const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection(first), preread?.value, reducer));
+  const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
   const stateRef = useRef(state), selectionRevision = useRef(0), groupsDeletedHere = useRef(new Set<string>());
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
@@ -2161,8 +2191,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    rememberBotPanelOpen(state.settingsOpen);
-  }, [state.settingsOpen]);
+    if (state.rightSide) saveRightSide(state.rightSide);
+  }, [state.rightSide]);
   useEffect(() => {
     if (state.settingsOpen && state.botSettingsExpandAccordion) rememberBotSection(state.botSettingsSection);
   }, [state.settingsOpen, state.botSettingsExpandAccordion, state.botSettingsSection]);

@@ -41,6 +41,7 @@ import { claudeUpdateTarget, failedTurnCause, signedOutEngine } from "@/lib/fail
 import { blockerDetail, failedReplyDetail, failedReplyKind, ownKeyCommand } from "@/lib/failed-reply";
 import { resetTime } from "@/lib/limit-resets";
 import { openBotSettings } from "./bot-panel/panel-link";
+import { useOpenSurface } from "./right-side/use-open-surface";
 import { providerName } from "@/lib/simple-model-menu";
 import { lowerFirst } from "@/lib/lower-first";
 import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
@@ -113,7 +114,7 @@ import { ScreenFrame } from "./ScreenFrame";
 import { noteMediaSizes } from "@/lib/image-cache";
 import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
-import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { useBotPanel } from "@/hooks/use-bot-panel"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
+import { RIGHT_SIDE_ID } from "./bot-panel/side-panel"; import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { useBotPanel } from "@/hooks/use-bot-panel"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { ModelPicker } from "./ModelPicker";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
@@ -1000,7 +1001,10 @@ const MessagesList = memo(function MessagesList({
   );
 });
 
-export function ChatView({ bot: profile }: { bot: Bot }) {
+const OPEN_SURFACE = { browser: "chat.openBrowser", computer: "chat.openComputer" } as const;
+
+/** `besideTheChat`: a second conversation in the right side, under its tab instead of a header of its own. */
+export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; besideTheChat?: boolean }) {
   const bot = useMemo(() => shownTranscript(currentTaskBot(profile)), [profile]);
   const transcriptPending = profile.transcriptLoaded === false;
   const { state, dispatch } = useStore();
@@ -1019,6 +1023,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const browserPart = browserPartFor(state.browserPart, bot.id);
   const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
   const mascotMotion = state.mascotMotion?.botId === bot.id ? state.mascotMotion : null;
+  const root = useRef<HTMLElement>(null);
   const [findOpen, setFindOpen] = useState(false);
   const { replyTo, selectReply, clearReply, consumeReply, restoreReply } = useReplyDraft(
     bot.threadId,
@@ -1030,13 +1035,15 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   useEffect(() => {
     const onFind = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        const chatInUse = event.target instanceof Element ? event.target.closest("main") : null;
+        if (chatInUse ? chatInUse !== root.current : besideTheChat) return;
         event.preventDefault();
         setFindOpen(true);
       }
     };
     window.addEventListener("keydown", onFind);
     return () => window.removeEventListener("keydown", onFind);
-  }, []);
+  }, [besideTheChat]);
 
   const { messages: allMessages, activeLeafId } = bot;
   const visible = useMemo(() => visibleMessages({ messages: allMessages, activeLeafId }), [allMessages, activeLeafId]);
@@ -1155,6 +1162,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const lastMessage = lastNonReceipt(messages);
   // a first reply's wait is no phrase for the line: the line already says the bot is at work
   const lastForLine = useMemo(() => lastMessage?.tool?.rescue ? lastNonReceipt(messages.filter((m) => !m.tool?.rescue)) : lastMessage, [messages, lastMessage]);
+  const openSurface = useOpenSurface(bot);
   const live = useTurnLive(bot.threadId), now = useTurnNow(bot, messages, lastForLine, live);
   // a send from this window is the turn's start here: its row shows with the bubble, before the server answers the send
   const sent = useSentTurn(bot.threadId);
@@ -1258,12 +1266,12 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
 
   return (
     <ThreadLinkContext value={threadLink}>
-    <main className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
-      {(liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
+    <main ref={root} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
+      {!besideTheChat && (liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
       {/* z-[25]: above the room set-up card (z-20), below the CallOverlay (z-30). */}
       <GlassBar edge="top" fade={!remoteClient} className="z-[25]">
-      <div
+      {!besideTheChat && <div
         {...headerDragProps}
         className={cn(
           // A container query never matches the container itself, so the row that wraps is the child below.
@@ -1285,7 +1293,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             <button
               type="button"
               data-chathead-pill data-tour="bot-pill"
-              aria-expanded={botPanel.shown} aria-controls={botPanel.shown ? "bot-panel" : undefined}
+              aria-expanded={botPanel.shown} aria-controls={botPanel.shown ? RIGHT_SIDE_ID : undefined}
               onClick={botPanel.toggle}
               title={t("chat.openProfile")}
               aria-label={t("chat.openProfileAria", { name: bot.name })}
@@ -1348,7 +1356,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           {phoneMenu ? <ChatMoreMenu bot={bot} phoneHeader /> : remoteClient && <ChatHeaderMenu key={`menu:${bot.threadId}`} bot={bot} />}
         </div>
         </div>
-      </div>
+      </div>}
 
       {privateChat && team && <TeamPrivateFirstLine key={team.id} team={team} />}
       {findOpen && <ChatFindBar threadId={bot.threadId} onClose={() => setFindOpen(false)} />}
@@ -1443,15 +1451,14 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           )}
           {computerStarting && (
             <div className="flex justify-start">
-              <div className="ui-pill">
-                <WorkingDots size={3.5} />
-                {computerStarting}
-              </div>
+              {openSurface ? (
+                <button type="button" className="ui-pill cursor-pointer" onClick={() => openSurface("computer")}><WorkingDots size={3.5} />{computerStarting}<ChevronRight size={13} aria-hidden="true" /></button>
+              ) : <div className="ui-pill"><WorkingDots size={3.5} />{computerStarting}</div>}
             </div>
           )}
           <TranscriptCardSlot key={transcriptKey}><FailedReplyCard rows={rescuing ? null : trailing} botId={bot.id} threadId={bot.threadId} onRetry={canRegenerate ? regenerate : undefined} routine={routineRetryKnown ?? undefined} /></TranscriptCardSlot>
           <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
-          {(presenceVisible || presenceShown) && !turnLineSays && <TurnPresence
+          {(presenceVisible || presenceShown) && (!turnLineSays || live.surface) && <TurnPresence
             key={chatKey}
             avatar={<WorkingMascot bot={bot} size={phoneApp() ? 24 : 26} />}
             wordsAtOnce
@@ -1459,6 +1466,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             className={cn(!statusSlot && presenceUnderBubble && SIMPLE_STACKED)}
             label={networkWait ? t("mobile.chat.waitingForConnection") : teammatesWorking ? teammatesWorkingLabel(state.bots, bot) : importing && !turnBusy ? importing : undefined}
             visible={presenceVisible}
+            opens={openSurface && live.surface ? { label: t(OPEN_SURFACE[live.surface], { name: bot.name }), open: () => openSurface(live.surface!) } : undefined}
             {...now}
             // advanced mode lists the running turn's steps in the chat itself, so the line unfolds nothing
             card={undefined}
@@ -1500,7 +1508,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
         <div className="pointer-events-auto">{!trailing?.failures.length && <ScreenAccessNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {liveCallEnabled() && <LiveCallBar bot={bot} />}
+      {!besideTheChat && liveCallEnabled() && <LiveCallBar bot={bot} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (
@@ -1512,6 +1520,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         onConsumeReply={consumeReply}
         onRestoreReply={restoreReply}
         onEditLast={onEditLast}
+        invitation={besideTheChat ? t("side.helper.placeholder") : undefined}
       />
       )}
       </div>

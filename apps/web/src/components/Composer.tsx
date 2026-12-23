@@ -147,6 +147,7 @@ export const Composer = memo(function Composer({
   onConsumeReply,
   onRestoreReply,
   locked: setupLocked = false,
+  invitation,
 }: {
   bot?: Bot;
   group?: Group;
@@ -157,6 +158,8 @@ export const Composer = memo(function Composer({
   onConsumeReply?: () => void;
   onRestoreReply?: (message: Message, threadId: string) => void;
   locked?: boolean;
+  /** What the empty box says instead of the bot's name. */
+  invitation?: string;
 }) {
   const bot = profile ? currentTaskBot(profile) : undefined;
   const locked = setupLocked || Boolean(bot?.awaitingThreadSnapshot);
@@ -1108,11 +1111,11 @@ export const Composer = memo(function Composer({
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
           placeholder={composerPlaceholder({
             locked: setupLocked, approval: blocking, attaching: attachmentPending, attached: attachments.length > 0, listening: recording,
-            replying: Boolean(replyTo), busy, group, goal: !group && channelMode === "goal", botName: bot?.name ?? "",
+            replying: Boolean(replyTo), busy, group, goal: !group && channelMode === "goal", botName: bot?.name ?? "", invitation,
             setupHint: group ? null : setupRequestPlaceholder(bot, threadId),
             question: !group && pendingQuestion(bot?.messages), narrow: phoneApp(),
           })}
-          aria-describedby={followUpHinted ? followUpHintId : undefined} aria-label={t("composer.placeholder.bot", { name: group ? group.name : (bot?.name ?? "") })}
+          aria-describedby={followUpHinted ? followUpHintId : undefined} aria-label={invitation ?? t("composer.placeholder.bot", { name: group ? group.name : (bot?.name ?? "") })}
             className={cn(
               // the hint stays on one line and trails off: a long name must not make the empty bar taller than the
               // typed one, or the bar grows each time the field empties

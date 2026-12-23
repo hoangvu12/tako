@@ -17,7 +17,7 @@ vi.mock("../../state/api", () => ({
 }));
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
-import { closeInbox, currentInboxPanel, currentInbox, openInbox, readInboxLine, setInboxView } from "@/state/inbox";
+import { currentInbox, readInboxLine, setInboxView } from "@/state/inbox";
 import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
 import { answerKindOf, choicesLine, headlineOf, nextAfter, recommendedOf } from "./inbox-answer";
@@ -60,6 +60,7 @@ const type = (element: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value);
   element.dispatchEvent(new Event("input", { bubbles: true }));
 });
+const readLine = () => document.querySelector<HTMLElement>("[data-inbox-reading]")?.dataset.inboxReading ?? null;
 const listed = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((row) => row.dataset.inboxRow);
 
 beforeEach(() => {
@@ -68,11 +69,10 @@ beforeEach(() => {
   server.context = [];
   dispatch.mockClear();
   setInboxView(placeView([hoster, why, news]));
-  openInbox();
 });
 afterEach(() => {
   act(() => root.unmount());
-  closeInbox();
+  readInboxLine(null);
   setInboxView(null);
   document.body.innerHTML = "";
 });
@@ -108,11 +108,8 @@ describe("the inbox's words", () => {
 });
 
 describe("the inbox tab", () => {
-  it("is a tab with its count that closes, and lists three-line rows a search filters", async () => {
+  it("lists three-line rows a search filters", async () => {
     await mount();
-    const chip = document.querySelector("[data-inbox-tab-chip]")!;
-    expect(chip.textContent).toContain("Inbox");
-    expect(chip.querySelector("[data-inbox-tab-count]")!.textContent).toBe("2");
     expect(listed()).toEqual(["q1", "q2", "n1"]);
     const first = document.querySelector('[data-inbox-row="q1"]')!;
     expect(first.querySelector("[data-inbox-from]")!.textContent).toBe("Planner");
@@ -124,8 +121,6 @@ describe("the inbox tab", () => {
     await type(document.querySelector<HTMLInputElement>('input[type="search"]')!, "nothing like it");
     expect(listed()).toEqual([]);
     expect(document.body.textContent).toContain("Nothing in the inbox matches.");
-    await click('[aria-label="Close inbox"]');
-    expect(currentInboxPanel().open).toBe(false);
   });
 });
 
@@ -146,12 +141,12 @@ describe("a line read in full", () => {
     expect(words.querySelector("strong")?.textContent, "drawn as the chat's Markdown").toBe("A small team");
     expect(words.textContent, "what the person said is not the bot's").not.toContain("set up self-hosting");
     await click('[aria-label="Next"]');
-    expect(currentInboxPanel().reading).toBe("q2");
+    expect(readLine()).toBe("q2");
     expect(document.querySelector("[data-inbox-position]")!.textContent).toBe("2 of 3");
     await click('[aria-label="Previous"]');
-    expect(currentInboxPanel().reading).toBe("q1");
+    expect(readLine()).toBe("q1");
     await click('[aria-label="Back to the list"]');
-    expect(currentInboxPanel().reading).toBeNull();
+    expect(readLine()).toBeNull();
   });
 
   it("answers a question with its choices as cards, a number key and a note, where it was asked, then moves to the next line", async () => {
@@ -170,7 +165,7 @@ describe("a line read in full", () => {
     const sent = dispatch.mock.calls.find(([action]) => action.type === "decideRequest")![0].message as string;
     expect(sent).toContain("Q: Who is the self-hoster?\nA: Enterprise, Mostly agencies");
     expect(currentInbox()!.rows.find((row) => row.id === "q1")!.tab, "it leaves the list at once").toBe("done");
-    expect(currentInboxPanel().reading, "the next line opens").toBe("q2");
+    expect(readLine(), "the next line opens").toBe("q2");
     expect(document.querySelector('[data-inbox-reading="q2"]')).not.toBeNull();
   });
 
@@ -181,7 +176,7 @@ describe("a line read in full", () => {
     await click('[data-inbox-option="Trust and data control"]');
     await click("[data-inbox-send]");
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "plan-other", requestId: "req-q2", behavior: "answer", message: "Trust and data control" }));
-    expect(currentInboxPanel().reading).toBeNull();
+    expect(readLine()).toBeNull();
     expect(document.querySelector("[data-inbox-list]")).not.toBeNull();
 
     dispatch.mockClear();
@@ -189,7 +184,7 @@ describe("a line read in full", () => {
     await act(async () => { readInboxLine("q1"); });
     await click('[data-inbox-answer="question"] [data-inbox-action="close"]');
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "plan-thread", requestId: "req-q1", behavior: "answer" }));
-    expect(currentInboxPanel().reading).toBeNull();
+    expect(readLine()).toBeNull();
   });
 
   it("answers a password, a sign-in and an app to connect with the chat's own card for each", async () => {
@@ -253,6 +248,6 @@ describe("a line read in full", () => {
     expect(document.querySelector("[data-inbox-words]")!.textContent).toContain("Daily digest: 3 new leads.");
     await click('[data-inbox-reading] [data-inbox-action="done"]');
     expect(server.calls).toContainEqual({ path: "/api/inbox/n1/done", method: "POST" });
-    expect(currentInboxPanel().reading, "news was last in the list: the line above it opens").toBe("q2");
+    expect(readLine(), "news was last in the list: the line above it opens").toBe("q2");
   });
 });

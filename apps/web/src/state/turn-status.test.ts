@@ -34,6 +34,15 @@ describe("a thread's live turn", () => {
     expect(turnLive("t")).toMatchObject({ ended: false, status: null });
   });
 
+  it("says which screen the bot has used until its turn ends", () => {
+    note({ type: "item.started", itemType: "tool", itemId: "b", title: "mcp__browser__open_tab" } as Partial<RuntimeEvent>);
+    note({ type: "item.completed", itemType: "tool", itemId: "b", ok: true } as Partial<RuntimeEvent>);
+    note({ type: "content.delta", streamKind: "assistant_text", delta: "Found it" } as Partial<RuntimeEvent>);
+    expect(turnLive("t").surface).toBe("browser");
+    note({ type: "turn.completed" } as Partial<RuntimeEvent>);
+    expect(turnLive("t").surface).toBeUndefined();
+  });
+
   it("lets any other chip, a question or the bot's words replace the report", () => {
     note({ type: "turn.progress", activity: "write", itemId: "w", bytes: 9 } as Partial<RuntimeEvent>);
     note({ type: "item.started", itemType: "tool", itemId: "other", title: "Bash" } as Partial<RuntimeEvent>);

@@ -12,7 +12,6 @@ import {
   blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, useLocalBrowser,
 } from "@/lib/local-browser";
 import { usePageVisible } from "@/lib/page-visible";
-import { panelRest, panelWide, setPanelWide, usePanelWidth } from "@/lib/panel-wide";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../../packages/shared/browser-held";
@@ -21,7 +20,6 @@ import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "..
 import { SignInBanner } from "../SignInRequestCard";
 import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, tabName, type StripTab } from "./browser-strip";
 import { buttonCls } from "./rows";
-import { BOT_PANEL_ID } from "./side-panel";
 
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
 /** What a new browser and a new tab open on. */
@@ -83,12 +81,12 @@ export interface MorphFrom { top: number; left: number; width: number; height: n
 
 /**
  * The bot's browser while it runs: a line saying who is using it, its tabs, back, forward, reload and the address, and the
- * live page, which the person uses together with the bot. Expand widens the panel beside the chat; at the panel's own
- * width the page is too small to aim at, so a click on it expands. What it last showed is kept, so coming back paints at
- * once and goes live after.
+ * live page, which the person uses together with the bot. At the bot tab's width the page is too small to aim at, so a
+ * click on it opens the browser as a tab of its own. What it last showed is kept, so coming back paints at once and goes
+ * live after.
  */
-export function LocalBrowserLive({ bot, from, started = false, signIn = null, onClosed, onEnded }: {
-  bot: Bot; from?: MorphFrom | null;
+export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, onClosed, onEnded }: {
+  bot: Bot; from?: MorphFrom | null; wide: boolean;
   /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;
   /** A sign-in card asked the person to take over this browser. */
@@ -120,7 +118,6 @@ export function LocalBrowserLive({ bot, from, started = false, signIn = null, on
   const [closing, setClosing] = useState(false);
   const [actedAt, setActedAt] = useState<number | null>(null);
   const phone = phoneApp();
-  const wide = usePanelWidth() > panelRest();
   const interactive = wide || phone;
   const pageVisible = usePageVisible();
   const signInHelp = state.computerControl?.[bot.id]?.help?.place === "browser" ? state.computerControl[bot.id]!.help! : null;
@@ -267,25 +264,6 @@ export function LocalBrowserLive({ bot, from, started = false, signIn = null, on
     if (kept) keepView(key, { frame: kept });
   }, [key]);
 
-  // the panel goes back to its own width when the browser leaves it
-  useEffect(() => () => { if (panelWide()) setPanelWide(false); }, []);
-  useEffect(() => {
-    if (!wide) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true]")) return;
-      const dialog = target?.closest?.("[role=dialog], [role=alertdialog]");
-      if (dialog && dialog.id !== BOT_PANEL_ID) return;
-      // Escape narrows the panel back; the panel's own Escape (closing it) waits for the next press
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      setPanelWide(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [wide]);
-
   // Start browser: the pill grows into the frame, sliding down to its place while the frame opens around it. Once, on mount.
   const openedFrom = useRef(from);
   useLayoutEffect(() => {
@@ -321,7 +299,7 @@ export function LocalBrowserLive({ bot, from, started = false, signIn = null, on
     if (fixture) { send({ type: "tabClose", tabId: tab.tabId }); return; }
     if (send({ type: "tabClose", tabId: tab.tabId })) setClosingTabs((hidden) => new Set(hidden).add(tab.tabId));
   };
-  const toggleWide = () => setPanelWide(!wide);
+  const openTab = () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id, threadId: bot.threadId } });
   const closeBrowser = () => {
     if (fixture) { latest.current.onClosed(); return; }
     setClosing(true);
@@ -331,7 +309,7 @@ export function LocalBrowserLive({ bot, from, started = false, signIn = null, on
 
   return (
     <section ref={sectionRef} data-local-browser="live" data-wide={wide || undefined} aria-label={t("localBrowser.label", { name: bot.name })} className="flex flex-col gap-1.5">
-      <BrowserHeader bot={bot} headline={headline} wide={wide} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={toggleWide} onClose={closeBrowser}
+      <BrowserHeader bot={bot} headline={headline} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={wide ? undefined : openTab} onClose={closeBrowser}
         onKeyboard={phone ? () => surfaceRef.current?.focusPage() : undefined} />
       <div ref={frameRef} data-local-browser-frame="" className={cn("relative flex w-full flex-col overflow-hidden rounded-[16px] p-1", FRAME_TONE)}>
         <div ref={insideRef} className="flex min-w-0 flex-col">
@@ -369,8 +347,8 @@ export function LocalBrowserLive({ bot, from, started = false, signIn = null, on
               <img src={lastFrame} alt="" aria-hidden="true" data-local-browser-kept="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
             )}
             {!interactive && (
-              // the page draws at a desktop's width, too small here to aim at: a click widens the panel, where it is used
-              <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={toggleWide}
+              // the page draws at a desktop's width, too small here to aim at: a click opens it as a tab, where it is used
+              <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}
                 className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:cursor-default" />
             )}
             {!fixture && !connected && !lastFrame && (
@@ -420,8 +398,10 @@ export function LocalBrowserClosed({ bot, pill, onStart }: {
 type Override = { kind: "started"; from: MorphFrom | null; startPage: boolean } | { kind: "closed"; confirmed: boolean };
 
 
-export function LocalBrowserSection({ bot, onBrowserClosed, onlyWhileOpen = false }: {
+export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWhileOpen = false }: {
   bot: Bot; onlyWhileOpen?: boolean;
+  /** In its own tab, where the page is large enough to use. */
+  wide?: boolean;
   onBrowserClosed?: () => void;
 }) {
   const { state, dispatch } = useStore();
@@ -443,7 +423,6 @@ export function LocalBrowserSection({ bot, onBrowserClosed, onlyWhileOpen = fals
     consumedSignIn.current = requestedSignIn.requestId;
     setOverride({ kind: "started", from: null, startPage: false });
     setSignIn({ url: requestedSignIn.url, site: requestedSignIn.site, nonce: requestedSignIn.requestId });
-    if (!phoneApp()) setPanelWide(true);
     dispatch?.({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
   }, [requestedSignIn, dispatch]);
   // the server's answer catching up: a started browser it reports open, a closed one it reports closed
@@ -472,6 +451,6 @@ export function LocalBrowserSection({ bot, onBrowserClosed, onlyWhileOpen = fals
 
   const from = override?.kind === "started" ? override.from : null;
   if (onlyWhileOpen && !live) return null;
-  return live ? <LocalBrowserLive key={`${bot.id}\n${bot.threadId ?? ""}`} bot={bot} from={from} started={override?.kind === "started" && override.startPage} signIn={signIn} onClosed={ended("closed")} onEnded={ended("ended")} />
+  return live ? <LocalBrowserLive key={`${bot.id}\n${bot.threadId ?? ""}`} bot={bot} wide={wide} from={from} started={override?.kind === "started" && override.startPage} signIn={signIn} onClosed={ended("closed")} onEnded={ended("ended")} />
     : known || late || override ? <LocalBrowserClosed bot={bot} pill={pill} onStart={start} /> : null;
 }

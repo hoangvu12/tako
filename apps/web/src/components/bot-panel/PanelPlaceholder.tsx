@@ -5,7 +5,7 @@ import { Icon } from "../Icon";
 import { Card, roundButtonCls } from "./rows";
 import { PanelAdvancedTab, PanelComputerTab, PanelDetailsTab } from "./PanelShell";
 import { PANEL_TABS } from "./page-registry";
-import { sidePanelCls } from "./side-panel";
+import { SIDE_PANEL_CLS } from "./side-panel";
 
 const bar = "block rounded-md bg-ink/[0.06] motion-safe:animate-pulse";
 
@@ -18,9 +18,8 @@ export function PanelPlaceholder({ onClose }: { onClose: () => void }) {
     void PanelComputerTab.preload().catch(() => {});
   }, []);
   return (
-    <aside data-panel-placeholder aria-busy="true" className={sidePanelCls(false)}>
+    <aside data-panel-placeholder aria-busy="true" className={SIDE_PANEL_CLS}>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[0.5px] bg-edge max-md:hidden" />
         <div className="relative flex h-[60px] shrink-0 items-center gap-2 p-3">
           <span className="ms-auto" />
           <button type="button" onClick={onClose} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>

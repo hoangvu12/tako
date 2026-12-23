@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { askLocalBrowser, blankPage, browserHeadline, closePath, keepView, keptKey, keptView, pageTitle, parseLocalBrowser, tabLetter } from "./local-browser";
-import { wideWidth } from "./panel-wide";
 
 describe("local browser", () => {
   it("reads the server's answer, giving each kept screen its own address", () => {
@@ -64,12 +63,5 @@ describe("local browser", () => {
   it("closes the browser of the conversation shown", () => {
     expect(closePath("b1", "t 1")).toBe("/api/bots/b1/browser/close?threadId=t%201");
     expect(closePath("b1", undefined)).toBe("/api/bots/b1/browser/close");
-  });
-
-  it("widens the panel to about 60% of the room it shares with the chat, keeping the chat readable", () => {
-    expect(wideWidth(1160)).toBe(696);
-    expect(wideWidth(2000)).toBe(880);
-    expect(wideWidth(800), "the chat keeps 420px beside the panel").toBe(380);
-    expect(wideWidth(600)).toBe(320);
   });
 });

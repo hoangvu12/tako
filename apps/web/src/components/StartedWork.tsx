@@ -8,7 +8,8 @@ import { pacedOut, pacedSeconds, pacedSpring } from "@/lib/motion-speed";
 import { startedJobs, startedWork, stillRunning, type StartedJob, type StartedList, type StartedRow, type StartedState } from "@/lib/started-work";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { formatElapsed } from "@/lib/working-time";
-import { openThread, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
+import { useOpenHelper } from "./right-side/use-open-helper";
 import { RollingText } from "./ui/RollingText";
 import { SegmentedTabs } from "./ui/SegmentedTabs";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
@@ -128,7 +129,8 @@ function BranchLines({ row }: { row: StartedRow }) {
 }
 
 function AgentRow({ row, parentBotId, now }: { row: StartedRow; parentBotId: string | undefined; now: number }) {
-  const { state, dispatch } = useStore();
+  const { dispatch } = useStore();
+  const openHelper = useOpenHelper();
   const { Icon, iconClass, label } = STATE[row.state];
   const title = localizedTaskTitle(row.title);
   const running = stillRunning(row.state);
@@ -136,7 +138,7 @@ function AgentRow({ row, parentBotId, now }: { row: StartedRow; parentBotId: str
   return (
     <div data-started-row={row.threadId} data-state={row.state} data-depth={row.depth} className={cn(ROW, "hover:bg-ink/[0.04]")} style={{ paddingInlineStart: row.depth * NEST_STEP }}>
       <BranchLines row={row} />
-      <button type="button" title={t("chat.openThread", { title })} onClick={() => openThread(dispatch, { botId: row.botId, threadId: row.threadId }, state)}
+      <button type="button" title={t("chat.openThread", { title })} onClick={() => openHelper({ botId: row.botId, threadId: row.threadId, name: title })}
         className={cn(LINE, "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
         <span className={ICON_SLOT}><Icon size={ICON} aria-label={label()} className={iconClass} /></span>
         <span dir="auto" className="min-w-0 truncate">{title}</span>

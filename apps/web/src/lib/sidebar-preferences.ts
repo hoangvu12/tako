@@ -83,8 +83,26 @@ export function setSidebarDensity(density: SidebarDensity): void {
   notifyDensity();
 }
 
+let sidebarHasRoom = true;
+
+/** Without room for it, the sidebar shows as its column of avatars; the person's own choice stays as it was. */
+export function setSidebarHasRoom(hasRoom: boolean): void {
+  if (sidebarHasRoom === hasRoom) return;
+  sidebarHasRoom = hasRoom;
+  notifyDensity();
+}
+
+const shownSidebarDensity = (): SidebarDensity => (sidebarHasRoom ? currentSidebarDensity() : "icons");
+const sidebarFolded = (): boolean => currentSidebarDensity() === "icons";
+
+/** The sidebar as it shows. */
 export function useSidebarDensity(): SidebarDensity {
-  return useSyncExternalStore(subscribeDensity, currentSidebarDensity, () => "comfortable");
+  return useSyncExternalStore(subscribeDensity, shownSidebarDensity, () => "comfortable");
+}
+
+/** The person folded the sidebar. */
+export function useSidebarFolded(): boolean {
+  return useSyncExternalStore(subscribeDensity, sidebarFolded, () => false);
 }
 
 /** The narrowest the open sidebar gets. */

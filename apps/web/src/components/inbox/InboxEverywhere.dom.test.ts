@@ -14,7 +14,7 @@ vi.mock("../../state/api", () => ({
 }));
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
-import { closeInbox, openInbox, readInboxLine, setInboxView } from "@/state/inbox";
+import { readInboxLine, setInboxView } from "@/state/inbox";
 import { setTeamPeople } from "@/state/team-people";
 import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
-  closeInbox();
+  readInboxLine(null);
   setInboxView(null);
   setTeamPeople(null);
   document.body.innerHTML = "";
@@ -70,7 +70,7 @@ describe("a place's inbox in the panel", () => {
   const panel = async (rows: InboxRow[], bots: Bot[] = []) => {
     server.answer = placeView(rows);
     setInboxView(placeView(rows));
-    openInbox();
+    readInboxLine(null);
     await mount(createElement(InboxPanel), bots);
   };
 

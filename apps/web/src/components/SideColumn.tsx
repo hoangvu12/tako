@@ -1,56 +1,80 @@
-import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { sideWidth } from "@/lib/column-widths";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
+import { useStore } from "@/state/store";
+import type { SideSize } from "@/state/right-side";
 import { glideColumns, SIDE_COLUMN } from "./column-glide";
+import { PanelResizeEdge } from "./PanelResizeEdge";
 
-const SIDEBAR_WIDTH = 280;
-const CHAT_MIN_WIDTH = 520;
-const PANEL_WIDTH = 320;
-
-export const PANEL_DOCKS_AT = SIDEBAR_WIDTH + CHAT_MIN_WIDTH + PANEL_WIDTH;
-
-export const PAST_THE_EDGE = "fixed inset-y-0 left-full";
-
-export function keepBox(column: HTMLElement | null): void {
+function keepBox(column: HTMLElement | null): void {
   if (!column) return;
   const { top, width, height } = column.getBoundingClientRect();
   Object.assign(column.style, { top: `${top}px`, width: `${width}px`, height: `${height}px` });
 }
 
-export function releaseBox(column: HTMLElement | null): void {
+function releaseBox(column: HTMLElement | null): void {
   if (column) Object.assign(column.style, { top: "", width: "", height: "" });
 }
 
-export function SideColumn({ open, coveredByCanvas, className, children, ...rest }: { open: boolean; coveredByCanvas: boolean; children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+interface Shape { open: boolean; size: SideSize; coversChat?: boolean }
+
+/** A column at the window's right edge. It glides when it opens, closes, changes size or covers the chat; for another
+ * `owner` it is simply there. */
+export function SideColumn({ owner, open, size, width, coversChat = false, children }: Shape & { owner: string; width: number | null; children: ReactNode }) {
+  const { dispatch } = useStore();
+  const phoneWidth = useMediaQuery(PHONE_LAYOUT);
+  const place = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(open);
-  const [mounted, setMounted] = useState(open);
-  const wanted = useRef(open);
-  wanted.current = open;
+  const [laid, setLaid] = useState({ owner, open, size, coversChat });
+  const [leaving, setLeaving] = useState(false);
+  const wanted = useRef<Shape>({ open, size, coversChat });
+  wanted.current = { open, size, coversChat };
   const last = useRef(children);
   if (open) last.current = children;
-  if (open && !mounted) setMounted(true);
+  const settled = laid.open === open && laid.size === size && laid.coversChat === coversChat;
+  if (laid.owner !== owner) {
+    setLaid({ owner, open, size, coversChat });
+    setLeaving(false);
+  }
   useLayoutEffect(() => {
-    if (open === shown) return;
+    if (settled) return;
     // before the next paint, but outside this commit, which React can't be made to flush another one in
     queueMicrotask(() => {
-      if (wanted.current !== open) return;
+      if (wanted.current.open !== open || wanted.current.size !== size || wanted.current.coversChat !== coversChat) return;
       glideColumns(() => {
-        setShown(open);
-        if (open) releaseBox(column.current);
-        else keepBox(column.current);
-      }, { onceAllRest: () => { if (!wanted.current) setMounted(false); } });
+        if (!open) keepBox(column.current);
+        setLaid({ owner, open, size, coversChat });
+        setLeaving(!open);
+      }, { onceAllRest: () => { if (!wanted.current.open) setLeaving(false); } });
     });
-  }, [open, shown]);
-  if (!mounted) return null;
+  }, [settled, owner, open, size, coversChat]);
+  useLayoutEffect(() => {
+    if (laid.open) releaseBox(column.current);
+  }, [laid]);
+  if (!open && !laid.open && !leaving) return null;
+  const covers = laid.coversChat || phoneWidth;
   return (
-    <div
-      ref={column}
-      {...{ [SIDE_COLUMN]: "" }}
-      inert={!open || coveredByCanvas}
-      className={cn("z-10 flex h-full shrink-0 max-md:contents", !shown ? PAST_THE_EDGE : coveredByCanvas ? "absolute inset-y-0 right-0" : "relative", className)}
-      {...rest}
-    >
-      {last.current}
+    <div ref={place} className="flex h-full shrink-0" style={{ width: laid.open && !phoneWidth ? `var(--side-w, ${sideWidth(laid.size, width)})` : 0 }}>
+      <div
+        ref={column}
+        {...{ [SIDE_COLUMN]: "" }}
+        data-panel-slot={open ? "open" : "closing"}
+        inert={!open}
+        className={cn("z-[35] flex", !laid.open ? "fixed inset-y-0 left-full" : covers ? "absolute inset-0" : "relative h-full w-full")}
+      >
+        {last.current}
+        {!covers && laid.open && (
+          <PanelResizeEdge
+            column={column}
+            onResize={(next) => place.current?.style.setProperty("--side-w", sideWidth(size, next))}
+            onResized={(next) => {
+              place.current?.style.removeProperty("--side-w");
+              dispatch({ type: "resizeSide", size, width: next });
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

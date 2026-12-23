@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ArrowLeft, ArrowRight, Globe, Hand, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, Shrink, X } from "../../icons";
+import { ArrowLeft, ArrowRight, Globe, Hand, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -192,9 +192,9 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
 });
 
 /** The line above the browser: who is using it, the expand toggle and the close, which asks first. */
-export function BrowserHeader({ bot, headline, wide, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
-  bot: Bot; headline: "browsing" | "open"; wide: boolean; closing: boolean; failed: boolean; ready?: boolean;
-  onExpand: () => void; onClose: () => void; onKeyboard?: () => void;
+export function BrowserHeader({ bot, headline, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
+  bot: Bot; headline: "browsing" | "open"; closing: boolean; failed: boolean; ready?: boolean;
+  onExpand?: () => void; onClose: () => void; onKeyboard?: () => void;
 }) {
   const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
@@ -243,10 +243,11 @@ export function BrowserHeader({ bot, headline, wide, closing, failed, ready = tr
           <Keyboard size={16} aria-hidden="true" />
         </button>
       )}
-      <button type="button" data-local-browser-action="expand" aria-pressed={wide} aria-label={t(wide ? "localBrowser.narrow" : "localBrowser.expand")} title={t(wide ? "localBrowser.narrow" : "localBrowser.expand")}
-        onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
-        {wide ? <Shrink size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
-      </button>
+      {onExpand && (
+        <button type="button" data-local-browser-action="expand" aria-label={t("localBrowser.expand")} title={t("localBrowser.expand")} onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
+          <Maximize size={16} aria-hidden="true" />
+        </button>
+      )}
       <div ref={root} className="relative">
         <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
           disabled={closing} onClick={askClose} className={ICON_BUTTON}>

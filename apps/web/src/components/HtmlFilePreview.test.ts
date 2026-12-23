@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { AttachedFileChip } from "./AttachmentPreview";
-import { HTML_PREVIEW_MAX_BYTES, HtmlPreviewFrame, OpenInBrowserButton, htmlPreviewDocument, isHtmlFile } from "./HtmlFilePreview";
+import { HTML_PREVIEW_MAX_BYTES, HtmlPreviewFrame, OpenInBrowserButton, htmlPreviewDocument } from "./HtmlFilePreview";
+import { isHtmlFile } from "@/lib/file-preview-kind";
 import { readTableResponse } from "./TableFilePreview";
 
 const message = { threadId: "t", messageId: "m" };

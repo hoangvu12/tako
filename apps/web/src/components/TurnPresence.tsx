@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown } from "../icons";
+import { ChevronDown, ChevronRight } from "../icons";
 import { cn } from "@/lib/cn";
 import { LINE_SPECS, WORKING_LINE, type WorkingLinePick } from "@/lib/working-line";
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
@@ -237,6 +237,7 @@ export function TurnPresence({
   wordsAtOnce,
   line = WORKING_LINE,
   className,
+  opens,
 }: {
   /** a mark before the words; without one the line is the words alone, from its first frame */
   avatar?: ReactNode | ((shownPhase: string | null) => ReactNode);
@@ -262,6 +263,8 @@ export function TurnPresence({
   cardLabel?: string;
   line?: WorkingLinePick;
   className?: string;
+  /** Simple mode: a click on the words opens what the bot is using. */
+  opens?: { label: string; open: () => void };
 }) {
   const [mounted, setMounted] = useState(visible);
   const [presencePhase, setPhase] = useState<"think" | "answer" | "out">(answering ? "answer" : "think");
@@ -377,6 +380,11 @@ export function TurnPresence({
           >
             {status}
             <ChevronDown aria-hidden="true" size={12} strokeWidth={2} className={cn("turn-now-chevron", open && "rotate-180")} />
+          </button>
+        ) : opens && simpleStatus && step ? (
+          <button type="button" data-turn-opens="" aria-label={opens.label} aria-describedby={statusId} title={opens.label} onClick={opens.open} className="turn-now-toggle">
+            {status}
+            <ChevronRight aria-hidden="true" size={12} strokeWidth={2} className="turn-now-chevron" />
           </button>
         ) : status}
       </div>

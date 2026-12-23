@@ -1,5 +1,6 @@
 import type { MessageAttachmentContext } from "./AttachmentPreview";
-import { HtmlFileButton, isHtmlFile } from "./HtmlFilePreview";
+import { isHtmlFile } from "@/lib/file-preview-kind";
+import { HtmlFileButton } from "./HtmlFilePreview";
 import { TableFileButton } from "./TableFilePreview";
 
 export function FilePreviewButton({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {

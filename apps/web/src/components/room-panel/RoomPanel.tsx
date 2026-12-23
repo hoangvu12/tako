@@ -24,10 +24,9 @@ import { feel, phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import { SheetPush } from "@/mobile/SheetPush";
 import { pageSurfaceCls } from "../bot-panel/pages";
 import { roundButtonCls } from "../bot-panel/rows";
-import { PanelResizeEdge } from "../bot-panel/PanelResizeEdge";
 import { nameCls, useInlineEdit } from "../bot-panel/PanelHero";
 import { cn } from "@/lib/cn";
-import { sidePanelCls } from "../bot-panel/side-panel";
+import { SIDE_PANEL_CLS } from "../bot-panel/side-panel";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { RoomAdvancedTab } from "./RoomAdvancedTab";
 import { RoomComputerTab } from "./RoomComputerTab";
@@ -97,13 +96,13 @@ function RoomHero({ group, members }: { group: Group; members: Bot[] }) {
   );
 }
 
-interface RoomPanelProps { group: Group; overlay?: boolean; initialTab?: PanelTab }
+interface RoomPanelProps { group: Group; initialTab?: PanelTab }
 
 export function RoomPanel(props: RoomPanelProps) {
   return <OnBotDevice of={props.group}><RoomPanelBody {...props} /></OnBotDevice>;
 }
 
-function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomPanelProps) {
+function RoomPanelBody({ group, initialTab = "details" }: RoomPanelProps) {
   const { state, dispatch } = useStore();
   const record = useOwnerRecord("group", group);
   const { dragProps } = useCaptionChrome();
@@ -298,10 +297,9 @@ function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomP
         tabIndex={-1}
         data-room-panel
         onKeyDown={onKeyDown}
-        className={sidePanelCls(overlay)}
+        className={SIDE_PANEL_CLS}
       >
         <span id="room-panel-title" className="sr-only">{group.name}</span>
-        <PanelResizeEdge />
         <div {...dragProps} data-panel-bar className="relative ms-2 flex h-[60px] shrink-0 items-center gap-2 p-3 ps-1">
           {phone || page === null ? (
             <span className="ms-auto" />

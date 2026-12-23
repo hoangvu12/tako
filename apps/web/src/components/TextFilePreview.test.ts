@@ -2,7 +2,8 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { HTML_PREVIEW_MAX_BYTES, TextFileContent, filePreviewKind, useFilePreview } from "./HtmlFilePreview";
+import { HTML_PREVIEW_MAX_BYTES, TextFileContent, useFilePreview } from "./HtmlFilePreview";
+import { filePreviewKind } from "@/lib/file-preview-kind";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
+import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 import { progressKey, SEND_MESSAGE_TOOL, STATUS_TOOL, type TurnProgressActivity, type TurnProgressFields } from "../../../../packages/shared/turn-progress";
 
 export type LiveStatus =
@@ -17,6 +18,8 @@ export interface TurnLive {
   status: LiveStatus | null;
   /** The bot's own words for this turn's current phase (set_status), kept until it sets another or the turn ends. */
   label?: string;
+  /** The screen this turn used last, its browser or its computer, until the turn ends. */
+  surface?: "browser" | "computer";
 }
 
 const UNKNOWN: TurnLive = { ended: false, status: null };
@@ -33,7 +36,7 @@ function sameStatus(a: LiveStatus | null, b: LiveStatus | null): boolean {
 
 function put(threadId: string, next: TurnLive): void {
   const current = threads.get(threadId);
-  if (current && current.turnId === next.turnId && current.ended === next.ended && current.label === next.label && sameStatus(current.status, next.status)) return;
+  if (current && current.turnId === next.turnId && current.ended === next.ended && current.label === next.label && current.surface === next.surface && sameStatus(current.status, next.status)) return;
   threads.delete(threadId);
   threads.set(threadId, next);
   if (threads.size > MAX_THREADS) threads.delete(threads.keys().next().value!);
@@ -44,6 +47,13 @@ function put(threadId: string, next: TurnLive): void {
 /** One live runtime frame. A row in the chat supersedes the status it came from, except the row of the very tool call
  * the status describes: "Writing index.html · 14 KB" outlasts the call's own chip until the call finishes. */
 export function noteTurnEvent(event: RuntimeEvent): void {
+  noteTurnStatus(event);
+  const tool = event.type === "turn.progress" ? event.tool : event.type === "item.started" && event.itemType === "tool" ? event.title : undefined;
+  const surface = tool && toolSurfaceKind(tool);
+  if (surface) put(event.threadId, { ...turnLive(event.threadId), surface });
+}
+
+function noteTurnStatus(event: RuntimeEvent): void {
   const { threadId } = event;
   const current = threads.get(threadId);
   const sameTurn = current && (!event.turnId || event.turnId === current.turnId);
@@ -58,16 +68,16 @@ export function noteTurnEvent(event: RuntimeEvent): void {
       return put(threadId, { turnId, ended: true, status: null });
     case "turn.progress": {
       const { activity, tool, file, bytes, itemId, target, detail, quiet, tail } = event;
-      const label = event.label || live.label;
-      if (tool === STATUS_TOOL) return put(threadId, { turnId, ended: false, status: live.status, ...(label ? { label } : {}) });
-      if (tool === SEND_MESSAGE_TOOL) return put(threadId, { turnId, ended: false, ...(label ? { label } : {}), status: { activity: "reply" } });
-      return put(threadId, { turnId, ended: false, ...(label ? { label } : {}), status: {
+      const label = event.label || live.label, { surface } = live;
+      if (tool === STATUS_TOOL) return put(threadId, { turnId, ended: false, surface, status: live.status, ...(label ? { label } : {}) });
+      if (tool === SEND_MESSAGE_TOOL) return put(threadId, { turnId, ended: false, surface, ...(label ? { label } : {}), status: { activity: "reply" } });
+      return put(threadId, { turnId, ended: false, surface, ...(label ? { label } : {}), status: {
         activity, ...(tool ? { tool } : {}), ...(file ? { file } : {}), ...(bytes !== undefined ? { bytes } : {}), ...(itemId ? { itemId } : {}),
         ...(target ? { target } : {}), ...(detail ? { detail } : {}), ...(quiet ? { quiet } : {}), ...(tail?.length ? { tail } : {}),
       } });
     }
     case "content.delta":
-      return put(threadId, { turnId, ended: false, ...(live.label ? { label: live.label } : {}), status: { activity: event.streamKind === "reasoning_text" ? "thinking" : "reply" } });
+      return put(threadId, { turnId, ended: false, surface: live.surface, ...(live.label ? { label: live.label } : {}), status: { activity: event.streamKind === "reasoning_text" ? "thinking" : "reply" } });
     case "item.started":
       return put(threadId, { ...live, ended: false, status: live.status?.itemId && live.status.itemId === event.itemId ? live.status : null });
     case "item.completed":

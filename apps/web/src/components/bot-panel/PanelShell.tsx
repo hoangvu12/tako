@@ -20,7 +20,6 @@ import { PAGES, resolveTarget, TAB_LABEL, type PanelTab, type PanelTarget, type 
 import { lazyScreen } from "../lazy-screen";
 import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
 import { PanelHero } from "./PanelHero";
-import { PanelResizeEdge } from "./PanelResizeEdge";
 import { PanelShareMenu } from "./PanelShareMenu";
 import { roundButtonCls } from "./rows";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
@@ -36,24 +35,36 @@ function initialTarget(section: BotSettingsSection | null, link: PanelLink | nul
   return section ? resolveTarget(linkTarget(section, link)) : { tab: "details" };
 }
 
-export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onClose }: {
+interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
+/** Where each bot's panel was left, for when its tab comes back to the front. */
+const leftAt = new Map<string, LeftAt>();
+
+export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lead, onClose }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
   linkedSection: BotSettingsSection | null;
   /** Each request to show the bot's computer lands on the Computer tab, even when the panel was already open. */
   computerRequest?: number;
-  onClose: () => void;
+  /** What stands at the start of the panel's bar. */
+  lead?: ReactNode;
+  /** Left out where a tab holds the panel. */
+  onClose?: () => void;
 }) {
   const { dragProps } = useCaptionChrome();
   const link = usePanelLink();
-  const [tab, setTab] = useState<PanelTab>(() => { const first = initialTarget(linkedSection, link).tab; return panelTabs().includes(first) ? first : "details"; });
+  const [left] = useState(() => {
+    const at = phoneApp() ? undefined : leftAt.get(bot.id);
+    return at && at.section === linkedSection && at.link === link ? at : null;
+  });
+  const [tab, setTab] = useState<PanelTab>(() => { if (left) return left.tab; const first = initialTarget(linkedSection, link).tab; return panelTabs().includes(first) ? first : "details"; });
   const [stack, setStack] = useState<SimplePageId[]>(() => {
+    if (left) return left.stack;
     const page = initialTarget(linkedSection, link).page;
     return page ? [page] : [];
   });
-  const [anchor, setAnchor] = useState<string | null>(() => initialTarget(linkedSection, link).anchor ?? null);
+  const [anchor, setAnchor] = useState<string | null>(() => (left ? null : initialTarget(linkedSection, link).anchor ?? null));
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingInstructions, setEditingInstructions] = useState(() => Boolean(initialTarget(linkedSection, link).editInstructions));
+  const [editingInstructions, setEditingInstructions] = useState(() => !left && Boolean(initialTarget(linkedSection, link).editInstructions));
   const bodyRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const page = stack.at(-1) ?? null;
@@ -100,15 +111,22 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   };
 
   // A new link re-runs this even when it names the section already linked, so a repeated link lands there again.
+  const followed = useRef(left);
   useEffect(() => {
+    if (followed.current?.section === linkedSection && followed.current.link === link) return;
+    followed.current = null;
     if (linkedSection) go(linkTarget(linkedSection, link));
   }, [linkedSection, link]);
-  const shownRequest = useRef(computerRequest);
+  const shownRequest = useRef(left?.computerRequest ?? computerRequest);
   useEffect(() => {
     if (shownRequest.current === computerRequest) return;
     shownRequest.current = computerRequest;
     go({ tab: "computer" });
   }, [computerRequest]);
+
+  useEffect(() => {
+    leftAt.set(bot.id, { tab, stack, section: linkedSection, link, computerRequest });
+  }, [bot.id, tab, stack, linkedSection, link, computerRequest]);
 
   useEffect(() => {
     if (!anchor) return;
@@ -296,8 +314,8 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <span id="bot-settings-title" className="sr-only">{bot.name}</span>
-      <PanelResizeEdge />
       <div {...dragProps} data-panel-bar className="relative ms-2 flex h-[60px] shrink-0 items-center gap-2 p-3 ps-1">
+        {page === null && lead}
         {(phone || page === null) && (
           <span className="ms-auto flex items-center gap-2">
             <PanelShareMenu bot={bot} />
@@ -333,9 +351,11 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
             {page !== null && <span className="ms-auto" />}
           </>
         )}
-        <button type="button" onClick={onClose} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
-          <Icon name="close" size={16} />
-        </button>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
+            <Icon name="close" size={16} />
+          </button>
+        )}
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
