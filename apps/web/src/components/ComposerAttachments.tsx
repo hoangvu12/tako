@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 import { ClipboardPaste, MessageSquareText, RotateCcw, X } from "../icons";
 import { Icon } from "./Icon";
-import { chatPane } from "@/lib/chat-pane";
+import { chatPane, isDropForChat } from "@/lib/chat-pane";
 import { cn } from "@/lib/cn";
 import { intakeFiles, type AttachNotice } from "@/lib/intake-files";
 import {
@@ -66,15 +66,12 @@ export function ComposerAttachments({
 
   useEffect(() => {
     const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
-    const isOverThisChat = (e: DragEvent) => {
-      const chat = chatPane(anchor.current);
-      return !chat || (e.target instanceof Node && chat.contains(e.target));
-    };
+    const isForThisChat = (e: DragEvent) => isDropForChat(chatPane(anchor.current), e.target);
 
     const onEnter = (e: DragEvent) => {
       if (!carriesFiles(e)) return;
       setPane(chatPane(anchor.current)?.getBoundingClientRect() ?? null);
-      setDragging(isOverThisChat(e));
+      setDragging(isForThisChat(e));
     };
     const onLeave = (e: DragEvent) => {
       const leftTheWindow = e.relatedTarget === null;
@@ -88,7 +85,7 @@ export function ComposerAttachments({
       if (!carriesFiles(e)) return;
       e.preventDefault();
       setDragging(false);
-      if (!isOverThisChat(e)) return;
+      if (!isForThisChat(e)) return;
       let files = Array.from(e.dataTransfer?.files ?? []);
       const notes = callbacks.current.onNotes ? await notesInFiles(files) : null;
       if (notes) {

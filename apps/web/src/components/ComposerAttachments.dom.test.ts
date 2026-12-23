@@ -13,7 +13,7 @@ const lit: Record<string, boolean> = {};
 let roots: Root[] = [];
 
 beforeEach(async () => {
-  document.body.innerHTML = `<nav></nav><main id="main"><p></p><div></div></main><main id="beside"><p></p><div></div></main>`;
+  document.body.innerHTML = `<nav></nav><main id="main"><p></p><div></div></main><aside data-side-column><canvas></canvas><main id="beside"><p></p><div></div></main></aside>`;
   roots = names.map((name) => createRoot(document.querySelector(`#${name} div`)!));
   await act(async () => names.forEach((name, index) => {
     taken[name] = [];
@@ -39,13 +39,17 @@ it("lights up and fills only the chat the file is over", async () => {
   expect(lit).toEqual({ main: false, beside: true });
   await drag("dragenter", "#main p");
   expect(lit).toEqual({ main: true, beside: false });
-  await drag("drop", "#main p");
+  await drag("dragenter", "#beside p");
+  await drag("drop", "#beside p");
   expect(lit).toEqual({ main: false, beside: false });
-  await vi.waitFor(() => expect(taken).toEqual({ main: ["leads.csv"], beside: [] }));
+  await vi.waitFor(() => expect(taken).toEqual({ main: [], beside: ["leads.csv"] }));
 });
 
-it("takes nothing dropped outside the chats", async () => {
-  await drag("dragenter", "nav");
-  await drag("drop", "nav");
-  expect({ lit, taken }).toEqual({ lit: { main: false, beside: false }, taken: { main: [], beside: [] } });
+it.each(["nav", "canvas"])("gives the main chat a file dropped on the %s, outside both chats", async (outside) => {
+  await drag("dragenter", "#beside p");
+  await drag("dragenter", outside);
+  expect(lit).toEqual({ main: true, beside: false });
+  await drag("drop", outside);
+  expect(lit).toEqual({ main: false, beside: false });
+  await vi.waitFor(() => expect(taken).toEqual({ main: ["leads.csv"], beside: [] }));
 });
