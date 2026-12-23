@@ -41,16 +41,24 @@ it("lists the tasks of bots on every device, follows and finishes one from anoth
   const [writer, scout] = await Promise.all([made(desktop, "Writer"), made(studio, "Scout")]);
   await expect.poll(async () => (await ok<{ bots: Bot[] }>(desktop, "GET", "/api/bots?messages=0")).bots.some(({ id }) => id === scout.id), POLL).toBe(true);
   const live = await openSse(`${desktop.url}/api/events`);
+  let read = 0, onScreen: string[] = [];
+  const followed = async () => {
+    const told = live.frames.filter(({ kind }) => kind === "trackedTasks" || kind === "lists.stale").length;
+    if (told > read) {
+      read = told;
+      onScreen = await titles(desktop);
+    }
+    return onScreen;
+  };
   try {
     await Promise.all([records(desktop, writer, "Venue shortlist", "WRI-1"), records(studio, scout, "Price check", "SCO-1")]);
-    await live.until((frame) => frame.kind === "trackedTasks" && frame.botId === scout.id, POLL.timeout);
-    await expect.poll(() => titles(desktop), POLL).toEqual(["Price check: review", "Venue shortlist: review"]);
+    await expect.poll(followed, POLL).toEqual(["Price check: review", "Venue shortlist: review"]);
     expect(await list(desktop)).toMatchObject({ missingDevices: [] });
     expect(JSON.stringify(await list(desktop))).not.toContain("ask about the price");
 
     await ok(desktop, "POST", `/api/bots/${scout.id}/tracked-tasks/SCO-1/finish`);
     await expect.poll(() => titles(studio), POLL).toEqual(["Price check: done", "Venue shortlist: review"]);
-    await expect.poll(() => titles(desktop), POLL).toEqual(["Price check: done", "Venue shortlist: review"]);
+    await expect.poll(followed, POLL).toEqual(["Price check: done", "Venue shortlist: review"]);
   } finally {
     live.close();
   }

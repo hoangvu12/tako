@@ -255,7 +255,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         reads.askSilentAgain(deviceId);
         if (answer.reset) {
           await automations.sync(deviceId);
-          automationsStale(deviceId);
+          listsStale(deviceId);
           broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
         }
         for (const frame of answer.frames) relay(deviceId, frame.payload);
@@ -536,7 +536,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   async function trackedTasks(ctx: RouteContext): Promise<typeof PASS> {
     const { answers, missing } = await fromOthers<{ tasks: TrackedTaskView[] }>(ctx.path, ctx);
-    const theirs = answers.flatMap(([deviceId, { tasks }]) => tasks.filter(({ botId }) => (places.holderNow("bot", botId) ?? deviceId) === deviceId));
+    const theirs = answers.flatMap(([, { tasks }]) => tasks);
     onJsonBody(ctx.res, (body) => {
       const { tasks } = body as { tasks?: TrackedTaskView[] };
       return tasks ? { ...missing, tasks: [...tasks, ...theirs] } : body;
