@@ -90,6 +90,7 @@ describe("marking up a picture in the viewer", () => {
     await clickAt(100, 100);
     await write("greener");
     await press("Enter");
+    expect(field()).toBeNull();
     expect(badges()).toEqual(["Edit 1: greener"]);
 
     await act(async () => button("Edit 1: greener")!.click());
