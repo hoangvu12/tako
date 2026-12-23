@@ -26,7 +26,7 @@ export function PointSettingsRows() {
         message={failed ? <div role="alert" className="text-danger">{t("settings.talk.failed")}</div> : null}>
         <Switch checked={state.enabled} disabled={busy} aria-label={t("settings.point.title")} onClick={() => change({ enabled: !state.enabled })} />
       </SettingRow>
-      <SettingRow title={t("settings.s2.talk.key")} subtitle={state.enabled && state.taken ? t("settings.point.taken") : undefined}>
+      <SettingRow icon="keyboard" title={t("settings.s2.talk.key")} subtitle={state.enabled && state.taken ? t("settings.point.taken") : undefined}>
         <SettingsSelect
           data-settings-select="point-key"
           value={state.key}
