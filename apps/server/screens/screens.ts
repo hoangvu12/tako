@@ -36,7 +36,7 @@ export function startScreens(deps: { link: DeviceLink; app: Pick<DesktopApp, "as
   const answerHere = (action: ScreenAction) => async (input: object, caller: LinkCaller) => {
     const viewer = link.devices().find((device) => device.id === caller.id)?.name;
     if (!viewer) throw new DeviceLinkError(403, "This device doesn't know the one that asks.");
-    const reply = await app.ask(`screens/${action}`, { ...input, viewer, path: { viewer: caller.address, watched: caller.reachedAt } });
+    const reply = await app.ask(`screens/${action}`, { ...input, viewer, path: { viewer: caller.address, watched: caller.ownAddress } });
     if ("error" in reply.body) throw new DeviceLinkError(reply.status, reply.body.error);
     return reply.body.state as never;
   };

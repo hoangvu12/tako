@@ -1,5 +1,5 @@
 import type { DeviceDisplay, ScreenControlRefusal, ScreenEnd, ScreenInput, ScreenOpened, ScreenPath, ScreenStill, ScreenWatching, ViewerMessage, WatchedMessage } from "../../../../../packages/shared/screens";
-import { candidatesGathered, keepToPath, onlyFrom } from "../../../../desktop/screens/tailnet-path.mjs";
+import { candidatesGathered, watchForOtherPath, keepUdpCandidatesFrom } from "../../../../desktop/screens/tailnet-path.mjs";
 import { ApiError, api } from "@/state/api";
 import { LIVE_LINGER_MS } from "../bot-panel/local-screen-stream";
 
@@ -29,8 +29,7 @@ const FRESH: DeviceScreenState = { ...AT_REST, access: "opening", displays: [], 
 export interface DeviceScreen {
   read(): DeviceScreenState;
   subscribe(listener: () => void): () => void;
-  /** Keeps the screen ready while it shows; the last one to leave stops it after a moment. */
-  show(): () => void;
+  retain(): () => void;
   choose(display: string): void;
   watch(): void;
   stop(): void;
@@ -130,10 +129,10 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       video.setCodecPreferences(RTCRtpReceiver.getCapabilities("video")!.codecs.filter((codec) => /\/(H264|rtx)$/i.test(codec.mimeType)));
       await pc.setLocalDescription();
       await candidatesGathered(pc);
-      const { answer } = await ask<ScreenWatching>("watch", { display, offer: onlyFrom(pc.localDescription!.sdp, along.viewer) });
+      const { answer } = await ask<ScreenWatching>("watch", { display, offer: keepUdpCandidatesFrom(pc.localDescription!.sdp, along.viewer) });
       if (connection !== own) return;
-      await pc.setRemoteDescription({ type: "answer", sdp: onlyFrom(answer, along.watched) });
-      keepToPath(pc, { own: along.viewer, peer: along.watched }, () => ended("path"));
+      await pc.setRemoteDescription({ type: "answer", sdp: keepUdpCandidatesFrom(answer, along.watched) });
+      watchForOtherPath(pc, { own: along.viewer, peer: along.watched }, () => ended("path"));
     } catch (error) {
       console.warn("[screens]", error);
       ended("failed");
@@ -146,7 +145,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    show() {
+    retain() {
       showing += 1;
       clearTimeout(leaving);
       if (showing === 1 && !state.watching) void open();
@@ -188,7 +187,6 @@ export function deviceScreen(deviceId: string): DeviceScreen {
   return screen;
 }
 
-/** The person closed the screen for good, so it ends at once. */
 export function closeDeviceScreen(deviceId: string) {
   screens.get(deviceId)?.stop();
   screens.delete(deviceId);
