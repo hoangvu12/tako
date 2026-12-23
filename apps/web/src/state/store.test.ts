@@ -8,7 +8,6 @@ import { t } from "../lib/i18n";
 import {
   api,
   ApiError,
-  configStatusFromFrame,
   currentTaskBot,
   desktopApprovalBridge,
   initialState,
@@ -34,6 +33,7 @@ import {
   type Message,
   type Action,
 } from "./store";
+import { configStatusFromFrame } from "./config-status";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { cacheDesktopCapabilities, desktopCapabilitiesNow } from "@/lib/desktop";
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";

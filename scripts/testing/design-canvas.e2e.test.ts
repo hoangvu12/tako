@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../packages/shared/design-drawing/fonts.ts";
-import { CANVAS, CARD, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
+import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the Canvas: set DUSK_UI_E2E=1 to run it in an isolated browser");
 
-const CLOSE = '[aria-label="Close the canvas"]';
+const BAR = 60;
 const PILL = "[data-chathead-pill]";
 const BOT_SETTINGS = '[data-palette-row="cmd:bot-settings"]';
 const DRAWING_FILES = /\.wasm$/;
@@ -26,7 +26,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.settled();
   };
   const closed = async () => {
-    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
+    await app.until(`!document.querySelector('${CANVAS}')`, "the closed tab");
     await app.settled();
   };
   const view = async () => {
@@ -38,7 +38,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
   const visible = (selector: string) => app.evaluate(`(() => { const box = document.querySelector('${selector}')?.getBoundingClientRect(); return Boolean(box?.width) && box.right > 0 && box.left < innerWidth; })()`);
   const held = () => app.evaluate(`(() => { const field = document.querySelector('${COMPOSER}'); return { text: field.value, from: field.selectionStart, to: field.selectionEnd, focused: document.activeElement === field }; })()`);
 
-  it("opens from its card, moves under the pointer and closes with Escape", async () => {
+  it("opens from its card and moves under the pointer", async () => {
     await app.load();
     await app.until(`document.querySelector('${CARD} img').naturalWidth > 0`, "the card's picture");
     const { x, y } = await app.box(CARD);
@@ -86,59 +86,55 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await expect.poll(zoom).toBeGreaterThan(first.zoom * 1.05);
     await expect.poll(async () => { const now = await view(); return Math.abs(now.x + (TODAY_TO_TRIP + SCREEN_W / 2) * now.zoom - middle.x); }).toBeLessThan(1);
 
-    await app.press("Escape");
-    expect(await visible(CANVAS)).toBe(true);
-    await app.press("Escape");
-    await closed();
-    expect(await app.evaluate(`document.activeElement === document.querySelector('${COMPOSER}')`)).toBe(true);
   }, 120_000);
 
-  it.each([["comfortable", 288], ["avatars", 80]] as const)("takes the room the sidebar leaves, and leaves the sidebar as the person has it: %s", async (sidebar, own) => {
+  it.each([["comfortable", 288], ["avatars", 80]] as const)("takes half of the room the sidebar leaves, and leaves the sidebar as the person has it: %s", async (sidebar, own) => {
     await app.load({ sidebar });
     await open();
     expect(await width("[data-sidebar]")).toBe(own);
-    expect(await width("main")).toBe(372);
-    expect(await app.box(CANVAS)).toEqual({ x: own + 372, y: 0, width: 1440 - own - 372, height: 900 });
+    const half = (1440 - own) / 2;
+    expect(await width("main")).toBe(half);
+    expect(await app.box(CANVAS)).toEqual({ x: own + half, y: BAR, width: half, height: 900 - BAR });
     await app.click(CLOSE);
     await closed();
     expect(await width("[data-sidebar]")).toBe(own);
 
     await open();
     await app.reload();
-    expect(await visible("[data-canvas-column]")).toBe(false);
+    expect(await visible(CANVAS)).toBe(true);
     expect(await width("[data-sidebar]")).toBe(own);
   }, 120_000);
 
-  it("goes beside the chat or over it as the person turns the sidebar", async () => {
+  it("keeps half of the room as the person turns the sidebar", async () => {
     await app.load({ width: 1200 });
     await open();
-    expect(await app.box(CANVAS)).toEqual({ x: 288, y: 0, width: 912, height: 900 });
+    expect(await app.box(CANVAS)).toEqual({ x: 744, y: BAR, width: 456, height: 900 - BAR });
     await app.click("[data-sidebar-toggle]");
     await app.settled();
-    expect(await app.box(CANVAS)).toEqual({ x: 452, y: 0, width: 748, height: 900 });
-    expect(await width("main")).toBe(372);
+    expect(await app.box(CANVAS)).toEqual({ x: 640, y: BAR, width: 560, height: 900 - BAR });
     await app.click("[data-sidebar-toggle]");
     await app.settled();
-    expect(await app.box(CANVAS)).toEqual({ x: 288, y: 0, width: 912, height: 900 });
+    expect(await app.box(CANVAS)).toEqual({ x: 744, y: BAR, width: 456, height: 900 - BAR });
   }, 120_000);
 
-  it("covers the chat where three columns don't fit, and the whole window where the sidebar is hidden", async () => {
+  it("keeps the chat's least width in a small window, and covers the whole one where the sidebar is hidden", async () => {
     await app.load({ width: 900 });
-    const chat = await app.box("main");
     await open();
-    expect(await app.box(CANVAS)).toEqual({ x: 288, y: 0, width: 612, height: 900 });
-    await app.press("Escape");
+    expect(await app.box(CANVAS)).toEqual({ x: 540, y: BAR, width: 360, height: 900 - BAR });
+    expect(await width("main")).toBe(300);
+    await app.click(CLOSE);
     await closed();
-    expect(await app.box("main")).toEqual(chat);
+    expect(await width("main")).toBe(300);
 
+    await app.click(PILL);
     await app.resize(600, 900);
     expect(await visible("[data-sidebar]")).toBe(false);
     await open();
-    expect(await app.box(CANVAS)).toEqual({ x: 0, y: 0, width: 600, height: 900 });
-    await app.click(CLOSE);
+    expect(await app.box(CANVAS)).toEqual({ x: 0, y: BAR, width: 600, height: 900 - BAR });
+    await app.click("[data-side-hide]");
     await closed();
     expect(await visible("[data-sidebar]")).toBe(false);
-    expect((await app.box("main")).width).toBe(600);
+    expect(await width("main")).toBe(600);
   }, 120_000);
 
   it("keeps the message being written, its caret and the place in the chat", async () => {
@@ -150,7 +146,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     expect(await held()).toEqual(draft);
     await open();
     expect(await held()).toEqual(draft);
-    await app.press("Escape");
+    await app.click(CLOSE);
     await closed();
     expect(await held()).toEqual(draft);
 
@@ -163,13 +159,13 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     const beside = await place();
     expect(beside).toBeGreaterThan(-200);
     expect(beside).toBeLessThan(600);
-    await app.press("Escape");
+    await app.click(CLOSE);
     await closed();
     expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
     expect(await held()).toEqual(draft);
   }, 120_000);
 
-  it("closes a menu with the first Escape and the Canvas with the next", async () => {
+  it("leaves Escape to menus and lists", async () => {
     await app.load();
     await open();
     await app.click("[data-sidebar-account]");
@@ -184,8 +180,6 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.press("Escape");
     await app.until(`!document.querySelector("[role=listbox]")`, "the closed list");
     expect(await visible(CANVAS)).toBe(true);
-    await app.press("Escape");
-    await closed();
   }, 120_000);
 
   it("keeps the view where it is when the bot changes the Design", async () => {
@@ -232,7 +226,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.settled();
     await app.click(`${CANVAS} [role=status] button`);
     await app.until(`document.querySelector("[data-canvas-screen]")`, "the Design after another try");
-    await app.press("Escape");
+    await app.click(CLOSE);
     await closed();
 
     app.design = null;
@@ -240,7 +234,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.until(`document.querySelector('${CANVAS}')?.innerText.includes("This design was deleted")`, "word of the deleted Design");
   }, 120_000);
 
-  it("opens, moves and closes by keyboard, and hands the keyboard back to the card", async () => {
+  it("opens and moves by keyboard", async () => {
     await app.load();
     await app.evaluate(`document.querySelector('${CARD}').focus()`);
     await app.press("Enter");
@@ -253,31 +247,17 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await expect.poll(zoom).toBeCloseTo(first.zoom, 3);
     await app.press("ArrowRight");
     await expect.poll(async () => Math.round((await view()).x - first.x)).toBe(-64);
-    await app.press("Escape");
-    await closed();
-    expect(await app.evaluate(`document.activeElement === document.querySelector('${CARD}')`)).toBe(true);
   }, 120_000);
 
   it("changes places at once with reduced motion", async () => {
     await app.load({ reducedMotion: true });
+    await app.slowTo(0.01);
     await app.click(CARD);
-    expect((await app.box(CANVAS)).x).toBe(660);
-    await app.press("Escape");
-    expect(await app.evaluate(`Boolean(document.querySelector("[data-canvas-column]"))`)).toBe(false);
+    await expect.poll(async () => (await app.box("[data-side-column]")).x).toBe(864);
+    await app.click(CLOSE);
+    await expect.poll(() => width("main")).toBe(832);
+    await app.slowTo(1);
     expect(await width("[data-sidebar]")).toBe(288);
-  }, 120_000);
-
-  it("opens over the bot's panel, whose button uncovers it", async () => {
-    await app.load();
-    await app.click(PILL);
-    await app.settled();
-    const panel = await app.box("[data-panel-slot]");
-    await open();
-    expect(await app.evaluate(`document.querySelector('${PILL}').getAttribute("aria-expanded")`)).toBe("false");
-    await app.click(PILL);
-    await closed();
-    expect(await app.evaluate(`document.querySelector('${PILL}').getAttribute("aria-expanded")`)).toBe("true");
-    expect(await app.box("[data-panel-slot]")).toEqual(panel);
   }, 120_000);
 
   it("makes room for the page of the bot's panel that a link opens, also with the panel already open behind it", async () => {
@@ -301,7 +281,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.until(`document.querySelector('${CARD} img').naturalWidth > 0`, "the card's picture");
     await app.click(CARD);
     await app.settled();
-    expect(await app.evaluate(`Boolean(document.querySelector("[data-canvas-column]"))`)).toBe(false);
+    expect(await app.evaluate(`Boolean(document.querySelector("[data-side-column]"))`)).toBe(false);
     expect(await app.evaluate(`document.querySelector('${CARD}').closest("button")`)).toBeNull();
   }, 120_000);
 });

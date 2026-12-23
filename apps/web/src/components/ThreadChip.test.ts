@@ -58,38 +58,12 @@ describe("ThreadChip", () => {
     expect(renderToStaticMarkup(createElement(ThreadChip, { message: { ...receipt(), threadRef: undefined } }))).toBe("");
   });
 
-  it("clicking switches to that thread and reveals its row", () => {
+  it("clicking opens that thread beside the chat", () => {
     let tree: ReactNode;
     function Capture() { tree = ThreadChip({ message: receipt() }); return tree; }
     renderToStaticMarkup(createElement(Capture));
     findElement(tree, "data-thread-chip")!.props.onClick!();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "switchTask", botId: "scout", threadId: "qa-245" },
-      { type: "revealThread", threadId: "qa-245" },
-    ]);
-  });
-
-  it("with threads hidden, the switch alone shows it, so the thread the bot was on stays unread", () => {
-    let tree: ReactNode;
-    function Capture() { tree = ThreadChip({ message: receipt() }); return tree; }
-    renderToStaticMarkup(createElement(Capture));
-    findElement(tree, "data-thread-chip")!.props.onClick!();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "switchTask", botId: "scout", threadId: "qa-245" },
-      { type: "revealThread", threadId: "qa-245" },
-    ]);
-  });
-
-  it("falls back to the bot with a notice when the thread was deleted", () => {
-    let tree: ReactNode;
-    function Capture() { tree = ThreadChip({ message: receipt("gone") }); return tree; }
-    renderToStaticMarkup(createElement(Capture));
-    findElement(tree, "data-thread-chip")!.props.onClick!();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "select", id: "scout" },
-      { type: "revealThread", threadId: "gone" },
-      { type: "notice", notice: { kind: "thread-gone", botName: "Scout" } },
-    ]);
+    expect(fixture.dispatch.mock.calls).toEqual([[{ type: "openTab", tab: { kind: "helper", botId: "scout", threadId: "qa-245", name: "QA PR 245" } }]]);
   });
 
   it("marks the receipt when the work in that thread failed", () => {

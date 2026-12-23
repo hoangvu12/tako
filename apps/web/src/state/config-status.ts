@@ -1,7 +1,7 @@
 // What GET /api/config tells the app about the server and its settings (re-exported by store.tsx).
 import type { EffortLevel, LiveSettings } from "../../../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
-import type { ModelSelection } from "./store";
+import type { ConfigStatusFrame, ModelSelection } from "./store";
 
 /** A saved credential: whether it is set and, for admins, its last four characters. The key itself never comes back. */
 export interface SavedKey { configured: boolean; last4?: string }
@@ -186,4 +186,40 @@ export interface BrowserProfile {
   /** Read-only durable Electron routing inherited from legacy profiles.
    * Config PATCH payloads must omit it. */
   partitionId?: string;
+}
+
+export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
+  return {
+    xai: frame.xai,
+    mistral: frame.mistral,
+    cerebras: frame.cerebras,
+    groq: frame.groq, greenference: frame.greenference, deepseek: frame.deepseek,
+    meta: frame.meta, treg: frame.treg,
+    anthropic: frame.anthropic,
+    openai: frame.openai,
+    openrouter: frame.openrouter,
+    openaiCompat: frame.openaiCompat,
+    composio: frame.composio,
+    box: frame.box,
+    vps: frame.vps,
+    rooms: frame.rooms,
+    mcp: frame.mcp,
+    threads: frame.threads,
+    automaticRecovery: frame.automaticRecovery,
+    cacheKeepWarm: frame.cacheKeepWarm,
+    localVm: frame.localVm,
+    opencodeGo: frame.opencodeGo,
+    tts: frame.tts,
+    decider: frame.decider, helpers: frame.helpers,
+    imageGen: frame.imageGen,
+    live: frame.live, savedKeys: frame.savedKeys,
+    profile: frame.profile,
+    language: frame.language,
+    talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, computerName: frame.computerName, newBots: frame.newBots,
+    features: frame.features,
+    onboarding: frame.onboarding,
+    browserEngine: frame.browserEngine,
+    browserProfiles: frame.browserProfiles,
+    ...(frame.configFile ? { configFile: frame.configFile } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
+  };
 }

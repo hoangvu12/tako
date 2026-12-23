@@ -23,7 +23,7 @@ export function InboxActive({ view }: { view: InboxView | null }) {
     <>
       {fixes.length > 0 && (
         <section data-inbox-fixes className="border-t border-transparent px-1.5 py-1.5">
-          {fixes.map((item) => <NeedsYouLine key={`${item.kind}:${item.id}`} item={item} onOpened={closeInbox} />)}
+          {fixes.map((item) => <NeedsYouLine key={`${item.kind}:${item.id}`} item={item} onOpened={() => closeInbox(dispatch)} />)}
         </section>
       )}
       {entries.length > 0 && (

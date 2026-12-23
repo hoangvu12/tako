@@ -4,15 +4,15 @@ import { leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
 import { useOnScreen } from "@/lib/on-screen";
 import { phoneApp } from "@/lib/store-app";
+import { useStoreRef } from "@/state/store-ref";
 import { hasItsLastPicture, type DesignCardPayload } from "../../../../../packages/shared/design/card";
 import { joinedCorners } from "../chat-bubble";
+import { kindOf, type SideTab } from "../right-side/tab-kinds";
 import { useMotionReduced } from "../ui/SheetMotion";
 import { WorkingDots } from "../WorkingIndicator";
-import { DesignCanvas } from "./CanvasStage";
 import { CardPicture } from "./CardPicture";
 import { LiveStage, type LiveStageProps } from "./LiveStage";
 import { hasGraphics, useLiveTurn } from "./live-turn";
-import { openCanvas } from "./open-canvas";
 import type { Word } from "./word";
 
 const STATE = { working: "design.card.working", done: "design.card.done", stopped: "design.card.stopped" } as const;
@@ -36,11 +36,13 @@ function wordsFor(word: Word, screens: DesignCardPayload["screens"]): string {
   }
 }
 
-export function DesignCard({ chatId, design, isArriving }: { chatId: string; design: DesignCardPayload; isArriving: boolean }) {
+export function DesignCard({ design, isArriving }: { design: DesignCardPayload; isArriving: boolean }) {
   const { botId, designId, name, revision, screens, state } = design;
+  const store = useStoreRef();
   const words = t(STATE[state]);
   const look = <CardLook design={design} />;
   const row = { "data-arrival": isArriving ? "start" : undefined, className: "flex justify-start" };
+  const tab = (takesFocus: boolean): SideTab => ({ kind: "design", botId, designId, name, look: { revision, screens, takesFocus } });
   if (phoneApp()) return <div {...row}><div data-design-card={designId} className={CARD}>{look}</div></div>;
   return (
     <div {...row}>
@@ -48,9 +50,9 @@ export function DesignCard({ chatId, design, isArriving }: { chatId: string; des
         type="button"
         data-design-card={designId}
         aria-label={t("design.card.open", { name, state: words })}
-        onPointerEnter={() => void DesignCanvas.preload().catch(() => undefined)}
+        onPointerEnter={() => void kindOf(tab(false)).Draw.preload().catch(() => undefined)}
         onMouseDown={leaveCaretInComposer}
-        onClick={(event) => openCanvas({ openedFromChatId: chatId, botId, designId, name, revision, screensToShowFirst: screens, returnFocusTo: event.detail === 0 ? event.currentTarget : null })}
+        onClick={(event) => store.dispatch({ type: "openTab", tab: tab(event.detail === 0) })}
         className={cn(CARD, "cursor-pointer transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_9%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}
       >
         {look}

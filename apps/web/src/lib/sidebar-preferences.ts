@@ -83,8 +83,23 @@ export function setSidebarDensity(density: SidebarDensity): void {
   notifyDensity();
 }
 
+let sidebarHasRoom = true;
+
+export function setSidebarHasRoom(hasRoom: boolean): void {
+  if (sidebarHasRoom === hasRoom) return;
+  sidebarHasRoom = hasRoom;
+  notifyDensity();
+}
+
+const shownSidebarDensity = (): SidebarDensity => (sidebarHasRoom ? currentSidebarDensity() : "icons");
+const sidebarFolded = (): boolean => currentSidebarDensity() === "icons";
+
 export function useSidebarDensity(): SidebarDensity {
-  return useSyncExternalStore(subscribeDensity, currentSidebarDensity, () => "comfortable");
+  return useSyncExternalStore(subscribeDensity, shownSidebarDensity, () => "comfortable");
+}
+
+export function useSidebarFoldedByChoice(): boolean {
+  return useSyncExternalStore(subscribeDensity, sidebarFolded, () => false);
 }
 
 /** The narrowest the open sidebar gets. */

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
-import { closeInbox, currentInbox, currentInboxPanel, openInbox, refreshInbox, setInboxView } from "@/state/inbox";
+import { closeInbox, currentInbox, openInbox, readInboxLine, refreshInbox, setInboxView } from "@/state/inbox";
 import { StoreProvider, useStore, type Action, type AppState, type BotAnnouncement, type Message } from "@/state/store";
 import type { InboxRow } from "../../../../packages/shared/inbox";
 import { ConnectorCard } from "./ConnectorCard";
@@ -81,6 +81,7 @@ let rows: InboxRow[];
 let held: { path: string; fail(): void }[];
 let inboxDown: boolean;
 
+const inboxOpen = () => state.rightSide?.appFront === "inbox";
 function Chat({ of, ask }: { of: string; ask: Ask }) {
   const shown = state.bots.find((one) => one.id === of)!;
   const { id: botId, name: botName, threadId } = shown;
@@ -99,7 +100,7 @@ function Chat({ of, ask }: { of: string; ask: Ask }) {
 function Screen({ chat, onOpen }: { chat?: { of: string; ask: Ask }; onOpen?(place: FailedAnswerPlace): void }) {
   ({ state, dispatch } = useStore());
   if (!state.bots.length) return null;
-  return createElement("div", {}, createElement("div", { "data-screen": "" }, chat ? createElement(Chat, chat) : currentInboxPanel().open && createElement(InboxPanel)), createElement(FailedAnswerToast, { onOpen }));
+  return createElement("div", {}, createElement("div", { "data-screen": "" }, chat ? createElement(Chat, chat) : inboxOpen() && createElement(InboxPanel)), createElement(FailedAnswerToast, { onOpen }));
 }
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const show = async (props: Parameters<typeof Screen>[0] = {}) => {
@@ -109,7 +110,7 @@ const show = async (props: Parameters<typeof Screen>[0] = {}) => {
 const inbox = async (first: Partial<InboxRow>, second = first) => {
   rows = [row("atlas", "Atlas", 2, first), row("juniper", "Juniper", 1, second)];
   setInboxView({ rows, botId: null, threadId: null, anchor: null });
-  openInbox({ reading: "atlas-ask" });
+  await act(async () => openInbox(dispatch, { reading: "atlas-ask" }));
   await show();
 };
 const sent = async (path: RegExp) => { await settle(); expect(held.map((one) => one.path)).toEqual([expect.stringMatching(path)]); };
@@ -144,7 +145,8 @@ beforeEach(async () => {
 afterEach(async () => {
   while (notice()) await dismiss();
   act(() => root.unmount());
-  closeInbox();
+  readInboxLine(null);
+  localStorage.clear();
   setInboxView(null);
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
@@ -170,12 +172,12 @@ describe.each(Object.entries(KINDS))("%s that fails", (_, { ask, path, answer })
     await inbox(ask);
     await answer();
     await sent(path);
-    closeInbox();
+    await act(async () => closeInbox(dispatch));
     await show();
     await fails();
     expect(told()).toBe("Atlas didn't get your answer.");
     await press("Answer again");
-    expect(currentInboxPanel()).toMatchObject({ open: true, reading: "atlas-ask" });
+    expect(document.querySelector("[data-inbox-reading]")?.getAttribute("data-inbox-reading")).toBe("atlas-ask");
   });
 
   it("is said once, with no notice, while its card is open", async () => {
@@ -335,7 +337,7 @@ it("tells of every answer that failed, one after another", async () => {
   await press("Next");
   await press("I'm done");
   await press("Previous");
-  closeInbox();
+  await act(async () => closeInbox(dispatch));
   await show();
   await fails();
   expect(told()).toBe("Atlas didn't get your answer.");

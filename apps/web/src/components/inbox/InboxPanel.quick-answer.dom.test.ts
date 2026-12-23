@@ -7,7 +7,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/state/api", () => ({ api: vi.fn(async () => null) }));
 
 import { initialState, StoreContext, type AppState } from "@/state/store";
-import { closeInbox, openInbox, setInboxView } from "@/state/inbox";
+import { setInboxView } from "@/state/inbox";
 import { approvalRow, inboxView } from "@/testing/inbox-fixture";
 import { InboxPanel } from "./InboxPanel";
 
@@ -20,10 +20,9 @@ beforeEach(() => {
   setInboxView(inboxView());
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-afterEach(() => { act(() => root.unmount()); closeInbox(); setInboxView(null); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root.unmount()); setInboxView(null); document.body.innerHTML = ""; });
 
 it("Allow on an inbox row answers once and the row leaves the list at once, as a card answer does", async () => {
-  openInbox();
   await act(async () => {
     root.render(createElement(StoreContext.Provider,
       { value: { state: { ...initialState, bots: [] } as AppState, dispatch, flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as never },
@@ -39,7 +38,6 @@ it("Allow on an inbox row answers once and the row leaves the list at once, as a
 it("a row with no card to answer through stays listed when Allow sends nothing", async () => {
   const view = inboxView();
   setInboxView({ ...view, rows: view.rows.map((row) => (row.id === approvalRow.id ? { ...row, card: undefined } : row)) });
-  openInbox();
   await act(async () => {
     root.render(createElement(StoreContext.Provider,
       { value: { state: { ...initialState, bots: [] } as AppState, dispatch, flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as never },

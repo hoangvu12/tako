@@ -7,6 +7,7 @@ import { Fragment, useEffect } from "react";
 import { isEditable } from "@/lib/composer-focus";
 import { openThread, useStore, type Bot, type Task } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { useOpenHelper } from "./right-side/use-open-helper";
 import { attentionRowStatus } from "./SidebarBotActivity";
 
 const LIST_ROW = "gap-1.5 rounded-md px-2 py-1 text-ink-secondary hover:bg-ink/[0.04] hover:text-ink";
@@ -22,6 +23,7 @@ export interface SwitcherMenu {
 
 export function ChildThreads({ parentThreadId, menu }: { parentThreadId: string; menu?: SwitcherMenu }) {
   const { state, dispatch } = useStore();
+  const openHelper = useOpenHelper();
   const children = childThreads(state.bots, parentThreadId);
   if (!children.length) return null;
   return (
@@ -34,7 +36,11 @@ export function ChildThreads({ parentThreadId, menu }: { parentThreadId: string;
         return (
           <Fragment key={task.threadId}>
             <button type="button" data-child-thread={task.threadId} role={menu ? "menuitem" : undefined} aria-current={current ? "true" : undefined}
-              onClick={() => { openThread(dispatch, { botId: bot.id, threadId: task.threadId }, state); menu?.onOpened(); }}
+              onClick={() => {
+                if (!menu) return openHelper({ botId: bot.id, threadId: task.threadId, name: title });
+                openThread(dispatch, { botId: bot.id, threadId: task.threadId }, state);
+                menu.onOpened();
+              }}
               title={t("chat.openThread", { title })}
               style={menu && { paddingInlineStart: 8 + (menu.depth ?? 0) * SWITCHER_INDENT }}
               className={cn("flex min-w-0 items-center text-left text-[13px]", menu ? SWITCHER_ROW : LIST_ROW, current && "bg-ink/[0.05] font-medium")}>

@@ -16,7 +16,7 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { BOT_BUTTON } from "@/lib/bot-button";
-import { closeInbox, currentInboxPanel, inboxVersion, openInbox, setInboxView, useInboxLoader } from "@/state/inbox";
+import { inboxVersion, readInboxLine, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
 import type { InboxView } from "../../../../../packages/shared/inbox";
 import { InboxCardSlot } from "./InboxCard";
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
-  closeInbox();
+  readInboxLine(null);
   setInboxView(null);
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
@@ -50,7 +50,6 @@ afterEach(() => {
 
 describe("the inbox panel", () => {
   it("is one list, newest first, with a dot on what waits on the person and no tabs, and reads one line in full", async () => {
-    openInbox();
     await mount(createElement(InboxPanel));
     expect(document.querySelector("[role=tablist], [data-inbox-tab]")).toBeNull();
     const listed = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((row) => row.dataset.inboxRow);
@@ -67,7 +66,6 @@ describe("the inbox panel", () => {
   });
 
   it("answers an ask from its row through the copy's own card, as the chat's buttons do, and marks news done", async () => {
-    openInbox();
     await mount(createElement(InboxPanel));
     await click(`[data-inbox-row="${approvalRow.id}"] [data-inbox-action="allow"]`);
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "inbox", requestId: "req-approval", behavior: "allow" }));
@@ -76,14 +74,6 @@ describe("the inbox panel", () => {
     await click(`[data-inbox-row="${reportRow.id}"] [data-inbox-action="done"]`);
     expect(server.calls).toContainEqual({ path: `/api/inbox/${reportRow.id}/done`, method: "POST" });
     expect(document.querySelector(`[data-inbox-row="${reportRow.id}"]`), "it leaves the list at once").toBeNull();
-  });
-
-  it("is a sheet at phone width", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
-    openInbox();
-    await mount(createElement(InboxPanel));
-    expect(document.querySelector('[data-inbox-panel="sheet"]')).not.toBeNull();
-    expect(document.querySelector('[data-inbox-panel="side"]')).toBeNull();
   });
 });
 
@@ -100,7 +90,7 @@ describe("the inbox's card in the chat", () => {
     await click('[data-inbox-card] [data-inbox-choice="Pricing"]');
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "inbox", requestId: "req-question", behavior: "answer", message: "Pricing" }));
     await click('[data-inbox-card] header button');
-    expect(currentInboxPanel()).toMatchObject({ open: true, reading: null });
+    expect(dispatch).toHaveBeenCalledWith({ type: "openTab", tab: { kind: "inbox" } });
     await mount(createElement(InboxCardSlot, { threadId: "elsewhere", messageId: approvalRow.id }));
     expect(document.querySelector("[data-inbox-card]"), "never in another conversation").toBeNull();
   });
@@ -135,13 +125,13 @@ describe("answer buttons on an ask", () => {
     await mount(createElement(InboxCardSlot, { threadId: "inbox", messageId: questionRow.id }), [reporter]);
     ink('[data-inbox-card] [data-inbox-action="allow"]');
     expect(answer('[data-inbox-card] [data-inbox-action="deny"]').className.split(" ")).not.toContain(BOT_BUTTON);
-    openInbox({ reading: approvalRow.id });
+    await act(async () => { readInboxLine(approvalRow.id); });
     await mount(createElement(InboxPanel), [reporter]);
     ink('[data-inbox-reading] [data-inbox-action="allow"]');
   });
 
   it("keeps the plain primary for a teammate's line and for a bot this app does not know", async () => {
-    openInbox({ reading: messageRow.id });
+    await act(async () => { readInboxLine(messageRow.id); });
     await mount(createElement(InboxPanel), [reporter]);
     const send = document.querySelector<HTMLElement>('[data-inbox-reading] button[type="submit"]')!;
     expect(send.className.split(" ")).not.toContain(BOT_BUTTON);

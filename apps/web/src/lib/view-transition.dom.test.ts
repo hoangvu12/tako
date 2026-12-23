@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { withViewTransition } from "@/components/onboarding/view-transition";
-import { setPanelWide } from "./panel-wide";
 
 function skippedTransition(update: () => void, name: string, message: string): ViewTransition {
   update();
@@ -41,17 +40,5 @@ describe("a skipped or aborted view transition", () => {
       expect(applied).toBe(true);
       expect(seen).toEqual([]);
     }
-  });
-
-  it("widening the panel through a skipped transition settles and drops the widening class", async () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-    document.body.innerHTML = "<div><main></main><aside data-panel-slot></aside></div>";
-    document.querySelector("main")!.getBoundingClientRect = () => ({ left: 0 }) as DOMRect;
-    document.querySelector<HTMLElement>("[data-panel-slot]")!.getBoundingClientRect = () => ({ right: 1400 }) as DOMRect;
-    (document as { startViewTransition?: unknown }).startViewTransition = (update: () => void) => skippedTransition(update, "AbortError", "Transition was skipped");
-    const seen = await unhandledDuring(() => setPanelWide(true));
-    expect(seen).toEqual([]);
-    expect(document.documentElement.classList.contains("panel-widening")).toBe(false);
-    expect(document.documentElement.style.getPropertyValue("--side-panel-w")).not.toBe("");
   });
 });

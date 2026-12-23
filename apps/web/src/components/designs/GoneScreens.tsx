@@ -2,19 +2,19 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { ELEVATED_FLOAT } from "../elevated";
-import type { CanvasTarget } from "./open-canvas";
+import type { DesignLook } from "../right-side/tab-kinds";
 
 const SHOWN_MS = 6000;
 const FADE_MS = 200;
 
-export function GoneScreens({ target, screens }: { target: CanvasTarget; screens: ReadonlyMap<string, unknown> }) {
-  const [said, setSaid] = useState<{ target: CanvasTarget; names: string[]; isFading: boolean } | null>(null);
-  if (said?.target !== target) setSaid({ target, names: target.screensToShowFirst.filter(({ id }) => !screens.has(id)).map(({ name }) => name), isFading: false });
+export function GoneScreens({ look, screens }: { look: DesignLook | undefined; screens: ReadonlyMap<string, unknown> }) {
+  const [said, setSaid] = useState<{ look: DesignLook; names: string[]; isFading: boolean } | null>(null);
+  if (look && said?.look !== look) setSaid({ look, names: look.screens.filter(({ id }) => !screens.has(id)).map(({ name }) => name), isFading: false });
   useEffect(() => {
     const fading = setTimeout(() => setSaid((now) => now && { ...now, isFading: true }), SHOWN_MS);
     const over = setTimeout(() => setSaid((now) => now && { ...now, names: [] }), SHOWN_MS + FADE_MS);
     return () => { clearTimeout(fading); clearTimeout(over); };
-  }, [target]);
+  }, [look]);
   if (!said?.names.length) return null;
   const { names, isFading } = said;
   return (

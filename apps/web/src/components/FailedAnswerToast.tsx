@@ -17,7 +17,7 @@ export function FailedAnswerToast({ onOpen }: { onOpen?(place: FailedAnswerPlace
   const name = state.bots.find((one) => one.id === failed.botId)?.name ?? failed.name ?? (group ?? bot)?.name;
   const open = (answer: FailedAnswer) => {
     dismissFailedAnswer(answer);
-    if (!onOpen && answer.inInbox) return openInbox({ reading: messageId });
+    if (!onOpen && answer.inInbox) return openInbox(dispatch, { reading: messageId });
     if (!threadId) return;
     if (onOpen) return onOpen({ ...(group ? { groupId: group.id } : { botId: bot?.id ?? failed.botId }), threadId, messageId });
     if (openThread(dispatch, { botId: bot?.id ?? failed.botId ?? "", threadId }, state)) dispatch({ type: "focusMessage", threadId, messageId });

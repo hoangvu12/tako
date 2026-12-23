@@ -8,7 +8,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/state/api", () => ({ api: vi.fn(() => server.answer!()) }));
 
 import { initialState, StoreContext, type AppState } from "@/state/store";
-import { closeInbox, openInbox, refreshInbox, setInboxView } from "@/state/inbox";
+import { refreshInbox, setInboxView } from "@/state/inbox";
 import { InboxPanel } from "./InboxPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -18,7 +18,7 @@ beforeEach(() => {
   setInboxView(null);
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; closeInbox(); });
+afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 
 const mount = () => act(async () => {
   root.render(createElement(StoreContext.Provider,
@@ -30,7 +30,6 @@ const list = () => document.querySelector<HTMLElement>("[data-inbox-list]")?.par
 
 it("an inbox that could not be read says so with Try again, and Try again reads it", async () => {
   server.answer = () => Promise.reject(Object.assign(new Error("Server error"), { status: 500 }));
-  openInbox();
   await refreshInbox();
   await mount();
   await settle();
@@ -46,7 +45,6 @@ it("an inbox that could not be read says so with Try again, and Try again reads 
 // last: its read never answers, and the inbox store keeps waiting on it
 it("while the inbox is still being read it does not say there is nothing for you", async () => {
   server.answer = () => new Promise(() => {});
-  openInbox();
   void refreshInbox();
   await mount();
   await settle();

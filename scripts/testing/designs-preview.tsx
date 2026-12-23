@@ -40,8 +40,7 @@ function marks(): Record<string, Mark> {
     if (box.width) found[name] = { x: box.x, y: box.y, w: box.width, inView: box.bottom > 0 && box.top < innerHeight };
   };
   add("chat", document.querySelector("main"));
-  add("canvas", document.querySelector("[data-canvas-column]"));
-  add("panel", document.querySelector("[data-panel-slot]"));
+  add("canvas", document.querySelector("[data-side-column]"));
   add("header", document.querySelector("[data-chathead-pill]"));
   add("composer", document.querySelector(".composer-pill"));
   document.querySelectorAll("[data-canvas-screen]").forEach((node) => add(`screen ${node.getAttribute("data-canvas-screen")}`, node));

@@ -1,13 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
-import { leaveCaretInComposer } from "@/lib/composer-focus";
+import { COMPOSER_FIELD, escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
-import { useStore, type Message } from "@/state/store";
+import { useStore, type Bot, type Message } from "@/state/store";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { ELEVATED_FLOAT } from "../elevated";
 import { Icon } from "../Icon";
-import { roundButtonCls } from "../ListRows";
+import { tabId, type DesignLook, type TabOf } from "../right-side/tab-kinds";
 import { WorkingDots } from "../WorkingIndicator";
 import { CanvasCover } from "./CanvasCover";
 import { CanvasPicks } from "./CanvasPicks";
@@ -15,23 +15,30 @@ import { DesignSwitcher } from "./DesignSwitcher";
 import { ExportButton } from "./ExportButton";
 import { GoneScreens } from "./GoneScreens";
 import { screenAt } from "./hit";
-import { closeCanvas, type CanvasTarget } from "./open-canvas";
+import { stepBack } from "./picks";
+import type { DesignView } from "./renderer";
 import { useCanvasView } from "./use-canvas-view";
 import { usePlayedDesign, type PlayedDesign } from "./use-played-design";
 import { useRenderer } from "./use-renderer";
 import { whyUnread } from "./why-unread";
 import { WorkerCursors } from "./WorkerCursors";
 
+type DesignTab = TabOf<"design">;
+
 const ENDS_SOFTLY = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
 const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9";
 
-export function DesignCanvas({ target }: { target: CanvasTarget }) {
-  const { state } = useStore();
+export function DesignCanvas({ tab, bot }: { tab: DesignTab; bot: Bot | undefined }) {
+  const { state, dispatch } = useStore();
   const { noDragStyle } = useCaptionChrome();
-  const chat = state.bots.find((bot) => bot.id === target.openedFromChatId);
-  const played = usePlayedDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
+  const played = usePlayedDesign(tab.botId, tab.designId, latestRevision(bot?.messages, tab));
   const { design, problem, reason, retry } = played;
-  const name = played.name ?? target.name;
+  const name = played.name ?? tab.name;
+  const picksGoTo = bot?.id === tab.botId ? bot.threadId : null;
+  useEffect(() => {
+    if (name !== tab.name) dispatch({ type: "renameTab", id: tabId(tab), name });
+  }, [name, tab, dispatch]);
+  useEscape(picksGoTo, tab.designId);
   return (
     <section
       data-design-canvas
@@ -40,26 +47,39 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
       style={noDragStyle}
       className="relative flex min-w-0 flex-1 overflow-hidden bg-canvas text-ink"
     >
-      <div data-canvas-bar className="pointer-events-none absolute inset-x-0 z-10 top-0 flex items-center gap-2 p-3 max-md:pl-[var(--narrow-button-x,0.75rem)]">
-        <button type="button" onClick={closeCanvas} aria-label={t("design.canvas.close")} title={t("design.canvas.close")} className={cn(roundButtonCls, "pointer-events-auto")}>
-          <Icon name="close" size={16} />
-        </button>
-        <DesignSwitcher target={target} name={name} />
-        <ExportButton botId={target.botId} designId={target.designId} played={played} />
+      <div data-canvas-bar className="pointer-events-none absolute inset-x-0 z-10 top-0 flex items-center gap-2 p-3">
+        <DesignSwitcher tab={tab} name={name} />
+        <ExportButton botId={tab.botId} designId={tab.designId} played={played} />
       </div>
-      <Surface key={target.designId} played={played} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
+      <Surface played={played} tab={tab} name={name} picksGoTo={picksGoTo} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
-      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry}>{whyUnread(state.bots.find((bot) => bot.id === target.botId), reason)}</Says>}
-      {!problem && !design && <Opening key={target.designId} name={name} />}
+      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry}>{whyUnread(state.bots.find((one) => one.id === tab.botId), reason)}</Says>}
+      {!problem && !design && <Opening name={name} />}
     </section>
   );
 }
 
-function latestRevision(messages: Message[] | undefined, { designId, revision }: CanvasTarget): number {
-  return Math.max(revision, ...(messages ?? []).map(({ design }) => (design?.designId === designId ? design.revision : 0)));
+function latestRevision(messages: Message[] | undefined, { designId, look }: DesignTab): number {
+  return Math.max(look?.revision ?? 0, ...(messages ?? []).map(({ design }) => (design?.designId === designId ? design.revision : 0)));
 }
 
-function Surface({ played, target, name, picksGoTo }: { played: PlayedDesign; target: CanvasTarget; name: string; picksGoTo: string | null }) {
+function useEscape(threadId: string | null, designId: string) {
+  useEffect(() => {
+    if (!threadId) return;
+    const onKey = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || !(target instanceof Element)) return;
+      if (!target.matches(COMPOSER_FIELD) && !target.closest("[data-canvas-surface]") && !escapeIsUnclaimed(target, target === document.body)) return;
+      if (stepBack(threadId, designId)) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [threadId, designId]);
+}
+
+const canvasLeftAt = new Map<string, { view: DesignView; look: DesignLook | undefined }>();
+
+function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: DesignTab; name: string; picksGoTo: string | null }) {
   const { play, design, now, problem } = played;
   const isGone = problem === "gone";
   const surface = useRef<HTMLDivElement>(null);
@@ -68,25 +88,31 @@ function Surface({ played, target, name, picksGoTo }: { played: PlayedDesign; ta
   const canvas = useCanvasView(surface);
   const { view } = canvas;
   const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer, boxesRead]);
-  const lookedAt = useRef<CanvasTarget | null>(null);
+  const { designId, look } = tab;
+  const shownFor = useRef<{ look: DesignLook | undefined } | null>(null);
 
   useLayoutEffect(() => {
-    if (!boxes.size || lookedAt.current === target) return;
-    const named = target.screensToShowFirst.flatMap(({ id }) => boxes.get(id) ?? []);
+    if (!boxes.size || (shownFor.current && shownFor.current.look === look)) return;
+    const left = canvasLeftAt.get(designId);
+    const named = look?.screens.flatMap(({ id }) => boxes.get(id) ?? []) ?? [];
     const first = named.length ? named : [...boxes.values()];
-    if (lookedAt.current) canvas.fitAll(first);
+    if (shownFor.current) canvas.fitAll(first);
+    else if (left && left.look === look) canvas.showView(left.view);
     else canvas.showAtOnce(first);
-    lookedAt.current = target;
+    shownFor.current = { look };
   });
+  useEffect(() => {
+    if (view) canvasLeftAt.set(designId, { view, look });
+  }, [designId, view, look]);
   useLayoutEffect(() => {
     if (design && renderer && view) renderer.draw(design, view);
   }, [design, renderer, view]);
   useEffect(() => {
-    if (target.returnFocusTo) surface.current?.focus({ preventScroll: true });
-  }, [target]);
+    if (look?.takesFocus) surface.current?.focus({ preventScroll: true });
+  }, [look]);
 
   const fitAll = () => canvas.fitAll([...boxes.values()]);
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "+" || event.key === "=") canvas.zoomIn();
     else if (event.key === "-") canvas.zoomOut();
@@ -135,7 +161,7 @@ function Surface({ played, target, name, picksGoTo }: { played: PlayedDesign; ta
         {view && renderer && <WorkerCursors live={played} now={now} view={view} renderer={renderer} withNames />}
       </div>
       <CanvasCover canDraw={Boolean(design && renderer) || failed || problem !== null} />
-      {boxes.size > 0 && <GoneScreens target={target} screens={boxes} />}
+      {boxes.size > 0 && <GoneScreens look={look} screens={boxes} />}
       {failed && <Says title={t("design.canvas.undrawable")} onRetry={retry} />}
       {design && renderer && !boxes.size && <Says title={t("design.canvas.empty")} />}
       {view && boxes.size > 0 && (

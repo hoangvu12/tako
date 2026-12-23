@@ -1,13 +1,15 @@
 import { ChevronRight, MessagesSquare } from "../icons";
-import { openThread, useStore, type Message } from "@/state/store";
+import { useStore, type Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { BotAvatar } from "./Avatar";
 import { HandoffReply } from "./HandoffReply";
 import { HandoffRow } from "./HandoffRow";
+import { useOpenHelper } from "./right-side/use-open-helper";
 
 export function ThreadChip({ message }: { message: Message }) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
+  const openHelper = useOpenHelper();
   const ref = message.threadRef;
   const tool = message.tool;
   if (!ref || !tool) return null;
@@ -23,7 +25,7 @@ export function ThreadChip({ message }: { message: Message }) {
       <button
         type="button"
         data-thread-chip={ref.threadId}
-        onClick={() => openThread(dispatch, ref, state)}
+        onClick={() => openHelper({ botId: ref.botId, threadId: ref.threadId, name: ref.title })}
         title={t("chat.openThread", { title: ref.title })}
         className={cn("ui-pill", tool.ok === false && "text-danger")}
       >

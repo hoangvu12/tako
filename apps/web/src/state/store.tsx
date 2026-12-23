@@ -22,11 +22,15 @@ import type { SharedListGap } from "../../../../packages/shared/home";
 import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
+import { phoneApp } from "@/lib/store-app";
+import { emptyRightSide, forgetChat, isSideAction, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, withBotTab, type RightSide, type SideAction } from "./right-side";
+import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
+import { botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
 import { dropSentTurn, followSendReceipt, noteSentTurn } from "./sent-turn";
@@ -76,7 +80,7 @@ import { parseComputerHelp } from "@/lib/computer-control";
 import { answerResponse, dismissResponse } from "@/lib/card-answer";
 import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
-import { rememberBotPanelOpen, rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
+import { rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
 import { hasUnreadNotification, withdrawNotifications } from "@/lib/notify";
 import { receiveNotification } from "./notify-frame";
 import { randomUuid } from "@/lib/random-uuid";
@@ -451,42 +455,6 @@ export type ConfigStatusFrame = Pick<
   "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "composio" | "box" | "vps" | "rooms" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "computerName" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
-export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
-  return {
-    xai: frame.xai,
-    mistral: frame.mistral,
-    cerebras: frame.cerebras,
-    groq: frame.groq, greenference: frame.greenference, deepseek: frame.deepseek,
-    meta: frame.meta, treg: frame.treg,
-    anthropic: frame.anthropic,
-    openai: frame.openai,
-    openrouter: frame.openrouter,
-    openaiCompat: frame.openaiCompat,
-    composio: frame.composio,
-    box: frame.box,
-    vps: frame.vps,
-    rooms: frame.rooms,
-    mcp: frame.mcp,
-    threads: frame.threads,
-    automaticRecovery: frame.automaticRecovery,
-    cacheKeepWarm: frame.cacheKeepWarm,
-    localVm: frame.localVm,
-    opencodeGo: frame.opencodeGo,
-    tts: frame.tts,
-    decider: frame.decider, helpers: frame.helpers,
-    imageGen: frame.imageGen,
-    live: frame.live, savedKeys: frame.savedKeys,
-    profile: frame.profile,
-    language: frame.language,
-    talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, computerName: frame.computerName, newBots: frame.newBots,
-    features: frame.features,
-    onboarding: frame.onboarding,
-    browserEngine: frame.browserEngine,
-    browserProfiles: frame.browserProfiles,
-    ...(frame.configFile ? { configFile: frame.configFile } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
-  };
-}
-
 export type { EngineInstall } from "./engine-install";
 
 export type { InstanceInfo } from "./instance-info";
@@ -558,6 +526,7 @@ export interface AppState {
   webhookAttempts: WebhookAttempt[];
   webhookIngress: WebhookIngressStatus | null;
   settingsOpen: boolean;
+  rightSide: RightSide | null;
   pluginsOpen: boolean;
   pluginsSurface: "apps" | "mcp";
   botCreationPending: boolean;
@@ -610,6 +579,7 @@ export interface AppState {
   pendingQueued: Record<string, Array<{ queueId: string; text: string; reason?: SteerQueueReason }>>;
   consumedQueueIds: Record<string, true>;
   backgroundThreadEvents: Record<string, Array<Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>>>;
+  sideThread: SideThread | null;
   loadingOlder: Record<string, true>;
   /** Bumped when a transcript is replaced or its branch moves, never on append; stale scrollback pages are dropped. */
   transcriptGeneration: Record<string, number>;
@@ -634,6 +604,8 @@ export type Action =
       resumeId?: string;
       loadedThreads?: string[];
     }
+  | { type: "openSideThread"; botId: string; threadId: string; cached?: CachedTranscript }
+  | { type: "closeSideThread"; threadId: string }
   | { type: "transcriptsCached"; transcripts: readonly CachedTranscript[] }
   | { type: "savedChatList"; start: SavedStart }
   | { type: "transcriptSnapshot"; threadId: string; messages: Message[]; hasMore: boolean; activeLeafId?: string | null; generation: number; heldAtStart: Message[]; leafAtStart?: string | null }
@@ -729,7 +701,7 @@ export type Action =
   | { type: "loadOlderMessages"; threadId: string }
   | { type: "olderMessages"; threadId: string; generation: number; messages: Message[]; hasMore: boolean }
   | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string; onError?: AnswerNotSent }
-  | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; groupId?: string }
+  | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string }
   | { type: "dismissCard"; botId: string; messageId: string; threadId?: string; groupId?: string }
   | {
       type: "decideRequest";
@@ -789,6 +761,7 @@ export type Action =
   | { type: "revealThread"; threadId: string }
   | { type: "toggleSettings"; open?: boolean; section?: BotSettingsSection; botId?: string }
   | { type: "togglePlugins"; open?: boolean; surface?: "apps" | "mcp" }
+  | SideAction
   | { type: "toggleComputer"; open?: boolean; botId?: string }
   | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../../../packages/shared/wire").Surface }
   | { type: "signInFocusConsumed"; requestId: number }
@@ -891,6 +864,10 @@ const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.h
 const lostRow = (row: Bot | Group | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
+  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
+}
+
+function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
   if (action.type === "messageAdded" || action.type === "messagePatched" || action.type === "threadActive" || action.type === "optimisticMessageRemoved") {
     const owner = state.bots.find((bot) => (bot.threadId !== action.threadId || bot.awaitingThreadSnapshot) && bot.tasks?.some((task) => task.threadId === action.threadId));
     if (owner) {
@@ -901,6 +878,7 @@ export function reducer(state: AppState, action: Action): AppState {
         : action.type === "messageAdded" ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at) : buffered;
     }
   }
+  if (isSideAction(action)) return state.rightSide ? { ...state, rightSide: reduceRightSide(state.rightSide, action, state.selectedId) } : state;
   if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
   switch (action.type) {
     case "hydrate": {
@@ -1196,7 +1174,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "deleteBot": {
       const bots = state.bots.filter((b) => b.id !== action.botId);
       const { [action.botId]: _deleted, ...deletingBots } = state.deletingBots;
-      return reconcileModelVariantSessions({ ...state, ...closePanelAndSelectNext(state, action.botId, bots), lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, deletingBots });
+      return reconcileModelVariantSessions({ ...state, ...closePanelAndSelectNext(state, action.botId, bots), rightSide: state.rightSide && forgetChat(state.rightSide, action.botId), lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, deletingBots });
     }
     case "botDeletionPending": {
       if (action.on) {
@@ -1480,6 +1458,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         selectedId,
         settingsOpen: open,
+        rightSide: withBotTab(state, selectedId, open),
         botSettingsSection: action.section ?? state.botSettingsSection,
         botSettingsExpandAccordion: open ? named || (freshOpen && state.botSettingsSectionStored) : false,
         botSettingsExpandRemembered: open ? !named && freshOpen && state.botSettingsSectionStored : false,
@@ -1534,8 +1513,10 @@ export function reducer(state: AppState, action: Action): AppState {
     case "unreadDividerDone":
       return state.unreadDivider?.threadId === action.threadId ? { ...state, unreadDivider: null } : state;
     case "openSignIn": {
-      if (!state.bots.some((bot) => bot.id === action.botId)) return state;
-      const selected = reducer(reducer(state, { type: "select", id: action.botId }), { type: "toggleComputer", open: true });
+      const asker = state.bots.find((bot) => bot.id === action.botId);
+      if (!asker) return state;
+      const inBrowserTab = action.place === "browser" && state.rightSide !== null;
+      const selected = reducer(reducer(state, { type: "select", id: action.botId }), inBrowserTab ? { type: "openTab", tab: { kind: "browser", botId: asker.id, threadId: asker.threadId } } : { type: "toggleComputer", open: true });
       const { type: _, ...request } = action;
       return { ...selected, signInFocus: { ...request, requestId: (state.signInFocus?.requestId ?? 0) + 1, consumed: false } };
     }
@@ -1864,6 +1845,7 @@ export function dataSheetFromResponse(body: unknown, botId: string): DataSheet {
 export const initialState: AppState = {
   modelVariantSessions: {},
   backgroundThreadEvents: {},
+  sideThread: null,
   loadingOlder: {},
   transcriptGeneration: {},
   bots: [],
@@ -1884,6 +1866,7 @@ export const initialState: AppState = {
   webhookAttempts: [],
   webhookIngress: null,
   settingsOpen: false,
+  rightSide: emptyRightSide,
   pluginsOpen: false,
   pluginsSurface: "apps",
   botCreationPending: false,
@@ -2088,6 +2071,10 @@ export function rereadWithoutStream(): void {
   rereadSnapshot?.();
 }
 
+const markThreadRead = (botId: string, threadId: string) => {
+  void api(`/api/bots/${botId}/read`, { method: "POST", body: JSON.stringify({ threadId }) }).catch(() => {});
+};
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const taskWrites = useRef(new Map<string, { botId: string; updatesDefault: boolean; promise: Promise<BotAnnouncement>; execution: Promise<unknown>; patch: TaskUpdatePatch }>()).current;
   const withTaskWrites = (bot: BotAnnouncement): BotAnnouncement => ({
@@ -2096,7 +2083,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(globalThis.indexedDB, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
-  const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection(first), preread?.value, reducer));
+  const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
   const stateRef = useRef(state), selectionRevision = useRef(0), groupsDeletedHere = useRef(new Set<string>());
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
@@ -2136,8 +2123,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    rememberBotPanelOpen(state.settingsOpen);
-  }, [state.settingsOpen]);
+    if (state.rightSide) saveRightSide(state.rightSide);
+  }, [state.rightSide]);
   useEffect(() => {
     if (state.settingsOpen && state.botSettingsExpandAccordion) rememberBotSection(state.botSettingsSection);
   }, [state.settingsOpen, state.botSettingsExpandAccordion, state.botSettingsSection]);
@@ -2182,11 +2169,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         else if (saved) rawDispatch(saved);
       }).catch(() => {});
     };
-    const cardTarget = (action: { botId: string; messageId: string; groupId?: string }) => {
+    const cardTarget = (action: { botId: string; messageId: string; threadId?: string; groupId?: string }) => {
       const host = action.groupId
         ? stateRef.current.groups.find((g) => g.id === action.groupId)
-        : stateRef.current.bots.find((b) => b.id === action.botId);
+        : botInThread(stateRef.current, action.botId, action.threadId);
       return { host, card: host?.messages.find((m) => m.id === action.messageId)?.card, inRoom: !!action.groupId };
+    };
+    const messagesIn = (botId: string, threadId: string | undefined) => {
+      const bot = botInThread(stateRef.current, botId, threadId);
+      return bot?.threadId === threadId ? bot?.messages : undefined;
     };
     const persistCard = (botId: string, messageId: string, patch: Partial<OptionCardData>) => {
       fetch(`/api/bots/${botId}/cards/${messageId}`, {
@@ -2282,6 +2273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots);
       if (action.type === "switchTask" && !action.cached) action = { ...action, cached: transcriptCache.shown(action.threadId, stateRef.current.source === "saved") };
+      if (action.type === "openSideThread") action = { ...action, cached: transcriptCache.shown(action.threadId, false) };
       if (action.type === "taskSwitched") action = { ...action, bot: withTaskWrites(action.bot) as Bot };
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
@@ -2291,11 +2283,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : undefined;
       const botBeforeSend =
         action.type === "send"
-          ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)
+          ? botInThread(stateRef.current, action.botId, action.threadId)
           : undefined;
       const leafBeforeEdit =
         action.type === "editMessage"
-          ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)?.activeLeafId ?? null
+          ? botInThread(stateRef.current, action.botId, action.threadId)?.activeLeafId ?? null
           : null;
       const executionBotsBeforeAction = (() => {
         if (action.type === "editMessage" || action.type === "answerCard") {
@@ -2325,7 +2317,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (action.type !== "send") return undefined;
         return botBeforeSend ? openOnboardingCard(botBeforeSend) : undefined;
       })();
-      if (action.type === "loadOlderMessages" && [...stateRef.current.bots, ...stateRef.current.groups]
+      if (action.type === "loadOlderMessages" && transcriptOwners(stateRef.current)
         .some((owner) => owner.threadId === action.threadId && owner.transcriptLoaded === false)) return;
       if (
         action.type !== "cancelQueued" &&
@@ -2339,7 +2331,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (olderPagesInFlight.has(action.threadId)) break;
           olderPagesInFlight.add(action.threadId);
           const current = stateRef.current;
-          const owner = [...current.bots, ...current.groups].find((candidate) => candidate.threadId === action.threadId);
+          const owner = transcriptOwners(current).find((candidate) => candidate.threadId === action.threadId);
           const before = owner?.messages[0]?.id;
           const generation = current.transcriptGeneration[action.threadId] ?? 0;
           if (!before) {
@@ -2362,6 +2354,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               rawDispatch({ type: "olderMessages", threadId: action.threadId, generation, messages: [], hasMore: true });
               showError(error);
             });
+          break;
+        }
+        case "openSideThread": {
+          const task = stateRef.current.bots.find((bot) => bot.id === action.botId)?.tasks?.find((candidate) => candidate.threadId === action.threadId);
+          if (task?.unread) markThreadRead(action.botId, action.threadId);
           break;
         }
         case "notice":
@@ -2468,7 +2465,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
           if (threadId) noteSentHere(threadId);
-          const arrived = () => sendArrived(stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
+          const arrived = () => sendArrived(messagesIn(action.botId, threadId), sendId);
           const outbox = threadId && !action.dataContext && !action.pointed?.length && !action.refs?.length && !action.followUp ? sendOutbox() : null;
           // the bot's working row shows with the bubble, not when the server answers the send
           if (threadId && botBeforeSend?.threadId === threadId && !botBeforeSend.busy) { forgetStopPress(threadId); noteSentTurn(threadId, sendId); }
@@ -2499,7 +2496,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const threadId =
             action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
-          const edited = () => sendArrived(stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
+          const edited = () => sendArrived(messagesIn(action.botId, threadId), sendId);
           void waitForExecutionSettings(executionBotsBeforeAction, threadId)
             .then(() => sendReconciled((signal) => api(`/api/bots/${action.botId}/messages/${action.messageId}/edit`, {
               method: "POST", signal,
@@ -2595,7 +2592,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             })
             .catch((error) => {
               if (card?.requestId && host) {
-                rawDispatch({ type: "answerCardFailed", botId: action.botId, messageId: action.messageId, answer: action.answer, groupId: action.groupId });
+                rawDispatch({ type: "answerCardFailed", botId: action.botId, threadId: action.threadId, messageId: action.messageId, answer: action.answer, groupId: action.groupId });
               }
               if (action.onError) action.onError(friendlyError(error), () => showError(error));
               else showError(error);
@@ -3208,6 +3205,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (selectedTask) selectedTask.unread = false;
             bot.unread = botShowsUnread(bot);
             fetch(`/api/bots/${bot.id}/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: shown }) }).catch(() => {});
+          }
+          const sideTask = bot.tasks?.find((task) => task.threadId === stateRef.current.sideThread?.threadId);
+          if (sideTask?.unread && chatInFront()) {
+            sideTask.unread = false;
+            bot.unread = botShowsUnread(bot);
+            markThreadRead(bot.id, sideTask.threadId);
           }
           rawDispatch({
             type: "botPatched",

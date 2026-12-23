@@ -1,13 +1,10 @@
-import { useEffect, useRef } from "react";
-import { motion, useIsPresent } from "motion/react";
-import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
-import { overlaySlide } from "./bot-panel/overlay-slide";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useStore, type Bot } from "@/state/store";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { BotPanel } from "./bot-panel/PanelShell";
-import { BOT_PANEL_ID, sidePanelCls } from "./bot-panel/side-panel";
-import { emptyComposerField, escapeIsUnclaimed, underPanel } from "@/lib/composer-focus";
+import { BOT_PANEL_ID, SIDE_PANEL_CLS } from "./bot-panel/side-panel";
+import { COMPOSER_FIELD, emptyComposerField, escapeIsUnclaimed, underPanel } from "@/lib/composer-focus";
 import { phoneApp } from "@/lib/store-app";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { t } from "@/lib/i18n";
@@ -21,16 +18,15 @@ let focusHandoff: HTMLElement | null = null;
 
 interface BotSettingsProps {
   bot: Bot;
-  overlay?: boolean;
-  /** as an overlay, it slides in; false when it takes over from another bot's overlay already open */
-  slideIn?: boolean;
+  closable?: boolean;
+  lead?: ReactNode;
 }
 
 export function BotSettingsDialog(props: BotSettingsProps) {
   return <OnBotDevice of={props.bot}><BotSettingsPanel {...props} /></OnBotDevice>;
 }
 
-function BotSettingsPanel({ bot, overlay = false, slideIn = true }: BotSettingsProps) {
+function BotSettingsPanel({ bot, closable = true, lead }: BotSettingsProps) {
   const { state, dispatch } = useStore();
   const section = state.botSettingsSection;
   const derived = useBotSettingsDerived(bot);
@@ -50,8 +46,8 @@ function BotSettingsPanel({ bot, overlay = false, slideIn = true }: BotSettingsP
     focusHandoff = null;
     const previousFocus = inherited ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const dialog = dialogRef.current;
-    // opened, it takes focus; swapped for the next bot's panel as chats change, focus stays with the chat box
-    if (!inherited) dialog?.focus();
+    const arrivedFromAnotherChat = inherited || previousFocus?.closest(`${COMPOSER_FIELD}, [data-sidebar]`);
+    if (!arrivedFromAnotherChat) dialog?.focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (dialog?.closest("[inert]")) return;
@@ -87,42 +83,33 @@ function BotSettingsPanel({ bot, overlay = false, slideIn = true }: BotSettingsP
     };
   }, [dispatch]);
 
-  const reduced = useMotionReduced();
-  const leaving = !useIsPresent();
-  const Scrim = overlay ? MotionDiv : "div";
-  const Aside = overlay ? motion.aside : "aside";
-  const sliding = overlay ? overlaySlide(reduced, slideIn) : null;
+  const close = () => dispatch({ type: "toggleSettings", open: false });
 
   return (
-    <>
-    {/* too narrow to dock, the panel lies over the chat: the chat dims behind it, as under any sheet, and a click there
-        closes it, so its cut-off rows read as covered rather than clipped */}
-    {overlay && <Scrim {...sliding?.scrim} aria-hidden="true" data-panel-scrim="" data-raw-dialog="" className="ui-scrim-light ui-dialog-scrim-panel absolute inset-0 z-40 hidden md:block" onMouseDown={() => !leaving && dispatch({ type: "toggleSettings", open: false })} />}
-    <Aside
-      {...sliding?.panel}
-      inert={leaving || undefined}
+    <aside
       ref={dialogRef}
       id={BOT_PANEL_ID}
       role={phoneApp() ? undefined : "dialog"}
       aria-labelledby={phoneApp() ? undefined : "bot-settings-title"}
       tabIndex={-1}
-      className={sidePanelCls(overlay)}
+      className={SIDE_PANEL_CLS}
     >
       {record === "here" ? <BotPanel
         bot={bot}
         derived={derived}
         linkedSection={linkedSection}
         computerRequest={state.computerTabRequest}
-        onClose={() => dispatch({ type: "toggleSettings", open: false })}
+        lead={lead}
+        onClose={closable ? close : undefined}
       /> : <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-[60px] shrink-0 items-center justify-end p-3">
-          <button type="button" onClick={() => dispatch({ type: "toggleSettings", open: false })} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
+        <div className="flex h-[60px] shrink-0 items-center justify-between p-3">
+          {lead}
+          <button type="button" onClick={close} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
             <Icon name="close" size={16} />
           </button>
         </div>
         <OwnerRecordNotice record={record} of={bot} />
       </div>}
-    </Aside>
-    </>
+    </aside>
   );
 }

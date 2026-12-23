@@ -1,6 +1,7 @@
 import { useEffect, useState, type Dispatch } from "react";
 import { listenLiveFrames } from "../lib/live-events";
 import { savedChatListOf } from "./saved-chat-list";
+import { transcriptOwners } from "./side-thread";
 import { createTranscriptCache, indexedDbShelf, type TranscriptCache } from "./transcript-cache";
 import type { Action, AppState } from "./store";
 
@@ -38,18 +39,18 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
       void own.flush();
     };
   }, [own]);
-  const { source, bots, groups, sections } = state;
+  const { source, bots, groups, sections, sideThread } = state;
   useEffect(() => {
     if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, groups, sections }, Date.now()));
   }, [own, source, bots, groups, sections]);
   useEffect(() => listenLiveFrames({ onFrame: (frame) => own.follow(frame), onMissedFrames: () => own.forgetConfirmed() }), [own]);
 
   useEffect(() => {
-    for (const owner of [...state.bots, ...state.groups]) {
+    for (const owner of transcriptOwners({ bots, groups, sideThread })) {
       if (owner.transcriptLoaded === false || owner.transcriptStale) continue;
       own.remember(owner.threadId, owner.messages, owner.hasMore, "activeLeafId" in owner ? owner.activeLeafId : null);
     }
-  }, [own, state.bots, state.groups]);
+  }, [own, bots, groups, sideThread]);
 
   const opened = [...state.bots, ...state.groups].find((owner) => owner.id === state.selectedId);
   const selected = opened?.threadId;

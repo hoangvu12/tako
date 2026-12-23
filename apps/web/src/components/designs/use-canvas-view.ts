@@ -94,6 +94,7 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   return {
     view,
     dragging,
+    showView: (left: DesignView) => { stop(); show(left); },
     showAtOnce: (boxes: DesignBox[]) => { stop(); show(fit(boxes, size.current)); },
     fitAll: (boxes: DesignBox[]) => glideTo(fit(boxes, size.current)),
     goTo: (box: DesignBox) => glideTo(fit([box], size.current, SCREEN_ZOOM)),

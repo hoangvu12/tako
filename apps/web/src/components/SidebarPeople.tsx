@@ -50,7 +50,7 @@ export function SidebarPeople({ compact }: { compact: boolean }) {
   const open = (person: TeamPerson) => {
     if (person.you) {
       if (inbox) openBot(dispatch, inbox);
-      if (inboxThread) openInbox();
+      if (inboxThread) openInbox(dispatch);
       return;
     }
     const tag = `@${person.name} `;

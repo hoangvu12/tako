@@ -100,7 +100,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); delete document.documentElement.dataset.mobileApp; vi.useRealTimers(); });
 
 const q = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector);
-const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never })); });
+const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean; wide?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never })); });
 const message = (value: Record<string, unknown>) => act(async () => { f.surface!.onMessage(value); });
 const click = (selector: string) => act(async () => { q(selector)!.click(); });
 
@@ -125,10 +125,9 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser-toolbar]")).not.toBeNull();
   });
 
-  it("expanded, shows the bot's tabs, and selects, closes and opens tabs through the browser", async () => {
-    await render();
+  it("in its own tab, shows the bot's tabs, and selects, closes and opens tabs through the browser", async () => {
+    await render({}, { wide: true });
     await message({ type: "tabs", tabs: TABS });
-    await click("[data-local-browser-action=expand]");
     const tabs = [...host.querySelectorAll<HTMLElement>("[data-local-browser-tab]")];
     expect(tabs.map((tab) => tab.querySelector("[dir=auto]")?.textContent)).toEqual(["Lisbon to Sintra", "Pena Palace tickets", "Guesthouse Graça"]);
     expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
@@ -169,7 +168,7 @@ describe("the compact browser in the Computer tab", () => {
     await render();
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "", url: "", active: true }] });
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "X", url: "https://x.com/home", active: true }, { tabId: "t2", title: "", url: "about:blank", active: false }] });
-    await click("[data-local-browser-action=expand]");
+    await render({}, { wide: true });
     await click('[data-local-browser-tab="t1"]');
     expect(f.sent.filter((input) => (input as { type: string }).type === "navigate")).toEqual([]);
   });
@@ -261,21 +260,12 @@ describe("the compact browser in the Computer tab", () => {
     expect(f.surface).not.toBeNull();
   });
 
-  it("widens the panel, and Escape brings it back without closing the panel around it", async () => {
-    host.id = "bot-panel";
-    host.setAttribute("role", "dialog");
+  it("opens as a tab of its own from Expand and from a click on the small page", async () => {
     await render();
     await click("[data-local-browser-action=expand]");
-    expect(q("[data-local-browser-action=expand]")!.getAttribute("aria-pressed")).toBe("true");
-    expect(document.documentElement.style.getPropertyValue("--side-panel-w")).not.toBe("320px");
-    let panelSaw: boolean | null = null;
-    const panel = (event: KeyboardEvent) => { panelSaw = event.defaultPrevented; };
-    window.addEventListener("keydown", panel);
-    await act(async () => { q("[data-local-browser-action=expand]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
-    window.removeEventListener("keydown", panel);
-    expect(panelSaw).not.toBe(false);
-    expect(q("[data-local-browser-action=expand]")!.getAttribute("aria-pressed")).toBe("false");
-    expect(document.documentElement.style.getPropertyValue("--side-panel-w")).toBe("320px");
+    await click("[data-local-browser-action=open-page]");
+    const opened = { type: "openTab", tab: { kind: "browser", botId: "b1", threadId: "t1" } };
+    expect(f.dispatched).toEqual([opened, opened]);
   });
 
   it("starts at once on a Mac that has not allowed Screen Recording or Accessibility, which the browser never needs", async () => {
@@ -294,9 +284,8 @@ describe("the compact browser in the Computer tab", () => {
   });
 
   it("marks the tab the person holds, and hands it back", async () => {
-    await render();
+    await render({}, { wide: true });
     await message({ type: "tabs", tabs: [{ ...TABS[0], held: true }, TABS[1]] });
-    await click("[data-local-browser-action=expand]");
     expect(q('[data-local-browser-tab="a"] [data-local-browser-held]')).not.toBeNull();
     expect(q('[data-local-browser-tab="b"] [data-local-browser-held]')).toBeNull();
     expect(q("[data-local-browser-held-line]")!.textContent).toBe("You’re using this tabHand back");

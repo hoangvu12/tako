@@ -141,17 +141,18 @@ export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId"
   void refreshInbox();
 }
 
-export interface InboxPanelState { open: boolean; reading: string | null; wide?: boolean }
-const panel = store<InboxPanelState>({ open: false, reading: null });
-export const useInboxPanel = (): InboxPanelState => useSyncExternalStore(panel.subscribe, panel.get, panel.get);
-export const currentInboxPanel = panel.get;
+const line = store<string | null>(null);
+export const useInboxLine = (): string | null => useSyncExternalStore(line.subscribe, line.get, line.get);
+export const readInboxLine = line.set;
 
-/** Opens the inbox in the right panel: its list, or straight on one line. */
-export function openInbox(at: { reading?: string } = {}): void {
-  panel.set({ ...panel.get(), open: true, reading: at.reading ?? null });
+type Dispatch = (action: { type: "openTab"; tab: { kind: "inbox" } } | { type: "closeTab"; id: "inbox" }) => void;
+
+export function openInbox(dispatch: Dispatch, at: { reading?: string } = {}): void {
+  readInboxLine(at.reading ?? null);
+  dispatch({ type: "openTab", tab: { kind: "inbox" } });
   void refreshInbox();
 }
-export const closeInbox = (): void => panel.set({ ...panel.get(), open: false, reading: null });
-export const readInboxLine = (id: string | null): void => panel.set({ ...panel.get(), reading: id });
-/** The panel at its usual width or wider, for a long message. */
-export const widenInbox = (wide: boolean): void => panel.set({ ...panel.get(), wide });
+export function closeInbox(dispatch: Dispatch): void {
+  dispatch({ type: "closeTab", id: "inbox" });
+  readInboxLine(null);
+}

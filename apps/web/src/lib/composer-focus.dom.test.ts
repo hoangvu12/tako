@@ -70,6 +70,13 @@ describe("watchComposerFocus", () => {
     expect(field.selectionStart).toBe(field.value.length);
   });
 
+  it("types into the chat, not into a helper's message box beside it", () => {
+    document.body.insertAdjacentHTML("beforeend", '<div data-panel-slot="open"><div data-tour="composer"><textarea></textarea></div></div>');
+    document.getElementById("pill")!.focus();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "h" }));
+    expect(document.activeElement).toBe(field);
+  });
+
   it("does not move focus out of a field the person is using", () => {
     const search = document.createElement("input");
     document.body.append(search);

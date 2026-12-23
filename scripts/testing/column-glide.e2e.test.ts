@@ -8,6 +8,7 @@ const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the columns' glide: set DUSK_UI_E2E=1 to run it in an isolated browser");
 
 const RATE = 0.1;
+const PILL = "main [data-chathead-pill]";
 const evidence = process.env.DUSK_UI_EVIDENCE_DIR;
 const REST_BEFORE_MS = 20;
 const STEADY = /^(chat|header|composer|avatar )/;
@@ -48,7 +49,7 @@ describe.skipIf(!enabled)("the window's columns", () => {
   afterAll(async () => { await app?.close(); }, 60_000);
 
   const open = () => app.evaluate(`document.querySelector('${CARD}').click()`);
-  const close = () => app.evaluate(`document.querySelector('[aria-label="Close the canvas"]').click()`);
+  const close = () => app.evaluate(`document.querySelector('${PILL}').click()`);
   const film = async (name: string, turns: Array<[at: number, turn: () => Promise<unknown>]>): Promise<Frame[]> => {
     const last = turns.at(-1)![0] + GLIDE_MS;
     await app.slowTo(RATE);
@@ -126,6 +127,6 @@ describe.skipIf(!enabled)("the window's columns", () => {
     expect(jumps(frames, whole).slice(0, 8)).toEqual([]);
     expect(missing(frames)).toEqual([]);
     expect(frames.at(-1)!.marks).toEqual(frames[0]!.marks);
-    expect(await app.evaluate(`Boolean(document.querySelector("[data-canvas-column]"))`)).toBe(false);
+    expect(await app.evaluate(`Boolean(document.querySelector("[data-side-column]"))`)).toBe(false);
   }, 180_000);
 });

@@ -44,8 +44,8 @@ export function useInboxActions(view: InboxView | null) {
     else if (action === "close") answer(row, closeResponse(row));
     else if (action === "done") doneInboxRow(row);
     else if (action === "open") openInChat(row);
-    else { readInboxRow(row); openInbox({ reading: row.id }); }
-  }, [answer, openInChat]);
+    else { readInboxRow(row); openInbox(dispatch, { reading: row.id }); }
+  }, [answer, openInChat, dispatch]);
 
   /** The bot a line is from: its face leads the line's card and its colour is on the card's answer. None for a teammate's line. */
   const askerOf = (row: InboxRow) => (row.from.botId ? state.bots.find((bot) => bot.id === row.from.botId) : undefined);
