@@ -51,7 +51,7 @@
 .point-bar[data-stacked] .point-field { left: 16px; right: auto; height: auto; bottom: 54px; }
 .point-bot { position: absolute; left: 8px; bottom: 8px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; transition: background-color 120ms; }
 .point-bot > span, .point-who > span, .point-working-face { display: grid; place-items: center; }
-:is(.point-bot, .point-who, .point-working) > span:has(svg) { margin-bottom: 4px; }
+.point-working-face { margin-bottom: 2px; }
 .point-round { position: absolute; bottom: 10px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; }
 .point-round:active:enabled, .point-corner:active { transform: scale(.96); }
 .point-send { right: 10px; background: var(--fill); color: #fff; opacity: 0; transition: opacity 66ms linear; }

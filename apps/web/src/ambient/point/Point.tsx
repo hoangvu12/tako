@@ -3,9 +3,10 @@ import { useReducedMotion } from "motion/react";
 import { ArrowUp, ArrowUpRight, Plus, X } from "../../icons";
 import { useRowMoments } from "../rows";
 import { say } from "../say";
-import { BotMark, usePointerRegion } from "../shared";
+import { usePointerRegion } from "../shared";
 import type { AmbientBot, AmbientSnapshot } from "../types";
 import { Hint } from "./Hint";
+import { LevelMark } from "./LevelMark";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
 import { rememberArrivals, type Talk } from "./talk";
 import { TalkList } from "./TalkList";
@@ -146,7 +147,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
             <Field {...input} width={size.isStacked ? size.width - 32 : undefined}
               hints={[message, say(labels, picks.length ? "pointMore" : "pointTeach"), say(labels, "pointTab")]} cycles={isPointing} />
             <button type="button" className="point-bot" title={say(labels, "pointSwitch")} aria-label={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
-              <span ref={face}><BotMark key={bot.id} bot={bot} size={22} state={isHappy ? "happy" : "idle"} animated awake /></span>
+              <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>
             </button>
             {sendButton}
           </div>
@@ -156,7 +157,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
             <header className="point-head">
               <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={() => bridge.close()}><X size={14} strokeWidth={2} aria-hidden /></button>
               <button type="button" className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
-                <span ref={face}><BotMark key={bot.id} bot={bot} size={22} state={isHappy ? "happy" : "idle"} animated awake /></span>{bot.name}
+                <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>{bot.name}
               </button>
               <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={() => bridge.openChat()}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
             </header>

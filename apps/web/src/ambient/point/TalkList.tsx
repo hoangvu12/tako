@@ -5,9 +5,9 @@ import { PENDING_MS } from "../MiniChat";
 import { isBusy } from "../mood";
 import { Reveal, rowLine, trayFor } from "../rows";
 import { say, type AmbientLabels } from "../say";
-import { BotMark } from "../shared";
 import type { AmbientAct, AmbientBot } from "../types";
 import { Answer } from "./Answer";
+import { LevelMark } from "./LevelMark";
 import { flyFace, flyWords, type Seat } from "./motion";
 import { talkRows, type Talk } from "./talk";
 
@@ -80,7 +80,7 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
       {failure && <p className="point-failure"><CircleAlert size={13} strokeWidth={2} aria-hidden />{failure}</p>}
       {isWorking && (
         <div className="point-working">
-          <span className="point-working-face"><BotMark bot={bot} size={22} state={busy ? undefined : "computing"} animated /></span>
+          <span className="point-working-face"><LevelMark bot={bot} state={busy ? undefined : "computing"} /></span>
           <Doing words={rowLine(busy ? bot : { ...bot, status: "thinking", detail: "" }, labels).text} />
         </div>
       )}

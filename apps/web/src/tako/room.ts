@@ -32,6 +32,11 @@ const standingOf = (body: TakoBodyId): Drawn => {
   return drawn;
 };
 
+export function shareBelowMiddle(body: TakoBodyId, growth: number): number {
+  const { low, high } = standingOf(body);
+  return (((low[1] + high[1]) / 2) * growth - (BOX.low[1] + BOX.high[1]) / 2) / TAKO_VIEW.size;
+}
+
 /**
  * How far to move a key's drawing so it stays in the room: the share of its travel the fit drops, then whatever still sticks out pushed
  * back in. Nothing is asked of the standing drawing (a tall tako's ears may already pass the box), so standing never moves.
