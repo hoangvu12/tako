@@ -223,7 +223,7 @@ describe("peer allow-list", () => {
       expect(systemPrompt).not.toContain("Team availability");
       expect(systemPrompt).toContain("Bring one in with coordinate_bots");
       expect(systemPrompt).toContain("that needs no extra OK, even for several bots");
-      expect(systemPrompt).toContain("Teammates are peers with their own permissions");
+      expect(systemPrompt).toContain("Other bots are peers with their own permissions");
       expect(systemPrompt).toContain("you can't grant them your access");
       expect(systemPrompt).not.toContain("Use delegate_bot");
       expect(systemPrompt).not.toContain("use ask_bot");

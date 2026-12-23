@@ -243,7 +243,6 @@ it("shows what a helper of a helper draws, two Devices away, and keeps the card 
   try {
     await say(bot, "Draw the shop.");
     await holding(desktop, "cy-cart");
-    await turnOf(laptop, bot, "back");
     await new Promise((resolve) => setTimeout(resolve, LONGER_THAN_HELPERS_ARE_ASKED_MS));
     expect(await states(bot)).toEqual([["Shop app", 2, "working"]]);
 
@@ -291,7 +290,7 @@ it("asks the person in the helper's own chat before it deletes a Design on anoth
   };
   await say(bot, "Tidy up.");
   await answers(laptop, bot.threadId, DEVICE_THREAD_CARD, "allow");
-  const helper = async () => (await api(laptop, "GET", `/api/threads/${bot.threadId}/messages`)).messages.find((message: any) => message.threadRef)?.threadRef.threadId;
+  const helper = async () => (await api(laptop, "GET", `/api/threads/${bot.threadId}/messages`)).messages.find((message: any) => message.opened)?.opened.threadId;
   await expect.poll(helper, POLL).toBeTruthy();
   const threadId = await helper();
 

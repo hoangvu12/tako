@@ -85,8 +85,8 @@ describe("a thread on another Device that starts a thread on a third", () => {
       .bots.find((one) => one.id === bot.id)!.tasks.find((task) => task.threadId === hopD);
     expect(own).toMatchObject({ parent: { threadId: hopB2 } });
     expect(own?.hostedOn).toBeUndefined();
-    const hopBLines = ((await (await fetch(`${serverA.url}/api/threads/${hopB2}/messages?limit=200`)).json()) as { messages: Array<{ threadRef?: { threadId: string; device?: string } }> }).messages;
-    expect(hopBLines.map((line) => line.threadRef).filter(Boolean)).toEqual([expect.objectContaining({ threadId: hopD, device: "desktop-d" })]);
+    const hopBLines = ((await (await fetch(`${serverA.url}/api/threads/${hopB2}/messages?limit=200`)).json()) as { messages: Array<{ opened?: { threadId: string; device?: string } }> }).messages;
+    expect(hopBLines.map((line) => line.opened).filter(Boolean)).toEqual([expect.objectContaining({ threadId: hopD, device: "desktop-d" })]);
 
     await expect.poll(async () => (await lines(serverA, hopB2)).some((line) => line.role === "user" && line.text === `#Hop D on desktop-d finished [thread id: ${hopD}]:\n\nHop D done.`), { timeout: 60_000 }).toBe(true);
     await expect.poll(() => turns(serverA).some((one) => one.planKey === "back" && one.threadId === hopB2), { timeout: 60_000 }).toBe(true);

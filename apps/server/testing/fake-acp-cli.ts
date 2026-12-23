@@ -1310,7 +1310,7 @@ function handle(msg: any) {
       if (wokeFromDelegation) {
         fakeLog("branch: wokeFromDelegation");
         const respond = (reports: string) => {
-          const outcome = /report on assignment [^\]\n·]*?: ([a-z_]+)/.exec(reports)?.[1];
+          const outcome = /report on job [^\]\n·]*?: ([a-z_]+)/.exec(reports)?.[1];
           const failed = promptText.includes("[A delegated task failed]")
             || pointers.some((m) => m[1] !== "finished")
             || (outcome !== undefined && outcome !== "done" && outcome !== "completed");

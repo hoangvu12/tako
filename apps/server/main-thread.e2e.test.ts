@@ -57,7 +57,7 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
         { reply: "Hand-off done." },
       ] },
       [teammate.id]: { turns: [
-        { steps: [{ arguments: { bot_ids: [bot.id], message: "Take this over.", thread: "new", reply: "none" } }], reply: "Handed it over." },
+        { steps: [{ arguments: { title: "Handover", bot_ids: [bot.id], message: "Take this over.", reply: "none" } }], reply: "Handed it over." },
       ] },
     }));
     const first = bot.activeTaskId as string;
@@ -91,11 +91,10 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
     await replied(bot.id, webhookThread, "Webhook handled.");
 
     await cli("send", "--bot", teammate.id, "--task", teammate.activeTaskId, "--text", "Hand this to Asker.");
-    // one chat per bot: the hand-off lands in the bot's own chat, and still stamps nothing there
-    await replied(bot.id, first, "Hand-off done.");
+    const { threadId: together } = await thread(bot.id, "@Teammate");
+    await replied(bot.id, together, "Hand-off done.");
     await idle(teammate.id);
-    const handed = (await api("GET", `/api/threads/${first}/messages?limit=50`)).messages as any[];
-    expect(handed.some((message) => message.from?.botId === teammate.id && message.roomRequest?.phase === "request" && String(message.text).includes("Take this over."))).toBe(true);
+    expect(await said(together)).toContain("@Teammate: Take this over.");
 
     expect(stamps(bot.id)).toEqual(asked);
     const after = await wire(bot.id);
@@ -131,7 +130,7 @@ it("moves no main thread for a teammate's work or results; results are news wher
     await cli("send", "--bot", asker.id, "--task", asker.activeTaskId, "--text", "Open a side job that asks Teammate.");
     const side = await thread(asker.id, "Side job");
     await replied(asker.id, side.threadId, "Side job done: the books balance.");
-    expect(await said(teammate.activeTaskId)).toContain("The books balance.");
+    expect(await said((await thread(teammate.id, "@Asker")).threadId)).toContain("The books balance.");
     await idle(teammate.id);
 
     await cli("send", "--bot", teammate.id, "--task", teammate.activeTaskId, "--text", "Reconcile the invoices.");
@@ -167,7 +166,7 @@ it("marks a job's review answer and a webhook post unread where they land", asyn
     const unread = async (botId: string, threadId: string) => (await tasks(botId)).find((task) => task.threadId === threadId)?.unread;
     await cli("send", "--bot", asker.id, "--task", asker.activeTaskId, "--text", "Ask Teammate to check the books.");
     await expect.poll(async () => ((await api("GET", `/api/threads/${asker.activeTaskId}/messages?limit=50`)).messages as any[])
-      .some((message) => message.tool?.name?.startsWith("Resumed with Teammate results")), { timeout: 20_000 }).toBe(true);
+      .some((message) => message.botJob?.state === "replied"), { timeout: 20_000 }).toBe(true);
     await api("POST", `/api/bots/${asker.id}/read`, { threadId: asker.activeTaskId });
     expect(await unread(asker.id, asker.activeTaskId)).toBe(false);
     writeFileSync(gate, "open");

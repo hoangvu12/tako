@@ -322,7 +322,7 @@ it("retains Gmail draft limits through delegated work and the requester's resume
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
     [b.id]: {
       timeoutMs: 60_000,
-      steps: [write, { arguments: { bot_ids: [helper.id], message: "Check the proposed response", thread: "new" } }],
+      steps: [write, { arguments: { title: "Check", bot_ids: [helper.id], message: "Check the proposed response" } }],
       reply: "Waiting for a check", resumeSteps: [{ ...write, expectError: true }, send], resumeReply: "Draft remains unsent",
     },
     [helper.id]: { timeoutMs: 60_000, steps: [send], reply: "Checked the response" },
@@ -357,7 +357,7 @@ it("honors Ask every time on Full-access delegated and resumed turns without rel
   }
   const send = { server: "composio", tool: "GMAIL_REPLY_TO_THREAD", arguments: { thread_id: "ask-delegation" }, expectError: true };
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
-    [b.id]: { timeoutMs: 60_000, steps: [{ arguments: { bot_ids: [helper.id], message: "Check the response", thread: "new" } }],
+    [b.id]: { timeoutMs: 60_000, steps: [{ arguments: { title: "Check", bot_ids: [helper.id], message: "Check the response" } }],
       reply: "Waiting for review", resumeSteps: [send], resumeReply: "Outbound policy retained" },
     [helper.id]: { timeoutMs: 60_000, steps: [send], reply: "Reviewed" },
   }));

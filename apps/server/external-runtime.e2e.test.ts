@@ -166,9 +166,8 @@ describe("a bot's external runtime", () => {
       const pinned = (await api("GET", `/api/threads/${runtime.threadId}/messages?limit=100`)).body.messages;
       expect(pinned.filter((message: { role: string; turnId?: string; from?: unknown }) => message.role === "bot" && message.turnId && !message.from)).toEqual([]);
       // the poll roots ended because the peer finished, not because the runtime's own turn failed
-      const activity = pinned.filter((message: { kind: string }) => message.kind === "activity").map((message: { tool?: { name: string; ok: boolean } }) => message.tool);
-      expect(activity.filter((tool: { name: string; ok: boolean }) => tool.name === "Peer replied" && tool.ok)).toHaveLength(2);
-      expect(activity.filter((tool: { ok: boolean }) => !tool.ok)).toEqual([]);
+      expect(pinned.flatMap((message: { botJob?: { state: string } }) => message.botJob?.state ?? [])).toEqual(["replied", "replied"]);
+      expect(pinned.filter((message: { tool?: { ok: boolean } }) => message.tool?.ok === false)).toEqual([]);
     } finally {
       for (const bot of [runtime, peer]) {
         await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
@@ -238,16 +237,16 @@ describe("a bot's external runtime", () => {
       await expect.poll(() => rows().find((row) => row.id === requestId)?.threadId, { timeout: 15_000 }).toEqual(expect.any(String));
       const child = rows().find((row) => row.id === requestId)!;
       expect(child.threadId).not.toBe(peer.threadId);
-      let line: { text?: string; from?: { botId: string }; roomRequest?: { phase: string } } | undefined;
+      let line: { text?: string; peerAsk?: { botId: string } } | undefined;
       await expect.poll(async () => {
         const messages = (await api("GET", `/api/threads/${child.threadId}/messages`)).body.messages as Array<typeof line>;
-        line = messages.find((message) => message?.roomRequest?.phase === "request" && message.text?.includes("RUNTIME_TASK"));
+        line = messages.find((message) => message?.peerAsk && message.text?.includes("RUNTIME_TASK"));
         return Boolean(line);
       }, { timeout: 15_000 }).toBe(true);
-      expect(line!.from).toMatchObject({ botId: runtime.id });
+      expect(line!.peerAsk).toMatchObject({ botId: runtime.id });
       await expect.poll(() => latestTurnText().includes("RUNTIME_TASK"), { timeout: 15_000 }).toBe(true);
       const told = latestTurnText();
-      const opening = `[From @Lineage gateway (bot) · assignment ${requestId} · information only]`;
+      const opening = `[From @Lineage gateway (bot) · job ${requestId} · information only]`;
       expect(told).toContain(opening);
       expect(told.indexOf(opening)).toBeLessThan(told.indexOf("RUNTIME_TASK"));
       expect(told).toContain("This work started with an external runtime, not with");
@@ -290,7 +289,7 @@ describe("a bot's external runtime", () => {
       expect(byRoute.body.deprecation).toBeUndefined();
       const status = await client.rpc("tools/call", { name: "assignment_status", arguments: { id: taskId } });
       expect(status.isError).not.toBe(true);
-      expect(status.content[0].text).toContain(`Assignment ${taskId} → @MCP teammate: completed`);
+      expect(status.content[0].text).toContain(`Job ${taskId} → @MCP teammate: completed`);
       expect(status.content[0].text).not.toContain("Deprecated");
       await expect.poll(async () => (await botState(runtime.id)).busy, { timeout: 15_000 }).toBeFalsy();
       const pinned = (await api("GET", `/api/threads/${runtime.threadId}/messages?limit=100`)).body.messages;

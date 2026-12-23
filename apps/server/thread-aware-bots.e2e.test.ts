@@ -48,13 +48,6 @@ const dumpOf = (threadId: string): { systemPrompt?: string; mcpConfig?: any } | 
     return undefined;
   }
 };
-const promptsOf = (threadId: string): any[] => {
-  try {
-    return readFileSync(join(gates, `${threadId}.prompts.jsonl`), "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
-  } catch {
-    return [];
-  }
-};
 const liveToken = async (threadId: string): Promise<Record<string, string>> => {
   await expect.poll(() => agentsEnv(dumpOf(threadId)?.mcpConfig?.mcpServers?.agents)?.DUSK_COMMS_TOKEN, { timeout: 15_000 }).toBeTruthy();
   return { authorization: `Bearer ${agentsEnv(dumpOf(threadId)!.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN}` };
@@ -226,7 +219,7 @@ describe("start_thread on yourself", () => {
 
       const first = await api("POST", "/api/internal/threads", { title: "QA: PR #1", message: "Review the login fix." }, token);
       expect(first.status).toBe(201);
-      expect(first.body).toMatchObject({ title: "QA: PR #1", botId: pm.id, self: true, state: "running" });
+      expect(first.body).toMatchObject({ title: "QA: PR #1", botId: pm.id, state: "running" });
       const second = await api("POST", "/api/internal/threads", { title: "QA: PR #2", message: "Review the signup fix.", folder: "qa" }, token);
       expect(second.status).toBe(201);
       expect(second.body).toMatchObject({ state: "queued", position: 1, limit: 2 });
@@ -239,8 +232,7 @@ describe("start_thread on yourself", () => {
       expect(opened.resumeCursors).toBeUndefined();
       expect(await taskOf(pm.id, second.body.threadId)).toMatchObject({ projectId: folder.id, background: true, busy: false });
 
-      const chip = (await messages(pm.threadId)).find((message) => message.threadRef?.threadId === first.body.threadId);
-      expect(chip).toMatchObject({ kind: "activity", tool: { name: "Opened thread #QA: PR #1", ok: true }, threadRef: { botId: pm.id, title: "QA: PR #1" } });
+      expect((await messages(pm.threadId)).find((message) => message.opened?.threadId === first.body.threadId)?.opened).toMatchObject({ botId: pm.id, title: "QA: PR #1", state: "running" });
       const opening = (await messages(first.body.threadId)).find((message) => message.role === "user");
       expect(opening.text).toContain("[Thread you opened yourself");
       expect(opening.text).toContain("Review the login fix.");
@@ -290,9 +282,8 @@ describe("start_thread on yourself", () => {
     }
   }, 60_000);
 
-  it("opens the thread on the model the bot picks, refuses one it cannot use, and leaves teammates on their own", async () => {
+  it("opens the thread on the model the bot picks, and refuses one it cannot use", async () => {
     const pm = await createBot("Pam", "gated");
-    const qa = await createBot("Quinn", "gated");
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };
     try {
@@ -307,8 +298,6 @@ describe("start_thread on yourself", () => {
       expect(unknown.body.error).toContain("retired");
       const notOffered = await api("POST", "/api/internal/threads", { title: "Nowhere", message: "go", modelSelection: { instanceId: "gated", model: "no-such-model" } }, token);
       expect(notOffered.status).toBe(400);
-      const teammate = await api("POST", "/api/internal/threads", { toBotId: qa.id, title: "Job", message: "go", modelSelection: opus }, token);
-      expect(teammate.status).toBe(400);
       expect((await botState(pm.id)).tasks.filter((task: any) => task.title === "Nowhere")).toHaveLength(0);
       release(pm.threadId);
       await expect.poll(async () => (await botState(pm.id))?.busy, { timeout: 15_000 }).toBe(false);
@@ -320,7 +309,7 @@ describe("start_thread on yourself", () => {
       release(second.threadId);
       release(pm.threadId);
     } finally {
-      await cleanup([pm.id, qa.id]);
+      await cleanup([pm.id]);
     }
   }, 60_000);
 
@@ -362,106 +351,6 @@ describe("start_thread on yourself", () => {
 });
 
 describe("coordinate_bots on a teammate", () => {
-  it.each([1, 2])("runs three requests in the teammate's one chat, one at a time within capacity %i, and returns all results", async (capacity) => {
-    expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: capacity } })).status).toBe(200);
-    const pm = await createBot("Pam", "gated");
-    const qa = await createBot("Quinn", "gated");
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      const originalConversation = await messages(qa.threadId);
-      const token = await heldTurn(pm, "Hand the pull requests to QA.");
-      // Each request carries its own gate, so each turn in the shared thread is held on its own.
-      const gate = (index: number) => `pr-${capacity}-${index}`;
-      const opened: any[] = [];
-      for (let index = 1; index <= 3; index++) {
-        opened.push(await coordinated(token, qa.id, `Test pull request ${index}. [[gate:${gate(index)}]]`));
-      }
-      const before = await botState(qa.id);
-      expect(before.threadId).toBe(qa.threadId);
-      const thread = opened[0].threadId;
-      expect(opened.map((node) => node.threadId)).toEqual([thread, thread, thread]);
-      expect(thread).toBe(qa.threadId);
-      expect(before.tasks).toHaveLength(1);
-      expect(dumpOf(gate(2))).toBeUndefined();
-      expect(dumpOf(gate(3))).toBeUndefined();
-      const chips = (await messages(pm.threadId)).filter((message) => message.threadRef);
-      expect(chips.map((chip) => [chip.tool.name, chip.threadRef.botId, chip.threadRef.threadId])).toEqual(
-        opened.map(() => ["Sent to Quinn", qa.id, thread]),
-      );
-      release(pm.threadId);
-      for (let index = 0; index < opened.length; index++) {
-        const node = opened[index];
-        const live = await liveToken(gate(index + 1));
-        await expect.poll(() => handoffs().filter(n => n.botId === qa.id && n.status === "running").map(n => n.id), { timeout: 15_000 }).toEqual([node.id]);
-        expect(handoffs().filter(n => n.botId === qa.id && n.status === "queued")).toHaveLength(opened.length - index - 1);
-        const request = (await messages(thread)).find((message) => message.roomRequest?.id === node.id && message.roomRequest.phase === "request");
-        expect(request).toMatchObject({ from: { botId: pm.id } });
-        expect(request.text).toContain(`Test pull request ${index + 1}.`);
-        expect(dumpOf(gate(index + 1))?.systemPrompt).toContain("coordinate_bots");
-        expect((await api("GET", "/api/internal/assignment-status", undefined, live)).status).toBe(200);
-        release(gate(index + 1));
-        await expect.poll(() => handoffs().find(n => n.id === node.id)?.status, { timeout: 15_000 }).toBe("completed");
-      }
-      await expect.poll(async () => (await messages(pm.threadId)).filter(
-        (message) => message.from?.botId === qa.id && message.roomRequest?.phase === "result",
-      ).length, { timeout: 20_000 }).toBe(3);
-      await expect.poll(async () => {
-        const state = await botState(pm.id);
-        return state?.busy === false && state.waitingForTeammates !== true;
-      }, { timeout: 15_000 }).toBe(true);
-      const woke = promptsOf(pm.threadId).map((prompt) => String(prompt.message.content)).join("\n");
-      for (const node of opened) expect(woke).toContain(`assignment ${node.id}. Read it with assignment_status`);
-      expect(stream.frames.filter((frame) => frame.kind === "notify" && frame.notification?.botId === qa.id)).toEqual([]);
-      expect((await botState(qa.id)).tasks.filter((task: any) => task.unread)).toEqual([]);
-      expect((await botState(qa.id)).threadId).toBe(qa.threadId);
-      expect((await messages(qa.threadId)).slice(0, originalConversation.length)).toEqual(originalConversation);
-    } finally {
-      stream.close();
-      await cleanup([pm.id, qa.id]);
-      expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 2 } })).status).toBe(200);
-    }
-  }, 90_000);
-
-  it("sends through the threads route to the peer's one chat, refuses inaccessible peers and oversized batches, and sends a retried request to the same chat as a new request", async () => {
-    const pm = await createBot("Pam", "gated");
-    const near = await createBot("Near", "gated");
-    const far = await createBot("Far", "gated");
-    const other = await createBot("Other", "gated");
-    try {
-      expect((await api("PATCH", `/api/bots/${other.id}`, { section: "Elsewhere" })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${pm.id}`, { peers: [near.id] })).status).toBe(200);
-      const token = await heldTurn(pm, "Coordinate only with my allowed teammate.");
-      const opened = await api("POST", "/api/internal/threads", { toBotId: near.id, title: "Job", message: "go" }, token);
-      expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-      expect(opened.body.deprecation).toBeUndefined();
-      expect(opened.body.receipts).toEqual([expect.objectContaining({ botId: near.id, outcome: "started", threadId: expect.any(String) })]);
-      const job = opened.body.receipts[0].threadId as string;
-      expect(job).toBe(near.threadId);
-      expect((await botState(near.id)).tasks).toHaveLength(1);
-      expect(handoffs().find(node => node.threadId === job)).toMatchObject({ botId: near.id, mode: "work", reply: "resume", text: "go" });
-      const send = (botIds: string[]) => api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds, message: "Check it." }, token);
-      const outside = await send([other.id]);
-      expect(outside.status).toBe(403);
-      expect(outside.body.error).toContain("Other is not one of the bots Pam is set to talk to");
-      const unlisted = await send([far.id]);
-      expect(unlisted.status).toBe(403);
-      expect(unlisted.body.error).toContain("Far is not one of the bots Pam is set to talk to");
-      expect(unlisted.body.error).toContain("in Pam's settings, under Permissions");
-      expect((await send([near.id, far.id])).status).toBe(403);
-      expect((await send([near.id, far.id, other.id, pm.id, "fifth"])).status).toBe(400);
-      for (const bot of [other, far]) expect((await botState(bot.id)).tasks).toHaveLength(1);
-      expect((await botState(near.id)).tasks).toHaveLength(1);
-      const first = await coordinated(token, near.id, "Check it.");
-      const retry = await send([near.id]);
-      expect(retry.body.receipts).toEqual([expect.objectContaining({ requestId: expect.not.stringMatching(first.id), threadId: near.threadId })]);
-      expect((await botState(near.id)).tasks).toHaveLength(1);
-      release(job);
-      await expect.poll(() => handoffs().find(node => node.threadId === job)?.status, { timeout: 15_000 }).toBe("completed");
-    } finally {
-      await cleanup([pm.id, near.id, far.id, other.id]);
-    }
-  }, 60_000);
-
   it("waits for the person's approval card and creates no recipient work when denied", async () => {
     const pm = await createBot("Pam", "gated");
     const qa = await createBot("Quinn", "gated");
@@ -496,33 +385,29 @@ describe("coordinate_bots on a teammate", () => {
       rmSync(join(gates, `${hold.threadId}.json`), { force: true });
       expect((await api("POST", `/api/bots/${qa.id}/messages`, { text: "Hold the slot.", threadId: hold.threadId })).status).toBe(202);
       await expect.poll(async () => (await taskOf(qa.id, hold.threadId))?.busy, { timeout: 15_000 }).toBe(true);
-      // Quinn's one chat is the free conversation, so only the slot holds the work.
-      expect((await api("PATCH", `/api/bots/${qa.id}`, { mainThreadChoice: qa.threadId })).status).toBe(200);
       const token = await heldTurn(pm, "Hand it to QA.");
       const opened = await coordinated(token, qa.id, "Test it.");
-      expect(opened.threadId).toBe(qa.threadId);
       expect((await api("DELETE", `/api/bots/${qa.id}/tasks/${opened.threadId}`)).status).toBe(200);
       release(pm.threadId);
       await expect.poll(() => handoffs().find(node => node.id === opened.id)?.status, { timeout: 15_000 }).toBe("cancelled");
-      // The cancelled report resumes Pam; wait for that review turn too.
       await expect.poll(async () => {
         const state = await botState(pm.id);
         return state?.busy === false && state.waitingForTeammates !== true;
       }, { timeout: 15_000 }).toBe(true);
-      expect((await messages(pm.threadId)).some(message => message.roomRequest?.id === opened.id && message.roomRequest.phase === "result" && message.tool?.ok === false)).toBe(true);
+      expect((await messages(pm.threadId)).filter((message) => message.botJob).map((message) => message.botJob)).toEqual([expect.objectContaining({ id: opened.id, state: "stopped" })]);
       release(hold.threadId);
       await expect.poll(async () => (await taskOf(qa.id, hold.threadId))?.busy, { timeout: 15_000 }).toBe(false);
-      expect((await messages(hold.threadId)).some((message) => message.roomRequest?.id === opened.id)).toBe(false);
+      expect((await messages(hold.threadId)).some((message) => message.jobPart?.id === opened.id)).toBe(false);
     } finally {
       await cleanup([pm.id, qa.id]);
       expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 2 } })).status).toBe(200);
     }
   }, 60_000);
 
-  it("still buzzes when coordinated work asks the person a question, deep-linked to the bot's one chat", async () => {
+  it("still notifies when a job asks the person a question, with a link to the chat between the two bots", async () => {
     const pm = await createBot("Pam", "gated");
     const sage = await createBot("Sage", "curious", "fake-model");
-    // On "Ask me first" a teammate's question is the person's; at Full access the bot that handed the work on answers it.
+    // On "Ask me first" a bot's question is the person's; at Full access the bot that handed the work on answers it.
     for (const bot of [pm, sage]) expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
     const stream = await openSse(`${base}/api/events`);
     try {
@@ -534,7 +419,6 @@ describe("coordinate_bots on a teammate", () => {
         20_000,
       );
       expect(frame.notification).toMatchObject({ kind: "question", botId: sage.id, threadId: opened.threadId });
-      expect(frame.notification.threadId).toBe(sage.threadId);
       const card = (await messages(opened.threadId)).findLast((message) => message.kind === "options" && Boolean(message.card));
       expect(card?.card).toMatchObject({ title: "Your bot has a question" });
     } finally {
@@ -545,7 +429,7 @@ describe("coordinate_bots on a teammate", () => {
 });
 
 describe("list_threads", () => {
-  it("lists your own threads, never a teammate's one chat your message went to or its other threads", async () => {
+  it("lists your own threads, never those of a bot you gave a job", async () => {
     const pm = await createBot("Parker", "gated");
     const qa = await createBot("Quinn", "gated");
     try {
@@ -569,7 +453,7 @@ describe("list_threads", () => {
 });
 
 describe("a Chief of Staff tidying its team (MOCA-202)", () => {
-  it("never lists or closes a teammate's one chat that another teammate's work ran in, for a Chief or anyone", async () => {
+  it("never lists or closes another bot's thread, for a Chief or anyone", async () => {
     const chief = await createBot("Charlie", "gated");
     const pm = await createBot("Parker", "gated");
     const qa = await createBot("Quinn", "gated");
@@ -577,7 +461,6 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
     try {
       expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
       const child = await coordinated(await heldTurn(pm, "Ask QA to check PR #90."), qa.id, "QA: PR #90");
-      expect(child.threadId).toBe((await botState(qa.id)).mainThreadId);
       const close = (threadId: string, headers: Record<string, string>) =>
         api("POST", `/api/internal/threads/${threadId}/close`, {}, headers);
       release(pm.threadId);
@@ -589,11 +472,11 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
 
       const asRio = await mintedToken(rio.id, rio.threadId);
       expect(((await api("GET", "/api/internal/threads", undefined, asRio)).body.threads as any[]).map((row) => row.threadId)).not.toContain(child.threadId);
-      expect((await close(child.threadId, asRio)).status).toBe(403);
+      expect((await close(child.threadId, asRio)).status).toBe(404);
 
       const asChief = await heldTurn(chief, "Tidy the team's finished threads.");
       expect(((await api("GET", "/api/internal/threads", undefined, asChief)).body.threads as any[]).map((row) => row.threadId)).not.toContain(child.threadId);
-      expect((await close(child.threadId, asChief)).status).toBe(403);
+      expect((await close(child.threadId, asChief)).status).toBe(404);
       expect((await taskOf(qa.id, child.threadId)).closedBy).toBeUndefined();
     } finally {
       release(chief.threadId);
@@ -601,50 +484,23 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
       await cleanup([chief.id, pm.id, qa.id, rio.id]);
     }
   }, 60_000);
-
-  it("withholds a reachable recipient's thread when its opener is outside the Chief's peer scope", async () => {
-    const chief = await createBot("Charlie", "gated");
-    const pm = await createBot("Parker", "gated");
-    const qa = await createBot("Quinn", "gated");
-    try {
-      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, peers: [qa.id] })).status).toBe(200);
-      const child = await coordinated(await heldTurn(pm, "Ask QA to check private work."), qa.id, "Private audit");
-      release(pm.threadId);
-      await expect.poll(async () => (await taskOf(qa.id, child.threadId))?.busy, { timeout: 15_000 }).toBe(true);
-      expect((await api("POST", `/api/bots/${qa.id}/interrupt`, { threadId: child.threadId })).status).toBe(200);
-      await expect.poll(() => handoffs().find(node => node.id === child.id)?.status, { timeout: 15_000 })
-        .not.toMatch(/^(queued|running)$/);
-      await expect.poll(async () => (await taskOf(qa.id, child.threadId))?.busy, { timeout: 15_000 }).toBe(false);
-      const asChief = await heldTurn(chief, "Tidy only my reachable team's work.");
-      const rows = (await api("GET", "/api/internal/threads", undefined, asChief)).body.threads as any[];
-      expect(rows.map(row => row.threadId)).not.toContain(child.threadId);
-      expect((await api("POST", `/api/internal/threads/${child.threadId}/close`, {}, asChief)).status).toBe(403);
-      expect((await taskOf(qa.id, child.threadId)).closedBy).toBeUndefined();
-    } finally {
-      release(chief.threadId);
-      release(pm.threadId);
-      await cleanup([chief.id, pm.id, qa.id]);
-    }
-  }, 60_000);
 });
 
 describe("close_thread", () => {
-  it("closes your own thread, never a teammate's one chat, and refuses other or running threads", async () => {
+  it("closes your own thread, never your chat with another bot, and refuses other or running threads", async () => {
     const pm = await createBot("Parker", "gated");
     const qa = await createBot("Quinn", "gated");
     try {
       let token = await heldTurn(pm, "Ask QA to check this, then close its completed task.");
       const close = (threadId: string, headers = token) => api("POST", `/api/internal/threads/${threadId}/close`, {}, headers);
       const theirs = (await api("POST", `/api/bots/${qa.id}/tasks`, { title: "Quinn's own audit" })).body.task.threadId as string;
-      expect((await close(theirs)).status).toBe(403);
-      // Work handed to Quinn runs in its one chat, which is never closed for it, done or not.
+      expect((await close(theirs)).status).toBe(404);
       const child = await coordinated(token, qa.id, "QA: PR #78");
-      expect((await close(child.threadId)).status).toBe(403);
       release(child.threadId);
       release(pm.threadId);
       await expect.poll(() => handoffs().find(node => node.id === child.id)?.status, { timeout: 15_000 }).toBe("completed");
       token = await heldTurn(pm, "Close the completed QA task.");
-      expect((await close(child.threadId)).status).toBe(403);
+      expect((await close(child.threadId)).status).toBe(404);
       expect((await taskOf(qa.id, child.threadId)).closedBy).toBeUndefined();
       const own = (await api("POST", `/api/bots/${pm.id}/tasks`, { title: "Notes" })).body.task.threadId as string;
       expect((await close(own)).status).toBe(200);
@@ -657,6 +513,7 @@ describe("close_thread", () => {
       expect(await taskOf(pm.id, own)).not.toHaveProperty("closedBy");
       release(own);
       const asQuinn = await mintedToken(qa.id, qa.threadId);
+      expect(await close(child.threadId, asQuinn)).toMatchObject({ status: 400, body: { error: "#@Parker is your chat with another bot: it stays" } });
       expect((await close(qa.threadId, asQuinn)).status).toBe(400);
       const busyOther = (await api("POST", `/api/bots/${qa.id}/tasks`, { title: "Busy one" })).body.task.threadId as string;
       rmSync(join(gates, `${busyOther}.gate`), { force: true });

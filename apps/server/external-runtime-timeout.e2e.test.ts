@@ -54,7 +54,7 @@ it("answers an external caller's long ask at once and lets it poll the slow peer
     expect(readHandoffs(session.info.dataDir).find(node => node.id === asked.rootId)).toMatchObject({ reply: "poll", threadId: sourceThread });
     expect((await control("wait", "--bot", source.id, "--task", sourceThread)).status).toBe("settled");
     const pinned: any[] = (await api("GET", `/api/threads/${sourceThread}/messages?limit=100`)).messages;
-    expect(pinned.some(message => message.from?.botId === peer.id)).toBe(true);
+    expect(pinned.find(message => message.botJob)?.botJob).toMatchObject({ state: "replied", peer: { botId: peer.id } });
     expect(pinned.filter(message => message.role === "bot" && message.turnId && !message.from)).toEqual([]);
   } finally {
     try { await fixture?.close(); }

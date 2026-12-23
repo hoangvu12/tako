@@ -294,7 +294,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     expect(rerun).toMatchObject({ botId: peer.id, resumed: false, permissionMode: "bypassPermissions" });
     expect(JSON.stringify(rerun.prompt)).toContain("this turn continues it");
     expect(review).toMatchObject({ botId: chief.id, threadId: interrupted.threadId, resumed: true });
-    expect(JSON.stringify(review.prompt)).toContain("A restart cut these teammates' turns: Ada (resumed once in place");
+    expect(JSON.stringify(review.prompt)).toContain("A restart cut these bots' turns: Ada (resumed once in place");
     const recovered = await api("GET", pendingRoute);
     expect(recovered).toMatchObject({ phase: "untracked", activeTurnId: null });
     expect(recovered.executionId).not.toBe(beforeSnapshot.executionId);

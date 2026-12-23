@@ -38,7 +38,7 @@ it.each(["already busy", "became busy during approval"])(
       const messages = async (threadId: string): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages;
       const sourceCards = async () => (await messages(sourceThread)).filter(message => ["ask_bot", "delegate_bot"].includes(message.card?.tool));
       const peerRequests = async (threadId: string) => (await messages(threadId))
-        .filter(message => message.roomRequest?.phase === "request" && message.from?.botId === source.id);
+        .filter(message => message.jobPart?.part === "request" && message.peerAsk?.botId === source.id);
       const sourceState = async () => (await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.id === source.id);
       const receipt = (id: string) => api("GET", `/api/internal/assignment-status?id=${id}`, undefined, true);
       const row = (id: string) => readHandoffs(session.info.dataDir).find(node => node.id === id);
@@ -46,7 +46,7 @@ it.each(["already busy", "became busy during approval"])(
         await api("PATCH", `/api/bots/${source.id}`, { peers: [] });
         const response = await fetch(`${session.info.url}/api/internal/assignment-status?id=${id}`, { headers: { authorization: `Bearer ${TOKEN}` } });
         expect(response.status).toBe(403);
-        expect(await response.json()).toMatchObject({ error: "Result withheld: team access changed while the teammate was working" });
+        expect(await response.json()).toMatchObject({ error: "Result withheld: which bots you reach changed while that bot was working" });
         await api("PATCH", `/api/bots/${source.id}`, { peers: [peer.id], acknowledgePeerScope: true });
       };
       // One slot per bot: the peer's running turn holds its work thread too,
@@ -85,7 +85,7 @@ it.each(["already busy", "became busy during approval"])(
       expect(row(id)).toMatchObject({ botId: peer.id, mode: "consult", reply: "poll", approvalGranted: true });
       const workThread = row(id)!.threadId;
       expect(workThread).not.toBe(peerThread);
-      expect(await peerRequests(workThread)).toHaveLength(0);
+      expect(await peerRequests(workThread)).toHaveLength(1);
       expect((await sourceState()).busy).toBeFalsy();
       expect((await messages(sourceThread)).filter(message => message.role === "user")).toHaveLength(0);
       const early = await receipt(id);

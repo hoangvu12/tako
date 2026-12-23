@@ -30,7 +30,7 @@ it("gives a replacement session the full assignment when a result returns after 
   expect(f.launches().at(-1).resume).toBe(replacement);
   expect(count(recovery + returned, "REPLACED_RESULT")).toBe(1);
   const lead = f.nodes().find((node: any) => node.botId === f.lead.id);
-  expect(returned).toContain(`[From @${f.lead.name} (bot) · report on assignment ${lead.id}: done · information only]`);
+  expect(returned).toContain(`[From @${f.lead.name} (bot) · report on job ${lead.id}: done · information only]`);
 }), hostTimeout(90_000));
 
 it("credits a replacement session only with its rebuild, and its return is woken for the result that just ended, not an earlier one", () => fixture(async (f) => {
@@ -40,7 +40,7 @@ it("credits a replacement session only with its rebuild, and its return is woken
   f.plan[f.chief.id] = { turns: [
     {},
     f.delegate("r1", [f.lead], "REQUEST_ONE build it"),
-    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO also test it", rework: true } }], reply: "Round two sent" },
+    { steps: [{ arguments: { title: "Tests", bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO also test it" } }], reply: "Round two sent" },
     ...Array.from({ length: chat }, (_, i) => ({ reply: `chat reply ${i}` })),
     { reply: "recovered reply" },
     { reply: "Final" },
@@ -57,7 +57,7 @@ it("credits a replacement session only with its rebuild, and its return is woken
     await expect.poll(async () => (await f.messages()).some((m: any) => m.text === `chat reply ${i}` && m.turnTerminal), { timeout: 10_000 }).toBe(true);
   }
   const history = async () => (await f.api(`/api/threads/${f.thread}/messages?limit=200`)).messages.map((m: any) => m.id);
-  const resultMessage = (await f.api(`/api/threads/${f.thread}/messages?limit=200`)).messages.find((m: any) => m.roomRequest?.phase === "result");
+  const resultMessage = (await f.api(`/api/threads/${f.thread}/messages?limit=200`)).messages.find((m: any) => m.jobPart?.part === "answer");
   const original = cursor(f);
   await f.setMode("resume=dead-session");
   await expect.poll(async () => (await f.messages()).some((m: any) => m.text === `chat reply ${chat - 1}` && m.turnTerminal), { timeout: 10_000 }).toBe(true);
@@ -151,7 +151,7 @@ it("gives an engine switched in while a teammate works the full assignment when 
   expect(returned.resumedThread).toBeTruthy();
   expect(count(f.prompt(returned), "SWITCH_RESULT")).toBe(1);
   const lead = f.nodes().find((node: any) => node.botId === f.lead.id);
-  expect(f.prompt(returned)).toContain(`[From @${f.lead.name} (bot) · report on assignment ${lead.id}: done · information only]`);
+  expect(f.prompt(returned)).toContain(`[From @${f.lead.name} (bot) · report on job ${lead.id}: done · information only]`);
 }, { codex: {} }), hostTimeout(90_000));
 
 it("does not offer a message or steer the person stopped before any reply again", () => fixture(async (f) => {

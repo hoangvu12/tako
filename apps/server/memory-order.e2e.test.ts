@@ -54,30 +54,6 @@ it("starts the person's own line ahead of a hand-off that was already waiting fo
   expect(f.ended().indexOf(person.id)).toBeLessThan(f.ended().indexOf(second.id));
 }), 120_000);
 
-it("with 13 bots, a hand-off to a busy bot waits in its one chat while one to a free bot runs, and both finish", () => fixture(async (f) => {
-  const bots: any[] = [];
-  for (let at = 0; at < 13; at += 1) bots.push(await f.bot(`Teammate ${at}`));
-  const [chief, target, other] = bots;
-  await f.api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
-  const gate = join(f.dataDir, "target-may-finish");
-  writeFileSync(f.planPath, JSON.stringify({
-    [chief.id]: { steps: [{ arguments: { title: "Work", bot_ids: [target.id], message: "While you are busy" } }, { arguments: { title: "Work", bot_ids: [other.id], message: "Also while busy" } }], reply: "Sent", resumeReply: "Done" },
-    [target.id]: { gateFile: gate, reply: "Done" },
-    [other.id]: { reply: "Done" },
-  }));
-  f.free(8 * GB);
-  await f.cli("send", "--bot", target.id, "--task", target.activeTaskId, "--text", "Keep busy.");
-  await expect.poll(async () => (await f.api("/api/bots?messages=0", undefined, "GET")).bots.find((bot: any) => bot.id === target.id).busy, { timeout: 30_000 }).toBe(true);
-  await f.cli("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Hand these out.");
-  const nodes = () => readHandoffs(f.dataDir).filter((node: any) => node.parentId);
-  await expect.poll(() => nodes().length, { timeout: 40_000 }).toBe(2);
-  // one chat per bot (bc47760cb3): the busy target's hand-off queues behind the person's turn in its chat
-  await expect.poll(() => nodes().find((node: any) => node.botId === target.id)?.status, { timeout: 5_000, interval: 100 }).toBe("queued");
-  await expect.poll(() => nodes().find((node: any) => node.botId === other.id)?.status, { timeout: 20_000 }).toBe("completed");
-  writeFileSync(gate, "finish");
-  await expect.poll(() => nodes().map((node: any) => node.status), { timeout: 60_000 }).toEqual(["completed", "completed"]);
-}), 180_000);
-
 it("a typed stop ends a turn waiting for memory at once and never starts it, and a stop for an idle bot starts nothing", () => fixture(async (f) => {
   const [running, waiting, idle] = [await f.bot("Running"), await f.bot("Waiting"), await f.bot("Idle")];
   const gate = join(f.dataDir, "running-may-finish");

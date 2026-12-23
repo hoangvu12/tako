@@ -51,7 +51,7 @@ it("stops a running thread and a teammate's hand-off with one stop_thread all ca
     await expect.poll(() => turns().some((turn) => turn.planKey === "S2"), { timeout: 30_000 }).toBe(true);
     const [stopped] = turns().find((turn) => turn.planKey === "S2").evidence.filter((entry: any) => entry.step?.tool).map((entry: any) => entry.response.result);
     expect(stopped.isError).toBeFalsy();
-    expect(stopped.content[0].text).toMatch(/^Stopped: the hand-off to Research; #Mail sweep on [^\n]+\.$/);
+    expect(stopped.content[0].text).toMatch(/^Stopped: the job for Research; #Mail sweep on [^\n]+\.$/);
     await expect.poll(async () => (await tasks()).find((task) => task.threadId === sweep.threadId)?.busy, { timeout: 15_000 }).toBeFalsy();
 
     await expect.poll(() => texts(post.activeTaskId), { timeout: 30_000 }).toContain("Your calendar is clear.");
