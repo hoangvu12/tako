@@ -33,7 +33,7 @@ beforeEach(() => { vi.stubGlobal("window", {}); fixture.instances = []; fixture.
 afterEach(() => vi.unstubAllGlobals());
 
 describe("connected apps in bot settings", () => {
-  it("lets the engine use connected apps through either Composio's MCP or the native Email one", () => {
+  it("lets a bot use connected apps when its engine takes the app tools or the own mailbox's", () => {
     fixture.instances = engine({ composioMcp: true });
     expect(derive().canUseConnectedApps).toBe(true);
     fixture.instances = engine({ emailMcp: true });
@@ -42,13 +42,5 @@ describe("connected apps in bot settings", () => {
     expect(derive().canUseConnectedApps).toBe(false);
     fixture.instances = [];
     expect(derive().canUseConnectedApps).toBe(false);
-  });
-
-  it("counts connected apps as configured with either the Composio service or Composio Connect", () => {
-    expect(derive().connectedAppsConfigured).toBe(false);
-    fixture.config = { composio: { configured: true } };
-    expect(derive().connectedAppsConfigured).toBe(true);
-    fixture.config = { composio: { configured: false, viaConnect: true } };
-    expect(derive().connectedAppsConfigured).toBe(true);
   });
 });

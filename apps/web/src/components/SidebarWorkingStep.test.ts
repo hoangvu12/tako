@@ -43,7 +43,7 @@ describe("a working row's one short word", () => {
       sidebarWorkingWord({ activity: "command", itemId: "c" }, undefined),
       sidebarWorkingWord({ activity: "web", itemId: "s" }, undefined),
       sidebarWorkingWord(null, undefined, { id: "m", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__computer__screenshot" } }),
-      sidebarWorkingWord(null, undefined, { id: "m", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__composio__GOOGLECALENDAR_LIST_EVENTS" } }),
+      sidebarWorkingWord(null, undefined, { id: "m", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__apps__read_app_action", input: '{"app":"googlecalendar","action":"list_events"}' } }),
       ...pools.flatMap((name) => poolWords(name)).map((word) => sidebarWorkingWord(null, word)),
     ];
     for (const word of said) {

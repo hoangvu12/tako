@@ -6,10 +6,14 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
-import { accountAliasTaken, requiresAccountAlias } from "@/lib/connector-status";
+import { clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
+import { useConnectedApps } from "@/lib/connected-apps";
+import { appListingsNow, loadAppListings } from "@/lib/app-listings";
+import { appLogoAddress } from "@/lib/site-icon";
+import { connectsInOneClick } from "./connect-apps/use-app-connections";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
-import { ASK_CARD_LIFT, ASK_CARD_RING, CARD_FIELD } from "./AskCard";
+import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { ServiceTile } from "./ServiceIcon";
 import { appLogo } from "./connect-apps/logos";
@@ -18,7 +22,6 @@ import { Icon } from "./Icon";
 import { friendlyError } from "@/lib/plain-error";
 
 const STATUS_CHECK_MS = 4_000;
-/** Composio marks an unfinished account EXPIRED shortly after its link lapses; the card keeps asking until it can say so. */
 const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
 export function ConnectorCard({ botId, threadId, message, hideNote = false }: { botId: string; color?: Bot["color"]; threadId: string; message: Message; hideNote?: boolean }) {
@@ -30,7 +33,6 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const [localError, setLocalError] = useState<string | { key: LocaleKey } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [authorization, setAuthorization] = useState<(PendingAuthorization & { target: string }) | null>(null);
-  const [label, setLabel] = useState("");
   const polling = useRef(false);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
 
@@ -46,7 +48,6 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     setLocalError(null);
     setRefusal(null);
     setAuthorization(null);
-    setLabel("");
     return () => {
       opening.current?.cancel();
       opening.current = null;
@@ -86,11 +87,32 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     };
   }, [checkStatus, gone, connector.status]);
 
+  const signIn = useAppSignIn();
+  const flow = !isMcp && signIn?.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
+  useEffect(() => { if (!isMcp) void loadAppListings().catch(() => {}); }, [isMcp]);
+  const { accounts } = useConnectedApps();
+  const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
+  useEffect(() => {
+    if (!arrived || gone || connector.status === "connected") return;
+    void checkStatus().catch(() => {});
+    clearSettledSignIn();
+  }, [arrived, checkStatus, connector.status, gone]);
+
   if (gone) return null;
+
+  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug });
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 
-  const connect = async (alias?: string) => {
+  const connectApp = async () => {
+    if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
+    setLocalError(null);
+    const listing = appListingsNow()?.find((one) => one.id === connector.slug);
+    if (listing && connectsInOneClick(listing)) void startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) });
+    else openApp();
+  };
+
+  const connect = async () => {
     if (busy || opening.current) return;
     const launch = reserveConnectionPage();
     opening.current = launch;
@@ -99,11 +121,11 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     setLocalError(null);
     setRefusal(null);
     try {
-      const reusableUrl = alias ? null : reusableConnectionUrl(pendingAuthorization);
+      const reusableUrl = reusableConnectionUrl(pendingAuthorization);
       const createdAt = reusableUrl ? pendingAuthorization!.createdAt : Date.now();
       const result = reusableUrl ? { url: reusableUrl } : await api(`${endpoint}/authorize`, {
           method: "POST",
-          body: JSON.stringify(alias ? { threadId, alias } : { threadId }),
+          body: JSON.stringify({ threadId }),
         });
       if (!isCurrent()) return;
       const url = mcpSignInLink(typeof result.url === "string" ? result.url : null);
@@ -149,19 +171,17 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   };
 
   const connected = connector.status === "connected";
-  const authorizing = connector.status === "authorizing";
-  const error = localError ?? connector.error;
+  const authorizing = connector.status === "authorizing" || flow?.step === "waiting" || flow?.step === "finishing";
+  const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
   const stopped = connector.stopped === true;
-  const errorText = typeof error === "string" ? error : "";
-  const labelNeeded = !authorizing && (requiresAccountAlias(errorText) || accountAliasTaken(errorText));
 
   const logo = appLogo(connector.slug, connector.label);
   const tile = (
     <ServiceTile size={44} card={logo
       ? { label: connector.label, image: logo.src, padded: logo.padded, background: logo.background, scale: logo.scale }
-      : { label: connector.label, logo: isMcp ? null : `https://logos.composio.dev/api/${encodeURIComponent(connector.slug)}`, padded: true }} />
+      : { label: connector.label, logo: isMcp ? null : appLogoAddress(connector.slug), padded: true }} />
   );
-  const errorLine = error && !labelNeeded && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
+  const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
 
   if (stopped && !connected) {
     return (
@@ -181,7 +201,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
           {!connector.resumed && !stopped && (
             <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>
           )}
-          <button type="button" onClick={() => openConnectApps({ kind: "detail", id: connector.slug })} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
+          <button type="button" onClick={openApp} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
         </>}
       >
         {errorLine}
@@ -200,13 +220,13 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
       actions={<>
         <button
           type="button"
-          onClick={() => void connect(labelNeeded ? label.trim() : undefined)}
-          disabled={busy || (labelNeeded && !label.trim())}
+          onClick={() => void (isMcp ? connect() : connectApp())}
+          disabled={busy || flow?.step === "opening" || flow?.step === "finishing"}
           className={authorizing ? CONNECTOR_SECONDARY : CONNECTOR_PRIMARY}
         >
           {authorizing
             ? t("connectors.card.openAgain")
-            : connector.status === "failed"
+            : connector.status === "failed" || flow?.step === "failed"
               ? t("connectors.card.tryAgain")
               : t(isMcp ? "connectors.card.signIn" : "connectors.card.connect")}
         </button>
@@ -217,24 +237,10 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     >
       <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>
       {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
-      {labelNeeded ? (
-        <form className="flex flex-col gap-2 px-4 pb-4" onSubmit={(event) => {
-          event.preventDefault();
-          if (label.trim()) void connect(label.trim());
-        }}>
-          <p role="alert" className="text-[13px] leading-[18px] text-danger">
-            {t(requiresAccountAlias(errorText) ? "connectors.aliasNeeded" : "connectors.aliasTaken")}
-          </p>
-          <input
-            value={label}
-            maxLength={64}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder={t("connectors.card.aliasPlaceholder")}
-            aria-label={t("connectors.aliasAriaAnother", { service: connector.label })}
-            className={cn(CARD_FIELD, "w-full")}
-          />
-        </form>
-      ) : errorLine}
+      {errorLine}
+      {flow?.askAddress && (
+        <button type="button" onClick={openApp} className="mx-4 mb-3 self-start text-[12px] leading-4 tracking-[0.015em] text-ink/[0.68] underline">{t("connectApps.address.open")}</button>
+      )}
       {authorizationUrl && (
         <a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => {
           if (!reusableConnectionUrl(pendingAuthorization)) {

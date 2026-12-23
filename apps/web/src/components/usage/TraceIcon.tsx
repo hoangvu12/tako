@@ -8,7 +8,7 @@ import type { Bot } from "@/state/store";
 import type { TraceToolIcon } from "../../../../../packages/shared/usage-trace";
 import { BotAvatar } from "../Avatar";
 import { loadAppCards } from "../bot-settings/useBotApps";
-import { ServiceIcon, type ToolkitCard } from "../ServiceIcon";
+import { ServiceIcon, type AppCard } from "../ServiceIcon";
 
 const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
   search: Search, web: Globe, browser: Globe, computer: Monitor, phone: Smartphone, files: FileText, terminal: SquareTerminal,
@@ -18,11 +18,11 @@ const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
 
 const BOX = "flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-raised";
 
-let cards: ReadonlyMap<string, ToolkitCard> | null = null;
+let cards: ReadonlyMap<string, AppCard> | null = null;
 
 /** The connected-app catalog's cards, fetched once for every trace on the page. */
-export function useAppCards(): ReadonlyMap<string, ToolkitCard> {
-  const [loaded, setLoaded] = useState(cards ?? new Map<string, ToolkitCard>());
+export function useAppCards(): ReadonlyMap<string, AppCard> {
+  const [loaded, setLoaded] = useState(cards ?? new Map<string, AppCard>());
   useEffect(() => {
     if (cards) return;
     let current = true;
@@ -35,12 +35,12 @@ export function useAppCards(): ReadonlyMap<string, ToolkitCard> {
   return loaded;
 }
 
-export function appName(app: string | undefined, catalog: ReadonlyMap<string, ToolkitCard>): string | undefined {
+export function appName(app: string | undefined, catalog: ReadonlyMap<string, AppCard>): string | undefined {
   if (!app) return undefined;
   return catalog.get(app)?.label ?? app.charAt(0).toUpperCase() + app.slice(1);
 }
 
-export function ToolIcon({ icon, app, catalog, error = false }: { icon: TraceToolIcon; app?: string; catalog: ReadonlyMap<string, ToolkitCard>; error?: boolean }) {
+export function ToolIcon({ icon, app, catalog, error = false }: { icon: TraceToolIcon; app?: string; catalog: ReadonlyMap<string, AppCard>; error?: boolean }) {
   if (icon === "app" && app) {
     const card = catalog.get(app);
     return (

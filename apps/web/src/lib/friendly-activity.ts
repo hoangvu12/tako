@@ -2,6 +2,7 @@ import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
 import { t, tOptional } from "./i18n";
+import { appLabel, appToolCall } from "./app-tools";
 import { phraseCycle, turnNowPhrases, type LiveActivityPhrases } from "./live-activity";
 import { tokenApp } from "../../../../packages/shared/app-tokens";
 import { stepPhrases } from "./live-step-words";
@@ -136,14 +137,14 @@ const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs
 const OWN_SERVERS = new Set(["dusk", "agents", "ogb", "omb", "duskbot", "computer", "browser", "harness"]);
 
 /** The outside service a tool call works in, by its MCP server or a connected-app tool's name, as a person names it. */
-export function toolService(name: string | undefined): string | null {
+export function toolService(name: string | undefined, input?: string): string | null {
+  const inApp = appToolCall(name ?? "", input);
+  if (inApp) return inApp.app ? appLabel(inApp.app) : null;
   const server = /^mcp__([^_]+(?:-[^_]+)*)__(.+)$/.exec(name ?? "");
   if (!server) return null;
-  const [, id, tool] = server;
+  const id = server[1];
   if (OWN_SERVERS.has(id!.toLowerCase())) return null;
-  const raw = id!.toLowerCase() === "composio" ? /^([A-Za-z]+)_/.exec(tool!)?.[1] : id;
-  if (!raw) return null;
-  return tokenApp(raw.toLowerCase())?.label ?? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+  return tokenApp(id!.toLowerCase())?.label ?? id!.charAt(0).toUpperCase() + id!.slice(1).toLowerCase();
 }
 
 /** The typing pool's phase is the line's own "Writing" phase, which comes and goes at once. */
@@ -181,7 +182,7 @@ export function friendlyNowPhrases(status: LiveStatus | null, message?: Message,
   const tool = (status && "tool" in status ? status.tool : undefined) ?? (message?.kind === "activity" && message.tool?.ok === undefined ? message.tool?.name : undefined);
   const byTool = toolPool(tool);
   if (byTool) return phrases(byTool);
-  const service = toolService(tool);
+  const service = toolService(tool, message?.kind === "activity" && message.tool?.name === tool ? message.tool?.input : undefined);
   if (service) return { phase: `friendly:service:${service}`, phrases: [t("chat.friendly.service", { service })] };
   if (!now) return phrases("generic");
   if (now.phase === "chat.activity.thinking") return phrases("thinking");

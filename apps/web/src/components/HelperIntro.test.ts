@@ -8,7 +8,7 @@ import { setWelcomingBot, stageIntro } from "@/lib/default-bot";
 import { setLocale, t } from "@/lib/i18n";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
-import { rememberConnectorStatus } from "@/lib/connected-apps";
+import { noteConnectedAccounts } from "@/lib/connected-apps";
 
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
@@ -220,9 +220,9 @@ describe("in the chat (Simple mode)", () => {
   });
 
   it("fits the first jobs to a connected inbox and calendar", async () => {
-    rememberConnectorStatus({ gmail: { connected: true }, googlecalendar: { connected: true } } as Parameters<typeof rememberConnectorStatus>[0], true);
+    noteConnectedAccounts(["gmail", "googlecalendar"].map((app) => ({ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 })));
     await show();
-    rememberConnectorStatus({}, true);
+    noteConnectedAccounts([]);
     expect(asks()).toEqual(["Summarize my inbox", "What's on my calendar today?", "Help me plan my week"]);
   });
 

@@ -5,16 +5,18 @@ import { t } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { apiOf } from "@/lib/device-api";
 import type { Bot } from "@/state/store";
+import { appListingsById } from "@/lib/app-listings";
+import { preloadConnectedApps, useConnectedApps, connectedAppIds, type ConnectedApps } from "@/lib/connected-apps";
+import { appLogoAddress, listingDomain } from "@/lib/site-icon";
 import type { ConnectorScope } from "../../../../../packages/shared/connector-scopes";
 import { EMAIL_SLUG, type EmailStatus } from "../../../../../packages/shared/email";
-import { connectedAppsOn, type ConnectorInventory } from "@/lib/connected-apps";
-import type { ToolkitCard } from "../ServiceIcon";
+import type { AppCard } from "../ServiceIcon";
 
 export interface BotApp {
   slug: string;
   label: string;
   blurb: string;
-  card: Pick<ToolkitCard, "logo" | "domain" | "label">;
+  card: Pick<AppCard, "logo" | "domain" | "label">;
   scope: ConnectorScope | null;
 }
 
@@ -24,40 +26,30 @@ export interface BotApps {
   connectedSlugs: string[];
 }
 
-const cardsRequests = new Map<string, Promise<Map<string, ToolkitCard>>>();
-export function loadAppCards(deviceId = THIS_DEVICE): Promise<Map<string, ToolkitCard>> {
-  const asked = cardsRequests.get(deviceId);
-  if (asked) return asked;
-  const request = apiOf(deviceId)("/api/connectors/catalog")
-    .then((response: { cards?: ToolkitCard[] }) => new Map((response.cards ?? []).map((card) => [card.slug, card])))
-    .catch(() => {
-      cardsRequests.delete(deviceId);
-      return new Map<string, ToolkitCard>();
-    });
-  cardsRequests.set(deviceId, request);
-  return request;
+export async function loadAppCards(): Promise<Map<string, AppCard>> {
+  const listings = await appListingsById().catch(() => null);
+  return new Map([...(listings?.values() ?? [])].map((listing) => [listing.id, {
+    slug: listing.id, label: listing.label, blurb: listing.about, logo: appLogoAddress(listing.id), domain: listingDomain(listing.website),
+  }]));
 }
 
 function slugLabel(slug: string): string {
   return slug.charAt(0).toUpperCase() + slug.slice(1).replace(/[_-]+/g, " ");
 }
 
-/** Email is connected natively, not through the Composio inventory, so it brings its own card. */
-export function emailAppCard(): Pick<ToolkitCard, "logo" | "domain" | "label"> & { blurb: string } {
+export function emailAppCard(): Pick<AppCard, "logo" | "domain" | "label"> & { blurb: string } {
   return { logo: null, domain: null, label: t("email.title"), blurb: t("email.description") };
 }
 
 export function botAppsFrom(
   bot: Pick<Bot, "composio" | "connectorScopes" | "connectorTools">,
-  inventory: ConnectorInventory | null,
-  cards: ReadonlyMap<string, ToolkitCard>,
+  connected: ConnectedApps,
+  cards: ReadonlyMap<string, AppCard>,
   email: EmailStatus | null = null,
 ): BotApps {
-  if (!inventory) return { phase: "loading", apps: [], connectedSlugs: [] };
-  if (!inventory.authoritative) return { phase: "unknown", apps: [], connectedSlugs: [] };
-  const connectedSlugs = Object.entries(inventory.services)
-    .filter(([, status]) => status.connected)
-    .map(([slug]) => slug);
+  if (connected.state === "unread") return { phase: "loading", apps: [], connectedSlugs: [] };
+  if (connected.state === "home-offline" || connected.state === "failed") return { phase: "unknown", apps: [], connectedSlugs: [] };
+  const connectedSlugs = connectedAppIds(connected.accounts);
   if (email?.state === "connected" && !connectedSlugs.includes(EMAIL_SLUG)) connectedSlugs.push(EMAIL_SLUG);
   connectedSlugs.sort((a, b) => a.localeCompare(b));
   const apps = connectedSlugs.map((slug) => {
@@ -78,24 +70,17 @@ export function botAppsFrom(
   return { phase: "ready", apps, connectedSlugs };
 }
 
-interface AppsRead { inventory: ConnectorInventory | null; cards: ReadonlyMap<string, ToolkitCard>; email: EmailStatus | null }
-interface DeviceApps extends AppsRead { deviceId: string }
-const NOTHING_READ: AppsRead = { inventory: null, cards: new Map(), email: null };
-
 export function useBotApps(bot: Bot): BotApps {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
-  const [read, setRead] = useState<DeviceApps>({ deviceId, ...NOTHING_READ });
+  const connected = useConnectedApps();
+  const [cards, setCards] = useState<ReadonlyMap<string, AppCard>>(new Map());
+  const [mailbox, setMailbox] = useState<{ deviceId: string; email: EmailStatus } | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    const note = (part: Partial<DeviceApps>) => { if (!cancelled) setRead((last) => ({ ...(last.deviceId === deviceId ? last : { deviceId, ...NOTHING_READ }), ...part })); };
-    void connectedAppsOn(deviceId).then((inventory) => note({ inventory }));
-    void loadAppCards(deviceId).then((cards) => note({ cards }));
-    void apiOf(deviceId)("/api/email").then((email: EmailStatus) => note({ email })).catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    let alive = true;
+    void preloadConnectedApps();
+    void loadAppCards().then((found) => { if (alive) setCards(found); });
+    apiOf(deviceId)<EmailStatus>("/api/email").then((email) => { if (alive) setMailbox({ deviceId, email }); }).catch(() => {});
+    return () => { alive = false; };
   }, [deviceId]);
-
-  const { inventory, cards, email } = read.deviceId === deviceId ? read : NOTHING_READ;
-  return botAppsFrom(bot, inventory, cards, email);
+  return botAppsFrom(bot, connected, cards, mailbox?.deviceId === deviceId ? mailbox.email : null);
 }

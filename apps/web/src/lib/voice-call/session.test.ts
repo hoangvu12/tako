@@ -307,7 +307,7 @@ describe("VoiceCallSession", () => {
     await session.start();
     session.update({ busy: true, approval: null, question: null, step: { id: "old", tool: "WebSearch" } });
     expect(player.say).not.toHaveBeenCalled();
-    session.update({ busy: true, approval: null, question: null, step: { id: "new", tool: "mcp__composio__COMPOSIO_SEARCH_TOOLS" } });
+    session.update({ busy: true, approval: null, question: null, step: { id: "new", tool: "mcp__apps__find_app_actions" } });
     expect(player.say).toHaveBeenCalledWith("One sec, I'm checking");
   });
 
@@ -318,7 +318,7 @@ describe("VoiceCallSession", () => {
     step("s1", "Bash");
     step("s2", "Read");
     await advance(6_500);
-    step("s3", "mcp__composio__COMPOSIO_SEARCH_TOOLS");
+    step("s3", "mcp__apps__find_app_actions");
     await advance(6_500);
     step("s4", "WebSearch");
     await advance(6_500);
@@ -328,13 +328,13 @@ describe("VoiceCallSession", () => {
     const said = player.say.mock.calls.map((call) => (call as unknown[])[0]);
     expect(said).toEqual(["One sec, I'm checking", "Still checking, hang on", "Checking online, one sec", "One sec, I'm checking", "Checking with the team"]);
     for (let i = 1; i < said.length; i += 1) expect(said[i]).not.toBe(said[i - 1]);
-    expect(said.join(" ")).not.toMatch(/running|COMPOSIO|mcp|Bash/i);
+    expect(said.join(" ")).not.toMatch(/running|find_app|mcp|Bash/i);
   });
 
   it("says each step plainly in Detailed, and nothing in Off", async () => {
     const detailed = harness();
     await detailed.session.start();
-    detailed.session.update({ busy: true, approval: null, question: null, step: { id: "a", tool: "mcp__composio__COMPOSIO_SEARCH_TOOLS" }, progress: "detailed" });
+    detailed.session.update({ busy: true, approval: null, question: null, step: { id: "a", tool: "mcp__apps__find_app_actions" }, progress: "detailed" });
     await detailed.advance(6_500);
     detailed.session.update({ busy: true, approval: null, question: null, step: { id: "b", tool: "Read" }, progress: "detailed" });
     expect(detailed.player.say.mock.calls.map((call) => (call as unknown[])[0])).toEqual(["Working on it", "reading a file"]);
