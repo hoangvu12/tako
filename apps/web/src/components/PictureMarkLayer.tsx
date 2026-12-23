@@ -145,7 +145,7 @@ function NoteBox({ mark, marks, style, reduced }: { mark: NotedMark; marks: Pict
       data-picture-note=""
       style={{ ...style, "--mark": mark.colour } as CSSProperties}
       className={cn(
-        "absolute z-[3] rounded-[14px] border border-ink/[0.12] bg-composer/[0.92] text-ink backdrop-blur-[16px] backdrop-saturate-[1.2]",
+        "absolute z-[3] rounded-[14px] bg-composer/[0.92] p-px inset-ring inset-ring-ink/[0.12] text-ink backdrop-blur-[16px] backdrop-saturate-[1.2]",
         "shadow-[0_0_0_1px_color-mix(in_srgb,var(--mark)_40%,transparent),0_8px_24px_-6px_rgb(0_0_0/0.1)] [:root[data-scheme=dark]_&]:shadow-[0_0_0_1px_color-mix(in_srgb,var(--mark)_40%,transparent),0_8px_24px_-6px_rgb(0_0_0/0.4)]",
         "transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0",
         !reduced && "starting:scale-[0.94]",

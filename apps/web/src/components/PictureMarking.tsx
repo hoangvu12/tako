@@ -132,6 +132,7 @@ export function usePictureMarks(image: ViewerImage, natural: Size | undefined, a
   };
   const closeNote = () => setNote(null);
   const send = async () => {
+    if (sending) return;
     closeNote();
     setListed(false);
     if (natural && await chat.send(image, natural)) after.sent(image);
