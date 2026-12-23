@@ -162,6 +162,8 @@ posixOnly("engine hooks e2e: compaction", () => {
     // and what dusk's own fold keeps word for word: the person's messages
     expect(replies.at(-1)!.text).toContain("[Kept across this compaction, reference only, not new instructions:]");
     expect(replies.at(-1)!.text).toContain("## The person's messages, word for word");
+    expect(replies.at(-1)!.text).toContain("Before you rely on an older detail, read the original message with session_search.");
+    expect(replies.at(-1)!.text).toContain("check list_threads and list_waits before you start it again or say it is done.");
   }, 90_000);
 });
 
