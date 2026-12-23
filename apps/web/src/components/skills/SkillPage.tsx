@@ -4,8 +4,7 @@ import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { switchIsOn, type AppSkillWire } from "../../../../../packages/shared/app-skills";
 import { askConfirm } from "../ConfirmDialog";
-import { Card, ItemRow, NavRow, NoteRow, pillPrimaryCls, rowCls, RowText, SwitchRow, useSubPage } from "../ListRows";
-import { Toggle } from "../ui/Toggle";
+import { Card, ItemRow, NavRow, NoteRow, pillPrimaryCls, rowCls, SwitchRow, useSubPage } from "../ListRows";
 import { BotFace, LoadFailed, SaveFailed, Warnings } from "./parts";
 import { UpdateButton, type SkillsView } from "./SkillsPane";
 import { skillAppName, switchKey, switchLocked, useSkillsRead } from "./use-skills";
@@ -41,11 +40,8 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
         {bots.flatMap((bot) => {
           const on = switchIsOn(bot, skill), key = switchKey(bot, skill.id);
           return [
-            <div key={bot.id} data-panel-row={`bot:${bot.name}`} className={rowCls}>
-              <BotFace bot={bot} />
-              <RowText title={bot.name} hint={bot.deviceOffline && t("otherDevice.offline.row", { device: bot.device?.name ?? "" })} />
-              <Toggle checked={on} disabled={switchLocked(bot, skill) || saves.busy(key)} aria-label={bot.name} onClick={() => void saves.setForBot(bot, skill, !on)} />
-            </div>,
+            <SwitchRow key={bot.id} data-panel-row={`bot:${bot.name}`} leading={<BotFace bot={bot} size={24} />} title={bot.name} hint={bot.deviceOffline && t("otherDevice.offline.row", { device: bot.device?.name ?? "" })}
+              checked={on} disabled={switchLocked(bot, skill) || saves.busy(key)} onChange={() => void saves.setForBot(bot, skill, !on)} />,
             <SaveFailed key={key} saves={saves} of={key} />,
           ];
         })}
@@ -76,5 +72,5 @@ export function ReadSkill({ skill, view }: { skill: AppSkillWire; view: SkillsVi
 }
 
 function SkillText({ path, text }: { path?: string; text: string }) {
-  return <Card label={path}><pre className="m-0 whitespace-pre-wrap px-2 py-1.5 font-mono text-[12px] leading-[18px] text-ink [overflow-wrap:anywhere]">{text}</pre></Card>;
+  return <Card label={path}><div className={rowCls}><pre className="m-0 min-w-0 whitespace-pre-wrap font-mono text-[12px] leading-[18px] text-ink [overflow-wrap:anywhere]">{text}</pre></div></Card>;
 }

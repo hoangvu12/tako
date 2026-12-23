@@ -128,7 +128,7 @@ export function RowIcon({ icon: Icon }: { icon: GlyphIcon }) {
   );
 }
 
-function RowValue({ value, id }: { value?: ReactNode; id?: string }) {
+export function RowValue({ value, id }: { value?: ReactNode; id?: string }) {
   if (value === undefined || value === null || value === "" || value === false) return null;
   return <span id={id} data-panel-value="" className={valueCls}>{value}</span>;
 }
@@ -216,6 +216,7 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
   onOpen?: () => void;
   disabled?: boolean;
   children?: ReactNode;
+  "data-panel-row"?: string;
   "data-login-row"?: string;
   "data-login-detail"?: string;
   "data-saved-secret"?: string;
@@ -231,13 +232,13 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
   return (
     <Row {...rest} className={cn(rowCls, "relative", onOpen && !disabled && "hover:bg-ink/[0.035]")}>
       {onOpen ? (
-        <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
+        <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : value ? `${id}-title ${id}-value` : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
           disabled={disabled} onClick={onOpen}
           className={cn(wordsCls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>
           {words}
         </button>
       ) : <div title={tooltip} className={wordsCls}>{words}</div>}
-      <RowValue value={value} />
+      <RowValue value={value} id={`${id}-value`} />
       <div className={cn(rowEndCls, "relative shrink-0")}>{children}</div>
       {onOpen && <ChevronRight size={14} className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
     </Row>
@@ -245,10 +246,11 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
 }
 
 /** A plain on/off: the name, and Grok's switch on the right (a bot's own colours when given). */
-export function SwitchRow({ title, hint, icon, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
+export function SwitchRow({ title, hint, icon, leading, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   icon?: GlyphIcon;
+  leading?: ReactNode;
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
@@ -262,6 +264,7 @@ export function SwitchRow({ title, hint, icon, checked, onChange, disabled, tone
   return (
     <div {...rest} className={rowCls}>
       {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} />
       {extra}
       <Toggle
