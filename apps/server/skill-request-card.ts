@@ -1,9 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { redactSecretsInText } from "./redact.ts";
-import { appSkill } from "./app-skills/list.ts";
-import { writtenFiles, type WrittenFile } from "./app-skills/written.ts";
+import { appSkill, appSkillText } from "./app-skills/list.ts";
+import type { WrittenFile } from "./app-skills/written.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
+import type { SkillsChange } from "../../packages/shared/skills-change.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 
 export function skillCardCopy(staged: {
   action: "create" | "update";
@@ -26,15 +28,21 @@ export function skillCardCopy(staged: {
 
 /** The installed version an update replaces, for Undo; undefined when it cannot be restored exactly. */
 export function previousSkillVersion(staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
-  const skill = staged.action === "update" ? appSkill(staged.name) : undefined, files = skill && writtenFiles(skill.id);
-  if (!files) return undefined;
-  const [skillMd, ...references] = files;
-  return { preview: skillMd!.content, source: skill.source, ...(references.length ? { references } : {}) };
+  const skill = staged.action === "update" ? appSkill(staged.name) : undefined, text = skill && appSkillText(skill.id);
+  return text ? { preview: text.skillMd, source: skill.source, revision: skill.revision } : undefined;
 }
 
 export function skillRequestReferences(staged: { files: WrittenFile[]; referencesSha256?: string }): Pick<SkillRequestCardData, "references" | "referencesSha256"> {
   if (!staged.referencesSha256) return {};
   return { references: staged.files.filter((file) => file.path !== "SKILL.md"), referencesSha256: staged.referencesSha256 };
+}
+
+const DID: Record<SkillsChange["did"], string> = { import: "Imported", add: "Added", update: "Updated", enable: "Switched on", disable: "Switched off", remove: "Removed" };
+
+/** The chat's line for a change made with manage_bot_skills. Its words here are for clients that do not know it yet. */
+export function skillsChangeCard(change: SkillsChange): OptionCardData {
+  const { did, skills, bots } = change, whom = bots === "everyone" ? " for every bot" : bots?.length ? ` for ${bots.join(", ")}` : "";
+  return { title: `${DID[did]} ${skills.length > 1 ? `${skills.length} skills` : `skill ${skills[0]}`}${whom}`, subtitle: skills.join(", "), options: [], answered: "allow", autoApplied: true, requestId: randomUUID(), tool: "manage_bot_skills", skillsChange: change };
 }
 
 export function parseSkillManageReferences(value: unknown): WrittenFile[] | { error: string } {

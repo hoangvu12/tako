@@ -6,7 +6,6 @@ import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
 
 const givesInstructions = (input: Record<string, unknown>) => input.soul !== undefined;
-const switchesOn = (input: Record<string, unknown>) => input.enabled === true || input.everyBot === true;
 const SENDING_SETTINGS = "the bot's Permissions";
 
 export const BOTS: readonly Action[] = [
@@ -87,18 +86,6 @@ export const BOTS: readonly Action[] = [
   action("bot.bot-api-new-key", "POST /api/bots/:id/bot-api/new-key", "Mint a new key for a bot's API", {}, { risk: "approval" }),
   action("device-move.plan", "GET /api/device-moves/:botId/plan", "See what a bot would leave behind if it moved to another device", { deviceId: z.string() }, { risk: "everyday", otherDevice: true }),
   action("device-move.start", "POST /api/device-moves/:botId", "Move a bot to another device", { deviceId: z.string() }, { risk: "approval", otherDevice: true }),
-  action("skill.list", "GET /api/bots/:id/skills", "List a bot's skills", {}, { risk: "everyday" }),
-  action("skill.read", "GET /api/bots/:id/skills/:name", "Read one of a bot's skills", {}, { risk: "everyday" }),
-  action("skill.add-text", "POST /api/bots/:id/skill-template", "Add a skill from the text of its SKILL.md", { text: z.string() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.take-away", "DELETE /api/bots/:id/skills/:name", "Take a skill away from a bot; one no other bot has on leaves the app", {}, { risk: "approval" }),
-  action("skill.all", "GET /api/app-skills", "List every skill in the app", {}, { risk: "everyday" }),
-  action("skill.all-read", "GET /api/app-skills/:skillId", "Read one of the app's skills and its files", {}, { risk: "everyday" }),
-  action("skill.add-link", "POST /api/app-skills", "Add a skill from a link to the app, off for every bot", { source: z.string() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.importable", "GET /api/app-skills/import", "List the skills of the AI apps on this device that the app does not have", {}, { risk: "everyday" }),
-  action("skill.import", "POST /api/app-skills/import", "Import skills of the AI apps on this device, on for the bot named", { ids: z.array(z.string()), botId: z.string().optional() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.update", "POST /api/app-skills/:skillId/update", "Replace an imported skill's text with its original's; evenIfChanged replaces changes made in the app too", { evenIfChanged: z.boolean().optional() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.every-bot", "PATCH /api/app-skills/:skillId", "Give a skill to every bot, or only to the ones it is switched on for", { everyBot: z.boolean() }, { risk: "approval", writesInstructions: switchesOn }),
-  action("skill.remove", "DELETE /api/app-skills/:skillId", "Remove a skill from the app", {}, { risk: "approval" }),
   action("memory.list", "GET /api/bots/:id/library", "View a bot's memory library and the person's shared profile", {}, { risk: "everyday" }),
   action("memory.search", "GET /api/bots/:id/library/search", "Search a bot's memory", { query: z.string().optional(), path: z.string().optional(), within: z.string().optional(), limit: z.number().optional() }, { risk: "everyday" }),
   action("memory.add", "POST /api/bots/:id/library/facts", "Save a fact in a bot's memory", { type: z.string(), fact: z.string(), meta: z.unknown().optional() }, { risk: "everyday" }),

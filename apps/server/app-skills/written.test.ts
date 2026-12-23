@@ -115,6 +115,31 @@ describe("a bot's update of a skill", () => {
   });
 });
 
+describe("a skill no bot wrote", () => {
+  const imported = () => skillInApp("travel", { skillMd: skillMd("travel"), files: { "scripts/prices.py": "print(1)\n", "references/Old Notes.md": "Notes.\n" }, source: "~/.claude/skills/travel",
+    origin: { device: "laptop", app: "claudeCode", path: "/travel" } });
+  const better = { path: "SKILL.md", content: skillMd("travel", "Plans trips and checks prices.") };
+
+  it("changes when the person asked for it by name, also for a bot that has it off, keeping its other files, where it came from and its switches", () => {
+    const { store, newBot, uses } = writers(), nova = newBot(), quill = newBot();
+    const travel = imported();
+    store.patchBot(quill.id, { skillsOn: [travel.id] });
+    const change = (asked: boolean) => stageSkillWrite(store.bot(nova.id)!, { action: "update", targetName: "travel", files: [better], asked });
+    expect(change(false)).toMatchObject({ error: expect.any(String) });
+    store.patchBot(nova.id, { skillsOn: [travel.id] });
+    expect(change(false), "on for the bot, and still not its own to change").toMatchObject({ error: expect.stringContaining("only when the person asks") });
+    store.patchBot(nova.id, { skillsOn: [] });
+    const staged = change(true);
+    if ("error" in staged) throw new Error(staged.error);
+    applyStagedSkillWrite(store.bot(nova.id)!, staged.id, () => {});
+    expect(appSkill("travel")).toMatchObject({ id: travel.id, description: "Plans trips and checks prices.", source: travel.source, origin: travel.origin });
+    expect(appSkillText("travel")!.files.map((file) => file.path).sort()).toEqual(["references/Old Notes.md", "scripts/prices.py"]);
+    expect([uses(nova.id), uses(quill.id)]).toEqual([[], ["travel"]]);
+    expect(undoSkillWrite({ stagedId: staged.id, action: "update", previous: { skillMd: skillMd("travel"), source: travel.source, revision: travel.revision } })).toMatchObject({ revision: travel.revision });
+    expect(appSkillText("travel")).toMatchObject({ skillMd: skillMd("travel"), files: [{}, {}] });
+  });
+});
+
 describe("Undo of a skill a bot saved", () => {
   it("takes a new one out of the app", () => {
     const { newBot, write, uses } = writers(), nova = newBot();

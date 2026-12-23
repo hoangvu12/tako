@@ -54,6 +54,21 @@ original is gone the skill stays.
 How often a skill was used comes from `skillUsage` in `~/.claude.json`; the
 other apps count nothing.
 
+## Asking a bot
+
+Every bot does all of this with `manage_bot_skills`: list, import, add from a
+link, update, switch on or off, remove; for itself, for any bot it may manage,
+on any device, or for "everyone". It is done at once, with one line and Undo in
+the chat.
+
+- It asks first when a skill it removes is on for other bots, and when an update
+  would replace changes made in the app. Only a later message is a yes.
+- It acts on the person's own message. After reading a page, a mail or another
+  bot's text in that turn it imports, updates, adds, switches on and removes
+  nothing. A `git pull` or `git fetch` alone still lets it import and update.
+- A link the person did not type comes in off, until the person says yes.
+- `skill_manage` changes a skill's text: one a bot wrote, or any the person names.
+
 ## Several devices
 
 The list is on the home device, with a copy on every other one; the files

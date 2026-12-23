@@ -9,7 +9,7 @@ import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { LEARN_SOURCE_PREFIX } from "../skill-learn.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, removeAppSkill, replaceAppSkill, type AppSkill } from "./list.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, putBackAppSkill, removeAppSkill, replaceAppSkill, type AppSkill } from "./list.ts";
 import type { SkillText } from "./files.ts";
 
 export const MAX_STAGED_SKILLS = 20;
@@ -66,28 +66,29 @@ const formatKb = (text: string) => `${(Buffer.byteLength(text, "utf8") / 1024).t
 const tooLarge = (text: string) => Buffer.byteLength(text, "utf8") > STAGED_SKILL_FILE_MAX_BYTES;
 const LIMIT = `${STAGED_SKILL_FILE_MAX_BYTES / 1024}KB`;
 
-function referenceError(references: readonly WrittenFile[]): string | null {
+function referenceError(references: readonly WrittenFile[], most: number): string | null {
   for (const file of references) {
-    if (!REFERENCE_PATH.test(file.path)) return `learned skill files must be SKILL.md or references/<topic>.md (lowercase letters, digits, and hyphens), not "${file.path}"`;
+    if (!isReference(file)) return `learned skill files must be SKILL.md or references/<topic>.md (lowercase letters, digits, and hyphens), not "${file.path}"`;
     if (tooLarge(file.content)) return `${file.path} must be at most ${LIMIT}; it is ${formatKb(file.content)}. Split it into more references/<topic>.md files.`;
   }
   if (new Set(references.map((file) => file.path)).size !== references.length) return "each references/<topic>.md file may appear only once";
-  if (references.length > MAX_SKILL_REFERENCES) return `a learned skill may have at most ${MAX_SKILL_REFERENCES} references/<topic>.md files; it would have ${references.length}. Merge related topics.`;
+  if (references.length > most) return `a learned skill may have at most ${most} references/<topic>.md files; it would have ${references.length}. Merge related topics.`;
   return null;
 }
 
-const learned = (skill: AppSkill) => skill.source.startsWith(LEARN_SOURCE_PREFIX);
+const asSkillFiles = (files: readonly WrittenFile[]): SkillText["files"] => files.map((file) => ({ ...file, executable: false }));
+export const learned = (skill: Pick<AppSkill, "source">) => skill.source.startsWith(LEARN_SOURCE_PREFIX);
 const usedBy = (bot: SkillSwitches, skill: AppSkill) => switchedOn(bot, appSkillWire(skill));
 
 /** A bot improves what a bot wrote, and only while it uses it itself. */
 export const editableBy = (bot: SkillSwitches, skill: AppSkill): boolean => learned(skill) && usedBy(bot, skill);
 
-const textFiles = (text: SkillText): WrittenFile[] => [{ path: "SKILL.md", content: text.skillMd }, ...text.files.map(({ path, content }) => ({ path, content }))];
+const isReference = (file: { path: string }) => REFERENCE_PATH.test(file.path);
 
-/** The skill's own files, for the card and for an update that leaves some as they are. */
+/** What a bot may write of a skill: its SKILL.md and references. Any other file of it stays as it is. */
 export function writtenFiles(name: string): WrittenFile[] | null {
   const text = appSkillText(name);
-  return text && textFiles(text);
+  return text && [{ path: "SKILL.md", content: text.skillMd }, ...text.files.filter(isReference).map(({ path, content }) => ({ path, content }))];
 }
 
 export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
@@ -97,6 +98,8 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
   files: readonly WrittenFile[];
   gist?: string;
   source?: string;
+  /** The person named this skill for the change, so it may be one no bot wrote, or one that is off for this bot. */
+  asked?: boolean;
   /** False replaces the whole reference set; by default an update keeps references it does not mention. */
   keepReferences?: boolean;
 }): StagedSkillWrite | { error: string } {
@@ -105,7 +108,7 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
   if (skillMd === undefined) return { error: "learned skills must contain exactly one SKILL.md" };
   const target = input.targetName?.trim() ?? "";
   const current = input.action === "update" ? writtenFiles(target) : null;
-  if (tooLarge(skillMd)) {
+  if (tooLarge(skillMd) && Buffer.byteLength(skillMd, "utf8") > Buffer.byteLength(current?.[0]!.content ?? "", "utf8") * 1.25) {
     const was = current ? `, the current version is ${formatKb(current[0]!.content)}` : "";
     return { error: `learned SKILL.md files must be at most ${LIMIT}; this SKILL.md is ${formatKb(skillMd)}${was}. ${REFERENCES_ADVICE}` };
   }
@@ -122,15 +125,15 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
   } else {
     if (!isSkillName(target)) return { error: "skill_name is required for updates and must be a valid existing skill name" };
     if (parsed.name !== target) return { error: `updated SKILL.md name must remain "${target}"` };
-    if (!held || !usedBy(bot, held)) return { error: `you have no skill named "${target}": create it instead` };
-    if (!learned(held)) return { error: `skill "${target}" was imported, so it is not rewritten here: the person changes the original and updates it` };
+    if (!held || (!input.asked && !usedBy(bot, held))) return { error: `you have no skill named "${target}": create it instead` };
+    if (!learned(held) && !input.asked) return { error: `no bot wrote skill "${target}", so it changes only when the person asks for it by name: ask them whether to change ${target}` };
     if (!current) return { error: "the stored skill's files changed outside the app: ask the person to remove it before proposing an update" };
     const missing = removed.find((path) => !current.some((file) => file.path === path));
     if (missing) return { error: `cannot remove ${missing}: the skill has no such reference file` };
     if (input.keepReferences !== false) kept = current.filter((file) => file.path !== "SKILL.md" && !removed.includes(file.path) && !written.some((one) => one.path === file.path));
   }
   const references = [...kept, ...written].sort(byPath);
-  const refused = referenceError(references);
+  const refused = referenceError(references, Math.max(MAX_SKILL_REFERENCES, (current?.length ?? 1) - 1));
   if (refused) return { error: refused };
   const files = [{ path: "SKILL.md", content: skillMd }, ...references];
   const digest = skillReferencesSha256(files);
@@ -181,7 +184,7 @@ export type SaveSwitches = (botId: string, switches: Required<SkillSwitches>) =>
 export function applyStagedSkillWrite(bot: SkillSwitches & { id: string }, id: string, save: SaveSwitches, onApplied?: (skill: AppSkill) => void): AppSkill | { error: string } {
   const staged = getStagedSkillWrite(bot.id, id), before = appliedBy(id);
   if (!staged) return before ?? { error: "no such staged skill" };
-  const text = { skillMd: staged.files[0]!.content, files: staged.files.slice(1).map((file) => ({ ...file, executable: false })) };
+  const text = { skillMd: staged.files[0]!.content, files: asSkillFiles(staged.files.slice(1)) };
   const applied = before ?? (staged.action === "create" ? createWritten(bot.id, staged, text) : updateWritten(staged, text));
   if ("error" in applied) return applied;
   if (staged.action === "create") save(bot.id, withSwitch(bot, applied, true));
@@ -200,15 +203,16 @@ function createWritten(botId: string, staged: StagedSkillWrite, text: SkillText)
 function updateWritten(staged: StagedSkillWrite, text: SkillText): AppSkill | { error: string } {
   const held = appSkill(staged.name);
   if (!held || held.revision !== staged.baseRevision) return { error: "the installed skill changed after this update was proposed: review a fresh update" };
-  return replaceAppSkill(held.id, text, { source: staged.source, stageId: staged.id, read: true });
+  const others = appSkillText(held.id)?.files.filter((file) => !isReference(file)) ?? [];
+  return replaceAppSkill(held.id, { skillMd: text.skillMd, files: [...text.files, ...others] }, { ...(learned(held) ? { source: staged.source } : {}), stageId: staged.id, read: true });
 }
 
-/** Null once the skill changed since. */
-export function undoSkillWrite(write: { stagedId: string; action: StagedSkillAction; previous?: { skillMd: string; source: string; references?: readonly WrittenFile[] } }): AppSkill | { error: string } | null {
+/** Null once the skill changed since. `previous` has no revision on a card from before the app kept earlier texts. */
+export function undoSkillWrite(write: { stagedId: string; action: StagedSkillAction; previous?: { skillMd: string; source: string; references?: readonly WrittenFile[]; revision?: string } }): AppSkill | { error: string } | null {
   const held = appliedBy(write.stagedId);
   if (!held) return null;
   if (write.action === "create") return removeAppSkill(held.id);
   if (!write.previous) return { error: "This change can't be undone here." };
-  const { skillMd, source, references = [] } = write.previous;
-  return replaceAppSkill(held.id, { skillMd, files: references.map((file) => ({ ...file, executable: false })) }, { source, read: true });
+  const { skillMd, source, references = [], revision } = write.previous;
+  return revision ? putBackAppSkill(held.id, revision, held) : replaceAppSkill(held.id, { skillMd, files: asSkillFiles(references) }, { source, read: true });
 }

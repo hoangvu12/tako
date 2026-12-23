@@ -6,6 +6,7 @@ import { appliedLines, ApprovalCard } from "./ApprovalCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt, type Pending } from "./PendingApproval";
 import { StoreProvider, type Bot, type InstanceInfo, type Message, type OptionCardData } from "@/state/store";
 import { skillRequestBehavior } from "../../../../packages/shared/skill-request";
+import type { SkillsChange } from "../../../../packages/shared/skills-change";
 
 const routineRequest = {
   version: 1 as const,
@@ -278,6 +279,17 @@ describe("ApprovalCard learned skills", () => {
     expect(markup).toContain(">Undo<");
     const undone = renderToStaticMarkup(createElement(ApprovalCard, { message: { ...message, card: { ...message.card!, undone: true } }, threadId: "thread-1" }));
     expect(undone).not.toContain(">Undo<");
+  });
+
+  it("says what a bot changed in the app's skills in one line, with Undo until it is undone", () => {
+    const line = (change: Omit<SkillsChange, "undo">, undone?: true) => renderToStaticMarkup(createElement(ApprovalCard, { threadId: "thread-1", message: { id: "skills", role: "bot", kind: "options", at: 1,
+      card: { title: "", subtitle: "", options: [], answered: "allow", autoApplied: true, requestId: "skills", tool: "manage_bot_skills", undone, skillsChange: { ...change, undo: [] } } } }));
+    expect(line({ did: "import", skills: ["pdf", "travel"], bots: ["Nova"] })).toContain(">Imported skills pdf and travel for Nova<");
+    expect(line({ did: "enable", skills: ["travel"], bots: "everyone" })).toContain(">Switched on skill travel for every bot<");
+    expect(line({ did: "update", skills: ["a", "b", "c", "d"] })).toContain(">Updated 4 skills<");
+    const removed = { did: "remove" as const, skills: ["changelog"] };
+    expect(line(removed)).toContain(">Undo<");
+    expect(line(removed, true)).not.toContain(">Undo<");
   });
 
   it("maps create and update choices to approval while keeping refusals denied", () => {

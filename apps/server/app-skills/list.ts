@@ -8,6 +8,7 @@ import type { AppSkillWire } from "../../../packages/shared/app-skills.ts";
 import { isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, withSkillName } from "../../../packages/shared/skill-md.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
+import { UNDO_STALE } from "../direct-apply.ts";
 import { validRelative } from "../workspace-backup-paths.ts";
 import { APP_SKILLS_DIR, dropFilesExcept, filesHere, filesIntact, keepSkillFiles, readKeptText, revisionOf, skillTextWarnings, withDistinctPaths, type SkillText } from "./files.ts";
 
@@ -279,17 +280,17 @@ export function removeAppSkill(id: string): AppSkill | Refused {
   });
 }
 
-export const CHANGED_SINCE = "The skill changed since, so this can't be undone.";
-
 /** Back to the text and place a skill had, unless it changed since. */
 export function putBackAppSkill(id: string, revision: string, now: { revision: string } | "removed"): AppSkill | Refused {
   return change((list) => {
     const current = list.skills.findIndex((one) => one.id === id);
-    if (now === "removed" ? current >= 0 : list.skills[current]?.revision !== now.revision) return { error: CHANGED_SINCE };
+    if (now === "removed" ? current >= 0 : list.skills[current]?.revision !== now.revision) return { error: UNDO_STALE };
     const earlier = list.earlier.findLast((one) => one.skill.id === id && one.skill.revision === revision)?.skill;
     if (!earlier || !filesIntact(earlier)) return { error: "The earlier text is no longer kept, so this can't be undone." };
     if (current < 0 && list.skills.some((one) => one.name === earlier.name)) return { error: `Another skill is named "${earlier.name}" now, so this can't be undone.` };
     const back = { ...earlier, changedAt: Date.now() };
+    if (current >= 0 && list.skills[current]!.everyBot) back.everyBot = true;
+    else if (current >= 0) delete back.everyBot;
     list.skills.splice(current < 0 ? list.skills.length : current, current < 0 ? 0 : 1, back);
     return back;
   });

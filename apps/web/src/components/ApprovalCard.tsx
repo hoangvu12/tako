@@ -12,6 +12,7 @@ import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-l
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
 import { spellOutHiddenCharacters } from "../../../../packages/shared/hidden-characters";
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
+import type { SkillsChange } from "../../../../packages/shared/skills-change";
 import { cardAutomation } from "@/lib/automations";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
@@ -134,6 +135,12 @@ const WAIT_LINE = {
   cancelled: "chat.line.stoppedWaiting",
 } as const satisfies Record<string, LocaleKey>;
 
+const SKILLS_LINE = {
+  import: "chat.line.skillsImported", add: "chat.line.skillsAdded", update: "chat.line.skillsUpdated",
+  enable: "chat.line.skillsOn", disable: "chat.line.skillsOff", remove: "chat.line.skillsRemoved",
+} as const satisfies Record<SkillsChange["did"], LocaleKey>;
+const SKILLS_NAMED = 3;
+
 const quiet = (icon: LineIcon, words: string, behind?: string, ring = false): EventLine =>
   ({ icon, words, ring, arrow: Boolean(behind) && !ring, tone: "quiet", ...(behind ? { opens: { kind: "text" as const, text: behind } } : {}) });
 const glyph = (name: IconName): LineIcon => ({ kind: "glyph", name });
@@ -141,6 +148,13 @@ const leading = (line: EventLine, opens: LineOpens): EventLine => ({ ...line, op
 const forBot = (line: EventLine, bot: { name: string } | undefined): EventLine =>
   bot ? { ...line, words: t("chat.line.forBot", { line: line.words, name: bot.name }) } : line;
 const routineWords = (action: keyof typeof ROUTINE_LINE, name: string) => name ? t(ROUTINE_LINE[action][0], { name }) : t(ROUTINE_LINE[action][1]);
+
+function skillsLine({ did, skills, bots }: SkillsChange): EventLine {
+  const counted = skills.length > SKILLS_NAMED;
+  const which = counted ? t("chat.line.skillsCounted", { count: skills.length }) : skills.length > 1 ? t("chat.line.skillsNamed", { names: listOf(skills) }) : t("chat.line.skillNamed", { name: skills[0]! });
+  const line = quiet(glyph("skills"), t(SKILLS_LINE[did], { skills: which }), counted ? listOf(skills) : undefined);
+  return forBot(line, bots === "everyone" ? { name: t("chat.line.everyBot") } : bots?.length ? { name: listOf(bots) } : undefined);
+}
 
 export function appliedLines(card: OptionCardData, instances: readonly InstanceInfo[] = []): EventLine[] {
   const routine = card.routineRequest;
@@ -161,6 +175,7 @@ export function appliedLines(card: OptionCardData, instances: readonly InstanceI
       : skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
     return [{ ...quiet(glyph("skills"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
   }
+  if (card.skillsChange) return [skillsLine(card.skillsChange)];
   const profile = card.profileRequest;
   if (profile) return [forBot(leading(quiet(glyph("settings-gear"), t("chat.event.settingsUpdated")), { kind: "settings", botId: profile.targetBotId }), profile.targetBotId !== profile.botId ? { name: profile.targetName } : undefined)];
   const model = card.modelRequest;
@@ -194,8 +209,8 @@ function AppliedChangeLine({
   const store = useContext(StoreContext);
   const undone = card.undone === true;
   const skill = card.skillRequest;
-  const undoable = Boolean(skill && card.autoApplied) || card.routineRequest?.operation.action === "delete";
-  const canUndo = Boolean(undoable && !undone && threadId && card.requestId && (skill ? skill.action === "create" || skill.previous : card.routineRequest?.undo?.before));
+  const undoable = Boolean((skill || card.skillsChange) && card.autoApplied) || card.routineRequest?.operation.action === "delete";
+  const canUndo = Boolean(undoable && !undone && threadId && card.requestId && (card.skillsChange || (skill ? skill.action === "create" || skill.previous : card.routineRequest?.undo?.before)));
   const undo = () => {
     if (!threadId || !card.requestId || undoing) return;
     setUndoing(true);

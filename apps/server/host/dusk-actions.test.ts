@@ -5,7 +5,6 @@ import { DUSK_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { createDuskActions } from "./dusk-actions.ts";
 import { CONTROL_REFUSALS, ownerControlRefusal } from "./owner-control.ts";
 
-const SKILL = "---\nname: blog-writer\ndescription: Writes a blog post.\n---\n\nWrite it plainly.\n";
 
 async function run(action: string, input: Record<string, unknown>, readOutside: boolean) {
   const actions = createDuskActions({
@@ -32,11 +31,6 @@ describe("tako_action after the bot read a page", () => {
     ["bot.history-rollback", { botId: "b2", id: "h1", expectedRevision: "r1" }],
     ["bot.create", { name: "Writer", soul: "Be brief." }],
     ["bot.create-on-device", { onDevice: "d2", name: "Writer", soul: "Be brief." }],
-    ["skill.add-link", { source: "owner/repo" }],
-    ["skill.import", { ids: ["0123456789abcdef"], botId: "b2" }],
-    ["skill.update", { skillId: "0123456789abcdef" }],
-    ["skill.add-text", { id: "b2", text: SKILL }],
-    ["skill.every-bot", { skillId: "0123456789abcdef", everyBot: true }],
     ["setup-import.apply", { instructions: true }],
     ["config.set-new-bot-defaults", { newBotDefaults: { profile: { soul: "Be brief." } } }],
     ["team.import-library", { mode: "add", library: "writers" }],
@@ -50,7 +44,6 @@ describe("tako_action after the bot read a page", () => {
 
   it.each([
     ["bot.create", { name: "Writer" }],
-    ["skill.every-bot", { skillId: "0123456789abcdef", everyBot: false }],
     ["bot.set-color", { id: "b2", color: "teal" }],
     ["config.set-new-bot-defaults", { defaultModelSelection: { instanceId: "claude", model: "m1" } }],
   ])("may still run %s with %j", async (action, input) => {

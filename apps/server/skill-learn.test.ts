@@ -8,8 +8,7 @@ import {
     expandLearnTurnText,
     learnSource,
     parseLearnCommand,
-    parseSaveRunRequest,
-} from "./skill-learn.ts";
+    parseSaveRunRequest, namedByPerson } from "./skill-learn.ts";
 import { SAVE_RUN_AS_SKILL_LINE } from "../../packages/shared/learn-request.ts";
 
 describe("parseLearnCommand", () => {
@@ -56,6 +55,14 @@ describe("expandLearnTurnText", () => {
         expect(expanded).toContain("workflow we just went through");
         expect(learnSource("")).toBe(`${LEARN_SOURCE_PREFIX}conversation`);
     });
+});
+
+describe("namedByPerson", () => {
+  it("finds a skill the person means by a word of its name, and no other", () => {
+    expect(namedByPerson("travel-planner", ["Change my Travel skill so it also checks prices"])).toBe(true);
+    expect(namedByPerson("travel-planner", ["make it check prices too"])).toBe(false);
+    expect(namedByPerson("travel-planner", [])).toBe(false);
+  });
 });
 
 describe("a run saved from the card, in plain words", () => {

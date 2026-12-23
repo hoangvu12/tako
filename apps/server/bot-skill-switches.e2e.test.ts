@@ -91,15 +91,12 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
     writer = (await api("GET", "/api/bots")).bots.find((bot: Bot) => bot.id === created.id);
     expect(writer!.mcpServers).toEqual(["notes"]);
 
-    const listed = (await manage({ action: "list", forBotId: writer!.id })).text as string;
-    for (const name of [EVERY_BOT, PROJECT]) expect(listed).toContain(`${name} (on`);
-    expect(listed).toContain(`${OFFERED} (off`);
+    const listed = (await manage({ action: "list" })).text as string;
+    for (const line of [`${EVERY_BOT} (on for every bot)`, `${OFFERED} (off)`, `${PROJECT} (on)`]) expect(listed).toContain(line);
 
-    await manage({ action: "disable", forBotId: writer!.id, name: PROJECT });
-    await manage({ action: "install", forBotId: writer!.id, skillMd: SKILL(OWN, "Lays out the newsletter.") });
-    const after = (await manage({ action: "list", forBotId: writer!.id })).text as string;
-    for (const name of [OFFERED, PROJECT]) expect(after).toContain(`${name} (off`);
-    for (const name of [EVERY_BOT, OWN]) expect(after).toContain(`${name} (on`);
+    await manage({ action: "disable", bots: [writer!.id], skills: [PROJECT] });
+    await manage({ action: "add", bots: [writer!.id], skillMd: SKILL(OWN, "Lays out the newsletter.") });
+    expect((await manage({ action: "list" })).text).toContain(`${OWN} (on for Newsletter Writer)`);
   });
 
   const seen = await claudeTurnSkills(writer!);
@@ -110,8 +107,8 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
   expect(other.off).toEqual([]);
 
   await whileChiefTurnHeldOpen("Give Newsletter Writer my git skills.", async (manage) => {
-    await manage({ action: "enable", forBotId: "Newsletter Writer", name: OFFERED });
-    expect((await manage({ action: "list", forBotId: writer!.id })).text).toContain(`${OFFERED} (on`);
+    await manage({ action: "enable", bots: ["Newsletter Writer"], skills: [OFFERED] });
+    expect((await manage({ action: "list" })).text).toContain(`${OFFERED} (on for Newsletter Writer)`);
   });
   const later = await claudeTurnSkills(writer!);
   expect(later.told([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT, OFFERED]);

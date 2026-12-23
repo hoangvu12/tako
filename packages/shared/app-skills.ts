@@ -55,7 +55,7 @@ export const switchedOn = (bot: SkillSwitches, skill: SwitchedSkill): boolean =>
 export function withSwitch(bot: SkillSwitches, skill: SwitchedSkill, on: boolean): Required<SkillSwitches> {
   const without = (ids: readonly string[] = []) => ids.filter((id) => !names([id], skill));
   return {
-    skillsOn: on ? [...without(bot.skillsOn), skill.id] : without(bot.skillsOn),
+    skillsOn: on && !skill.everyBot ? [...without(bot.skillsOn), skill.id] : without(bot.skillsOn),
     skillsOff: on || !skill.everyBot ? without(bot.skillsOff) : [...without(bot.skillsOff), skill.id],
   };
 }

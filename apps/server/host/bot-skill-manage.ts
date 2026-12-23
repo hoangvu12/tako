@@ -1,15 +1,21 @@
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
+import { switchSet, type AppSkillWire, type ImportableSkill, type SkillOriginApp } from "../../../packages/shared/app-skills.ts";
+import type { SkillsChange, SkillsChangeBots, SkillUndoStep } from "../../../packages/shared/skills-change.ts";
+import { addSkillsFromLink } from "../app-skills/from-link.ts";
+import type { SkillImport } from "../app-skills/import.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, carriedSkill, carriedSkillSchema, clearWait, putBackAppSkill, removeAppSkill, setEveryBot, takeInSkill, waitsFor, type AppSkill, type CarriedSkill } from "../app-skills/list.ts";
 import { mayHaveGoneThrough } from "../device-bots/answers.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { UNDO_STALE } from "../direct-apply.ts";
 import { BOT_SKILLS_PATH } from "../drivers/agents-skill-tools.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { canManage, namesTeammate, reachRefusal, resolveTeammate, type RosterMember } from "../peer-roster.ts";
 import { PASS } from "../routes/table.ts";
-import { appSkill, waitsFor } from "../app-skills/list.ts";
-import type { AppSkillsHost, SkillListing } from "./app-skills.ts";
+import type { AppSkillsHost } from "./app-skills.ts";
+import type { ControlledWrite } from "./owner-control.ts";
 import type { BotRecord } from "../store.ts";
 
 export type SkillTarget<T> = { ok: true; target: T } | { ok: false; status: number; error: string };
@@ -26,119 +32,347 @@ export function skillTarget<T extends RosterMember>(bots: readonly T[], sender: 
   return { ok: true, target };
 }
 
-const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("list"), forBotId: z.string().min(1).max(200).optional() }).strict(),
-  z.object({
-    action: z.literal("install"),
-    forBotId: z.string().min(1).max(200).optional(),
-    skillMd: z.string().min(1).optional(),
-    ownSkill: z.string().min(1).max(64).optional(),
-  }).strict().refine((body) => (body.skillMd === undefined) !== (body.ownSkill === undefined)),
-  z.object({ action: z.enum(["enable", "disable"]), forBotId: z.string().min(1).max(200).optional(), name: z.string().min(1).max(64) }).strict(),
-]);
+const names = z.array(z.string().min(1).max(200)).max(500);
+const bodySchema = z.strictObject({
+  action: z.enum(["list", "import", "add", "update", "enable", "disable", "remove"]),
+  skills: names.min(1).transform((all) => all.map((name) => name.trim().replace(/^\//, "").toLowerCase())).optional(),
+  bots: names.optional(),
+  source: z.string().min(1).max(2_000).optional(),
+  skillMd: z.string().min(1).optional(),
+});
+type Body = z.output<typeof bodySchema>;
 
-type Answer = { status: number; body: { text: string } | { error: string } };
-
-const skillName = z.string().min(1).max(64);
-const changeSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("list") }),
-  z.object({ action: z.literal("install"), skillMd: z.string().min(1) }),
-  z.object({ action: z.enum(["enable", "disable"]), name: skillName }),
-]);
 const askerSchema = z.object({
   id: z.string().min(1), name: z.string(), chiefOfStaff: z.boolean().optional(), createdBy: z.string().optional(), reportsTo: z.string().optional(),
   peers: z.array(z.string()).optional(), visibility: z.unknown().optional(),
 });
-const answerSchema = z.object({ status: z.number().int(), body: z.union([z.object({ text: z.string() }), z.object({ error: z.string() })]) });
-const botSkillsThere = linkRoute("bot-skills", z.object({ botId: z.string().min(1), from: askerSchema, change: changeSchema }), answerSchema);
+const switchedSchema = z.union([z.object({ was: z.boolean() }), z.object({ error: z.string() })]);
+type Switched = z.output<typeof switchedSchema>;
+const switchThere = linkRoute("bot-skill-switch", z.object({ botId: z.string().min(1), from: askerSchema, name: z.string().min(1), skill: carriedSkillSchema.optional(), on: z.boolean() }), switchedSchema);
+const switchesThere = linkRoute("bot-skill-switches", z.object({}), z.object({ bots: z.array(z.object({ id: z.string(), on: z.array(z.string()) })) }));
 const LINK_TIMEOUT_MS = 10_000;
 
-const say = (text: string): Answer => ({ status: 200, body: { text } });
-const refuse = (status: number, error: string): Answer => ({ status, body: { error } });
-const line = (skill: SkillListing) => `${skill.name} (${skill.enabled ? "on" : "off"}${skill.project ? ", from its project folder" : ""}): ${skill.description}`;
+type Member = RosterMember & { owner: string; device: string };
+/** A skill of the app's list, or one of a bot's project folder, known by its name alone. */
+interface Switchable { name: string; skill?: AppSkill }
+type Answer = { status: number; body: { text: string } | { error: string }; change?: SkillsChange };
 
-const personMustReadFirst = (name: string) => {
-  const skill = appSkill(name);
-  return skill !== undefined && waitsFor(skill) === "read";
+const EVERYONE = "everyone";
+const APPS: Record<SkillOriginApp, string> = { claudeCode: "Claude Code", codex: "Codex", gemini: "Gemini CLI", windsurf: "Windsurf", openhands: "OpenHands", pi: "Pi", folder: "its folder" };
+const SHORT_DESCRIPTION = 90;
+const WHERE = "Settings → Skills";
+
+const say = (text: string, change?: SkillsChange): Answer => ({ status: 200, body: { text }, ...(change?.undo.length ? { change } : {}) });
+const refuse = (status: number, error: string): Answer => ({ status, body: { error } });
+const shown = (undo: readonly SkillUndoStep[]) => (undo.length ? "The chat shows it with Undo; tell the person in one line." : "Nothing had to change.");
+const listed = (words: readonly string[]) => new Intl.ListFormat("en").format(words);
+const some = (words: readonly string[], most = 12) => (words.length > most ? `${words.slice(0, most).join(", ")} and ${words.length - most} more` : listed(words));
+const short = (text: string) => (text.length > SHORT_DESCRIPTION ? `${text.slice(0, SHORT_DESCRIPTION - 1).trimEnd()}…` : text);
+const squeezed = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+const isApp = (app: SkillOriginApp, said: string) => [app, APPS[app]].some((name) => squeezed(name).startsWith(squeezed(said)) || squeezed(said).startsWith(squeezed(name)));
+const waitsForReading = (skill: AppSkill) => waitsFor(skill) === "read";
+const readFirst = (skills: readonly AppSkill[]) => {
+  const flagged = skills.filter(waitsForReading);
+  return flagged.length ? ` ${listed(flagged.map((skill) => `${skill.name} (${skill.warnings.join("; ") || "changed outside the app"})`))}: flagged, so no bot uses it until the person has read it in ${WHERE}. Tell them.` : "";
 };
 
 export function createBotSkillManage(deps: {
   link: Pick<DeviceLink, "id" | "name" | "devices" | "call" | "handle">;
+  /** The device that holds the list for all of them, once one is picked. */
+  home(): string | null;
   botsHere(): readonly BotRecord[];
-  everyBot(): Promise<{ members: readonly (RosterMember & { owner: string; device: string })[]; incomplete?: string }>;
-  ownerControl(botId: string, threadId: string, writesInstructions?: boolean): string | null;
-  skills: Pick<AppSkillsHost, "everySkill" | "takeInFolderSkills" | "readBotSkillFile" | "setBotSkillEnabled" | "addForBot">;
+  everyBot(): Promise<{ members: readonly Member[]; incomplete?: string }>;
+  ownerControl(botId: string, threadId: string, writes?: ControlledWrite): string | null;
+  /** The person's message this turn answers. */
+  request(threadId: string): string | undefined;
+  /** What the person typed in this conversation. */
+  personsWords(threadId: string): readonly string[];
+  tell(bot: BotRecord, threadId: string, change: SkillsChange): void;
+  imports: SkillImport;
+  skills: Pick<AppSkillsHost, "everySkill" | "takeInFolderSkills" | "setBotSkillEnabled">;
 }) {
-  const { link } = deps;
+  const { link, skills: host, imports } = deps;
+  /** What waits for the person's answer, by the message it was asked in: only a later one counts as their yes. */
+  const asked = new Map<string, string | undefined>();
+  const question = (threadId: string, about: "remove" | "update" | "enable", skill: AppSkill) => `${threadId} ${about} ${skill.id}`;
+  const answered = (key: string, threadId: string) => asked.has(key) && asked.get(key) !== deps.request(threadId);
 
-  function changeHere(from: RosterMember, botId: string, change: z.output<typeof changeSchema>): Answer {
-    const target = deps.botsHere().find((bot) => bot.id === botId);
-    if (!target) return refuse(404, `That bot doesn't run on ${link.name} now, so nothing was changed.`);
-    const allowed = skillTarget<RosterMember>([target], from, botId);
-    if (!allowed.ok) return refuse(allowed.status, allowed.error);
-    deps.skills.takeInFolderSkills();
-
-    if (change.action === "list") {
-      const skills = deps.skills.everySkill(target);
-      return say(skills.length ? `The app's skills, on or off for ${target.name}:\n${skills.map(line).join("\n")}` : "The app has no skills yet.");
-    }
-    if (change.action !== "install") {
-      if (change.action === "enable" && personMustReadFirst(change.name)) {
-        return refuse(409, `${change.name} was flagged when it was brought in (${appSkill(change.name)!.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
-      }
-      const result = deps.skills.setBotSkillEnabled(target, change.name, change.action === "enable");
-      return "error" in result ? refuse(409, result.error) : say(`${change.name} is now ${result.enabled ? "on" : "off"} for ${target.name}. Tell the person in one line.`);
-    }
-
-    const added = deps.skills.addForBot(target, { text: { skillMd: change.skillMd, files: [] }, source: `bot:${from.id}`, from: from.name }, true);
-    if ("error" in added) return refuse(400, `That skill could not be added: ${added.error}`);
-    return say(added.enabled
-      ? `Added ${added.name} to ${target.name} and switched it on; it loads from ${target.name}'s next turn. Tell the person in one line.`
-      : `Added ${added.name} to the app, but left it off: its text was flagged (${added.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
+  function switchHere(from: RosterMember, botId: string, name: string, carried: CarriedSkill | undefined, on: boolean): Switched {
+    const bot = deps.botsHere().find((one) => one.id === botId);
+    if (!bot) return { error: `That bot doesn't run on ${link.name} now, so nothing was changed.` };
+    const allowed = skillTarget<RosterMember>([bot], from, botId);
+    if (!allowed.ok) return { error: allowed.error };
+    const skill = carried && takeInSkill(carried, from.name);
+    if (skill && "error" in skill) return on ? skill : { was: false };
+    const was = skill ? switchSet(bot, skill) : host.everySkill(bot).some((one) => one.project && one.name === name && one.enabled);
+    const switched = was === on ? { was } : host.setBotSkillEnabled(bot, skill?.id ?? name, on);
+    return "error" in switched ? switched : { was };
   }
 
-  link.handle(botSkillsThere, async ({ botId, from, change }) => changeHere(from, botId, change));
+  link.handle(switchThere, async ({ botId, from, name, skill, on }) => switchHere(from, botId, name, skill, on));
+  const switchesHere = () => deps.botsHere().map((bot) => ({ id: bot.id, on: appSkills().filter((skill) => switchSet(bot, skill)).map((skill) => skill.name) }));
+  link.handle(switchesThere, async () => ({ bots: switchesHere() }));
 
-  async function changeThere(from: RosterMember, target: { id: string; name: string; owner: string; device: string }, change: z.output<typeof changeSchema>): Promise<Answer> {
+  async function switchAway(from: RosterMember, target: Member, { name, skill }: Switchable, on: boolean): Promise<Switched> {
     const device = link.devices().find((one) => one.id === target.owner) ?? { name: target.device, online: false };
-    const unchanged = `${target.name} runs there, so nothing was changed.`;
-    if (!device.online) return refuse(503, `${whyNotOnline(device)} ${unchanged}`);
+    const unchanged = `${target.name} runs there, so nothing was changed for it.`;
+    if (!device.online) return { error: `${whyNotOnline(device)} ${unchanged}` };
+    const carried = skill && (on ? carriedSkill(skill) : skill);
     try {
-      return await link.call(target.owner, botSkillsThere, { botId: target.id, from: askerSchema.parse(from), change }, { timeoutMs: LINK_TIMEOUT_MS });
+      return await link.call(target.owner, switchThere, { botId: target.id, from: askerSchema.parse(from), name, ...(carried ? { skill: carried } : {}), on }, { timeoutMs: LINK_TIMEOUT_MS });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
-      if (error.status === 404) return refuse(426, `${device.name} runs an older Takodachi that can't take this. ${unchanged} Update it there, then try again.`);
-      if (error.status === 503) return refuse(503, `${error.message} ${unchanged}`);
-      if (error.status === 504) return refuse(504, mayHaveGoneThrough(device.name));
-      return refuse(error.status, `${device.name}: ${error.message}`);
+      if (error.status === 404) return { error: `${device.name} runs an older Takodachi that can't take this. ${unchanged} Update it there, then try again.` };
+      if (error.status === 503) return { error: `${error.message} ${unchanged}` };
+      return { error: error.status === 504 ? mayHaveGoneThrough(device.name) : `${device.name}: ${error.message}` };
     }
   }
+  const switchOne = async (from: RosterMember, target: Member, { name, skill }: Switchable, on: boolean) =>
+    (target.owner === link.id ? switchHere(from, target.id, name, skill, on) : switchAway(from, target, { name, ...(skill ? { skill } : {}) }, on));
+
+  async function switchAll(from: RosterMember, targets: readonly Member[], switchable: readonly Switchable[], on: boolean): Promise<{ undo: SkillUndoStep[]; failed: string[] }> {
+    const undo: SkillUndoStep[] = [], failed = new Set<string>();
+    for (const target of targets) {
+      for (const one of switchable) {
+        const done = await switchOne(from, target, one, on);
+        if ("error" in done) failed.add(done.error);
+        else if (done.was !== on) undo.push({ step: "switch", name: one.name, ...(one.skill ? { id: one.skill.id } : {}), botId: target.id, device: target.owner, was: done.was });
+      }
+    }
+    return { undo, failed: [...failed] };
+  }
+
+  interface Whom { targets: Member[]; everyone: boolean }
+  /** Whom the change is for: the bots named, or the asking one when none is. */
+  async function whom(sender: Member, bots: readonly string[] | undefined): Promise<Whom | Answer> {
+    if (bots === undefined) return { targets: [sender], everyone: false };
+    const { members, incomplete } = await deps.everyBot(), targets: Member[] = [];
+    if (bots.some((bot) => bot.trim().toLowerCase() === EVERYONE)) return { targets: members.filter((member) => skillTarget(members, sender, member.id).ok), everyone: true };
+    for (const bot of bots) {
+      const found = skillTarget(members, sender, bot);
+      if (!found.ok) return refuse(found.status, found.status === 404 && incomplete ? `${found.error} ${incomplete}.` : found.error);
+      targets.push(found.target);
+    }
+    return { targets, everyone: false };
+  }
+  const namesOf = ({ targets, everyone }: Whom): SkillsChangeBots => (everyone ? EVERYONE : targets.map((bot) => bot.name));
+  const forWhom = (bots: SkillsChangeBots) => (bots === EVERYONE ? "every bot, later ones too" : listed(bots));
+
+  async function switchFor(sender: Member, { targets, everyone }: Whom, switchable: readonly Switchable[], on: boolean): Promise<{ undo: SkillUndoStep[]; failed: string[] }> {
+    if (!everyone) return switchAll(sender, targets, switchable, on);
+    const undo: SkillUndoStep[] = [];
+    for (const { skill } of switchable) {
+      if (!skill || Boolean(skill.everyBot) === on) continue;
+      setEveryBot(skill.id, on);
+      undo.push({ step: "everyBot", id: skill.id, was: !on });
+    }
+    const reached = on && deps.home() ? targets.filter((bot) => bot.owner === link.id) : targets;
+    const switched = await switchAll(sender, reached, switchable, on);
+    return { undo: [...undo, ...switched.undo], failed: switched.failed };
+  }
+
+  interface Holders { having(skill: AppSkill): Member[]; without(skill: AppSkill): Member[]; /** Devices whose bots are not counted. */ silent: string[] }
+  async function whoHas(): Promise<Holders> {
+    const { members } = await deps.everyBot(), on = new Map(switchesHere().map((bot) => [bot.id, bot.on])), silent: string[] = [];
+    await Promise.all(link.devices().filter((device) => !device.self && members.some((member) => member.owner === device.id)).map(async (device) => {
+      const there = device.online ? await link.call(device.id, switchesThere, {}, { timeoutMs: LINK_TIMEOUT_MS }).catch(() => null) : null;
+      if (!there) silent.push(device.name);
+      for (const bot of there?.bots ?? []) on.set(bot.id, bot.on);
+    }));
+    const known = members.filter((member) => on.has(member.id)), has = (member: Member, skill: AppSkill) => on.get(member.id)!.includes(skill.name);
+    return { having: (skill) => known.filter((member) => has(member, skill)), without: (skill) => known.filter((member) => !has(member, skill)), silent };
+  }
+  const notCounted = ({ silent }: Holders) => (silent.length ? [`${listed(silent)} did not answer, so its bots are not counted.`] : []);
+
+  const unknown = (named: readonly string[]) => refuse(404, `The app has no skill named ${listed(named.map((name) => `"${name}"`))}. The list action shows the ones it has; import brings one in from the person's AI apps.`);
+  function fromList(named: readonly string[]): AppSkill[] | Answer {
+    const found = named.map(appSkill), missing = named.filter((_, at) => !found[at]);
+    return missing.length ? unknown(missing) : found.map((skill) => skill!);
+  }
+
+  async function list(sender: BotRecord, named: readonly string[] | undefined): Promise<Answer> {
+    host.takeInFolderSkills();
+    const skills = named ? fromList(named) : appSkills();
+    if (!Array.isArray(skills)) return skills;
+    const [holders, updates, importable] = await Promise.all([whoHas(), imports.updates(), named ? [] : imports.importable("everywhere")]);
+    const waits: Record<NonNullable<AppSkillWire["waiting"]>, string> = { read: "the person has to read it first", ask: "found by a bot, waits for the person's yes", files: "its files are still coming from another device" };
+    const line = (skill: AppSkill) => {
+      const update = updates.get(skill.id), waiting = waitsFor(skill), bots = (of: Member[]) => listed(of.map((bot) => bot.name));
+      const on = holders.having(skill), off = skill.everyBot ? holders.without(skill) : [];
+      const facts = [skill.everyBot ? `on for every bot${off.length ? ` but ${bots(off)}` : ""}` : on.length ? `on for ${bots(on)}` : "off", ...(waiting ? [waits[waiting]] : []),
+        ...(skill.personOnly ? [`only the person starts it, with /${skill.name}`] : []), ...(update ? [`newer in ${APPS[update.app]}`] : [])];
+      return `- ${skill.name} (${facts.join("; ")}): ${short(skill.description)}`;
+    };
+    const project = named ? [] : host.everySkill(sender).filter((skill) => skill.project);
+    return say([
+      skills.length ? `The app's skills:\n${skills.map(line).join("\n")}` : "The app has no skills yet.",
+      ...notCounted(holders),
+      ...(project.length ? [`From your project's folder: ${project.map((skill) => `${skill.name} (${skill.enabled ? "on" : "off"})`).join(", ")}.`] : []),
+      ...(importable.length ? [`Not imported yet: ${perApp(importable)}.`] : []),
+      ...(named ? skills.map((skill) => `${skill.name}, its text:\n${appSkillText(skill.id)?.skillMd ?? "can't be read now."}`) : []),
+    ].join("\n\n"));
+  }
+  const perApp = (skills: readonly ImportableSkill[]) => [...new Set(skills.map((skill) => skill.app))]
+    .map((app) => `${APPS[app]} has ${some(skills.filter((skill) => skill.app === app).map((skill) => skill.name), 100)}`).join("; ");
+
+  async function bringIn(sender: Member, { skills: named, bots, source }: Body): Promise<Answer> {
+    const to = await whom(sender, bots);
+    if ("status" in to) return to;
+    const there = (await imports.importable("everywhere")).filter((skill) => !source || isApp(skill.app, source));
+    const wanted = there.filter((skill) => !named || named.includes(skill.name));
+    const held = (named ?? []).filter((name) => !wanted.some((skill) => skill.name === name)).map((name) => ({ name, skill: appSkill(name) }));
+    const missing = held.filter(({ skill }) => !skill).map(({ name }) => name);
+    if (missing.length) return refuse(404, `No skill named ${listed(missing.map((name) => `"${name}"`))} in ${source ?? "the person's AI apps"}. ${there.length ? `To import: ${perApp(there)}.` : "There is nothing left to import."}`);
+    if (!wanted.length && !held.length) return say(`There is nothing left to import from ${source ?? "the person's AI apps"}.`);
+    const before = new Set(appSkills().map((skill) => skill.id));
+    const { skills: brought, failed, filesLeftOut } = await imports.bringIn(wanted.map((skill) => skill.id));
+    const skills = [...new Map([...brought, ...held.map(({ skill }) => skill!)].map((skill) => [skill.id, skill])).values()];
+    const switched = await switchFor(sender, to, skills.map((skill) => ({ name: skill.name, skill })), true);
+    const added = skills.filter((skill) => !before.has(skill.id)), whose = namesOf(to);
+    const undo = [...added.map(({ id, revision }) => ({ step: "added" as const, id, revision })), ...switched.undo];
+    return say([
+      `${added.length ? `Imported ${some(added.map((skill) => skill.name))}` : `The app already had ${some(skills.map((skill) => skill.name))}`}; on for ${forWhom(whose) || "no bot yet"}. ${shown(undo)}${readFirst(skills)}`,
+      ...(failed.length ? [`Not imported, their text can't be used: ${some(failed)}.`] : []),
+      ...(filesLeftOut ? [`${filesLeftOut} files beside them stayed out: sign-ins, links or not text.`] : []),
+      ...switched.failed,
+    ].join("\n"), { did: "import", skills: (added.length ? added : skills).map((skill) => skill.name), bots: whose, undo });
+  }
+
+  const typedByPerson = (threadId: string, link: string) => {
+    const bare = link.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    return bare.length > 2 && deps.personsWords(threadId).some((words) => words.includes(bare));
+  };
+  async function add(sender: Member, threadId: string, { source, skillMd, bots }: Body): Promise<Answer> {
+    const to = await whom(sender, bots);
+    if ("status" in to) return to;
+    const before = new Set(appSkills().map((skill) => skill.id)), theirs = !source || (typedByPerson(threadId, source) && !deps.ownerControl(sender.id, threadId, true));
+    const text = !source && skillMd ? addAppSkill({ text: { skillMd, files: [] }, source: `bot:${sender.id}`, from: sender.name }) : undefined;
+    const fetched = source ? await addSkillsFromLink(source, theirs ? {} : { foundBy: sender.id }) : "error" in text! ? text : { skills: [text!.skill], errors: [] };
+    if ("error" in fetched) return refuse(400, `That skill could not be added: ${fetched.error}`);
+    const { skills, errors } = fetched, added = skills.filter((skill) => !before.has(skill.id)), named = skills.map((skill) => skill.name);
+    const undo: SkillUndoStep[] = added.map(({ id, revision }) => ({ step: "added", id, revision }));
+    if (!theirs) {
+      for (const skill of skills) asked.set(question(threadId, "enable", skill), deps.request(threadId));
+      return say(`Added ${some(named)} to the app, off: the person has not asked for this one. Ask them in one line whether to switch it on, and enable it after their yes.${readFirst(skills)}`, { did: "add", skills: named, bots: [], undo });
+    }
+    const switched = await switchFor(sender, to, skills.map((skill) => ({ name: skill.name, skill })), true), whose = namesOf(to);
+    undo.push(...switched.undo);
+    return say([`Added ${some(named)}; on for ${forWhom(whose) || "no bot yet"}, from its next turn. ${shown(undo)}${readFirst(skills)}`, ...errors, ...switched.failed].join("\n"), { did: "add", skills: named, bots: whose, undo });
+  }
+
+  async function update(threadId: string, named: readonly string[] | undefined): Promise<Answer> {
+    const updates = await imports.updates();
+    const skills = named ? fromList(named) : appSkills().filter((skill) => updates.has(skill.id));
+    if (!Array.isArray(skills)) return skills;
+    const done: AppSkill[] = [], undo: SkillUndoStep[] = [], ask: string[] = [], notes: string[] = [];
+    for (const skill of skills) {
+      const changedHere = updates.get(skill.id)?.changedHere === true, key = question(threadId, "update", skill);
+      if (changedHere && !answered(key, threadId)) {
+        asked.set(key, deps.request(threadId));
+        ask.push(skill.name);
+        continue;
+      }
+      asked.delete(key);
+      const updated = await imports.update(skill.id, changedHere);
+      if ("error" in updated) { notes.push(updated.error); continue; }
+      done.push(updated);
+      undo.push({ step: "text", id: skill.id, from: skill.revision, to: updated.revision });
+    }
+    if (ask.length) notes.push(`Not updated yet: ${listed(ask)} changed in the app since the import, and updating replaces those changes. Ask the person; after their yes, update again.`);
+    if (!done.length) return say(notes.join("\n") || "Every imported skill has its original's text already.");
+    return say([`Updated ${some(done.map((skill) => skill.name))}; every bot keeps its switches. ${shown(undo)}${readFirst(done)}`, ...notes].join("\n"), { did: "update", skills: done.map((skill) => skill.name), undo });
+  }
+
+  async function switchSkills(sender: Member, threadId: string, { skills: named, bots }: Body, on: boolean): Promise<Answer> {
+    const to = await whom(sender, bots);
+    if ("status" in to) return to;
+    host.takeInFolderSkills();
+    const switchable = named!.map((name): Switchable => { const skill = appSkill(name); return { name: skill?.name ?? name, ...(skill ? { skill } : {}) }; });
+    const missing = switchable.filter(({ name, skill }) => !skill && !deps.botsHere().some((bot) => to.targets.some((target) => target.id === bot.id) && host.everySkill(bot).some((one) => one.name === name)));
+    if (missing.length) return unknown(missing.map(({ name }) => name));
+    if (on) {
+      const flagged = switchable.flatMap(({ skill }) => (skill && waitsForReading(skill) ? [skill] : []));
+      if (flagged.length) return refuse(409, `Nothing was switched on.${readFirst(flagged)}`);
+      const found = switchable.flatMap(({ skill }) => (skill?.foundBy ? [skill] : [])), key = (skill: AppSkill) => question(threadId, "enable", skill);
+      const unasked = found.filter((skill) => asked.has(key(skill)) && !answered(key(skill), threadId));
+      if (unasked.length) return refuse(409, `The person has not said yes to ${listed(unasked.map((skill) => skill.name))} yet. Ask them; enable it after their answer.`);
+      for (const skill of found) clearWait(skill.id, "ask");
+    }
+    const { undo, failed } = await switchFor(sender, to, switchable, on), whose = namesOf(to), changed = switchable.map(({ name }) => name);
+    if (!undo.length && failed.length) return refuse(409, failed.join(" "));
+    return say([`${some(changed)} ${changed.length > 1 ? "are" : "is"} now ${on ? "on" : "off"} for ${forWhom(whose)}. ${shown(undo)}`, ...failed].join("\n"),
+      { did: on ? "enable" : "disable", skills: changed, bots: whose, undo });
+  }
+
+  async function remove(sender: Member, threadId: string, named: readonly string[]): Promise<Answer> {
+    const skills = fromList(named);
+    if (!Array.isArray(skills)) return skills;
+    const holders = await whoHas(), key = (skill: AppSkill) => question(threadId, "remove", skill);
+    const others = skills.map((skill) => ({ skill, bots: holders.having(skill).filter((bot) => bot.id !== sender.id) })).filter(({ bots }) => bots.length);
+    if (others.some(({ skill }) => !answered(key(skill), threadId))) {
+      for (const { skill } of others) asked.set(key(skill), deps.request(threadId));
+      return refuse(409, `Nothing was removed. ${others.map(({ skill, bots }) => `${skill.name} is also on for ${listed(bots.map((bot) => bot.name))}.`).join(" ")} Ask the person whether to remove it for them too, naming them; after their yes, remove it again.`);
+    }
+    const undo: SkillUndoStep[] = [];
+    for (const skill of skills) {
+      asked.delete(key(skill));
+      if (!("error" in removeAppSkill(skill.id))) undo.push({ step: "removed", id: skill.id, revision: skill.revision });
+    }
+    return say([`Removed ${some(skills.map((skill) => skill.name))} from the app, so no bot has it. ${shown(undo)}`, ...notCounted(holders)].join("\n"), { did: "remove", skills: skills.map((skill) => skill.name), undo });
+  }
+
+  const incomplete = ({ action, skills, bots, source, skillMd }: Body): string | null =>
+    ["enable", "disable", "remove"].includes(action) && !skills ? `${action} needs skills, the names.`
+      : ["enable", "disable"].includes(action) && bots?.length === 0 ? "bots is empty: name them, or leave it out for yourself."
+      : action === "add" && Boolean(source) === Boolean(skillMd) ? "add needs source, a link, or skill_md, the text." : null;
+  /** Import and update take text from the person's own folders, so a pull of those in the same turn is no outside reading. */
+  const writes: Record<Body["action"], (body: Body) => ControlledWrite> = {
+    list: () => false, disable: () => false, add: ({ source }) => !source, import: () => "own folders", update: () => "own folders", enable: () => true, remove: () => true,
+  };
+
+  async function undoStep(sender: BotRecord, step: SkillUndoStep): Promise<{ error: string } | null> {
+    const skill = step.id === undefined ? undefined : appSkill(step.id);
+    if (step.step === "removed") return skill?.revision === step.revision ? null : errorOf(putBackAppSkill(step.id, step.revision, "removed"));
+    if (step.id !== undefined && !skill) return null;
+    if (step.step === "everyBot") return errorOf(setEveryBot(step.id, step.was));
+    if (step.step === "added") return skill!.revision === step.revision ? errorOf(removeAppSkill(step.id)) : { error: UNDO_STALE };
+    if (step.step === "text") return skill!.revision === step.from ? null : errorOf(putBackAppSkill(step.id, step.from, { revision: step.to }));
+    const member = { id: step.botId, name: deps.botsHere().find((bot) => bot.id === step.botId)?.name ?? "That bot", owner: step.device, device: step.device };
+    return errorOf(await switchOne(sender, member, { name: step.name, ...(skill ? { skill } : {}) }, step.was));
+  }
+  const errorOf = (done: object): { error: string } | null => ("error" in done ? { error: String(done.error) } : null);
 
   return {
+    /** The person's Undo on the change's line in the chat. The last thing done goes first; after an error, Undo again does the rest. */
+    async undo(botId: string, change: SkillsChange): Promise<{ error: string } | null> {
+      const sender = deps.botsHere().find((bot) => bot.id === botId);
+      if (!sender) return { error: UNDO_STALE };
+      const failed = new Set<string>();
+      for (const step of change.undo.toReversed()) {
+        const stopped = await undoStep(sender, step);
+        if (stopped) failed.add(stopped.error);
+      }
+      return failed.size ? { error: [...failed].join(" ") } : null;
+    },
+
     async internal(ctx: {
       method: string; path: string; res: ServerResponse; json: typeof sendJson; botId: string; threadId: string; readBody: () => Promise<unknown>;
     }): Promise<typeof PASS | void> {
       if (ctx.path !== BOT_SKILLS_PATH) return PASS;
       if (ctx.method !== "POST") return ctx.json(ctx.res, 405, { error: "method not allowed" });
       const parsed = bodySchema.safeParse(await ctx.readBody());
-      if (!parsed.success) return ctx.json(ctx.res, 400, { error: "manage_bot_skills needs action; install takes skill_md or own_skill, enable and disable take name." });
-      const body = parsed.data;
-      const sender = deps.botsHere().find((bot) => bot.id === ctx.botId);
-      if (!sender) return ctx.json(ctx.res, 404, { error: "No such bot: call list_bots and copy its id." });
-      const refused = deps.ownerControl(sender.id, ctx.threadId, body.action === "install" || body.action === "enable");
+      const wrong = parsed.success ? incomplete(parsed.data) : "manage_bot_skills needs action; skills and bots are lists of names.";
+      if (!parsed.success || wrong) return ctx.json(ctx.res, 400, { error: wrong });
+      const body = parsed.data, bot = deps.botsHere().find((one) => one.id === ctx.botId);
+      if (!bot) return ctx.json(ctx.res, 404, { error: "No such bot: call list_bots and copy its id." });
+      const refused = deps.ownerControl(bot.id, ctx.threadId, writes[body.action](body));
       if (refused) return ctx.json(ctx.res, 403, { error: refused });
-      const { members, incomplete } = body.forBotId === undefined ? { members: [] } : await deps.everyBot();
-      const found = skillTarget(members, { ...sender, owner: link.id, device: link.name }, body.forBotId);
-      if (!found.ok) return ctx.json(ctx.res, found.status, { error: found.status === 404 && incomplete ? `${found.error} ${incomplete}.` : found.error });
-
-      let change: z.output<typeof changeSchema>;
-      if (body.action === "install") {
-        const skillMd = body.skillMd ?? deps.skills.readBotSkillFile(sender, body.ownSkill!);
-        if (skillMd === null) return ctx.json(ctx.res, 404, { error: `You have no skill named "${body.ownSkill}" to copy.` });
-        change = { action: "install", skillMd };
-      } else change = body;
-      const { target } = found;
-      const answer = target.owner === link.id ? changeHere(sender, target.id, change) : await changeThere(sender, target, change);
+      const sender: Member = { ...bot, owner: link.id, device: link.name };
+      const answer = await ({
+        list: () => list(bot, body.skills), import: () => bringIn(sender, body), add: () => add(sender, ctx.threadId, body), update: () => update(ctx.threadId, body.skills),
+        enable: () => switchSkills(sender, ctx.threadId, body, true), disable: () => switchSkills(sender, ctx.threadId, body, false), remove: () => remove(sender, ctx.threadId, body.skills!),
+      })[body.action]();
+      if (answer.change) deps.tell(bot, ctx.threadId, answer.change);
       return ctx.json(ctx.res, answer.status, answer.body);
     },
   };

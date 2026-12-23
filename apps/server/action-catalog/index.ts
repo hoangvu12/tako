@@ -73,6 +73,8 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/internal/", reason: "a bot tool's own route" },
   { prefix: "/api/vault/contacts", reason: "personal contact details the person keeps in Settings → Vault; a bot reads one field through vault_contact" },
   { prefix: "/api/testing/", reason: "exists only in tests" },
+  { prefix: "/api/app-skills", reason: "a bot uses manage_bot_skills" },
+  { prefix: "/api/bots/([\\w-]+)/skill", reason: "a bot uses manage_bot_skills and read_skill" },
   { prefix: "/api/cloud-send/", reason: "a bot moving between devices" },
   { prefix: "/api/sync/", reason: "the desktop app syncing shared folders" },
   { route: "/api/settings-sync", reason: "the desktop app carrying settings between places" },

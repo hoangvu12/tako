@@ -77,7 +77,7 @@ describe("another text for a skill", () => {
     expect(skills.everySkill(nova)).toMatchObject([{ name: "travel", description: "Checks prices too.", enabled: true }]);
     expect(skills.everySkill(quill)).toMatchObject([{ name: "travel", enabled: false }]);
     expect(putBackAppSkill(travel.id, travel.revision, newer)).toMatchObject({ description: "Does travel." });
-    expect(putBackAppSkill(travel.id, travel.revision, newer)).toMatchObject({ error: expect.stringContaining("changed since") });
+    expect(putBackAppSkill(travel.id, travel.revision, newer)).toMatchObject({ error: expect.stringContaining("Changed since") });
   });
 
   it("must keep its name", () => {

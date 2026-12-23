@@ -709,7 +709,7 @@ const TOOL_DEFINITIONS = [
         action: {
           type: "string",
           enum: ["create", "update"],
-          description: "Create a uniquely named skill, or update one existing learned skill.",
+          description: "Create a uniquely named skill, or update an existing one.",
         },
         skill_name: {
           type: "string",
