@@ -1,6 +1,3 @@
-// The server's update state (apps/server/update-state.ts) with its self-test wired to this server: its store reads, a page in
-// the bot's browser when it has one, and one cheap read per connected Google app (mail and events of the next minute).
-// Runs are the routines' finished runs.
 import { READ_APPS, SourceError, type ReadApp, type ReadSession } from "../connected-reads.ts";
 import { createUpdateState, type FinishedRun } from "../update-state.ts";
 import { browserPageCheck } from "../update-selftest.ts";
@@ -16,20 +13,18 @@ export interface UpdateHostDeps {
   health(): boolean;
   /** the bot's browser binary, or null when this install has none (or the built-in browser is off) */
   browser(): Promise<string | null>;
-  /** the reads the proactive bot may make; null without such a bot */
   reads(): Promise<ReadSession | null>;
   runs(): ReadonlyArray<RunFailure & { id: string; finishedAt?: number }>;
   log(line: string): void;
 }
 
-/** Whether one read of the app went through; null when Home can't be reached, which says nothing about this version. */
-async function canRead(session: ReadSession, app: ReadApp): Promise<boolean | null> {
+async function tryRead(session: ReadSession, app: ReadApp): Promise<"ok" | "failed" | "home-offline"> {
   const from = Date.now();
   try {
     await (app === "gmail" ? session.newMail({ since: from, seen: new Set(), limit: 0 }) : session.events(from, from + 60_000));
-    return true;
+    return "ok";
   } catch (error) {
-    return error instanceof SourceError && error.why === "home-offline" ? null : false;
+    return error instanceof SourceError && error.why === "home-offline" ? "home-offline" : "failed";
   }
 }
 
@@ -42,8 +37,8 @@ export function createUpdateHost(deps: UpdateHostDeps) {
       async connectors() {
         const session = await deps.reads();
         if (!session) return {};
-        const answers = await Promise.all(READ_APPS.filter(app => session.apps[app] === "ready").map(async app => [app, await canRead(session, app)] as const));
-        return Object.fromEntries(answers.filter((answer): answer is [ReadApp, boolean] => answer[1] !== null));
+        const answers = await Promise.all(READ_APPS.filter(app => session.apps[app] === "ready").map(async app => [app, await tryRead(session, app)] as const));
+        return Object.fromEntries(answers.filter(([, answer]) => answer !== "home-offline").map(([app, answer]) => [app, answer === "ok"]));
       },
     },
     runs: (since): FinishedRun[] => deps.runs()

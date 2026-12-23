@@ -47,7 +47,6 @@ export interface FakeApps {
   catalogDir: string;
   key: { address: string };
   calls: FakeAppCall[];
-  /** An answer with a failing `status` and an `error` fails the action the way the app's own refusal does. */
   answer: (call: FakeAppCall) => unknown;
   holdDownload(): { asked: Promise<void>; release(): void };
   close(): Promise<void>;

@@ -37,9 +37,9 @@ describe("the update report's runs", () => {
 describe("the self-test after an update", () => {
   function setup() {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-update-host-")); dirs.push(dataDir);
-    const apps = googleReads();
-    const host = createUpdateHost({ dataDir, version: "1.0.0", health: () => true, browser: async () => null, reads: () => apps.reads.open("b1"), log: () => {}, runs: () => [] });
-    return { ...apps, selfTest: host.selfTest };
+    const apps = googleReads(), betweenReads = { run: () => {} };
+    const host = createUpdateHost({ dataDir, version: "1.0.0", health: () => true, browser: async () => null, reads: async () => { const session = await apps.reads.open("b1"); betweenReads.run(); return session; }, log: () => {}, runs: () => [] });
+    return { ...apps, betweenReads, selfTest: host.selfTest };
   }
 
   it("reads Gmail and Google Calendar once each, and fails when a connected app can't be read", async () => {
@@ -53,9 +53,13 @@ describe("the self-test after an update", () => {
 
   it("doesn't hold an update back for an ended sign-in or a Home that is offline", async () => {
     const s = setup();
+    const readable = { ok: true, checks: { "connector:gmail": "ok", "connector:googlecalendar": "ok" } };
+    expect(await s.selfTest()).toMatchObject(readable);
     s.setAccounts([{ ...GMAIL, needsReconnect: true }, CALENDAR]);
     expect(await s.selfTest()).toMatchObject({ ok: true });
-    s.state.homeOffline = true;
+    s.setAccounts([GMAIL, CALENDAR]);
+    expect(await s.selfTest()).toMatchObject(readable);
+    s.betweenReads.run = () => { s.state.homeOffline = true; };
     expect(await s.selfTest()).toMatchObject({ ok: true });
   });
 });

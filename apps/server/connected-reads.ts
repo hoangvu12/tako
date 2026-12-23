@@ -44,14 +44,12 @@ export interface ThreadMessage {
   from: string;
 }
 
-/** Why a connected app could not be read: `pick-account` means the person has to say which of several accounts to use. */
 export type ReadTrouble = "signed-out" | "home-offline" | "pick-account" | "failed";
 export type ReadState = "ready" | "not-connected" | "not-allowed" | ReadTrouble;
 
 export class SourceError extends Error {
   readonly app: ReadApp;
   readonly why: ReadTrouble;
-  /** The app says the thing asked for doesn't exist. */
   readonly gone: boolean;
   constructor(app: ReadApp, why: ReadTrouble, message: string, gone = false) {
     super(message);
@@ -62,15 +60,14 @@ export class SourceError extends Error {
   }
 }
 
-/** Each read, with the app's own reading action that shows the person the same data: a bot that may not run it may not read this way. */
 const READS = {
-  inbox: { app: "gmail", action: "gmail_search_email" },
-  message: { app: "gmail", action: "gmail_search_email" },
-  thread: { app: "gmail", action: "gmail_get_thread" },
-  profile: { app: "gmail", action: "gmail_get_profile" },
-  calendars: { app: "googlecalendar", action: "google_calendar_list_calendars" },
-  events: { app: "googlecalendar", action: "google_calendar_list_events" },
-} as const satisfies Record<string, { app: ReadApp; action: string }>;
+  inbox: { app: "gmail", allowedBy: "gmail_search_email" },
+  message: { app: "gmail", allowedBy: "gmail_search_email" },
+  thread: { app: "gmail", allowedBy: "gmail_get_thread" },
+  profile: { app: "gmail", allowedBy: "gmail_get_profile" },
+  calendars: { app: "googlecalendar", allowedBy: "google_calendar_list_calendars" },
+  events: { app: "googlecalendar", allowedBy: "google_calendar_list_events" },
+} as const satisfies Record<string, { app: ReadApp; allowedBy: string }>;
 type Read = (typeof READS)[keyof typeof READS];
 const MAIN_READ: Record<ReadApp, Read> = { gmail: READS.inbox, googlecalendar: READS.events };
 
@@ -204,7 +201,7 @@ const idOf = (item: Record<string, unknown> | undefined): string | undefined => 
 export function messageIdsFromData(data: unknown): { ids: string[]; more: boolean } {
   const body = record(data);
   const list = listIn(data, "messages");
-  // Gmail API v1 leaves `messages` out when nothing matches; `resultSizeEstimate` is always there.
+  // Gmail API v1 leaves `messages` out when nothing matches; `resultSizeEstimate` is there.
   if (!list && (body?.messages !== undefined || typeof body?.resultSizeEstimate !== "number")) throw new Error("the Gmail answer had no message list");
   const ids = (list ?? []).flatMap((raw) => idOf(record(raw)) ?? []);
   if (list?.length && !ids.length) throw new Error("none of the Gmail messages could be read");
@@ -263,7 +260,6 @@ export function calendarsFromData(data: unknown): Array<{ id: string; name: stri
   return calendars;
 }
 
-/** How long all reads of one session may take together. */
 export const READS_LIMIT_MS = 120_000;
 
 export interface ConnectedReadDeps {
@@ -275,30 +271,23 @@ export interface ConnectedReadDeps {
 }
 
 export interface NewMail {
-  /** The newest mail not seen yet, newest first. */
   emails: EmailHeader[];
-  /** How many more unseen ones were left unread. */
-  waiting: number;
-  /** There was more than one list holds. */
-  more: boolean;
+  unreadBeyondLimit: number;
+  listTruncated: boolean;
 }
 
-/** The reads one check makes for one bot, with the accounts it uses, under one time limit. */
 export interface ReadSession {
   apps: Record<ReadApp, ReadState>;
   events(fromMs: number, toMs: number): Promise<CalendarEvent[]>;
   newMail(input: { since: number; seen: ReadonlySet<string>; limit: number }): Promise<NewMail>;
   /** Null only when Gmail says the message is gone. */
   message(messageId: string): Promise<EmailHeader | null>;
-  /** Null only when Gmail says the thread is gone. */
   thread(threadId: string): Promise<ThreadMessage[] | null>;
-  /** The Gmail account's own address. */
   address(): Promise<string>;
 }
 
 export interface ConnectedReads {
-  /** Gmail or Google Calendar is connected, with whichever account. Rejects when Home can't be asked. */
-  connected(): Promise<boolean>;
+  anyConnected(): Promise<boolean>;
   open(botId: string): Promise<ReadSession>;
 }
 
@@ -312,7 +301,7 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
   }
 
   async function sources(botId: string): Promise<Record<ReadApp, { state: ReadState; account?: ConnectedAccount }>> {
-    const allowed = (app: ReadApp) => deps.mayRead(botId, app, MAIN_READ[app].action);
+    const allowed = (app: ReadApp) => deps.mayRead(botId, app, MAIN_READ[app].allowedBy);
     let accounts: ConnectedAccount[] = [], away: ReadTrouble | undefined;
     if (READ_APPS.some(allowed)) {
       try {
@@ -329,12 +318,10 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
     const from = await sources(botId);
     const signal = AbortSignal.timeout(deps.limitMs ?? READS_LIMIT_MS);
 
-    async function get<T>({ app, action }: Read, path: string, parse: (body: unknown) => T): Promise<T> {
+    async function get<T>({ app, allowedBy }: Read, path: string, parse: (body: unknown) => T): Promise<T> {
       const { state, account } = from[app];
       if (state !== "ready" || !account) throw new Error(`${READ_APP_NAMES[app]} can't be read now: ${state}`);
-      const answer = record(await deps.read({ botId, app, account: account.id, action, get: path, signal }));
-      if (!answer || !("body" in answer)) throw new Error(`${READ_APP_NAMES[app]} gave an answer without a body`);
-      return parse(answer.body);
+      return parse(record(await deps.read({ botId, app, account: account.id, action: allowedBy, get: path, signal }))?.body);
     }
 
     async function read<T>(what: Read, path: string, parse: (body: unknown) => T): Promise<T> {
@@ -355,7 +342,7 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
     const message = (id: string) => orGone(read(READS.message, pathTo(["users", "me", "messages", id], [["format", "metadata"], ["metadataHeaders", "From"], ["metadataHeaders", "Subject"]]), messageFromData));
 
     async function calendarsToRead(): Promise<Array<{ id: string; name: string; owned: boolean }>> {
-      if (!deps.mayRead(botId, READS.calendars.app, READS.calendars.action)) return [PRIMARY_CALENDAR];
+      if (!deps.mayRead(botId, READS.calendars.app, READS.calendars.allowedBy)) return [PRIMARY_CALENDAR];
       const listed = await read(READS.calendars, pathTo(["users", "me", "calendarList"], [["maxResults", "250"], ["fields", CALENDAR_FIELDS]]), calendarsFromData);
       return [...(listed.some((calendar) => calendar.primary) ? [] : [PRIMARY_CALENDAR]), ...listed.filter((calendar) => calendar.read)];
     }
@@ -374,12 +361,12 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
         return perCalendar.flat();
       },
       async newMail({ since, seen, limit }) {
-        const { ids, more } = await read(READS.inbox, pathTo(["users", "me", "messages"], [
+        const { ids, more: listTruncated } = await read(READS.inbox, pathTo(["users", "me", "messages"], [
           ["q", `in:inbox after:${Math.floor(since / 1000)} -category:promotions -category:social`], ["maxResults", String(LISTED_MAILS)],
         ]), messageIdsFromData);
         const unseen = ids.filter((id) => !seen.has(id));
         const emails = (await inParallel(unseen.slice(0, limit), AT_ONCE, message)).filter((email) => email !== null);
-        return { emails: emails.sort((a, b) => b.at - a.at), waiting: Math.max(0, unseen.length - limit), more };
+        return { emails: emails.sort((a, b) => b.at - a.at), unreadBeyondLimit: Math.max(0, unseen.length - limit), listTruncated };
       },
       message,
       thread: (id) => orGone(read(READS.thread, pathTo(["users", "me", "threads", id], [["format", "metadata"], ["metadataHeaders", "From"], ["fields", THREAD_FIELDS]]), threadFromData)),
@@ -391,7 +378,7 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
   }
 
   return {
-    connected: async () => (await deps.accounts()).some((account) => (READ_APPS as readonly string[]).includes(account.app)),
+    anyConnected: async () => (await deps.accounts()).some((account) => (READ_APPS as readonly string[]).includes(account.app)),
     open,
   };
 }

@@ -211,14 +211,10 @@ export function createProactive(deps: ProactiveDeps) {
     return routine;
   }
 
-  /** The proactive bot's "Keep an eye on my day", on by default once Gmail or Google Calendar is connected: made once, and
-   * never again after the person pauses or deletes it. Not now on the card that asked before it was on by default is
-   * kept: no watch. A card still unanswered is marked on. Asked at start and every minute, since an app can be connected
-   * and a Dusk can arrive at any time. Returns the routine made now. */
   async function ensureWatch(): Promise<string | null> {
-    if (!tidyWatches() || settledWatch() || !(await reads.connected().catch(() => false))) return null;
+    if (!handedOver() || watchMadeOrDeclined() || !(await reads.anyConnected().catch(() => false))) return null;
     const manager = deps.routines(), bot = owner();
-    if (deps.frozen?.() || !manager || !bot || settledWatch()) return null;
+    if (deps.frozen?.() || !manager || !bot || watchMadeOrDeclined()) return null;
     const kept = watchRecord();
     const made = manager.listRoutines().some((routine) => routine.botId === bot.id && isWatch(routine));
     const routine = makeWatch(manager, bot, kept);
@@ -227,11 +223,9 @@ export function createProactive(deps: ProactiveDeps) {
     return made ? null : routine.id;
   }
 
-  /** The watch was made once, or the person said Not now. */
-  const settledWatch = (): boolean => Boolean(watchRecord().createdAt || watchRecord().notNowAt);
+  const watchMadeOrDeclined = (): boolean => Boolean(watchRecord().createdAt || watchRecord().notNowAt);
 
-  /** Hands the watches there are to the proactive bot, with the current wording. False while that can't be done. */
-  function tidyWatches(): boolean {
+  function handedOver(): boolean {
     const manager = deps.routines();
     const bot = owner();
     if (deps.frozen?.() || !manager || !bot) return false;
@@ -241,11 +235,15 @@ export function createProactive(deps: ProactiveDeps) {
       console.warn(`watch: not handed over yet: ${error instanceof Error ? error.message : String(error)}`);
       return false;
     }
+    upgradePrompts(manager);
+    return true;
+  }
+
+  function upgradePrompts(manager: RoutineManager): void {
     for (const routine of manager.listRoutines()) {
       const prompt = isWatch(routine) && routine.name === WATCH_NAME ? upgradedWatchPrompt(routine.prompt) : null;
       if (prompt) manager.update(routine.id, { prompt });
     }
-    return true;
   }
 
   /** Turn it on or Not now on a suggestion card posted before the watch was on by default: only the owner or an admin,

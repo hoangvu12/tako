@@ -198,7 +198,7 @@ describe("when the account can't be read", () => {
     s.setAccounts([{ ...GMAIL, needsReconnect: true }, CALENDAR]);
     const reads = s.google.asked.length;
     s.mail("between", 0);
-    s.advance(15 * MINUTE);
+    s.advance(5 * MINUTE);
     expect((await s.handed()).trouble).toBe("Couldn't read Gmail. Reconnect it in Connected apps.");
     expect(s.google.asked.length).toBe(reads);
     delete s.google.down.gmail;

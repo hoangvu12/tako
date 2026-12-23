@@ -60,10 +60,8 @@ export interface AppRead {
   botId: string;
   app: string;
   account: string;
-  /** The reading action the bot must be allowed. */
   action: string;
   input?: unknown;
-  /** Read this path of the app's own address, with its query, in place of running the action. */
   get?: string;
   signal?: AbortSignal;
 }
@@ -79,7 +77,6 @@ class Changed extends Error {}
 
 export class AppReadError extends Error {
   readonly why: "refused" | "home-offline" | "signed-out" | "failed";
-  /** What the app answered, when it did. */
   readonly status?: number;
   constructor(why: AppReadError["why"], message: string, status?: number) {
     super(message);

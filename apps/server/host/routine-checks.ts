@@ -38,7 +38,6 @@ const mailbox = z.string().max(320);
 const seenSchema = z.object({ mailCursor: at.optional(), judged: z.array(id).max(MAX_JUDGED).optional() });
 const pendingSchema = z.object({
   at,
-  /** The address whose mail the run was handed. */
   mailbox: mailbox.optional(),
   mailCursor: at.optional(), mail: z.array(id).max(200), prep: z.array(id).max(50), runsCursor: at.optional(),
   /** The threads a draft may answer, each to its own sender: the run's emails, nothing else. */
@@ -47,9 +46,7 @@ const pendingSchema = z.object({
 });
 const failureSchema = z.object({ since: at, count: z.number().int().min(1), lastAt: at });
 const routineStateSchema = z.object({
-  /** What was last seen in the mailbox at `address`. */
   ...seenSchema.shape,
-  /** What was last seen in the other mailboxes this routine has read, by address. */
   otherMailboxes: z.record(mailbox, seenSchema).optional(),
   meetings: z.record(id, z.object({ start: at, fingerprint: z.string().max(64), prepStartedAt: at.optional(), preppedAt: at.optional(), remindedAt: at.optional() })).optional(),
   runsCursor: at.optional(),
@@ -74,7 +71,6 @@ export interface CheckReport {
   remind?: CalendarEvent[];
   /** Other routines' runs that finished since the last check. */
   runs?: RoutineRun[];
-  /** Apps that could not be read, and why. */
   trouble?: AppTrouble[];
   /** New emails that wait for a later run, or true when there were more than one check reads. */
   waiting?: number | true;
@@ -138,7 +134,6 @@ export function troubleSentence(trouble: readonly AppTrouble[]): string | undefi
 
 const isTrouble = (state: ReadState): state is ReadTrouble => state !== "ready" && state !== "not-connected" && state !== "not-allowed";
 
-/** Turns to the mailbox at `address`: what was last seen in the one before is kept for when the person goes back to it. */
 function turnToMailbox(entry: RoutineState, address: string): void {
   if (entry.address !== undefined && entry.address !== address) {
     const { [address]: back, ...others } = entry.otherMailboxes ?? {};
@@ -225,13 +220,14 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     save();
   }
 
-  /** Only a read that failed for no known reason makes the next ones wait longer: a sign-in or a Home device that is back is noticed at the next check. */
+  function backOff(entry: RoutineState, app: ReadApp): void {
+    const previous = entry.failures?.[app];
+    entry.failures = { ...entry.failures, [app]: { since: previous?.since ?? now(), count: (previous?.count ?? 0) + 1, lastAt: now() } };
+  }
   function failed(entry: RoutineState, app: ReadApp, error: unknown): AppTrouble {
     const why = error instanceof SourceError ? error.why : "failed";
-    if (why === "failed") {
-      const previous = entry.failures?.[app];
-      entry.failures = { ...entry.failures, [app]: { since: previous?.since ?? now(), count: (previous?.count ?? 0) + 1, lastAt: now() } };
-    }
+    const solvedElsewhere = why !== "failed";
+    if (!solvedElsewhere) backOff(entry, app);
     console.warn(`checks: could not read ${READ_APP_NAMES[app]}: ${error instanceof Error ? error.message : String(error)}`);
     return { app, why };
   }
@@ -272,7 +268,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     if (session && readable("gmail")) {
       try {
         turnToMailbox(entry, await session.address());
-        // The first check of a mailbox fixes where it is watched from, so mail a failed read or run gave back is read again.
         if (checks.includes("mail")) entry.mailCursor ??= emailSince({ now: at });
       } catch (error) {
         trouble.push(failed(entry, "gmail", error));
@@ -316,11 +311,11 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     if (session && checks.includes("mail") && readable("gmail")) {
       try {
         const judged = new Set([...(entry.judged ?? []), ...held]);
-        const { emails, waiting, more } = await session.newMail({ since: emailSince({ now: at, emailCursor: entry.mailCursor }), seen: judged, limit: TRIAGE_BATCH });
+        const { emails, unreadBeyondLimit, listTruncated } = await session.newMail({ since: emailSince({ now: at, emailCursor: entry.mailCursor }), seen: judged, limit: TRIAGE_BATCH });
         succeeded(entry, "gmail");
         const plan = planMail({ now: at, emails });
         pending.mailbox = entry.address;
-        const advanced = waiting || more ? undefined : at;
+        const advanced = unreadBeyondLimit || listTruncated ? undefined : at;
         const helpers = brief && deps.inbox?.ready() === true;
         if (helpers) report.helpersSort = true;
         const picked = helpers && plan.batch.length ? await deps.inbox!.triage(plan.batch, deps.dismissedFrom()) : null;
@@ -347,7 +342,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
           entry.judged = keepNewest([...new Set([...(entry.judged ?? []), ...sorted.map((email) => email.id)])], MAX_JUDGED);
           if (advanced !== undefined && !(plan.batch.length && context.hold)) entry.mailCursor = advanced;
         }
-        if (brief && (waiting || more)) report.waiting = more ? true : waiting;
+        if (brief && (unreadBeyondLimit || listTruncated)) report.waiting = listTruncated ? true : unreadBeyondLimit;
       } catch (error) {
         trouble.push(failed(entry, "gmail", error));
       }

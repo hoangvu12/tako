@@ -7,9 +7,6 @@ import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { FakeGoogle } from "./testing/fake-google.ts";
 
-// The proactive main agent end to end on a real server (temporary home, the fake Claude CLI) against stand-ins for
-// the Gmail and Google Calendar packages: Dusk's default watch, its checks, the one batched run, the brief as a chat message, presence
-// and the read-and-draft fence. Nothing here reaches a real Google account or a model.
 const MINUTE = 60_000;
 // The brief lists only the person's meetings today. Their zone is one where it is midday when the suite starts, so the
 // meeting 8 minutes from now is always today: in UTC, a run from 23:52 on would put it tomorrow.
@@ -33,7 +30,6 @@ function client(fixture: Fixture) {
   };
 }
 
-/** The watch the server makes on the bot by default, once Gmail or Google Calendar is connected. */
 async function defaultWatch(api: ReturnType<typeof client>, botId: string) {
   return vi.waitFor(async () => {
     const found = ((await api("GET", "/api/routines")).routines as any[]).filter((routine) => routine.botId === botId && routine.deliver === "brief");
@@ -42,7 +38,6 @@ async function defaultWatch(api: ReturnType<typeof client>, botId: string) {
   }, { timeout: 10_000, interval: 250 });
 }
 
-/** Connects the app, or signs in again to the account it `replaces`. */
 async function connect(api: ReturnType<typeof client>, apps: FakeApps, app: string, replaces?: string): Promise<string> {
   return (await api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key, ...(replaces ? { replaces } : {}) }, 201)).account.id;
 }

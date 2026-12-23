@@ -9,16 +9,12 @@ import type { FakeAppCall } from "./fake-apps.ts";
 
 export interface FakeMail { id: string; threadId: string; at: number; from: string; subject: string; snippet: string }
 
-/** One Google account's Gmail and Google Calendar, answering paths the way Google's own API does. */
 export class FakeGoogle {
   address: string;
   mails: FakeMail[] = [];
-  /** Google Calendar event resources, by calendar id. */
   events: Record<string, unknown[]> = {};
   calendars: Record<string, unknown>[];
-  /** While set, the app answers every read with this status. */
   down: { gmail?: number; googlecalendar?: number } = {};
-  /** Every path that was read, in order. */
   asked: string[] = [];
   constructor(address = "me@example.test") {
     this.address = address;
@@ -35,7 +31,6 @@ export class FakeGoogle {
     return body === undefined ? { status: 404, body: { error: { code: 404, message: "Requested entity was not found." } } } : { status: 200, body };
   }
 
-  /** The same, as the app's own package gives it to `FakeApps.answer`. */
   answer({ app, input }: FakeAppCall): unknown {
     const { status, body } = this.get(app, String(input.path));
     return status === 200 ? { status, headers: {}, body } : { status, error: (body as { error: { message: string } }).error.message };
@@ -73,7 +68,6 @@ export class FakeGoogle {
 export const GMAIL = account("gmail-1", "gmail", { identity: "me@example.test" });
 export const CALENDAR = account("calendar-1", "googlecalendar");
 
-/** The reads Tako makes itself, through the real door, on accounts that answer as `FakeGoogle`. */
 export function googleReads(options: { bot?: (id: string) => Partial<DoorBot> | null | undefined; accounts?: ConnectedAccount[]; choices?: AccountChoices; limitMs?: number; answer?: (run: AppRun) => Promise<AppRunResult> } = {}) {
   const google = new FakeGoogle();
   const others: Record<string, FakeGoogle> = {};

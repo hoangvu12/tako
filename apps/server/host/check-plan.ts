@@ -150,7 +150,6 @@ export function clashes<T extends CalendarEvent>(meetings: readonly T[], input: 
   return pairs;
 }
 
-/** New mail not yet sorted: it goes to the AI, and mail older than a day stays quiet. */
 export function planMail(input: { now: number; emails: readonly EmailHeader[] }): { batch: EmailHeader[]; quiet: EmailHeader[] } {
   const old = (email: EmailHeader): boolean => input.now - email.at > EMAIL_MAX_AGE_MS;
   return { batch: input.emails.filter((email) => !old(email)), quiet: input.emails.filter(old) };
