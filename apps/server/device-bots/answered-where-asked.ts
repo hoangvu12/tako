@@ -310,12 +310,14 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/setup-import", "POST /api/setup-import", "GET /api/setup-import/bots", "POST /api/setup-import/bots", "POST /api/setup-import/channels",
       "GET /api/setup-import/channels", "GET /api/setup-import/grok", "POST /api/setup-import/grok", "GET /api/setup-import/notes", "POST /api/setup-import/notes",
+      "GET /api/app-skills/import", "POST /api/app-skills/import",
     ],
   },
   {
     because: "this device's list of skills",
     routes: [
       "GET /api/app-skills", "POST /api/app-skills", "GET /api/app-skills/([a-f0-9]{16})", "PATCH /api/app-skills/([a-f0-9]{16})", "DELETE /api/app-skills/([a-f0-9]{16})",
+      "POST /api/app-skills/([a-f0-9]{16})/update",
     ],
   },
   {

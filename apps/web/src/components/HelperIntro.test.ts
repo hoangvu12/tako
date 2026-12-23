@@ -199,7 +199,7 @@ describe("in the chat (Simple mode)", () => {
 
   it("offers to bring in skills this computer has, looking only from its own window", async () => {
     f.local = true;
-    f.found = { skills: [{ name: "pdf", source: "claudeCode" }], tools: [] };
+    f.found = { tools: [{ name: "github", source: "claudeCode" }] };
     await show();
     expect(chips()).toEqual(["apps", "import", "phone"]);
     expect(chipAction("import")).toEqual({ type: "toggleAppSettings", open: true, section: "import" });

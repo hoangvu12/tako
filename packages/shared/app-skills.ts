@@ -1,3 +1,8 @@
+import type { SkillSource } from "./setup-import.ts";
+
+/** Where a skill was imported from; "folder" is a bot's own workspace. */
+export type SkillOriginApp = SkillSource | "folder";
+
 /** One skill of the app's list, as the Skills page and a bot's switches see it. */
 export interface AppSkillWire {
   id: string;
@@ -13,10 +18,20 @@ export interface AppSkillWire {
   addedAt: number;
   warnings: string[];
   /** No bot uses it yet. "read": the scan flagged its text, and a person reads it first. "ask": a bot found it by
-   * itself, and it waits for the person to ask for it. */
-  waiting?: "read" | "ask";
-  /** The folder it was imported from holds a newer text. */
-  update?: { changedHere: boolean };
+   * itself, and it waits for the person to ask for it. "files": its files are still on another device. */
+  waiting?: "read" | "ask" | "files";
+  /** Its original, in this AI app, has another text now. `changedHere`: so has the skill, since it came in. */
+  update?: { app: SkillOriginApp; changedHere: boolean };
+}
+
+/** A skill of one of the person's AI apps that the list does not have yet. */
+export interface ImportableSkill {
+  id: string;
+  name: string;
+  description: string;
+  app: SkillSource;
+  /** How often the person used it there, where the app counts it. */
+  uses?: number;
 }
 
 /** A bot's switches, kept on its own record. `skillsOff` leaves out skills that are on for every bot, and by name a

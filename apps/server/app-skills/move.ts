@@ -6,11 +6,11 @@ import { z } from "zod";
 import { withSwitch } from "../../../packages/shared/app-skills.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
-import { findSkills, foundSkillText, importedFrom, thisMachine, type SetupMachine } from "../setup-import.ts";
+import { findSkills, foundSkillText, thisMachine, type SetupMachine } from "../setup-import.ts";
 import type { BotRecord } from "../store.ts";
 import { APP_SKILLS_DIR, readFileNoFollow, readSkillFolder, type SkillText } from "./files.ts";
 import { linkTarget, removeLink, unlinkOldSkills } from "./links.ts";
-import { addAppSkill, noteOldSkillsMoved, oldSkillsMoved, packageStampSchema, patchAppSkill, setEveryBot, type AppSkill, type NewSkill } from "./list.ts";
+import { addAppSkill, appSkills, noteOldSkillsMoved, oldSkillsMoved, originSuffix, packageStampSchema, patchAppSkill, setEveryBot, type AppSkill, type NewSkill } from "./list.ts";
 import { piAgentDir, piSettingsSkillFolders, type SkillEngine } from "./project-skills.ts";
 import { skillReferencesSha256 } from "./written.ts";
 
@@ -101,7 +101,7 @@ function fromImports(device: string): Place {
     const folder = join(DATA_DIR, IMPORTED, name), text = readSkillFolder(folder);
     if (!text) return [];
     const usable = copyHash(folder) === entry.filesSha256, flagged = entry.warnings.length > 0;
-    const skill = add({ text, source: entry.label, from: entry.source, origin: { device, app: entry.source, path: entry.origin } });
+    const skill = add({ text, source: entry.label, from: originSuffix(entry.source)!, origin: { device, app: entry.source, path: entry.origin } });
     return skill ? [{ name, usable, flagged, was: entry.filesSha256, skill }] : [];
   });
   return (_bot, choices) => skills.filter(({ usable }) => usable).map(({ name, flagged, was, skill }) => {
@@ -123,13 +123,14 @@ function homeFolders(engine: SkillEngine | undefined, claudeSkills: boolean, hom
 }
 
 function fromHomeFolders(deps: OldSkillsDeps, claudeSkills: boolean): Place {
-  const machine = deps.machine ?? thisMachine(), found = findSkills(machine), taken = new Map<string, AppSkill | null>(), budget = { bytes: 0 };
+  const machine = deps.machine ?? thisMachine(), found = findSkills(machine), taken = new Map<string, AppSkill | null>();
   return (bot, choices) => {
     const folders = homeFolders(deps.engineOf(bot), claudeSkills, machine.home);
-    return found.filter((skill) => skill.folder && skill.roots.some((root) => folders.includes(root))).flatMap((skill) => {
-      const kept = taken.get(skill.origin) ?? importedFrom(skill, deps.device)
-        ?? add({ text: foundSkillText(machine, skill, budget).text, source: skill.label, from: skill.source, read: true, origin: { device: deps.device, app: skill.source, path: skill.origin } });
-      taken.set(skill.origin, kept);
+    return found.filter((skill) => skill.folder && skill.origins.some((path) => folders.includes(dirname(path)))).flatMap((skill) => {
+      const origin = skill.origins[0]!, held = appSkills().find((one) => one.origin?.device === deps.device && skill.origins.includes(one.origin.path));
+      const kept = taken.get(origin) ?? held
+        ?? add({ text: foundSkillText(machine, skill).text, source: skill.label, from: originSuffix(skill.source)!, read: true, origin: { device: deps.device, app: skill.source, path: origin } });
+      taken.set(origin, kept);
       return kept ? [{ name: skill.name, skill: kept, on: !choices.off.includes(skill.name) }] : [];
     });
   };

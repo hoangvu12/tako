@@ -1,19 +1,27 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { createSkillImport } from "../app-skills/import.ts";
 import { appSkills, appSkillText, removeAppSkill } from "../app-skills/list.ts";
 import { json, readBody } from "../harness/http.ts";
-import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { thisMachine } from "../setup-import.ts";
+import { aloneLink, botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { removeTempDir } from "../testing/cleanup.ts";
 import { createBotSkillsRoutes } from "./bot-skills.ts";
 import { dispatchRoutes } from "./table.ts";
 
 const { store, skills, newBot } = botsWithSkills();
 const overTheNetwork = globalThis.fetch;
-let server: Server;
+let server: Server, home: string;
 beforeEach(async () => {
   for (const skill of appSkills()) removeAppSkill(skill.id);
-  const routes = [createBotSkillsRoutes({ store, skills, stagedSkillListing: (staged) => staged })];
+  home = mkdtempSync(join(tmpdir(), "dusk-app-skills-home-"));
+  const imports = createSkillImport({ link: aloneLink, machine: () => ({ ...thisMachine(), home, env: {} }) });
+  const routes = [createBotSkillsRoutes({ store, skills, imports, stagedSkillListing: (staged) => staged })];
   server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (!(await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin", "client"] }, json, readBody }))) json(res, 404, {});
@@ -23,11 +31,18 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllGlobals();
   await new Promise((done) => server.close(done));
+  await removeTempDir(home);
 });
 
 async function api(method: string, path: string, body?: unknown) {
   const response = await overTheNetwork(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: response.status, body: (await response.json()) as any };
+}
+
+function claudeCodeSkill(name: string, text: string) {
+  const folder = join(home, ".claude", "skills", name);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "SKILL.md"), text);
 }
 
 function site(pages: Record<string, unknown>) {
@@ -92,4 +107,25 @@ it("a link that holds no skill, and a text that is none, add nothing and say why
   expect(await api("POST", "/app-skills", { source: "acme/empty" })).toMatchObject({ status: 422, body: { error: expect.stringContaining("no SKILL.md") } });
   expect(await api("POST", "/app-skills", { text: "just words" })).toMatchObject({ status: 422, body: { error: expect.any(String) } });
   expect(appSkills()).toEqual([]);
+});
+
+it("an imported skill is on for the bot it is for only, and an update keeps every switch", async () => {
+  const nova = newBot(), quill = newBot(), told = (bot: typeof nova) => skills.everySkill(store.bot(bot.id)!, bot.threadId).filter((skill) => skill.enabled).map((skill) => `${skill.name}: ${skill.description}`);
+  claudeCodeSkill("pdf", skillMd("pdf", "Reads PDFs."));
+  claudeCodeSkill("travel", skillMd("travel"));
+  const found = (await api("GET", "/app-skills/import")).body.skills;
+  expect(found).toMatchObject([{ name: "pdf", description: "Reads PDFs.", app: "claudeCode" }, { name: "travel" }]);
+  expect((await api("POST", "/app-skills/import", { ids: [found[0].id], botId: "nobody" })).status).toBe(404);
+  const imported = await api("POST", "/app-skills/import", { ids: [found[0].id], botId: nova.id });
+  expect(imported).toMatchObject({ status: 200, body: { skills: [{ name: "pdf" }], failed: [], filesLeftOut: 0 } });
+  expect([told(nova), told(quill)]).toEqual([["pdf: Reads PDFs."], []]);
+  expect((await api("GET", "/app-skills/import")).body.skills).toMatchObject([{ name: "travel" }]);
+  expect((await api("GET", "/app-skills")).body.skills[0].update).toBeUndefined();
+
+  claudeCodeSkill("pdf", skillMd("pdf", "Reads and fills in PDFs."));
+  const [pdf] = (await api("GET", "/app-skills")).body.skills;
+  expect(pdf).toMatchObject({ description: "Reads PDFs.", update: { app: "claudeCode", changedHere: false } });
+  expect((await api("POST", `/app-skills/${pdf.id}/update`, {})).status).toBe(200);
+  expect([told(nova), told(quill)]).toEqual([["pdf: Reads and fills in PDFs."], []]);
+  expect(await api("POST", `/app-skills/${pdf.id}/update`, {})).toMatchObject({ status: 409, body: { error: expect.stringContaining("up to date") } });
 });

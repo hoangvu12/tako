@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
-import { scanSkillText } from "../../../packages/shared/skill-md.ts";
+import { parseSkillMd, scanSkillText, withSkillName } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
 
 export interface SkillFile {
@@ -25,8 +25,11 @@ const sha256 = (content: string | Buffer) => createHash("sha256").update(content
 const revisionOfHashes = (hashes: ReadonlyArray<{ path: string; sha256: string }>) =>
   sha256([...hashes].sort((a, b) => (a.path < b.path ? -1 : 1)).map((file) => `${file.path}\0${file.sha256}\n`).join(""));
 
+const hashWithoutName = (skillMd: string) => sha256(withSkillName(skillMd, ""));
+
+/** The same for a skill under any name: the list may give it another one. */
 export const revisionOf = (text: SkillText): string =>
-  revisionOfHashes([{ path: "SKILL.md", sha256: sha256(text.skillMd) }, ...text.files.map((file) => ({ path: file.path, sha256: sha256(file.content) }))]);
+  revisionOfHashes([{ path: "SKILL.md", sha256: hashWithoutName(text.skillMd) }, ...text.files.map((file) => ({ path: file.path, sha256: sha256(file.content) }))]);
 
 /** README.md beside readme.md, or a file named as a folder: a disk that ignores case cannot hold both, so the first stays. */
 export function withDistinctPaths(text: SkillText): SkillText {
@@ -85,6 +88,11 @@ function plainFiles(folder: string): Array<{ path: string; full: string; stamp: 
 
 const checked = new Map<string, { stamps: string; revision: string }>();
 
+const isNamed = (skillMd: string, name: string) => {
+  const parsed = parseSkillMd(skillMd);
+  return !("error" in parsed) && parsed.name === name;
+};
+
 function revisionOnDisk(folder: string): string | null {
   const files = plainFiles(folder);
   if (!files) return null;
@@ -93,7 +101,8 @@ function revisionOnDisk(folder: string): string | null {
   if (known?.stamps === stamps) return known.revision;
   const hashes = files.flatMap((file) => {
     const bytes = readFileNoFollow(file.full);
-    return bytes ? [{ path: file.path, sha256: sha256(bytes) }] : [];
+    if (!bytes || (file.path === "SKILL.md" && !isNamed(bytes.toString("utf8"), basename(folder)))) return [];
+    return [{ path: file.path, sha256: file.path === "SKILL.md" ? hashWithoutName(bytes.toString("utf8")) : sha256(bytes) }];
   });
   if (hashes.length !== files.length) return null;
   const revision = revisionOfHashes(hashes);
@@ -104,14 +113,18 @@ function revisionOnDisk(folder: string): string | null {
 /** Whether the kept files are still what the list says: a bot can reach them on a computer without a bot box. */
 export const filesIntact = (skill: { name: string; revision: string }): boolean => revisionOnDisk(skillFolder(skill)) === skill.revision;
 
+/** False while another device's skill has not brought its files here yet. */
+export const filesHere = (skill: { name: string; revision: string }): boolean => lstatSync(skillFolder(skill), { throwIfNoEntry: false }) !== undefined;
+
 /** On Windows a read-only file can stop the folder holding it from being removed. */
 const fileMode = (executable: boolean) => (process.platform === "win32" ? 0o600 : executable ? 0o500 : 0o400);
 
 export function keepSkillFiles(skill: { name: string; revision: string }, text: SkillText): void {
   if (filesIntact(skill)) return;
+  const skillMd = isNamed(text.skillMd, skill.name) ? text.skillMd : withSkillName(text.skillMd, skill.name);
   const folder = skillFolder(skill), staged = join(FILES_DIR, `.staged-${randomUUID()}`), replaced = join(FILES_DIR, `.replaced-${randomUUID()}`);
   try {
-    for (const file of [{ path: "SKILL.md", content: text.skillMd, executable: false }, ...text.files]) {
+    for (const file of [{ path: "SKILL.md", content: skillMd, executable: false }, ...text.files]) {
       const path = join(staged, file.path);
       mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
       writeFileSync(path, file.content, { mode: fileMode(file.executable), flag: "wx" });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { switchSet } from "../../../packages/shared/app-skills.ts";
+import { switchSet, withSwitch, type SkillSwitches } from "../../../packages/shared/app-skills.ts";
 import { appSkills, appSkillWire, carriedSkill, carriedSkillSchema, takeInSkill } from "../app-skills/list.ts";
 import { ACCOUNT_ID } from "../connector-account-pick.ts";
 import { readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
@@ -99,13 +99,19 @@ export function createParcels(deps: ParcelDeps) {
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
+    /** On for this bot, beside the skills it has. */
+    takeInSkills(botId: string, skills: Parcel["skills"]): void {
+      const bot = deps.store.ownBot(botId)!;
+      const switches = skills.reduce((now: SkillSwitches, carried) => {
+        const skill = takeInSkill(carried, bot.name);
+        return "error" in skill || switchSet(now, skill) ? now : withSwitch(now, skill, true);
+      }, { skillsOn: bot.skillsOn, skillsOff: bot.skillsOff });
+      deps.store.patchBot(botId, switches);
+    },
     unpack(botId: string, raw: string): Parcel {
       const parcel = parcelSchema.parse(JSON.parse(raw));
-      const skillsOn = parcel.skills.flatMap((skill) => {
-        const here = takeInSkill(skill, deps.store.ownBot(botId)!.name);
-        return "error" in here ? [] : [here.id];
-      });
-      deps.store.patchBot(botId, { ...inParcel(parcel.fields), skillsOn });
+      deps.store.patchBot(botId, { ...inParcel(parcel.fields), skillsOn: [] });
+      this.takeInSkills(botId, parcel.skills);
       replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.keepCarriedCap("bot", botId, parcel.cap, deps.deviceId);

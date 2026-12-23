@@ -1,12 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
-import { setLocale } from "@/lib/i18n";
 import type { SetupDetection } from "../../../../packages/shared/setup-import";
-import { detectSetupWithin, importOutcome, localSetupImport, skillsSummary, toolsSummary, type SetupImportClient } from "./setup-import";
+import { detectSetupWithin, localSetupImport, type SetupImportClient } from "./setup-import";
 
 const FOUND: SetupDetection = {
-  skills: [{ name: "pdf", source: "claudeCode" }, { name: "review", source: "codex" }],
   tools: [{ name: "notion", source: "cursor" }],
 };
 
@@ -14,7 +12,6 @@ function client(detect: SetupImportClient["detect"]): SetupImportClient {
   return { detect, apply: vi.fn() };
 }
 
-beforeEach(() => setLocale("en"));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -27,9 +24,9 @@ describe("looking for another AI tool's setup without holding up the welcome flo
 
   it("settles to nothing for an empty, failed or malformed answer", async () => {
     for (const answer of [
-      async () => ({ skills: [], tools: [] }),
+      async () => ({ tools: [] }),
       async () => { throw new Error("403"); },
-      async () => ({ skills: "pdf" }) as unknown as SetupDetection,
+      async () => ({ tools: "pdf" }) as unknown as SetupDetection,
       async () => null as unknown as SetupDetection,
     ]) {
       expect(await detectSetupWithin(client(answer)).found).toBeNull();
@@ -72,49 +69,5 @@ describe("looking for another AI tool's setup without holding up the welcome flo
     expect(localSetupImport()).toBe(false);
     vi.stubGlobal("window", {});
     expect(localSetupImport()).toBe(false);
-  });
-});
-
-describe("what the step says", () => {
-  it("counts each kind and names where it came from", () => {
-    expect(skillsSummary(FOUND)).toBe("2 from Claude Code and Codex");
-    expect(toolsSummary(FOUND)).toBe("1 MCP server from Cursor");
-    expect(toolsSummary({ ...FOUND, tools: [
-      { name: "a", source: "claudeCode" }, { name: "b", source: "claudeCode" }, { name: "c", source: "claudeDesktop" }, { name: "d", source: "gemini" },
-    ] })).toBe("4 MCP servers from Claude Code, Claude desktop, and Gemini CLI");
-  });
-
-  it("sums up in one line, with a note only for what was left out", () => {
-    expect(importOutcome({
-      skills: { added: ["pdf", "review"], present: [], skipped: [], filesLeftOut: 0, review: [] },
-      tools: { added: ["notion"], present: [], skipped: [] },
-    })).toEqual({ line: "Added 2 skills and 1 tool.", notes: [], done: true });
-    expect(importOutcome({ skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] } }).line).toBe("Added 1 skill.");
-    expect(importOutcome({ tools: { added: [], present: ["notion"], skipped: [] } })).toEqual({ line: "All of it was already here.", notes: [], done: true });
-    expect(importOutcome({
-      skills: { added: ["pdf", "deploy"], present: [], skipped: [{ name: "lint", reason: "failed" }], filesLeftOut: 2, review: ["deploy"] },
-      tools: { added: ["a", "b", "c", "d"], present: [], skipped: [
-        { name: "e", reason: "limit" }, { name: "f", reason: "limit" }, { name: "h", reason: "busy" },
-        { name: "github", reason: "conflict" }, { name: "sentry", reason: "failed" },
-      ] },
-    })).toEqual({
-      line: "Added 2 skills and 4 tools.",
-      done: true,
-      notes: [
-        "deploy: switched off until you check what the scan found, in a bot's skills settings.",
-        "Skipped github: a different MCP server with that name is already here.",
-        "Couldn't bring in lint and sentry. Try again later from settings → general → import.",
-        "Large or non-text files in skill folders were left out.",
-        "e and f didn't fit: your list of MCP servers is full.",
-        "Your MCP servers were being changed. Add h later in apps → MCP servers.",
-      ],
-    });
-  });
-
-  it("never calls it a success when nothing came in because everything failed or was left out", () => {
-    expect(importOutcome({
-      skills: { added: [], present: [], skipped: [{ name: "pdf", reason: "failed" }], filesLeftOut: 0, review: [] },
-      tools: { added: [], present: ["notion"], skipped: [{ name: "linear", reason: "busy" }] },
-    })).toMatchObject({ line: "Nothing new was added.", done: false });
   });
 });

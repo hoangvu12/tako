@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { parseSkillMd, scanSkillText } from "../../../packages/shared/skill-md.ts";
+import type { SkillImport } from "../app-skills/import.ts";
 import { addSkillsFromLink } from "../app-skills/from-link.ts";
 import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, clearWait, removeAppSkill, setEveryBot } from "../app-skills/list.ts";
 import { listStagedSkillWrites, type StagedSkillWrite } from "../app-skills/written.ts";
@@ -12,10 +13,12 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface BotSkillsRouteDeps {
   store: Store;
   skills: AppSkillsHost;
+  imports: SkillImport;
   stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseRevision">;
 }
 
 const newSkillSchema = z.union([z.strictObject({ source: z.string().min(1).max(2000) }), z.strictObject({ text: z.string().min(1) })]);
+const importSchema = z.strictObject({ ids: z.array(z.string()).min(1).max(1_000), botId: z.string().optional() });
 const appSkillPatchSchema = z.union([z.strictObject({ everyBot: z.boolean() }), z.strictObject({ read: z.literal(true) })]);
 
 function templateFromSkillMd(text: string) {
@@ -24,11 +27,12 @@ function templateFromSkillMd(text: string) {
   return { name: parsed.name, description: parsed.description, source: "written:app action", text, enabled: scanSkillText(text).length === 0 };
 }
 
-export function createBotSkillsRoutes({ store, skills, stagedSkillListing }: BotSkillsRouteDeps): RouteHandler {
+export function createBotSkillsRoutes({ store, skills, imports, stagedSkillListing }: BotSkillsRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (path === "/api/app-skills" && method === "GET") {
       skills.takeInFolderSkills();
-      return json(res, 200, { skills: appSkills().map(appSkillWire) });
+      const updates = await imports.updates();
+      return json(res, 200, { skills: appSkills().map((skill) => ({ ...appSkillWire(skill), ...(updates.has(skill.id) ? { update: updates.get(skill.id) } : {}) })) });
     }
     if (path === "/api/app-skills" && method === "POST") {
       const body = newSkillSchema.safeParse(await readBody(req));
@@ -40,7 +44,23 @@ export function createBotSkillsRoutes({ store, skills, stagedSkillListing }: Bot
       const added = addAppSkill({ text: { skillMd: body.data.text, files: [] }, source: "written:app", from: "2" });
       return "error" in added ? json(res, 422, added) : json(res, 201, { skills: [appSkillWire(added.skill)], errors: [] });
     }
-    let m = path.match(/^\/api\/app-skills\/([a-f0-9]{16})$/);
+    if (path === "/api/app-skills/import" && method === "GET") return json(res, 200, { skills: await imports.importable() });
+    if (path === "/api/app-skills/import" && method === "POST") {
+      const body = importSchema.safeParse(await readBody(req)), bot = body.success && body.data.botId !== undefined ? store.bot(body.data.botId) : undefined;
+      if (!body.success) return json(res, 400, { error: "send ids of skills to import, and botId for the bot they are on for" });
+      if (body.data.botId !== undefined && !bot) return json(res, 404, { error: "no such bot" });
+      const { skills: added, ...rest } = await imports.bringIn(body.data.ids);
+      if (bot) for (const skill of added) skills.setBotSkillEnabled(bot, skill.id, true);
+      return json(res, 200, { skills: added.map(appSkillWire), ...rest });
+    }
+    let m = path.match(/^\/api\/app-skills\/([a-f0-9]{16})\/update$/);
+    if (m && method === "POST") {
+      const body = z.strictObject({ evenIfChanged: z.boolean().optional() }).safeParse(await readBody(req));
+      if (!body.success) return json(res, 400, { error: "evenIfChanged must be true or false" });
+      const updated = await imports.update(m[1]!, body.data.evenIfChanged);
+      return "error" in updated ? json(res, 409, updated) : json(res, 200, { skill: appSkillWire(updated) });
+    }
+    m = path.match(/^\/api\/app-skills\/([a-f0-9]{16})$/);
     if (m) {
       const skill = appSkill(m[1]!);
       if (!skill) return json(res, 404, { error: "no such skill" });

@@ -21,14 +21,14 @@ const molty = { source: "openclaw", app: "OpenClaw", where: "~/.openclaw", chann
   name: "Molty", title: "", description: "", instructions: "Be helpful.", memories: ["Sam's sister is Ana."], userFacts: [], skills: [], routines: [], apps: [],
 }] };
 const grokFile = { name: "grok-bot-export-drew.json", modifiedAt: 1, text: JSON.stringify({ format: GROK_EXPORT_FORMAT, bots: [{ name: "Drew", instructions: "Hi." }] }) };
-const SETUP: SetupDetection = { skills: [{ name: "pdf", source: "claudeCode" }], tools: [] };
+const SETUP: SetupDetection = { tools: [{ name: "github", source: "claudeCode" }] };
 
 let host: HTMLDivElement, root: Root;
 const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent === label);
 const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
 const client = (detection: SetupDetection) => ({
   detect: vi.fn(async () => detection),
-  apply: vi.fn(async () => ({ skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] }, tools: { added: [], present: [], skipped: [] } })),
+  apply: vi.fn(async () => ({ tools: { added: ["github"], present: [], skipped: [] } })),
 });
 async function show(options: { local?: boolean; detection?: SetupDetection } = {}) {
   if (options.local !== false) vi.stubGlobal("duskDesktop", { remoteClient: { active: false } });
@@ -95,7 +95,7 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector('[data-bring-import="bots:openclaw"]'), "no second import of the same").toBeNull();
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ skills: true, tools: true, sources: ["claudeCode"] });
+    expect(setup.apply).toHaveBeenCalledWith({ tools: true, sources: ["claudeCode"] });
     expect(host.querySelector('[data-bring-find="setup:claudeCode"]')?.getAttribute("data-bring-state")).toBe("done");
   });
 
@@ -106,10 +106,10 @@ describe("Settings → bring in from other apps", () => {
     const hero = host.querySelector("[data-bring-hero]")!;
     expect(hero.getAttribute("data-bring-find")).toBe("setup:claudeCode");
     expect(hero.textContent).toContain("It's learned your preferences and who you are.");
-    setup.apply.mockResolvedValueOnce({ skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] }, tools: { added: [], present: [], skipped: [] }, memory: { added: 30, sources: ["claudeCode"], failed: false } } as never);
+    setup.apply.mockResolvedValueOnce({ tools: { added: ["github"], present: [], skipped: [] }, memory: { added: 30, sources: ["claudeCode"], failed: false } } as never);
     await act(async () => { hero.querySelector<HTMLButtonElement>("[data-bring-import]")!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ skills: true, tools: true, sources: ["claudeCode"], memory: true, memoryBot: maus.id });
+    expect(setup.apply).toHaveBeenCalledWith({ tools: true, sources: ["claudeCode"], memory: true, memoryBot: maus.id });
     expect(host.querySelector("[data-bring-said]")?.textContent).toBe("Done. Your bots now know 30 things about you.");
   });
 

@@ -42,7 +42,6 @@ export interface StaysBehindDeps {
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   heldTurns(botId: string): ReadonlyArray<Pick<HeldTurn, "engine" | "engineName" | "request">>;
   laterRuns(botId: string): readonly string[];
-  skills(bot: BotRecord): readonly string[];
   hasTasks(botId: string): boolean;
   spendingCap(botId: string): number | null;
   browserSession(bot: BotRecord): string;
@@ -114,7 +113,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   named("link", links);
   if (joinsMainBot) {
     whole("instructions", Boolean(bot.soul?.trim()));
-    named("skill", deps.skills(bot));
+    named("skill", names(bot.playbooks ?? []));
     whole("task", deps.hasTasks(bot.id));
     whole("savedData", hasSavedData(deps.dataDir, bot.id));
     whole("ownSettings", hasOwnSettings(bot, deps.spendingCap(bot.id), readAccountChoices(deps.dataDir).bots[bot.id] ?? {}));

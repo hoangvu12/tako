@@ -1,5 +1,5 @@
-// "Bring what you already use": the skills and MCP servers of a person's other AI tools that the welcome flow finds
-// on this computer and brings in.
+// "Bring what you already use": the MCP servers, instructions and notes of a person's other AI tools that the app finds on
+// this computer and brings in. Their skills come in on their own (app-skills.ts).
 
 export type SetupSource = "claudeCode" | "claudeDesktop" | "cursor" | "codex" | "gemini" | "windsurf" | "vscode" | "openhands" | "pi";
 /** Skills come as skill folders, and as the tools' own saved commands, prompts and workflows made into skills. */
@@ -17,7 +17,6 @@ export type ActivitySource = SetupSource | "openclaw" | "hermes" | "openmausbot"
 
 /** Names only, never a file's contents or an env or header value. Everything listed is new here. */
 export interface SetupDetection {
-  skills: Array<{ name: string; source: SkillSource }>;
   tools: Array<{ name: string; source: SetupSource }>;
   /** Instruction files new or changed since they were last brought in, by the file's own name. */
   instructions?: Array<{ name: string; source: InstructionsSource }>;
@@ -31,7 +30,6 @@ export interface SetupDetection {
 }
 
 export interface SetupImportRequest {
-  skills?: boolean;
   tools?: boolean;
   instructions?: boolean;
   /** The tools' memory and instructions, as unverified imported notes in this bot's memory. */
@@ -44,9 +42,8 @@ export interface SetupImportRequest {
 /** "conflict": a different server already has that name here; "failed": it could not be saved. */
 export type ToolSkip = "limit" | "busy" | "conflict" | "failed";
 
-/** Names and counts only. `review`: skills added switched off, because the scan flagged them, until a person reads them. */
+/** Names and counts only. */
 export interface SetupImportResult {
-  skills?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: "failed" }>; filesLeftOut: number; review: string[] };
   tools?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: ToolSkip }> };
   /** The files' text, credentials redacted, for the first bot's memory; recorded as brought in once read. */
   instructions?: Array<{ name: string; source: InstructionsSource; text: string }>;
@@ -55,10 +52,5 @@ export interface SetupImportResult {
 }
 
 export function detectionCount(detection: SetupDetection | null | undefined): number {
-  return detection ? detection.skills.length + detection.tools.length + (detection.instructions?.length ?? 0) + (detection.memory?.length ?? 0) : 0;
-}
-
-/** Each source once, in the order first found. */
-export function detectionSources<Source extends SetupSource>(items: ReadonlyArray<{ source: Source }>): Source[] {
-  return [...new Set(items.map((item) => item.source))];
+  return detection ? detection.tools.length + (detection.instructions?.length ?? 0) + (detection.memory?.length ?? 0) : 0;
 }

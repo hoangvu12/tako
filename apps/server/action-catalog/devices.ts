@@ -45,7 +45,7 @@ export const DEVICES: readonly Action[] = [
   action("setup-import.scan", "GET /api/setup-import", "Look for things to bring in from other apps", {}, { risk: "everyday" }),
   action("setup-import.bots", "GET /api/setup-import/bots", "Look for bots to bring in", {}, { risk: "everyday" }),
   action("setup-import.grok", "GET /api/setup-import/grok", "Look for a Grok export to bring in", { downloads: z.string().optional() }, { risk: "everyday" }),
-  action("setup-import.apply", "POST /api/setup-import", "Bring in skills, tools, instructions or memory", { skills: z.unknown().optional(), tools: z.unknown().optional(), instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { risk: "approval", writesInstructions: (input) => input.skills !== undefined || input.instructions !== undefined }),
+  action("setup-import.apply", "POST /api/setup-import", "Bring in tools, instructions or memory", { tools: z.unknown().optional(), instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { risk: "approval", writesInstructions: (input) => input.instructions !== undefined }),
   action("setup-import.channels", "POST /api/setup-import/channels", "Reconnect a moved bot to its Telegram or Discord", { ref: z.string(), botId: z.string() }, { risk: "approval" }),
   action("setup-import.notes", "GET /api/setup-import/notes", "Pick up notes another AI saved", { since: z.string() }, { risk: "everyday" }),
   action("time-zone", "GET /api/time-zone", "See the server's time zone", {}, { risk: "everyday" }),

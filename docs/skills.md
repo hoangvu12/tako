@@ -42,6 +42,25 @@ turns one of those off too.
 A folder with a `SKILL.md` put into `<data>/workspaces/<bot>/skills/` joins the
 list, off: anything with a shell there could have written it.
 
+## Import and update
+
+The app finds the skills in the folders of Claude Code, Codex, Gemini CLI,
+Windsurf, OpenHands and Pi on the device it runs on. An imported skill
+remembers its folder, its device and the text it came with. **Update** shows
+when that folder holds another text and that device is online; it replaces the
+text and keeps every switch. One changed in the app since asks first. When the
+original is gone the skill stays.
+
+How often a skill was used comes from `skillUsage` in `~/.claude.json`; the
+other apps count nothing.
+
+## Several devices
+
+The list is on the home device, with a copy on every other one; the files
+follow by their hash. Switches belong to the bot, so they stay where the bot is.
+Without a home, each device has its own list. When one is picked the lists are
+joined, and each bot keeps exactly the skills it had on, "Every bot" ones too.
+
 ## Skills from before the one list
 
 The library, the imported copies and each bot's own skills move into the list

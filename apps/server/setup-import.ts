@@ -1,9 +1,8 @@
-// The welcome flow's "Bring what you already use": finds the skills and MCP servers of a person's other AI tools on
-// this computer and brings them in. It opens only the paths setupPaths names, plus the text files inside each skill
-// folder; credential, session and history files are never listed, opened or copied, and nothing found is uploaded.
-// A link out of a skills folder is followed only while it stays in the home folder, out of the folders macOS guards
-// and out of the tools' own logins and history. Skills are copied into the app's list (app-skills/list.ts);
-// MCP servers go through the same parser as Plugins → MCP servers → Paste config, switched off.
+// The welcome flow's "Bring what you already use": finds the skills, MCP servers and notes of a person's other AI tools
+// on this computer. It opens only the paths setupPaths names, plus the text files inside each skill folder; credential,
+// session and history files are never listed, opened or copied, and nothing found is uploaded. A link out of a skills
+// folder is followed only while it stays in the home folder, out of the folders macOS guards and out of the tools' own
+// logins and history. MCP servers go through the same parser as Plugins → MCP servers → Paste config, switched off.
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, statSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
@@ -14,8 +13,7 @@ import { holdsCredential, redactSecretsInText } from "../../packages/shared/reda
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue } from "../../packages/shared/skill-md.ts";
-import { revisionOf, withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
-import { addAppSkill, appSkills, namedSkillText, replaceAppSkill, waitsFor, type AppSkill } from "./app-skills/list.ts";
+import { withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
 import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
 import { importedMcpServerName, isRemoteMcpServer, MAX_MCP_SERVERS, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { parseToml } from "./toml-lite.ts";
@@ -47,8 +45,6 @@ export interface SetupMachine {
 
 /** What finding and bringing in need from the server. */
 export interface SetupHost {
-  /** This device's id, which says where a skill's original is. */
-  device: string;
   mcpServers(): Record<string, unknown>;
   persistMcpServers(next: Record<string, unknown>): void;
   mcpConfigBusy: { get(): boolean; set(busy: boolean): void };
@@ -200,10 +196,8 @@ export interface FoundSkill {
   description: string;
   /** The folder it is read from; null for a command made into a skill, which is one file. */
   folder: string | null;
-  /** The tools' skills folders that hold this same skill. */
-  roots: string[];
-  /** Its own folder, or a command's file, in the first of them. */
-  origin: string;
+  /** Its own folder, or a command's file, in each tool that holds this same skill. */
+  origins: string[];
   /** Where it came from, as the Skills page shows it. */
   label: string;
   skillMd: string;
@@ -314,7 +308,7 @@ export function findSkills(machine: SetupMachine): FoundSkill[] {
   const found: FoundSkill[] = [];
   const add = (skill: FoundSkill) => {
     const same = found.find((one) => one.name === skill.name && one.skillMd === skill.skillMd);
-    if (same) same.roots.push(...skill.roots);
+    if (same) same.origins.push(...skill.origins);
     else if (!found.some((one) => one.name === skill.name && one.source === skill.source)) found.push(skill);
   };
   for (const { source, root, label } of setupPaths(machine).skills) {
@@ -329,7 +323,7 @@ export function findSkills(machine: SetupMachine): FoundSkill[] {
       const text = bytes ? utf8(bytes) : null;
       const parsed = text === null ? null : parseSkillMd(text);
       if (!parsed || "error" in parsed) continue;
-      add({ name: parsed.name, source, description: parsed.description, folder: dir.path, roots: [root], origin: join(root, folder), label: `${label}/${folder}`, skillMd: text! });
+      add({ name: parsed.name, source, description: parsed.description, folder: dir.path, origins: [join(root, folder)], label: `${label}/${folder}`, skillMd: text! });
     }
   }
   for (const command of findCommands(machine, places)) add(command);
@@ -398,7 +392,7 @@ function findCommands(machine: SetupMachine, places: Places): FoundSkill[] {
       const text = commandSkillMd({ name, app, call, command, description, body });
       const parsed = text === null ? null : parseSkillMd(text);
       if (!parsed || "error" in parsed) continue;
-      found.push({ name, source, description: parsed.description, folder: null, roots: [root], origin: join(root, file), label: `${label}/${file}`, skillMd: text! });
+      found.push({ name, source, description: parsed.description, folder: null, origins: [join(root, file)], label: `${label}/${file}`, skillMd: text! });
     }
   }
   return found;
@@ -420,7 +414,6 @@ export const SKILL_COPY_LIMITS = {
   fileBytes: 512 * 1024,
   skillBytes: 4 * 1024 * 1024,
   skillFiles: 200,
-  totalBytes: 48 * 1024 * 1024,
   depth: 6,
 };
 
@@ -442,7 +435,7 @@ function utf8(bytes: Buffer): string | null {
 
 /** The text files beside SKILL.md, within the limits. Links are never followed, a file with another hard link (which
  * may be a credential elsewhere) is not read, and one holding a credential is not copied; anything left out is counted. */
-function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { files: SkillFile[]; leftOut: number } {
+function skillFiles(fs: SetupFs, dir: string): { files: SkillFile[]; leftOut: number } {
   const files: SkillFile[] = [];
   let leftOut = 0;
   let bytes = 0;
@@ -468,7 +461,7 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
         else walk(full, path, depth + 1);
       } else if (info.isFile()) {
         const fits = textFile(name) && info.size <= SKILL_COPY_LIMITS.fileBytes && files.length < SKILL_COPY_LIMITS.skillFiles &&
-          bytes + info.size <= SKILL_COPY_LIMITS.skillBytes && budget.bytes + info.size <= SKILL_COPY_LIMITS.totalBytes;
+          bytes + info.size <= SKILL_COPY_LIMITS.skillBytes;
         const raw = fits ? fs.read(full, SKILL_COPY_LIMITS.fileBytes, false, true) : null;
         const content = raw ? utf8(raw) : null;
         if (content === null || holdsCredential(content)) {
@@ -477,7 +470,6 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
         }
         files.push({ path, content, executable: (info.mode & 0o111) !== 0 });
         bytes += raw!.length;
-        budget.bytes += raw!.length;
       }
     }
   };
@@ -486,44 +478,14 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
 }
 
 /** A found skill's text: SKILL.md and the text files beside it. */
-export function foundSkillText(machine: SetupMachine, skill: Pick<FoundSkill, "folder" | "skillMd">, budget = { bytes: 0 }): { text: SkillText; leftOut: number } {
-  const { files, leftOut } = skill.folder ? skillFiles(machine.fs, skill.folder, budget) : { files: [], leftOut: 0 };
+export function foundSkillText(machine: SetupMachine, skill: Pick<FoundSkill, "folder" | "skillMd">): { text: SkillText; leftOut: number } {
+  const { files, leftOut } = skill.folder ? skillFiles(machine.fs, skill.folder) : { files: [], leftOut: 0 };
   const text = withDistinctPaths({ skillMd: skill.skillMd, files });
   return { text, leftOut: leftOut + files.length - text.files.length };
 }
 
-/** The skill this one came in as, if it did. */
-export const importedFrom = (skill: Pick<FoundSkill, "origin">, device: string, skills = appSkills()): AppSkill | undefined =>
-  skills.find((one) => one.origin?.device === device && one.origin.path === skill.origin);
-
-/** The original's text gives another revision than when it was last taken in. */
-export const originalChanged = (held: AppSkill, text: SkillText): boolean => revisionOf(namedSkillText(text, held.name)) !== held.origin?.revision;
-
 const fromSources = <Item extends { source: SetupSource }>(items: Item[], sources?: readonly SetupSource[]) =>
   (sources ? items.filter((item) => sources.includes(item.source)) : items);
-
-function importSkills(machine: SetupMachine, device: string, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["skills"]> {
-  const budget = { bytes: 0 };
-  const result: NonNullable<SetupImportResult["skills"]> = { added: [], present: [], skipped: [], filesLeftOut: 0, review: [] };
-  for (const skill of fromSources(findSkills(machine), sources)) {
-    const { text, leftOut } = foundSkillText(machine, skill, budget);
-    const held = importedFrom(skill, device), origin = { device, app: skill.source, path: skill.origin };
-    if (held && !originalChanged(held, text)) {
-      result.present.push(held.name);
-      continue;
-    }
-    const kept = held ? replaceAppSkill(held.id, namedSkillText(text, held.name), { origin }) : addAppSkill({ text, source: skill.label, from: skill.source, origin, everyBot: true });
-    const stored = "added" in kept ? kept.skill : kept;
-    if ("error" in stored) {
-      result.skipped.push({ name: skill.name, reason: "failed" });
-      continue;
-    }
-    result.added.push(stored.name);
-    result.filesLeftOut += leftOut;
-    if (waitsFor(stored) === "read") result.review.push(stored.name);
-  }
-  return result;
-}
 
 interface FoundTool {
   name: string;
@@ -1093,11 +1055,6 @@ function findActivity(machine: SetupMachine): Partial<Record<ActivitySource, num
 }
 
 export function detectSetup(machine: SetupMachine, host: SetupHost): SetupDetection {
-  const held = appSkills(), budget = { bytes: 0 };
-  const skills = findSkills(machine).filter((skill) => {
-    const here = importedFrom(skill, host.device, held);
-    return !here || originalChanged(here, foundSkillText(machine, skill, budget).text);
-  }).map(({ name, source }) => ({ name, source }));
   const current = host.mcpServers();
   const tools = Object.keys(current).length < MAX_MCP_SERVERS
     ? findTools(machine, current, host).fresh.map(({ name, source }) => ({ name, source }))
@@ -1107,7 +1064,7 @@ export function detectSetup(machine: SetupMachine, host: SetupHost): SetupDetect
   const activity = findActivity(machine);
   const usage = findUsage(machine);
   return {
-    skills, tools, ...(instructions.length ? { instructions } : {}), ...(memory.length ? { memory } : {}),
+    tools, ...(instructions.length ? { instructions } : {}), ...(memory.length ? { memory } : {}),
     ...(Object.keys(activity).length ? { activity } : {}), ...(Object.keys(usage).length ? { usage } : {}),
   };
 }
@@ -1119,13 +1076,6 @@ export function applySetupImport(machine: SetupMachine, host: SetupHost, request
       return names().map((name) => ({ name, reason }));
     } catch {
       return [];
-    }
-  };
-  const skills = (): NonNullable<SetupImportResult["skills"]> => {
-    try {
-      return importSkills(machine, host.device, request.sources);
-    } catch {
-      return { added: [], present: [], skipped: failed(() => findSkills(machine).map((skill) => skill.name), "failed"), filesLeftOut: 0, review: [] };
     }
   };
   const tools = (): NonNullable<SetupImportResult["tools"]> => {
@@ -1150,7 +1100,6 @@ export function applySetupImport(machine: SetupMachine, host: SetupHost, request
     }
   };
   return {
-    ...(request.skills ? { skills: skills() } : {}),
     ...(request.tools ? { tools: tools() } : {}),
     ...(request.instructions ? { instructions: instructions() } : {}),
     ...(request.memory ? { memory: memory() } : {}),
