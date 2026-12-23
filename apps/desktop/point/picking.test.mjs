@@ -57,6 +57,8 @@ it("adds things with the key down, takes a picked one away again, and a plain cl
   picking.click(BUTTON, true);
   picking.area(AREA, true);
   expect(labels(picking.picks())).toEqual(["Order", "Area 300 × 90"]);
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
   picking.click(BUTTON, true);
   expect(labels(picking.picks())).toEqual(["Area 300 × 90"]);
   picking.click(BUTTON, false);

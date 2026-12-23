@@ -28,7 +28,7 @@ export const isScreenPick = <T extends object>(pointed: T): pointed is Extract<T
 
 const AN_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|[\w-]+(?:\.[\w-]+)+(?::\d+)?[/?#;])\S*$/i;
 const ACCOUNT = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#\\]*@/i;
-const PARAMETER = /(^|[?&;])([^=&;#?/]+)=([^&;#]*)/g;
+const PARAMETER = /(^|[?&;])([^=&;#?/]+)=((?:(?!\?[^=&;#?/]+=)[^&;#])*)/g;
 const SECRET_NAME = /\b(?:code|sig|pwd|passwd)\b|(?:token|key|secret|signature|credential|session|sess(?:ion)?id|password|auth)s?\b/;
 
 function decoded(value: string): string {

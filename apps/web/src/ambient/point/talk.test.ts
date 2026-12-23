@@ -1,10 +1,10 @@
 import { expect, it } from "vite-plus/test";
 import type { AmbientMessage } from "../types";
-import { talkRows, withArrivals, type Sent } from "./talk";
+import { talkRows, withArrivals, type Sent, type Talk } from "./talk";
 
 const said = (id: string, from: "you" | "bot", at: number, more: Partial<AmbientMessage> = {}): AmbientMessage => ({ id, from, at, text: id, ...more });
 const sent = (id: string): Sent => ({ id, text: `asked ${id}`, icons: [`icon ${id}`], isShort: false, isSent: true, hasArrived: false });
-const talk = { newestAtFirstSend: 2, sent: [sent("a"), sent("b")] };
+const talk: Talk = { newestAtFirstSend: 2, sent: [sent("a"), sent("b")] };
 const ids = (chat: AmbientMessage[], of = talk) => talkRows(chat, of).map(({ id }) => id);
 
 it("lists only what was said since the bar opened, each sent message once, with its icons", () => {

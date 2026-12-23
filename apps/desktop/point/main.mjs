@@ -83,7 +83,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
 
   function openScenes() {
     const displays = screen.getAllDisplays();
-    for (const [id, scene] of scenes) {
+    for (const id of scenes.keys()) {
       if (!displays.some((each) => each.id === id)) closeScene(id);
     }
     for (const each of displays) {
@@ -116,7 +116,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     scenes.delete(id);
     win.destroy();
   }
-  const closeScenes = () => { for (const id of [...scenes.keys()]) closeScene(id); };
+  const closeScenes = () => { for (const id of scenes.keys()) closeScene(id); };
   const sceneWindows = () => [...scenes.values()];
   function showScenes() {
     for (const { win, isReady } of sceneWindows()) if (isReady && !win.isVisible()) win.showInactive();

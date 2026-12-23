@@ -15,6 +15,7 @@ it.each([
   ["https://app.example/in?%74oken=abc", "https://app.example/in?%74oken="],
   ["https://app.example/#access_token=abc&state=1", "https://app.example/"],
   ["https://app.example/login?next=https%3A%2F%2Fb.example%2F%3Ftoken%3Dabc%26q%3Dsoup", "https://app.example/login?next=https%3A%2F%2Fb.example%2F%3Ftoken%3D%26q%3Dsoup"],
+  ["https://app.example/in?token=ab?cd&back=/a?key=1", "https://app.example/in?token=&back=/a?key="],
   ["javascript:alert(1)", ""],
   ["file:///C:/secret.txt", ""],
 ])("keeps the address %s as %s", (said, kept) => {
