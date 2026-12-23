@@ -4915,18 +4915,5 @@
   "server.hermes.modelGoneDefault": "Hermes nie może już uruchomić {model}, więc ten czat używa domyślnego modelu Hermesa. Wybierz inny model, aby ten komunikat zniknął.",
   "settings.simple.language.partial": "Na razie przetłumaczona jest tylko część aplikacji.",
   "botPanel.closePanel": "Zamknij panel",
-  "chat.setupCard.close": "Zamknij pytanie",
-  "botPanel.tasks.title": "Zadania",
-  "botPanel.tasks.review": "Do przejrzenia",
-  "botPanel.tasks.started": "W toku",
-  "botPanel.tasks.queued": "W kolejce",
-  "botPanel.tasks.done": "Gotowe",
-  "botPanel.tasks.canceled": "Anulowane",
-  "botPanel.tasks.finish": "Zakończ",
-  "botPanel.tasks.archive": "Archiwizuj",
-  "botPanel.tasks.archived": "Zarchiwizowano „{title}”",
-  "botPanel.tasks.undo": "Cofnij",
-  "botPanel.tasks.showClosed": "Pokaż zamknięte ({count})",
-  "botPanel.tasks.hideClosed": "Ukryj zamknięte",
-  "botPanel.tasks.search": "Szukaj zadań"
+  "chat.setupCard.close": "Zamknij pytanie"
 }
