@@ -8,9 +8,8 @@ import {
   type AgentPart, type PartPair, type TeamPart,
 } from "./package-parts.ts";
 import type { PresetRegistry } from "./presets.ts";
-import { startFocused } from "./skill-choices.ts";
 import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
-import type { SkillListing, SkillPackageStamp } from "./skills.ts";
+import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
 import { chiefTaken } from "../../packages/shared/bot-owner.ts";
@@ -46,11 +45,7 @@ export interface ImportSkip { part: string; reason: ImportSkipReason }
 export interface PackageImportDeps {
   store: Store;
   routines: Pick<RoutineManager, "create" | "remove"> & Partial<Pick<RoutineManager, "stampInstalledPackage">>;
-  skills: {
-    install(botId: string, source: string, files: Array<{ path: string; content: string }>): SkillListing | { error: string };
-    setEnabled(botId: string, name: string, enabled: boolean): SkillListing | { error: string };
-    installOrg?(botId: string, source: string, skillMd: string, stamp: SkillPackageStamp): SkillListing | { error: string };
-  };
+  skills: Pick<AppSkillsHost, "addForBot">;
   memory: {
     writeIndex(botId: string, text: string): void;
     writeTopic(botId: string, name: string, text: string): void;
@@ -103,6 +98,8 @@ export interface PackageImportResult {
   bots: BotRecord[];
   routines: Routine[];
   offeredSkills: string[];
+  /** Package skills whose name the app already had for another text, by the name they came in under. */
+  renamedSkills: Record<string, string>;
   connections: Array<{ key: string; name: string; label: string }>;
   skipped: ImportSkip[];
   brief: boolean;
@@ -171,7 +168,7 @@ export function importPackageDocument(
     if (org.ref !== `${org.publisher.slug}/${pkg.id}`) {
       throw new PackageImportError("invalid_package", "This package is not the one your organization listed.");
     }
-    if (!deps.skills.installOrg || !deps.routines.stampInstalledPackage) {
+    if (!deps.routines.stampInstalledPackage) {
       throw new PackageImportError("invalid_package", "This installation cannot add packages from an organization.");
     }
     if (deps.store.bots.some((bot) => bot.installedPackage?.installId === org.installId && !bot.installedPackage.presetKey)) {
@@ -180,7 +177,7 @@ export function importPackageDocument(
     if (library) {
       const registered = deps.presets?.register(document, { source: "org", installId: org.installId, org });
       return {
-        alreadyAdded: false, installId: org.installId, name: pkg.name, section: "", bots: [], routines: [],
+        alreadyAdded: false, installId: org.installId, name: pkg.name, section: "", bots: [], routines: [], renamedSkills: {},
         offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
         skipped: registered?.skipped ?? (pkg.presets ?? []).map((preset) => ({ part: `presets[${preset.key}]`, reason: "presets_not_supported_yet" as const })),
         brief: false, notes: 0,
@@ -203,7 +200,7 @@ function importLibraryFile(document: PackageDocument, presets: PresetRegistry): 
   const installId = randomUUID();
   const registered = presets.register(document, { source: "file", installId });
   return {
-    alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], routines: [],
+    alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], routines: [], renamedSkills: {},
     offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
     skipped: registered.skipped, brief: false, notes: 0, presets: [...registered.added, ...registered.existing],
   };
@@ -235,6 +232,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   const orgIndex: OrgInstallIndex = { kind: "team", section: "", team: { parts: {} }, bots: {}, routines: {}, connections: {} };
   const takenNames = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const botIds = new Map<string, string>();
+  const renamedSkills: Record<string, string> = {};
   let section: string | undefined;
   let notes = 0;
   try {
@@ -294,7 +292,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       );
       importedBots.push(created);
       botIds.set(member.key, created.id);
-      startFocused(created.id);
       const playbooks = (agent?.playbooks ?? []).flatMap((key) => {
         const playbook = playbookByKey.get(key);
         return playbook ? [{ ...playbook }] : [];
@@ -335,11 +332,13 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         const skill = skillByName.get(skillName);
         if (!skill) throw new Error(`Package skill "${skillName}" is unavailable`);
         // The organization channel names its own source, so ownership can never be forged.
+        const text = { skillMd: skill.instructions, files: [] }, from = pkg!.id;
         const added = org
-          ? deps.skills.installOrg!(created.id, `org:${org.ref}@${pkg!.release}`, skill.instructions,
-              { installId: org.installId, key: skill.name, release: pkg!.release, ...pair(skill.instructions, skill.instructions) })
-          : deps.skills.install(created.id, skill.source ?? `package:${pkg!.id}`, [{ path: "SKILL.md", content: skill.instructions }]);
+          ? deps.skills.addForBot(created, { text, from, source: `org:${org.ref}@${pkg!.release}`, read: true,
+              package: { installId: org.installId, key: skill.name, release: pkg!.release, ...pair(skill.instructions, skill.instructions) } }, true)
+          : deps.skills.addForBot(created, { text, from, source: skill.source ?? `package:${pkg!.id}` }, false);
         if ("error" in added) throw new Error(`Package skill "${skillName}" could not be imported: ${added.error}`);
+        if (added.name !== skillName) renamedSkills[skillName] = added.name;
       }
       for (const [path, text] of Object.entries(agent?.seed?.memory ?? {})) {
         if (path === "MEMORY.md") deps.memory.writeIndex(created.id, text);
@@ -440,6 +439,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       section,
       bots,
       routines: createdRoutines,
+      renamedSkills,
       offeredSkills: (pkg?.skills?.entries ?? []).filter((skill) => !referenced.has(skill.name)).map((skill) => skill.name),
       connections,
       skipped,

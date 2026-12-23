@@ -321,31 +321,22 @@ import { readyBotTemplate, templateRoutineHints } from "./ready-bot-templates.ts
 import {
   readSections,
 } from "./section-context.ts";
-import {
-  applyStagedSkillWrite,
-  applySkillWriteWithReceipt,
-  getStagedSkillWrite,
-  installOrgSkill,
-  installSkill,
-  parseSkillMd,
-  scanSkillText,
-  listSkills,
-  listStagedSkillWrites,
-  rejectStagedSkillWrite,
-  setSkillEnabled,
-  stageSkillWrite,
-  undoSkillWrite,
-} from "./skills.ts";
 import { fetchSkillFromSource } from "./skill-fetch.ts";
-import { ensureTaskWorkspaceWithSkills } from "./skill-task-links.ts";
+import { parseSkillMd, scanSkillText } from "../../packages/shared/skill-md.ts";
+import { taskFolderWithSkills } from "./app-skills/links.ts";
+import { forgetEarlierSkills } from "./app-skills/list.ts";
+import { moveOldSkills } from "./app-skills/move.ts";
+import {
+  applyStagedSkillWrite, getStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, skillReferencesSha256, stageSkillWrite, undoSkillWrite,
+  type SaveSwitches, type StagedSkillWrite,
+} from "./app-skills/written.ts";
 import { parseSkillManageReferences, previousSkillVersion, skillCardCopy, skillRequestReferences } from "./skill-request-card.ts";
-import { skillReferencesSha256 } from "./skill-storage.ts";
-import { createSkillsLibraryHost } from "./host/skills-library.ts";
+import { createAppSkillsHost } from "./host/app-skills.ts";
 import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botMadeDefaults, botSkillTemplateSchema, newBotDefaultsSchema } from "./new-bot-defaults.ts";
 import { expandLearnTurnText, learnSource } from "./skill-learn.ts";
-import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { startFocused } from "./skill-choices.ts"; import { setThreadSkills, withThreadMcp } from "./thread-picks.ts";
+import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { setThreadSkills, withThreadMcp } from "./thread-picks.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
 import { checkSoulDrift, readSoulDrift, soulFile, writeSoulMirror } from "./bot-folder.ts";
@@ -451,9 +442,7 @@ import {
   mergeSkills,
   renderSkillInstructions,
   selectBundledSkills,
-  skillsLibraryEnabled,
 } from "./skill-library.ts";
-import { runSkillsLibraryBootSweep } from "./skills-library-migration.ts";
 import { installedPlaybookInstructions } from "./installed-playbooks.ts";
 import { picture as sharedPicture, type TeamExportSkip } from "./package-export.ts";
 import type { PackageImportDeps } from "./package-import.ts";
@@ -530,8 +519,7 @@ import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
-import { createSkillShareRoutes } from "./routes/skill-share.ts";
-import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { claudeCodeSkillInputs } from "./setup-import.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createSettingsSync, createSettingsSyncRoutes, type SettingsSync } from "./settings-sync.ts"; import { onAccountChoice, readAccountChoices, removeAccountAndForget, setAccountChoice } from "./connector-account-choice.ts";
+import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createSettingsSync, createSettingsSyncRoutes, type SettingsSync } from "./settings-sync.ts"; import { onAccountChoice, readAccountChoices, removeAccountAndForget, setAccountChoice } from "./connector-account-choice.ts";
 import { serverUpdatesFor } from "./routes/update-check.ts"; import { adoptsOwnerTimeZone, createTimeZoneRoutes } from "./routes/time-zone.ts";
 import { createBrowserSiteRoutes } from "./routes/browser-sites.ts";
 import { createInternalSignInRoutes } from "./routes/sign-in.ts";
@@ -2402,7 +2390,7 @@ function packageImportDeps(selection: ModelSelection): PackageImportDeps {
   return {
     store,
     routines: routines!,
-    skills: { install: installSkill, setEnabled: setSkillEnabled, installOrg: installOrgSkill },
+    skills: { addForBot: (...skill) => skillsHost.addForBot(...skill) },
     memory: libraryMemoryWriters,
     mcp: { servers: () => cfg.mcpServers ?? {}, persist: (next) => persistMcpServers(next, "for-their-own-bots") },
     images: {
@@ -2467,8 +2455,8 @@ const { stopThreadForPerson, stopOnTypedCommand, restartForPerson } = createPers
 }); const placeInbox = createPlaceInbox({ dataDir: DATA_DIR, store, openCards: openCardRows, waiting: () => personWaits.waiting(), send: (notification) => { broadcast({ kind: "notify", notification: logNotification(notification), ...phoneFrame(notification), ...pushedFrame(notification) }); }, sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), mayAnswer: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow") === null, viewer: placeInboxViewer, guestOf: () => null, guestName: (threadId) => guestNameIn(store.messagesFor(threadId)), handedBy: (threadId) => { const bot = store.botByThread(threadId), task = bot && store.taskByThread(bot.id, threadId); return task && betweenBots(task) ? task.openedBy!.botId : null; } });
 const botNameClash = createBotNameClash({ store, profileName: () => cfg.profile?.name });
 const refusedHandoffs = createRefusedHandoffs({ bots: () => store.bots, runOf: (threadId) => (routines?.isActiveThread(threadId) ? routines.runForThread(threadId) ?? undefined : undefined), language: conversationLanguage });
-const skillsHost = createSkillsLibraryHost({ store, cfg, bundled: availableSkills, claudeUserSkills: () => homeSettings.lastRead().claudeUserSkills, appendSkillRequestCard, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
-const { listBotSkills, readBotSkillFile } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectorSync: () => connectorSyncRef, settingsSync: () => settingsSyncRef, vaultSecrets: () => savedSecrets.movable() });
+const skillsHost = createAppSkillsHost({ device: ENVIRONMENT_ID, store, bundled: availableSkills, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
+const { listBotSkills } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectorSync: () => connectorSyncRef, settingsSync: () => settingsSyncRef, vaultSecrets: () => savedSecrets.movable() });
 const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id) => store.bot(id), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), messages: (threadId) => store.messagesFor(threadId), createThread: (botId, title) => store.createTask(botId, title, false, undefined, undefined, "ask")?.threadId ?? null, threadExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, answerCard: (threadId, requestId, reply) => respondToCard({ auth: LOOPBACK_ADMIN, threadId, requestId, ...reply }), send: async ({ botId, threadId, text, sendId, person, outside }) => { if (outside) outsideLineage.mark(threadId); await acceptDirectSend({ botId, threadId, text, sendId, ...messengerSendAs(outside, person.name) }); }, clear: clearConversation, hookBase: () => null, smsHookBase: () => (WEBHOOK_PUBLIC_URL?.startsWith("https://") ? WEBHOOK_PUBLIC_URL.replace(/\/+$/, "") : null), toolRefusal: (botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
 let updateState: UpdateState | null = null;
 const teamComputers = new TeamComputers(join(DATA_DIR, "team-computers.json"), ENVIRONMENT_ID);
@@ -2508,21 +2496,11 @@ for (const pending of startupCatalogs) {
   }, () => {});
 }
 const joinedHome = homeElsewhere(savedHome(DATA_DIR), ENVIRONMENT_ID); renameLegacyDefaultBots(store); if (!joinedHome) testedAi.seed({ defaultBot: true }); if (!joinedHome) ensureDefaultBot(store, { dataDir: DATA_DIR });
-if (skillsLibraryEnabled(cfg)) {
-  try {
-    const sweep = runSkillsLibraryBootSweep({
-      bots: store.bots,
-      patch: (botId, assignedSkills) => {
-        store.patchBot(botId, { assignedSkills });
-      },
-    });
-    const applied = sweep.outcomes.filter((outcome) => outcome.outcome !== "skipped").length;
-    if (sweep.outcomes.length) {
-      console.log(`[skills-library] boot sweep: ${applied} skill(s) migrated or deduplicated, ${sweep.outcomes.length - applied} skipped`);
-    }
-  } catch (error) {
-    console.error(`[skills-library] boot sweep failed: ${error instanceof Error ? error.message : String(error)}`);
-  }
+try {
+  moveOldSkills({ device: ENVIRONMENT_ID, bots: () => store.bots, save: (botId, patch) => { store.patchBot(botId, patch); }, engineOf: skillsHost.engineOf });
+  forgetEarlierSkills();
+} catch (error) {
+  console.error(`skills: the ones kept in the old places are not in the app's list yet, the next start tries again: ${error instanceof Error ? error.message : String(error)}`);
 }
 // Reconcile stale bot references before Electron can ACK the journal, so id reuse never attaches a bot to someone else's new account.
 let browserCleanupReferencesReconciled = true;
@@ -2558,7 +2536,7 @@ const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threads
 
 /** Strips provider session ids (resumeCursors) here, not at call sites, so no broadcast or paired phone ever gets them. */
 const wireBot = (bot: BotRecord): WireBot => {
-  const { resumeCursors: _resumeCursors, tasks, approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...rest } = bot;
+  const { resumeCursors: _resumeCursors, tasks, approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...rest } = bot;
   // Clients see Ask while an elevated grant awaits the desktop's confirmation, never a grant that may still roll back.
   const visible = approvalGrant && !approvalGrant.threadOnly
     ? { ...rest, approvalMode: "ask" as const, autoApprove: false }
@@ -2578,7 +2556,7 @@ function toolScopeForTurn(botId: string) {
 }
 
 const wireTrustedApprovalBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
-  const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...rest } = bot;
+  const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...rest } = bot;
   const awaiting = threadsAwaitingTeammates();
   return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting)) } : {}) };
 };
@@ -4225,7 +4203,7 @@ bus.subscribe((event: RuntimeEvent) => {
   }
 });
 
-const skillLearning = createSkillLearning({ teamSkills: (botId) => skillsHost.teamSkills(botId), routineRun: (threadId) => Boolean(routines?.runForThread(threadId)),
+const skillLearning = createSkillLearning({ skills: listBotSkills, routineRun: (threadId) => Boolean(routines?.runForThread(threadId)),
   lastAsk: (threadId) => store.activePath(threadId).findLast((message) => message.role === "user" && message.kind === "text")?.text ?? "" });
 
 bus.subscribe((event: RuntimeEvent) => {
@@ -7329,9 +7307,9 @@ async function beginTurn(
       const worksInWorkspace = supportsWorkspaceFiles(instance.driverKind);
       if (worksInWorkspace) {
         ensureWorkspace(bot.id);
-        if (bot.memoryEnabled !== false) beginMemoryTurn(bot.id, threadId); botBox.lend(bot.id, threadId, [join(TASK_WORKSPACES_DIR, bot.id)], skillsHost.readOnlyLibraryFolders(bot));
+        if (bot.memoryEnabled !== false) beginMemoryTurn(bot.id, threadId); botBox.lend(bot.id, threadId, [join(TASK_WORKSPACES_DIR, bot.id)], skillsHost.readOnlySkillFolders(bot));
       }
-      const privateWorkspace = worksInWorkspace ? ensureTaskWorkspaceWithSkills(bot.id, threadId, skillsHost.turnImports(bot, threadId, instance)) : undefined;
+      const privateWorkspace = worksInWorkspace ? taskFolderWithSkills(bot.id, threadId, skillsHost.turnSkills(bot)) : undefined;
       const skillInstructions = renderSkillInstructions(selectedSkills, {
         includeRoot: worksInWorkspace,
       });
@@ -7828,7 +7806,6 @@ async function beginTurn(
       // Before sendTurn: an adapter may emit the whole turn before it resolves.
       handoffs.dispatching(threadId, dispatchClaimId, dispatchContext.handoff);
       const clock = takesTurnClock(userTurnText) && !introTurns.has(threadId) ? personClock(Date.now(), personTimeZone(proactive.brief.timeZone()), previousPersonMessageAt(activeMessages, userMessage.id), askedElsewhereAt(store.bot(bot.id)?.tasks, threadId)) + nearLimitNote(limitClock.limit(instanceId), engineName(instanceId), personTimeZone(proactive.brief.timeZone())) : "";
-      const shareNote = skillsHost.shareNote(bot, threadId, Boolean(privateWorkspace));
       const ownBackups = () => turnBot(bot.id, threadId) ?? bot;
       const startupRecovery = (opts?.automaticRecoveryIndex ?? 0) < startupBackups(ownBackups(), cfg.automaticRecovery).length;
       if (opts?.automationSource === undefined && !opts?.commsDepth && !opts?.cardContinuation) { rateLimits.release(instanceId); if (limitClock.heldByGuess(instanceId)) limitClock.release(instanceId); } // a person's own message tries an AI out of credit or waiting out a rate limit again: a top-up or the limit's end can come at any moment
@@ -7839,7 +7816,7 @@ async function beginTurn(
         threadId,
         botId: bot.id,
         startupRecovery,
-        text: withTurnClock(clock, turnNotes + attachmentsForBox(context.turnText, cwd) + shareNote.text),
+        text: withTurnClock(clock, turnNotes + attachmentsForBox(context.turnText, cwd)),
         images: context.images,
         approvalMode: liveApprovalMode(bot, threadId, commsDepth > 0),
         approvalModeNow: () => liveApprovalMode(bot, threadId, commsDepth > 0),
@@ -7851,7 +7828,7 @@ async function beginTurn(
         resumeCursor: context.resumeCursor,
         sessionReset: context.sessionReset,
         ...(opts?.compact ? { compact: opts.compact } : {}),
-        ...(context.recoveryText !== undefined ? { recoveryText: withTurnClock(clock, attachmentsForBox(context.recoveryText, cwd) + shareNote.text) } : {}),
+        ...(context.recoveryText !== undefined ? { recoveryText: withTurnClock(clock, attachmentsForBox(context.recoveryText, cwd)) } : {}),
         transcript,
         system: prompt.text,
         systemStable: prompt.stable,
@@ -7859,12 +7836,12 @@ async function beginTurn(
         mentionTurn: tagged.length > 0,
         integrations,
         ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}), ...(takeComputerLikely(bot.id) && integrations.localComputer ? { preloadComputerTools: true } : {}),
-        ...settingsTurnFields(cfg, shared, DATA_DIR, withThreadMcp(bot, threadId).mcpServers),
+        ...settingsTurnFields(cfg, shared, withThreadMcp(bot, threadId).mcpServers),
         cwd,
-        botSettingsFile: botSettingsFile(bot), nativeSkillsOff: skillsHost.nativeSkillsOff(bot, threadId, instance), chatBackups: (why) => chatBackups(quotaSwitchEnabled() ? limitTakeover.backups(bot.id, { instanceId, model }, why === "limit" ? "engine" : "provider", approvalModeFor(liveBot ?? bot), threadId) : startupBackups(ownBackups(), cfg.automaticRecovery), (id) => registry.get(id), engineName, instanceId),
+        botSettingsFile: botSettingsFile(bot), projectSkills: skillsHost.projectSkills(bot, threadId, instance), chatBackups: (why) => chatBackups(quotaSwitchEnabled() ? limitTakeover.backups(bot.id, { instanceId, model }, why === "limit" ? "engine" : "provider", approvalModeFor(liveBot ?? bot), threadId) : startupBackups(ownBackups(), cfg.automaticRecovery), (id) => registry.get(id), engineName, instanceId),
       });
       const quickRoute = route.quickModel ? { model, own: bot.modelSelection, onFallback: () => store.patchMessage(threadId, userMessage.id, { quickModel: undefined }) } : undefined;
-      const dispatch = await guardTurnDispatch(shareNote.after(contextOverflow.sendTurn({
+      const dispatch = await guardTurnDispatch(contextOverflow.sendTurn({
         input: turnInput(dispatchContext),
         send: (input, retry) => quickFallback.sendTurn(instance, input, retry ? undefined : quickRoute),
         interrupt: () => instance.adapter.interruptTurn(threadId),
@@ -7885,7 +7862,7 @@ async function beginTurn(
             return turnInput(dispatchContext);
           },
         },
-      })), () => companyShutdown || !directTurnClaimExists(bot.id, dispatchClaimId, threadId), async () => {
+      }), () => companyShutdown || !directTurnClaimExists(bot.id, dispatchClaimId, threadId), async () => {
         await (runningTurnEngines.get(threadId) ?? instance).adapter.interruptTurn(threadId).catch(() => {});
       });
       if (dispatch.cancelled) {
@@ -8587,7 +8564,7 @@ const modelRequests = new ModelRequestService({
 });
 const teamSetupTeams = () => [...new Set(["", ...readSections(), ...store.bots.map((bot) => sectionKey(bot.section))])];
 const teamSetupRequests = new TeamSetupRequestService({
-  store, teams: teamSetupTeams, hasTeamAuthority, canPersist: proposalPersistence, maxBots: MAX_WORKSPACE_BOTS, onBotCreated: startFocused, newBotDefaults: () => botMadeDefaults(cfg.newBotDefaults),
+  store, teams: teamSetupTeams, hasTeamAuthority, canPersist: proposalPersistence, maxBots: MAX_WORKSPACE_BOTS, newBotDefaults: () => botMadeDefaults(cfg.newBotDefaults),
   autoApply: appliesDirectly,
   validateChange: (before, fields, asking) => assertTeamComputerChangeIdle(before, { ...before, ...fields }, asking),
   prepareChange: (before, fields, asking) => prepareTeamComputerChange(before, { ...before, ...fields }, asking),
@@ -8762,14 +8739,12 @@ function undoSkillCard(botId: string, threadId: string, messageId: string): Undo
   if (request.botId !== botId || request.threadId !== threadId) {
     return { claimed: true, state: "invalid", error: "this skill request belongs to a different bot", status: 403 };
   }
-  if (request.shared) return skillsHost.undoReceipt(botId, threadId, message, { ...request, shared: request.shared });
-  const undone = undoSkillWrite(botId, {
+  const undone = undoSkillWrite({
     stagedId: request.stagedId,
-    name: request.name,
     action: request.action,
     ...(request.previous ? { previous: { skillMd: request.previous.preview, source: request.previous.source, references: request.previous.references ?? [] } } : {}),
   });
-  if ("stale" in undone) return { claimed: true, state: "invalid", error: UNDO_STALE, status: 409, stale: true };
+  if (!undone) return { claimed: true, state: "invalid", error: UNDO_STALE, status: 409, stale: true };
   if ("error" in undone) return { claimed: true, state: "invalid", error: undone.error, status: 409 };
   store.patchMessage(threadId, message.id, { card: { ...card, undone: true } });
   return { claimed: true, state: "undone" };
@@ -9025,8 +9000,7 @@ function skillProposalPersistence(botId: string, threadId: string, opensCard = t
 }
 
 /** Lifecycle metadata only: the exact review copy lives only on the durable approval card. */
-function stagedSkillListing(staged: ReturnType<typeof listStagedSkillWrites>[number]) {
-  const { files: _files, baseSha256: _baseSha256, baseAppliedStageId: _baseAppliedStageId, ...listing } = staged;
+function stagedSkillListing({ files: _files, baseRevision: _baseRevision, ...listing }: StagedSkillWrite) {
   return listing;
 }
 
@@ -9051,23 +9025,31 @@ function rejectDeletedThreadSkillStages(cleanups: Array<{ botId: string; stagedI
   for (const cleanup of cleanups) rejectStagedSkillWrite(cleanup.botId, cleanup.stagedId);
 }
 
-function applyOwnStagedSkill(
-  from: BotRecord,
-  threadId: string,
-  staged: Exclude<ReturnType<typeof stageSkillWrite>, { error: string }>,
-  direct: DirectApply,
-): ReturnType<typeof applySkillWriteWithReceipt> & { shared?: string; shareError?: string } {
-  const previous = previousSkillVersion(from.id, staged);
-  const applied = applySkillWriteWithReceipt(from.id, staged, () => {
-    const receipt = appendSkillRequestCard({ botId: from.id, threadId, staged, applied: true, previous });
-    appendDecision(DATA_DIR, { threadId, requestId: receipt.requestId, botId: from.id, botName: from.name,
-      tool: "stage_skill", summary: receipt.summary, decision: "auto-approved", source: direct });
-  });
-  if ("error" in applied) rejectStagedSkillWrite(from.id, staged.id); else skillCurator.written(from.id, staged.name);
-  return "error" in applied ? applied : skillsHost.afterOwnApply(from.id, threadId, staged, applied);
+const saveSkillSwitches: SaveSwitches = (botId, switches) => { store.patchBot(botId, switches); };
+
+function applyOwnStagedSkill(from: BotRecord, threadId: string, staged: StagedSkillWrite, direct: DirectApply): { settlementPending?: true; message?: string } | { error: string } {
+  const previous = previousSkillVersion(staged);
+  let saved = false;
+  try {
+    const applied = applyStagedSkillWrite(from, staged.id, saveSkillSwitches, () => {
+      saved = true;
+      const receipt = appendSkillRequestCard({ botId: from.id, threadId, staged, applied: true, previous });
+      appendDecision(DATA_DIR, { threadId, requestId: receipt.requestId, botId: from.id, botName: from.name,
+        tool: "stage_skill", summary: receipt.summary, decision: "auto-approved", source: direct });
+    });
+    if ("error" in applied) {
+      rejectStagedSkillWrite(from.id, staged.id);
+      return applied;
+    }
+  } catch (error) {
+    if (!saved) throw error;
+    return { settlementPending: true, message: "Skill change applied. Recording its receipt or cleaning up staging could not finish; do not apply it again." };
+  }
+  skillCurator.written(from.id, staged.name);
+  return {};
 }
 
-function holdSkillForPerson(from: BotRecord, threadId: string, staged: Exclude<ReturnType<typeof stageSkillWrite>, { error: string }>, warnings: readonly string[]): { requestId: string; summary: string } {
+function holdSkillForPerson(from: BotRecord, threadId: string, staged: StagedSkillWrite, warnings: readonly string[]): { requestId: string; summary: string } {
   staged.warnings.push(...warnings.filter((warning) => !staged.warnings.includes(warning)));
   let card: ReturnType<typeof appendSkillRequestCard>;
   try { card = appendSkillRequestCard({ botId: from.id, threadId, staged }); } catch (error) { rejectStagedSkillWrite(from.id, staged.id); throw error; }
@@ -9091,7 +9073,7 @@ function appendSkillRequestCard(args: {
     referencesSha256?: string;
     warnings: string[];
   };
-} & Pick<SkillRequestCardData, "shared">): { requestId: string; summary: string } {
+}): { requestId: string; summary: string } {
   const requestId = randomUUID();
   const copy = skillCardCopy(args.staged);
   const payload: SkillRequestCardData = {
@@ -9109,7 +9091,7 @@ function appendSkillRequestCard(args: {
     ...skillRequestReferences(args.staged),
     warnings: args.staged.warnings,
     createdAt: Date.now(),
-    ...(args.applied ? { ...(args.previous ? { previous: args.previous } : {}), ...(args.shared ? { shared: args.shared } : {}) } : {}),
+    ...(args.applied && args.previous ? { previous: args.previous } : {}),
   };
   const from = store.bot(args.botId);
   store.appendMessage(args.threadId, {
@@ -9216,12 +9198,11 @@ function resolveSkillRequest(args: {
   if (previewSha256 !== request.sha256 || skillReferencesSha256(request.references ?? []) !== request.referencesSha256) {
     return { claimed: true, status: 422, error: "the skill preview changed after review: deny and recreate it" };
   }
+  const bot = store.bot(args.botId);
+  if (!bot) return { claimed: true, status: 404, error: "no such bot" };
   const staged = getStagedSkillWrite(args.botId, request.stagedId);
   if (!staged) {
-    const replayed = applyStagedSkillWrite(args.botId, request.stagedId, {
-      expectedSha256: request.sha256,
-      expectedReferencesSha256: request.referencesSha256 ?? null,
-    });
+    const replayed = applyStagedSkillWrite(bot, request.stagedId, saveSkillSwitches);
     if (
       "error" in replayed ||
       replayed.name !== request.name ||
@@ -9262,15 +9243,11 @@ function resolveSkillRequest(args: {
   ) {
     return { claimed: true, status: 422, error: "the staged skill no longer matches this approval card" };
   }
-  const applied = applyStagedSkillWrite(args.botId, request.stagedId, {
-    expectedSha256: request.sha256,
-    expectedReferencesSha256: request.referencesSha256 ?? null,
-    onApplied: () => {
-      const patched = store.patchMessage(args.threadId, message.id, {
-        card: { ...card, answered: "allow", held: undefined },
-      });
-      if (!patched) throw new Error("the learned-skill approval card is no longer available");
-    },
+  const applied = applyStagedSkillWrite(bot, request.stagedId, saveSkillSwitches, () => {
+    const patched = store.patchMessage(args.threadId, message.id, {
+      card: { ...card, answered: "allow", held: undefined },
+    });
+    if (!patched) throw new Error("the learned-skill approval card is no longer available");
   });
   if ("error" in applied) {
     store.patchMessage(args.threadId, message.id, {
@@ -9587,8 +9564,6 @@ function configStatus() {
     },
     features: {
       skillAuthoring: skillAuthoringEnabled(cfg),
-      skillsLibrary: skillsLibraryEnabled(cfg),
-      shareLearnedSkills: skillsHost.mode(),
       ...advancedStatus(cfg),
       browser: builtInBrowserEnabled(cfg),
       llmThreadTitles: llmThreadTitlesEnabled(cfg), quickUpdates: quickUpdatesEnabled(cfg), compactIdleChats: compactIdleChatsEnabled(cfg), suggestions: cfg.features?.suggestions !== false,
@@ -9824,7 +9799,7 @@ function chatBetweenBots(threadId: string): boolean {
   return Boolean(task && betweenBots(task));
 }
 function openedThread(threadId: string): boolean { const owner = store.botByThread(threadId); const task = owner && store.taskByThread(owner.id, threadId); return Boolean(owner && task && openedOnItself(owner, task)) || remoteThreads.hostedDepth(threadId) !== undefined; }
-let home: ReturnType<typeof startHome> | undefined; const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const waitGoesTo = (wait: WaitRecord, deviceId: string) => waitTravels(wait, (botId) => deviceBots.botsElsewhere().find((bot) => bot.id === botId)?.owner === deviceId); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), waitTravels: waitGoesTo, webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), botApi: (id) => botApi.manager.enabled(id), toolServers: () => cfg.mcpServers ?? {}, commands: (id) => commandAllowlist.list(id).map((rule) => rule.command), enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), skills: (one) => [...new Set([...listSkills(one.id).map((skill) => skill.name), ...(one.assignedSkills ?? []), ...(one.playbooks ?? []).map((playbook) => playbook.name)])], hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, waitTravels: waitGoesTo, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => appLines.tell(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, waitTravels: waitGoesTo, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, openJob: openJobOf, busy: (id) => botHasActiveTurn(id) || openJobOf(id) !== undefined || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || memoryUpkeep.writing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
+let home: ReturnType<typeof startHome> | undefined; const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const waitGoesTo = (wait: WaitRecord, deviceId: string) => waitTravels(wait, (botId) => deviceBots.botsElsewhere().find((bot) => bot.id === botId)?.owner === deviceId); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), waitTravels: waitGoesTo, webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), botApi: (id) => botApi.manager.enabled(id), toolServers: () => cfg.mcpServers ?? {}, commands: (id) => commandAllowlist.list(id).map((rule) => rule.command), enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), skills: (one) => [...new Set([...listBotSkills(one).filter((skill) => skill.enabled).map((skill) => skill.name), ...(one.playbooks ?? []).map((playbook) => playbook.name)])], hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, waitTravels: waitGoesTo, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => appLines.tell(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, waitTravels: waitGoesTo, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, openJob: openJobOf, busy: (id) => botHasActiveTurn(id) || openJobOf(id) !== undefined || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || memoryUpkeep.writing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
   hostedHere: { botOf: (threadId) => remoteThreads.hostedFor(threadId), hosts: (botId) => remoteThreads.hosts(botId), threads: () => remoteThreads.hostedBots().flatMap((bot) => (wireBot(bot).tasks ?? []).filter((task) => remoteThreads.hostedFor(task.threadId)).map((task) => ({ botId: bot.id, task }))) }, localBot: (id) => { const bot = store.bot(id); return bot ? wireBot(bot) : null; }, movedOut,
   automations: { queues: publicBotQueuedMessages, ids: (kind) => (kind === "routine" ? routines?.listRoutines() ?? [] : kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, mcp: (bot) => signedInMcp(connections.engineMcp(bot), mcpOAuth), sourceApprovalMode, outside: fromOutside, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
@@ -9905,7 +9880,7 @@ ROUTES.push(createBotCreateRoutes({
   desktopManaged: DESKTOP_MANAGED,
   maxWorkspaceBots: MAX_WORKSPACE_BOTS,
   routines: () => routines,
-  storedAvatarExists, defaultSelection, checkedModelSelection, wireBot,
+  storedAvatarExists, defaultSelection, checkedModelSelection, wireBot, skills: skillsHost,
   personaliseSetupCard: (bot) => setupSuggestions.personalise(bot.id),
 }));
 ROUTES.push(createBotSettingsRoutes({
@@ -9926,10 +9901,8 @@ ROUTES.push(createBotPatchRoutes({
 ROUTES.push(createBotLifecycleRoutes({
   store, routines: () => routines, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread, deleteBotWithLifecycle,
 }));
-ROUTES.push(createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, setBotSkillEnabled: skillsHost.setBotSkillEnabled, stagedSkillListing, readAppSettings: () => homeSettings.read() }));
+ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, stagedSkillListing }));
 ROUTES.push(createEmailRoutes({ service: emailService }), messengerHost.routes);
-ROUTES.push(createSkillShareRoutes({ enabled: () => skillsHost.mode() !== "off", botExists: (id) => Boolean(store.bot(id)),
-  cardRefusal: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow"), shareFromReceipt: skillsHost.shareFromReceipt, shareFromBot: skillsHost.shareFromBot }));
 ROUTES.push(createMemoryLibraryRoutes({
   dataDir: DATA_DIR, bot: (id) => store.bot(id), owner: () => aboutOwner(), today: () => memoryDate(),
   aboutMe: { read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); } },
@@ -9937,7 +9910,7 @@ ROUTES.push(createMemoryLibraryRoutes({
 }));
 const serverUpdates = serverUpdatesFor({ desktopManaged: DESKTOP_MANAGED, dataDir: DATA_DIR },
   ownHome.owner, ownHome.takesMove, () => updateHolds(), workspaceMaintenance, () => { restartRequested = true; gracefulShutdown(); });
-const cloudSendOwner = (auth: RequestAuth) => ownHome.owner(auth) ? { person: actorKey(auth as RequestAuth & { kind: "session" }), name: cfg.profile?.name?.trim() || "User" } : null; ROUTES.push(createDeciderRoutes({ decider, extractor, config: () => cfg }), createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ busy: () => store.bots.some((bot) => botHasActiveTurn(bot.id)), prefetch: DESKTOP_MANAGED }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => quickFallback.refused(id) }), createHelperSuggestionRoutes({ notNow: proactive.suggestionNotNow }), createWatchSuggestionRoutes({ answer: proactive.answerWatch }), createOfferRoutes({ answer: offers.answer }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, presser: (auth) => setupPresser(sharedMembership(), auth, messageSender(auth)), canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, threadShown, undefined, broadcast), serverUpdates.routes, createTimeZoneRoutes({ adopts: adoptsOwnerTimeZone({ desktop: DESKTOP_MANAGED, env: process.env }), dataDir: DATA_DIR, changed: () => routines?.rescheduleLocalTimes() }), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, messagesTail: (threadId, limit) => store.messagesTail(threadId, limit), skills: (bot) => listSkills(bot.id), chats: { store, dataDir: DATA_DIR, owner: cloudSendOwner, instanceExists: (id) => Boolean(registry.get(id)), approvalSupported: (selection, mode) => supportsApprovalMode(selection, mode) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, claudeCodeSkills: () => (homeSettings.lastRead().claudeUserSkills ? claudeCodeSkillInputs() : []), instanceExists: (id) => Boolean(registry.get(id)), owner: cloudSendOwner, profileScope: () => userScope(aboutOwner()), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ visibleFor: (auth) => visibleTo(viewerFor(auth)), sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
+const cloudSendOwner = (auth: RequestAuth) => ownHome.owner(auth) ? { person: actorKey(auth as RequestAuth & { kind: "session" }), name: cfg.profile?.name?.trim() || "User" } : null; ROUTES.push(createDeciderRoutes({ decider, extractor, config: () => cfg }), createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ busy: () => store.bots.some((bot) => botHasActiveTurn(bot.id)), prefetch: DESKTOP_MANAGED }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => quickFallback.refused(id) }), createHelperSuggestionRoutes({ notNow: proactive.suggestionNotNow }), createWatchSuggestionRoutes({ answer: proactive.answerWatch }), createOfferRoutes({ answer: offers.answer }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, presser: (auth) => setupPresser(sharedMembership(), auth, messageSender(auth)), canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, threadShown, undefined, broadcast), serverUpdates.routes, createTimeZoneRoutes({ adopts: adoptsOwnerTimeZone({ desktop: DESKTOP_MANAGED, env: process.env }), dataDir: DATA_DIR, changed: () => routines?.rescheduleLocalTimes() }), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, messagesTail: (threadId, limit) => store.messagesTail(threadId, limit), chats: { store, dataDir: DATA_DIR, owner: cloudSendOwner, instanceExists: (id) => Boolean(registry.get(id)), approvalSupported: (selection, mode) => supportsApprovalMode(selection, mode) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: cloudSendOwner, profileScope: () => userScope(aboutOwner()), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ visibleFor: (auth) => visibleTo(viewerFor(auth)), sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
 ROUTES.push(createPresenceRoutes({ isOwner: ownerOrAdmin, heard: (auth, language) => personLanguages.heard(auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER, language), sawChat: (auth, threadId) => { if (ownerOrAdmin(auth) && store.botByThread(threadId)) sawThread(threadId); }, active: (source, zone, language) => { routineHost.wakingHours.note(); return proactive.brief.active(source, zone, language); } }),
    createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body) => saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), sealer }));
 const taskRoutes = createTaskRoutes({
@@ -10119,7 +10092,7 @@ const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.
     if (kind === "device") return deviceLink.devices().find((device) => device.id === id)?.name;
     return registry.get(id)?.displayName;
   },
-  decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, botsHere, everyBot: botDirectory.members, ownerControl, skills: (bot) => listBotSkills(bot), switchSkill: skillsHost.setBotSkillEnabled });
+  decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, botsHere, everyBot: botDirectory.members, ownerControl, skills: skillsHost });
 // after the save's own reload of cfg, which the same tick finishes
 onConfigSaved(() => { setImmediate(() => settingsSync.touch()); });
 onAccountChoice(() => settingsSync.touch());
@@ -10130,7 +10103,7 @@ ROUTES.push(createMcpServerRoutes({
   cfg, bot: (id) => store.bot(id), sessions, mcpOAuth, synced: connectorSync,
   fallbackPublicUrl: FALLBACK_PUBLIC_URL,
   mcpServerResponse, readAppSettings: () => homeSettings.read(), savedCustomDomain, appCatalog: chatAppsMcp, config: mcpConfig }));
-ROUTES.push(createSetupImportRoutes({ local: DESKTOP_MANAGED, cfg, claudeUserMcp: async () => (await homeSettings.read()).settings.claudeUserMcp, persistMcpServers: persistAnnouncedMcpServers,
+ROUTES.push(createSetupImportRoutes({ local: DESKTOP_MANAGED, device: ENVIRONMENT_ID, cfg, claudeUserMcp: async () => (await homeSettings.read()).settings.claudeUserMcp, persistMcpServers: persistAnnouncedMcpServers,
   mcpConfigBusy: mcpConfig.busy, botExists: (id) => Boolean(store.bot(id)), connectChannel: (botId, platform, token, allowed) => messengerHost.connect(botId, platform, token, { allowed: allowed.map((id) => ({ id, kind: id.startsWith("-") ? "chat" as const : "person" as const })) }) }));
 ROUTES.push(createComputerRoutes({
   store, cfg, sessions, teamComputers, computerControl,
@@ -10703,7 +10676,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const picked = pickComputer(options, requested, current, startsOnFirstCall);
         const option = picked.option;
         if (!option?.available) return json(res, 409, { error: option?.reason ?? "No configured computer or browser is available. Set one up in the bot's settings.", options });
-        const pointed = option.ready || option.surface === "browser" ? null : toolsFirst.answer(internalCapability.threadId, internalCapability.generation, store.activePath(internalCapability.threadId).findLast((line) => line.role === "user" && line.kind === "text")?.text ?? null, () => connectedTools(bot, { mcpServers: engineMcpServers(bot), skills: listSkills(bot.id) })); if (pointed) return json(res, 200, pointed);
+        const pointed = option.ready || option.surface === "browser" ? null : toolsFirst.answer(internalCapability.threadId, internalCapability.generation, store.activePath(internalCapability.threadId).findLast((line) => line.role === "user" && line.kind === "text")?.text ?? null, () => connectedTools(bot, { mcpServers: engineMcpServers(bot), skills: listBotSkills(bot) })); if (pointed) return json(res, 200, pointed);
         if (!option.ready && option.surface === "cloud") wakeChosenVps(bot);
         if (!source!.selected && picked.current) {
           return json(res, 200, { status: "ready", surface: current, message: option.ready
@@ -11184,7 +11157,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           return json(res, 403, { error: "source conversation does not belong to sender" });
         }
         return json(res, 200, {
-          skills: skillsHost.harnessListing(from.id, listBotSkills(from)),
+          skills: listBotSkills(from),
           staged: listStagedSkillWrites(from.id).map(stagedSkillListing),
         });
       }
@@ -11213,9 +11186,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if ("error" in references) return json(res, 400, references);
         const files = [{ path: "SKILL.md", content: skillMd }, ...references], outside = memoryWriteTrust(from.id, fromThreadId).from === "outside", direct = skillAppliesNow(appliesDirectly(from.id, fromThreadId), { outside, files });
         const persistence = skillProposalPersistence(from.id, fromThreadId, !direct); if (!persistence.ok) return json(res, persistence.status, { error: persistence.error });
-        const refused = skillLearning.refusal(from.id, fromThreadId, { action, skillMd, ...(targetName ? { targetName } : {}) }); if (refused) return json(res, 422, { error: refused });
-        if (action === "update" && skillsHost.editable(from.id, targetName)) return references.length ? json(res, 400, { error: "A skill shared through the team library cannot keep reference files yet; put that guidance in SKILL.md." }) : json(res, ...skillsHost.harnessUpdate(from, fromThreadId, targetName, skillMd, body.gist, body.base_revision, direct));
-        const staged = stageSkillWrite(from.id, {
+        const refused = skillLearning.refusal(from, fromThreadId, { action, skillMd, ...(targetName ? { targetName } : {}) }); if (refused) return json(res, 422, { error: refused });
+        const staged = stageSkillWrite(from, {
           action,
           targetName: targetName || undefined,
           files,

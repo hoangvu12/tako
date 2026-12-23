@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { createSkillCurator, skillsReadInTurn, STALE_AFTER_MS, withUsage } from "./skill-curator.ts";
+import { createSkillCurator, skillsReadInTurn, STALE_AFTER_MS } from "./skill-curator.ts";
 
 const DAY = 24 * 60 * 60_000;
 
@@ -37,22 +37,6 @@ describe("how often a skill is used", () => {
     c.used("bot", ["a"]);
     c.written("bot", "b");
     expect(c.stale("bot")).toEqual(new Set(["c"]));
-  });
-
-  it("still says a skill an older version switched off for being unused is archived, until it is switched on again", () => {
-    writeFileSync(statePath(), JSON.stringify({ version: 2, bots: { bot: { old: { seenAt: clock, usedAt: clock, archivedAt: clock, pinned: true } } } }));
-    const c = curator();
-    expect(withUsage({ enabled: false }, c.usage("bot").get("old"))).toEqual({ enabled: false, uses: 1, lastUsedAt: clock, archived: true });
-    c.restore("bot", "old");
-    expect(withUsage({ enabled: false }, curator().usage("bot").get("old"))).toEqual({ enabled: false, uses: 1, lastUsedAt: clock });
-  });
-
-  it("starts a new skill from nothing when one of the same name was removed", () => {
-    const c = curator();
-    c.used("bot", ["notes"]);
-    c.forget("bot", "notes");
-    c.written("bot", "notes");
-    expect(curator().usage("bot").get("notes")).toEqual({ uses: 0 });
   });
 
   it("counts a skill as used when a tool read its SKILL.md or the person called it", () => {

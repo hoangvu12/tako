@@ -13,7 +13,6 @@ const CODE_TOTAL_MAX_LINES = 40;
 export interface DraftNeighbour {
   name: string;
   description: string;
-  archived?: boolean;
 }
 
 export interface DraftCheckInput {
@@ -84,7 +83,7 @@ export function checkSkillDraft(input: DraftCheckInput): DraftVerdict {
   const fail = (reason: string): DraftVerdict => ({ ok: false, reason });
   if (input.action === "create") {
     const twin = sameWorkAs(parsed.name, parsed.description, input.skills);
-    if (twin) return fail(`the skill "${twin.name}"${twin.archived ? " (archived)" : ""} already covers this kind of work: update it with action="update" instead of creating another`);
+    if (twin) return fail(`the skill "${twin.name}" already covers this kind of work: update it with action="update" instead of creating another`);
   }
   if (parsed.description.length > DRAFT_DESCRIPTION_MAX) return fail(`the description is over ${DRAFT_DESCRIPTION_MAX} characters: say in one sentence when to use the skill`);
   const heading = GENERIC_HEADING.exec(parsed.body);

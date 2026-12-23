@@ -32,13 +32,9 @@ describe("tako_action after the bot read a page", () => {
     ["bot.history-rollback", { botId: "b2", id: "h1", expectedRevision: "r1" }],
     ["bot.create", { name: "Writer", soul: "Be brief." }],
     ["bot.create-on-device", { onDevice: "d2", name: "Writer", soul: "Be brief." }],
-    ["skill.import", { id: "b2", source: "owner/repo" }],
+    ["skill.import", { source: "owner/repo" }],
     ["skill.add-text", { id: "b2", text: SKILL }],
-    ["library.import", { text: SKILL }],
-    ["library.set", { name: "blog-writer", enabled: true }],
-    ["library.set", { name: "blog-writer", everyBot: true }],
-    ["library.assign", { id: "b2", skills: ["blog-writer"] }],
-    ["app-settings.set", { claudeUserSkills: true }],
+    ["skill.every-bot", { id: "0123456789abcdef", everyBot: true }],
     ["setup-import.apply", { instructions: true }],
     ["config.set-new-bot-defaults", { newBotDefaults: { profile: { soul: "Be brief." } } }],
     ["team.import-library", { mode: "add", library: "writers" }],
@@ -52,7 +48,7 @@ describe("tako_action after the bot read a page", () => {
 
   it.each([
     ["bot.create", { name: "Writer" }],
-    ["library.set", { name: "blog-writer", enabled: false }],
+    ["skill.every-bot", { id: "0123456789abcdef", everyBot: false }],
     ["bot.set-color", { id: "b2", color: "teal" }],
     ["config.set-new-bot-defaults", { defaultModelSelection: { instanceId: "claude", model: "m1" } }],
   ])("may still run %s with %j", async (action, input) => {

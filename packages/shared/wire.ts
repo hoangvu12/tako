@@ -1,6 +1,7 @@
 /** The client-visible wire model for tasks, bots and messages. A field
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
+import type { SkillSwitches } from "./app-skills.ts";
 import type { DataBroadcast } from "./data-surface.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts";
@@ -278,7 +279,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
-export interface WireBot extends DefaultBotFields, BotAccessFields {
+export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitches {
   waitingForTeammates?: boolean;
   id: string;
   /** The task selected in the UI; running turns keep their own thread id. */
@@ -882,7 +883,6 @@ export type SteerQueueReason = "capacity";
  * `bot.queued` frame carries them: threadId → queued items. */
 export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; /** Never steered: it waits for a turn of its own. */ runsAlone?: true; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
 
-export type { SkillsLibrarySkillWire } from "./skills-library-wire.ts";
 
 export type ServerFrame =
   | { kind: "sections"; sections: string[] }

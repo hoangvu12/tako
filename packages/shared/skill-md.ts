@@ -107,6 +107,9 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
   };
 }
 
+/** The same SKILL.md under another name. */
+export const withSkillName = (skillMd: string, name: string): string => skillMd.replace(/^(\uFEFF?---\r?\n[\s\S]*?^name:[ \t]*)[^\r\n]*/im, `$1${name}`);
+
 /** The single-line `key: value` fields of a SKILL.md's frontmatter, keys lowercased; null without a frontmatter block. */
 export function readSkillFrontmatter(raw: string): { fields: Record<string, string>; body: string } | null {
   // A byte order mark (Notepad, PowerShell) would hide the opening ---.

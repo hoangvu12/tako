@@ -282,6 +282,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
         bots: imported.bots.map((bot) => publicBot(store.bot(bot.id) ?? bot)),
         routines: imported.routines,
         offeredSkills: imported.offeredSkills,
+        renamedSkills: imported.renamedSkills,
         connections: imported.connections,
         skipped: imported.skipped,
         brief: imported.brief,

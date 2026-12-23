@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { DATA_DIR, type AppConfig } from "../config.ts";
+import type { AppConfig } from "../config.ts";
+import { appSkills, removeAppSkill } from "../app-skills/list.ts";
 import { json, readBody } from "../harness/http.ts";
-import { IMPORTED_SKILLS_DIR, importedSkillsFor } from "../imported-skills.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { thisMachine } from "../setup-import.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
@@ -20,8 +20,7 @@ const homes: string[] = [];
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
   await Promise.all(homes.splice(0).map((home) => removeTempDir(home)));
-  rmSync(IMPORTED_SKILLS_DIR, { recursive: true, force: true });
-  rmSync(join(DATA_DIR, "skill-state", "imported-skills.json"), { force: true });
+  for (const skill of appSkills()) removeAppSkill(skill.id);
 });
 
 const AUTH: Record<string, RequestAuth> = {
@@ -50,6 +49,7 @@ async function serve({ local = true, home = fixtureHome(), dataDir, connectChann
   let busy = false;
   const routes = [createSetupImportRoutes({
     local,
+    device: "laptop",
     cfg,
     claudeUserMcp: async () => false,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
@@ -132,12 +132,12 @@ describe("the setup import routes", () => {
     const hosted = await serve({ local: false });
     expect((await hosted.call("GET", "/api/setup-import")).status).toBe(403);
     expect((await hosted.call("POST", "/api/setup-import", { body: { skills: true, tools: true } })).status).toBe(403);
-    expect(importedSkillsFor(local.bot.id, new Set())).toEqual([]);
+    expect(appSkills()).toEqual([]);
     expect(local.cfg.mcpServers).toEqual({});
   });
 
   it("finds by name, brings in on POST, and leaves other paths to the next handler", async () => {
-    const { call, cfg, bot } = await serve();
+    const { call, cfg } = await serve();
     const found = await call("GET", "/api/setup-import");
     expect(found.status).toBe(200);
     expect(found.headers.get("cache-control")).toBe("no-store");
@@ -151,7 +151,7 @@ describe("the setup import routes", () => {
       tools: { added: ["notion"], present: [], skipped: [] },
     });
     expect(text).not.toContain("notion_secret");
-    expect(importedSkillsFor(bot.id, new Set()).map((skill) => skill.name)).toEqual(["pdf"]);
+    expect(appSkills()).toMatchObject([{ name: "pdf", origin: { device: "laptop", app: "claudeCode" } }]);
     expect(cfg.mcpServers).toEqual({ notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer notion_secret" }, enabled: false } });
     expect(await (await call("GET", "/api/setup-import")).json()).toMatchObject({ skills: [], tools: [] });
 
@@ -160,10 +160,10 @@ describe("the setup import routes", () => {
   });
 
   it("brings in only the kinds asked for, and refuses a body it does not understand", async () => {
-    const { call, cfg, bot } = await serve();
+    const { call, cfg } = await serve();
     const tools = await call("POST", "/api/setup-import", { body: { tools: true } });
     expect(await tools.json()).toEqual({ tools: { added: ["notion"], present: [], skipped: [] } });
-    expect(importedSkillsFor(bot.id, new Set())).toEqual([]);
+    expect(appSkills()).toEqual([]);
     expect(Object.keys(cfg.mcpServers ?? {})).toEqual(["notion"]);
 
     expect((await call("POST", "/api/setup-import", { body: {} })).status).toBe(400);

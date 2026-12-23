@@ -14,13 +14,11 @@ export interface Clock {
   usedAt?: number;
   /** Turns that read the skill. */
   uses?: number;
-  archivedAt?: number;
 }
 
 export interface SkillUsage {
   uses: number;
   usedAt?: number;
-  archivedAt?: number;
 }
 
 /** What a skill listing says about its use. */
@@ -28,16 +26,14 @@ export interface ListedUsage {
   /** Turns that read the skill, and the last one. */
   uses?: number;
   lastUsedAt?: number;
-  archived?: true;
 }
 
-export function withUsage<T extends { enabled: boolean }>(listing: T, used: SkillUsage | undefined): T & ListedUsage {
+export function withUsage<T extends object>(listing: T, used: SkillUsage | undefined): T & ListedUsage {
   if (!used) return listing;
   return {
     ...listing,
     ...(used.uses ? { uses: used.uses } : {}),
     ...(used.usedAt ? { lastUsedAt: used.usedAt } : {}),
-    ...(used.archivedAt && !listing.enabled ? { archived: true as const } : {}),
   };
 }
 
@@ -46,8 +42,6 @@ export interface SkillCurator {
   used(botId: string, names: readonly string[]): void;
   stale(botId: string): Set<string>;
   usage(botId: string): Map<string, SkillUsage>;
-  restore(botId: string, name: string): void;
-  forget(botId: string, name: string): void;
   clocksOf(botId: string): Record<string, Clock>;
   keepClocks(botId: string, clocks: Record<string, Clock>): void;
   dropBot(botId: string): void;
@@ -111,20 +105,7 @@ export function createSkillCurator(options: { statePath: string; now?: () => num
       return new Map(Object.entries(state()[botId] ?? {}).map(([name, clock]) => [name, {
         uses: usesOf(clock),
         ...(clock.usedAt ? { usedAt: clock.usedAt } : {}),
-        ...(clock.archivedAt ? { archivedAt: clock.archivedAt } : {}),
       }]));
-    },
-    restore(botId, name) {
-      const own = state()[botId];
-      if (!own?.[name]?.archivedAt) return;
-      own[name] = fresh(own[name]);
-      save();
-    },
-    forget(botId, name) {
-      const own = state()[botId];
-      if (!own?.[name]) return;
-      delete own[name];
-      save();
     },
     clocksOf: (botId) => state()[botId] ?? {},
     keepClocks(botId, carried) {

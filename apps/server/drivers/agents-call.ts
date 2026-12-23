@@ -751,8 +751,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       ? skills.map((skill) => {
         const row = skill as Json;
         // Unreviewed imports: a hostile description is still prompt content, so only names and status.
-        const revision = typeof row.revision === "string" ? `, shared with your team, revision ${row.revision}` : "";
-        return `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable === true ? "learned/editable" : "imported"}${revision})`;
+        return `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable === true ? "learned/editable" : "imported"})`;
       }).join("\n")
       : "(none)";
     const pending = staged.length
@@ -789,7 +788,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
         skill_md: skillMd,
         ...(Array.isArray(args.references) ? { references: args.references } : {}),
         gist: typeof args.gist === "string" ? args.gist : undefined,
-        base_revision: typeof args.base_revision === "string" ? args.base_revision : undefined,
         source,
       }),
     });

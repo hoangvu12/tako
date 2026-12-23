@@ -2,19 +2,21 @@
 // this computer and brings them in. It opens only the paths setupPaths names, plus the text files inside each skill
 // folder; credential, session and history files are never listed, opened or copied, and nothing found is uploaded.
 // A link out of a skills folder is followed only while it stays in the home folder, out of the folders macOS guards
-// and out of the tools' own logins and history. Skills are copied once into this computer's imported skills, which every bot uses (imported-skills.ts);
+// and out of the tools' own logins and history. Skills are copied into the app's list (app-skills/list.ts);
 // MCP servers go through the same parser as Plugins → MCP servers → Paste config, switched off.
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, statSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
-import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSkip, SkillSource, ToolSkip } from "../../packages/shared/setup-import.ts";
+import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSource, ToolSkip } from "../../packages/shared/setup-import.ts";
 import { holdsCredential, redactSecretsInText } from "../../packages/shared/redact.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { isSkillName, parseSkillMd, scanSkillText, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue, type ParsedSkill } from "../../packages/shared/skill-md.ts";
-import { importedSkillIntact, readImportedSkills, storeImportedSkills, type ImportedSkillEntry, type ImportedSkillInput } from "./imported-skills.ts";
+import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue } from "../../packages/shared/skill-md.ts";
+import { revisionOf, withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
+import { addAppSkill, appSkills, namedSkillText, replaceAppSkill, waitsFor, type AppSkill } from "./app-skills/list.ts";
+import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
 import { importedMcpServerName, isRemoteMcpServer, MAX_MCP_SERVERS, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { parseToml } from "./toml-lite.ts";
 import { annotateFact } from "./memory-facts.ts";
@@ -43,8 +45,10 @@ export interface SetupMachine {
   fs: SetupFs;
 }
 
-/** What finding and bringing in need from the server. Skills need nothing from it: they are kept once for every bot. */
+/** What finding and bringing in need from the server. */
 export interface SetupHost {
+  /** This device's id, which says where a skill's original is. */
+  device: string;
   mcpServers(): Record<string, unknown>;
   persistMcpServers(next: Record<string, unknown>): void;
   mcpConfigBusy: { get(): boolean; set(busy: boolean): void };
@@ -118,17 +122,20 @@ export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "en
     : platform === "win32" ? join(absolute(env.APPDATA) ?? join(home, "AppData", "Roaming"), "Claude")
       : join(home, ".config", "Claude");
   const codexLabel = codexHome === join(home, ".codex") ? "~/.codex/skills" : "$CODEX_HOME/skills";
+  const piDir = piAgentDir(env, home);
   const vscode = platform === "darwin" ? join(home, "Library", "Application Support", "Code", "User")
     : platform === "win32" ? join(absolute(env.APPDATA) ?? join(home, "AppData", "Roaming"), "Code", "User")
       : join(home, ".config", "Code", "User");
   return {
     codexHome,
+    piDir,
     skills: [
       { source: "claudeCode", root: join(home, ".claude", "skills"), label: "~/.claude/skills" },
       { source: "codex", root: join(codexHome, "skills"), label: codexLabel },
       // Codex's newer user skills folder, which OpenHands reads too
       { source: "codex", root: join(home, ".agents", "skills"), label: "~/.agents/skills" },
       { source: "openhands", root: join(home, ".openhands", "skills"), label: "~/.openhands/skills" },
+      ...[join(piDir, "skills"), ...piSettingsSkillFolders(piDir, home)].map((root) => ({ source: "pi" as const, root, label: root.startsWith(join(home, "")) ? join("~", relative(home, root)) : root })),
     ] satisfies Array<{ source: SkillSource; root: string; label: string }>,
     /** The tools' saved commands, prompts and workflows: one file each, brought in as a skill. */
     commands: [
@@ -167,6 +174,7 @@ export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "en
       windsurf: [join(home, ".codeium", "windsurf"), join(home, ".codeium", "windsurf", "memories"), join(home, ".codeium", "windsurf", "global_workflows")],
       vscode: [join(vscode, "mcp.json")],
       openhands: [join(home, ".openhands")],
+      pi: [join(piDir, "skills")],
       openclaw: [join(home, ".openclaw"), join(home, ".openclaw", "workspace"), join(home, ".openclaw", "agents")],
       hermes: [join(home, ".hermes", "state.db"), join(home, ".hermes", "sessions"), join(home, ".hermes", "memories")],
       openmausbot: [join(home, ".openmausbot"), join(home, ".opengrokbot")],
@@ -186,19 +194,19 @@ export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "en
   };
 }
 
-interface FoundSkill {
+export interface FoundSkill {
   name: string;
   source: SkillSource;
-  parsed: ParsedSkill;
+  description: string;
   /** The folder it is read from; null for a command made into a skill, which is one file. */
   folder: string | null;
-  /** The tool's skills folder, and the skill's own folder in it. */
-  root: string;
+  /** The tools' skills folders that hold this same skill. */
+  roots: string[];
+  /** Its own folder, or a command's file, in the first of them. */
   origin: string;
-  /** Where it came from, as the bot's Skills settings show it. */
+  /** Where it came from, as the Skills page shows it. */
   label: string;
-  text: string;
-  sha256: string;
+  skillMd: string;
 }
 
 const MAX_SKILL_FOLDERS = 500;
@@ -279,7 +287,7 @@ function placesFor(machine: SetupMachine): Places {
     return [...new Set([...spellings, ...(found ? [found.path] : [])])];
   };
   const paths = setupPaths(machine);
-  const toolHomes = [join(machine.home, ".claude"), paths.codexHome, join(machine.home, ".gemini"), join(machine.home, ".cursor")].flatMap(forms);
+  const toolHomes = [join(machine.home, ".claude"), paths.codexHome, paths.piDir, join(machine.home, ".gemini"), join(machine.home, ".cursor")].flatMap(forms);
   const roots = new Map<string, string>();
   for (const { root } of paths.skills) {
     const found = locate(machine, { homes, darwin }, root);
@@ -291,7 +299,7 @@ function placesFor(machine: SetupMachine): Places {
 }
 
 /** A skill folder must stay a skill folder wherever its link leads: never a skills folder itself, nor a place in a
- * tool's own folder (~/.claude, $CODEX_HOME, ~/.gemini, ~/.cursor) outside its skills. */
+ * tool's own folder (~/.claude, $CODEX_HOME, Pi's agent folder, ~/.gemini, ~/.cursor) outside its skills. */
 function skillFolderAllowed(places: Places, real: string): boolean {
   if (places.homes.some((home) => within(real, home)) || places.skillRoots.some((root) => samePath(root, real))) return false;
   return !places.toolHomes.some((tool) => within(tool, real)) || places.skillRoots.some((root) => within(root, real));
@@ -299,11 +307,16 @@ function skillFolderAllowed(places: Places, real: string): boolean {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** Skill folders with a valid SKILL.md, Claude Code's first; a name found twice keeps its first folder. */
-function findSkills(machine: SetupMachine): FoundSkill[] {
+/** Skill folders with a valid SKILL.md, Claude Code's first, then the tools' commands; the same name and SKILL.md found
+ * twice is listed once. */
+export function findSkills(machine: SetupMachine): FoundSkill[] {
   const places = placesFor(machine);
   const found: FoundSkill[] = [];
-  const names = new Set<string>();
+  const add = (skill: FoundSkill) => {
+    const same = found.find((one) => one.name === skill.name && one.skillMd === skill.skillMd);
+    if (same) same.roots.push(...skill.roots);
+    else if (!found.some((one) => one.name === skill.name && one.source === skill.source)) found.push(skill);
+  };
   for (const { source, root, label } of setupPaths(machine).skills) {
     const real = places.roots.get(root);
     if (!real) continue;
@@ -315,18 +328,11 @@ function findSkills(machine: SetupMachine): FoundSkill[] {
       const bytes = machine.fs.read(join(dir.path, "SKILL.md"), SKILL_FILE_MAX_BYTES, false);
       const text = bytes ? utf8(bytes) : null;
       const parsed = text === null ? null : parseSkillMd(text);
-      if (!parsed || "error" in parsed || names.has(parsed.name)) continue;
-      names.add(parsed.name);
-      found.push({
-        name: parsed.name, source, parsed, folder: dir.path, root, origin: join(root, folder), label: `${label}/${folder}`, text: text!, sha256: sha256(text!),
-      });
+      if (!parsed || "error" in parsed) continue;
+      add({ name: parsed.name, source, description: parsed.description, folder: dir.path, roots: [root], origin: join(root, folder), label: `${label}/${folder}`, skillMd: text! });
     }
   }
-  for (const command of findCommands(machine, places)) {
-    if (names.has(command.name)) continue;
-    names.add(command.name);
-    found.push(command);
-  }
+  for (const command of findCommands(machine, places)) add(command);
   return found;
 }
 
@@ -392,7 +398,7 @@ function findCommands(machine: SetupMachine, places: Places): FoundSkill[] {
       const text = commandSkillMd({ name, app, call, command, description, body });
       const parsed = text === null ? null : parseSkillMd(text);
       if (!parsed || "error" in parsed) continue;
-      found.push({ name, source, parsed, folder: null, root, origin: join(root, file), label: `${label}/${file}`, text: text!, sha256: sha256(text!) });
+      found.push({ name, source, description: parsed.description, folder: null, roots: [root], origin: join(root, file), label: `${label}/${file}`, skillMd: text! });
     }
   }
   return found;
@@ -417,12 +423,6 @@ export const SKILL_COPY_LIMITS = {
   totalBytes: 48 * 1024 * 1024,
   depth: 6,
 };
-
-interface SkillFile {
-  path: string;
-  content: string;
-  executable: boolean;
-}
 
 function textFile(name: string): boolean {
   const lower = name.toLowerCase();
@@ -485,89 +485,42 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
   return { files, leftOut };
 }
 
-/** The same skill from the same folder, already here and unchanged. */
-function alreadyHere(skill: FoundSkill, held: ImportedSkillEntry | undefined): boolean {
-  return Boolean(held) && held!.origin === skill.origin && held!.sha256 === skill.sha256 && importedSkillIntact(skill.name, held!);
+/** A found skill's text: SKILL.md and the text files beside it. */
+export function foundSkillText(machine: SetupMachine, skill: Pick<FoundSkill, "folder" | "skillMd">, budget = { bytes: 0 }): { text: SkillText; leftOut: number } {
+  const { files, leftOut } = skill.folder ? skillFiles(machine.fs, skill.folder, budget) : { files: [], leftOut: 0 };
+  const text = withDistinctPaths({ skillMd: skill.skillMd, files });
+  return { text, leftOut: leftOut + files.length - text.files.length };
 }
 
-/** New, or changed since it was brought in; a name another folder's skill already holds is not offered. */
-function freshSkill(skill: FoundSkill, held: ImportedSkillEntry | undefined): boolean {
-  return !held || (held.origin === skill.origin && !alreadyHere(skill, held));
-}
+/** The skill this one came in as, if it did. */
+export const importedFrom = (skill: Pick<FoundSkill, "origin">, device: string, skills = appSkills()): AppSkill | undefined =>
+  skills.find((one) => one.origin?.device === device && one.origin.path === skill.origin);
 
-const MAX_WARNINGS = 20;
+/** The original's text gives another revision than when it was last taken in. */
+export const originalChanged = (held: AppSkill, text: SkillText): boolean => revisionOf(namedSkillText(text, held.name)) !== held.origin?.revision;
 
-/** The scan over SKILL.md and every file copied beside it, which can hold the same instructions. */
-function skillWarnings(skillMd: string, files: readonly SkillFile[]): string[] {
-  const all = [...scanSkillText(skillMd), ...files.flatMap((file) => scanSkillText(file.content).map((warning) => `${file.path}: ${warning}`))];
-  const unique = [...new Set(all)];
-  return unique.length > MAX_WARNINGS ? [...unique.slice(0, MAX_WARNINGS), `${unique.length - MAX_WARNINGS} more warnings in its files`] : unique;
-}
-
-/** A found skill as an import stores it: SKILL.md and the text files beside it, with the scan's warnings. */
-function skillInput(machine: SetupMachine, skill: FoundSkill, budget: { bytes: number }): { input: ImportedSkillInput; leftOut: number } {
-  const copy = skill.folder ? skillFiles(machine.fs, skill.folder, budget) : { files: [], leftOut: 0 };
-  return {
-    leftOut: copy.leftOut,
-    input: {
-      name: skill.name,
-      skillMd: skill.text,
-      files: copy.files,
-      entry: {
-        description: skill.parsed.description,
-        source: skill.source,
-        root: skill.root,
-        origin: skill.origin,
-        label: skill.label,
-        sha256: skill.sha256,
-        warnings: skillWarnings(skill.text, copy.files),
-        ...(skill.parsed.license ? { license: skill.parsed.license } : {}),
-        ...(skill.parsed.compatibility ? { compatibility: skill.parsed.compatibility } : {}),
-      },
-    },
-  };
-}
-
-/** The person's own Claude Code skills, read as an import reads them, for a server that cannot see this computer's
- * ~/.claude/skills: it keeps them as imported skills. */
-export function claudeCodeSkillInputs(machine: SetupMachine = thisMachine()): ImportedSkillInput[] {
-  const budget = { bytes: 0 };
-  return findSkills(machine).filter((skill) => skill.source === "claudeCode" && skill.folder).map((skill) => skillInput(machine, skill, budget).input);
-}
-
-/** One copy for every bot, made once however many bots there are or will be. One the scan flags comes in switched off:
- * a person switches it on for a bot after reading it, as with any other import. */
 const fromSources = <Item extends { source: SetupSource }>(items: Item[], sources?: readonly SetupSource[]) =>
   (sources ? items.filter((item) => sources.includes(item.source)) : items);
 
-function importSkills(machine: SetupMachine, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["skills"]> {
-  const index = readImportedSkills();
+function importSkills(machine: SetupMachine, device: string, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["skills"]> {
   const budget = { bytes: 0 };
   const result: NonNullable<SetupImportResult["skills"]> = { added: [], present: [], skipped: [], filesLeftOut: 0, review: [] };
-  const skip = (name: string, reason: SkillSkip) => result.skipped.push({ name, reason });
-  const inputs: ImportedSkillInput[] = [];
   for (const skill of fromSources(findSkills(machine), sources)) {
-    const held = index[skill.name];
-    if (alreadyHere(skill, held)) {
-      result.present.push(skill.name);
+    const { text, leftOut } = foundSkillText(machine, skill, budget);
+    const held = importedFrom(skill, device), origin = { device, app: skill.source, path: skill.origin };
+    if (held && !originalChanged(held, text)) {
+      result.present.push(held.name);
       continue;
     }
-    if (held && held.origin !== skill.origin) {
-      skip(skill.name, "conflict");
+    const kept = held ? replaceAppSkill(held.id, namedSkillText(text, held.name), { origin }) : addAppSkill({ text, source: skill.label, from: skill.source, origin, everyBot: true });
+    const stored = "added" in kept ? kept.skill : kept;
+    if ("error" in stored) {
+      result.skipped.push({ name: skill.name, reason: "failed" });
       continue;
     }
-    const { input, leftOut } = skillInput(machine, skill, budget);
+    result.added.push(stored.name);
     result.filesLeftOut += leftOut;
-    inputs.push(input);
-  }
-  const flagged = new Set(inputs.filter((one) => one.entry.warnings.length).map((one) => one.name));
-  for (const stored of storeImportedSkills(inputs)) {
-    result.filesLeftOut += stored.leftOut;
-    if (!stored.stored) skip(stored.name, "failed");
-    else {
-      result.added.push(stored.name);
-      if (flagged.has(stored.name)) result.review.push(stored.name);
-    }
+    if (waitsFor(stored) === "read") result.review.push(stored.name);
   }
   return result;
 }
@@ -1109,6 +1062,7 @@ function importInstructions(machine: SetupMachine, sources?: readonly SetupSourc
   const found = fromSources(findInstructions(machine), sources);
   if (!found.length) return [];
   try {
+    mkdirSync(dirname(INSTRUCTIONS_INDEX()), { recursive: true, mode: 0o700 });
     writeFileAtomic(INSTRUCTIONS_INDEX(), `${JSON.stringify({ ...readInstructionsIndex(), ...Object.fromEntries(found.map((file) => [file.path, file.hash])) }, null, 2)}\n`, { mode: 0o600 });
   } catch {
     // offered again next time: better than lost
@@ -1139,8 +1093,11 @@ function findActivity(machine: SetupMachine): Partial<Record<ActivitySource, num
 }
 
 export function detectSetup(machine: SetupMachine, host: SetupHost): SetupDetection {
-  const index = readImportedSkills();
-  const skills = findSkills(machine).filter((skill) => freshSkill(skill, index[skill.name])).map(({ name, source }) => ({ name, source }));
+  const held = appSkills(), budget = { bytes: 0 };
+  const skills = findSkills(machine).filter((skill) => {
+    const here = importedFrom(skill, host.device, held);
+    return !here || originalChanged(here, foundSkillText(machine, skill, budget).text);
+  }).map(({ name, source }) => ({ name, source }));
   const current = host.mcpServers();
   const tools = Object.keys(current).length < MAX_MCP_SERVERS
     ? findTools(machine, current, host).fresh.map(({ name, source }) => ({ name, source }))
@@ -1166,7 +1123,7 @@ export function applySetupImport(machine: SetupMachine, host: SetupHost, request
   };
   const skills = (): NonNullable<SetupImportResult["skills"]> => {
     try {
-      return importSkills(machine, request.sources);
+      return importSkills(machine, host.device, request.sources);
     } catch {
       return { added: [], present: [], skipped: failed(() => findSkills(machine).map((skill) => skill.name), "failed"), filesLeftOut: 0, review: [] };
     }

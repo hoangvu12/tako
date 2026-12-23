@@ -42,7 +42,6 @@ vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("compute
 vi.mock("./ActivitySection", () => ({ ActivitySection: marker("activity") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
-vi.mock("./SkillsSection", () => ({ SkillsSection: marker("skills") }));
 vi.mock("./LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));
 const sharing = vi.hoisted(() => ({ on: false }));
 vi.mock("../../../../packages/shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../../../packages/shared/bot-sharing")>(), get BOT_SHARING_ENABLED() { return sharing.on; } }));

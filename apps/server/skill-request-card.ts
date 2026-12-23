@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
 
 import { redactSecretsInText } from "./redact.ts";
-import { listSkills, readSkillFile, readSkillReferences } from "./skills.ts";
+import { appSkill } from "./app-skills/list.ts";
+import { writtenFiles, type WrittenFile } from "./app-skills/written.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
-
-type SkillFile = { path: string; content: string };
 
 export function skillCardCopy(staged: {
   action: "create" | "update";
@@ -26,23 +25,21 @@ export function skillCardCopy(staged: {
 }
 
 /** The installed version an update replaces, for Undo; undefined when it cannot be restored exactly. */
-export function previousSkillVersion(botId: string, staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
-  if (staged.action !== "update") return undefined;
-  const preview = readSkillFile(botId, staged.name);
-  const references = readSkillReferences(botId, staged.name);
-  const source = listSkills(botId).find((skill) => skill.name === staged.name)?.source;
-  if (preview === null || references === null || !source) return undefined;
-  return { preview, source, ...(references.length ? { references } : {}) };
+export function previousSkillVersion(staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
+  const skill = staged.action === "update" ? appSkill(staged.name) : undefined, files = skill && writtenFiles(skill.id);
+  if (!files) return undefined;
+  const [skillMd, ...references] = files;
+  return { preview: skillMd!.content, source: skill.source, ...(references.length ? { references } : {}) };
 }
 
-export function skillRequestReferences(staged: { files: SkillFile[]; referencesSha256?: string }): Pick<SkillRequestCardData, "references" | "referencesSha256"> {
+export function skillRequestReferences(staged: { files: WrittenFile[]; referencesSha256?: string }): Pick<SkillRequestCardData, "references" | "referencesSha256"> {
   if (!staged.referencesSha256) return {};
   return { references: staged.files.filter((file) => file.path !== "SKILL.md"), referencesSha256: staged.referencesSha256 };
 }
 
-export function parseSkillManageReferences(value: unknown): SkillFile[] | { error: string } {
+export function parseSkillManageReferences(value: unknown): WrittenFile[] | { error: string } {
   const references = value === undefined ? [] : value;
-  const valid = Array.isArray(references) && references.every((file): file is SkillFile =>
+  const valid = Array.isArray(references) && references.every((file): file is WrittenFile =>
     Boolean(file) && typeof file === "object" && typeof (file as { path?: unknown }).path === "string" &&
     typeof (file as { content?: unknown }).content === "string");
   if (!valid) return { error: 'references must be a list of { path: "references/<topic>.md", content } objects' };

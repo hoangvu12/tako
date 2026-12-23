@@ -1,10 +1,10 @@
 // "Bring what you already use": the skills and MCP servers of a person's other AI tools that the welcome flow finds
 // on this computer and brings in.
 
-export type SetupSource = "claudeCode" | "claudeDesktop" | "cursor" | "codex" | "gemini" | "windsurf" | "vscode" | "openhands";
+export type SetupSource = "claudeCode" | "claudeDesktop" | "cursor" | "codex" | "gemini" | "windsurf" | "vscode" | "openhands" | "pi";
 /** Skills come as skill folders, and as the tools' own saved commands, prompts and workflows made into skills. */
-export type SkillSource = Extract<SetupSource, "claudeCode" | "codex" | "gemini" | "windsurf" | "openhands">;
-export const SETUP_SOURCES = ["claudeCode", "claudeDesktop", "cursor", "codex", "gemini", "windsurf", "vscode", "openhands"] as const satisfies readonly SetupSource[];
+export type SkillSource = Extract<SetupSource, "claudeCode" | "codex" | "gemini" | "windsurf" | "openhands" | "pi">;
+export const SETUP_SOURCES = ["claudeCode", "claudeDesktop", "cursor", "codex", "gemini", "windsurf", "vscode", "openhands", "pi"] as const satisfies readonly SetupSource[];
 /** A tool whose standing instructions (CLAUDE.md, AGENTS.md, GEMINI.md, global rules) live in one file. */
 export type InstructionsSource = Extract<SetupSource, "claudeCode" | "codex" | "gemini" | "windsurf">;
 
@@ -41,13 +41,12 @@ export interface SetupImportRequest {
   sources?: SetupSource[];
 }
 
-export type SkillSkip = "conflict" | "failed";
 /** "conflict": a different server already has that name here; "failed": it could not be saved. */
 export type ToolSkip = "limit" | "busy" | "conflict" | "failed";
 
 /** Names and counts only. `review`: skills added switched off, because the scan flagged them, until a person reads them. */
 export interface SetupImportResult {
-  skills?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: SkillSkip }>; filesLeftOut: number; review: string[] };
+  skills?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: "failed" }>; filesLeftOut: number; review: string[] };
   tools?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: ToolSkip }> };
   /** The files' text, credentials redacted, for the first bot's memory; recorded as brought in once read. */
   instructions?: Array<{ name: string; source: InstructionsSource; text: string }>;

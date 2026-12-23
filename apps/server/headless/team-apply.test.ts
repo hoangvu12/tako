@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { HeadlessClient } from "./client.ts";
@@ -25,7 +24,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
   };
   const writes: string[] = [];
   let ids = 0;
-  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
   const json = async (path: string, init: RequestInit = {}): Promise<any> => {
     const method = init.method ?? "GET";
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
@@ -63,7 +61,7 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     }
     if (m[1] === "bots" && m.length === 3 && method === "DELETE") { state.bots = state.bots.filter((candidate) => candidate !== bot); return { ok: true }; }
     if (m[1] === "bots" && m[3] === "skills" && m.length === 4) {
-      return { skills: Object.entries(state.skills[bot!.id] ?? {}).map(([name, skill]) => ({ name, enabled: skill.enabled, sha256: sha(skill.text) })) };
+      return { skills: Object.entries(state.skills[bot!.id] ?? {}).map(([name, skill]) => ({ name, enabled: skill.enabled })) };
     }
     if (m[1] === "bots" && m[3] === "skills" && m.length === 5) {
       const skills = state.skills[bot!.id] ??= {};

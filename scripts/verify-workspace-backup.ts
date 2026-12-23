@@ -121,19 +121,10 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     destinationConfig.tts = { key: "destination-voice-key", provider: "elevenlabs", voice: "destination-voice" };
     writeFileSync(destinationConfigPath, JSON.stringify(destinationConfig), { mode: 0o600 });
 
-    // A reviewed skill and memory seed are written only into our fixture;
-    // the real server must list/enable and later restore the exact content.
     const skill = "---\nname: backup-check\ndescription: Verify restored fixture files.\n---\nWORKSPACE_SKILL_MARKER\n";
-    const skillDir = join(source.info.dataDir, "workspaces", bot.id, "skills", "backup-check");
-    const stateDir = join(source.info.dataDir, "skill-state", bot.id);
-    mkdirSync(skillDir, { recursive: true });
-    mkdirSync(stateDir, { recursive: true });
-    writeFileSync(join(skillDir, "SKILL.md"), skill, { mode: 0o600 });
-    writeFileSync(join(stateDir, "skills.json"), JSON.stringify({ "backup-check": {
-      description: "Verify restored fixture files.", enabled: false, source: "package:fixture",
-      sha256: createHash("sha256").update(skill).digest("hex"), importedAt: "2026-01-01T00:00:00.000Z",
-      warnings: [], skippedFiles: [],
-    } }), { mode: 0o600 });
+    assert.equal((await api(source, "POST", `/api/bots/${bot.id}/skill-template`, {
+      name: "backup-check", description: "Verify restored fixture files.", source: "package:fixture", warnings: [], text: skill, enabled: false,
+    })).status, 201);
     const memory = "WORKSPACE_MEMORY_MARKER: preserve this memory.\n";
     writeFileSync(join(source.info.dataDir, "workspaces", bot.id, "MEMORY.md"), memory, { mode: 0o600 });
     assert.equal((await api(source, "PATCH", `/api/bots/${bot.id}/skills/backup-check`, { enabled: true })).status, 200);

@@ -11,10 +11,11 @@ import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { botMcpListError } from "../claude-code-mcp.ts";
 import { resolveBotCreationDefaults } from "../new-bot-defaults.ts";
+import type { AppSkillsHost } from "../host/app-skills.ts";
 import { PRESET_UNAVAILABLE_MESSAGE, applyPresetToBot, type PresetStore } from "../presets.ts";
 import { adminOnlyBotSetting, clientBotPatchViolation } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
-import { installOrgSkill, installSkill, parseSkillMd, setSkillEnabled } from "../skills.ts";
+import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { memoryDate } from "../workspace.ts";
 import { importMemoryText } from "../memory-library-import.ts";
@@ -33,6 +34,7 @@ export interface BotCreateRouteDeps {
   defaultSelection(): Promise<ModelSelection>;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   wireBot(bot: BotRecord): WireBot;
+  skills: Pick<AppSkillsHost, "addForBot">;
   /** Starts writing personal answers for a new bot's setup card; never awaited. */
   personaliseSetupCard?(bot: BotRecord): void;
 }
@@ -64,7 +66,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
   const {
     store, cfg, presetStore,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
-    storedAvatarExists, defaultSelection, checkedModelSelection, wireBot,
+    storedAvatarExists, defaultSelection, checkedModelSelection, wireBot, skills,
   } = deps;
   return async ({ req, res, path, method, auth, json, readBody }) => {
     const routines = deps.routines();
@@ -187,9 +189,9 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           importMemoryText(bot.id, file, text, memoryDate());
         }
         if (preset) {
-          applyPresetToBot(bot.id, preset, {
+          applyPresetToBot(bot, preset, {
             store,
-            skills: { install: installSkill, setEnabled: setSkillEnabled, installOrg: installOrgSkill },
+            skills,
             memory: { writeIndex: (botId, text) => importMemoryText(botId, "MEMORY.md", text, memoryDate()), writeTopic: (botId, name, text) => importMemoryText(botId, `memory/${name}`, text, memoryDate()) },
           });
         }
@@ -197,12 +199,8 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           if (presetSkills.has(skill.name)) continue;
           const parsed = parseSkillMd(skill.text);
           if ("error" in parsed || parsed.name !== skill.name) throw Object.assign(new Error("Skill name does not match its contents"), { status: 400 });
-          const installed = installSkill(bot.id, skill.source, [{ path: "SKILL.md", content: skill.text }]);
-          if ("error" in installed) throw Object.assign(new Error(installed.error), { status: 422 });
-          if (skill.enabled) {
-            const enabled = setSkillEnabled(bot.id, skill.name, true);
-            if ("error" in enabled) throw Object.assign(new Error(enabled.error), { status: 422 });
-          }
+          const added = skills.addForBot(bot, { text: { skillMd: skill.text, files: [] }, source: skill.source, from: bot.name, read: skill.enabled }, skill.enabled);
+          if ("error" in added) throw Object.assign(new Error(added.error), { status: 422 });
         }
         for (const routine of template.routines) {
           const created = routines!.create({ ...routine, botId: bot.id, enabled: false });

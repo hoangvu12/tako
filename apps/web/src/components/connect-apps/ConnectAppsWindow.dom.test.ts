@@ -27,7 +27,7 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
-  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, config: { ...store.initialState.config, features: { skillsLibrary: true } } }, dispatch: fixture.dispatch }) };
+  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
 });
 vi.mock("./composio-snapshot", async (original) => ({
   ...await original<typeof import("./composio-snapshot")>(),
@@ -93,10 +93,10 @@ beforeEach(async () => {
     if (path === "/api/connectors/catalog") return { configured: true, mode: "self-hosted", setup: "ready", source: "api", cards: CARDS };
     if (path.endsWith("/authorize")) return { url: "https://connect.example/asana" };
     if (path === "/api/connectors/directory") return { apps: [STRIPE_SERVER] };
+    if (path === "/api/app-skills") return { skills: [{ id: "0123456789abcdef", name: "invoice-chaser", description: "Chase unpaid invoices" }] };
     if (path === "/api/mcp/servers") return { servers: fixture.mcpServers ?? [] };
     return { services: {} };
   });
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ skills: [{ name: "invoice-chaser", description: "Chase unpaid invoices" }] }) })));
   onClose = vi.fn<() => void>();
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 1, onClose, onTemplates: vi.fn() })); });
@@ -109,7 +109,6 @@ afterEach(() => {
   fixture.inventory = null;
   act(() => root.unmount());
   document.body.innerHTML = "";
-  vi.unstubAllGlobals();
 });
 
 describe("the Connect Apps window", () => {

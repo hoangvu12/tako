@@ -1,0 +1,40 @@
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { expect, it } from "vite-plus/test";
+
+import { codexSkillsOff } from "./codex-skills.ts";
+
+const pathsOff = (...given: Parameters<typeof codexSkillsOff>) => codexSkillsOff(...given).skills?.config.map(({ path, enabled }) => (enabled ? "on" : path)) ?? [];
+
+function home(...skills: string[]) {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), "codex-skills-")));
+  const put = (path: string) => {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), "---\nname: x\ndescription: X.\n---\n");
+    return join(folder, path);
+  };
+  skills.forEach(put);
+  return { folder, put };
+}
+
+it("names every skill Codex would find in the person's own folders, and the project's that are off", () => {
+  const { folder, put } = home(".codex/skills/review/SKILL.md", ".codex/skills/team/a/b/SKILL.md", ".codex/skills/.system/builtin/SKILL.md", ".agents/skills/pdf/SKILL.md", ".codex/skills/review/notes.md");
+  const on = put("work/.agents/skills/on/SKILL.md"), off = put("work/.agents/skills/off/SKILL.md");
+  expect(pathsOff({ HOME: folder }, [{ name: "on", file: on, on: true }, { name: "off", file: off, on: false }]))
+    .toEqual([".agents/skills/pdf/SKILL.md", ".codex/skills/review/SKILL.md", ".codex/skills/team/a/b/SKILL.md", "work/.agents/skills/off/SKILL.md"].map((path) => join(folder, path)));
+});
+
+it("looks in the Codex home the run has, and finds nothing where there are no skills", () => {
+  const { folder } = home(".codex/skills/review/SKILL.md", "other/skills/plan/SKILL.md");
+  expect(pathsOff({ HOME: folder, CODEX_HOME: join(folder, "other") })).toEqual([join(folder, "other/skills/plan/SKILL.md")]);
+  expect(pathsOff({ HOME: join(folder, "nobody") })).toEqual([]);
+});
+
+it.skipIf(process.platform === "win32")("follows links, also ones that lead back to themselves", () => {
+  const { folder, put } = home(".codex/skills/review/SKILL.md");
+  const elsewhere = put("dotfiles/linked/SKILL.md");
+  symlinkSync(join(folder, "dotfiles", "linked"), join(folder, ".codex", "skills", "linked"));
+  symlinkSync(join(folder, ".codex", "skills"), join(folder, ".codex", "skills", "loop"));
+  expect(pathsOff({ HOME: folder })).toEqual([join(folder, ".codex/skills/review/SKILL.md"), elsewhere]);
+});

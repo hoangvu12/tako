@@ -59,7 +59,7 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     };
     return { argv: dump.argv, system: dump.systemPrompt ?? "", message: JSON.stringify(dump.prompt ?? ""), linked };
   };
-  const copyOf = (name: string) => resolve(fixture.info.dataDir, "imported-skills", name);
+  const toldFolder = (system: string, name: string) => dirname(JSON.parse(new RegExp(`^- ${name}: .* Read (".*?")\\.$`, "m").exec(system)![1]!) as string);
 
   beforeAll(async () => {
     globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
@@ -102,23 +102,22 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     for (const bot of [starter, later]) {
       const skills = await api("GET", `/api/bots/${bot.id}/skills`);
       expect(JSON.parse(skills.text).skills).toEqual([
-        expect.objectContaining({ name: "release-notes", enabled: true, source: "~/.claude/skills/release-notes", origin: "imported" }),
-        expect.objectContaining({ name: "review-pr", enabled: true, source: "~/.codex/skills/review-pr", origin: "imported" }),
+        expect.objectContaining({ name: "release-notes", enabled: true, source: "~/.claude/skills/release-notes" }),
+        expect.objectContaining({ name: "review-pr", enabled: true, source: "~/.codex/skills/review-pr" }),
       ]);
       const told = await turn(bot, "Write the release notes");
-      expect(told.system).toContain("Skills from this computer:");
-      expect(told.system).toContain(`- release-notes: Writes release notes from merged changes. Read ${JSON.stringify(join(copyOf("release-notes"), "SKILL.md"))}.`);
-      expect(told.linked(".claude", "release-notes")).toBe(copyOf("release-notes"));
-      expect(told.linked(".agents", "review-pr")).toBe(copyOf("review-pr"));
-      expect(told.argv.filter((_, i) => told.argv[i - 1] === "--add-dir").some((dir) => dir.endsWith("claude-user-skills"))).toBe(false);
+      expect(readFileSync(join(toldFolder(told.system, "release-notes"), "scripts", "collect.sh"), "utf8")).toBe("git log --oneline\n");
+      expect(told.linked(".claude", "release-notes")).toBe(toldFolder(told.system, "release-notes"));
+      expect(told.linked(".agents", "review-pr")).toBe(toldFolder(told.system, "review-pr"));
     }
     // The prompt preview in Bot Settings says the same.
     const preview = JSON.parse((await api("GET", `/api/bots/${later.id}/system-prompt`)).text) as { sections: Array<{ id: string; text: string }> };
     expect(preview.sections.find((section) => section.id === "skills")?.text).toContain("- review-pr: Reviews a pull request.");
     // `/name` runs one too, for a bot that never had it in its own Skills.
-    expect((await turn(later, "/review-pr the open change")).message).toContain(
+    const called = await turn(later, "/review-pr the open change");
+    expect(called.message).toContain(
       // `message` is the prompt as JSON, so the sentence appears JSON-escaped (on Windows the path's \ twice over).
-      JSON.stringify(`The user ran your review-pr skill with /review-pr. Read ${JSON.stringify(join(copyOf("review-pr"), "SKILL.md"))}`).slice(1, -1),
+      JSON.stringify(`The user ran your review-pr skill with /review-pr. Read ${JSON.stringify(join(toldFolder(called.system, "review-pr"), "SKILL.md"))}`).slice(1, -1),
     );
     const mcp = await api("GET", "/api/mcp/servers");
     expect(JSON.parse(mcp.text).servers).toEqual([
@@ -132,26 +131,13 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     }
   });
 
-  it("with Also use my Claude Code skills on, a Claude turn sees each Claude Code skill once, from its own folder", async () => {
-    expect((await api("PATCH", "/api/app-settings", { claudeUserSkills: true })).status).toBe(200);
-    const starter = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string; threadId: string; name: string }> }).bots
-      .find((bot) => bot.name !== "Later Bot")!;
-    const told = await turn(starter, "Write them again");
-    expect(told.argv.filter((_, i) => told.argv[i - 1] === "--add-dir").some((dir) => dir.endsWith("claude-user-skills"))).toBe(true);
-    expect(told.system).not.toContain("release-notes");
-    expect(told.linked(".claude", "release-notes")).toBeNull();
-    // Codex's skill is not in ~/.claude/skills, so Claude still gets that one from this computer.
-    expect(told.system).toContain("- review-pr: Reviews a pull request.");
-    expect(told.linked(".claude", "review-pr")).toBe(copyOf("review-pr"));
-  });
-
-  it("switches a skill from this computer off for one bot only, with the skills library off or on", async () => {
+  it("switches a skill from this computer off for one bot only", async () => {
     const bots = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string; threadId: string; name: string }> }).bots;
     const later = bots.find((bot) => bot.name === "Later Bot")!;
     const starter = bots.find((bot) => bot !== later)!;
     const switched = await api("PATCH", `/api/bots/${later.id}/skills/review-pr`, { enabled: false });
     expect(switched.status).toBe(200);
-    expect(JSON.parse(switched.text).skill).toMatchObject({ name: "review-pr", enabled: false, origin: "imported" });
+    expect(JSON.parse(switched.text).skill).toMatchObject({ name: "review-pr", enabled: false });
     const enabled = async (botId: string) => Object.fromEntries((JSON.parse((await api("GET", `/api/bots/${botId}/skills`)).text).skills as Array<{ name: string; enabled: boolean }>)
       .map((skill) => [skill.name, skill.enabled]));
     expect(await enabled(later.id)).toEqual({ "release-notes": true, "review-pr": false });
@@ -159,10 +145,6 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     const told = await turn(later, "Review it");
     expect(told.system).not.toContain("review-pr");
     expect(told.linked(".agents", "review-pr")).toBeNull();
-    // There is one copy for all bots: nothing here deletes it.
-    expect((await api("DELETE", `/api/bots/${later.id}/skills/review-pr`)).status).toBe(404);
-    expect((await api("PATCH", "/api/config", { features: { skillsLibrary: true } })).status).toBe(200);
-    expect(await enabled(starter.id)).toEqual({ "release-notes": true, "review-pr": true });
     expect((await api("PATCH", `/api/bots/${later.id}/skills/review-pr`, { enabled: true })).status).toBe(200);
     expect(await enabled(later.id)).toEqual({ "release-notes": true, "review-pr": true });
   });

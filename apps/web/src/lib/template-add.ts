@@ -5,6 +5,8 @@ export interface AddedTemplate {
   bots: Bot[];
   routines?: Routine[];
   connections?: unknown[];
+  /** Skills that came in under another name, because the app had a different one of that name. */
+  renamedSkills?: Record<string, string>;
   presets?: unknown[];
   /** The first visible bot, now selected. */
   first?: Bot;
@@ -17,11 +19,11 @@ export interface TemplateOpening {
   startingSkill?: string;
 }
 
-async function openChat(botId: string, opening?: TemplateOpening): Promise<void> {
+async function openChat(botId: string, renamed: Record<string, string> = {}, opening?: TemplateOpening): Promise<void> {
   for (const skill of opening?.skills ?? []) {
-    await api(`/api/bots/${botId}/skills/${encodeURIComponent(skill)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => {});
+    await api(`/api/bots/${botId}/skills/${encodeURIComponent(renamed[skill] ?? skill)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => {});
   }
-  const skill = opening?.startingSkill;
+  const starting = opening?.startingSkill, skill = starting && (renamed[starting] ?? starting);
   await api(`/api/bots/${botId}/intro`, { method: "POST", body: JSON.stringify({ origin: "import", ...(skill ? { skill } : {}) }) }).catch(() => {});
 }
 
@@ -36,7 +38,7 @@ export async function addTemplate(manifest: unknown, dispatch: (action: Action) 
   const first = response.bots.find((bot) => !bot.hidden);
   if (first) {
     dispatch({ type: "select", id: first.id });
-    void openChat(first.id, opening);
+    void openChat(first.id, response.renamedSkills, opening);
   }
   return { ...response, ...(first ? { first } : {}) };
 }

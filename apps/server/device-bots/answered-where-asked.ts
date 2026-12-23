@@ -313,9 +313,9 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "this device's skill files",
+    because: "this device's list of skills",
     routes: [
-      "GET /api/skills-library", "POST /api/skills-library", "GET /api/skills-library/([a-z0-9-]+)", "PATCH /api/skills-library/([a-z0-9-]+)",
+      "GET /api/app-skills", "POST /api/app-skills", "GET /api/app-skills/([a-f0-9]{16})", "PATCH /api/app-skills/([a-f0-9]{16})", "DELETE /api/app-skills/([a-f0-9]{16})",
     ],
   },
   {

@@ -1,9 +1,8 @@
 import { useState } from "react";
 
 import { openExternalLink } from "@/lib/app-links";
-import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
-import { useStore, type Bot } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { useBotEditor } from "../../bot-settings/BotEditorContext";
 import { useManagedSkills, type ManagedSkill } from "../../bot-settings/SkillsSection";
 import { friendlyError } from "@/lib/plain-error";
@@ -19,11 +18,9 @@ function errorText(error: unknown, fallback: string): string {
 export function useSkillActions(bot: Bot) {
   const { request: api } = useBotEditor();
   const askConfirm = useAskOnBotDevice();
-  const { state, dispatch } = useStore();
   const skills = useManagedSkills(bot);
   const [source, setSource] = useState("");
   const [importing, setImporting] = useState(false);
-  const libraryOn = skillsLibraryEnabled(state.config);
 
   const remove = async (skill: ManagedSkill) => {
     if (skills.working) return;
@@ -31,11 +28,8 @@ export function useSkillActions(bot: Bot) {
     skills.setWorking(skill.name);
     skills.setError("");
     try {
-      if (skill.origin === "library") await skills.putAssignments(skill.name, true);
-      else {
-        await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`, { method: "DELETE" });
-        await skills.refresh();
-      }
+      await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`, { method: "DELETE" });
+      await skills.refresh();
     } catch (cause) {
       skills.setError(errorText(cause, t("botPanel.skills.removeFailed")));
     } finally {
@@ -61,10 +55,6 @@ export function useSkillActions(bot: Bot) {
     }
   };
   const browse = () => {
-    if (libraryOn) {
-      dispatch({ type: "toggleAppSettings", open: true, section: "skills" });
-      return;
-    }
     void openExternalLink(SKILLS_SITE);
   };
 

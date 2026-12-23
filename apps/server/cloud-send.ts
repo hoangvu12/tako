@@ -29,7 +29,6 @@ export interface CloudSendSources {
   remembers?(botId: string): boolean;
   /** The person has written in one of the bot's chats. */
   talked?(bot: BotRecord): boolean;
-  skills(bot: BotRecord): ReadonlyArray<{ name: string; description?: string; sha256: string; enabled: boolean }>;
   /** The stored picture's bytes, or null when it is gone. */
   picture(avatarUrl: string): Uint8Array | null;
   /** What only a move carries, of the bots it carries (cloud-send-kinds.ts), and a bot's parts only a move compares.
@@ -79,29 +78,24 @@ export function botParts(bot: BotRecord, picture: (avatarUrl: string) => Uint8Ar
   return parts;
 }
 
-export function unused(bot: BotRecord, skills: number, greetingOnly: (threadId: string, name: string) => boolean, 
+export function unused(bot: BotRecord, greetingOnly: (threadId: string, name: string) => boolean, 
   automated: (botId: string) => boolean = () => false, remembers: (botId: string) => boolean = () => false): boolean {
-  return !bot.soul?.trim() && !bot.title && !bot.description && !bot.avatarUrl && !bot.sidebarHidden && !bot.welcomed && skills === 0 && (bot.tasks?.length ?? 1) <= 1 && greetingOnly(bot.threadId, bot.name)
+  return !bot.soul?.trim() && !bot.title && !bot.description && !bot.avatarUrl && !bot.sidebarHidden && !bot.welcomed && !bot.skillsOn?.length && (bot.tasks?.length ?? 1) <= 1 && greetingOnly(bot.threadId, bot.name)
     && !automated(bot.id) && !remembers(bot.id);
 }
 
-/** `move`: a move's comparison, with what only a move carries. `bot`: a move of that one bot into a team: the bot, its
- * skills, its routines and the library skills it uses, never anything of the person's own. */
+/** `move`: a move's comparison, with what only a move carries. `bot`: a move of that one bot into a team: the bot and
+ * its routines, never anything of the person's own. */
 export function cloudSendSummary(sources: CloudSendSources, { move = false, bot: only }: { move?: boolean; bot?: string } = {}): CloudSendSummary {
   const items: CloudSendItem[] = [];
   const carried = new Set<string>();
   for (const bot of sources.bots()) {
     if (only !== undefined && bot.id !== only) continue;
-    const skills = sources.skills(bot);
-    if (only === undefined && unused(bot, skills.length, sources.greetingOnly, move ? sources.automated : undefined, move ? sources.remembers : undefined)) continue;
+    if (only === undefined && unused(bot, sources.greetingOnly, move ? sources.automated : undefined, move ? sources.remembers : undefined)) continue;
     carried.add(bot.id);
     const parts: Record<string, string> = { ...botParts(bot, sources.picture), ...(move && sources.move ? sources.move.botParts(bot) : {}) };
     if (only !== undefined) for (const part of TEAM_HELD_PARTS) delete parts[part];
     items.push({ key: itemKey.bot(bot.id), kind: "bot", label: bot.name, id: bot.id, parts, ...(move && sources.talked?.(bot) ? { talked: true as const } : {}) });
-    for (const skill of skills) {
-      items.push({ key: itemKey.skill(bot.id, skill.name), kind: "skill", label: skill.name, id: skill.name, bot: bot.id,
-        parts: { text: skill.sha256.slice(0, 24) || EMPTY, on: skill.enabled ? "on" : "off" } });
-    }
   }
   if (only !== undefined) {
     const bot = sources.bots().find((candidate) => candidate.id === only);

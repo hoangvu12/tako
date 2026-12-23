@@ -23,7 +23,7 @@ export interface ReadScopeInput {
   threadId: string;
   /** The turn runs in the bot box, which hides the data folder: uploads reach it through the conversation's folder. */
   boxed: boolean;
-  /** More folders the turn reads: lent read-only skills, the person's own skills. */
+  /** More folders the turn reads: lent read-only skills. */
   extraReadable?: readonly string[];
 }
 
@@ -60,8 +60,8 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
   // a chat working in a project folder still reads its own folder: compaction saves the folded tool results there
   const chat = botId && ID.test(input.threadId) ? join(dataDir, "task-workspaces", botId, input.threadId) : null;
   const outputs = chat ? join(chat, AGENT_TOOLS_DIR) : null;
-  const shared = ["skills-library", "imported-skills"].map((name) => join(dataDir, name));
-  const unboxedOnly = input.boxed ? [] : [join(dataDir, "attachments"), ...(outputs ? [outputs] : []), ...shared.filter((dir) => existsSync(dir))];
+  const skills = join(dataDir, "app-skills", "files");
+  const unboxedOnly = input.boxed ? [] : [join(dataDir, "attachments"), ...(outputs ? [outputs] : []), ...(existsSync(skills) ? [skills] : [])];
   const granted = [...new Set([
     ...(own ? [own] : []),
     ...(chat && existsSync(chat) ? [chat] : []),
@@ -71,7 +71,7 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
   ])];
   const readable = granted.filter((path) => !under(path, cwd));
   const readOnly = soul ? [soul] : [];
-  const keep = [cwd, ...granted, ...readOnly, ...shared, join(dataDir, "claude-user-skills"),
+  const keep = [cwd, ...granted, ...readOnly, skills,
     ...(botId ? [join(dataDir, "task-workspaces", botId)] : [])];
 
   const roots = [

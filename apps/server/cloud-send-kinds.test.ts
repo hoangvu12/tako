@@ -3,10 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { itemKey } from "../desktop/cloud-send-parts.mjs";
-import { importedSkillHash, kindRecord, moveItems, moveKindsRoute, type MoveKindsDeps } from "./cloud-send-kinds.ts";
-import { readImportedSkills } from "./imported-skills.ts";
+import { kindRecord, moveItems, moveKindsRoute, type MoveKindsDeps } from "./cloud-send-kinds.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
-import { installLibrarySkill, readSkillLibraryIndex } from "./skill-library.ts";
 import { WebhookManager } from "./webhooks.ts";
 
 const HERE = "/Users/amit/.duskbot";
@@ -35,7 +33,7 @@ function deps(dataDir: string, over: Partial<MoveKindsDeps> = {}): MoveKindsDeps
     store: { bots: [...bots.values()] as never, bot: (id: string) => bots.get(id) as never, group: () => undefined,
       patchBot: (id: string, patch: object) => { patched.push([id, patch]); Object.assign(bots.get(id)!, patch); return bots.get(id) as never; },
       setChiefOfStaff: (id: string | null) => { chief.push(String(id)); return []; } } as never,
-    routines: () => null, webhooks: () => null, claudeCodeSkills: () => [],
+    routines: () => null, webhooks: () => null,
     instanceExists: (id) => id === "claude", owner: () => OWNER, ownRoutine: (r, person) => owned.push([r.id, person]),
     ...over,
   };
@@ -140,43 +138,17 @@ describe("My Cloud takes a webhook and a call", () => {
 });
 
 describe("My Cloud sets a bot's move-only fields", () => {
-  it("as this computer has them: its own projects kept beside, an engine or library skill it lacks left out, and absent ones cleared", async () => {
-    installLibrarySkill({ name: "digest", instructions: "---\nname: digest\ndescription: Digest.\n---\n\nDigest.\n", source: "test" });
+  it("as this computer has them: its own projects kept beside, an engine it lacks left out, and absent ones cleared", async () => {
     const d = deps("/data");
     const fields = { hidden: null, pinned: true, chiefOfStaff: true, managedSections: ["Ops", "Ops"], fallback: [{ instanceId: "claude", model: "h" }, { instanceId: "gone", model: "x" }],
-      projects: [{ id: "p1", name: "Launch", emoji: "🚀" }], playbooks: [{ key: "k", name: "Close", summary: "s", triggers: ["t"], instructions: "i" }], installedPackage: null,
-      assignedSkills: ["digest", "missing"] };
+      projects: [{ id: "p1", name: "Launch", emoji: "🚀" }], playbooks: [{ key: "k", name: "Close", summary: "s", triggers: ["t"], instructions: "i" }], installedPackage: null };
     expect((await take(d, "bot:b1", fields)).status).toBe(200);
     expect(d.patched[0]![1]).toEqual({ pinned: true, fallback: [{ instanceId: "claude", model: "h" }],
-      projects: [{ id: "p1", name: "Launch", emoji: "🚀" }, { id: "p-cloud", name: "Mine" }], playbooks: fields.playbooks, installedPackage: undefined, assignedSkills: ["digest"] });
+      projects: [{ id: "p1", name: "Launch", emoji: "🚀" }, { id: "p-cloud", name: "Mine" }], playbooks: fields.playbooks, installedPackage: undefined });
     expect(d.chief).toEqual(["b1"]);
     expect((await take(d, "bot:b1", { hidden: true, chiefOfStaff: false })).status).toBe(200);
     expect(d.patched.at(-1)![1]).toEqual({ hidden: true, chiefOfStaff: false });
     expect((await take(d, "bot:b1", { soul: "not a move field" })).status).toBe(400);
     expect((await take(d, "bot:nobody", { pinned: true })).status).toBe(409);
-  });
-});
-
-describe("skill extras", () => {
-  it("an imported skill arrives with every file and hashes the same as the copy this computer keeps", async () => {
-    const input = { name: "invoice-check", skillMd: "---\nname: invoice-check\ndescription: Check.\n---\n\nCheck.\n", files: [{ path: "references/rules.md", content: "Add up.\n", executable: false }],
-      entry: { description: "Check.", source: "claudeCode" as const, root: "~/.claude/skills", origin: "~/.claude/skills/invoice-check", label: "Claude Code/invoice-check", sha256: "a".repeat(64), warnings: [] } };
-    const d = deps("/data", { claudeCodeSkills: () => [input] });
-    const [listed] = moveItems(d, new Set()).filter((item) => item.kind === "imported-skill");
-    expect(listed).toEqual({ key: itemKey.moved("imported-skill", "invoice-check"), kind: "imported-skill", label: "invoice-check", id: "invoice-check", parts: { files: importedSkillHash(input) } });
-    expect((await take(deps("/data"), listed!.key, kindRecord(d, "imported-skill", "invoice-check")!.record)).status).toBe(200);
-    expect(readImportedSkills()["invoice-check"]).toMatchObject({ source: "claudeCode", label: "Claude Code/invoice-check" });
-    const kept = moveItems(deps("/data"), new Set()).find((item) => item.key === listed!.key);
-    expect(kept, "the copy kept here now hashes as the person's own folder did").toEqual(listed);
-    expect((await take(deps("/data"), listed!.key, { ...input, files: [{ path: "../escape.md", content: "x", executable: false }] })).status).toBe(400);
-  });
-
-  it("a library skill arrives with its review state, and a changed one replaces My Cloud's copy", async () => {
-    const text = (body: string) => `---\nname: weekly\ndescription: ${body}\n---\n\n${body}\n`;
-    const record = (body: string, reviewState: "approved" | "disabled") => ({ entry: { name: "weekly", description: body, source: "here", reviewState, warnings: [] }, text: text(body) });
-    expect((await take(deps("/data"), itemKey.moved("library-skill", "weekly"), record("Weekly.", "approved"))).status).toBe(200);
-    expect(readSkillLibraryIndex().weekly).toMatchObject({ reviewState: "approved" });
-    expect((await take(deps("/data"), itemKey.moved("library-skill", "weekly"), record("Weekly, shorter.", "approved"))).status).toBe(200);
-    expect(readSkillLibraryIndex().weekly).toMatchObject({ description: "Weekly, shorter.", reviewState: "approved" });
   });
 });

@@ -14,6 +14,8 @@ export interface SetupImportRouteDeps {
    * among them, is the owner's loopback; nor on a Cloud home or a hosted organization server, whose files are not the
    * person's own. */
   local: boolean;
+  /** This device's id, kept with a skill it was the source of. */
+  device: string;
   cfg: Pick<AppConfig, "mcpServers">;
   claudeUserMcp(): Promise<boolean>;
   mcpConfigBusy: BusyFlag;
@@ -49,6 +51,7 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
   removeOldCursorSignIn(deps.dataDir ?? DATA_DIR);
   const machine = deps.machine ?? thisMachine;
   const hostWith = (userMcp: boolean): SetupHost => ({
+    device: deps.device,
     mcpServers: () => deps.cfg.mcpServers ?? {},
     persistMcpServers: deps.persistMcpServers,
     mcpConfigBusy: deps.mcpConfigBusy,

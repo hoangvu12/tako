@@ -12,10 +12,10 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { BotRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
-export interface CloudSendRouteDeps extends Pick<CloudSendSources, "appVersion" | "bots" | "skills"> {
+export interface CloudSendRouteDeps extends Pick<CloudSendSources, "appVersion" | "bots"> {
   messagesTail(threadId: string, limit: number): { messages: ReadonlyArray<{ role: string; text?: string }>; hasMore: boolean };
   chats?: CloudSendChatsDeps;
-  /** What only a move carries: automations, skill extras and bot fields, memory, and bot files. */
+  /** What only a move carries: automations and bot fields, memory, and bot files. */
   move?: MoveKindsDeps & Omit<MoveMemoryDeps, "bot" | "owner">;
   /** A team's server: nothing of one person's computer moves in, and every send or move route answers this but to a
    * sign-in that moves one bot in (`scope`). */
@@ -35,7 +35,6 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
     automated: (botId) => Boolean(deps.move && automatedBot(deps.move, botId)),
     remembers: (botId) => memoryFiles(botId).length > 0 || libraryRows(botScope(botId)).length > 0,
     talked: (bot) => threadsWithPersonMessage([...new Set([bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)])]).size > 0,
-    skills: deps.skills,
     picture: (avatarUrl) => botAvatarUrlSchema.safeParse(avatarUrl).success ? readAttachment(avatarUrl.slice("/api/attachments/".length))?.bytes ?? null : null,
     ...(deps.move ? { move: { items: (bots: ReadonlySet<string>, only?: BotRecord) => moveItems(deps.move!, bots, only), botParts: (bot: BotRecord) => moveBotParts(bot, partHash) } } : {}),
   };
@@ -63,7 +62,7 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
     res.setHeader("cache-control", "no-store");
     const summary = cloudSendSummary(sources, { move: url.searchParams.get("move") === "1", ...(bot ? { bot } : {}) });
     const item = url.searchParams.get("item");
-    const items = item === null ? summary.items : summary.items.filter((entry) => entry.key === item || (entry.kind === "skill" && item === `bot:${entry.bot}`));
+    const items = item === null ? summary.items : summary.items.filter((entry) => entry.key === item);
     // `chats: 1`: this server takes chats by row.
     return json(res, 200, { ...summary, items, ...(deps.chats ? { chats: 1 } : {}) });
   };

@@ -92,7 +92,7 @@ describe("what the step says", () => {
     expect(importOutcome({ skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] } }).line).toBe("Added 1 skill.");
     expect(importOutcome({ tools: { added: [], present: ["notion"], skipped: [] } })).toEqual({ line: "All of it was already here.", notes: [], done: true });
     expect(importOutcome({
-      skills: { added: ["pdf", "deploy"], present: [], skipped: [{ name: "review", reason: "conflict" }, { name: "lint", reason: "failed" }], filesLeftOut: 2, review: ["deploy"] },
+      skills: { added: ["pdf", "deploy"], present: [], skipped: [{ name: "lint", reason: "failed" }], filesLeftOut: 2, review: ["deploy"] },
       tools: { added: ["a", "b", "c", "d"], present: [], skipped: [
         { name: "e", reason: "limit" }, { name: "f", reason: "limit" }, { name: "h", reason: "busy" },
         { name: "github", reason: "conflict" }, { name: "sentry", reason: "failed" },
@@ -102,7 +102,6 @@ describe("what the step says", () => {
       done: true,
       notes: [
         "deploy: switched off until you check what the scan found, in a bot's skills settings.",
-        "Skipped review: a different skill with that name is already here.",
         "Skipped github: a different MCP server with that name is already here.",
         "Couldn't bring in lint and sentry. Try again later from settings → general → import.",
         "Large or non-text files in skill folders were left out.",

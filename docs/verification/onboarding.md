@@ -114,7 +114,7 @@ some within two seconds.
 Desktop app only.
 
 ```sh
-pnpm exec vp test run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
+pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/list.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,

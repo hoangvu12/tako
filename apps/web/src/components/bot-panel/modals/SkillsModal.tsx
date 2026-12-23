@@ -61,12 +61,12 @@ function SkillRows({ bot }: { bot: Bot }) {
                 : skills.skills.map((skill) => (
                   <div key={skill.name} data-panel-row={`skill:${skill.name}`} className={cn(rowCls, "group/row")}>
                     <RowText title={skill.name} hint={skillRowHint(skill)} />
-                    {skill.origin === "native" && (
+                    {skill.project && (
                       <span title={t("skills.origin.nativeHint")} className="shrink-0 rounded bg-control px-1 py-px font-mono text-[10px] uppercase tracking-wide text-ink-secondary">
                         {t("skills.origin.native")}
                       </span>
                     )}
-                    {skill.origin !== "native" && (
+                    {!skill.project && (
                       <RowIconButton
                         reveal
                         icon="trash"
@@ -76,14 +76,12 @@ function SkillRows({ bot }: { bot: Bot }) {
                         onClick={() => void remove(skill)}
                       />
                     )}
-                    {!skill.engineWide && (
-                      <Toggle
-                        checked={skill.enabled}
-                        disabled={busy}
-                        aria-label={t("botPanel.ui.botSettingsSimpleSkillToggle", { name: skill.name })}
-                        onClick={() => void skills.toggle(skill)}
-                      />
-                    )}
+                    <Toggle
+                      checked={skill.enabled}
+                      disabled={busy}
+                      aria-label={t("botPanel.ui.botSettingsSimpleSkillToggle", { name: skill.name })}
+                      onClick={() => void skills.toggle(skill)}
+                    />
                   </div>
                 ))}
           </Card>

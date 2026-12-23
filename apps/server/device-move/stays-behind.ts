@@ -71,7 +71,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   access: "unset at first", reportsTo: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start", visibility: "there from the start", createdBy: "there from the start",
   createdAt: "there from the start",
-  soul: "named by itself", assignedSkills: "named by itself", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself",
+  soul: "named by itself", skillsOn: "named by itself", skillsOff: "not a setting", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself",
   browserProfile: "named by itself",
   avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", autoApprove: "not a setting", vpsAlias: "not a setting",
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",

@@ -9,29 +9,22 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
-import { skillAuthoringEnabled, skillsLibraryEnabled } from "@/lib/feature-flags";
+import { skillAuthoringEnabled } from "@/lib/feature-flags";
 import { Switch } from "../SettingsPrimitives";
 import { inputCls } from "./field";
 import { WriteCommandCard } from "./WriteCommandCard";
-import { Select } from "../Select";
 import { friendlyError } from "@/lib/plain-error";
 import { useAskOnBotDevice } from "../AskConfirm";
 
 export interface ManagedSkill {
+  id?: string;
   name: string;
   description: string;
   enabled: boolean;
   source: string;
   warnings: string[];
-  origin?: "private" | "library" | "imported" | "native";
-  engineWide?: true;
-  /** Switched off for going unused; switching it on brings it back. */
-  archived?: boolean;
-}
-
-interface LibraryPoolSkill {
-  name: string;
-  description: string;
+  /** From the project folder the bot works in, not the app's list. */
+  project?: true;
 }
 
 interface StagedSkillSummary {
@@ -43,9 +36,6 @@ interface StagedSkillSummary {
 export function useManagedSkills(bot: Bot) {
   const { request: api } = useBotEditor();
   const [skills, setSkills] = useState<ManagedSkill[]>([]);
-  const [assignedSkills, setAssignedSkills] = useState<string[]>([]);
-  const [libraryPool, setLibraryPool] = useState<LibraryPoolSkill[]>([]);
-  const [addFromLibrary, setAddFromLibrary] = useState("");
   const [staged, setStaged] = useState<StagedSkillSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState("");
@@ -53,22 +43,16 @@ export function useManagedSkills(bot: Bot) {
   const [loadFailed, setLoadFailed] = useState(false);
   const listed = useRef(false);
   const [reviewing, setReviewing] = useState<{ skill: ManagedSkill; text: string } | null>(null);
-  const assignmentBusy = useRef(false);
 
   const refresh = async (cancelled?: () => boolean) => {
     try {
       const result = (await api(`/api/bots/${bot.id}/skills`)) as {
         skills?: ManagedSkill[];
         staged?: StagedSkillSummary[];
-        library?: LibraryPoolSkill[];
-        assignedSkills?: string[];
       };
       if (cancelled?.()) return;
       setSkills(result.skills ?? []);
       setStaged(result.staged ?? []);
-      setLibraryPool(result.library ?? []);
-      setAssignedSkills(result.assignedSkills ?? []);
-      setAddFromLibrary("");
       setError("");
       listed.current = true;
       setLoadFailed(false);
@@ -93,33 +77,6 @@ export function useManagedSkills(bot: Bot) {
     };
   }, [bot.id]);
 
-  const putAssignments = async (name: string, remove = false) => {
-    const listing = (await api(`/api/bots/${bot.id}/skills`)) as { assignedSkills?: string[] };
-    const current = listing.assignedSkills ?? assignedSkills;
-    const next = remove ? current.filter((skill) => skill !== name) : [...new Set([...current, name])];
-    await api(`/api/bots/${bot.id}/skills-library`, {
-      method: "PUT",
-      body: JSON.stringify({ skills: next }),
-    });
-    await refresh();
-  };
-
-  const addToBot = async () => {
-    const name = addFromLibrary.trim();
-    if (!name || assignmentBusy.current) return;
-    assignmentBusy.current = true;
-    setWorking(name);
-    setError("");
-    try {
-      await putAssignments(name);
-    } catch (cause) {
-      setError(friendlyError(cause, "could not assign that skill."));
-    } finally {
-      assignmentBusy.current = false;
-      setWorking("");
-    }
-  };
-
   const toggle = async (skill: ManagedSkill) => {
     setWorking(skill.name);
     setError("");
@@ -127,7 +84,7 @@ export function useManagedSkills(bot: Bot) {
       if (!skill.enabled) {
         // Security: a disabled import has not necessarily been reviewed; its integrity-checked bytes need one explicit
         // review before they reach the prompt.
-        const result = (await api(skill.origin === "library" ? `/api/skills-library/${encodeURIComponent(skill.name)}` : `/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`)) as { text?: string };
+        const result = (await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`)) as { text?: string };
         if (!result.text) throw new Error("The skill contents are unavailable; remove and import or learn it again.");
         setReviewing({ skill, text: result.text });
         return;
@@ -150,9 +107,7 @@ export function useManagedSkills(bot: Bot) {
     setWorking(skill.name);
     setError("");
     try {
-      if (skill.origin === "library") {
-        await api(`/api/skills-library/${encodeURIComponent(skill.name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) });
-      }
+      if (skill.id) await api(`/api/app-skills/${skill.id}`, { method: "PATCH", body: JSON.stringify({ read: true }) });
       await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) });
       setReviewing(null);
       await refresh();
@@ -165,7 +120,6 @@ export function useManagedSkills(bot: Bot) {
 
   return {
     skills, staged, loading, loadFailed, working, setWorking, error, setError, reviewing, setReviewing, refresh, toggle, enableReviewed,
-    libraryPool, addFromLibrary, setAddFromLibrary, assignmentBusy, putAssignments, addToBot,
   };
 }
 
@@ -370,10 +324,8 @@ export function SkillsSection({ bot }: { bot: Bot }) {
   const { request: api } = useBotEditor();
   const { state } = useStore();
   const featureEnabled = skillAuthoringEnabled(state.config);
-  const libraryOn = skillsLibraryEnabled(state.config);
   const {
     skills, staged, loading, loadFailed, working, setWorking, error, setError, reviewing, setReviewing, refresh, toggle, enableReviewed,
-    libraryPool, addFromLibrary, setAddFromLibrary, assignmentBusy, putAssignments, addToBot,
   } = useManagedSkills(bot);
   const [viewing, setViewing] = useState<{ name: string; text: string } | null>(null);
   const [source, setSource] = useState("");
@@ -419,22 +371,6 @@ export function SkillsSection({ bot }: { bot: Bot }) {
   }, [bot.id]);
 
   const remove = async (skill: ManagedSkill) => {
-    if (skill.origin === "library") {
-      if (assignmentBusy.current) return;
-      if (!(await askConfirm({ title: t("skills.unassignTitle", { name: skill.name }), body: t("skills.unassignBody"), confirmLabel: t("confirm.remove") }))) return;
-      assignmentBusy.current = true;
-      setWorking(skill.name);
-      setError("");
-      try {
-        await putAssignments(skill.name, true);
-      } catch (cause) {
-        setError(friendlyError(cause, "could not unassign that skill."));
-      } finally {
-        assignmentBusy.current = false;
-        setWorking("");
-      }
-      return;
-    }
     if (!(await askConfirm({ title: t("botPanel.skills.removeConfirm", { name: skill.name }), confirmLabel: t("confirm.remove") }))) return;
     setWorking(skill.name);
     setError("");
@@ -451,9 +387,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
   const view = async (skill: ManagedSkill) => {
     setError("");
     try {
-      const result = skill.origin === "library"
-        ? ((await api(`/api/skills-library/${encodeURIComponent(skill.name)}`)) as { text?: string })
-        : ((await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`)) as { text?: string });
+      const result = (await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.name)}`)) as { text?: string };
       setViewing({ name: skill.name, text: result.text ?? "" });
     } catch (cause) {
       setError(friendlyError(cause, "could not load this skill."));
@@ -493,37 +427,6 @@ export function SkillsSection({ bot }: { bot: Bot }) {
           {featureEnabled ? t("skills.learned.hintOn") : t("skills.learned.hintOff")}
         </div>
 
-        {libraryOn ? (
-          <div className="mt-3 flex flex-col gap-1.5">
-            {libraryPool.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <Select size="lg" className="flex-1"
-                  aria-label={t("skills.library.addLabel")}
-                  value={addFromLibrary}
-                  disabled={Boolean(working)}
-                  onChange={(e) => setAddFromLibrary(e.target.value)}
-                >
-                  <option value="">{t("skills.library.addPlaceholder")}</option>
-                  {libraryPool.map((skill) => (
-                    <option key={skill.name} value={skill.name}>{skill.name}</option>
-                  ))}
-                </Select>
-                <button
-                  type="button"
-                  disabled={!addFromLibrary || Boolean(working)}
-                  onClick={() => void addToBot()}
-                  className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
-                >
-                  {t("common.add")}
-                </button>
-              </div>
-            ) : (
-              <div className="text-[12px] text-ink-secondary">{t("skills.library.allAssigned")}</div>
-            )}
-            <div className="text-[12px] text-ink-secondary">{t("skills.library.manageHint")}</div>
-          </div>
-        ) : (
-          <>
             <form
               className="mt-3 flex items-center gap-2"
               onSubmit={(e) => {
@@ -547,8 +450,6 @@ export function SkillsSection({ bot }: { bot: Bot }) {
               </button>
             </form>
             {importMessage && <div className="mt-1 text-[12px] text-ink-secondary">{importMessage}</div>}
-          </>
-        )}
 
         {loading ? (
           <div className="mt-3 text-[12px] text-ink-secondary">{t("skills.loading")}</div>
@@ -570,28 +471,26 @@ export function SkillsSection({ bot }: { bot: Bot }) {
                     className="min-w-0 flex-1 text-left"
                   >
                     <div className="truncate font-mono text-[13px] text-ink">{skill.name}</div>
-                    {(libraryOn || skill.origin === "imported" || skill.origin === "native") && (
+                    {skill.project && (
                       <span
                         className="ml-1.5 rounded bg-control px-1 py-px font-mono text-[10px] uppercase tracking-wide text-ink-secondary"
-                        title={skill.origin === "imported" ? t("skills.origin.importedHint") : skill.origin === "native" ? t("skills.origin.nativeHint") : undefined}
+                        title={t("skills.origin.nativeHint")}
                       >
-                        {skill.origin === "imported" ? t("skills.origin.imported") : skill.origin === "native" ? t("skills.origin.native") : skill.origin === "library" ? t("skills.origin.library") : t("skills.origin.private")}
+                        {t("skills.origin.native")}
                       </span>
                     )}
                     <div className="mt-0.5 line-clamp-2 text-[12px] text-ink-secondary">{skill.description}</div>
                     <div className="mt-0.5 text-[11px] text-ink-secondary">
-                      {skill.engineWide ? t("skills.origin.nativeHint") : skill.archived ? t("skills.archived.hint") : t("skills.used.hint")}
+                      {t("skills.used.hint")}
                     </div>
                   </button>
-                  {!skill.engineWide && (
-                    <Switch
-                      checked={skill.enabled}
-                      aria-label={`${skill.enabled ? "Disable" : "Enable"} ${skill.name}`}
-                      disabled={Boolean(working)}
-                      onClick={() => void toggle(skill)}
-                    />
-                  )}
-                  {skill.origin !== "imported" && skill.origin !== "native" && (
+                  <Switch
+                    checked={skill.enabled}
+                    aria-label={`${skill.enabled ? "Disable" : "Enable"} ${skill.name}`}
+                    disabled={Boolean(working)}
+                    onClick={() => void toggle(skill)}
+                  />
+                  {!skill.project && (
                     <button
                       aria-label={`Remove ${skill.name}`}
                       title="Remove skill"

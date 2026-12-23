@@ -36,7 +36,6 @@ const fixture = vi.hoisted(() => {
       setWorking: (() => {}) as (name: string) => void,
       setError: (() => {}) as (error: string) => void,
       refresh: (() => Promise.resolve()) as () => Promise<void>,
-      putAssignments: (() => Promise.resolve()) as (name: string, remove?: boolean) => Promise<void>,
     },
     openExternal: (() => Promise.resolve()) as (url: string) => Promise<void>,
     derived: {} as Record<string, unknown>,
@@ -229,8 +228,7 @@ const header = (rendered: Rendered) => ({
   title: find(rendered, "data-panel-page-title").props.children as string,
 });
 const goBack = (rendered: Rendered) => click(find(rendered, "data-panel-back"));
-const skill = (name: string, enabled: boolean, origin?: ManagedSkill["origin"]): ManagedSkill =>
-  ({ name, description: `${name} helper`, enabled, source: "github:x/y", warnings: [], ...(origin ? { origin } : {}) });
+const skill = (name: string, enabled: boolean): ManagedSkill => ({ name, description: `${name} helper`, enabled, source: "github:x/y", warnings: [] });
 const routine = (extra: Partial<Routine> = {}): Routine => ({
   id: "r1", name: "Morning brief", prompt: "Brief me", target: "bot", botId: "scout", runOn: "maus", enabled: true,
   schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15,
@@ -258,7 +256,7 @@ beforeEach(() => {
   fixture.otherServer = null;
   fixture.skills = {
     skills: [], loading: false, working: "", error: "", reviewing: null, toggle: vi.fn(() => Promise.resolve()),
-    setWorking: vi.fn(), setError: vi.fn(), refresh: vi.fn(() => Promise.resolve()), putAssignments: vi.fn(() => Promise.resolve()),
+    setWorking: vi.fn(), setError: vi.fn(), refresh: vi.fn(() => Promise.resolve()),
   };
   patch.mockReset();
   onOpen.mockReset();
@@ -1016,10 +1014,9 @@ describe("the drill-in pages", () => {
     expect(rendered.html).not.toContain('data-panel-action="new-routine"');
   });
 
-  it("switches skills, removes one, adds one from a link and browses the library or skills.sh", async () => {
+  it("switches skills, removes one, adds one from a link and browses skills.sh", async () => {
     const off = skill("summarise", false);
-    const shared = skill("triage", true, "library");
-    fixture.skills.skills = [shared, off];
+    fixture.skills.skills = [skill("triage", true), off];
     const rendered = body("skills");
     expect(row(rendered, "skill:summarise").props).toMatchObject({ checked: false, label: "Use summarise", hint: "summarise helper", disabled: false });
     (row(rendered, "skill:summarise").props.onChange as () => void)();
@@ -1031,9 +1028,6 @@ describe("the drill-in pages", () => {
     await settle();
     expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout/skills/summarise", { method: "DELETE" });
     expect(fixture.skills.refresh).toHaveBeenCalled();
-    click(find(rendered, "data-panel-action", "remove-skill:triage"));
-    await settle();
-    expect(fixture.skills.putAssignments).toHaveBeenCalledWith("triage", true);
 
     (find(rendered, "data-panel-form", "skill-import").props.onChange as (value: string) => void)("owner/repo");
     (find(body("skills"), "data-panel-form", "skill-import").props.onSubmit as () => void)();
@@ -1042,11 +1036,6 @@ describe("the drill-in pages", () => {
 
     click(find(rendered, "data-panel-link", "browse-skills"));
     expect(fixture.openExternal).toHaveBeenCalledWith("https://skills.sh");
-    fixture.storeState = { ...fixture.storeState, config: { features: { skillsLibrary: true } } };
-    click(find(body("skills"), "data-panel-link", "browse-skills"));
-    expect((fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls.slice(-1)).toEqual([
-      [{ type: "toggleAppSettings", open: true, section: "skills" }],
-    ]);
     fixture.skills.working = "triage";
     expect(row(body("skills"), "skill:summarise").props.disabled).toBe(true);
     fixture.skills.skills = [];

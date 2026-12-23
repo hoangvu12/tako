@@ -24,6 +24,7 @@ import { initializeCodexAppServer, noteCodexTurnFailure, reportCodexTurn } from 
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { captureCliTree, cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli, waitForExit } from "../procs.ts";
 import { CodexAppServerPool, codexSpawnKey, codexWarmEnabled, type CodexUsageTotal } from "./codex-app-server-pool.ts";
+import { codexSkillsOff } from "./codex-skills.ts";
 import { codexCommands } from "./codex-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { codexLaunch, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, RELAUNCH_EXIT_WAIT_MS, spawnHoldingSlot, tryCodexLaunchSlot } from "./codex-process.ts";
 import { isReservedMcpEnvEntry } from "../mcp-registry.ts";
@@ -1439,9 +1440,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId, boxed: false, extraReadable: [...botBox.readOnlyFor(cwd), ...botBox.lentFor(cwd)],
           }), effectiveConfig, botBox.enabled());
         }
-        const threadConfig = () => approvalParams.config
-          ? { config: { ...selectionConfig.config, ...approvalParams.config } }
-          : selectionConfig;
+        const skillsOff = codexSkillsOff(env, turn.projectSkills);
+        const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config } });
         // Codex's `never` means "do not ask to escalate", not "grant every requested permission":
         // only Full may synthesize approvals.
         autoAcceptPermissions = approvalMode === "full";

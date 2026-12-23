@@ -225,32 +225,7 @@ my Claude Code MCP servers** on, Claude Code's own servers are not offered:
 Claude bots already run them. Token variables (Codex `bearer_token_env_var`)
 are not resolved: add the token as a header when you test the server.
 
-The step also brings in the person's own skills (`~/.claude/skills`,
-`~/.codex/skills`). Each one is copied once, read-only except on Windows, into
-`<data>/imported-skills` (`apps/server/imported-skills.ts`), and every bot uses
-that copy on every engine that works with files: the bot the tour sets up,
-and any bot made later with New bot, the API, a template, a Chief
-of Staff team or a package. Each turn lists them after the bot's own skills,
-with a budget of their own, links them into the task folder's `.claude`,
-`.agents` and `.grok` skills, and runs them as `/name`. A bot's own or library
-skill of the same name wins; **Bot Settings → Skills** shows the rest as
-coming from this computer, with a switch for that bot. A skill the scan flags
-(a download piped into a shell, invisible characters, a long encoded blob, in
-SKILL.md or any file beside it) comes in switched off for every bot: read it
-there, then switch it on for that bot; it is off again if it is brought in
-with other files. Inside a skill folder it copies text files only, never
-links, files with another hard link, credential or session files (such as
-`token.json`, `session.json`, `password.txt`, `secrets/`, `*.env`) or a file
-holding a provider key, and counts what it leaves out. A skill folder that is
-a link is followed only while it stays in the home folder, out of the folders
-macOS guards (Documents, Desktop, Downloads, Library and the media folders)
-and out of the tools' own folders outside their skills. A copy whose files
-change afterwards is left out until it is brought in again. A turn whose
-engine already loads the folder a skill came from leaves the copy out, so
-nothing is listed twice: Claude Code with **Also use my Claude Code skills**
-on, and Codex on the person's own `CODEX_HOME`. The copies travel with
-backups and Copy to My Cloud. The step never opens credential, session or
-history files, and it is skipped when there is nothing new.
+The step also brings in the person's own skills: see [skills](skills.md).
 
 Open a bot’s **Tools → Access → MCP servers** to narrow the enabled global
 servers offered to it. Existing bots keep all enabled global servers until you
@@ -377,18 +352,9 @@ Claude Code config on every message; skills, hooks and the personal
 it off unless you need those servers — the recommended way to give a bot a
 server is still this page or the bot project's `.mcp.json`.
 
-**Also use my Claude Code skills**, just below it, gives Claude bots the skills
-in your own `~/.claude/skills` and nothing else from your setup. dusk bot
-keeps one link to that folder (in its data folder, `claude-user-skills/`) and
-passes it with `--add-dir`, so each skill loads as it is on disk, scripts and
-reference files included, and Claude Code picks up your edits within the
-session. Your hooks, MCP servers and `CLAUDE.md` stay out, so a bot with a
-tool selection keeps working. In `config.json` it is
-`"features": { "claudeUserSkills": true }`. Skills in a bot project's own
-`.claude/skills` load either way. The link folder is left out of backups and
-removed when the switch goes off; a skill brought in from `~/.claude/skills`
-is left out of a Claude turn while the switch is on, since Claude already has
-the original.
+Skills are not part of this switch: a bot uses the skills of the app's own list
+that are on for it ([skills](skills.md)), and none from your own
+`~/.claude/skills`.
 
 The switch drops the CLI flag `--strict-mcp-config` (Claude Code 1.0.60+)
 while keeping `--setting-sources project` (1.0.122+). The environment variable

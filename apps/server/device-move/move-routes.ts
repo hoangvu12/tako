@@ -11,9 +11,6 @@ const ALLOWED: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
   { methods: ["POST"], path: /^\/api\/attachments$/u },
   { methods: ["POST"], path: /^\/api\/bots$/u },
   { methods: ["PATCH"], path: /^\/api\/bots\/(?<bot>[\w-]+)$/u },
-  { methods: ["POST"], path: /^\/api\/bots\/(?<bot>[\w-]+)\/skill-template$/u },
-  { methods: ["GET"], path: /^\/api\/bots\/(?<bot>[\w-]+)\/skills$/u },
-  { methods: ["GET", "PATCH", "DELETE"], path: /^\/api\/bots\/(?<bot>[\w-]+)\/skills\/[a-z0-9-]{1,64}$/u },
 ];
 
 /** Why a bot's move may not make this request; null when it may. Its own bot's routes only, and its files only by the bot's

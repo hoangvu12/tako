@@ -58,7 +58,7 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
     const after = await fetch(fixture.info.url + "/api/internal/bot-skills", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ action: "disable", forBotId: writer.id, name: "seo-check" }) });
     expect(after.status).toBe(401);
-    expect(await skills()).toEqual([{ name: "blog-writer", enabled: true }, { name: "seo-check", enabled: true }]);
+    expect(await skills()).toEqual([{ name: "blog-writer", enabled: true }, { name: "chief-notes", enabled: false }, { name: "seo-check", enabled: true }]);
   } finally {
     await fixture.close();
     await removeTempDir(gates);

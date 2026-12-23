@@ -1,14 +1,13 @@
 import { BOT_PACKAGE_MAX_SKILLS } from "./bot-package.ts";
-import type { SkillsLibraryHost } from "./host/skills-library.ts";
+import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { ExportablePackageSkill } from "./package-export.ts";
-import { isSkillName } from "./skills.ts";
+import { isSkillName } from "../../packages/shared/skill-md.ts";
 import type { BotRecord } from "./store.ts";
 
 /** The skill side of bot and team package export: which names may be exported, and each bot's exportable copies. */
-export function skillExport(host: Pick<SkillsLibraryHost, "listBotSkills" | "readBotSkillFile">) {
+export function skillExport(host: Pick<AppSkillsHost, "listBotSkills" | "readBotSkillFile">) {
   const { readBotSkillFile } = host;
-  // A skill the engine loads by itself from its own folder (the person's ~/.claude/skills, a project's) is never packed.
-  const listBotSkills = (bot: BotRecord) => host.listBotSkills(bot).filter((skill) => (skill as { origin?: string }).origin !== "native");
+  const listBotSkills = (bot: BotRecord) => host.listBotSkills(bot).filter((skill) => !skill.project);
   function checkedExportSkillNames(
     value: unknown,
     bots: readonly BotRecord[],
@@ -22,7 +21,7 @@ export function skillExport(host: Pick<SkillsLibraryHost, "listBotSkills" | "rea
     if (names.length > BOT_PACKAGE_MAX_SKILLS) return { ok: false, error: `skillIds must contain at most ${BOT_PACKAGE_MAX_SKILLS} names` };
     const available = new Set(bots.flatMap((bot) => listBotSkills(bot).map((skill) => skill.name)));
     const unknown = names.find((name) => !available.has(name));
-    if (unknown) return { ok: false, error: `skillIds contains unknown imported skill "${unknown}"` };
+    if (unknown) return { ok: false, error: `None of these bots has the skill "${unknown}" on` };
     return { ok: true, names };
   }
 

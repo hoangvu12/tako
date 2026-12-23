@@ -2,7 +2,6 @@ import { useContext, useState, type ReactNode } from "react";
 import { Check, ShieldCheck, X } from "../icons";
 import { api, StoreContext, type Bot, type InstanceInfo, type Message, type OptionCardData } from "@/state/store";
 import { modelName } from "@/lib/model-label";
-import { shareLearnedSkillsMode } from "@/lib/feature-flags";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -13,7 +12,6 @@ import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-l
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
 import { spellOutHiddenCharacters } from "../../../../packages/shared/hidden-characters";
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
-import type { SkillShareRecord } from "../../../../packages/shared/skill-request";
 import { cardAutomation } from "@/lib/automations";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
@@ -192,29 +190,10 @@ function AppliedChangeLine({
   threadId?: string;
 }) {
   const [error, setError] = useState<string>();
-  const [sharing, setSharing] = useState(false);
   const [undoing, setUndoing] = useState(false);
-  // Kept until the card's own patch arrives, so the Share button cannot come back in between.
-  const [sharedNow, setSharedNow] = useState<{ requestId: string; shared: SkillShareRecord }>();
   const store = useContext(StoreContext);
-  const config = store?.state.config ?? null;
   const undone = card.undone === true;
   const skill = card.skillRequest;
-  const shared = skill?.shared ?? (sharedNow && sharedNow.requestId === card.requestId ? sharedNow.shared : undefined);
-  const canShare = Boolean(skill && !shared && !undone && threadId && card.requestId)
-    && shareLearnedSkillsMode(config) === "ask";
-  const share = () => {
-    const requestId = card.requestId;
-    if (!threadId || !requestId || sharing) return;
-    setSharing(true);
-    setError(undefined);
-    api<{ shared: SkillShareRecord }>(`/api/threads/${threadId}/share-skill`, { method: "POST", body: JSON.stringify({ requestId }) })
-      .then((response) => setSharedNow({ requestId, shared: response.shared }))
-      .catch((failure: unknown) => {
-        setError(t("approval.applied.shareFailed", { error: friendlyError(failure) }));
-      })
-      .finally(() => setSharing(false));
-  };
   const undoable = Boolean(skill && card.autoApplied) || card.routineRequest?.operation.action === "delete";
   const canUndo = Boolean(undoable && !undone && threadId && card.requestId && (skill ? skill.action === "create" || skill.previous : card.routineRequest?.undo?.before));
   const undo = () => {
@@ -225,8 +204,6 @@ function AppliedChangeLine({
       .catch((failure: unknown) => setError(friendlyError(failure)))
       .finally(() => setUndoing(false));
   };
-  const sharedNames = shared?.assigned.filter((bot) => bot.botId !== skill?.botId).map((bot) => bot.name) ?? [];
-  const skippedNames = shared?.skipped.map((bot) => bot.name) ?? [];
   const lines = appliedLines(card, store?.state.instances);
   const last = lines.length - 1;
   const note = "shrink-0 whitespace-nowrap text-ink-tertiary";
@@ -236,18 +213,10 @@ function AppliedChangeLine({
         <div className="w-full max-w-[560px] rounded-[12px] bg-(--card-code-fill) px-3 pb-2 text-start"><SkillFiles request={skill} /></div>
       ) : undefined} beside={index === last && (
         <>
-          {shared && !undone && <span className={note}>· {sharedNames.length ? t("approval.applied.sharedSkill", { names: sharedNames.join(", ") }) : t("approval.applied.sharedSkillNobody")}</span>}
           {undone && !card.waitRequest && <span className={note}>· {t("approval.applied.undone")}</span>}
           {canUndo && <button type="button" onClick={undo} disabled={undoing} className={LINE_ACTION}>{undoing ? t("automations.card.undoing") : t("automations.card.undo")}</button>}
-          {canShare && <button type="button" onClick={share} disabled={sharing} className={LINE_ACTION}>{sharing ? t("approval.applied.sharingSkill") : t("approval.applied.shareSkill")}</button>}
         </>
       )} />)}
-      {shared && !undone && skippedNames.length > 0 && (
-        <div className="text-center text-[12px] leading-4 text-ink-tertiary">{t("approval.applied.shareSkipped", { names: skippedNames.join(", ") })}</div>
-      )}
-      {!error && !shared && !undone && skill?.shareError && (
-        <div className="text-center text-[12px] leading-4 text-warning">{t("approval.applied.shareFailed", { error: skill.shareError })}</div>
-      )}
       {error && <div role="alert" className="text-center text-[12px] leading-4 text-warning">{error}</div>}
     </div>
   );

@@ -261,12 +261,12 @@ describe("BoxRunner.lend", () => {
     const dataDir = "/data/.duskbot";
     const setup = { dataDir, home: "/data", codeRoots: ["/app"], engineRoots: [], bridges: [] };
     const runner = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge, setup, denyEnv: new Set() });
-    const assigned = `${dataDir}/skills-library/skills/invoice-review`;
+    const assigned = `${dataDir}/app-skills/files/0123456789abcdef/invoice-review`;
     const request = { command: "/usr/bin/x", args: [], cwd: `${dataDir}/task-workspaces/bot-a/thread-1`, env: {} };
     runner.lend("bot-a", "thread-1", [], [assigned]);
     const plan = runner.wrap(request).plan;
     expect(visibleInBox(plan, `${assigned}/SKILL.md`)).toBe("ro");
-    expect(visibleInBox(plan, `${dataDir}/skills-library/skills/private-sibling/SKILL.md`)).toBe("none");
+    expect(visibleInBox(plan, `${dataDir}/app-skills/files/0123456789abcdef/private-sibling/SKILL.md`)).toBe("none");
     expect(visibleInBox(plan, `${dataDir}/config.json`)).toBe("none");
     expect(visibleInBox(runner.wrap({ ...request, cwd: `${dataDir}/task-workspaces/bot-a/thread-2` }).plan, `${assigned}/SKILL.md`)).toBe("none");
     expect(runner.readOnlyFor(request.cwd)).toEqual([assigned]);

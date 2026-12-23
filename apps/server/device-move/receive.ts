@@ -151,8 +151,8 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   const nameOf = (deviceId: string) => deps.link.devices().find((device) => device.id === deviceId)?.name ?? deviceId;
 
-  deps.link.handle(moveBegin, async ({ bot, into, sendsAllPlaces }, caller) => {
-    if (!sendsAllPlaces) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
+  deps.link.handle(moveBegin, async ({ bot, into, carriesSkills }, caller) => {
+    if (!carriesSkills) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
     await underWay.get(`arrive ${bot}`)?.catch(() => {});
     if (arrivals.has(bot) && arrivals.get(bot)!.state !== "done") await remove(bot);
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
@@ -9,8 +8,9 @@ import { BOT_SKILLS_PATH } from "../drivers/agents-skill-tools.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { canManage, namesTeammate, reachRefusal, resolveTeammate, type RosterMember } from "../peer-roster.ts";
 import { PASS } from "../routes/table.ts";
-import { skillCurator } from "../skill-curator.ts";
-import { installSkill, listSkills, parseSkillMd, readSkillFile, setSkillEnabled, type SkillListing } from "../skills.ts";
+import { appSkill, waitsFor } from "../app-skills/list.ts";
+import type { AppSkillsHost, SkillListing } from "./app-skills.ts";
+import type { BotRecord } from "../store.ts";
 
 export type SkillTarget<T> = { ok: true; target: T } | { ok: false; status: number; error: string };
 
@@ -37,7 +37,6 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["enable", "disable"]), forBotId: z.string().min(1).max(200).optional(), name: z.string().min(1).max(64) }).strict(),
 ]);
 
-type ListedSkill = SkillListing & { origin?: string };
 type Answer = { status: number; body: { text: string } | { error: string } };
 
 const skillName = z.string().min(1).max(64);
@@ -56,17 +55,19 @@ const LINK_TIMEOUT_MS = 10_000;
 
 const say = (text: string): Answer => ({ status: 200, body: { text } });
 const refuse = (status: number, error: string): Answer => ({ status, body: { error } });
-const line = (skill: ListedSkill, own: boolean) => `${skill.name} (${skill.enabled ? "on" : "off"}${own ? "" : `, ${skill.origin ?? "library"}`}): ${skill.description}`;
+const line = (skill: SkillListing) => `${skill.name} (${skill.enabled ? "on" : "off"}${skill.project ? ", from its project folder" : ""}): ${skill.description}`;
 
-const personMustReadFirst = (skill: SkillListing) => skill.warnings.some((warning) => !warning.startsWith("skipped supporting file"));
+const personMustReadFirst = (name: string) => {
+  const skill = appSkill(name);
+  return skill !== undefined && waitsFor(skill) === "read";
+};
 
-export function createBotSkillManage<T extends RosterMember>(deps: {
+export function createBotSkillManage(deps: {
   link: Pick<DeviceLink, "id" | "name" | "devices" | "call" | "handle">;
-  botsHere(): readonly T[];
+  botsHere(): readonly BotRecord[];
   everyBot(): Promise<{ members: readonly (RosterMember & { owner: string; device: string })[]; incomplete?: string }>;
   ownerControl(botId: string, threadId: string, writesInstructions?: boolean): string | null;
-  skills(bot: T): ListedSkill[];
-  switchSkill(bot: T, name: string, enabled: boolean): SkillListing | { error: string };
+  skills: Pick<AppSkillsHost, "everySkill" | "takeInFolderSkills" | "readBotSkillFile" | "setBotSkillEnabled" | "addForBot">;
 }) {
   const { link } = deps;
 
@@ -75,35 +76,25 @@ export function createBotSkillManage<T extends RosterMember>(deps: {
     if (!target) return refuse(404, `That bot doesn't run on ${link.name} now, so nothing was changed.`);
     const allowed = skillTarget<RosterMember>([target], from, botId);
     if (!allowed.ok) return refuse(allowed.status, allowed.error);
+    deps.skills.takeInFolderSkills();
 
     if (change.action === "list") {
-      const skills = deps.skills(target);
-      const own = new Set(listSkills(target.id).map((skill) => skill.name));
-      return say(skills.length ? `${target.name}'s skills:\n${skills.map((skill) => line(skill, own.has(skill.name))).join("\n")}` : `${target.name} has no skills yet.`);
+      const skills = deps.skills.everySkill(target);
+      return say(skills.length ? `The app's skills, on or off for ${target.name}:\n${skills.map(line).join("\n")}` : "The app has no skills yet.");
     }
     if (change.action !== "install") {
-      const listed = deps.skills(target).find((skill) => skill.name === change.name);
-      if (change.action === "enable" && listed && !listed.enabled && personMustReadFirst(listed)) {
-        return refuse(409, `${change.name} was flagged when it was brought in (${listed.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
+      if (change.action === "enable" && personMustReadFirst(change.name)) {
+        return refuse(409, `${change.name} was flagged when it was brought in (${appSkill(change.name)!.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
       }
-      const result = deps.switchSkill(target, change.name, change.action === "enable");
+      const result = deps.skills.setBotSkillEnabled(target, change.name, change.action === "enable");
       return "error" in result ? refuse(409, result.error) : say(`${change.name} is now ${result.enabled ? "on" : "off"} for ${target.name}. Tell the person in one line.`);
     }
 
-    const skill = parseSkillMd(change.skillMd);
-    if ("error" in skill) return refuse(400, `That SKILL.md is not valid: ${skill.error}`);
-    const existing = listSkills(target.id).find((one) => one.name === skill.name);
-    const sameText = existing?.sha256 === createHash("sha256").update(change.skillMd).digest("hex");
-    if (existing && !sameText) return refuse(409, `${target.name} already has a different skill named "${skill.name}". Choose another name, or ask the person to remove the old one.`);
-    const installed = existing ?? installSkill(target.id, `bot:${from.id}`, [{ path: "SKILL.md", content: change.skillMd }]);
-    if ("error" in installed) return refuse(409, installed.error);
-    if (personMustReadFirst(installed)) {
-      return say(`Added ${skill.name} to ${target.name}, but left it off: its text was flagged (${installed.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
-    }
-    const enabled = installed.enabled ? installed : setSkillEnabled(target.id, skill.name, true);
-    if ("error" in enabled) return refuse(409, enabled.error);
-    skillCurator.restore(target.id, skill.name);
-    return say(`Added ${skill.name} to ${target.name} and switched it on; it loads from ${target.name}'s next turn. Tell the person in one line.`);
+    const added = deps.skills.addForBot(target, { text: { skillMd: change.skillMd, files: [] }, source: `bot:${from.id}`, from: from.name }, true);
+    if ("error" in added) return refuse(400, `That skill could not be added: ${added.error}`);
+    return say(added.enabled
+      ? `Added ${added.name} to ${target.name} and switched it on; it loads from ${target.name}'s next turn. Tell the person in one line.`
+      : `Added ${added.name} to the app, but left it off: its text was flagged (${added.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
   }
 
   link.handle(botSkillsThere, async ({ botId, from, change }) => changeHere(from, botId, change));
@@ -142,7 +133,7 @@ export function createBotSkillManage<T extends RosterMember>(deps: {
 
       let change: z.output<typeof changeSchema>;
       if (body.action === "install") {
-        const skillMd = body.skillMd ?? readSkillFile(sender.id, body.ownSkill!);
+        const skillMd = body.skillMd ?? deps.skills.readBotSkillFile(sender, body.ownSkill!);
         if (skillMd === null) return ctx.json(ctx.res, 404, { error: `You have no skill named "${body.ownSkill}" to copy.` });
         change = { action: "install", skillMd };
       } else change = body;
