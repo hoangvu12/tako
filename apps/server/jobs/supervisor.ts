@@ -231,11 +231,15 @@ export class JobSupervisor {
 
   /** The end of the job's output, newest last, at most `bytes`. */
   logs(id: string, botId: string, bytes = 4_000): string | null {
+    return this.tail(id, botId, Math.max(200, Math.min(bytes, 16_000)))?.text ?? null;
+  }
+
+  tail(id: string, botId: string, chars: number): { text: string; truncated: boolean } | null {
     const job = this.jobs.find((candidate) => candidate.id === id && candidate.botId === botId);
     if (!job) return null;
     const read = (path: string) => { try { return readFileSync(path, "utf8"); } catch { return ""; } };
     const all = read(`${this.logFile(job.id)}.1`) + read(this.logFile(job.id));
-    return redact(all.slice(-Math.max(200, Math.min(bytes, 16_000))), this.live.get(job.id)?.secrets ?? []);
+    return { text: redact(all.slice(-chars), this.live.get(job.id)?.secrets ?? []), truncated: all.length > chars };
   }
 
   /** The job a notify token belongs to, while that run of it lives. */
