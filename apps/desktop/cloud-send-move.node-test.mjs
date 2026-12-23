@@ -87,7 +87,7 @@ test("what was once kept here goes, and what was removed on the other computer s
 
 test("a move goes only to a server that says it takes one, and touches nothing on one that doesn't", async () => {
   const old = sides({ here: [bot("ember", { soul: "s1" })], bots: { ember: { soul: "s1" } }, takesMove: false });
-  await assert.rejects(createCloudSend(old.deps).send(), /^CloudSendError: The other computer runs an older version of Takodachi\./u);
+  await assert.rejects(createCloudSend(old.deps).send(), /^CloudSendError: The other computer runs an older version of Takodachi\. Update it there, then start the move again\.$/u);
   assert.deepEqual(old.calls.filter((call) => !call.startsWith("GET ")), ["logout"]);
 });
 

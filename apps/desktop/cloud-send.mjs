@@ -9,7 +9,7 @@ const ATTACHMENT_NAMES = 2000;
 const ROW_IDS = 10_000;
 const ROW_ID_CONVERSATIONS = 200;
 const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
-const OUTDATED_FOR_MOVE = "The other computer runs an older version of Takodachi. Update it there; your bots then move by themselves.";
+const OUTDATED_FOR_MOVE = "The other computer runs an older version of Takodachi. Update it there, then start the move again.";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
