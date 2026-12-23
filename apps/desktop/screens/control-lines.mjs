@@ -5,6 +5,7 @@ const line = (...parts) => (parts.includes(null) ? null : parts.join(" "));
 
 export function controlLine(input) {
   if (!input || typeof input !== "object") return null;
+  if (input.alive === true) return "alive";
   if (Array.isArray(input.move)) return line("move", share(input.move[0]), share(input.move[1]));
   if ("button" in input && Array.isArray(input.at)) return line("button", whole(input.button, 0, 4), input.down === true ? 1 : 0, share(input.at[0]), share(input.at[1]));
   if (Array.isArray(input.wheel)) return line("wheel", whole(input.wheel[0], -12_000, 12_000), whole(input.wheel[1], -12_000, 12_000));
