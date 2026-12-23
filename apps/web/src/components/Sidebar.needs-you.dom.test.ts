@@ -157,6 +157,16 @@ describe("Needs you in the sidebar", () => {
     expect(state.dm).toMatchObject({ botId: "helper", withBotId: "scout", at: { threadId: "helper-with-scout", messageId: "ask-1" } });
   });
 
+  it("a bot whose helper conversation asks says only that it needs you, and pressing the row opens that conversation", () => {
+    change((bots) => bots.map((each) => each.id === "helper" ? { ...each, activity: "waiting-on-you", tasks: [...each.tasks!, task("helper-sub", 2, { activity: "waiting-on-you", background: true, openedBy: { botId: "helper", name: "Helper", threadId: "helper-thread", at: 1 } })] } : each));
+    expect(ids(needsYou())).toEqual(["helper"]);
+    expect(row("helper").getAttribute("aria-description")).toBe("Needs you");
+    expect(row("helper").textContent).not.toContain("Hello from helper");
+
+    act(() => row("helper").click());
+    expect(state.bots.find((each) => each.id === "helper")!.switchingTo).toBe("helper-sub");
+  });
+
   it("lists the newest first with how long ago right of the name, and its rows can't be dragged while group rows can", () => {
     change(patchTask("scout", { unread: true }));
     change(patchTask("scribe", { activity: "waiting-on-you" }));

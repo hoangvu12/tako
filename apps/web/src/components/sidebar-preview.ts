@@ -99,6 +99,8 @@ export function jobAsk(visible: readonly Message[]): NonNullable<NonNullable<Mes
 
 /** What a waiting row quotes: the open ask itself (a question, a sign-in, an approval), never a line the bot said after it. */
 export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
+  const asksElsewhere = bot.tasks?.some((task) => task.threadId === bot.threadId && task.activity !== "waiting-on-you");
+  if (asksElsewhere) return plainPreviewText(jobAsk(visible)?.label ?? "");
   const wait = openWait(bot, visible);
   return (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, visible, instances);
 }
