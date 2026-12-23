@@ -65,16 +65,15 @@ function createScreens({ prefs, log }) {
       if (helper) return;
       helper = startControlHelper({
         area: area(),
-        onNews(news) {
-          if (news === "ready") {
-            controlled = true;
-            tell({ control: "on" });
-            sayWho();
-          } else if (news === "person") stopControl("person");
-          else if (news === "gone") stopControl("failed");
-          else if (news === "allowed") tell({ refused: null });
-          else if (news.startsWith("refused ")) tell({ refused: news.slice("refused ".length) });
+        onReady() {
+          controlled = true;
+          tell({ control: "on" });
+          sayWho();
         },
+        onPerson: () => stopControl("person"),
+        onRefused: (refused) => tell({ refused }),
+        onAllowed: () => tell({ refused: null }),
+        onGone: () => stopControl("failed"),
       });
     }
     function end(reason) {

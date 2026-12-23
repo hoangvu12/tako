@@ -6,4 +6,4 @@ on("show", (text) => {
   send("size", Math.ceil(bar.getBoundingClientRect().width));
 });
 document.getElementById("stop").addEventListener("click", () => send("stop"));
-send("loaded");
+send("listening");

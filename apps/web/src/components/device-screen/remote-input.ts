@@ -1,17 +1,23 @@
 import type { ScreenInput } from "../../../../../packages/shared/screens";
 
 type Position = [x: number, y: number];
+type StopSending = () => void;
 type Box = Pick<DOMRect, "left" | "top" | "width" | "height">;
 
-/** Where a point is on the watched screen, 0 to 1 each way. Beside the picture it is null, or the nearest edge with `held`. */
-export function pictureAt(box: Box, picture: { width: number; height: number }, point: { x: number; y: number }, held = false): Position | null {
-  if (!picture.width || !picture.height) return null;
+const inPicture = (box: Box, picture: { width: number; height: number }, point: { x: number; y: number }): Position => {
   const scale = Math.min(box.width / picture.width, box.height / picture.height);
   const width = picture.width * scale, height = picture.height * scale;
-  const x = (point.x - box.left - (box.width - width) / 2) / width;
-  const y = (point.y - box.top - (box.height - height) / 2) / height;
-  if (held) return [Math.min(Math.max(x, 0), 1), Math.min(Math.max(y, 0), 1)];
-  return x < 0 || y < 0 || x >= 1 || y >= 1 ? null : [x, y];
+  return [(point.x - box.left - (box.width - width) / 2) / width, (point.y - box.top - (box.height - height) / 2) / height];
+};
+
+export function pictureAt(...where: Parameters<typeof inPicture>): Position | null {
+  const [x, y] = inPicture(...where);
+  return x >= 0 && y >= 0 && x < 1 && y < 1 ? [x, y] : null;
+}
+
+export function nearestInPicture(...where: Parameters<typeof inPicture>): Position | null {
+  const [x, y] = inPicture(...where);
+  return Number.isFinite(x) && Number.isFinite(y) ? [Math.min(Math.max(x, 0), 1), Math.min(Math.max(y, 0), 1)] : null;
 }
 
 const WHEEL_PER_PIXEL = 1.2;
@@ -23,9 +29,7 @@ export const ALT = 164, TAB = 9, WINDOWS = 91;
 const keyCode = (event: KeyboardEvent) => MODIFIER_KEYS[event.code] ?? event.keyCode;
 const typesText = (event: KeyboardEvent) => event.key.length === 1 && (event.getModifierState("AltGraph") || !(event.ctrlKey || event.altKey));
 
-/** Sends what the person does over `picture` and types into `typing`, a text field that is empty between characters, so a
- * keyboard program on this computer writes into it as into any other field. Returns the way to stop. */
-export function sendInput({ picture, typing, send }: { picture: HTMLVideoElement; typing: HTMLTextAreaElement; send: (input: ScreenInput) => void }): () => void {
+export function sendInput({ picture, typingField, send }: { picture: HTMLVideoElement; typingField: HTMLTextAreaElement; send: (input: ScreenInput) => void }): StopSending {
   const stopping = new AbortController();
   const { signal } = stopping;
   const heldKeys = new Set<number>();
@@ -33,7 +37,7 @@ export function sendInput({ picture, typing, send }: { picture: HTMLVideoElement
   let waitingAlt: number | null = null;
   let wheel: Position = [0, 0];
 
-  const at = (event: MouseEvent) => pictureAt(picture.getBoundingClientRect(), { width: picture.videoWidth, height: picture.videoHeight }, { x: event.clientX, y: event.clientY }, heldButtons.size > 0);
+  const at = (event: MouseEvent) => (heldButtons.size > 0 ? nearestInPicture : pictureAt)(picture.getBoundingClientRect(), { width: picture.videoWidth, height: picture.videoHeight }, { x: event.clientX, y: event.clientY });
   const press = (key: number, down: boolean) => {
     if (down) heldKeys.add(key);
     else if (!heldKeys.delete(key)) return;
@@ -53,7 +57,7 @@ export function sendInput({ picture, typing, send }: { picture: HTMLVideoElement
     const point = at(event);
     if (!point) return;
     event.preventDefault();
-    typing.focus({ preventScroll: true });
+    typingField.focus({ preventScroll: true });
     picture.setPointerCapture(event.pointerId);
   }, { signal });
   // A second button pressed during a drag fires no pointerdown, only mousedown.
@@ -84,16 +88,15 @@ export function sendInput({ picture, typing, send }: { picture: HTMLVideoElement
   }, { signal, passive: false });
 
   const typed = () => {
-    const text = typing.value;
-    typing.value = "";
+    const text = typingField.value;
+    typingField.value = "";
     if (text) send({ text });
   };
-  typing.addEventListener("input", (event) => { if (!(event as InputEvent).isComposing) typed(); }, { signal });
-  typing.addEventListener("compositionend", typed, { signal });
+  typingField.addEventListener("input", (event) => { if (!(event as InputEvent).isComposing) typed(); }, { signal });
+  typingField.addEventListener("compositionend", typed, { signal });
 
-  // On window, and first: this app's own shortcuts must not hear what is meant for the other computer.
   window.addEventListener("keydown", (event) => {
-    if (event.target !== typing) return;
+    if (event.target !== typingField) return;
     event.stopImmediatePropagation();
     if (event.isComposing || STAY_HERE.has(event.key) || typesText(event)) return;
     event.preventDefault();
@@ -106,7 +109,7 @@ export function sendInput({ picture, typing, send }: { picture: HTMLVideoElement
     press(key, true);
   }, { signal, capture: true });
   window.addEventListener("keyup", (event) => {
-    if (event.target !== typing) return;
+    if (event.target !== typingField) return;
     event.stopImmediatePropagation();
     if (event.key === "Alt") {
       event.preventDefault();
@@ -115,6 +118,6 @@ export function sendInput({ picture, typing, send }: { picture: HTMLVideoElement
     press(keyCode(event), false);
   }, { signal, capture: true });
 
-  typing.focus({ preventScroll: true });
+  typingField.focus({ preventScroll: true });
   return () => stopping.abort();
 }

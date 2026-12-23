@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { controlLine } from "./screens/control-lines.mjs";
-import { onlyFrom } from "./screens/tailnet-path.mjs";
+import { keepUdpCandidatesFrom } from "./screens/tailnet-path.mjs";
 
 test("the control helper is told only complete actions inside the picture", () => {
   assert.equal(controlLine({ move: [0.5, 1] }), "move 0.500000 1.000000");
@@ -26,7 +26,7 @@ test("a session description offers no address but the Tailscale one", () => {
     "a=candidate:5 1 udp 2122063615 fd7a:115c::7 50003 typ host",
     "a=mid:0",
   ].join("\r\n");
-  assert.equal(onlyFrom(sdp, "100.64.0.7"), [
+  assert.equal(keepUdpCandidatesFrom(sdp, "100.64.0.7"), [
     "m=video 9 UDP/TLS/RTP/SAVPF 96",
     "a=candidate:2 1 udp 2122194687 100.64.0.7 50001 typ host",
     "a=mid:0",

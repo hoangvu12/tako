@@ -41,7 +41,6 @@ function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean)
   return t("deviceScreen.clickToControl");
 }
 
-/** Another device's screen: a blurred still until the person watches, then the live picture, which a click controls. */
 export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "name" | "online"> }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
@@ -54,7 +53,7 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
   const typing = useRef<HTMLTextAreaElement>(null);
 
   const shown = visible && (device.online || live);
-  useEffect(() => (shown ? screen.show() : undefined), [screen, shown]);
+  useEffect(() => (shown ? screen.retain() : undefined), [screen, shown]);
   useEffect(() => { if (video.current) video.current.srcObject = state.stream; }, [state.stream]);
   useEffect(() => { if (!live) setExpanded(false); }, [live]);
 
@@ -76,7 +75,7 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
   useEffect(() => {
     if (!controlling) return;
     window.duskDesktop?.holdKeys?.(true);
-    const stop = sendInput({ picture: video.current!, typing: typing.current!, send: screen.act });
+    const stop = sendInput({ picture: video.current!, typingField: typing.current!, send: screen.act });
     return () => {
       stop();
       window.duskDesktop?.holdKeys?.(false);

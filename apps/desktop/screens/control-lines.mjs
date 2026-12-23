@@ -3,7 +3,6 @@ const share = (value) => (typeof value === "number" && value >= 0 && value <= 1 
 const whole = (value, from, to) => (Number.isInteger(value) && value >= from && value <= to ? value : null);
 const line = (...parts) => (parts.includes(null) ? null : parts.join(" "));
 
-/** The control helper's line for one ScreenInput, or null for anything else. */
 export function controlLine(input) {
   if (!input || typeof input !== "object") return null;
   if (Array.isArray(input.move)) return line("move", share(input.move[0]), share(input.move[1]));

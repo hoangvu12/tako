@@ -1,4 +1,4 @@
-import { candidatesGathered, keepToPath, onlyFrom } from "./tailnet-path.mjs";
+import { candidatesGathered, watchForOtherPath, keepUdpCandidatesFrom } from "./tailnet-path.mjs";
 
 const { send, on } = window.screens;
 const MAX_BITRATE = 8_000_000;
@@ -60,17 +60,17 @@ on("watch", async ({ sourceId, offer, path }) => {
     track.contentHint = "motion";
     track.addEventListener("ended", () => end("display"));
     const sender = pc.addTrack(track, stream);
-    await pc.setRemoteDescription({ type: "offer", sdp: onlyFrom(offer, path.viewer) });
+    await pc.setRemoteDescription({ type: "offer", sdp: keepUdpCandidatesFrom(offer, path.viewer) });
     await pc.setLocalDescription();
-    keepToPath(pc, { own: path.watched, peer: path.viewer }, () => { pc.close(); end("path"); });
+    watchForOtherPath(pc, { own: path.watched, peer: path.viewer }, () => { pc.close(); end("path"); });
     const parameters = sender.getParameters();
     Object.assign(parameters.encodings[0], { maxBitrate: MAX_BITRATE, maxFramerate: MAX_FPS });
     parameters.degradationPreference = "maintain-resolution";
     await sender.setParameters(parameters);
     await candidatesGathered(pc);
-    send("answer", onlyFrom(pc.localDescription.sdp, path.watched));
+    send("answer", keepUdpCandidatesFrom(pc.localDescription.sdp, path.watched));
   } catch (error) {
     send("failed", String(error));
   }
 });
-send("loaded");
+send("listening");

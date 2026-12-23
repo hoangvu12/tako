@@ -2,20 +2,20 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { ScreenInput } from "../../../../../packages/shared/screens";
-import { pictureAt, sendInput } from "./remote-input";
+import { nearestInPicture, pictureAt, sendInput } from "./remote-input";
 
 let picture: HTMLVideoElement;
-let typing: HTMLTextAreaElement;
+let typingField: HTMLTextAreaElement;
 let sent: ScreenInput[];
 let stop: () => void;
 
 beforeEach(() => {
   picture = document.body.appendChild(document.createElement("video"));
-  typing = document.body.appendChild(document.createElement("textarea"));
+  typingField = document.body.appendChild(document.createElement("textarea"));
   Object.defineProperties(picture, { videoWidth: { value: 1920 }, videoHeight: { value: 1080 } });
   picture.getBoundingClientRect = () => new DOMRect(100, 50, 960, 540);
   sent = [];
-  stop = sendInput({ picture, typing, send: (input) => sent.push(input) });
+  stop = sendInput({ picture, typingField, send: (input) => sent.push(input) });
 });
 afterEach(() => {
   stop();
@@ -24,12 +24,12 @@ afterEach(() => {
 
 const key = (type: "keydown" | "keyup", init: KeyboardEventInit) => {
   const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
-  typing.dispatchEvent(event);
+  typingField.dispatchEvent(event);
   return event;
 };
 const writes = (text: string) => {
-  typing.value += text;
-  typing.dispatchEvent(new InputEvent("input", { bubbles: true, data: text }));
+  typingField.value += text;
+  typingField.dispatchEvent(new InputEvent("input", { bubbles: true, data: text }));
 };
 const mouse = (target: EventTarget, type: string, x: number, y: number, button = 0) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button }));
 
@@ -45,12 +45,12 @@ describe("typing on another device", () => {
   });
 
   it("sends composed text once, when it is finished", () => {
-    typing.value = "việ";
-    typing.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+    typingField.value = "việ";
+    typingField.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
     expect(sent).toEqual([]);
-    typing.value = "việt";
-    typing.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "việt" }));
-    typing.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    typingField.value = "việt";
+    typingField.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "việt" }));
+    typingField.dispatchEvent(new InputEvent("input", { bubbles: true }));
 
     expect(sent).toEqual([{ text: "việt" }]);
   });
@@ -85,7 +85,7 @@ describe("pointing on another device", () => {
     const wide = new DOMRect(0, 0, 1000, 450);
     expect(pictureAt(wide, { width: 1920, height: 1080 }, { x: 500, y: 225 })).toEqual([0.5, 0.5]);
     expect(pictureAt(wide, { width: 1920, height: 1080 }, { x: 50, y: 225 })).toBeNull();
-    expect(pictureAt(wide, { width: 1920, height: 1080 }, { x: 50, y: 225 }, true)).toEqual([0, 0.5]);
+    expect(nearestInPicture(wide, { width: 1920, height: 1080 }, { x: 50, y: 225 })).toEqual([0, 0.5]);
   });
 
   it("releases a drag that ends outside the picture at its edge", () => {

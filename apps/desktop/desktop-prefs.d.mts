@@ -28,7 +28,6 @@ export interface DesktopPrefs {
   setLanguage(language: unknown): boolean;
   talkShortcut(): boolean;
   setTalkShortcut(enabled: boolean): void;
-  /** True until the person stops their other devices from seeing this computer's screen. */
   screensShared(): boolean;
   setScreensShared(on: boolean): void;
   talkKey(): import("./talk-shortcut.mjs").TalkKeyId;

@@ -5,7 +5,6 @@ import { openPage } from "./window.mjs";
 const HEIGHT = 40;
 const FROM_TOP = 12;
 
-/** The bar on the watched screen. It is left out of every capture. */
 export async function showWatchedBar({ displayId, onStop }) {
   const win = await openPage("./bar.html", {
     width: 200, height: HEIGHT, focusable: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
