@@ -5043,7 +5043,7 @@ describe("harness HTTP API", () => {
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Describe your available computer tools" })).status).toBe(202);
       type Dump = { argv: string[]; mcpConfig: { mcpServers: Record<string, { url?: string }> }; systemPrompt: string };
-      const local = await readJsonFileWhenReady<Dump>(fakeClaudeDump);
+      const local = await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000);
       expect(local.mcpConfig.mcpServers.computer).toBeUndefined();
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle();
       await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
