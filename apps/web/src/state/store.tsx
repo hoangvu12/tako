@@ -101,7 +101,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { MausColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "messageReview" | "purchase" | "allowTask"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "sendResult" | "messageReview" | "purchase" | "allowTask"> {
   title: string;
   subtitle: string;
   options: string[];
@@ -250,7 +250,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;

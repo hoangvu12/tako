@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { draftSent } from "../../packages/shared/email-review.ts";
+import { gmailDraftIdOf } from "../../packages/shared/email-review.ts";
 import { readGmailDraft } from "./gmail-draft-read.ts";
 
 const b64 = (text: string) => Buffer.from(text).toString("base64url");
@@ -16,8 +16,8 @@ const reply = (value: unknown, stream = false) => {
 
 describe("a Gmail draft sent by id", () => {
   it("is recognised by its call", () => {
-    expect(draftSent([{ slug: "GMAIL_SEND_DRAFT", arguments: { user_id: "me", draft_id: "r-1" } }])).toBe("r-1");
-    expect(draftSent([{ slug: "GMAIL_SEND_EMAIL", arguments: { draft_id: "r-1" } }])).toBeNull();
+    expect(gmailDraftIdOf({ slug: "GMAIL_SEND_DRAFT", arguments: { user_id: "me", draft_id: "r-1" } })).toBe("r-1");
+    expect(gmailDraftIdOf({ slug: "GMAIL_SEND_EMAIL", arguments: { draft_id: "r-1" } })).toBeNull();
   });
 
   it("is read through the relay so its card shows the real recipients, subject and text", async () => {
