@@ -15,7 +15,7 @@ export interface DeviceScreenState {
   displays: DeviceDisplay[];
   display: string | null;
   stills: Record<string, string>;
-  watching: "no" | "starting" | "yes";
+  watching: boolean;
   stream: MediaStream | null;
   ended: ScreenEnd | null;
   control: "no" | "starting" | "yes";
@@ -23,7 +23,7 @@ export interface DeviceScreenState {
   refused: ScreenControlRefusal | null;
 }
 
-const AT_REST = { watching: "no", stream: null, control: "no", controlLost: null, refused: null } as const;
+const AT_REST = { watching: false, stream: null, control: "no", controlLost: null, refused: null } as const;
 const FRESH: DeviceScreenState = { ...AT_REST, access: "opening", displays: [], display: null, stills: {}, ended: null };
 
 export interface DeviceScreen {
@@ -149,7 +149,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
     show() {
       showing += 1;
       clearTimeout(leaving);
-      if (showing === 1 && state.watching === "no") void open();
+      if (showing === 1 && !state.watching) void open();
       return () => {
         showing -= 1;
         if (showing) return;
@@ -161,18 +161,18 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       if (display === state.display) return;
       set({ display });
       void loadStill(display);
-      if (state.watching !== "no") this.watch();
+      if (state.watching) this.watch();
     },
     watch() {
       if (!state.display || !path) return;
       connection?.close();
       connection = null;
-      set({ ...AT_REST, watching: "starting", ended: null });
+      set({ ...AT_REST, watching: true, ended: null });
       void connect(state.display, path);
     },
     stop: () => end(null),
     control(on) {
-      if (on && state.watching !== "no" && state.control === "no") set({ control: "starting", controlLost: null, refused: null });
+      if (on && state.watching && state.control === "no") set({ control: "starting", controlLost: null, refused: null });
       if (!on) set({ control: "no", refused: null });
       connection?.tell({ control: on });
     },
