@@ -14,6 +14,7 @@ import { useCloseWhenOff } from "./OfflineDevice";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "./SidebarThreadRow"; import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
 
 interface ConversationRowsProps {
+  botId: string;
   conversations: readonly BotConversation[];
   /** "menu" rows are the switcher's menu items; "list" rows sit in the bot panel. */
   kind: "menu" | "list";
@@ -44,12 +45,12 @@ export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConver
 /** One conversation per row, its title and how long ago it moved, the same in the header switcher and the bot panel. The
  * main chat wears a filled star; any other row offers that star to make it main. A row's ⋯ (a hold on a touch screen)
  * offers Rename and Archive where the list allows them, and Delete. */
-export function ConversationRows({ conversations, kind, onOpen, onSetMain, onDelete, onRename, onArchive, childMenu }: ConversationRowsProps) {
+export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain, onDelete, onRename, onArchive, childMenu }: ConversationRowsProps) {
   const now = useRelativeNow();
   return (
     <>
       {conversations.map((conversation) => (
-        <Fragment key={conversation.threadId}><ConversationRow conversation={conversation} menu={kind === "menu"} now={now} onOpen={onOpen} onSetMain={onSetMain} onDelete={onDelete} onRename={onRename} onArchive={onArchive} />{(kind === "list" || childMenu) && <ChildThreads parentThreadId={conversation.threadId} menu={childMenu} />}</Fragment>
+        <Fragment key={conversation.threadId}><ConversationRow conversation={conversation} menu={kind === "menu"} now={now} onOpen={onOpen} onSetMain={onSetMain} onDelete={onDelete} onRename={onRename} onArchive={onArchive} />{(kind === "list" || childMenu) && <ChildThreads parents={[conversation.threadId]} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}</Fragment>
       ))}
     </>
   );

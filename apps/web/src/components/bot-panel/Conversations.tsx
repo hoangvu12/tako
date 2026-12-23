@@ -10,7 +10,7 @@ import { lastLine } from "../sidebar-preview";
 import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
 import { filterTasks } from "../TaskPicker";
 import { fieldCls } from "./rows";
-import { apartThread } from "../../../../../packages/shared/wire"; import { ChildThreads } from "../ChildThreads"; import { hasChildThreads } from "@/lib/child-threads";
+import { apartThread } from "../../../../../packages/shared/wire"; import { ChildThreads } from "../ChildThreads"; import { BotDmsCard } from "../BotDms"; import { hasChildThreads } from "@/lib/child-threads";
 
 export const CONVERSATIONS_SHOWN = 3;
 const PANEL_ROW_LOOK = "[&_.font-semibold]:font-medium [&_time]:text-[12px] [&_time]:text-ink-tertiary [&_span.bg-accent]:size-2";
@@ -117,7 +117,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
     <div role="listitem" key={task.threadId} data-conversation={task.threadId}>
       <SidebarThreadRow panel preview={preview(task.threadId)} task={task} ownerId={bot.id} current={task.threadId === bot.threadId}
         folders={bot.projects} now={stampClock(threadRecency(task), now)} locale={activeLocale()} onSelect={select} {...actions} />
-      <ChildThreads parentThreadId={task.threadId} />
+      <ChildThreads parents={[task.threadId]} level={task.threadId} unnamedBotIds={[bot.id]} />
     </div>
   );
 
@@ -203,6 +203,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
           {archived.map(row)}
         </div>
       )}
+      <BotDmsCard bot={bot} />
     </section>
   );
 }
