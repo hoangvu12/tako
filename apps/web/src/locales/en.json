@@ -902,7 +902,7 @@
   "settings.threadDisplay.title": "Threads",
   "settings.runCard.title": "This run",
   "settings.notificationSounds.play": "Notification sounds",
-  "settings.deviceNotifications.title": "Notifications on this device",
+  "settings.deviceNotifications.title": "Tell me when a bot finishes",
   "settings.deviceNotifications.blocked": "Notifications are blocked for this site. Allow them in your browser's site settings.",
   "settings.deviceNotifications.show": "Notify me when a bot finishes",
   "notifications.title": "Notifications",
@@ -8634,5 +8634,7 @@
   "design.pick.partOfScreen": "{part} in {screen}",
   "chat.suggestedRoutine.title": "Suggested routine",
   "chat.suggestedRoutine.dismiss": "Dismiss",
-  "model.backup.thisChat": "Backup for this chat"
+  "model.backup.thisChat": "Backup for this chat",
+  "settings.deviceNotifications.hint": "Questions and problems always show.",
+  "mobile.settings.finishedFailed": "Couldn't save this. Check that the computer is on and up to date, then try again."
 }

@@ -566,7 +566,7 @@
   "settings.threadDisplay.title": "スレッド",
   "settings.runCard.title": "今回の実行",
   "settings.notificationSounds.play": "通知音",
-  "settings.deviceNotifications.title": "このデバイスの通知",
+  "settings.deviceNotifications.title": "ボットの作業が終わったら知らせる",
   "settings.deviceNotifications.blocked": "このサイトの通知はブロックされています。ブラウザのサイト設定で許可してください。",
   "settings.deviceNotifications.show": "ボットの作業が終わったら通知する",
   "notifications.title": "通知",
@@ -4913,5 +4913,7 @@
   "mobile.settings.push.notPaired.pair": "このスマートフォンをリンク",
   "mobile.settings.push.notPaired.refused": "このスマートフォンだけではリンクを完了できません。サーバーで tako pair --phone を実行し、表示されたコードをこのアプリで読み取ってください。",
   "mobile.settings.push.notPaired.oldServer": "サーバーが古いため、ここからこのスマートフォンをリンクできません。サーバーの Takodachi を更新してから、もう一度お試しください。",
-  "mobile.settings.push.undeliverable.body": "このスマートフォンはリンク済みですが、サーバーがまだ通知を送れません。サーバーで tako push を実行すると理由がわかります。"
+  "mobile.settings.push.undeliverable.body": "このスマートフォンはリンク済みですが、サーバーがまだ通知を送れません。サーバーで tako push を実行すると理由がわかります。",
+  "settings.deviceNotifications.hint": "質問と問題はいつも表示されます。",
+  "mobile.settings.finishedFailed": "保存できませんでした。コンピューターの電源が入っていて最新版であることを確認してから、もう一度お試しください。"
 }

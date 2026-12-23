@@ -2673,5 +2673,8 @@
   "mobile.settings.push.notPaired.pair": "इस फ़ोन को लिंक करें",
   "mobile.settings.push.notPaired.refused": "यह फ़ोन खुद लिंक पूरा नहीं कर सकता। सर्वर पर tako pair --phone चलाएँ, फिर इस ऐप में उसका कोड स्कैन करें।",
   "mobile.settings.push.notPaired.oldServer": "सर्वर इतना पुराना है कि यहाँ से यह फ़ोन लिंक नहीं हो सकता। सर्वर पर Takodachi अपडेट करें, फिर दोबारा कोशिश करें।",
-  "mobile.settings.push.undeliverable.body": "यह फ़ोन लिंक है, लेकिन इसका सर्वर अभी सूचनाएँ नहीं भेज सकता। सर्वर पर tako push इसका कारण बताता है।"
+  "mobile.settings.push.undeliverable.body": "यह फ़ोन लिंक है, लेकिन इसका सर्वर अभी सूचनाएँ नहीं भेज सकता। सर्वर पर tako push इसका कारण बताता है।",
+  "settings.deviceNotifications.title": "बॉट का काम पूरा होने पर मुझे बताएँ",
+  "settings.deviceNotifications.hint": "सवाल और समस्याएँ हमेशा दिखती हैं।",
+  "mobile.settings.finishedFailed": "यह सेव नहीं हो सका। देखें कि कंप्यूटर चालू और अपडेट है, फिर दोबारा कोशिश करें।"
 }

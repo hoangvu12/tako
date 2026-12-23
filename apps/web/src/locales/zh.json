@@ -678,7 +678,7 @@
   "settings.threadDisplay.title": "对话",
   "settings.runCard.title": "这次运行",
   "settings.notificationSounds.play": "通知音效",
-  "settings.deviceNotifications.title": "此设备上的通知",
+  "settings.deviceNotifications.title": "机器人完成任务时通知我",
   "settings.deviceNotifications.blocked": "此站点的通知已被阻止。请在浏览器的站点设置中允许通知。",
   "settings.deviceNotifications.show": "机器人完成任务时通知我",
   "notifications.title": "通知",
@@ -6033,5 +6033,7 @@
   "model.backup.thisChat": "此对话的备用",
   "botPanel.sheet.fullEverywhere": "所有对话都直接执行",
   "botPanel.memory.group.workstreams": "项目",
-  "botPanel.memory.kind.workstream": "关于某个项目"
+  "botPanel.memory.kind.workstream": "关于某个项目",
+  "settings.deviceNotifications.hint": "问题和故障始终会显示。",
+  "mobile.settings.finishedFailed": "无法保存。请确认电脑已开机且为最新版本，然后重试。"
 }

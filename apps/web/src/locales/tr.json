@@ -469,7 +469,7 @@
   "settings.threadDisplay.title": "İş parçacıkları",
   "settings.runCard.title": "Bu çalıştırma",
   "settings.notificationSounds.play": "Bildirim sesleri",
-  "settings.deviceNotifications.title": "Bu cihazdaki bildirimler",
+  "settings.deviceNotifications.title": "Bir bot işini bitirince bana haber ver",
   "settings.deviceNotifications.blocked": "Bu site için bildirimler engellendi. Tarayıcınızın site ayarlarından izin verin.",
   "settings.deviceNotifications.show": "Bir bot işini bitirdiğinde bana bildir",
   "notifications.title": "Bildirimler",
@@ -4144,5 +4144,7 @@
   "mobile.settings.push.notPaired.pair": "Bu telefonu bağla",
   "mobile.settings.push.notPaired.refused": "Bu telefon bağlantıyı kendi başına tamamlayamıyor. Sunucuda tako pair --phone çalıştır, sonra kodunu bu uygulamada tara.",
   "mobile.settings.push.notPaired.oldServer": "Sunucu, bu telefonu buradan bağlamak için çok eski. Sunucuda Takodachi'yi güncelle, sonra tekrar dene.",
-  "mobile.settings.push.undeliverable.body": "Bu telefon bağlı, ancak sunucusu henüz bildirim gönderemiyor. Sunucuda tako push nedenini söyler."
+  "mobile.settings.push.undeliverable.body": "Bu telefon bağlı, ancak sunucusu henüz bildirim gönderemiyor. Sunucuda tako push nedenini söyler.",
+  "settings.deviceNotifications.hint": "Sorular ve sorunlar her zaman gösterilir.",
+  "mobile.settings.finishedFailed": "Kaydedilemedi. Bilgisayarın açık ve güncel olduğunu kontrol edip tekrar dene."
 }

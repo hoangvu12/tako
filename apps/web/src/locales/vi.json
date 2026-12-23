@@ -469,7 +469,7 @@
   "settings.threadDisplay.title": "Luồng",
   "settings.runCard.title": "Lần chạy này",
   "settings.notificationSounds.play": "Âm thanh thông báo",
-  "settings.deviceNotifications.title": "Thông báo trên thiết bị này",
+  "settings.deviceNotifications.title": "Báo cho tôi khi một bot làm xong",
   "settings.deviceNotifications.blocked": "Thông báo đang bị chặn cho trang này. Hãy cho phép trong phần cài đặt trang web của trình duyệt.",
   "settings.deviceNotifications.show": "Thông báo cho tôi khi một bot làm xong",
   "notifications.title": "Thông báo",
@@ -4144,5 +4144,7 @@
   "mobile.settings.push.notPaired.pair": "Liên kết điện thoại này",
   "mobile.settings.push.notPaired.refused": "Điện thoại này không thể tự hoàn tất việc liên kết. Trên máy chủ, hãy chạy tako pair --phone rồi quét mã trong ứng dụng này.",
   "mobile.settings.push.notPaired.oldServer": "Máy chủ quá cũ nên không thể liên kết điện thoại này từ đây. Hãy cập nhật Takodachi trên máy chủ rồi thử lại.",
-  "mobile.settings.push.undeliverable.body": "Điện thoại này đã được liên kết nhưng máy chủ chưa thể gửi thông báo. Trên máy chủ, tako push sẽ cho biết lý do."
+  "mobile.settings.push.undeliverable.body": "Điện thoại này đã được liên kết nhưng máy chủ chưa thể gửi thông báo. Trên máy chủ, tako push sẽ cho biết lý do.",
+  "settings.deviceNotifications.hint": "Câu hỏi và sự cố luôn được hiển thị.",
+  "mobile.settings.finishedFailed": "Không thể lưu. Hãy kiểm tra máy tính đang bật và đã cập nhật rồi thử lại."
 }

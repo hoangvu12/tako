@@ -559,7 +559,7 @@
   "settings.threadDisplay.title": "Wątki",
   "settings.runCard.title": "To uruchomienie",
   "settings.notificationSounds.play": "Dźwięki powiadomień",
-  "settings.deviceNotifications.title": "Powiadomienia na tym urządzeniu",
+  "settings.deviceNotifications.title": "Powiadom mnie, gdy bot skończy",
   "settings.deviceNotifications.blocked": "Powiadomienia są zablokowane dla tej witryny. Zezwól na nie w ustawieniach witryny w przeglądarce.",
   "settings.deviceNotifications.show": "Powiadom mnie, gdy bot kończy pracę",
   "notifications.title": "Powiadomienia",
@@ -4891,5 +4891,7 @@
   "mobile.settings.push.notPaired.pair": "Połącz ten telefon",
   "mobile.settings.push.notPaired.refused": "Ten telefon nie może sam dokończyć łączenia. Na serwerze uruchom tako pair --phone, a potem zeskanuj kod w tej aplikacji.",
   "mobile.settings.push.notPaired.oldServer": "Serwer jest zbyt stary, aby połączyć stąd ten telefon. Zaktualizuj Takodachi na serwerze i spróbuj ponownie.",
-  "mobile.settings.push.undeliverable.body": "Ten telefon jest połączony, ale jego serwer nie może jeszcze wysyłać powiadomień. Na serwerze tako push poda przyczynę."
+  "mobile.settings.push.undeliverable.body": "Ten telefon jest połączony, ale jego serwer nie może jeszcze wysyłać powiadomień. Na serwerze tako push poda przyczynę.",
+  "settings.deviceNotifications.hint": "Pytania i problemy są zawsze pokazywane.",
+  "mobile.settings.finishedFailed": "Nie udało się tego zapisać. Sprawdź, czy komputer jest włączony i zaktualizowany, i spróbuj ponownie."
 }

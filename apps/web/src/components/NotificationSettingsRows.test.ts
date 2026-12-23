@@ -131,5 +131,5 @@ it("keeps the sound rows for approvals and questions while finished notices are 
 it("shows this device's switch in the desktop app on a Mac", async () => {
   vi.stubGlobal("duskDesktop", { platform: "darwin" });
   await mount();
-  expect(container.querySelector('[role="switch"][aria-label="Notifications on this device"]')).not.toBeNull();
+  expect(container.querySelector('[role="switch"][aria-label="Tell me when a bot finishes"]')).not.toBeNull();
 });

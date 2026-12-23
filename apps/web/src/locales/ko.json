@@ -613,7 +613,7 @@
   "settings.threadDisplay.title": "스레드",
   "settings.runCard.title": "이번 실행",
   "settings.notificationSounds.play": "알림 소리",
-  "settings.deviceNotifications.title": "이 기기의 알림",
+  "settings.deviceNotifications.title": "봇이 작업을 마치면 알림 받기",
   "settings.deviceNotifications.blocked": "이 사이트의 알림이 차단되어 있어요. 브라우저의 사이트 설정에서 허용하세요.",
   "settings.deviceNotifications.show": "봇이 작업을 마치면 알림 받기",
   "notifications.title": "알림",
@@ -5266,5 +5266,7 @@
   "mobile.settings.push.notPaired.pair": "이 휴대폰 연결",
   "mobile.settings.push.notPaired.refused": "이 휴대폰만으로는 연결을 마칠 수 없어요. 서버에서 tako pair --phone을 실행한 다음 이 앱에서 코드를 스캔하세요.",
   "mobile.settings.push.notPaired.oldServer": "서버가 오래되어 여기서 이 휴대폰을 연결할 수 없어요. 서버의 Takodachi를 업데이트한 다음 다시 시도하세요.",
-  "mobile.settings.push.undeliverable.body": "이 휴대폰은 연결되어 있지만 서버가 아직 알림을 보낼 수 없어요. 서버에서 tako push를 실행하면 이유를 알 수 있어요."
+  "mobile.settings.push.undeliverable.body": "이 휴대폰은 연결되어 있지만 서버가 아직 알림을 보낼 수 없어요. 서버에서 tako push를 실행하면 이유를 알 수 있어요.",
+  "settings.deviceNotifications.hint": "질문과 문제는 항상 표시돼요.",
+  "mobile.settings.finishedFailed": "저장하지 못했어요. 컴퓨터가 켜져 있고 최신 버전인지 확인한 다음 다시 시도하세요."
 }

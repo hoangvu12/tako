@@ -767,7 +767,7 @@
   "settings.threadDisplay.title": "Hilos",
   "settings.runCard.title": "Esta ejecución",
   "settings.notificationSounds.play": "Sonidos de notificación",
-  "settings.deviceNotifications.title": "Notificaciones en este dispositivo",
+  "settings.deviceNotifications.title": "Avisarme cuando un bot termine",
   "settings.deviceNotifications.blocked": "Las notificaciones están bloqueadas para este sitio. Permítelas en los ajustes del sitio de tu navegador.",
   "settings.deviceNotifications.show": "Avisarme cuando un bot termine",
   "notifications.title": "Notificaciones",
@@ -7506,5 +7506,7 @@
   "mobile.settings.push.notPaired.pair": "Vincular este teléfono",
   "mobile.settings.push.notPaired.refused": "Este teléfono no puede terminar de vincularse por sí solo. En el servidor, ejecuta tako pair --phone y escanea su código en esta app.",
   "mobile.settings.push.notPaired.oldServer": "El servidor es demasiado antiguo para vincular este teléfono desde aquí. Actualiza Takodachi en el servidor e inténtalo de nuevo.",
-  "mobile.settings.push.undeliverable.body": "Este teléfono está vinculado, pero su servidor aún no puede enviar notificaciones. En el servidor, tako push dice por qué."
+  "mobile.settings.push.undeliverable.body": "Este teléfono está vinculado, pero su servidor aún no puede enviar notificaciones. En el servidor, tako push dice por qué.",
+  "settings.deviceNotifications.hint": "Las preguntas y los problemas se muestran siempre.",
+  "mobile.settings.finishedFailed": "No se pudo guardar. Comprueba que el ordenador esté encendido y actualizado e inténtalo de nuevo."
 }

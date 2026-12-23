@@ -595,7 +595,7 @@
   "settings.threadDisplay.title": "對話",
   "settings.runCard.title": "這次執行",
   "settings.notificationSounds.play": "通知音效",
-  "settings.deviceNotifications.title": "此裝置上的通知",
+  "settings.deviceNotifications.title": "機器人完成任務時通知我",
   "settings.deviceNotifications.blocked": "此網站的通知已被封鎖。請在瀏覽器的網站設定中允許通知。",
   "settings.deviceNotifications.show": "機器人完成任務時通知我",
   "notifications.title": "通知",
@@ -4865,5 +4865,7 @@
   "model.backup.thisChat": "此對話的備援",
   "botPanel.sheet.fullEverywhere": "所有對話都直接執行",
   "botPanel.memory.group.workstreams": "專案",
-  "botPanel.memory.kind.workstream": "關於某個專案"
+  "botPanel.memory.kind.workstream": "關於某個專案",
+  "settings.deviceNotifications.hint": "問題和故障一律會顯示。",
+  "mobile.settings.finishedFailed": "無法儲存。請確認電腦已開機且為最新版本，然後再試一次。"
 }

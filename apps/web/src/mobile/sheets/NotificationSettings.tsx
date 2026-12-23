@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BellOff, Smartphone } from "../../icons";
+import { Bell, BellOff, CircleCheck, Smartphone } from "../../icons";
 import { t } from "@/lib/i18n";
-import { ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing, type PushTestResult } from "../connection/push";
+import { useFinishedNotifications } from "@/lib/notification-preferences";
+import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing, type PushTestResult } from "../connection/push";
 import { haptic } from "../haptics";
 import { setLiveActivityEnabled, useLiveActivityEnabled } from "../live-activity-setting";
 import { usePlatform, type MobilePlatform } from "../platform";
@@ -23,6 +24,9 @@ export function NotificationSettings() {
     lastPermission.set(platform, answer);
     setPermission(answer);
   }, [platform]);
+  const finished = useFinishedNotifications();
+  const [finishedFailed, setFinishedFailed] = useState(false);
+  const [savingFinished, setSavingFinished] = useState(false);
   const [test, setTest] = useState<PushTestResult | "sending" | null>(null);
   const check = useCallback(() => {
     void platform.pushPermission?.().then((answer) => {
@@ -57,6 +61,18 @@ export function NotificationSettings() {
       setEnrolling(false);
     }
   };
+  const chooseFinished = async (on: boolean) => {
+    haptic("toggle");
+    setFinishedFailed(false);
+    setSavingFinished(true);
+    try {
+      if (await chooseFinishedPushes(platform, on)) return;
+      haptic("error");
+      setFinishedFailed(true);
+    } finally {
+      setSavingFinished(false);
+    }
+  };
   const sendTest = async () => {
     haptic("pick");
     setTest("sending");
@@ -71,9 +87,11 @@ export function NotificationSettings() {
     )}
     {enrollmentError && permission !== "granted" && <p role="alert" className="px-4 pb-2 text-[13px] text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
     {permission === "granted" && pairing === "paired" && delivering === false && <UndeliverableCard platform={platform} />}
-    {permission === "granted" && pairing === "paired" && delivering !== false && (
+    {permission === "granted" && pairing === "paired" && delivering !== false && <>
+      <SettingsSwitch icon={<CircleCheck />} label={t("settings.deviceNotifications.title")} detail={t("settings.deviceNotifications.hint")} checked={finished} onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
+      {finishedFailed && <p role="alert" className="px-4 pb-2 text-[13px] text-danger">{t("mobile.settings.finishedFailed")}</p>}
       <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} detail={test ? t(`mobile.settings.push.test.${test}`) : undefined} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
-    )}
+    </>}
     {platform.turnActivity && (
       <SettingsSwitch icon={<Smartphone />} label={t("mobile.settings.liveActivity")} detail={t("mobile.settings.liveActivityDetail")} checked={liveActivity} onChange={(on) => { haptic("toggle"); setLiveActivityEnabled(on); }} />
     )}

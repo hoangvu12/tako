@@ -64,6 +64,7 @@ const deviceSchema = z.object({
     previewKey: z.string().regex(B64URL_KEY).optional(),
     /** FCM: the app draws its own notifications from data-only pushes */
     draws: z.boolean().optional(),
+    finished: z.literal(false).optional(),
     updatedAt: z.number(),
   }).nullable(),
   /** the iPhone's Live Activity push-to-start token */
@@ -154,8 +155,9 @@ export function createMobileLink(deps: MobileLinkDeps) {
   const presence = createPhonePresence({ now });
   /** pushes waiting out their grace, one per phone and conversation: a newer notification there replaces the older */
   const waiting = new Map<string, { timer: ReturnType<typeof setTimeout>; id: string }>();
-  /** not read on any device, and the phone is not open on that conversation */
-  const stillNews = (device: DeviceRecord, message: PushMessage) => !deps.isRead?.(message.id) && !presence.viewing(device.id, message.threadId);
+  const wants = (registration: DeviceRecord["push"], kind: string) => kind !== "done" || registration?.finished !== false;
+  /** not read on any device, wanted, and the phone is not open on that conversation */
+  const stillNews = (device: DeviceRecord, message: PushMessage) => !deps.isRead?.(message.id) && wants(device.push, message.kind) && !presence.viewing(device.id, message.threadId);
 
   const desktops = createDesktopPresence({ now });
   const keep = (what: string, write: (log: PhonePushLog) => void) => {
@@ -515,7 +517,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     pushed.add(notification.id);
     if (pushed.size > 500) pushed.delete(pushed.values().next().value!);
     const elsewhere = new Set(options.relayedPushedTo);
-    const targets = pushTargets(options.adminOnly === true).filter((target) => !elsewhere.has(pushDigest(target.push)));
+    const targets = pushTargets(options.adminOnly === true).filter((target) => wants(target.push, notification.kind) && !elsewhere.has(pushDigest(target.push)));
     if (!targets.length) return;
     const message = pushMessageOf(notification);
     const preview = pushPreview(notification);
@@ -677,13 +679,14 @@ export function createMobileLink(deps: MobileLinkDeps) {
         if (value.previewKey !== undefined && (typeof value.previewKey !== "string" || !usableX25519(value.previewKey))) { json(res, 400, { error: "previewKey must be an X25519 public key, base64url" }); return true; }
         const previewKey = typeof value.previewKey === "string" ? value.previewKey : undefined;
         const draws = service === "fcm" && value.draws === true;
-        device.push = { service, token, ...(environment ? { environment } : {}), ...(previewKey ? { previewKey } : {}), ...(draws ? { draws } : {}), updatedAt: now() };
+        const finished = value.finished !== false;
+        device.push = { service, token, ...(environment ? { environment } : {}), ...(previewKey ? { previewKey } : {}), ...(draws ? { draws } : {}), ...(finished ? {} : { finished }), updatedAt: now() };
         iconShows.delete(device.id);
         for (const replaced of devices.filter((one) => one !== device && one.push?.service === service && one.push.token === token)) revoke(replaced.id);
         persist();
         const delivering = push.configured.includes(service);
         if (!delivering) log(`mobile push: a phone registered for ${service}, but this server has no ${service} keys to send pushes with; run tako push to see why (docs/phone-push.md)`);
-        json(res, 200, { ok: true, delivering });
+        json(res, 200, { ok: true, delivering, finished });
         return true;
       }
       if ((path === "/api/mobile/activity" || path === "/api/mobile/activity-start") && (method === "PUT" || method === "DELETE")) {

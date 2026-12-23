@@ -2674,5 +2674,8 @@
   "mobile.settings.push.notPaired.pair": "Associer ce téléphone",
   "mobile.settings.push.notPaired.refused": "Ce téléphone ne peut pas terminer l'association seul. Sur le serveur, lancez tako pair --phone, puis scannez son code dans cette app.",
   "mobile.settings.push.notPaired.oldServer": "Le serveur est trop ancien pour associer ce téléphone d'ici. Mettez à jour Takodachi sur le serveur, puis réessayez.",
-  "mobile.settings.push.undeliverable.body": "Ce téléphone est associé, mais son serveur ne peut pas encore envoyer de notifications. Sur le serveur, tako push dit pourquoi."
+  "mobile.settings.push.undeliverable.body": "Ce téléphone est associé, mais son serveur ne peut pas encore envoyer de notifications. Sur le serveur, tako push dit pourquoi.",
+  "settings.deviceNotifications.title": "Me prévenir quand un bot a fini",
+  "settings.deviceNotifications.hint": "Les questions et les problèmes s'affichent toujours.",
+  "mobile.settings.finishedFailed": "Impossible d'enregistrer ce choix. Vérifiez que l'ordinateur est allumé et à jour, puis réessayez."
 }

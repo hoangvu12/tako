@@ -2940,5 +2940,8 @@
   "mobile.settings.push.notPaired.pair": "Прив’язати цей телефон",
   "mobile.settings.push.notPaired.refused": "Цей телефон не може завершити прив’язку сам. На сервері виконайте tako pair --phone і відскануйте код у цьому застосунку.",
   "mobile.settings.push.notPaired.oldServer": "Сервер застарий, щоб прив’язати цей телефон звідси. Оновіть Takodachi на сервері й спробуйте ще раз.",
-  "mobile.settings.push.undeliverable.body": "Телефон прив’язано, але сервер поки не може надсилати сповіщення. Причину покаже команда tako push на сервері."
+  "mobile.settings.push.undeliverable.body": "Телефон прив’язано, але сервер поки не може надсилати сповіщення. Причину покаже команда tako push на сервері.",
+  "settings.deviceNotifications.title": "Повідомляти, коли бот закінчить",
+  "settings.deviceNotifications.hint": "Питання й проблеми показуються завжди.",
+  "mobile.settings.finishedFailed": "Не вдалося зберегти. Перевірте, що комп’ютер увімкнено й оновлено, і спробуйте ще раз."
 }

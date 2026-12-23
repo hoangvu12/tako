@@ -565,7 +565,7 @@
   "settings.threadDisplay.title": "Ветки",
   "settings.runCard.title": "Этот запуск",
   "settings.notificationSounds.play": "Звуки уведомлений",
-  "settings.deviceNotifications.title": "Уведомления на этом устройстве",
+  "settings.deviceNotifications.title": "Сообщать, когда бот закончит",
   "settings.deviceNotifications.blocked": "Уведомления для этого сайта заблокированы. Разрешите их в настройках сайтов вашего браузера.",
   "settings.deviceNotifications.show": "Уведомлять меня, когда бот завершает работу",
   "notifications.title": "Уведомления",
@@ -4896,5 +4896,7 @@
   "mobile.settings.push.notPaired.pair": "Привязать этот телефон",
   "mobile.settings.push.notPaired.refused": "Этот телефон не может завершить привязку сам. На сервере выполните tako pair --phone и отсканируйте код в этом приложении.",
   "mobile.settings.push.notPaired.oldServer": "Сервер слишком старый, чтобы привязать этот телефон отсюда. Обновите Takodachi на сервере и попробуйте ещё раз.",
-  "mobile.settings.push.undeliverable.body": "Телефон привязан, но сервер пока не может отправлять уведомления. Причину покажет команда tako push на сервере."
+  "mobile.settings.push.undeliverable.body": "Телефон привязан, но сервер пока не может отправлять уведомления. Причину покажет команда tako push на сервере.",
+  "settings.deviceNotifications.hint": "Вопросы и проблемы показываются всегда.",
+  "mobile.settings.finishedFailed": "Не удалось сохранить. Проверьте, что компьютер включён и обновлён, и попробуйте ещё раз."
 }

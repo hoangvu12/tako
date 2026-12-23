@@ -718,7 +718,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -7611,7 +7610,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -8344,7 +8346,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -15121,7 +15122,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17799,7 +17803,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -20476,7 +20483,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -20835,7 +20845,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -25243,7 +25252,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -25612,7 +25624,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -30160,7 +30171,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -30600,7 +30614,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -35430,7 +35443,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -35792,7 +35808,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -40325,7 +40340,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -40671,7 +40689,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -45118,7 +45135,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -45487,7 +45507,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -50018,7 +50037,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -50309,7 +50331,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -54166,7 +54187,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -57110,7 +57134,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -57401,7 +57428,6 @@
       "settings.threadDisplay.title": "3e42e385075b9b569620eb6d652cff77b19eab567ee2927d6e1bf901f51d8246",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -61258,7 +61284,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -63378,7 +63407,6 @@
       "settings.followUp.subtitle": "436865f25bf26b198c981e5e5b7ef79e975ee7df2897fd515d2b2eb6fc6c5bb1",
       "settings.runCard.title": "0dbde8fd9594bf0bd1d4b51b1307d198b165898f84abcdaf7cf19c6437f9d351",
       "settings.notificationSounds.play": "7c3c8805424fac6f6567f6cc04b38705b62a191464995c5e9d2a89a2d5da9f7d",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
       "notifications.title": "788011833a5a0f22db90c91e8eb7bd8e9f5cd423354ff5ef8c338e7895f44ba9",
@@ -67295,7 +67323,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -71273,7 +71304,6 @@
       "settings.dataSharing.event.turn_stopped": "22da93975a9e6748445d3bcfcd965aa8c67541594b7bb10bf44cc9550b533216",
       "settings.deviceNotifications.blocked": "4d9dbf9b0c8a692ca6eea80c70f1050498907cc0de6feb1eb6967c2fa2eb0c89",
       "settings.deviceNotifications.show": "784b19e2616c5966b6c68ace7ce7f3963d54d2683c431c62fd0271446b70d0ad",
-      "settings.deviceNotifications.title": "9f314a4bdb3710666c11cd103c440153ef1bee69e7881dfa42a88185f015ab14",
       "settings.diagnostics.logsAt": "ce21ed7a2de14402ba3f58a97ccdc175a4ccafb4b9946e45eb4eaa34cb2c496b",
       "settings.diagnostics.logsHelp": "bb30ebf2e7882ebc7dc314ea81febaa8cf93ff0f524a21d2c10672dbf972f7be",
       "settings.diagnostics.openFailed": "2f863343c9ca9c860d2ab17686688ceb5f30fd1c53e04496a646f984fe0f4ad8",
@@ -72164,7 +72194,10 @@
       "mobile.settings.push.notPaired.pair": "8181e6b6d07720bdbb537cd4a588d2b1c2d8fff2508ea24075044cda8a3f0793",
       "mobile.settings.push.undeliverable.body": "5bae3b69549a3696e6f18bce52f7bd7576f746cbf05179201a4ecaae7b60e55e",
       "mobile.settings.push.test.not-paired": "6fdf6592fc69ae97554d86d4e880640e9e97fb4aeecd3a9553f9734cc60abbb9",
-      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2"
+      "model.backup.thisChat": "7b7b6eb4890ba50e175a453333a472d879206cd252268b3cbb3301c8c640f8f2",
+      "settings.deviceNotifications.title": "74a1870932fdcff7d9a6dbb2de777323085687a12ec157c963959f4acdeb2f9a",
+      "settings.deviceNotifications.hint": "130435cc1ffba8c96d10dc73250369ccc4c504fcda292d8f85e890fce56e5e99",
+      "mobile.settings.finishedFailed": "d67c65ff3515f79d8ab053aad00e98d453bff693b178f8bd35d47643432aab1b"
     }
   }
 }

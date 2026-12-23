@@ -555,7 +555,7 @@
   "settings.threadDisplay.title": "Thread",
   "settings.runCard.title": "Questa esecuzione",
   "settings.notificationSounds.play": "Suoni di notifica",
-  "settings.deviceNotifications.title": "Notifiche su questo dispositivo",
+  "settings.deviceNotifications.title": "Avvisami quando un bot finisce",
   "settings.deviceNotifications.blocked": "Le notifiche sono bloccate per questo sito. Consentile nelle impostazioni del sito del browser.",
   "settings.deviceNotifications.show": "Avvisami quando un bot finisce",
   "notifications.title": "Notifiche",
@@ -4763,5 +4763,7 @@
   "mobile.settings.push.notPaired.pair": "Collega questo telefono",
   "mobile.settings.push.notPaired.refused": "Questo telefono non può completare il collegamento da solo. Sul server esegui tako pair --phone, poi scansiona il codice in questa app.",
   "mobile.settings.push.notPaired.oldServer": "Il server è troppo vecchio per collegare questo telefono da qui. Aggiorna Takodachi sul server, poi riprova.",
-  "mobile.settings.push.undeliverable.body": "Questo telefono è collegato, ma il suo server non può ancora inviare notifiche. Sul server, tako push dice perché."
+  "mobile.settings.push.undeliverable.body": "Questo telefono è collegato, ma il suo server non può ancora inviare notifiche. Sul server, tako push dice perché.",
+  "settings.deviceNotifications.hint": "Domande e problemi vengono sempre mostrati.",
+  "mobile.settings.finishedFailed": "Impossibile salvare. Controlla che il computer sia acceso e aggiornato, poi riprova."
 }
