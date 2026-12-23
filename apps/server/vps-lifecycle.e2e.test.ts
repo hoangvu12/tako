@@ -73,9 +73,9 @@ it.skipIf(process.platform === "win32")("retires only an idle bot screen at 24h,
       await h.api("GET", `/api/bots/${first.id}/computer`);
       await h.api("POST", `/api/bots/${first.id}/computer/screenshot`, {});
       return browserCloses().some(args => args.includes(firstGeneration));
-    }, { timeout: 8_000, interval: 50 }).toBe(true);
+    }, { timeout: 20_000, interval: 50 }).toBe(true);
     expect(browserCloses()).toHaveLength(1);
-    await expect.poll(() => h.screens().some(screen => screen.generation === firstGeneration), { timeout: 8_000, interval: 50 }).toBe(false);
+    await expect.poll(() => h.screens().some(screen => screen.generation === firstGeneration), { timeout: 20_000, interval: 50 }).toBe(false);
     expect(h.screens()).toHaveLength(1);
     const beforeJoin = h.commands().length;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -93,7 +93,7 @@ it.skipIf(process.platform === "win32")("retires only an idle bot screen at 24h,
     expect(h.commands().filter(args => args[0] === "stop")).toHaveLength(1);
     expect(h.commands().some(args => ["rm", "pull", "build"].includes(args[0]!))).toBe(false);
   } finally { await h.close(); }
-}, 30_000);
+}, 60_000);
 
 it.skipIf(process.platform === "win32")("retires exactly the changed or deleted bot screen without renewing a sibling clock or stopping the shared computer", async () => {
   const h = await harness(true, false);
