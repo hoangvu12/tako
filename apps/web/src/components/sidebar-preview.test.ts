@@ -49,6 +49,17 @@ describe("sidebar previews", () => {
     expect(waitingLine(bot, [job("asked"), closing], [])).toBe("I'll carry on once I know.");
   });
 
+  it("quotes nothing the bot said while the ask is in another of its conversations", () => {
+    const thread = (threadId: string, activity: string) => ({ threadId, title: threadId, createdAt: 1, activity, busy: false });
+    const started = message({ text: "Started." });
+    const helperAsks = { ...bot, threadId: "main", tasks: [thread("main", "idle"), thread("helper", "waiting-on-you")] } as unknown as Bot;
+    const asksHere = { ...bot, threadId: "main", tasks: [thread("main", "waiting-on-you"), thread("helper", "idle")] } as unknown as Bot;
+    const helperCard = message({ kind: "options", card: { title: "Your bot has a question", subtitle: "Which train class?", options: [], requestId: "q2", requestType: "question" } } as unknown as Partial<Message>);
+    expect(waitingLine(helperAsks, [started], [])).toBe("");
+    expect(waitingLine(helperAsks, [started, helperCard], [])).toBe("");
+    expect(waitingLine(asksHere, [started], [])).toBe("Started.");
+  });
+
   it("names a pending sign-in, password or app card over every newer bot reply until it is answered or written past", () => {
     const signIn = message({ kind: "signin", signIn: { site: "X", url: "https://x.com/login" } } as unknown as Partial<Message>);
     const later = [message({ text: "Checked the feed." }), message({ text: "Nothing left for today." })];
