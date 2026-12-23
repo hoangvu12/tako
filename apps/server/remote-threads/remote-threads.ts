@@ -88,7 +88,7 @@ interface RemoteThreadRow {
   offline?: string;
 }
 
-type Opened = { state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string };
+type Opened = { state: "running" } | { state: "queued"; position?: number } | { state: "failed"; error: string };
 
 export interface RemoteThreadsDeps {
   dataDir: string;
@@ -285,6 +285,12 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (changed) save();
   }
 
+  async function readToOpen(threadId: string) {
+    const read = await personas.readToOpen(threadId);
+    if (read) unsettled.add(threadId);
+    return read;
+  }
+
   function queueWaitsForRead(threadId: string): boolean {
     const waits = personas.queueWaitsForRead(threadId);
     if (waits) unsettled.add(threadId);
@@ -310,7 +316,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     for (const record of saved.hosted) void deliver(record);
     const online = new Set(link.devices().filter((device) => device.online).map((device) => device.id));
     for (const { threadId, deviceId, parent, stopOwed } of saved.started) if (stopOwed && online.has(deviceId)) void workers.stopThreads({ id: parent.botId, name: parent.botName }, [threadId], stopOwed);
-    if (saved.hosted.some(({ bot, threadId }) => hasQueuedSteeredMessages(bot.botId, threadId))) deps.drainQueue();
+    if ([...saved.hosted, ...saved.kept].some(({ bot, threadId }) => hasQueuedSteeredMessages(bot.botId, threadId))) deps.drainQueue();
   }, REDELIVER_MS);
   redeliver.unref();
 
@@ -573,5 +579,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, queueWaitsForRead, routes, slotOwner, toolScope, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, toolScope, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }

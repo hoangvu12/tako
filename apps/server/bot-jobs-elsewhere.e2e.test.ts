@@ -451,6 +451,32 @@ it("waits for a device that is off, and gets the answer once it is back, also af
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 180_000);
 
+it("starts a bot's thread there, and what that thread opens itself, once the bot's own device answers, tells both openers so, and passes on a refusal", async () => {
+  const desk = await bots.bot(here, "Slow Desk", "full");
+  bots.script(desk,
+    { key: "slow-go", match: ["SLOW-GO"], steps: [start("Survey", "SLOW-SURVEY: go", there.host)], reply: "Started." },
+    { key: "slow-survey", match: ["SLOW-SURVEY"], steps: [start("Count", "SLOW-COUNT: count them")], reply: "Counting." },
+    { key: "slow-count", match: ["SLOW-COUNT"], reply: "Forty." },
+    { key: "slow-answer", match: ["#Count finished", "Forty."], reply: "There are forty." }, { key: "slow-told", match: ["There are forty."], reply: "Noted." },
+    { key: "slow-last", match: ["SLOW-LAST"], steps: [start("Extra", "SLOW-EXTRA: go", there.host)], reply: "Started." }, { key: "slow-refused", match: ["#Extra", " failed", "That bot is no longer on its device"], reply: "Noted." });
+  let answered = 0;
+  const readable = bots.wires[0]!.answerInstead(({ route }) => route === "remote-persona-read" && answered-- <= 0, { status: 503, error: "Out of reach." });
+  await bots.say(desk, "SLOW-GO");
+  await soon(() => bots.ran("slow-go")).toEqual(1);
+  answered = 1;
+  await soon(async () => (await bots.tasks({ ...desk, server: there })).find((task) => task.title === "Survey" && bots.ran("slow-survey"))?.busy).toEqual(false);
+  readable();
+
+  await soon(() => bots.ran("slow-told")).toEqual(1);
+  for (const opener of ["slow-go", "slow-survey"]) expect(JSON.stringify(bots.turns().find((turn) => turn.planKey === opener)!.evidence)).toContain("starts by itself once it can.");
+
+  const readableAgain = bots.wires[0]!.answerInstead(({ route }) => route === "remote-persona-read", { status: 404, error: "That bot is no longer on its device." });
+  await bots.say(desk, "SLOW-LAST");
+  await soon(async () => (await bots.messages(here, desk.threadId)).filter((row) => row.text?.startsWith("#Extra on") && row.text.includes("That bot is no longer on its device")).length).toEqual(1);
+  readableAgain();
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
 it("carries on after a restart there what a bot's thread there had opened itself, once the bot's own device can be reached, as the bot and without a tool the bot may not use", async () => {
   const desk = await bots.bot(here, "Nest Desk", "full");
   expect((await bots.api(here, "PATCH", `bots/${desk.id}`, { soul: "Sign as the gardener.", toolScope: { deny: ["mcp:agents:message_person"] } })).status).toBe(200);

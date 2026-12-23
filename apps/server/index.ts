@@ -6693,11 +6693,12 @@ async function startOrQueueOpenedThread(
   text: string,
   unattended: boolean,
   origin: WorkOrigin, passedOn: Message["passedOn"], queued?: (queuedId: string) => void, asker = { botId, name: store.bot(botId)!.name }, runsAlone?: true,
-): Promise<{ state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string }> {
+): Promise<{ state: "running" } | { state: "queued"; position?: number } | { state: "failed"; error: string }> {
   const peerAsk = { ...asker, unattended: unattended || undefined };
   passedOn = passedOnFrom(origin, passedOn);
+  const read = await remoteThreads.readToOpen(threadId);
   const decision = admit("bot-opened-thread", {}, {
-    threadBusy: threadBusy(botId, threadId) || owesTurn(threadId),
+    threadBusy: threadBusy(botId, threadId) || owesTurn(threadId) || Boolean(read?.tryLater),
     atCapacity: botAtThreadCapacity(botId, threadId) || movingBots.holds(botId),
   });
   if (decision.action === "queue") {
@@ -6706,13 +6707,12 @@ async function startOrQueueOpenedThread(
       unattended,
       peerAsk,
       runsAlone,
-      passedOn,
-      origin,
+      passedOn, origin,
     }).id);
-    return { state: "queued", position: queuedThreadPosition(botId, threadId) ?? 1 };
+    return { state: "queued", position: queuedThreadPosition(botId, threadId) ?? undefined };
   }
   try {
-    await startTurn(botId, text, { threadId, unattended, peerAsk, passedOn, origin });
+    await startTurn(botId, text, { threadId, unattended, peerAsk, passedOn, origin, personaRead: read?.personaRead });
     return { state: "running" };
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);

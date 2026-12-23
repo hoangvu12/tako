@@ -128,13 +128,22 @@ export function createPersonas({ link, store, movedOut, skills, mcp, drainQueue 
 
   const readNow = (bot: HostedBot): PersonaRead => link.call(bot.ownerDeviceId, readPersona, { botId: bot.botId });
 
+  async function tryRead(bot: HostedBot): Promise<{ personaRead: PersonaRead; tryLater: boolean }> {
+    const personaRead = readNow(bot);
+    return { personaRead, tryLater: await personaRead.then(() => false, outOfReach) };
+  }
+
+  async function readToOpen(threadId: string) {
+    const bot = livesElsewhere(threadId);
+    return bot && tryRead(bot);
+  }
+
   async function readForQueue(threadId: string, bot: HostedBot): Promise<void> {
     reading.add(threadId);
-    const persona = readNow(bot);
-    const tryLater = await persona.then(() => false, outOfReach);
+    const { personaRead, tryLater } = await tryRead(bot);
     reading.delete(threadId);
     if (tryLater) return;
-    readAhead.set(threadId, persona);
+    readAhead.set(threadId, personaRead);
     drainQueue();
     readAhead.delete(threadId);
   }
@@ -198,5 +207,5 @@ export function createPersonas({ link, store, movedOut, skills, mcp, drainQueue 
       }
     };
 
-  return { queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), ownerOffline, assertOwnerOnline, read, of, memoryRoutes };
+  return { readToOpen, queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), ownerOffline, assertOwnerOnline, read, of, memoryRoutes };
 }
