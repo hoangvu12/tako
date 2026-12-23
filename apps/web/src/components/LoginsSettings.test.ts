@@ -18,7 +18,7 @@ vi.mock("@/lib/sealed-send", () => ({
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 // the Vault's saved secrets load on their own (SavedSecretsSettings.tsx); these tests count the logins calls only
-vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, remove: async () => {} }), SavedSecretDialog: () => null }));
+vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, load: async () => {}, remove: async () => {} }), SavedSecretDialog: () => null }));
 const { LoginsSettings, VaultNewItem } = await import("./LoginsSettings");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -220,6 +220,17 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(document.body.querySelector('[data-panel-modal="onepassword"] [role=alert]')!.textContent).toBe("1Password did not accept the token.");
+  });
+
+  it("says the logins couldn't be loaded while the server doesn't answer, and shows them on Try again", async () => {
+    fixture.admin = null;
+    fixture.api.mockRejectedValueOnce(new Error("The vault is locked.")).mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
+    await render();
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe("The vault is locked.");
+    await click("Try again");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.body.querySelector('[role="alert"]')).toBeNull();
+    expect(document.body.querySelector("[data-logins-list]")!.textContent).toContain("example.org");
   });
 
   it("is for admins only", async () => {

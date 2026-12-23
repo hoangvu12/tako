@@ -146,7 +146,7 @@ export function LoginsSettings() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<VaultTab>("all");
   const [query, setQuery] = useState("");
-  const saved_secrets = useSavedSecrets(ownerOrAdmin === true);
+  const saved_secrets = useSavedSecrets();
   const [openSecret, setOpenSecret] = useState<SavedSecretSummary | null>(null);
   const [removingSecret, setRemovingSecret] = useState<string | null>(null);
   const [connectNonce, setConnectNonce] = useState(0);
@@ -170,7 +170,8 @@ export function LoginsSettings() {
     }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.loadError"))); }
   };
-  useEffect(() => { if (ownerOrAdmin) void load(); }, [ownerOrAdmin]);
+  const loadAll = () => { void load(); void saved_secrets.load(); };
+  useEffect(() => { if (ownerOrAdmin !== false) loadAll(); }, [ownerOrAdmin]);
 
   if (ownerOrAdmin === false) {
     return <Card subtitle={t("settings.logins.adminOnly")} />;
@@ -237,7 +238,7 @@ export function LoginsSettings() {
             {tabs.map((entry) => (
               <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} data-vault-tab={entry.id} onClick={() => setTab(entry.id)}
                 className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:text-ink aria-selected:bg-ink/[0.06] aria-selected:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-                {entry.label}<span className={cn("min-w-[1ch] text-ink/[0.56] tabular-nums", !ready && "invisible")}>{entry.count}</span>
+                {entry.label}<span className={cn("min-w-[1ch] text-ink/[0.56] tabular-nums", logins === null && "invisible")}>{entry.count}</span>
               </button>
             ))}
           </div>
@@ -256,9 +257,9 @@ export function LoginsSettings() {
           </div>
         </div>
         {nothing ? <ArtState data-art-state="vault" art="key" title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</ArtState> : <>
-          <div aria-busy={!ready || busy} className={SIMPLE_CARD}>
-            {ready && logins !== null && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
-            {ready && !!shown.length && (
+          {(logins !== null || !!shownSecrets.length) && <div aria-busy={busy} className={SIMPLE_CARD}>
+            {logins !== null && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
+            {!!shown.length && (
               <ul className="flex flex-col" data-logins-list>
                 {shown.map((login) => {
                   const details = [t(SOURCE_KEYS[login.source]), botNames(login.bots),
@@ -279,7 +280,7 @@ export function LoginsSettings() {
                 })}
               </ul>
             )}
-            {ready && !!shownSecrets.length && (
+            {!!shownSecrets.length && (
               <ul className="flex flex-col" data-saved-secrets="">
                 {shownSecrets.map((secret) => (
                   <li key={secret.id} className="flex items-center" data-saved-secret={secret.label}>
@@ -291,13 +292,13 @@ export function LoginsSettings() {
                 ))}
               </ul>
             )}
-          </div>
+          </div>}
           <p data-settings-footnote="" className="-mt-2 px-2 text-[12px] leading-4 text-ink/[0.56]">{t("settings.vault.footnote")}</p>
         </>}
         {(error ?? saved_secrets.error) && (
           <div className="flex items-center justify-between gap-2 px-3">
             <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error ?? saved_secrets.error}</p>
-            {logins === null && error && <button type="button" className="ui-button shrink-0" onClick={() => void load()}>{t("common.tryAgain")}</button>}
+            {logins === null && error && <button type="button" className="ui-button shrink-0" onClick={loadAll}>{t("common.tryAgain")}</button>}
           </div>
         )}
       </section>
