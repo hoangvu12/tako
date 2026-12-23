@@ -50,11 +50,12 @@ describe("the skills to import", () => {
     expect(await importable()).toEqual(["pdf from claudeCode"]);
   });
 
-  it("both come in when two apps have another skill under one name, the second named after its app", async () => {
+  it("all come in when apps' folders have another skill under one name, the later ones named after their app", async () => {
     put(".claude/skills/review/SKILL.md", skillMd("review", "One way."));
     put(".codex/skills/review/SKILL.md", skillMd("review", "Another way."));
+    put(".agents/skills/review/SKILL.md", skillMd("review", "A third way."));
     expect(await bringIn("review")).toMatchObject({ failed: [] });
-    expect(appSkills().map(({ name, description }) => [name, description])).toEqual([["review", "One way."], ["review-codex", "Another way."]]);
+    expect(appSkills().map(({ name, description }) => [name, description])).toEqual([["review", "One way."], ["review-codex", "Another way."], ["review-codex-2", "A third way."]]);
     expect(await importable()).toEqual([]);
     expect(await updates()).toEqual({});
   });
@@ -91,6 +92,20 @@ describe("an imported skill whose original changed", () => {
     expect(await updates()).toEqual({});
   });
 
+  it("follows each folder that holds it, and an original that stayed the same is no news after another one changed", async () => {
+    removeAppSkill(appSkill("pdf")!.id);
+    put(".codex/skills/pdf/SKILL.md", skillMd("pdf", "Reads PDFs."));
+    put(".codex/skills/pdf/notes.md", "Old notes.\n");
+    await bringIn("pdf");
+    put(".codex/skills/pdf/SKILL.md", skillMd("pdf", "Codex reads PDFs."));
+    expect(await updates()).toEqual({ pdf: { app: "codex", changedHere: false } });
+    await imports().update(appSkill("pdf")!.id);
+    expect(description()).toBe("Codex reads PDFs.");
+    expect([await updates(), await importable()]).toEqual([{}, []]);
+    put(".claude/skills/pdf/SKILL.md", skillMd("pdf", "Claude reads PDFs."));
+    expect(await updates()).toEqual({ pdf: { app: "claudeCode", changedHere: false } });
+  });
+
   it("stays as it is when the original is gone", async () => {
     rmSync(at(".claude/skills/pdf"), { recursive: true });
     expect(await updates()).toEqual({});
@@ -103,7 +118,7 @@ it("a skill from a folder in a bot's workspace follows that folder", async () =>
   const path = "workspaces/quill/skills/minutes", folder = join(DATA_DIR, path);
   mkdirSync(folder, { recursive: true });
   try {
-    addAppSkill({ text: { skillMd: skillMd("minutes"), files: [] }, source: "folder", nameSuffix: "Quill", origin: { device: aloneLink.id, app: "folder", path } });
+    addAppSkill({ text: { skillMd: skillMd("minutes"), files: [] }, source: "folder", nameSuffix: "Quill", origins: [{ device: aloneLink.id, app: "folder", path }] });
     writeFileSync(join(folder, "SKILL.md"), skillMd("minutes", "Writes better minutes."));
     expect(await updates()).toEqual({ minutes: { app: "folder", changedHere: false } });
     await imports().update(appSkill("minutes")!.id);

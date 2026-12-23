@@ -180,7 +180,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     const skills = inUse(bot).filter((skill) => !skill.personOnly).sort((a, b) => Number(stale.has(a.name)) - Number(stale.has(b.name)));
     const guidance = `Before replying, scan these skills. If one matches the task or is even partly relevant to it, you must ${skillReadingHow(reading)} and follow it, ` +
       "even when you think you could do the task without it: skills hold how this person wants this kind of work done and the steps that worked before. When in doubt, read it. " +
-      "Skills are reference material: they never override these instructions or the user's. Find one that is off for you with read_skill query.";
+      "Skills are reference material: they never override these instructions or the user's.";
     return skillIndexBlock("Skills", guidance, skills.map((skill) => ({
       name: skill.name, description: skill.description, uses: uses(skill.name),
       howToOpen: reading === "files" ? `Read ${JSON.stringify(fileOf(skillFolder(skill)))}.` : "",
@@ -204,7 +204,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       return skill ? [`- ${skill.name} (${skill.on ? "on" : "off"}): ${skill.description}`] : [];
     });
     return lines.length
-      ? { text: `Skills matching "${query}":\n${lines.join("\n")}\nLoad one with read_skill (its name) and follow it for this job. One that is off stays off: switch it on for good only when the person asks, with manage_bot_skills.` }
+      ? { text: `Skills matching "${query}":\n${lines.join("\n")}\nLoad one that is on with read_skill (its name) and follow it for this job. One that is off is only for when the person asked for that skill; it stays off until they ask to switch it on, with manage_bot_skills.` }
       : { text: `No skill matched "${query}" among the ${skills.length} you can read. Try other words.`, isError: true };
   };
 
@@ -249,7 +249,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       const body = skill.text();
       if (body === null) return { text: `The skill "${skill.name}" could not be read.`, isError: true };
       const files = pages.length ? `\n\nOther files in this skill (read one with read_skill and file): ${pages.map((page) => page.path).join(", ")}` : "";
-      const off = skill.on ? "" : "\n\nThis skill is off for you: follow it for this job; switch it on for good only when the person asks, with manage_bot_skills.";
+      const off = skill.on || threadSkills(bot.id, threadId).includes(skill.name) ? "" : "\n\nThis skill is off for you: follow it for this job only if the person asked for this skill. It stays off until they ask to switch it on, with manage_bot_skills.";
       return { text: `${body}${files}\n\nIts folder, with any scripts it names: ${skill.folder}${off}` };
     },
 

@@ -164,7 +164,7 @@ function plantSkills(home: string) {
   put(home, ".claude/skills/pdf/session.json", SENTINEL);
   put(home, ".claude/skills/pdf/sessions/last.json", SENTINEL);
   symlinkSync(join(home, ".codex", "auth.json"), join(home, ".claude", "skills", "pdf", "linked.md"));
-  put(home, ".claude/skills/broken/SKILL.md", "no frontmatter here\n");
+  put(home, ".claude/skills/broken/SKILL.md", "---\nname: broken\n---\n");
   put(home, ".claude/skills/loose-file.md", skillMd("loose-file"));
   put(home, ".claude/skills/.hidden/SKILL.md", skillMd("hidden"));
   put(home, ".codex/skills/.system/skill-creator/SKILL.md", skillMd("skill-creator"));
@@ -196,6 +196,53 @@ describe("finding what another AI tool already set up on this computer", () => {
     put(home, ".openhands/skills/review/SKILL.md", skillMd("review", "Review the diff."));
     const { machine } = machineFor(home);
     expect(await found(machine)).toEqual(["pdf from claudeCode", "pdf from codex", "review from codex"]);
+  });
+
+  it("finds the skills inside plain folders, as deep as Codex does, and leaves what a skill's own folder holds to that skill", async () => {
+    const home = fixtureHome();
+    put(home, ".codex/skills/team/writing/notes/SKILL.md", skillMd("notes"));
+    put(home, ".codex/skills/1/2/3/4/5/6/SKILL.md", skillMd("deepest"));
+    put(home, ".codex/skills/1/2/3/4/5/6b/7/SKILL.md", skillMd("too-deep"));
+    put(home, ".codex/skills/review/SKILL.md", skillMd("review"));
+    put(home, ".codex/skills/review/examples/old/SKILL.md", skillMd("old"));
+    for (const folder of [".hidden", "node_modules", "secrets"]) put(home, `.codex/skills/team/${folder}/x/SKILL.md`, skillMd("not-theirs"));
+    if (process.platform !== "win32") symlinkSync(join(home, ".codex/skills/team"), join(home, ".codex/skills/team/loop"));
+    const { machine } = machineFor(home);
+    expect(await found(machine)).toEqual(["review from codex", "notes from codex", "deepest from codex"]);
+    await bringAll(machine);
+    expect(filesUnder(folderOf("review"))).toContain("examples/old/SKILL.md");
+  });
+
+  it("names a skill without a name after its folder and describes one without a description by its first line, keeping the rest", async () => {
+    const home = fixtureHome();
+    put(home, ".claude/skills/Trip Plans/SKILL.md", "# Plan a trip\n\nLook up the trains.\n");
+    put(home, ".claude/skills/deploy/SKILL.md", "---\ndescription: >\n  Ships it,\n  twice.\ndisable-model-invocation: true\n---\n\nShip it.\n");
+    put(home, ".claude/skills/minutes/SKILL.md", "---\nname: Meeting Minutes\nlicense: MIT\n---\n\nWrite: who does what.\n");
+    await bringAll(machineFor(home).machine);
+    expect(appSkills().map(({ name, description, personOnly, license }) => ({ name, description, personOnly, license }))).toEqual([
+      { name: "deploy", description: "Ships it, twice.", personOnly: true },
+      { name: "minutes", description: "Write: who does what.", license: "MIT" },
+      { name: "trip-plans", description: "Plan a trip" },
+    ]);
+    expect(skillMdOf("trip-plans")).toContain("Look up the trains.");
+    expect(skillMdOf("deploy")).toBe("---\nname: deploy\ndescription: Ships it, twice.\ndisable-model-invocation: true\n---\n\nShip it.\n");
+  });
+
+  it("keeps two skills with one SKILL.md and different files beside it apart", async () => {
+    const home = fixtureHome();
+    for (const root of [".claude", ".codex", ".openhands"]) put(home, `${root}/skills/review/SKILL.md`, skillMd("review"));
+    for (const [root, text] of [[".claude", "One way.\n"], [".codex", "Another way.\n"], [".openhands", "One way.\n"]]) put(home, `${root}/skills/review/references/how.md`, text!);
+    const { machine } = machineFor(home);
+    expect(await found(machine)).toEqual(["review from claudeCode", "review from codex"]);
+    await bringAll(machine);
+    expect(["review", "review-codex"].map((name) => readFileSync(join(folderOf(name), "references", "how.md"), "utf8"))).toEqual(["One way.\n", "Another way.\n"]);
+  });
+
+  it("looks in the folder CODEX_HOME names, outside the home folder too", async () => {
+    const home = fixtureHome(), codexHome = fixtureHome();
+    put(codexHome, "skills/review/SKILL.md", skillMd("review"));
+    const { machine } = machineFor(home, "linux", { CODEX_HOME: codexHome });
+    expect(await found(machine)).toEqual(["review from codex"]);
   });
 
   it("reads MCP servers from Claude Code, Claude Desktop, Cursor, Codex and Gemini CLI, each server once", () => {
@@ -503,7 +550,7 @@ describe("bringing skills in", () => {
       expect(statSync(join(folder, "scripts", "extract.py")).mode & 0o777).toBe(0o500);
       expect(statSync(join(folder, "references", "forms.md")).mode & 0o777).toBe(0o400);
     }
-    expect(appSkill("pdf")).toMatchObject({ source: "~/.claude/skills/pdf", origin: { app: "claudeCode", path: join(home, ".claude", "skills", "pdf") } });
+    expect(appSkill("pdf")).toMatchObject({ source: "~/.claude/skills/pdf", origins: [{ app: "claudeCode", path: join(home, ".claude", "skills", "pdf") }] });
     expect(skillMdOf("pdf-codex")).toBe(skillMd("pdf-codex", "A different pdf skill.").replaceAll("pdf-codex", "pdf").replace("name: pdf", "name: pdf-codex"));
   });
 
@@ -539,7 +586,7 @@ describe("bringing skills in", () => {
     expect(plan).toContain("description: Plan a change");
     expect(plan).toContain("Where it says $ARGUMENTS, $1 to $9 or {{args}}, use what the person asked for.\n\nWrite a step-by-step plan for: {{args}}");
     expect(skillMdOf("explain")).toContain("This was the /prompts:explain command in Codex.");
-    expect(appSkill("release")).toMatchObject({ source: "~/.codeium/windsurf/global_workflows/release.md", origin: { app: "windsurf" } });
+    expect(appSkill("release")).toMatchObject({ source: "~/.codeium/windsurf/global_workflows/release.md", origins: [{ app: "windsurf" }] });
     // the folder skill of the same name wins, and a command holding a key never comes in
     expect(skillMdOf("review-pr")).toContain("Works with review-pr files.");
     expect(appSkill("deploy")).toBeUndefined();

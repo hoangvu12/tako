@@ -47,13 +47,14 @@ export const appSkillSchema = z.object({
   addedAt: z.number(),
   changedAt: z.number(),
   everyBot: z.literal(true).optional(),
+  everyBotSinceJoin: z.literal(true).optional(),
   personOnly: z.literal(true).optional(),
   license: z.string().optional(),
   compatibility: z.string().optional(),
   warnings: z.array(z.string()),
   readRevision: hash.optional(),
   foundBy: z.string().optional(),
-  origin: originSchema.optional(),
+  origins: z.array(originSchema).default([]),
   appliedStageId: z.string().optional(),
   package: packageStampSchema.optional(),
 });
@@ -187,12 +188,18 @@ function freeName(skills: readonly AppSkill[], wanted: string, nameSuffix: strin
   return name;
 }
 
-function place(skills: AppSkill[], skill: AppSkill, nameSuffix: string): { skill: AppSkill; added: boolean } {
+const samePlace = (a: SkillOrigin, b: SkillOrigin) => a.device === b.device && a.path === b.path;
+export const joinOrigins = (known: readonly SkillOrigin[], newer: readonly SkillOrigin[]): SkillOrigin[] => [
+  ...known.map((one) => newer.find((other) => samePlace(one, other)) ?? one),
+  ...newer.filter((one) => !known.some((other) => samePlace(one, other))),
+];
+
+export function placeSkill(skills: AppSkill[], skill: AppSkill, nameSuffix: string): { skill: AppSkill; added: boolean } {
   const held = sameSkillIn(skills, skill);
   if (held) {
     const others = [skill.id, ...(skill.aliases ?? [])].filter((id) => id && id !== held.id && !held.aliases?.includes(id));
     if (others.length) held.aliases = [...(held.aliases ?? []), ...others];
-    if (skill.origin) held.origin ??= skill.origin;
+    held.origins = joinOrigins(held.origins, skill.origins);
     return { skill: held, added: false };
   }
   const added = { ...skill, name: freeName(skills, skill.name, nameSuffix) };
@@ -205,17 +212,18 @@ export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" 
   trusted?: boolean;
   source: string;
   nameSuffix: string;
-  origin?: Omit<SkillOrigin, "importedRevision">;
+  origins?: ReadonlyArray<Omit<SkillOrigin, "importedRevision">>;
 }
 
+const seenNow = (origins: NewSkill["origins"], { revision }: Pick<AppSkill, "revision">): SkillOrigin[] => (origins ?? []).map((origin) => ({ ...origin, importedRevision: revision }));
 const readMark = (trusted: boolean | undefined, text: Pick<AppSkill, "warnings" | "revision">) => (trusted && text.warnings.length ? { readRevision: text.revision } : {});
 
-export function addAppSkill({ text: given, source, nameSuffix, origin, trusted, ...extras }: NewSkill): { skill: AppSkill; added: boolean } | Refused {
+export function addAppSkill({ text: given, source, nameSuffix, origins, trusted, ...extras }: NewSkill): { skill: AppSkill; added: boolean } | Refused {
   const text = withDistinctPaths(given), read = fromText(text);
   if ("error" in read) return read;
   return change((list) => {
     const now = Date.now();
-    const placed = place(list.skills, { ...read, ...extras, id: "", source, addedAt: now, changedAt: now, ...(origin ? { origin: { ...origin, importedRevision: read.revision } } : {}) }, nameSuffix);
+    const placed = placeSkill(list.skills, { ...read, ...extras, id: "", source, addedAt: now, changedAt: now, origins: seenNow(origins, read) }, nameSuffix);
     if (placed.added) placed.skill.id = randomUUID().replaceAll("-", "").slice(0, 16);
     Object.assign(placed.skill, readMark(trusted, placed.skill));
     keepSkillFiles(placed.skill, text);
@@ -243,6 +251,7 @@ export const keepOnlyAppSkills = (before: readonly AppSkill[]) => change((list) 
 
 export const setEveryBot = (id: string, everyBot: boolean): AppSkill | Refused => patchAppSkill(id, (skill) => {
   delete skill.everyBot;
+  delete skill.everyBotSinceJoin;
   if (!everyBot) return;
   skill.everyBot = true;
   delete skill.foundBy;
@@ -254,7 +263,7 @@ export const markSkillRead = (id: string): AppSkill | Refused => patchAppSkill(i
   delete skill.foundBy;
 });
 
-export function replaceAppSkill(id: string, given: SkillText, { trusted, origin, ...extras }: Partial<Pick<NewSkill, "source" | "appliedStageId" | "origin" | "trusted">> = {}): AppSkill | Refused {
+export function replaceAppSkill(id: string, given: SkillText, { trusted, origins, ...extras }: Partial<Pick<NewSkill, "source" | "appliedStageId" | "origins" | "trusted">> = {}): AppSkill | Refused {
   return change((list) => {
     const skill = list.skills.find((one) => one.id === id);
     if (!skill) return missing(id);
@@ -265,7 +274,7 @@ export function replaceAppSkill(id: string, given: SkillText, { trusted, origin,
     const now = Date.now();
     list.earlier.push({ skill: { ...skill }, at: now });
     for (const key of ["personOnly", "license", "compatibility", "appliedStageId"] as const) delete skill[key];
-    return Object.assign(skill, read, readMark(trusted, read), extras, origin ? { origin: { ...origin, importedRevision: read.revision } } : {}, { changedAt: now });
+    return Object.assign(skill, read, readMark(trusted, read), extras, { origins: joinOrigins(skill.origins, seenNow(origins, read)), changedAt: now });
   });
 }
 
@@ -279,16 +288,26 @@ export function removeAppSkill(id: string): AppSkill | Refused {
   });
 }
 
-export function putBackAppSkill(id: string, revision: string, now: { revision: string } | "removed"): AppSkill | Refused {
+type AsItIsNow = { revision: string } | "removed";
+function earlierToPutBack(list: List, id: string, revision: string, now: AsItIsNow): AppSkill | Refused {
+  const current = list.skills.find((one) => one.id === id);
+  if (now === "removed" ? current : current?.revision !== now.revision) return { error: UNDO_STALE };
+  const earlier = list.earlier.findLast((one) => one.skill.id === id && one.skill.revision === revision)?.skill;
+  if (!earlier || !filesIntact(earlier)) return { error: "The earlier text is no longer kept, so this can't be undone." };
+  if (!current && nameTaken(list.skills, earlier.name)) return { error: `Another skill is named "${earlier.name}" now, so this can't be undone.` };
+  return earlier;
+}
+export function whyNotPutBack(id: string, revision: string, now: AsItIsNow): Refused | null {
+  const earlier = earlierToPutBack(loadOrNone(), id, revision, now);
+  return "error" in earlier ? earlier : null;
+}
+
+export function putBackAppSkill(id: string, revision: string, now: AsItIsNow): AppSkill | Refused {
   return change((list) => {
-    const current = list.skills.findIndex((one) => one.id === id);
-    if (now === "removed" ? current >= 0 : list.skills[current]?.revision !== now.revision) return { error: UNDO_STALE };
-    const earlier = list.earlier.findLast((one) => one.skill.id === id && one.skill.revision === revision)?.skill;
-    if (!earlier || !filesIntact(earlier)) return { error: "The earlier text is no longer kept, so this can't be undone." };
-    if (current < 0 && list.skills.some((one) => one.name === earlier.name)) return { error: `Another skill is named "${earlier.name}" now, so this can't be undone.` };
-    const back = { ...earlier, changedAt: Date.now() };
-    if (current >= 0 && list.skills[current]!.everyBot) back.everyBot = true;
-    else if (current >= 0) delete back.everyBot;
+    const earlier = earlierToPutBack(list, id, revision, now), current = list.skills.findIndex((one) => one.id === id);
+    if ("error" in earlier) return earlier;
+    const { aliases, everyBot, everyBotSinceJoin, origins } = list.skills[current] ?? earlier;
+    const back = { ...earlier, aliases, everyBot, everyBotSinceJoin, origins: joinOrigins(origins, earlier.origins), changedAt: Date.now() };
     list.skills.splice(current < 0 ? list.skills.length : current, current < 0 ? 0 : 1, back);
     return back;
   });
@@ -303,21 +322,15 @@ export function carriedSkill(skill: AppSkill): CarriedSkill {
   return text ? { ...skill, text: { skillMd: text.skillMd, files: [...text.files] } } : skill;
 }
 
-export function takeInSkill({ text, everyBot: _everyBotThere, ...skill }: CarriedSkill, nameSuffix: string): AppSkill | Refused {
+export function takeInSkill({ text, everyBot: _everyBotThere, everyBotSinceJoin: _sinceJoin, ...skill }: CarriedSkill, nameSuffix: string): AppSkill | Refused {
   return change((list) => {
     const here = list.skills.find((one) => one.id === skill.id || one.aliases?.includes(skill.id));
     if (here) return here;
     if (!text) return { error: SKILL_WARNINGS.changed };
-    const placed = place(list.skills, skill, nameSuffix).skill;
+    const placed = placeSkill(list.skills, skill, nameSuffix).skill;
     keepSkillFiles(placed, text);
     return placed;
   });
-}
-
-export function withNamesApart(skills: ReadonlyArray<{ skill: AppSkill; nameSuffix: string }>): AppSkill[] {
-  const list: AppSkill[] = [];
-  for (const { skill, nameSuffix } of skills) place(list, { ...skill }, nameSuffix);
-  return list;
 }
 
 export const takeAppSkills = (skills: readonly AppSkill[]): AppSkill[] | Refused => change((list) => {
@@ -328,7 +341,7 @@ export const takeAppSkills = (skills: readonly AppSkill[]): AppSkill[] | Refused
 
 export function forgetEarlierSkills(now = Date.now()): void {
   const kept = change((list) => {
-    list.earlier = list.earlier.filter(({ skill: { origin }, at }) => now - at < KEEP_EARLIER_MS || (origin?.app === "folder" && existsSync(join(DATA_DIR, origin.path))));
+    list.earlier = list.earlier.filter(({ skill: { origins }, at }) => now - at < KEEP_EARLIER_MS || origins.some(({ app, path }) => app === "folder" && existsSync(join(DATA_DIR, path))));
     return { revisions: [...list.skills, ...list.earlier.map((one) => one.skill)] };
   });
   if (!("error" in kept)) dropFilesExcept(kept.revisions);

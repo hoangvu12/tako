@@ -109,14 +109,33 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
 
 export const withSkillName = (skillMd: string, name: string): string => skillMd.replace(/^(\uFEFF?---\r?\n[\s\S]*?^name:[ \t]*)[^\r\n]*/im, `$1${name}`);
 
+export const firstLineWithWords = (text: string): string | undefined => text.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find((line) => /[\p{L}\p{N}]/u.test(line));
+
+export function completeSkillMd(raw: string, nameWithoutOne: string): string | null {
+  if (!("error" in parseSkillMd(raw))) return raw;
+  const { fields, body } = readSkillFrontmatter(raw) ?? { fields: {} as Record<string, string>, body: raw };
+  const name = isSkillName(fields.name ?? "") ? fields.name! : nameWithoutOne, description = fields.description || firstLineWithWords(body);
+  if (!isSkillName(name) || !description) return null;
+  let replaced = false;
+  const others = (splitFrontmatter(raw)?.lines ?? []).filter((line) => {
+    if (/^\S/.test(line)) replaced = /^(?:name|description):/i.test(line);
+    return !replaced;
+  });
+  return ["---", `name: ${name}`, `description: ${yamlFrontmatterValue(description.slice(0, DESCRIPTION_MAX))}`, ...others, "---", "", body.trimStart()].join("\n");
+}
+
+function splitFrontmatter(raw: string): { lines: string[]; body: string } | null {
+  // A byte order mark (Notepad, PowerShell) would hide the opening ---.
+  const match = raw.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  return match && { lines: match[1]!.split(/\r?\n/), body: match[2] ?? "" };
+}
+
 /** The single-line `key: value` fields of a SKILL.md's frontmatter, keys lowercased; null without a frontmatter block. */
 export function readSkillFrontmatter(raw: string): { fields: Record<string, string>; body: string } | null {
-  // A byte order mark (Notepad, PowerShell) would hide the opening ---.
-  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
-  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-  if (!match) return null;
+  const split = splitFrontmatter(raw);
+  if (!split) return null;
   const fields: Record<string, string> = {};
-  const lines = match[1]!.split(/\r?\n/);
+  const { lines, body } = split;
   for (let at = 0; at < lines.length; at += 1) {
     const kv = lines[at]!.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) continue;
@@ -136,7 +155,7 @@ export function readSkillFrontmatter(raw: string): { fields: Record<string, stri
       // folded: lines of one paragraph join with a space, a blank line keeps a paragraph break
       : text.join("\n").split(/\n\s*\n/).map((paragraph) => paragraph.split("\n").map((line) => line.trim()).join(" ")).join("\n").trim();
   }
-  return { fields, body: match[2] ?? "" };
+  return { fields, body };
 }
 
 export const SKILL_WARNINGS = {

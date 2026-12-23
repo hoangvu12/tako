@@ -8,6 +8,8 @@ import type { SkillsChange } from "../../../packages/shared/skills-change.ts";
 import { APP_SKILLS_DIR } from "../app-skills/files.ts";
 import { createSkillImport } from "../app-skills/import.ts";
 import { appSkill, appSkills, replaceAppSkill } from "../app-skills/list.ts";
+import { DeviceLinkError } from "../device-link/route.ts";
+import { UNDO_STALE } from "../direct-apply.ts";
 import { BOT_SKILLS_PATH } from "../drivers/agents-skill-tools.ts";
 import type { RosterMember } from "../peer-roster.ts";
 import { PASS } from "../routes/table.ts";
@@ -287,5 +289,68 @@ describe("manage_bot_skills: what a person asks for", () => {
     expect(uses(courier)).toEqual([]);
     expect(await ask(chief, { action: "enable", skills: ["travel"], bots: ["Theirs"] })).toMatchObject({ status: 409, said: expect.stringContaining("belongs to someone else") });
     expect(uses(theirs)).toEqual([]);
+  });
+});
+
+describe("Undo", () => {
+  const elsewhere = (...bots: BotRecord[]) => bots.map(({ id, name }) => ({ id, name, owner: "Server", device: "Server" }));
+
+  it("of an import leaves the skill with a bot that got it later, and in the list while a device can't say whether one did", async () => {
+    const nova = newBot({ name: "Nova" }), quill = newBot({ name: "Quill" }), { manage, ask, lines } = conversation([nova, quill]);
+    claudeCodeSkill("pdf");
+    await ask(nova, { action: "import" });
+    const imported = lines.at(-1)!;
+    await ask(quill, { action: "enable", skills: ["pdf"] });
+    expect(await manage.undo(nova.id, imported)).toBeNull();
+    expect([named(), uses(nova), uses(quill)]).toEqual([["pdf"], [], ["pdf"]]);
+
+    const [laptop] = linkedDevices("Laptop", "Server") as [Link, Link], courier = newBot({ name: "Courier" });
+    const silent = { ...laptop, devices: () => laptop.devices().map((device) => ({ ...device, online: device.self })) };
+    const apart = conversation([nova], { link: silent, elsewhere: elsewhere(courier) });
+    claudeCodeSkill("travel");
+    await apart.ask(nova, { action: "import" });
+    expect(await apart.undoLast(nova)).toBeNull();
+    expect([named(), uses(nova)]).toEqual([["pdf", "travel"], []]);
+  });
+
+  it("changes nothing when the text changed since", async () => {
+    const nova = newBot({ name: "Nova" }), { ask, undoLast } = conversation([nova]);
+    for (const name of ["pdf", "travel"]) claudeCodeSkill(name);
+    await ask(nova, { action: "import" });
+    replaceAppSkill(appSkill("travel")!.id, { skillMd: skillMd("travel", "Our words."), files: [] });
+    expect(await undoLast(nova)).toEqual({ error: UNDO_STALE });
+    expect([named(), uses(nova)]).toEqual([["pdf", "travel"], ["pdf", "travel"]]);
+  });
+
+  it("changes nothing when a bot's device can't be reached, from the start or halfway, and passes over a deleted bot", async () => {
+    const [laptop, server, studio] = linkedDevices("Laptop", "Server", "Studio") as [Link, Link, Link];
+    const chief = newBot({ name: "Chief" }), nova = newBot({ name: "Nova" }), courier = newBot({ name: "Courier" }), runner = newBot({ name: "Runner" });
+    conversation([courier], { link: server });
+    conversation([runner], { link: studio });
+    let gone: "offline" | "silent" | undefined, asked: string[] = [];
+    const link: Link = {
+      ...laptop,
+      devices: () => laptop.devices().map((device) => ({ ...device, online: device.id !== "Studio" || gone !== "offline" })),
+      call: async (...sent) => {
+        asked.push(sent[0]);
+        if (sent[0] === "Studio" && gone) throw new DeviceLinkError(504, "Studio did not answer.");
+        return laptop.call(...sent);
+      },
+    };
+    const here = [chief, nova], away = [...elsewhere(courier), { id: runner.id, name: runner.name, owner: "Studio", device: "Studio" }];
+    const { ask, undoLast } = conversation(here, { link, elsewhere: away });
+    skillInApp("travel");
+    await ask(chief, { action: "enable", skills: ["travel"], bots: ["Runner", "Courier", "Nova", "Chief"] });
+    const all = [chief, nova, courier, runner], on = () => all.filter((bot) => uses(bot).length).map((bot) => bot.name);
+    for (const [how, why] of [["offline", "Studio is offline"], ["silent", "Studio"]] as const) {
+      [gone, asked] = [how, []];
+      expect(await undoLast(chief), how).toMatchObject({ error: expect.stringContaining(why) });
+      expect(on(), how).toEqual(["Chief", "Nova", "Courier", "Runner"]);
+      expect(asked.includes("Server"), `${how}: whether another device had to switch and switch back`).toBe(how === "silent");
+    }
+    gone = undefined;
+    here.pop();
+    expect(await undoLast(chief)).toBeNull();
+    expect(on(), "Nova was deleted").toEqual(["Nova"]);
   });
 });

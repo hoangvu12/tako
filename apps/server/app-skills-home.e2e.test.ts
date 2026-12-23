@@ -49,22 +49,27 @@ it("joins two devices' lists when a home is picked, moves with it, and changes n
   claudeCodeSkill(desktop, "review", skillMd("review", "The desktop's way."));
   claudeCodeSkill(laptop, "review", skillMd("review", "The laptop's way."));
   claudeCodeSkill(laptop, "travel", skillMd("travel"));
-  const nova = await newBot(desktop, "Nova"), quill = await newBot(laptop, "Quill"), rivet = await newBot(laptop, "Rivet");
+  for (const server of [desktop, laptop]) claudeCodeSkill(server, "minutes", skillMd("minutes"));
+  const nova = await newBot(desktop, "Nova"), moss = await newBot(desktop, "Moss"), quill = await newBot(laptop, "Quill"), rivet = await newBot(laptop, "Rivet");
   await importAll(desktop, nova);
   await importAll(laptop, quill);
-  await api(laptop, "PATCH", `/app-skills/${(await named(laptop, "travel"))!.id}`, { everyBot: true });
-  expect(await names(desktop), "each its own list before").toEqual(["review"]);
-  expect([await onFor(desktop, nova), await onFor(laptop, quill), await onFor(laptop, rivet)]).toEqual([["review"], ["review", "travel"], ["travel"]]);
+  for (const name of ["minutes", "travel"]) await api(laptop, "PATCH", `/app-skills/${(await named(laptop, name))!.id}`, { everyBot: true });
+  await api(laptop, "PATCH", `/bots/${rivet}/skills/minutes`, { enabled: false });
+  const switches = async () => [await onFor(desktop, nova), await onFor(desktop, moss), await onFor(laptop, quill), await onFor(laptop, rivet)];
+  expect(await names(desktop), "each its own list before").toEqual(["minutes", "review"]);
+  expect(await switches()).toEqual([["minutes", "review"], [], ["minutes", "review", "travel"], ["travel"]]);
 
-  const joined = ["review", "review-claude-code", "travel"];
-  const switches = async () => [await onFor(desktop, nova), await onFor(laptop, quill), await onFor(laptop, rivet)];
-  const asBefore = [["review"], ["review-claude-code", "travel"], ["travel"]];
+  const joined = ["minutes", "review", "review-claude-code", "travel"];
+  const asBefore = [["minutes", "review"], [], ["minutes", "review-claude-code", "travel"], ["travel"]];
   const everywhere = (check: (skills: AppSkillWire[]) => boolean) => async () => check(await list(desktop)) && check(await list(laptop));
   const whole = everywhere((skills) => JSON.stringify(skills.map((skill) => skill.name)) === JSON.stringify(joined) && skills.every((skill) => !skill.waiting));
   await api(desktop, "PUT", "/home", { home: desktop.id });
   await until("one list on both", whole);
   expect(await switches()).toEqual(asBefore);
+  for (const server of [desktop, laptop]) expect(await onFor(server, await newBot(server, "Later"))).toEqual(["minutes", "travel"]);
   expect(await api(desktop, "GET", `/app-skills/${(await named(desktop, "review-claude-code"))!.id}`)).toMatchObject({ text: skillMd("review-claude-code", "The laptop's way.", "Steps for review.") });
+  claudeCodeSkill(laptop, "minutes", skillMd("minutes", "Edited on the laptop."));
+  expect(await named(desktop, "minutes"), "either original can change").toMatchObject({ update: { app: "claudeCode", changedHere: false } });
 
   const mainBot = (await api<{ bots: Array<{ id: string; defaultBot?: unknown }> }>(desktop, "GET", "/bots?messages=0")).bots.find((bot) => bot.defaultBot)!.id;
   await api(desktop, "PUT", "/home", { home: laptop.id });
@@ -75,10 +80,10 @@ it("joins two devices' lists when a home is picked, moves with it, and changes n
 
   claudeCodeSkill(laptop, "travel", skillMd("travel", "Plans trips and checks prices."));
   const travel = await named(desktop, "travel");
-  expect(travel, "the other device has the newer original").toMatchObject({ update: { app: "claudeCode", changedHere: false } });
+  expect(travel, "another device has the newer original").toMatchObject({ update: { app: "claudeCode", changedHere: false } });
   await api(desktop, "POST", `/app-skills/${travel!.id}/update`, {});
   await until("the update on both", everywhere((skills) => skills.some((skill) => skill.description === "Plans trips and checks prices." && !skill.waiting && !skill.update)));
   await api(desktop, "DELETE", `/app-skills/${(await named(desktop, "review"))!.id}`);
   await until("gone from both", everywhere((skills) => !skills.some((skill) => skill.name === "review")));
-  expect(await switches()).toEqual([[], ["review-claude-code", "travel"], ["travel"]]);
+  expect(await switches()).toEqual([["minutes"], [], ["minutes", "review-claude-code", "travel"], ["travel"]]);
 }, 120_000);
