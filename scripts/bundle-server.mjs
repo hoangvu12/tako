@@ -22,6 +22,15 @@ const yamlEsmPlugin = {
   },
 };
 
+// unicode-properties, which fontkit uses, reads its table from a file beside
+// itself in Node; the one for browsers is the same table inside a module.
+const unicodeTablePlugin = {
+  name: "unicode-table",
+  setup(build) {
+    build.onResolve({ filter: /^#binary-trie$/ }, ({ resolveDir }) => ({ path: join(resolveDir, "binaryTrie.browser.js") }));
+  },
+};
+
 // ws is CommonJS and requires Node's own modules, which an ESM bundle reaches
 // only through a require of its own (esbuild otherwise throws "Dynamic require
 // of "events" is not supported" when it loads).
@@ -92,7 +101,7 @@ await build({
   lineLimit: 500,
   allowOverwrite: true,
   logLevel: "info",
-  plugins: [yamlEsmPlugin, serverLocalePlugin],
+  plugins: [yamlEsmPlugin, unicodeTablePlugin, serverLocalePlugin],
   external: ["./seal/deps.bundle.mjs"],
   banner: NODE_REQUIRE,
   // every entry reads the old env names first, whichever process starts it
@@ -137,7 +146,7 @@ for (const path of ["cmaps", "standard_fonts", "LICENSE"]) cpSync(join(root, "no
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });
 for (const file of DRAWING_FILES) copyFileSync(join(root, "node_modules", file), join(designs, "assets", builtName(file)));
-for (const name of ["canvaskit", "taffy", "design-fonts", "design-icons", "image-encoders"]) copyFileSync(join(root, "third_party", name, "LICENSES.txt"), join(designs, "licenses", `${name}.txt`));
+for (const name of ["canvaskit", "taffy", "design-fonts", "design-icons", "image-encoders", "fontkit"]) copyFileSync(join(root, "third_party", name, "LICENSES.txt"), join(designs, "licenses", `${name}.txt`));
 
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
 // policy module so the extension also works without the source checkout;

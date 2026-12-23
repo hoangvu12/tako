@@ -143,6 +143,7 @@
     "clsx": "^2.1.1",
     "croner": "10.0.1",
     "docx": "9.15.4",
+    "fontkit": "3.1.1",
     "imapflow": "2.10.0",
     "inter-ui": "4.1.1",
     "jmespath": "0.16.0",
