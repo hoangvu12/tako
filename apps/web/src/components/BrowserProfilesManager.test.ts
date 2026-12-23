@@ -88,10 +88,10 @@ describe("browser profile manager", () => {
     expect(botHtml).toContain("act inside your real Chrome");
   });
 
-  it("says on Cloud and servers that My Chrome does not apply, and keeps the built-in browser", () => {
+  it("says on servers that My Chrome does not apply, and keeps the built-in browser", () => {
     fixture.myChrome = false;
     fixture.profiles = [{ id: "work", name: "Work", browser: "chrome" }];
-    expect(list()).toContain("My Chrome is for the desktop app, where bots run on your own computer. Anywhere else, such as the cloud, there is no Chrome of yours to use, so every profile uses the built-in browser.");
+    expect(list()).toContain("My Chrome is for the desktop app, where bots run on your own computer. Anywhere else, such as your own server, there is no Chrome of yours to use, so every profile uses the built-in browser.");
     const html = page();
     expect(html).not.toContain("act inside your real Chrome");
     expect(html).toContain("Signed-in sites");
