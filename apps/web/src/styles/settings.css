@@ -334,34 +334,29 @@
   border-radius: 14px;
   box-shadow: none;
 }
-[data-settings-look] .settings-pane :is(.border-hairline\/30, .border-hairline\/40, .border-hairline\/50, .border-hairline\/60, .border-hairline\/70):not(input, textarea, select, :has(> input.bg-transparent)) {
-  border-color: transparent;
-}
 
-/* the older outlined text buttons: Grok's 24px quiet pill (sm kit button) */
 [data-settings-look] .settings-pane :is(button, a):is(.rounded-lg, .rounded-md).border:is(.text-\[12px\], .text-\[13px\]):not(.w-full, .flex-1, [role="switch"], [role="combobox"]) {
-  min-height: 24px;
-  padding: 4px 8px;
+  min-height: 28px;
+  padding: 5px 12px;
   border-width: 0;
   border-radius: 9999px;
   background-color: color-mix(in srgb, var(--color-ink) 6%, transparent);
   box-shadow: none;
   color: var(--color-ink);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 [data-settings-look] .settings-pane :is(button, a):is(.rounded-lg, .rounded-md).border:is(.text-\[12px\], .text-\[13px\]):not(.w-full, .flex-1, [role="switch"], [role="combobox"], :disabled):hover {
   background-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 
-/* the older filled buttons: Grok's 30px row pill, the accent one drawn as Grok's ink primary; a full-width one sits at the end */
 [data-settings-look] .settings-pane button:is(.rounded-lg, .rounded-md, .rounded-xl):is(.bg-accent, .bg-control, .bg-danger):is(.py-1, .py-1\.5, .py-2):not([role="switch"], [role="tab"], [aria-pressed], .border) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 30px;
+  height: 28px;
   padding-block: 0;
   padding-inline: 12px;
   border-radius: 9999px;
@@ -460,7 +455,7 @@
   overflow: visible;
   letter-spacing: -0.08px;
 }
-:root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) [class*="tracking-"] { letter-spacing: -0.08px; }
+:root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows], [data-mcp-editor]) [class*="tracking-"] { letter-spacing: -0.08px; }
 :root .settings-dialog .settings-pane [data-settings-rows] [data-settings-rows] { padding: 0; border: 0; outline: 0; border-radius: 0; }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows], .list-row, :has(.list-row)) {
   min-height: var(--row-min);

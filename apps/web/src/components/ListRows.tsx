@@ -328,6 +328,7 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
   onClick: () => void;
   disabled?: boolean;
   role?: "checkbox" | "radio" | "option";
+  tabIndex?: number;
   "data-panel-choice"?: string;
   "data-sheet-row"?: string;
   "data-bot-id"?: string;
@@ -346,7 +347,7 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
     >
       {leading}
       <RowText title={title} hint={hint} />
-      <span className="flex w-3 shrink-0 justify-end text-ink">{checked && <Icon name="check" size={12} />}</span>
+      <span className="flex w-3 shrink-0 justify-end text-ink max-sm:w-5">{checked && <Icon name="check" size={12} className="max-sm:size-5" />}</span>
     </button>
   );
 }

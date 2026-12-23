@@ -121,7 +121,7 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, botChoic
   const missing = !details && drafts.some((each) => each.urlGap || each.headers.some((row) => row.gap) || each.env.some((row) => row.gap));
 
   return (
-    <div data-mcp-editor className="mt-4 rounded-2xl border border-transparent bg-card px-1 py-3">
+    <div data-mcp-editor className="mt-4 rounded-[14px] bg-card px-1 py-3 max-sm:rounded-2xl max-sm:px-1.5">
       <div className="px-2.5 text-[13px] leading-[18px] font-medium text-ink">{adding ? t("mcp.editorNew") : t(keysOnly ? "mcp.fixKeys.title" : "mcp.editorEdit", { name: server.name })}</div>
       {keysOnly && draft && !details && (
         <div className="mt-3 space-y-3">

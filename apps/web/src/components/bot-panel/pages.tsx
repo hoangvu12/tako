@@ -21,7 +21,7 @@ import { FilesPage } from "../documents/FilesSection";
 import { useOpenDocument } from "../documents/document-data";
 import { DocumentPage } from "../documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
-import { BotSwitch, buttonCls, Card, fieldCls, LinkRow, NoteRow, RadioRow, rowCls, SwitchRow, TextRow, TrashButton } from "./rows";
+import { BotSwitch, buttonCls, Card, fieldCls, LinkRow, NoteRow, CheckRow, rowCls, SwitchRow, TextRow, TrashButton } from "./rows";
 import { MemoryLibrary } from "./MemoryLibrary";
 import { useSkillActions } from "./modals/use-skill-actions";
 import { skillRowHint } from "./skill-row-hint";
@@ -166,7 +166,8 @@ export function FolderPage({ bot }: PageContext) {
   return (
     <>
       <Card>
-        <RadioRow
+        <CheckRow
+          role="radio"
           data-panel-choice="private"
           title={t("botPanel.folder.own")}
           hint={t("botPanel.folder.ownHint")}
@@ -177,7 +178,8 @@ export function FolderPage({ bot }: PageContext) {
             if (bot.cwd) void save(null);
           }}
         />
-        <RadioRow
+        <CheckRow
+          role="radio"
           data-panel-choice="pick"
           title={t("botPanel.folder.pick")}
           hint={t("botPanel.folder.pickHint")}
