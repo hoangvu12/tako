@@ -44,6 +44,15 @@ function problemOf(error: unknown): ScreenProblem {
   return status === 404 || status === 409 ? "older" : status === 503 ? "app-closed" : "no-answer";
 }
 
+let encodersListed: Promise<unknown> | undefined;
+
+// Chromium 150 lists the computer's video encoders inside the first `new RTCPeerConnection()` and stops the page meanwhile,
+// 3-4 s on a laptop with two graphics cards. This lists them without stopping the page. Plain http pages have no VideoEncoder.
+async function listEncoders() {
+  if (!("VideoEncoder" in globalThis)) return;
+  await (encodersListed ??= VideoEncoder.isConfigSupported({ codec: "avc1.42001f", hardwareAcceleration: "prefer-hardware", width: 1280, height: 720 }));
+}
+
 function createDeviceScreen(deviceId: string): DeviceScreen {
   let state = FRESH;
   let path: ScreenPath | null = null;
@@ -82,6 +91,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       set({ access: opened.state });
       if (opened.state === "ready") {
         takeDisplays(opened.displays);
+        void listEncoders();
         if (withStill) void loadStill(state.display);
       } else set({ stills: {} });
     } catch (error) {
@@ -99,9 +109,9 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
   function startWatching(display: string, along: ScreenPath) {
     clearTimeout(takingControl);
     connection?.close();
-    connection = null;
+    const waiting = connection = { close() {}, tell() {} };
     set({ ...AT_REST, watching: true, ended: null });
-    void connect(display, along);
+    void listEncoders().then(() => { if (connection === waiting) void connect(display, along); });
   }
 
   function end(reason: ScreenEnd | null) {
