@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
 import { canAddOwnServer, pageIsOnThisComputer } from "@/lib/place-setup";
-import { Plus, Trash2 } from "../icons";
+import { Plus } from "../icons";
 import { askConfirm } from "./ConfirmDialog";
 import { openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { NavRow, NoteRow } from "./ListRows";
@@ -52,13 +52,12 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-start outline-none after:absolute after:inset-0 after:rounded-[12px] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default disabled:opacity-60">
             {body}
           </button>}
+      {status}
       {onRemove && !current && (
-        <button type="button" disabled={busy} onClick={onRemove} aria-label={t("settings.s2.servers.forget", { name: place.name })} title={t("settings.s2.servers.forget", { name: place.name })}
-          className="relative z-10 -my-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary outline-none hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-45">
-          <Trash2 size={13} aria-hidden="true" />
+        <button type="button" className="ui-button relative z-10 shrink-0" disabled={busy} onClick={onRemove} aria-label={t("vm.desktop.removeNamed", { name: place.name })}>
+          {t("confirm.remove")}
         </button>
       )}
-      {status}
     </div>
   );
 }

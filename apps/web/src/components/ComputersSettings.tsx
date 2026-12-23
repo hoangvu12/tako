@@ -61,8 +61,9 @@ export function ComputersGroup() {
       <SettingsRows>
         {computers.map((computer) => (
           <Fragment key={computer.id}>
-            <NavRow data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address}
-              value={t("settings.computers.remove")} onClick={() => open({ removing: computer })} />
+            <ItemRow data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address === computer.name ? undefined : computer.address}>
+              <button type="button" className="ui-button" aria-label={t("vm.desktop.removeNamed", { name: computer.name })} onClick={() => open({ removing: computer })}>{t("settings.computers.remove")}</button>
+            </ItemRow>
             {desktops.desktops.filter((desktop) => desktop.vpsAlias === computer.alias).map((desktop) => <BotDesktopRow key={desktop.name} desktop={desktop} on={desktops} />)}
           </Fragment>
         ))}
