@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { childThreads } from "@/lib/child-threads";
 import { configOf, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
-import { builtInBrowserEnabled } from "@/lib/feature-flags";
 import { filePreviewKind, isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { emptyRightSide, openTabs } from "@/state/right-side";
-import { hasOwnComputer } from "@/lib/place";
+import { hasOwnBrowser, hasOwnComputer } from "@/lib/place";
 import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { collectMessageFiles, splitMessageAttachments } from "../AttachmentGallery";
 import { BotAvatar } from "../Avatar";
@@ -70,8 +69,8 @@ export function HelperOffers({ bot }: { bot: Bot }) {
 
 export function BrowserOffers({ bot }: { bot: Bot }) {
   const { state } = useStore();
-  const hasBrowser = builtInBrowserEnabled(state.config) && bot.browser !== false;
-  return <OfferRows bot={bot} offers={hasBrowser ? [{ tab: { kind: "browser", botId: bot.id } }] : []} />;
+  useDeviceFacts(bot.device?.id ?? THIS_DEVICE);
+  return hasOwnBrowser(bot, configOf(bot, state.config)) && <OfferRows bot={bot} offers={[{ tab: { kind: "browser", botId: bot.id } }]} />;
 }
 
 export function ComputerOffers({ bot }: { bot: Bot }) {

@@ -133,8 +133,22 @@ describe("the right side", () => {
     expect(front({ computer: "vm" }, fromList)).toBe("browser");
 
     noteDeviceFacts("studio", { config: { features: { browser: true }, ...fromList } as AppState["config"] });
+    noteDeviceFacts("laptop", { config: { features: { browser: true } } as AppState["config"] });
     expect(front({ computer: "cloud", device: { id: "studio", name: "Studio" } })).toBe("computer");
     expect(front({ computer: "cloud", device: { id: "laptop", name: "Laptop" } }, fromList)).toBe("browser");
+  });
+
+  it("shows a bot's browser only where the bot may use one: its device has it on, and the bot has neither it nor its computer off", () => {
+    const asked = (change: Partial<Bot>) => {
+      const state = { ...start, bots: [{ ...bot("ada"), ...change }], config: { features: { browser: true } } as AppState["config"] };
+      return frontTab(after(state, { type: "toggleComputer", open: true, botId: "ada" }).rightSide!, "ada")!.kind;
+    };
+    expect(asked({})).toBe("browser");
+    expect(asked({ computer: "off" })).toBe("bot");
+    expect(asked({ browser: false })).toBe("bot");
+
+    noteDeviceFacts("shed", { config: { features: { browser: false } } as AppState["config"] });
+    expect(asked({ device: { id: "shed", name: "Shed" } })).toBe("bot");
   });
 
   it("covers the chat for one bot only, and only for a tab that can", () => {
