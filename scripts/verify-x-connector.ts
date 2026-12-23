@@ -32,15 +32,6 @@ async function open() {
   const fixture = await launchVerificationServer({ ...process.env, DUSK_TREG_URL: stub.url });
   const ui = await mountPreview(fixture, {
     entry: "/scripts/testing/whop-preview.tsx", route: "/__x.html", title: "Isolated X card",
-    extraRoutes: [
-      { path: "/api/connectors/catalog", handler: (_req, res) => {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ configured: true, mode: "self-hosted", source: "curated",
-          cards: [["gmail", "Gmail", "gmail.com"], ["slack", "Slack", "slack.com"], ["twitter", "X (Twitter)", "x.com"]].map(([slug, label, domain]) => ({ slug, label, blurb: "Connect your account", logo: null, domain })) }));
-      } },
-      { path: /^\/api\/connectors(?:\/connected)?$/, handler: (_req, res) => {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ services: {} }));
-      } },
-    ],
   });
   opened.push({ fixture, ui });
   const pairing = await fixtureApi(fixture.info.url)("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });

@@ -28,8 +28,8 @@ const keyOf = (pathAndQuery) => createHash("sha256").update(pathAndQuery).digest
  * any query on its path */
 const BOOT_PATHS = (selected) => [
   "/api/brand", "/api/auth/session", "/api/config", "/api/instances", "/api/live/call", "/api/routines", "/api/webhooks",
-  "/api/notifications", "/api/inbox", "/api/computer/egress", "/api/connectors/connected",
-  "/api/connectors/catalog", "/api/connectors/directory", "/api/mcp/servers", "/api/logins",
+  "/api/notifications", "/api/inbox", "/api/computer/egress", "/api/connectors/accounts",
+  "/api/connectors/apps", "/api/connectors/directory", "/api/mcp/servers", "/api/logins",
   `/api/bots?messages=200&selected=${selected}`, "/api/bots?messages=200", "/api/bots?messages=0", "/api/transcripts?limit=50",
 ];
 

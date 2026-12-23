@@ -70,36 +70,28 @@ describe("the order summary", () => {
 });
 
 describe("the email review", () => {
-  const review = (slug: string, args: unknown) => mailOf({ slug, arguments: args })?.review;
+  const full = { to: ["a@x.com"], subject: "Hi", text: "Hello" };
+  const review = (args: unknown) => mailOf({ slug: "EMAIL_SEND_MESSAGE", arguments: args })?.review;
 
-  it("shows everyone and everything an email goes out with", () => {
-    expect(review("GMAIL_SEND_EMAIL", { recipient_email: "a@x.com", extra_recipients: ["b@x.com"], cc: ["c@x.com"], bcc: ["d@x.com"], subject: "Hi", body: "Hello", attachment: { name: "plan.pdf", s3key: "k" } }))
-      .toEqual({ app: "Gmail", to: ["a@x.com", "b@x.com"], cc: ["c@x.com"], bcc: ["d@x.com"], subject: "Hi", body: "Hello", files: [{ name: "plan.pdf" }] });
-    expect(review("OUTLOOK_SEND_EMAIL", { to_email: "a@x.com", subject: "Hi", body: "Hello" }))
-      .toEqual({ app: "Outlook", to: ["a@x.com"], subject: "Hi", body: "Hello" });
-    expect(review("GMAIL_REPLY_TO_THREAD", { thread_id: "t", message_body: "Thanks!", recipient_email: "a@x.com" }))
-      .toMatchObject({ app: "Gmail", reply: true, body: "Thanks!" });
-    expect(review("GMAIL_SEND_EMAIL", { bcc: ["d@x.com"], body: "Hello" }), "only a Bcc").toMatchObject({ to: [], bcc: ["d@x.com"] });
+  it("shows everyone and everything an email from the person's own mailbox goes out with", () => {
+    expect(review({ ...full, to: ["a@x.com", "b@x.com"], cc: ["c@x.com"], bcc: ["d@x.com"], attachments: ["/work/plan.pdf"], account: "me@x.com", mailbox: "INBOX", reply_to_uid: 4 }))
+      .toEqual({ app: "Email", to: ["a@x.com", "b@x.com"], cc: ["c@x.com"], bcc: ["d@x.com"], subject: "Hi", body: "Hello", files: [{ name: "plan.pdf" }] });
+    expect(review({ bcc: ["d@x.com"], subject: "Hi", text: "Hello" }), "only a Bcc").toMatchObject({ to: [], bcc: ["d@x.com"] });
   });
 
-  it("knows an email it can't show whole for an email, and tells other sends apart", () => {
-    const full = { recipient_email: "a@x.com", body: "Hello" };
-    for (const [slug, args] of [
-      ["GMAIL_SEND_DRAFT", { draft_id: "d1" }], ["GMAIL_FORWARD_MESSAGE", { message_id: "m1" }], ["SENDGRID_SEND_EMAIL", full],
-      ["GMAIL_SEND_EMAIL", { ...full, body: "" }], ["GMAIL_SEND_EMAIL", { body: "Hello" }], ["GMAIL_SEND_EMAIL", { ...full, reply_to: "b@x.com" }],
-      ["GMAIL_SEND_EMAIL", { ...full, cc: { address: "b@x.com" } }], ["GMAIL_SEND_EMAIL", { ...full, attachment: { s3key: "k" } }],
-      ["COMPOSIO_PROXY_EXECUTE", { code: 'run_tool("GMAIL_SEND_EMAIL", {})' }], ["COMPOSIO_PROXY_EXECUTE", { endpoint: "/gmail/v1/users/me/messages/send" }],
-    ] as const) expect(mailOf({ slug, arguments: args }), `${slug} ${JSON.stringify(args)}`).toEqual({ review: null });
-    for (const slug of ["SLACK_SEND_MESSAGE", "GMAIL_FETCH_EMAILS", "GMAIL_CREATE_EMAIL_DRAFT", "OUTLOOK_CREATE_CALENDAR_EVENT", "OUTLOOK_RESPOND_CALENDAR_EVENT", "OUTLOOK_CREATE_DRAFT_REPLY", "COMPOSIO_PROXY_EXECUTE"]) expect(mailOf({ slug, arguments: { text: "Hi" } }), slug).toBeNull();
+  it("knows an email it can't show whole for an email, and tells other calls apart", () => {
+    for (const args of [{ ...full, text: "" }, { ...full, to: [] }, { ...full, reply_to: "b@x.com" }, { ...full, cc: { address: "b@x.com" } }, { ...full, attachments: [{ id: "k" }] }]) {
+      expect(review(args), JSON.stringify(args)).toBeNull();
+    }
+    for (const slug of ["EMAIL_READ_MESSAGE", "slack/slack_post_message"]) expect(mailOf({ slug, arguments: full }), slug).toBeNull();
   });
 
-  it("writes edits where each app reads them, and refuses an address that is not one", () => {
+  it("writes edits where the mailbox reads them, and refuses an address that is not one", () => {
     expect(normalizeEmailEdits({ to: "a@x.com; nope" })).toBeNull();
     expect(normalizeEmailEdits({ body: "  " })).toBeNull();
-    const outlook = { slug: "OUTLOOK_SEND_EMAIL", arguments: { to_email: "a@x.com", subject: "Hi", body: "Hello" } };
-    expect(editedEmailArguments(outlook, { to: ["b@x.com", "c@x.com"], subject: "Hey" })).toEqual({ to_email: "b@x.com, c@x.com", subject: "Hey", body: "Hello" });
-    const gmail = { slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "a@x.com", extra_recipients: ["b@x.com"], body: "Hello" } };
-    expect(editedEmailArguments(gmail, { to: ["c@x.com"] })).toEqual({ recipient_email: "c@x.com", body: "Hello" });
+    const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { ...full, cc: ["c@x.com"], reply_to_uid: 4 } };
+    expect(editedEmailArguments(call, { to: ["b@x.com", "e@x.com"], cc: [], body: "Hey" })).toEqual({ to: ["b@x.com", "e@x.com"], cc: [], subject: "Hi", text: "Hey", reply_to_uid: 4 });
+    expect(editedEmailArguments(call, { subject: "Later" })).toEqual({ ...call.arguments, subject: "Later" });
   });
 });
 
