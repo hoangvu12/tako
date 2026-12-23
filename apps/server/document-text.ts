@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { promisify } from "node:util";
 
 import { whichOnPath } from "./bot-box/detect.ts";
@@ -97,30 +97,32 @@ function sheetText(xml: string, shared: string[]): string {
   return rows.join("\n");
 }
 
-const numbered = (pattern: RegExp) => (entries: ZipMember[]) => entries
-  .map((entry) => ({ entry, n: Number(pattern.exec(entry.name)?.[1]) }))
-  .filter((item) => Number.isFinite(item.n))
-  .sort((a, b) => a.n - b.n)
-  .map((item) => item.entry);
+const attribute = (tag: string, name: string): string => decodeXml(new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? "");
 
 async function zipDocumentText(path: string, extension: string): Promise<string> {
   const entries = await readZipDirectory(path, ZIP_MAX_ENTRIES);
   const member = (name: string) => entries.find((entry) => entry.name === name);
   const read = async (entry: ZipMember | undefined) => entry ? (await readZipMember(path, entry, MEMBER_MAX_BYTES)).toString("utf8") : "";
+  const listedParts = async (folder: "ppt" | "xl", list: string, item: RegExp) => {
+    const relationships = (await read(member(`${folder}/_rels/${list}.rels`))).matchAll(/<Relationship\b[^>]*>/g);
+    const targets = new Map([...relationships].map(([tag]) => [attribute(tag, "Id"), attribute(tag, "Target")]));
+    return [...(await read(member(`${folder}/${list}`))).matchAll(item)].map(([tag]) => ({
+      name: attribute(tag, "name"),
+      part: member(posix.resolve(`/${folder}`, targets.get(attribute(tag, "\\w+:id")) ?? "").slice(1)),
+    }));
+  };
   if (extension === ".docx") return runsText(await read(member("word/document.xml")), "w");
   if (extension === ".pptx") {
-    const slides = numbered(/^ppt\/slides\/slide(\d+)\.xml$/)(entries);
+    const slides = await listedParts("ppt", "presentation.xml", /<p:sldId\b[^>]*>/g);
     const parts: string[] = [];
-    for (const [index, slide] of slides.entries()) parts.push(`Slide ${index + 1}\n${runsText(await read(slide), "a").trim()}`);
+    for (const [index, slide] of slides.entries()) parts.push(`Slide ${index + 1}\n${runsText(await read(slide.part), "a").trim()}`);
     return parts.join("\n\n");
   }
   if (extension === ".xlsx") {
     const shared = [...(await read(member("xl/sharedStrings.xml"))).matchAll(/<si>([\s\S]*?)<\/si>/g)]
       .map((item) => decodeXml([...item[1]!.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join("")));
-    const names = [...(await read(member("xl/workbook.xml"))).matchAll(/<sheet\b[^>]*\bname="([^"]*)"/g)].map((m) => decodeXml(m[1]!));
-    const sheets = numbered(/^xl\/worksheets\/sheet(\d+)\.xml$/)(entries);
     const parts: string[] = [];
-    for (const [index, sheet] of sheets.entries()) parts.push(`Sheet: ${names[index] ?? `Sheet${index + 1}`}\n${sheetText(await read(sheet), shared)}`);
+    for (const sheet of await listedParts("xl", "workbook.xml", /<(?:\w+:)?sheet\b[^>]*>/g)) parts.push(`Sheet: ${sheet.name}\n${sheetText(await read(sheet.part), shared)}`);
     return parts.join("\n\n");
   }
   return openDocumentText(await read(member("content.xml")));
