@@ -99,7 +99,7 @@ function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowS
 /** A quiet status line: a slow breath while it works, then what came in, or what went wrong. */
 function StatusLine({ state, line, ...rest }: { state: "working" | "done" | "failed"; line: string; "data-bring-run"?: string; "data-bring-notes"?: string }) {
   return (
-    <p role="status" aria-live="polite" {...rest} className="place-reveal m-0 mt-3 flex items-start gap-2 px-1 text-start text-[13px] leading-[18px] text-ink-secondary">
+    <p role="status" aria-live="polite" {...rest} className="place-reveal m-0 mt-3 flex items-start gap-2 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-start text-[13px] leading-[18px] text-ink-secondary">
       {state === "working"
         ? <span aria-hidden="true" className="funnel-wait mt-[6px] inline-block size-1.5 shrink-0 rounded-full bg-ink/60" />
         : state === "failed"
@@ -295,7 +295,7 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport, step = fals
 
   return (
     <div data-bring-in="" className="w-full">
-      {finds === null && <p role="status" data-bring-looking="" className="mb-6 text-[13px] leading-[18px] text-ink-tertiary">{t("bring.looking")}</p>}
+      {finds === null && <p role="status" data-bring-looking="" className="mb-6 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[13px] leading-[18px] text-ink-tertiary">{t("bring.looking")}</p>}
       {source && (
         <MemorySource find={source} state={rowState(source)} busy={busy} said={said}
           onImport={() => { setSourceLast(true); onImport?.(source); }} />
