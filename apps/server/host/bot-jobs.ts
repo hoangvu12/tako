@@ -222,6 +222,13 @@ export function createBotJobs(deps: BotJobsDeps) {
     return { status: 200, body: { receipts, ...after } };
   }
 
+  function stop(askingBotId: string, jobId: string, by: StoppedBy): boolean {
+    const job = coordinator.node(jobId);
+    if (!job?.job || job.requester.botId !== askingBotId || ended(job)) return false;
+    coordinator.cancelAssignment(jobId, by.kind === "person" ? "Stopped by the person" : `Stopped by ${by.name}`, by, true);
+    return true;
+  }
+
   return {
     send,
     take,
@@ -234,11 +241,11 @@ export function createBotJobs(deps: BotJobsDeps) {
       coordinator.tick();
     },
 
-    stop(askingBotId: string, jobId: string, by: StoppedBy): boolean {
-      const job = coordinator.node(jobId);
-      if (!job?.job || job.requester.botId !== askingBotId || ended(job)) return false;
-      coordinator.cancelAssignment(jobId, by.kind === "person" ? "Stopped by the person" : `Stopped by ${by.name}`, by, true);
-      return true;
+    stop,
+
+    stopRunningIn(threadId: string): void {
+      const job = coordinator.active().find((node) => node.job && node.threadId === threadId && node.status === "running");
+      if (job) stop(job.requester.botId!, job.id, { kind: "person" });
     },
   };
 }
