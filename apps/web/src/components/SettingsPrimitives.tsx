@@ -110,7 +110,7 @@ export function SettingsFold({ title, hint, open, onToggle, children }: { title:
   return (
     <section className="flex flex-col">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
-        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-start outline-none max-sm:px-4 hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
         <span className="min-w-0 flex-1">
           <span data-row-title="" className="block text-ink">{title}</span>
           <span data-row-hint="" className="block text-ink-secondary">{hint}</span>
