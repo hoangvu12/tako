@@ -3870,7 +3870,7 @@ const lastReply = new Map<string, string>();
 const stoppedTurns = new Map<string, string | undefined>(), personStops = new PersonStops();
 const streamedReplies = createStreamedReply({
   store,
-  speaksBySend: ({ threadId, providerInstanceId }) => registry.get(providerInstanceId ?? "")?.adapter.capabilities.agentsMcp === true && Boolean(store.botByThread(threadId)) && speaksToPerson(threadId) && !botApiThread(threadId) && !openedThread(threadId) && (!coordinator.assignerOf(threadId) || runsNotice(coordinator.active(), threadId)),
+  speaksBySend: ({ threadId, providerInstanceId }) => registry.get(providerInstanceId ?? "")?.adapter.capabilities.agentsMcp === true && Boolean(store.botByThread(threadId)) && speaksToPerson(threadId) && !botApiThread(threadId) && !openedThread(threadId) && (!coordinator.worksForBot(threadId) || runsNotice(coordinator.active(), threadId)),
 });
 // The turn each thread runs, from its start to its end, and nothing once the thread is idle: what Stop and the rescue check.
 const liveTurns = new LiveTurns((threadId) => { const owner = store.botByThread(threadId); return Boolean(owner && threadBusy(owner.id, threadId)); });
@@ -5994,7 +5994,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const capContinues = !event.ok && turnStops.read(event.threadId, completedTurnId)?.handoffPath !== undefined;
       // Judged now: an assignment reports its own failure, and has ended by the time the thread settles.
       const failed = !event.ok && !stopped && !lazyClaimAlreadyReported && !computerParked && !capContinues && !routineRun && !activeRoutineRunForThread(event.threadId);
-      const broken = failed && !coordinator.assignerOf(event.threadId) ? bot : undefined;
+      const broken = failed && !coordinator.worksForBot(event.threadId) ? bot : undefined;
       const failureDetail = turnStops.failureCause(event) ?? "the run ended without a result";
       // Filed once the thread has settled, so the Chief's retry finds it free. A turn the person stopped is cancelled, whatever its engine said.
       const facts = { ...turnStops.read(event.threadId, event.turnId)?.flags, stopReason: directRequestOwners.get(event.threadId)?.stopped ? "cancelled" : event.stopReason };
@@ -6002,7 +6002,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const fileIncident = () => { if (broken && (!held || limitTakeover.firstIncident(broken.id, broken.modelSelection, held, facts.limitResetsAt))) reportIncident({ kind: "failed", bot: broken, threadId: event.threadId, detail: failureDetail, notified: Boolean(held) }); };
       if (failed && bot) void quotaSwitch.turnFailed(bot, event, internal);
       else if (bot && event.ok) quotaSwitch.turnSucceeded(bot, event.threadId);
-      if (bot && event.ok && !stopped && completedTurnId && !routineRun && !coordinator.assignerOf(event.threadId)) askCards.ownQuestion(bot.id, event.threadId, completedTurnId);
+      if (bot && event.ok && !stopped && completedTurnId && !routineRun && !coordinator.worksForBot(event.threadId)) askCards.ownQuestion(bot.id, event.threadId, completedTurnId);
       const lastReported = turnUsage.get(event.threadId);
       turnUsage.delete(event.threadId);
       const lastContext = turnContext.get(event.threadId);
@@ -6157,7 +6157,7 @@ function runtimeWorkPending(threadId: string): boolean {
 
 const { reportIncident, retryThread } = createFailureNotices({
   store, notify, threadBusy, startTurn, quietThread: (_botId, threadId) => proactive.fence.confines(threadId) || botApiThread(threadId), threadLanguage,
-  assignerOf: (threadId) => coordinator.assignerOf(threadId),
+  worksForBot: (threadId) => coordinator.worksForBot(threadId),
   threadSettling: (threadId) => settlingTurns.has(threadId), threadQueued: (botId, threadId) => queuedThreadPosition(botId, threadId) !== null,
   continueRequest: (botId, threadId, text) => startTurn(botId, text, { threadId, unattended: true, cardContinuation: true, requestMessageId: directRequestOwners.get(threadId)?.messageId }),
 });

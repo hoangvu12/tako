@@ -24,7 +24,7 @@ async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, Scripted
 }
 
 beforeAll(async () => {
-  bots = await launchScriptedBots(["desktop-d", "server-a"]);
+  bots = await launchScriptedBots(["desktop-d", "server-a"], { wires: true });
   [here, there] = bots.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 
@@ -85,6 +85,44 @@ it.concurrent("sends files along with a request and a change, and brings back th
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
+it.concurrent("takes changes, words in the working bot's own chat and a stop while subagents of two jobs work, and answers once with the file", async () => {
+  const [desk, press] = await pair("Tale");
+  const page = bots.file(press, "meeting.md", "# The meeting");
+  bots.script(desk,
+    { key: "tale-go", match: ["TALE-GO"], steps: [ask(press, "Summary", "TALE-SUMMARY: make a page of the meeting"), ask(press, "Poster", "TALE-POSTER: print a poster")], reply: "Asked." },
+    { key: "tale-read", ...ended });
+  bots.script(press,
+    { key: "tale-summary", match: ["TALE-SUMMARY"], steps: [{ tool: "start_thread", arguments: { title: "Summary page", message: "TALE-PAGE: make it" } }], reply: "I've started a subagent." },
+    { key: "tale-page", match: ["TALE-PAGE"], steps: [{ tool: "attach_file", arguments: { path: page } }], readyFile: bots.gate("page-runs"), gateFile: bots.gate("page"), echoSteered: true, reply: "Page made" },
+    { key: "tale-poster", match: ["TALE-POSTER"], steps: [{ tool: "start_thread", arguments: { title: "Poster art", message: "TALE-ART: draw it" } }], reply: "I've started a subagent." },
+    { key: "tale-art", match: ["TALE-ART"], readyFile: bots.gate("art-runs"), gateFile: bots.gate("art"), reply: "Drawn." },
+    { key: "tale-lunch", match: ["TALE-LUNCH"], reply: "Soup." },
+    { key: "tale-done", match: ["#Summary page finished"], reply: "The page is attached." });
+  await bots.say(desk, "TALE-GO");
+  await Promise.all([bots.reached("page-runs"), bots.reached("art-runs")]);
+  const subagent = (await bots.tasks(press)).find((task) => task.title === "Summary page")!.threadId, summary = await jobId(desk, "Summary");
+  for (const change of ["TALE-LONGER", "TALE-PICTURES"]) {
+    bots.script(press, { key: change, match: [change], steps: [{ tool: "message_thread", arguments: { thread_id: subagent, message: `Also: ${change}` } }], reply: "I've passed it on." });
+    bots.script(desk, { key: `${change}-sent`, match: [`SAY-${change}`], steps: [{ arguments: { job: summary, message: change } }], reply: "Told them." });
+    await bots.say(desk, `SAY-${change}`);
+    await soon(() => bots.ran(change)).toEqual(1);
+  }
+  await bots.say(press, "TALE-LUNCH");
+  await soon(async () => (await bots.messages(there, press.threadId)).some((row) => row.role === "bot" && row.text === "Soup.")).toEqual(true);
+  expect((await bots.api(here, "POST", `bots/${desk.id}/bot-jobs/${await jobId(desk, "Poster")}/stop`)).body).toEqual({ stopped: true });
+  await soon(() => states(desk)).toEqual({ Summary: "working", Poster: "stopped" });
+  bots.open("page");
+
+  await soon(() => states(desk)).toEqual({ Summary: "replied", Poster: "stopped" });
+  await soon(() => bots.answers(desk).length).toEqual(1);
+  expect(bots.answers(desk)[0]).toMatch(/^The page is attached\./);
+  expect(Object.values(bots.copies(bots.answers(desk)[0]!))).toEqual(["# The meeting"]);
+  expect(bots.prompt("tale-done")).toMatch(/Page made.*TALE-LONGER.*TALE-PICTURES/s);
+  expect([(await bots.half(press, desk)).length, bots.ran("tale-read"), bots.ran("tale-page")]).toEqual([1, 1, 1]);
+  expect(await bots.jobLines(press)).toHaveLength(2);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
 it.concurrent("keeps a job from each side apart when both bots ask each other at once", async () => {
   const [desk, press] = await pair("Both");
   bots.script(desk,
@@ -120,10 +158,11 @@ it.concurrent("takes the asking bot's words, or the person's on the other device
     { key: "query-paper", match: ["Thick paper"], reply: "Card: thick paper." });
   await bots.say(desk, "QUERY-GO");
   await soon(() => states(desk)).toEqual({ Poster: "needs-answer", Card: "needs-answer" });
-  const at = (await bots.jobLines(desk)).find((line) => line.title === "Card")!.at!, [half] = await bots.half(press, desk);
-  expect(at).toMatchObject({ botId: press.id, threadId: half!.threadId });
-  const { requestId } = (await bots.messages(there, at.threadId)).find((row) => row.id === at.messageId)!.card!;
-  expect((await bots.api(there, "POST", `threads/${at.threadId}/respond`, { requestId, behavior: "answer", message: "Thick paper" })).status).toBe(200);
+  const lines = await bots.jobLines(desk), [half] = await bots.half(press, desk);
+  const cards = (await bots.messages(there, half!.threadId)).filter((row) => row.card);
+  expect(cards.map((row) => [row.card!.subtitle, row.id])).toEqual([["How long?", lines.find((line) => line.title === "Poster")!.at!.messageId], ["Which paper?", lines.find((line) => line.title === "Card")!.at!.messageId]]);
+  const { requestId } = cards[1]!.card!;
+  expect((await bots.api(there, "POST", `threads/${half!.threadId}/respond`, { requestId, behavior: "answer", message: "Thick paper" })).status).toBe(200);
   bots.script(desk, { key: "query-tell", match: ["QUERY-TELL"], steps: [{ arguments: { job: await jobId(desk, "Poster"), message: "QUERY-TWO: two metres" } }], reply: "Told them." });
   await bots.say(desk, "QUERY-TELL");
 
@@ -160,6 +199,32 @@ it.concurrent("stops a job on the other device with its subagent, and doesn't st
   await soon(async () => (await bots.tasks(press)).find((task) => task.title === "Globe parts")?.busy ?? false).toEqual(false);
   await bots.settled(desk);
   expect(bots.ran("halt-read")).toBe(0);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("gives a job, and what is added to it, once each when the other device's replies get lost", async () => {
+  const [desk, press] = await pair("Echo"), wire = bots.wires[1]!;
+  const sentTwiceWithoutReply = async (route: string, send: () => Promise<void>) => {
+    const sent = () => wire.passed.filter((one) => one.route === route).length, before = sent();
+    const hear = wire.replaceAnswer((one) => one.route === route, { status: 504, error: "Too slow." });
+    await send();
+    await soon(() => sent() >= before + 2).toEqual(true);
+    hear();
+  };
+  bots.script(desk, { key: "echo-go", match: ["ECHO-GO"], steps: [ask(press, "Cards", "ECHO-CARDS: print them")], reply: "Asked." }, { key: "echo-read", ...ended });
+  bots.script(press, { key: "echo-cards", match: ["ECHO-CARDS"], readyFile: bots.gate("cards-run"), gateFile: bots.gate("cards"), echoSteered: true, reply: "Cards printed" });
+  await sentTwiceWithoutReply("bot-job-open", () => bots.say(desk, "ECHO-GO"));
+  await soon(() => states(desk)).toEqual({ Cards: "working" });
+  await bots.reached("cards-run");
+  const cards = await jobId(desk, "Cards");
+  bots.script(desk, { key: "echo-change", match: ["ECHO-MORE"], steps: [{ arguments: { job: cards, message: "ECHO-GOLD: in gold" } }], reply: "Told them." });
+  await sentTwiceWithoutReply("bot-job-change", () => bots.say(desk, "ECHO-MORE"));
+  bots.open("cards");
+
+  await soon(() => bots.answers(desk)).toEqual([expect.stringMatching(/^Cards printed.*ECHO-GOLD: in gold/s)]);
+  const [half] = await bots.half(press, desk);
+  expect((await bots.messages(there, half!.threadId)).filter((row) => row.jobPart && !row.forModel).map((row) => row.jobPart!.part)).toEqual(["request", "change", "answer"]);
+  expect([bots.ran("echo-cards"), (await bots.jobLines(press)).length]).toEqual([1, 1]);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

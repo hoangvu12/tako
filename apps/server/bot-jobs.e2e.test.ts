@@ -266,6 +266,23 @@ it.concurrent("keeps a chat between two bots while a job in it waits, and ends t
   expect(bots.unplanned(desk)).toEqual([]);
 }, 120_000);
 
+it.concurrent("keeps a job from work a webhook started in a conversation of its own between the two bots", async () => {
+  const [desk, press] = await pair("Hook");
+  bots.script(desk,
+    { key: "hook-own", match: ["HOOK-OWN"], steps: [ask(press, "Menu", "HOOK-MENU: print it")], reply: "Asked." },
+    { key: "hook-run", match: ["HOOK-RUN"], steps: [ask(press, "Order", "HOOK-ORDER: note it")], reply: "Asked." },
+    { key: "hook-read", ...ended });
+  bots.script(press, { key: "hook-menu", match: ["HOOK-MENU"], reply: "Printed." }, { key: "hook-order", match: ["HOOK-ORDER"], reply: "Noted." });
+  await bots.say(desk, "HOOK-OWN");
+  const { credential } = (await bots.api(server, "POST", "webhooks", { name: "Orders", prompt: "HOOK-RUN: pass it on", botId: desk.id })).body;
+  expect((await fetch(credential.url, { method: "POST", headers: { authorization: `Bearer ${credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text: "one table" }) })).status).toBe(202);
+
+  await soon(() => bots.answers(desk).sort()).toEqual(["Noted.", "Printed."]);
+  const asked = await Promise.all((await bots.half(press, desk)).map(async ({ threadId }) => (await bots.messages(server, threadId)).filter((row) => row.jobPart?.part === "request").map((row) => row.text)));
+  expect(asked.sort()).toEqual([["HOOK-MENU: print it"], ["HOOK-ORDER: note it"]]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
 it.concurrent("lets the person read a chat between two bots, but not write in it", async () => {
   const [desk, press] = await pair("Read");
   bots.script(desk, { key: "read-go", match: ["READ-GO"], steps: [ask(press, "Note", "READ-NOTE: say hello")], reply: "Asked." }, { key: "read-read", ...ended });

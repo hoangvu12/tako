@@ -217,7 +217,8 @@ export interface Coordinator {
   cancelAssignment(id: string, reason: string, by: StoppedBy, quiet: boolean): void;
   restartAssignment(id: string, note: string): boolean;
   activeDirect(threadId: string): boolean;
-  assignerOf(threadId: string): HandoffView | undefined;
+  /** A bot, here or on another Device, waits for what this thread works on. */
+  worksForBot(threadId: string): boolean;
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
   /** The running turn of `id` opens this thread, or writes to it: `id` stays open until the thread's result was given to

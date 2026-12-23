@@ -13,7 +13,7 @@ type PeerAsk = NonNullable<Message["peerAsk"]>;
 
 export interface FailureNoticeDeps {
   store: Pick<Store, "bot" | "taskByThread" | "activePath">;
-  assignerOf(threadId: string): unknown;
+  worksForBot(threadId: string): boolean;
   notify(notification: Notification | null): void;
   threadBusy(botId: string, threadId: string): boolean;
   startTurn(botId: string, text: string, opts: { threadId: string; unattended?: boolean; peerAsk: PeerAsk }): Promise<unknown>;
@@ -93,7 +93,7 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
   function reportIncident(input: { kind: IncidentKind; bot: BotRecord; threadId: string; detail: string; notified?: boolean }): void {
     const { bot, threadId } = input;
     if (deps.quietThread?.(bot.id, threadId)) return;
-    if (deps.assignerOf(threadId)) return;
+    if (deps.worksForBot(threadId)) return;
     const task = store.taskByThread(bot.id, threadId);
     const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
     if (ledger.note(threadId).muted) return;

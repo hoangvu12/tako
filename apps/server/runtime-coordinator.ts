@@ -492,14 +492,13 @@ export class RuntimeCoordinator implements Coordinator {
     return this.live().some(n => n.assignee.destination.threadId === threadId);
   }
 
-  assignerOf(threadId: string): HandoffView | undefined {
+  worksForBot(threadId: string): boolean {
     this.ready();
-    for (const n of this.live()) {
-      if (!n.parentId || n.assignee.destination.threadId !== threadId) continue;
-      const parent = this.store.get(n.parentId);
-      if (parent && !isTerminal(parent)) return view(parent);
-    }
-    return undefined;
+    return this.live().some(n => {
+      if (n.assignee.destination.threadId !== threadId) return false;
+      const parent = n.parentId ? this.store.get(n.parentId) : undefined;
+      return n.requester.device !== undefined || (parent !== undefined && !isTerminal(parent));
+    });
   }
 
   awaitingTeammateThreads(): Set<string> {

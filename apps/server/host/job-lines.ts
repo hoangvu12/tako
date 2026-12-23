@@ -64,7 +64,8 @@ export function createJobLines(deps: JobLinesDeps) {
     if (job.device) return deps.needsAway(job.id);
     if (job.decide) return undefined;
     for (const threadId of [...(job.status === "waiting" && (job.question !== undefined || job.cards?.length) ? [job.threadId] : []), ...threadsOf(job)]) {
-      const wait = openPersonWait(store.activePath(threadId));
+      const rows = store.activePath(threadId).filter((row) => !row.jobPart || row.jobPart.id === job.id || job.cards?.includes(row.id));
+      const wait = openPersonWait(rows);
       if (wait) return { state: wait.kind === "approval" || wait.kind === "review" ? "needs-ok" : "needs-answer", at: { botId: job.botId, threadId, messageId: wait.messageId } };
     }
     return undefined;

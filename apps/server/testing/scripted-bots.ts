@@ -22,12 +22,12 @@ export function soon<T>(read: () => T | Promise<T>) {
 export type ScriptedBot = { id: string; threadId: string; server: LinkedServer };
 
 /** Real servers whose bots do what the test wrote down for them, read back through the API as a person's app reads them. */
-export async function launchScriptedBots(hosts: string[]) {
+export async function launchScriptedBots(hosts: string[], options: { wires?: boolean } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "dusk-scripted-bots-"));
   const withGit = join(scratch, "bin");
   mkdirSync(withGit);
   symlinkSync(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(), join(withGit, "git"));
-  const linked = await launchLinkedServers(hosts, { scripted: true, pathFirst: withGit });
+  const linked = await launchLinkedServers(hosts, { ...options, scripted: true, pathFirst: withGit });
   const scripts = new Map<string, ScriptEntry[]>();
 
   const api = async (server: LinkedServer, method: string, path: string, body?: unknown) => {
@@ -42,6 +42,7 @@ export async function launchScriptedBots(hosts: string[]) {
 
   return {
     servers: linked.servers,
+    wires: linked.wires,
     api,
     turns,
     tasks,

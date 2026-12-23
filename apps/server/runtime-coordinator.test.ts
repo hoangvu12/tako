@@ -625,14 +625,14 @@ describe("RuntimeCoordinator: stops", () => {
     expect(w.coordinator.node(b.id)?.status).toBe("running");
     expect(w.coordinator.node(t.id)?.status).toBe("queued");
     expect(w.coordinator.outstandingFor("chief-chat").map(n => n.id).sort()).toEqual([b.id, t.id].sort());
-    expect(w.coordinator.assignerOf("builder-work")?.id).toBe("gen-1");
+    expect(w.coordinator.worksForBot("builder-work")).toBe(true);
     w.coordinator.stopAwaitingDirect("chief-chat");
     expect(w.coordinator.node(t.id)).toMatchObject({ status: "cancelled", result: "Stopped before it started" });
     expect(w.coordinator.node(b.id)).toMatchObject({ status: "cancelled", result: "Stopped with the request it was for", reported: true });
     expect(w.coordinator.node("gen-1")).toMatchObject({ status: "cancelled", result: "Stopped by user" });
     expect(w.host.runs[0]!.signal.aborted).toBe(true);
     expect(w.coordinator.outstandingFor("chief-chat")).toEqual([]);
-    expect(w.coordinator.assignerOf("builder-work")).toBeUndefined();
+    expect(w.coordinator.worksForBot("builder-work")).toBe(false);
     expect(w.coordinator.active()).toEqual([]);
   });
 });
@@ -717,7 +717,7 @@ describe("RuntimeCoordinator: read models", () => {
     expect(w.coordinator.awaitingTeammateThreads().has("tester-work")).toBe(false);
   });
 
-  it("activeDirect, assignerOf, outstandingFor and liveEdges follow the tree", async () => {
+  it("activeDirect, worksForBot, outstandingFor and liveEdges follow the tree", async () => {
     const w = world(hold);
     expect(w.coordinator.activeDirect("builder-work")).toBe(false);
     const { node: b } = send(w, chief, "gen-1", undefined, builder, "Build it");
@@ -730,8 +730,8 @@ describe("RuntimeCoordinator: read models", () => {
     expect(w.coordinator.activeDirect("builder-work")).toBe(true);
     expect(w.coordinator.activeDirect("chief-chat")).toBe(true);
     expect(w.coordinator.activeDirect("scout-work")).toBe(true);
-    expect(w.coordinator.assignerOf("builder-work")).toMatchObject({ id: "gen-1", status: "source" });
-    expect(w.coordinator.assignerOf("chief-chat")).toBeUndefined();
+    expect(w.coordinator.worksForBot("builder-work")).toBe(true);
+    expect(w.coordinator.worksForBot("chief-chat")).toBe(false);
     expect(w.coordinator.outstandingFor("chief-chat").map(n => n.id).sort()).toEqual([b.id, r.id].sort());
     expect(w.coordinator.outstandingFor("builder-work")).toEqual([]);
     expect(w.coordinator.liveEdges()).toEqual([
@@ -755,7 +755,7 @@ describe("RuntimeCoordinator: read models", () => {
       { sourceBotId: "builder", targetBotId: "tester", state: "queued", threadId: "tester-work" },
     ]);
     expect(w.coordinator.activeDirect("builder-work")).toBe(true);
-    expect(w.coordinator.assignerOf("tester-work")).toMatchObject({ id: b.id, status: "waiting" });
+    expect(w.coordinator.worksForBot("tester-work")).toBe(true);
   });
 
   it("job reads the work a conversation holds: its roots since a time, or the assignment running in it, with everything under each", async () => {
@@ -1278,7 +1278,7 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
     expect(w.coordinator.activeDirect("chief-chat")).toBe(true);
     expect(w.coordinator.parkedDirect("chief-chat")).toMatchObject({ id: "gen-1", cards: ["msg-1"] });
     expect(w.coordinator.outstandingFor("chief-chat").map(n => n.id)).toEqual([b.id]);
-    expect(w.coordinator.assignerOf("builder-work")).toMatchObject({ id: "gen-1", status: "waiting" });
+    expect(w.coordinator.worksForBot("builder-work")).toBe(true);
     await w.host.release(b.id, { ok: true, text: "NEEDS INPUT: Which key?" });
     expect(w.coordinator.node(b.id)).toMatchObject({ status: "waiting", question: "Which key?" });
     expect(w.coordinator.parkedDirect("builder-work")).toBeUndefined();
