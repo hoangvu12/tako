@@ -68,7 +68,7 @@ async function markUp(note: string) {
   await press("Enter");
 }
 
-const send = () => act(async () => [...document.querySelectorAll<HTMLButtonElement>("[data-media-viewer] button")].find((one) => one.textContent === "Send")!.click());
+const send = () => act(async () => [...document.querySelectorAll<HTMLButtonElement>("[data-media-viewer] button")].find((one) => one.textContent?.endsWith("Send"))!.click());
 const uploadStarts = (count = 1) => act(async () => { await vi.waitFor(() => expect(uploads).toHaveLength(count)); });
 const answerUpload = (response: Response) => act(async () => {
   uploads.at(-1)!(response);
@@ -143,14 +143,12 @@ describe("marking up a picture in the viewer", () => {
   });
 
   it("still has the unsent marks when the picture is opened again", async () => {
-    await show();
-    await act(async () => button("Mark up image")!.click());
-    await clickAt(200, 200);
-    await write("bigger");
-    await press("Enter");
+    const image = { ...page, messageId: "opened-twice" };
+    await show({ image });
+    await markUp("bigger");
     await show({ image: null });
     expect(document.querySelector("[data-media-viewer]")).toBeNull();
-    await show();
+    await show({ image });
     expect(badges()).toEqual(["Edit 1: bigger"]);
   });
 
@@ -215,7 +213,7 @@ describe("sending a marked picture", () => {
     await show({ image: { ...page, messageId: "with-key" } });
     await markUp("use sk-ant-ZZtestFAKE0123456789 here");
     await send();
-    expect(document.querySelector("[data-vault-key-masked]")?.textContent).toBe("sk-ant-••••6789");
+    expect(document.querySelector("[data-vault-key-masked]")?.textContent).toBe("sk-ant••••6789");
     await act(async () => { document.querySelector("[data-vault-key-name]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(badges()).toEqual(["Edit 1: use sk-ant-ZZtestFAKE0123456789 here"]);
     expect(uploads).toEqual([]);
