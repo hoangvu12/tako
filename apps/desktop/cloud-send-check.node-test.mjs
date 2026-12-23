@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { checkChats, checkPassed, checkSecrets, manifestGaps, missingAttachments, noGaps } from "./cloud-send-check.mjs";
+import { checkChats, checkPassed, manifestGaps, missingAttachments, noGaps } from "./cloud-send-check.mjs";
 
 const manifest = (extra = {}) => ({
   v: 1, appVersion: "0.1.120",
   items: [
     { key: "bot:ember", kind: "bot", label: "Ember", id: "ember", parts: { soul: "s1", team: "t1" } },
     { key: "skill:ember:notes", kind: "skill", label: "notes", id: "notes", bot: "ember", parts: { text: "n1", on: "on" } },
-    { key: "login:example.test|alice", kind: "login", label: "example.test", parts: { saved: "1" } },
     { key: "bot:juno", kind: "bot", label: "Juno", id: "juno", parts: { soul: "j1" } },
   ],
   memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1" }],
-  connections: ["key:openrouter", "mcp:docs"],
   conversations: [{ threadId: "t-ember", bot: "ember", rows: 4, newest: "e4" }, { threadId: "t-juno", bot: "juno", rows: 1, newest: "j1" }],
   attachments: [],
   ...extra,
@@ -20,8 +18,7 @@ const manifest = (extra = {}) => ({
 
 test("a move's check finds nothing missing when the other computer holds all this computer sent, its own way of holding a part included", () => {
   const here = manifest();
-  const there = manifest({ items: here.items.map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s1", team: "t9" } }
-    : item.kind === "login" ? { ...item, parts: { saved: "7" } } : item) });
+  const there = manifest({ items: here.items.map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s1", team: "t9" } } : item) });
   const sent = { "bot:ember": { team: ["t1", "t9"] } };
   assert.equal(noGaps(manifestGaps(here, there, { sent })), true, "The other computer's own hash for what it took is in step");
   assert.deepEqual(manifestGaps(here, there).parts, [{ key: "bot:ember", label: "Ember", parts: ["team"] }], "the same part never recorded as taken is not");
@@ -36,21 +33,20 @@ test("a part changed on both sides since it last went keeps the other computer's
     "changed only here, and not on the other computer: it should have gone");
 });
 
-test("a move's check names what the other computer lacks: items, parts, memory, connections and conversations, leaving out what was removed there", () => {
+test("a move's check names what the other computer lacks: items, parts, memory and conversations, leaving out what was removed there", () => {
   const here = manifest();
   const there = manifest({ items: here.items.filter((item) => item.key !== "skill:ember:notes" && item.key !== "bot:juno").map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s2", team: "t1" } } : item),
-    memory: [], connections: ["key:openrouter"], conversations: [] });
+    memory: [], conversations: [] });
   assert.deepEqual(manifestGaps(here, there), {
     items: [{ key: "skill:ember:notes", kind: "skill", label: "notes" }, { key: "bot:juno", kind: "bot", label: "Juno" }],
     parts: [{ key: "bot:ember", label: "Ember", parts: ["soul"] }],
     memory: [{ bot: "ember", path: "MEMORY.md" }],
-    connections: ["mcp:docs"],
     conversations: ["t-ember", "t-juno"],
     files: [], runs: [], journal: [], learned: [], teams: [], settings: [],
   });
   const removed = new Set(["bot:juno"]);
-  const gaps = manifestGaps(here, there, { removed, skip: new Set(["mcp:docs", "skill:ember:notes"]) });
-  assert.deepEqual([gaps.items, gaps.connections, gaps.conversations], [[], [], ["t-ember"]], "a bot removed there takes its conversations with it");
+  const gaps = manifestGaps(here, there, { removed, skip: new Set(["skill:ember:notes"]) });
+  assert.deepEqual([gaps.items, gaps.conversations], [[], ["t-ember"]], "a bot removed there takes its conversations with it");
   assert.equal(manifestGaps(null, there), null);
 });
 
@@ -93,9 +89,9 @@ test("each conversation's check says the rows the other computer lacks and wheth
 });
 
 test("a move's check passes only when nothing is missing, every path holds, and every line of the owner's carries them", () => {
-  const passing = { gaps: { items: [], parts: [], memory: [], connections: [], conversations: [] },
+  const passing = { gaps: { items: [], parts: [], memory: [], conversations: [] },
     chats: [{ threadId: "t-a", missing: 0, unstamped: 0, path: "equal" }, { threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }],
-    attachments: [], secrets: { equal: ["1password"], differs: [], missing: [] } };
+    attachments: [] };
   assert.equal(checkPassed(passing), true);
   for (const [why, failing] of [
     ["a gap", { ...passing, gaps: { ...passing.gaps, memory: [{ bot: "ember", path: "MEMORY.md" }] } }],
@@ -103,26 +99,20 @@ test("a move's check passes only when nothing is missing, every path holds, and 
     ["a line of the owner's that does not carry them", { ...passing, chats: [{ ...passing.chats[0], unstamped: 1 }] }],
     ["a path that does not hold", { ...passing, chats: [{ ...passing.chats[0], path: "broken" }] }],
     ["a missing attachment", { ...passing, attachments: ["00000001.png"] }],
-    ["a credential held otherwise", { ...passing, secrets: { ...passing.secrets, differs: ["key:openrouter"] } }],
-    ["a missing credential", { ...passing, secrets: { ...passing.secrets, missing: ["mcp:docs"] } }],
   ]) assert.equal(checkPassed(failing), false, why);
 });
 
-test("the attachments and credentials the other computer lacks or holds otherwise are named, by name and id only", async () => {
+test("the attachments the other computer lacks are named", async () => {
   const names = Array.from({ length: 2_500 }, (_, i) => `${String(i).padStart(8, "0")}.png`);
   const checked = [];
   const session = {
     call: async (_method, route, body) => {
       if (route === "/api/cloud-send/chats/attachments") { checked.push(body.names.length); return { ok: true, status: 200, body: { missing: body.names.filter((name) => name.startsWith("00000001")) } }; }
-      return { ok: true, status: 200, body: { v: 1, secrets: { "login:a|b": `h:${body.nonce}`, "key:openrouter": "other", "mcp:gone": "x" } } };
+      return { ok: false, status: 404, body: null };
     },
   };
   assert.deepEqual(await missingAttachments(session, names), names.filter((name) => name.startsWith("00000001")));
   assert.deepEqual(checked, [2_000, 500]);
-  const handoff = async (what) => ({ secrets: { "login:a|b": `h:${what.nonce}`, "key:openrouter": "mine", "mcp:docs": "d", "1password": "p" } });
-  const secrets = await checkSecrets({ handoff, session, skip: new Set(["1password"]) });
-  assert.deepEqual(secrets, { equal: ["login:a|b"], differs: ["key:openrouter"], missing: ["mcp:docs"] });
-  await assert.rejects(checkSecrets({ handoff: async () => ({}), session }), /could not be checked/u);
 });
 
 test("a move's check finds what only a move carries: memory pieces, journal rows, learned facts, teams, files kept beside, finished runs and conversations' settings", () => {

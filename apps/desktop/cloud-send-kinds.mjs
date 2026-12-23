@@ -21,13 +21,12 @@ export function mergeRoutines(rows) {
   }
 }
 
-export function keptBoth(path, label) {
+export function keptBoth(path) {
   const at = path.lastIndexOf("/");
   const folder = path.slice(0, at + 1), name = path.slice(at + 1);
   const dot = name.lastIndexOf(".");
   const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  const computer = String(label ?? "").replace(/[^\p{L}\p{N} ._'-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "this computer";
-  return `${folder}${stem} (${computer})${extension}`;
+  return `${folder}${stem} (this computer)${extension}`;
 }
 
 export function fileArrived(file, there) {
@@ -39,14 +38,14 @@ export function fileArrived(file, there) {
   return false;
 }
 
-export function planFiles(here, there, sent, label) {
+export function planFiles(here, there, sent) {
   const plan = [];
   for (const file of here) {
     if (fileArrived(file, there)) continue;
     const held = there.get(file.path);
     if (!held) plan.push({ ...file, to: file.path, mode: "new" });
     else if (sent[file.path] === held.sha256) plan.push({ ...file, to: file.path, mode: "replace", expect: held.sha256 });
-    else plan.push({ ...file, to: keptBoth(file.path, label), mode: "new", kept: true });
+    else plan.push({ ...file, to: keptBoth(file.path), mode: "new", kept: true });
   }
   return plan;
 }
@@ -60,12 +59,11 @@ const parseFiles = (value) => list(value?.files).filter((file) => record(file) &
  *   localBytes(route: string): Promise<Uint8Array | null>,
  *   entry(origin: string): { files: Record<string, string>, on: Record<string, boolean> },
  *   persist(): void,
- *   progress(value: { done: number, total: number } | null): void,
  *   refusal(answer: { status: number, body: any }, fallback: string): string,
- *   scoped?(route: string): string,
+ *   scoped(route: string): string,
  * }} deps `scoped`: a route as a move of one bot asks it of either side.
  */
-export function createMoveKinds({ localJson, localBytes, entry, persist, progress, refusal, scoped = (route) => route }) {
+export function createMoveKinds({ localJson, localBytes, entry, persist, refusal, scoped }) {
   const failed = (ctx, key, kind, label, error, final = false) => ctx.result.failed.push({ key, kind, label, error: sentence(error) ?? "It did not move.", ...(final ? { final: true } : {}) });
 
   async function routineDefinition(ctx, row, held) {
@@ -81,7 +79,7 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
   async function sendKind(ctx, row) {
     const held = await localJson(`/api/cloud-send/kind?key=${encodeURIComponent(row.key)}`);
     if (!record(held) || !("record" in held)) throw Object.assign(new Error("It could not be read on this computer."), { code: "local" });
-    const sent = row.kind === "routine" && ctx.ownMove ? await routineDefinition(ctx, row, held) : held.record;
+    const sent = row.kind === "routine" ? await routineDefinition(ctx, row, held) : held.record;
     const answer = await ctx.session.call("PUT", "/api/cloud-send/kind", { v: 1, key: row.key, dataDir: held.dataDir, record: sent, ...(Array.isArray(held.runs) ? { runs: held.runs } : {}) });
     if (!answer.ok) throw Object.assign(new Error(refusal(answer, "The other computer could not take it.")), answer.status === 400 || answer.status === 403 || answer.body?.final === true ? { final: true } : {});
     if (AUTOMATIONS.has(row.kind) && record(held.record)) {
@@ -149,7 +147,7 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     return bytes;
   }
 
-  async function sendFile(ctx, file, label) {
+  async function sendFile(ctx, file) {
     let to = file.to, mode = file.mode, expect = file.expect, offset = 0, kept = Boolean(file.kept);
     for (let rounds = 0; rounds < 100_000; rounds++) {
       const length = Math.min(FILE_PART_BYTES, file.size - offset);
@@ -159,14 +157,14 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
       const answer = await ctx.session.upload(`/api/cloud-send/files?${query}`, bytes, "application/octet-stream");
       if (answer.status === 201) return { to, kept };
       if (answer.ok && Number.isSafeInteger(answer.body?.received)) { offset = answer.body.received; continue; }
-      if (answer.status === 409 && answer.body?.conflict === true && !kept) { to = keptBoth(file.path, label); mode = "new"; expect = undefined; kept = true; continue; }
+      if (answer.status === 409 && answer.body?.conflict === true && !kept) { to = keptBoth(file.path); mode = "new"; expect = undefined; kept = true; continue; }
       if (answer.status === 409 && Number.isSafeInteger(answer.body?.received)) { offset = Math.min(answer.body.received, file.size); continue; }
       throw new Error(refusal(answer, "The other computer could not take this file."));
     }
     throw new Error("The other computer could not take this file.");
   }
 
-  async function moveFiles(ctx, bots, label) {
+  async function moveFiles(ctx, bots) {
     const carried = new Set(bots.map((bot) => bot.id));
     const owner = (path) => /^(?:workspaces|task-workspaces)\/([\w-]{1,128})\//u.exec(path)?.[1];
     const here = parseFiles(await localJson(scoped("/api/cloud-send/files"))).filter((file) => carried.has(owner(file.path)));
@@ -174,24 +172,21 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     if (!listed.ok) throw new Error(refusal(listed, "The other computer did not list its files."));
     const there = new Map(parseFiles(listed.body).map((file) => [file.path, file]));
     const kept = entry(ctx.origin);
-    const plan = planFiles(here, there, kept.files, label);
+    const plan = planFiles(here, there, kept.files);
     ctx.result.files = { sent: 0, kept: 0 };
     const bytes = plan.reduce((sum, file) => sum + file.size, 0) + await missingAttachmentBytes(ctx.session);
     const freeBytes = listed.body?.space?.freeBytes;
     if (bytes && freeBytes < bytes + SPACE_MARGIN) {
       return void failed(ctx, "files", "files", "Files", "The other computer does not have enough space for this computer's files. Delete some there, then try again.");
     }
-    progress(plan.length ? { done: 0, total: plan.length } : null);
-    let done = 0;
     for (const file of plan) {
       try {
-        const stored = await sendFile(ctx, file, label);
+        const stored = await sendFile(ctx, file);
         kept.files[stored.to] = file.sha256;
         ctx.result.files.sent++;
         if (stored.kept) ctx.result.files.kept++;
         persist();
       } catch (error) { failed(ctx, `file:${file.path}`, "files", file.path.split("/").pop(), error?.message); }
-      progress({ done: ++done, total: plan.length });
     }
   }
 

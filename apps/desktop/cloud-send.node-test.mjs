@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sealKeyAnswer } from "./fixtures/cloud-seal-key.mjs";
 
 import { BOT_PARTS, itemKey, parseSendSummary, pendingRows, planSend } from "./cloud-send-parts.mjs";
 import { botPatch, CloudSendError, createCloudSend, parseSendState, unanswered } from "./cloud-send.mjs";
 
 const CLOUD = "https://dusk-u-1.fly.dev";
+const SUMMARY = "/api/cloud-send?move=1";
 const summary = (items) => ({ v: 1, appVersion: "0.1.117", items });
 const bot = (id, parts, extra = {}) => ({ key: itemKey.bot(id), kind: "bot", label: id, id, parts, ...extra });
 
@@ -13,29 +13,22 @@ test("a part goes when it changed here and not there; the other computer's own c
   const here = summary([
     bot("ember", { soul: "s2", title: "t2", name: "n1" }),
     bot("juno", { soul: "j1" }),
-    { key: itemKey.login("example.test", "alice"), kind: "login", label: "example.test", id: "l1", parts: { saved: "a1" } },
-    { key: itemKey.setting("profile"), kind: "setting", label: "profile", parts: { name: "amit", about: "-" } },
+    { key: itemKey.moved("webhook", "w1"), kind: "webhook", label: "Hook", id: "w1", bot: "ember", parts: { hook: "a1" } },
   ]);
   const there = summary([
     bot("ember", { soul: "s1", title: "t9", name: "n1" }),
-    { key: itemKey.setting("profile"), kind: "setting", label: "profile", parts: { name: "-", about: "-" } },
     bot("miso", { soul: "m1" }),
   ]);
-  const sent = { [itemKey.bot("ember")]: { soul: ["s1", "s1"], title: ["t1", "t1"] }, [itemKey.login("example.test", "alice")]: { saved: ["a1", "c1"] } };
+  const sent = { [itemKey.bot("ember")]: { soul: ["s1", "s1"], title: ["t1", "t1"] }, [itemKey.moved("webhook", "w1")]: { hook: ["a1", "c1"] } };
   const plan = planSend({ local: here, cloud: there, sent });
   const by = Object.fromEntries(plan.rows.map((row) => [row.key, row]));
   assert.deepEqual([by["bot:ember"].state, by["bot:ember"].parts, by["bot:ember"].differs], ["to-update", ["soul"], ["title"]]);
   assert.equal(by["bot:juno"].state, "only-here");
-  assert.equal(by[itemKey.login("example.test", "alice")].state, "removed");
-  assert.deepEqual(plan.removed, [itemKey.login("example.test", "alice")]);
-  assert.deepEqual(by["setting:profile"].parts, ["name"]);
+  assert.equal(by["webhook:w1"].state, "removed");
+  assert.deepEqual(plan.removed, ["webhook:w1"]);
   assert.deepEqual(plan.baseline["bot:ember"], { name: ["n1", "n1"] });
   // The person chooses this computer's: the differing part goes too.
   assert.deepEqual(planSend({ local: here, cloud: there, sent, force: ["bot:ember"] }).rows.find((row) => row.key === "bot:ember").parts, ["soul", "title"]);
-  // A login both sides have, never sent from here: in step from now on (its secret can't be compared).
-  const logins = planSend({ local: summary([{ key: "login:a.test|amit", kind: "login", label: "a.test", parts: { saved: "1" } }]),
-    cloud: summary([{ key: "login:a.test|amit", kind: "login", label: "a.test", parts: { saved: "9" } }]) });
-  assert.deepEqual([logins.rows[0].state, logins.baseline["login:a.test|amit"]], ["on-both", { saved: ["1", "9"] }]);
   // Unchanged here, changed there: nothing goes.
   const quiet = planSend({ local: summary([bot("ember", { soul: "s1" })]), cloud: summary([bot("ember", { soul: "s5" })]), sent: { "bot:ember": { soul: ["s1", "s1"] } } });
   assert.equal(quiet.rows[0].state, "on-both");
@@ -67,21 +60,24 @@ test("a bot's fields reach the other computer without Custom approval and withou
   const body = botPatch(ember, ["soul", "access", "team", "model"], new Set(["juno"]));
   assert.deepEqual(body, { soul: "Be brief.", alwaysAllow: ["Bash(ls)"], peers: ["juno"], modelSelection: { instanceId: "claude", model: "m" }, requireAvailableModel: true });
   assert.ok(!Object.values(BOT_PARTS).flat().includes("cwd"), "a working folder is this computer's");
-  assert.deepEqual(parseSendState({ auto: false, clouds: { "javascript:alert(1)": {}, [CLOUD]: { off: { a: "you", b: "nonsense" }, created: { "bot:x": true, "login:y": true }, creating: { "bot:z": true, "skill:q": true }, release: [{ id: "mcp:a", digest: "d" }, { id: 3 }] } } }),
-    { v: 1, clouds: { [CLOUD]: { sent: {}, off: { a: "you" }, last: null, whole: null,
-      chats: {}, created: { "bot:x": true }, creating: { "bot:z": true }, release: [{ id: "mcp:a", digest: "d" }], files: {}, on: {} } } }, "nothing is kept of the switch that once sent by itself");
+  assert.deepEqual(parseSendState({ auto: false, clouds: { "javascript:alert(1)": {}, [CLOUD]: { off: { a: "you", b: "nonsense" }, created: { "bot:x": true, "login:y": true }, creating: { "bot:z": true, "skill:q": true } } } }),
+    { v: 1, clouds: { [CLOUD]: { sent: {}, off: { a: "you" }, last: null,
+      chats: {}, created: { "bot:x": true }, creating: { "bot:z": true }, files: {}, on: {} } } }, "nothing is kept of the switch that once sent by itself");
 });
+
+const unscoped = (route) => (route.startsWith("/api/cloud-send/memory") ? route : route.replace(/[?&]bot=ember$/u, ""));
+const TAKES_MOVES = { status: 200, ok: true, body: { capabilities: { move: 1 } } };
 
 function fakeSides({ cloudItems = [], localItems = [], refuse = {}, library = [] } = {}) {
   const calls = [], bodies = {};
   const reply = (status, body) => ({ status, ok: status < 400, body });
   const session = {
     call: async (method, route, body) => {
-      const sealKey = sealKeyAnswer(method, route);
-      if (sealKey) return sealKey;
+      route = unscoped(route);
       calls.push(`${method} ${route}`);
-      bodies[`${method} ${route}`] = body;
-      if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return reply(200, summary(cloudItems));
+      bodies[`${method} ${route}`] ??= body;
+      if (route === "/.well-known/duskbot/environment") return TAKES_MOVES;
+      if (route === SUMMARY) return reply(200, summary(cloudItems));
       if (refuse[route]) return reply(refuse[route].status, { error: refuse[route].error });
       return reply(200, {});
     },
@@ -93,16 +89,17 @@ function fakeSides({ cloudItems = [], localItems = [], refuse = {}, library = []
     calls,
     bodies,
     deps: {
-      local: async (route) => {
-        if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return localJson(summary(localItems));
+      bot: "ember",
+      local: async (scopedRoute) => {
+        const route = unscoped(scopedRoute);
+        if (route === SUMMARY) return localJson(summary(localItems));
         if (route === "/api/bots?messages=0") return localJson({ bots: [{ id: "ember", threadId: "t-ember", name: "Ember", soul: "Be brief." }] });
         if (route === "/api/bots/ember/skills") return localJson({ skills: [] });
         if (route === "/api/cloud-send/memory?bot=ember") return localJson({ v: 1, files: [], journal: [], library });
-        if (route === "/api/config") return localJson({ profile: { name: "Amit" } });
+        if (route === "/api/cloud-send/memory" || route === "/api/cloud-send/files" || route.startsWith("/api/cloud-send/chats")) return localJson({ v: 1 });
         return new Response("{}", { status: 404 });
       },
       cloud: { origin: () => CLOUD, open: async () => session },
-      handoff: async () => ({}),
       store: { read: () => null, write() {} },
     },
   };
@@ -113,16 +110,14 @@ test("a send adds a bot with its own id over one session, says what the other co
   const send = createCloudSend(sides.deps);
   const outcome = await send.send();
   assert.deepEqual(outcome.result.failed, [{ key: "bot:ember", kind: "bot", label: "ember", error: "this workspace is limited to 50 bots" }]);
-  assert.deepEqual(sides.calls, ["GET /api/cloud-send", "POST /api/bots", "GET /api/cloud-send", "logout"]);
-  assert.equal(send.snapshot().last.result.failed.length, 1);
-
+  assert.deepEqual(sides.calls.filter((call) => !call.startsWith("GET ") && !call.includes("/api/cloud-send/")), ["POST /api/bots", "logout"]);
 });
 
 test("a bot sent for the first time takes its library facts, with their writer, date and review state", async () => {
   const fact = { type: "workstream", kind: null, name: "Acme", text: "Acme pays on the 5th.", learnedAt: 1, writer: null, writerName: null, messageId: null, state: "quarantine" };
   const sides = fakeSides({ localItems: [bot("ember", { soul: "s" })], library: [fact] });
   await createCloudSend(sides.deps).send();
-  assert.deepEqual(sides.bodies["POST /api/cloud-send/memory"], { v: 1, bot: "ember", library: [fact] });
+  assert.deepEqual(sides.bodies["POST /api/cloud-send/memory"], { v: 1, bot: "ember", files: [], journal: [], library: [fact] });
 });
 
 test("replacing a skill whose text changed here puts the other computer's copy back when the new one is refused", async () => {
@@ -132,8 +127,10 @@ test("replacing a skill whose text changed here puts the other computer's copy b
   let installs = 0;
   const session = {
     call: async (method, route, body) => {
+      route = unscoped(route);
       calls.push(`${method} ${route}${body?.text ? ` ${body.text}` : ""}`);
-      if (route === "/api/cloud-send") return reply(200, summary([bot("ember", { soul: "s" }), { ...skill, parts: { text: "old", on: "on" } }]));
+      if (route === "/.well-known/duskbot/environment") return TAKES_MOVES;
+      if (route === SUMMARY) return reply(200, summary([bot("ember", { soul: "s" }), { ...skill, parts: { text: "old", on: "on" } }]));
       if (method === "GET" && route === "/api/bots/ember/skills") return reply(200, { skills: [{ name: "notes", description: "Notes", source: "cloud", enabled: true }] });
       if (method === "GET" && route === "/api/bots/ember/skills/notes") return reply(200, { text: "OLD" });
       if (method === "POST" && route.endsWith("/skill-template")) return ++installs === 1 ? reply(422, { error: "SKILL.md is invalid" }) : reply(201, {});
@@ -143,11 +140,12 @@ test("replacing a skill whose text changed here puts the other computer's copy b
   };
   const localJson = (value) => new Response(JSON.stringify(value), { status: 200 });
   const send = createCloudSend({
-    local: async (route) => route === "/api/cloud-send" ? localJson(summary([bot("ember", { soul: "s" }), skill]))
+    bot: "ember",
+    local: async (route) => unscoped(route) === SUMMARY ? localJson(summary([bot("ember", { soul: "s" }), skill]))
       : route === "/api/bots/ember/skills" ? localJson({ skills: [{ name: "notes", description: "Notes", source: "here", enabled: true }] })
         : localJson({ text: "NEW" }),
     cloud: { origin: () => CLOUD, open: async () => session },
-    handoff: async () => ({}), store: { read: () => ({ clouds: { [CLOUD]: { sent: { [skill.key]: { text: ["old", "old"], on: ["on", "on"] } } } } }), write() {} },
+    store: { read: () => ({ clouds: { [CLOUD]: { sent: { [skill.key]: { text: ["old", "old"], on: ["on", "on"] } } } } }), write() {} },
   });
   const outcome = await send.send();
   assert.equal(outcome.result.failed[0]?.error, "The other computer said: SKILL.md is invalid");
@@ -155,67 +153,6 @@ test("replacing a skill whose text changed here puts the other computer's copy b
     "GET /api/bots/ember/skills", "GET /api/bots/ember/skills/notes", "DELETE /api/bots/ember/skills/notes",
     "POST /api/bots/ember/skill-template NEW", "POST /api/bots/ember/skill-template OLD",
   ]);
-});
-
-test("a send asked while another runs waits for it, then runs as it was asked", async () => {
-  const sides = fakeSides({ localItems: [bot("ember", { soul: "s" }), { key: itemKey.onePassword(), kind: "1password", label: "1Password", parts: { token: "t" } }] });
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  const open = sides.deps.cloud.open;
-  let opened = 0;
-  sides.deps.cloud.open = async () => { if (opened++ === 0) await gate; return open(); };
-  const send = createCloudSend(sides.deps);
-  const first = send.send({ keys: ["bot:ember"] });
-  const second = send.send({ keys: ["1password"], force: ["1password"] });
-  release();
-  const [a, b] = await Promise.all([first, second]);
-  assert.equal(opened, 2);
-  assert.deepEqual([a.result.bots, b.result.bots], [["Ember"], []]);
-  assert.deepEqual(b.result.failed.map((entry) => entry.key), ["1password"], "the second send carried its own keys");
-});
-
-test("a send that stops as a whole is that send's outcome, so the strip and Settings say why instead of an earlier result", async () => {
-  const sides = fakeSides({ localItems: [bot("ember", { soul: "s" })] });
-  const send = createCloudSend(sides.deps);
-  await send.send();
-  assert.equal(send.snapshot().last.result.bots.length, 1);
-  sides.deps.cloud.open = async () => { throw new Error("Too many connection links. Wait a few minutes and try again."); };
-  await assert.rejects(send.send({ reason: "my-cloud" }), /could not sign in|Too many connection links/);
-  const last = send.snapshot().last;
-  assert.equal(last.reason, "my-cloud");
-  assert.equal(last.error, "Too many connection links. Wait a few minutes and try again.");
-});
-
-test("a send keeps what did not go with each reason, and carries the rest", async () => {
-  const login = (id, site) => ({ key: itemKey.login(site, "amit"), kind: "login", label: site, detail: "amit", id, parts: { saved: id } });
-  const sides = fakeSides({ localItems: [bot("ember", { soul: "s" }), login("l1", "bank.example"), login("l2", "crm.example"), { key: itemKey.onePassword(), kind: "1password", label: "1Password", parts: { token: "t" } }] });
-  sides.deps.handoff = async (what) => {
-    if (what.kind === "login") throw new Error("Takodachi on this computer did not answer. Try again.");
-    throw new Error("1Password did not accept this computer's token, so it was not sent to the other computer.");
-  };
-  const send = createCloudSend(sides.deps);
-  const outcome = await send.send();
-  assert.deepEqual(outcome.result.bots, ["Ember"]);
-  assert.deepEqual(outcome.result.failed.map((entry) => entry.kind), ["login", "login", "1password"]);
-  assert.deepEqual(send.snapshot().last.result.failed.map((entry) => entry.error), [
-    "Takodachi on this computer did not answer. Try again.", "Takodachi on this computer did not answer. Try again.",
-    "1Password did not accept this computer's token, so it was not sent to the other computer.",
-  ]);
-  assert.equal(send.snapshot().last.error, undefined, "the send itself did not stop");
-});
-
-test("1Password refused on the other computer is told in words for this computer, not the other computer's own paste-it-here", async () => {
-  const sides = fakeSides({ localItems: [{ key: itemKey.onePassword(), kind: "1password", label: "1Password", parts: { token: "t" } }],
-    refuse: { "/api/logins/1password": { status: 400, error: "1Password did not accept the token: it may have been revoked, expired, or lost access to its vault. Make a new service account token in 1Password and paste it here." } } });
-  sides.deps.handoff = async () => ({ onePassword: { token: "ops_fake", grants: {} } });
-  const outcome = await createCloudSend(sides.deps).send();
-  assert.deepEqual(outcome.result.failed, [{ key: "1password", kind: "1password", label: "1Password",
-    error: "The other computer's 1Password did not accept this computer's token: it may have been revoked, expired, or lost access to its vault. Connect 1Password again in this computer's Settings → Logins, and it goes to the other computer by itself.", final: true }]);
-  const other = fakeSides({ localItems: [{ key: itemKey.onePassword(), kind: "1password", label: "1Password", parts: { token: "t" } }],
-    refuse: { "/api/logins/1password": { status: 503, error: "busy" } } });
-  other.deps.handoff = async () => ({ onePassword: { token: "ops_fake", grants: {} } });
-  const busy = await createCloudSend(other.deps).send();
-  assert.equal(busy.result.failed[0].final, undefined, "any other refusal can be tried again");
 });
 
 test("chats by row: the cursor moves only past what the other computer took; one removed there is never sent again; one being answered waits", async () => {
@@ -228,9 +165,10 @@ test("chats by row: the cursor moves only past what the other computer took; one
   sides.deps.cloud.open = async () => {
     const session = await call();
     const inner = session.call;
-    session.call = async (method, route, body) => {
-      if (route === "/api/cloud-send") return { status: 200, ok: true, body: { ...summary([bot("ember", { soul: "s" })]), chats: 1 } };
-      if (route === "/api/cloud-send/chats") {
+    session.call = async (method, scopedRoute, body) => {
+      const route = unscoped(scopedRoute);
+      if (route === SUMMARY) return { status: 200, ok: true, body: { ...summary([bot("ember", { soul: "s" })]), chats: 1 } };
+      if (method === "POST" && route === "/api/cloud-send/chats") {
         posted.push(body.conversations.map((entry) => [entry.threadId, entry.rows.map((row) => row.id), entry.sent]));
         const removed = body.conversations.filter((entry) => removedThere.has(entry.threadId)).map((entry) => entry.threadId);
         return { status: 200, ok: true, body: { conversations: 0, messages: 1, accepted: body.conversations.map((entry) => entry.threadId).filter((id) => !removed.includes(id)), waiting: [], removed } };
@@ -240,7 +178,9 @@ test("chats by row: the cursor moves only past what the other computer took; one
     return session;
   };
   const local = sides.deps.local;
-  sides.deps.local = async (route) => {
+  sides.deps.local = async (scopedRoute) => {
+    const route = unscoped(scopedRoute);
+    if (route.startsWith("/api/cloud-send/chats/ids?")) return new Response(JSON.stringify({ v: 1, ids: [], path: [], leaf: null, more: false }), { status: 200 });
     if (route === "/api/cloud-send/chats") return new Response(JSON.stringify({ v: 1, dataDir: "/desk/.duskbot", conversations: heads() }), { status: 200 });
     const asked = /^\/api\/cloud-send\/chats\/rows\?thread=([\w-]+)&after=(\d+)&id=/u.exec(route);
     if (asked) {
@@ -272,10 +212,11 @@ function chatSides({ threads, page = 300, answer = () => "accepted", onPost = ()
   sides.deps.cloud.open = async () => {
     const session = await open();
     const inner = session.call;
-    session.call = async (method, route, body) => {
-      if (route === "/api/cloud-send") return { status: 200, ok: true, body: theirs };
+    session.call = async (method, scopedRoute, body) => {
+      const route = unscoped(scopedRoute);
+      if (route === SUMMARY) return { status: 200, ok: true, body: theirs };
       if (route === "/api/cloud-send/chats/attachments") { checked.push(body.names.length); return { status: body.names.length > 2000 ? 400 : 200, ok: body.names.length <= 2000, body: { missing: [] } }; }
-      if (route === "/api/cloud-send/chats") {
+      if (method === "POST" && route === "/api/cloud-send/chats") {
         posted.push(body.conversations.map((entry) => ({ threadId: entry.threadId, rows: entry.rows.map((row) => row.id), sent: entry.sent })));
         const said = body.conversations.map((entry) => [entry.threadId, answer(entry, posted.length)]);
         const of = (kind) => said.filter(([, answered]) => answered === kind).map(([threadId]) => threadId);
@@ -289,7 +230,9 @@ function chatSides({ threads, page = 300, answer = () => "accepted", onPost = ()
   };
   const local = sides.deps.local;
   const json = (value) => new Response(JSON.stringify(value), { status: 200 });
-  sides.deps.local = async (route) => {
+  sides.deps.local = async (scopedRoute) => {
+    const route = unscoped(scopedRoute);
+    if (route.startsWith("/api/cloud-send/chats/ids?")) return new Response(JSON.stringify({ v: 1, ids: [], path: [], leaf: null, more: false }), { status: 200 });
     if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.duskbot", conversations: Object.entries(rows).map(([threadId, list]) => ({ bot: "ember", threadId, last: list.length, lastId: list.at(-1).id, busy: false })) });
     const asked = /^\/api\/cloud-send\/chats\/rows\?thread=([\w-]+)&after=(\d+)&id=/u.exec(route);
     if (asked) {
@@ -344,24 +287,6 @@ test("more attachments than the other computer checks at once go in several chec
   assert.deepEqual(checked, [2000, 500]);
   assert.deepEqual(outcome.result.failed, []);
   assert.equal(posted.length, 1);
-});
-
-test("the latest whole send is kept apart from a later one-login send, which never replaces it", async () => {
-  const login = { key: itemKey.login("bank.example", "amit"), kind: "login", label: "bank.example", detail: "amit", id: "l1", parts: { saved: "1" } };
-  const sides = fakeSides({ localItems: [bot("ember", { soul: "s" }), login] });
-  sides.deps.handoff = async () => ({ login: { site: "bank.example", username: "amit", password: "fake-pass", bots: [] } });
-  const store = stored();
-  const send = createCloudSend({ ...sides.deps, store });
-  await send.send({ keys: [login.key], force: [login.key], reason: "logins" });
-  assert.equal(send.snapshot().whole, null, "one login is not a whole send");
-  await send.send({ reason: "button" });
-  await send.send({ keys: [login.key], force: [login.key], reason: "logins" });
-  const kept = send.snapshot();
-  assert.deepEqual([kept.last.reason, kept.whole.reason, kept.whole.result.bots], ["logins", "button", ["Ember"]]);
-  sides.deps.cloud.open = async () => { throw new Error("This app could not sign in to the other computer. Try again."); };
-  await assert.rejects(send.send({ reason: "my-cloud" }));
-  assert.equal(send.snapshot().whole.error, "This app could not sign in to the other computer. Try again.");
-  assert.equal(parseSendState(store.value).clouds[CLOUD].whole.reason, "my-cloud");
 });
 
 test("nothing answering on the way to the other computer is told from a refusal", () => {

@@ -62,8 +62,4 @@ export const MCP: readonly Action[] = [
   action("webhook.set-signing", "POST /api/webhooks/:id/signing", "Set a webhook's signing secret", {}, { risk: "approval" }),
   action("webhook.remove-signing", "DELETE /api/webhooks/:id/signing", "Remove a webhook's signing secret", {}, { risk: "approval" }),
   action("webhook.delete", "DELETE /api/webhooks/:id", "Delete a webhook", {}, { risk: "approval" }),
-  action("cloud-connections", "GET /api/cloud-connections", "List connections to move to a server of yours", {}, { risk: "everyday" }),
-  action("cloud-connections.connected-apps", "POST /api/cloud-connections/connected-apps", "Move the connected-apps account to a server of yours", { shareCode: z.string().optional() }, { risk: "approval" }),
-  action("cloud-connections.mcp-sign-in", "PUT /api/cloud-connections/mcp/:name/sign-in", "Move an MCP sign-in to a server of yours", { replaces: z.string().optional() }, { risk: "approval", query: ["replaces"] }),
-  action("cloud-connections.email", "PUT /api/cloud-connections/email", "Move mailboxes to a server of yours", {}, { risk: "approval" }),
 ];

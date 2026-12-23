@@ -290,11 +290,10 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
         origin: () => `http://${team.id}`,
         open: async () => link,
       },
-      handoff: async () => { throw new Error("A bot moving between devices carries no secrets."); },
       store: { read: () => null, write: () => {} },
       bot,
     });
-    await engine.send({ reason: "move" });
+    await engine.send();
     const gone = link.lost();
     if (gone) throw gone;
     await sendFolder(bot, team, link, foldersOf(bot).filter((folder) => folder !== savedDataFolder(bot))).catch((error: unknown) => {
@@ -303,10 +302,10 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     });
     await hold(bot, team);
     await refuseNews(bot, team, told, false);
-    await engine.send({ reason: "move", final: true });
+    await engine.send();
     let report = await engine.check();
     for (let pass = 1; !report.ok && pass < CHECK_PASSES; pass++) {
-      await engine.send({ reason: "move", final: true });
+      await engine.send();
       report = await engine.check();
     }
     if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);

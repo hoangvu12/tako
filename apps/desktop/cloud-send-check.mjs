@@ -1,5 +1,3 @@
-// Security: credentials are compared by their fingerprints under one fresh nonce on both sides, so no secret travels.
-import { randomBytes } from "node:crypto";
 import { EMPTY } from "./cloud-send-parts.mjs";
 import { fileArrived } from "./cloud-send-kinds.mjs";
 
@@ -12,7 +10,7 @@ const THREAD = /^[\w-]{1,200}$/u;
 const JOURNAL_ROWS = 500;
 
 export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip = new Set() } = {}) {
-  const gaps = { items: [], parts: [], memory: [], connections: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] };
+  const gaps = { items: [], parts: [], memory: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] };
   if (!record(here) || !record(there)) return null;
   const theirs = new Map(list(there.items).map((item) => [item.key, item]));
   const bots = new Set();
@@ -23,8 +21,6 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
     if (item.kind === "bot") bots.add(item.id);
     const on = theirs.get(item.key);
     if (!on) { gaps.items.push({ key: item.key, kind: item.kind, label: item.label }); continue; }
-    // Logins and 1Password are compared by their secrets' fingerprints, never by when they changed.
-    if (item.kind === "login" || item.kind === "1password") continue;
     const differs = Object.entries(item.parts ?? {}).filter(([part, hash]) => {
       const cloud = on.parts?.[part] ?? EMPTY;
       const pair = sent[item.key]?.[part];
@@ -53,8 +49,6 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
     const context = new Set(list(held?.context)), memory = new Set(list(held?.memory));
     if (list(team.context).some((line) => !context.has(line)) || list(team.memory).some((key) => !memory.has(key))) gaps.teams.push(team.section);
   }
-  const connections = new Set(list(there.connections));
-  for (const id of list(here.connections)) if (!skip.has(id) && !connections.has(id)) gaps.connections.push(id);
   const conversations = new Map(list(there.conversations).map((head) => [head.threadId, head]));
   for (const head of list(here.conversations)) {
     if (removed.has(head.threadId) || !bots.has(head.bot)) continue;
@@ -109,11 +103,9 @@ export async function checkChats({ localJson, session, threads }) {
   return out;
 }
 
-/** A move's check passes when nothing is missing: no gap, every conversation's rows there on a path that holds with
- * each line of the owner's carrying them, and every attachment and credential there as it is here. */
-export const checkPassed = ({ gaps, chats, attachments, secrets }) => noGaps(gaps)
+export const checkPassed = ({ gaps, chats, attachments }) => noGaps(gaps)
   && chats.every((thread) => !thread.missing && !thread.unstamped && thread.path !== "broken")
-  && !attachments.length && !secrets.differs.length && !secrets.missing.length;
+  && !attachments.length;
 
 export async function missingAttachments(session, names) {
   const missing = [];
@@ -124,17 +116,4 @@ export async function missingAttachments(session, names) {
     missing.push(...list(answer.body?.missing).filter((name) => asked.includes(name)));
   }
   return missing;
-}
-
-export async function checkSecrets({ handoff, session, skip = new Set(), nonce = randomBytes(32).toString("base64url") }) {
-  const here = (await handoff({ kind: "verify-secrets", nonce }))?.secrets;
-  const answer = await session.call("POST", "/api/cloud-send/verify-secrets", { nonce });
-  const there = answer.ok ? answer.body?.secrets : null;
-  if (!record(here) || !record(there)) throw Object.assign(new Error("The credentials could not be checked."), { status: answer.status });
-  const out = { equal: [], differs: [], missing: [] };
-  for (const [id, value] of Object.entries(here)) {
-    if (skip.has(id)) continue;
-    out[typeof there[id] !== "string" ? "missing" : there[id] === value ? "equal" : "differs"].push(id);
-  }
-  return out;
 }

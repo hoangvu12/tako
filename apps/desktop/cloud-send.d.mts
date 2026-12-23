@@ -4,28 +4,16 @@ export interface CloudSendResult {
   bots: string[];
   updatedBots: string[];
   skills: number;
-  logins: number;
-  onePassword: boolean;
-  /** "profile" and/or "language". */
-  settings: string[];
-  /** Apps and keys a move carried (MCP servers, AI keys, connected apps); 0 or absent for any other send. */
-  connections?: number;
   chats: { conversations: number; messages: number; left?: number } | null;
-  failed: Array<{ key: string; kind: SendKind | "chats" | "connection" | "memory" | "files" | "vault"; label: string; error: string; final?: true }>;
-  moved?: number;
-  memory?: number;
-  files?: { sent: number; kept: number };
-  conversationSettings?: number;
-  notes: Array<{ kind: "model" | "settings" | "narrowed" | "memory"; bot?: string; login?: string; connection?: string }>;
+  failed: Array<{ key: string; kind: SendKind | "chats" | "memory" | "files"; label: string; error: string; final?: true }>;
+  moved: number;
+  memory: number;
+  files: { sent: number; kept: number };
+  conversationSettings: number;
+  notes: Array<{ kind: "model" | "settings"; bot: string }>;
 }
 /** `error`: the send failed as a whole (nothing after that point went), in words for the person. */
-export interface CloudSendOutcome { at: number; reason: string; result: CloudSendResult; error?: string }
-export interface CloudSendSnapshot {
-  running: null | { reason: string; progress?: { done: number; total: number }; phase?: "chats" };
-  last: CloudSendOutcome | null;
-  whole: CloudSendOutcome | null;
-}
-
+export interface CloudSendOutcome { at: number; result: CloudSendResult; error?: string }
 export interface CloudSendSession {
   call(method: string, route: string, body?: unknown): Promise<{ status: number; ok: boolean; body: any }>;
   upload(route: string, bytes: Uint8Array, type: string): Promise<{ status: number; ok: boolean; body: any }>;
@@ -47,7 +35,6 @@ export interface CloudMoveCheck {
     items: Array<{ key: string; kind: SendKind; label: string }>;
     parts: Array<{ key: string; label: string; parts: string[] }>;
     memory: Array<{ bot: string; path: string }>;
-    connections: string[];
     conversations: string[];
     files: string[];
     runs: string[];
@@ -58,40 +45,18 @@ export interface CloudMoveCheck {
   };
   chats: Array<{ threadId: string; missing: number; unstamped: number; path: "equal" | "inside" | "broken" }>;
   attachments: string[];
-  /** Credentials by id, compared by fingerprint only. */
-  secrets: { equal: string[]; differs: string[]; missing: string[] };
 }
 
 export function createCloudSend(deps: {
   local(route: string, init?: { method?: string }): Promise<Response>;
   cloud: {
     origin(): string | null;
-    open(options?: { move?: boolean }): Promise<CloudSendSession>;
+    open(): Promise<CloudSendSession>;
   };
-  handoff(what: { kind: string; [key: string]: unknown }): Promise<any>;
   store: { read(): unknown; write(value: unknown): void };
-  onChange?(): void;
   now?(): number;
-  engineWaitMs?: number;
-  /** A move of this one bot into a team: its own things only, under the name the team gave it (read when it is added);
-   * `label` names the person beside a file or bot of the same name. */
-  team?: { bot: string; name: string; label: string } | null;
-  /** A move of this one bot to another of the person's own servers: the bot with its memory, under its own name and main
-   * chat; never apps, keys or the Vault. */
-  bot?: string | null;
+  bot: string;
 }): {
-  snapshot(): CloudSendSnapshot;
-  /** `reason: "move"`: everything this computer has, apps and keys first; `final`: the pass after this computer stopped,
-   * which carries the sign-ins that refresh themselves and lets go of this computer's copies. */
-  send(options?: { keys?: string[] | null; force?: string[]; reason?: string; final?: boolean }): Promise<CloudSendOutcome>;
+  send(): Promise<CloudSendOutcome>;
   check(): Promise<CloudMoveCheck>;
-  /** Each automation a move carried ("routine:<id>", "call:<id>", "webhook:<id>", "app-event:<id>") and whether it was
-   * on here when it went. */
-  switches(): Record<string, boolean>;
-  forget(origin: string): void;
 };
-
-/** A Vault secret's and a card file's key in a move's check of the credentials (apps/server/vault-move.ts names them the same). */
-export function vaultSecretKey(label: string): string;
-export function cardFileKey(file: { bot: string; thread: string; card: string }): string;
-export function secretsSkipped(skipped: ReadonlySet<string>): { has(id: string): boolean };

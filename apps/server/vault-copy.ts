@@ -12,7 +12,6 @@ import { totpAddress, type HandedLogin } from "./login-handoff.ts";
 import type { LoginStore } from "./login-store.ts";
 import { unsealFields } from "./sealed-fields.ts";
 import { SavedSecretsUnavailable, type SavedSecretStore } from "./saved-secrets.ts";
-import type { HandedVaultSecret } from "./vault-move.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
 const ID = /^[\w-]{1,128}$/u;
@@ -22,6 +21,8 @@ const exportSchema = z.object({
   secrets: z.array(z.string().uuid()).max(200).optional(),
   onePassword: z.boolean().optional(),
 }).strict();
+
+export interface HandedVaultSecret { label: string; bots: string[]; value: string }
 
 export type VaultCopyExport = {
   logins: HandedLogin[];

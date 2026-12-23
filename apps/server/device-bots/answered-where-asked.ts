@@ -96,12 +96,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "a server's own jobs, and moving to one",
     whyNamedIdsStayHere: "the bot is being sent from this device",
     routes: [
-      "GET /api/cloud-connections", "POST /api/cloud-connections/connected-apps",
-      "PUT /api/cloud-connections/connected-apps",
-      "GET /api/cloud-connections/email", "POST /api/cloud-connections/email", "PUT /api/cloud-connections/email", "PATCH /api/cloud-connections/email",
-      "DELETE /api/cloud-connections/email", "GET /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in",
-      "POST /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in", "PUT /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in",
-      "PATCH /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in", "DELETE /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in", "GET /api/cloud-send",
+      "GET /api/cloud-send",
       "GET /api/cloud-send/chats", "POST /api/cloud-send/chats", "PUT /api/cloud-send/chats(?:/(?:settings|owner|verify))?",
       "POST /api/cloud-send/chats(?:/(?:settings|owner|verify))?", "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
       "POST /api/cloud-send/chats/(?:attachments|settings|owner|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
@@ -109,8 +104,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/cloud-send/chats/attachment/[A-Za-z0-9-]{1,80}\\.[A-Za-z0-9]{1,10}", "POST /api/cloud-send/chats/attachments", "GET /api/cloud-send/chats/ids",
       "POST /api/cloud-send/chats/owner", "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
       "GET /api/cloud-send/files", "POST /api/cloud-send/files", "GET /api/cloud-send/kind", "PUT /api/cloud-send/kind",
-      "POST /api/cloud-send/kind", "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory", "POST /api/cloud-send/vault/file",
-      "POST /api/cloud-send/vault/secret", "POST /api/cloud-send/verify-secrets",
+      "POST /api/cloud-send/kind", "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory",
     ],
   },
   {
