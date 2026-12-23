@@ -5,7 +5,8 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { AiCards } from "./onboarding/AiCards";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
-import { StepArt, StepFrame } from "./onboarding/FunnelSteps";
+import { StepFrame } from "./onboarding/FunnelSteps";
+import { Art } from "./ui/Art";
 
 export function NoEngines() {
   const { refreshInstances } = useStore();
@@ -46,7 +47,7 @@ export function NoEngines() {
   return (
     <main data-no-engines="" className="relative flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-app">
       <WindowDragStrip />
-      <StepFrame art={<StepArt art="plug" />} title={t("funnel.ai.title")} sub={t("funnel.ai.sub")} wide>
+      <StepFrame art={<Art name="plug" size={64} className="place-mark" />} title={t("funnel.ai.title")} sub={t("funnel.ai.sub")} wide>
         <AiCards tested={null} onMore={() => setMore(true)} />
       </StepFrame>
       {more && <ConnectAiDialog tested={null} directory onClose={() => setMore(false)} />}

@@ -226,7 +226,7 @@ describe("in the chat (Simple mode)", () => {
     expect(asks()).toEqual(["Summarize my inbox", "What's on my calendar today?", "Help me plan my week"]);
   });
 
-  it("drops the card and chips once the person has written, and no longer looks for skills", async () => {
+  it("drops the card and chips once the person has written, and no longer looks for what to bring in", async () => {
     f.local = true;
     await show(true);
     expect(lines()).toHaveLength(1);

@@ -16,7 +16,8 @@ import { Description, LoadFailed, matchesSearch, NoMatches, SearchSkills } from 
 import { skillAppName, type Read } from "./use-skills";
 
 const MARKS: Partial<Record<SkillSource, typeof ClaudeMark>> = { claudeCode: ClaudeMark, codex: CodexMark, gemini: GeminiMark, pi: PiMark };
-const SEARCH_FROM = 13;
+/** Fewer skills than this fit a plain list. */
+export const SEARCH_FROM = 13;
 
 export function SkillAppLabel({ app }: { app: SkillSource }) {
   const Mark = MARKS[app];
@@ -34,7 +35,7 @@ export function useTicked(first: Iterable<string> = []): Ticked {
   return { ids, set: (next) => setIds(new Set(next)) };
 }
 
-export function FoundSkills({ label, action, skills, ticked }: { label: ReactNode; action?: ReactNode; skills: readonly ImportableSkill[]; ticked: Ticked }) {
+export function FoundSkills({ label, action, skills, ticked }: { label?: ReactNode; action?: ReactNode; skills: readonly ImportableSkill[]; ticked: Ticked }) {
   const flip = (id: string) => ticked.set(ticked.ids.has(id) ? [...ticked.ids].filter((one) => one !== id) : [...ticked.ids, id]);
   return (
     <Card label={label} action={action}>
@@ -45,13 +46,13 @@ export function FoundSkills({ label, action, skills, ticked }: { label: ReactNod
 
 export const importLabel = (count: number) => (count === 0 ? t("appSkills.import.title") : count === 1 ? t("appSkills.import.countOne") : t("appSkills.import.count", { count }));
 
-/** Brings skills in; the words say what stayed behind, if anything did. */
-export async function importSkills(request: typeof api, ids: Iterable<string>, botId?: string): Promise<string | null> {
+/** Brings skills in. The note says what stayed behind, if anything did; `failed`: a whole skill or all of them. */
+export async function importSkills(request: typeof api, ids: Iterable<string>, botId?: string): Promise<{ note: string | null; failed: boolean }> {
   try {
     const { failed, filesLeftOut } = await request<{ failed: string[]; filesLeftOut: number }>("/api/app-skills/import", { method: "POST", body: JSON.stringify({ ids: [...ids], botId }) });
-    return failed.length ? t("appSkills.import.failed", { names: listOf(failed) }) : filesLeftOut ? t("appSkills.import.leftOut") : null;
+    return { note: failed.length ? t("appSkills.import.failed", { names: listOf(failed) }) : filesLeftOut ? t("appSkills.import.leftOut") : null, failed: failed.length > 0 };
   } catch (cause) {
-    return friendlyError(cause, t("appSkills.notSaved"));
+    return { note: friendlyError(cause, t("appSkills.notSaved")), failed: true };
   }
 }
 
@@ -66,7 +67,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
 
   async function bringIn() {
     setImporting(true);
-    const left = await importSkills(request, chosen.map((skill) => skill.id));
+    const left = (await importSkills(request, chosen.map((skill) => skill.id))).note;
     if (left === null) return back();
     await found.reload();
     setNote(left);
