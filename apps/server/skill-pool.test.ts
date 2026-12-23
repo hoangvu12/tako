@@ -31,6 +31,13 @@ function claudeCodeSkill(name: string, description: string): void {
   writeFileSync(join(CLAUDE_SKILLS, name, "SKILL.md"), skillMd(name, description));
 }
 
+function skillOnlyThePersonCanCall(name: string, description: string): string {
+  const file = join(CLAUDE_SKILLS, name, "SKILL.md");
+  mkdirSync(join(CLAUDE_SKILLS, name), { recursive: true });
+  writeFileSync(file, skillMd(name, description).replace("\n---\n\n", "\ndisable-model-invocation: true\n---\n\n"));
+  return file;
+}
+
 function broughtIn(name: string, description: string, warnings: string[] = []): void {
   const text = skillMd(name, description);
   const root = join(HOME, ".codex", "skills");
@@ -107,6 +114,24 @@ describe("a bot that started focused", () => {
     expect(skills.skillsIndex(focused, "main", CLAUDE)).not.toContain("csv-tools");
     skills.setBotSkillEnabled(focused, "csv-tools", true);
     expect(skills.skillsIndex(focused, "main", CLAUDE)).toContain("- csv-tools:");
+  });
+
+  it("is told where a skill Claude Code hides from it is once the person switches it on, and not before or after", () => {
+    const file = skillOnlyThePersonCanCall("illustrated-page", "Writes a guide as one illustrated page.");
+    claudeCodeSkill("weekly-report", "Writes the weekly sales report.");
+    const before = newBot();
+    const focused = newBot();
+    startFocused(focused.id);
+    const skills = host();
+    expect(skills.skillsIndex(focused, "main", CLAUDE)).not.toContain("illustrated-page");
+    skills.setBotSkillEnabled(focused, "illustrated-page", true);
+    skills.setBotSkillEnabled(focused, "weekly-report", true);
+    const told = skills.skillsIndex(focused, "main", CLAUDE);
+    expect(told).toContain(`- illustrated-page: Writes a guide as one illustrated page. Read ${JSON.stringify(file)}.`);
+    expect(told).not.toContain("weekly-report");
+    expect(skills.skillsIndex(before, "main", CLAUDE)).not.toContain("illustrated-page");
+    skills.setBotSkillEnabled(focused, "illustrated-page", false);
+    expect(skills.skillsIndex(focused, "main", CLAUDE)).not.toContain("illustrated-page");
   });
 
   it("keeps on a library skill given to it by name", () => {
