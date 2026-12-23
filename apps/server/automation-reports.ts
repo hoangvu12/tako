@@ -83,6 +83,7 @@ export function newestAutomationLines(messages: readonly Pick<Message, "id" | "a
 type Waiting =
   | { kind: "reply"; run: RoutineRun; messageId?: string }
   | { kind: "failure"; run: RoutineRun; detail: string; inOwnChat?: true }
+  | { kind: "later"; run: RoutineRun; messageId: string }
   | { kind: "card"; run: RoutineRun; threadId: string; messageId: string };
 
 export interface AutomationReportDeps {
@@ -169,15 +170,41 @@ export function createAutomationReports(deps: AutomationReportDeps) {
     store.patchTask(target.bot.id, target.threadId, { unread: true });
   };
 
+  const post = (target: { bot: BotRecord; threadId: string }, run: RoutineRun, reply: Extract<RunReply, { quiet: false }>, attachments: Message["attachments"], automation: AutomationLine) => {
+    const posted = store.appendMessage(target.threadId, { role: "bot", kind: "text", text: reply.text, ...(attachments?.length ? { attachments } : {}), automation });
+    deps.wrote(target.bot, target.threadId);
+    store.patchTask(target.bot.id, target.threadId, { unread: true });
+    if (!automation.failed && !automation.recovered) deps.notify(reply.question ? "question" : "done", target.bot, target.threadId, `${run.routineName}: ${reply.question ?? reply.text}`);
+    return posted;
+  };
+
+  const writeLater = ({ run, messageId }: Extract<Waiting, { kind: "later" }>, target: { bot: BotRecord; threadId: string }) => {
+    const source = replyOf(run, messageId), reply = read(source);
+    const written = store.messagesFor(target.threadId).some((message) => message.automation?.runId === messageId && message.automation.executionThreadId === run.threadId);
+    if (!written && !reply.quiet) post(target, run, reply, source?.attachments, { ...lineOf(run, reply.question ? { needsYou: true } : {}), runId: messageId });
+  };
+
+  const runAnsweringItsThread = (threadId: string, message: Message): RoutineRun | null => {
+    if (message.automation || message.role !== "bot" || message.kind !== "text" || !message.turnTerminal) return null;
+    const run = deps.routines()?.runForThread(threadId);
+    if (!run || run.status !== "completed" || run.target !== "bot" || run.deliver === "brief" || store.taskByThread(run.botId, threadId)?.routineRunId !== run.id) return null;
+    const asked = store.activePath(threadId).findLast((line) => line.role === "user" && !line.steered);
+    return asked?.peerAsk?.botId === run.botId ? run : null;
+  };
+
   /** False while the chat it goes to is busy. */
   const write = (line: Waiting): boolean => {
     const { run } = line;
     const target = line.kind === "failure" && line.inOwnChat ? ownChat(run) : destination(run);
     if (!target) {
-      if (line.kind !== "card") deps.routines()?.noteReport(run.id, undefined);
+      if (line.kind === "reply" || line.kind === "failure") deps.routines()?.noteReport(run.id, undefined);
       return true;
     }
     if (deps.busy(target.bot.id, target.threadId)) return false;
+    if (line.kind === "later") {
+      writeLater(line, target);
+      return true;
+    }
     if (line.kind === "card") {
       writeCopy(line, target);
       return true;
@@ -198,15 +225,9 @@ export function createAutomationReports(deps: AutomationReportDeps) {
       return true;
     }
     const reply: Extract<RunReply, { quiet: false }> = said.quiet ? { quiet: false, text: recoveredText(run.routineName, run.finishedAt ?? Date.now(), language) } : said;
-    const posted = store.appendMessage(target.threadId, {
-      role: "bot", kind: "text", text: reply.text,
-      ...(source?.attachments?.length && !recovered ? { attachments: source.attachments } : {}),
-      automation: lineOf(run, line.kind === "failure" ? { failed: true, ...(run.partial ? { partial: true as const } : {}) } : recovered ? { recovered: true } : reply.question ? { needsYou: true } : {}),
-    });
+    const posted = post(target, run, reply, recovered ? undefined : source?.attachments,
+      lineOf(run, line.kind === "failure" ? { failed: true, ...(run.partial ? { partial: true as const } : {}) } : recovered ? { recovered: true } : reply.question ? { needsYou: true } : {}));
     deps.routines()?.noteReport(run.id, { state: "posted", threadId: target.threadId, messageId: posted.id });
-    deps.wrote(target.bot, target.threadId);
-    store.patchTask(target.bot.id, target.threadId, { unread: true });
-    if (line.kind === "reply" && !recovered) deps.notify(reply.question ? "question" : "done", target.bot, target.threadId, `${run.routineName}: ${reply.question ?? reply.text}`);
     return true;
   };
 
@@ -230,7 +251,7 @@ export function createAutomationReports(deps: AutomationReportDeps) {
   };
 
   const hold = (key: string, line: Waiting) => {
-    if (line.kind !== "card") deps.routines()?.noteReport(line.run.id, { state: "pending" });
+    if (line.kind === "reply" || line.kind === "failure") deps.routines()?.noteReport(line.run.id, { state: "pending" });
     waiting.set(key, line);
     flush();
   };
@@ -238,6 +259,8 @@ export function createAutomationReports(deps: AutomationReportDeps) {
   store.onChange((change) => {
     if (change.type !== "message" && change.type !== "message.patch") return;
     const { message } = change;
+    const answering = runAnsweringItsThread(change.threadId, message);
+    if (answering) return hold(`later:${message.id}`, { kind: "later", run: answering, messageId: message.id });
     const option = message.kind === "options" && Boolean(message.card?.requestId);
     if (message.automation || (!option && message.kind !== "signin" && message.kind !== "connector" && message.kind !== "secret")) return;
     const run = deps.routines()?.runForThread(change.threadId);

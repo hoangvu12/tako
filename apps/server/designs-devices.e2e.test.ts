@@ -265,7 +265,8 @@ it("refuses a helper on another Device whose work came in from outside", async (
   const { credential } = await api(laptop, "POST", "/api/webhooks", { name: "Leads", prompt: "Draw the lead.", botId: bot.id });
   const sent = await fetch(laptop.hooksUrl + new URL(credential.url).pathname, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: "Ada" }) });
   expect(sent.status).toBe(202);
-  await turnOf(home, bot, "helper");
+  const { threadId } = await turnOf(home, bot, "helper");
+  expect((await api(home, "GET", "/api/bots?messages=0")).bots.flatMap((one: any) => one.tasks).find((task: any) => task.threadId === threadId)).toMatchObject({ outside: true });
   const answers = toolAnswers(home, bot.id);
   expect(answers).toHaveLength(2);
   for (const answer of answers) expect(answer).toContain("aren't available for work that came in from outside");
