@@ -1899,6 +1899,7 @@
   "connectApps.homeOffline": "Home est hors ligne, tes applications connectées s'afficheront à son retour.",
   "connectApps.homeOffline.short": "Home est hors ligne",
   "connectApps.needsNothing": "{name} ne demande pas de connexion. Tes bots peuvent l'utiliser tout de suite.",
+  "connectApps.key.onComputer": "Connecte {name} sur ton ordinateur. Tes bots pourront ensuite l'utiliser ici aussi.",
   "connectApps.signIn.blocked": "La page de connexion a été bloquée. Ouvre-la à nouveau.",
   "connectApps.signIn.expired": "Le temps de connexion est écoulé. Réessaie.",
   "connectApps.signIn.finish": "Termine la connexion à {name} sur la page qui s'est ouverte.",

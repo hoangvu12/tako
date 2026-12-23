@@ -7259,6 +7259,7 @@
   "connectApps.homeOffline": "Home está sin conexión, así que tus aplicaciones conectadas no se pueden mostrar hasta que vuelva.",
   "connectApps.homeOffline.short": "Home está sin conexión",
   "connectApps.needsNothing": "{name} no necesita inicio de sesión. Tus bots pueden usarla ya.",
+  "connectApps.key.onComputer": "Conecta {name} en tu ordenador. Después tus bots también podrán usarla aquí.",
   "placeSetup.way.tailscaleSub": "Privado para tus dispositivos. Requiere Tailscale (una red privada para tus dispositivos) en este ordenador.",
   "placeSetup.way.sshSub": "Nada queda expuesto a internet. Esta aplicación se comunica con él a través del puerto SSH de tu servidor.",
   "placeSetup.way.address": "¿Ya ejecutas Takodachi?",

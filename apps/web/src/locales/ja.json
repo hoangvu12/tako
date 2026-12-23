@@ -4211,6 +4211,7 @@
   "connectApps.homeOffline": "Home がオフラインのため、復帰するまで接続済みアプリを表示できません。",
   "connectApps.homeOffline.short": "Home がオフラインです",
   "connectApps.needsNothing": "{name} はサインイン不要です。ボットはすぐに使えます。",
+  "connectApps.key.onComputer": "{name} はパソコンで接続してください。そのあとは、ここでもボットが使えます。",
   "connectApps.signIn.blocked": "サインインページがブロックされました。もう一度開いてください。",
   "connectApps.signIn.expired": "サインインの制限時間が過ぎました。もう一度お試しください。",
   "connectApps.signIn.finish": "開いたページで {name} へのサインインを完了してください。",

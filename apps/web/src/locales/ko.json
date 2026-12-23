@@ -4576,6 +4576,7 @@
   "connectApps.homeOffline": "Home이 오프라인이라 다시 켜질 때까지 연결된 앱을 표시할 수 없어요.",
   "connectApps.homeOffline.short": "Home이 오프라인이에요",
   "connectApps.needsNothing": "{name}은(는) 로그인이 필요 없어요. 봇이 바로 사용할 수 있어요.",
+  "connectApps.key.onComputer": "컴퓨터에서 {name}을(를) 연결하세요. 그러면 봇이 여기서도 사용할 수 있어요.",
   "connectApps.signIn.blocked": "로그인 페이지가 차단됐어요. 다시 여세요.",
   "connectApps.signIn.expired": "로그인 시간이 끝났어요. 다시 시도하세요.",
   "connectApps.signIn.finish": "열린 페이지에서 {name} 로그인을 마치세요.",

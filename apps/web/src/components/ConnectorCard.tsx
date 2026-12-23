@@ -10,7 +10,7 @@ import { clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } fro
 import { useConnectedApps } from "@/lib/connected-apps";
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
 import { appLogoAddress } from "@/lib/site-icon";
-import { connectsInOneClick } from "./connect-apps/use-app-connections";
+import { connectsInOneClick, connectsOnlyOnComputer } from "./connect-apps/use-app-connections";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
@@ -58,8 +58,14 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     return Boolean(result.connected);
   }, [endpoint, threadId]);
 
+  const [listings, setListings] = useState(appListingsNow);
+  useEffect(() => { if (!isMcp) loadAppListings().then(setListings, () => {}); }, [isMcp]);
+  const listing = isMcp ? undefined : listings?.find((one) => one.id === connector.slug);
+  const onComputer = listing !== undefined && connectsOnlyOnComputer(listing);
+  const waiting = connector.status === "authorizing" || (onComputer && connector.status !== "connected");
+
   useEffect(() => {
-    if (connector.status !== "authorizing" || gone) return;
+    if (!waiting || gone) return;
     polling.current = true;
     const startedAt = Date.now();
     const check = () => {
@@ -85,11 +91,10 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [checkStatus, gone, connector.status]);
+  }, [checkStatus, gone, waiting]);
 
   const signIn = useAppSignIn();
   const flow = !isMcp && signIn?.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
-  useEffect(() => { if (!isMcp) void loadAppListings().catch(() => {}); }, [isMcp]);
   const { accounts } = useConnectedApps();
   const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
   useEffect(() => {
@@ -107,7 +112,6 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const connectApp = async () => {
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
-    const listing = appListingsNow()?.find((one) => one.id === connector.slug);
     if (listing && connectsInOneClick(listing)) void startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) });
     else openApp();
   };
@@ -216,9 +220,9 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
       tile={tile}
       name={isMcp ? t("connectors.card.signInTo", { label: connector.label }) : connector.label}
       description={authorizing ? t("connectors.card.waiting") : connector.description}
-      note={hideNote ? undefined : t(isMcp ? "connectors.card.mcpSignInHint" : "connectors.card.signInHint")}
+      note={hideNote || onComputer ? undefined : t(isMcp ? "connectors.card.mcpSignInHint" : "connectors.card.signInHint")}
       actions={<>
-        <button
+        {!onComputer && <button
           type="button"
           onClick={() => void (isMcp ? connect() : connectApp())}
           disabled={busy || flow?.step === "opening" || flow?.step === "finishing"}
@@ -229,13 +233,14 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
             : connector.status === "failed" || flow?.step === "failed"
               ? t("connectors.card.tryAgain")
               : t(isMcp ? "connectors.card.signIn" : "connectors.card.connect")}
-        </button>
+        </button>}
         <button type="button" onClick={dismiss} aria-label={t("connectors.card.notNow")} title={t("connectors.card.notNow")} className={CONNECTOR_DISMISS}>
           <Icon name="close" size={14} />
         </button>
       </>}
     >
       <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>
+      {onComputer && <p className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
       {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
       {errorLine}
       {flow?.askAddress && (

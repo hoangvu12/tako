@@ -3429,6 +3429,7 @@
   "connectApps.homeOffline": "Home đang ngoại tuyến nên chưa thể hiển thị ứng dụng đã kết nối cho đến khi Home trở lại.",
   "connectApps.homeOffline.short": "Home đang ngoại tuyến",
   "connectApps.needsNothing": "{name} không cần đăng nhập. Bot của bạn dùng được ngay.",
+  "connectApps.key.onComputer": "Kết nối {name} trên máy tính của bạn. Sau đó bot cũng dùng được ở đây.",
   "connectApps.signIn.blocked": "Trang đăng nhập đã bị chặn. Hãy mở lại.",
   "connectApps.signIn.expired": "Đã hết thời gian đăng nhập. Hãy thử lại.",
   "connectApps.signIn.finish": "Hoàn tất đăng nhập {name} trên trang vừa mở.",

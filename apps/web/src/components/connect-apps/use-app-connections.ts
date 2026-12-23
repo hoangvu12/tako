@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
 import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
+import { phoneApp } from "@/lib/store-app";
 import { preloadConnectedApps, useConnectedApps, type ConnectedAppsState } from "@/lib/connected-apps";
 import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
@@ -33,6 +34,7 @@ export interface AppConnections {
 export const signInWay = (listing: AppListing) => listing.ways.find((way) => way.kind === "sign-in");
 export const keyWay = (listing: AppListing) => listing.ways.find((way) => way.kind === "key");
 export const needsNothing = (listing: AppListing) => listing.ways.some((way) => way.kind === "none");
+export const connectsOnlyOnComputer = (listing: AppListing) => phoneApp() && keyWay(listing) !== undefined && signInWay(listing) === undefined;
 export const connectsInOneClick = (listing: AppListing) => signInWay(listing)?.fields.length === 0;
 
 export function appPhase(listing: AppListing, accounts: readonly ConnectedAccount[], state: ConnectedAppsState, flow: AppSignInFlow | null): AppPhase {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { Icon } from "../Icon";
 import { MissingDevicesLine } from "../MissingDevicesLine";
@@ -13,7 +14,7 @@ import { useAccountChoices } from "./account-choices";
 import type { AppEntry, Connection } from "./catalog";
 import { ConnectBlock } from "./ConnectBlock";
 import type { Primary } from "./PrimaryButton";
-import { signInWay, type AppConnections } from "./use-app-connections";
+import { connectsOnlyOnComputer, signInWay, type AppConnections } from "./use-app-connections";
 import type { RemoteAccount } from "./use-remote-apps";
 
 export type WayKey = "own" | "token" | "remote" | "sign-in" | "key" | "none";
@@ -81,7 +82,7 @@ function ListApp({ listing, lead, picked, onPicked, model }: {
   const step = picked ?? (running ? { way: "sign-in" as const, target: { ...(running.request.label ? { label: running.request.label } : {}), ...(again ? { replaces: again } : {}) } }
     : phase.kind === "unchecked" ? null
       : lead && !accounts.length ? { way: lead, target: {} } : null);
-  const addWay: ListWay = accounts.at(-1)?.way ?? "sign-in";
+  const addWay: ListWay = phoneApp() ? "sign-in" : accounts.at(-1)?.way ?? "sign-in";
 
   return (
     <>
@@ -97,7 +98,7 @@ function ListApp({ listing, lead, picked, onPicked, model }: {
       )}
       {accounts.length > 0 && (
         <AppAccounts listing={listing} accounts={accounts} bots={model.bots} busy={phase.kind === "opening"}
-          onReconnect={(account: ConnectedAccount) => open(account.way, { replaces: account })} onAdd={(label) => open(addWay, { label })} />
+          onReconnect={(account: ConnectedAccount) => open(account.way, { replaces: account })} onAdd={connectsOnlyOnComputer(listing) ? undefined : (label) => open(addWay, { label })} />
       )}
     </>
   );
