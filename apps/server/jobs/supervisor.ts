@@ -239,7 +239,7 @@ export class JobSupervisor {
     if (!job) return null;
     const read = (path: string) => { try { return readFileSync(path, "utf8"); } catch { return ""; } };
     const all = read(`${this.logFile(job.id)}.1`) + read(this.logFile(job.id));
-    return { text: redact(all.slice(-chars), this.live.get(job.id)?.secrets ?? []), truncated: all.length > chars };
+    return { text: redact(all, this.live.get(job.id)?.secrets ?? []).slice(-chars), truncated: all.length > chars };
   }
 
   /** The job a notify token belongs to, while that run of it lives. */

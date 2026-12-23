@@ -44,18 +44,24 @@ export interface LiveStepsOptions {
 }
 
 // Security: a line that sets an environment variable (`env`, `export -p`, a printed .env) keeps the name, never the value.
-const ENV_LINE = /^((?:export |declare -x |set )?[A-Za-z_][A-Za-z0-9_]*=).+$/;
+const ENV_LINE = /^(\s*(?:export |declare -x |set )?[A-Za-z_][A-Za-z0-9_]*=).+$/;
+// Security: a private key whose first or last line is not in the text (cut off, or still being printed) is hidden as far as it is.
+const KEY_WITHOUT_START = /^(?:(?!-----BEGIN [A-Z ]*PRIVATE KEY-----)[\s\S])*?(?=-----END [A-Z ]*PRIVATE KEY-----)/;
+const KEY_WITHOUT_END = /(-----BEGIN [A-Z ]*PRIVATE KEY-----)(?:(?!-----END [A-Z ]*PRIVATE KEY-----)[\s\S])*$/;
 
-/** The last lines a command printed, as a person would read them: no escape codes, a progress bar at its latest state. */
+const latestProgressState = (line: string): string => line.split("\r").filter((part) => part.trim()).pop() ?? "";
+
+export function safeOutputLines(output: string): string[] {
+  const plain = stripVTControlCharacters(output).split(/\r?\n/)
+    .map((line) => latestProgressState(line).replace(/[^\P{Cc}\t]/gu, "").trimEnd())
+    .join("\n");
+  return redactSecretsInText(plain.replace(KEY_WITHOUT_START, (body) => (body ? "…\n" : "")).replace(KEY_WITHOUT_END, "$1\n…"))
+    .split("\n").map((line) => line.replace(ENV_LINE, "$1…"));
+}
+
 export function outputTail(output: string): string[] {
-  return stripVTControlCharacters(output).split(/\r?\n/)
-    .map((line) => (line.split("\r").filter((part) => part.trim()).pop() ?? "").replace(/\p{Cc}/gu, "").trim())
-    .filter(Boolean)
-    .slice(-TAIL_LINES)
-    .map((line) => {
-      const safe = redactSecretsInText(line).replace(ENV_LINE, "$1…");
-      return safe.length > TAIL_LINE_MAX ? `${safe.slice(0, TAIL_LINE_MAX - 1)}…` : safe;
-    });
+  return safeOutputLines(output).map((line) => line.trim()).filter(Boolean).slice(-TAIL_LINES)
+    .map((line) => (line.length > TAIL_LINE_MAX ? `${line.slice(0, TAIL_LINE_MAX - 1)}…` : line));
 }
 
 function quietOf(call: Call, previous: ProcessSample | null, sinceMs: number, sample: ProcessSample): { quiet: StepQuiet | undefined; working: boolean } {
