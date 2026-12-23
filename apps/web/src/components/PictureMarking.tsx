@@ -140,7 +140,7 @@ export function usePictureMarks(image: ViewerImage, viewer: Viewer): PictureMark
   const notes = drawing.marks.filter(isNoted).map(({ note: words }) => words);
   const gate = useKeyGate({
     text: notes.join("\n"), clearOnChange: JSON.stringify([key, notes]), messages: chat?.bot.messages, botName: chat?.bot.name ?? "", bots: chat ? [chat.bot.id] : [],
-    keep: (secret) => {
+    removeFromDraft: (secret) => {
       rewriteNotes((words) => words.includes(secret) ? withoutKey(words, secret) : words);
       viewer.close();
     },
