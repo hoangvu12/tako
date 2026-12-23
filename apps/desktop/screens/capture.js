@@ -3,7 +3,7 @@ import { candidatesGathered, watchForOtherPath, keepUdpCandidatesFrom } from "./
 const { send, on } = window.screens;
 const MAX_BITRATE = 8_000_000;
 const MAX_FPS = 30;
-const SILENT_MS = 5_000;
+const SILENT_MS = 4_500;
 const CONTROL_SILENT_MS = 2_000;
 const CONNECT_WITHIN_MS = 15_000;
 
