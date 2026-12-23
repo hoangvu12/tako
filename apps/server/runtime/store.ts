@@ -20,6 +20,8 @@ export const originSchema = z.object({
   onBehalfOf: z.string().optional(),
 });
 
+export const jobFilesSchema = z.array(z.object({ stored: z.string().regex(/^[\w-]+\.\w+$/), name: z.string(), image: z.literal(true).optional() }));
+
 const assignmentSchema = z.object({
   id: z.string().min(1),
   rootId: z.string().min(1),
@@ -67,6 +69,7 @@ const assignmentSchema = z.object({
   lastActivityAt: z.number(),
   finishedAt: z.number().optional(),
   result: z.string(),
+  files: jobFilesSchema.optional(),
   statusOnly: z.boolean().optional(),
   reportedAt: z.number().optional(),
   deliveredAt: z.number().optional(),
@@ -83,7 +86,7 @@ const assignmentSchema = z.object({
     threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(),
     results: z.array(z.object({ id: z.string(), text: z.string(), given: z.literal(true).optional() })),
   })).optional(),
-  changes: z.array(z.object({ id: z.string().min(1), text: z.string(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), given: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
+  changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), given: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
   stoppedBy: z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]).optional(),
   stopDue: z.literal(true).optional(),
   approved: z.boolean().optional(),
@@ -91,7 +94,7 @@ const assignmentSchema = z.object({
 });
 
 export const awayStateSchema: z.ZodType<AwayState> = assignmentSchema.pick({ status: true, outcome: true, outcomeDetail: true, stoppedBy: true, level: true, startedAt: true,
-  result: true, output: true, question: true, decide: true, cards: true }).extend({ threadId: z.string().min(1) });
+  result: true, files: true, output: true, question: true, decide: true, cards: true }).extend({ threadId: z.string().min(1) });
 
 export interface RuntimeStore {
   readonly path: string;

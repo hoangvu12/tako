@@ -144,7 +144,7 @@ import {
   type LocalVmTarget,
   type Runtime,
 } from "./container-computer.ts";
-import { attachForTurn, saveBotAttachment, savedScreenAttachment } from "./bot-attachment.ts";
+import { attachForTurn, saveBotAttachment, type SavedBotAttachment, savedScreenAttachment } from "./bot-attachment.ts";
 import {
   cacheUntilConfigChanges,
   ensureDirs,
@@ -260,7 +260,7 @@ import { removedComputerInstanceIds, writeComputerEngineMoveLines } from "./comp
 import { cancelPeerApprovalsFor, cancelPeerApprovalsForThread, dismissStalePeerCards, peerApprovalFailure, peerReviewRequired as peerReviewNeeded, requestPeerApproval, resolvePeerComms, type ApprovalBus } from "./peer-approval.ts";
 import { createAwayJobs } from "./host/away-jobs.ts";
 import { createBotJobs, type JobTurn as RequestingTurn } from "./host/bot-jobs.ts";
-import { createJobLines, type JobLines, jobTitle, receivedJobText } from "./host/job-lines.ts";
+import { createJobFiles } from "./host/job-files.ts"; import { createJobLines, type JobLines, jobTitle, receivedJobText } from "./host/job-lines.ts";
 import { createOpenedLines } from "./host/opened-lines.ts";
 import { createBotJobRoutes } from "./routes/bot-jobs.ts";
 import { createCoordinateBotsRoute } from "./routes/internal-coordinate-bots.ts";
@@ -3252,8 +3252,14 @@ const fromOutside = (threadId: string) => outsideDrivenThread(threadId) || outsi
 /** Work that came in from outside reaches only the jobs that did too. */
 const jobInReach = (threadId: string, job: HandoffView) => !fromOutside(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true;
 const openedLines = createOpenedLines(store);
+/** Why the bot that asked may not have a job's answer. */
+function withheldAnswer(job: HandoffView): string | undefined {
+  const asker = job.parentId ? coordinator.node(job.parentId) : undefined;
+  return asker && handoffProblem(job, asker);
+}
 const jobLines = createJobLines({ store, active: () => coordinator.active(), name: (botId) => teammateWho(botId)?.name, mainThread: botMainThread, online: (deviceId) => deviceLink.devices().find((device) => device.id === deviceId)?.online === true,
-  needsAway: (id) => awayJobs.standing(id)?.needs, withheld: (job) => { const parent = job.parentId ? coordinator.node(job.parentId) : undefined; return parent && handoffProblem(job, parent); } });
+  needsAway: (id) => awayJobs.standing(id)?.needs, withheld: withheldAnswer });
+const jobFiles = createJobFiles({ store, lines: jobLines, attachments: ATTACHMENTS_DIR, botFolder: workspaceDir, withheld: withheldAnswer, fetch: (deviceId, stored) => deviceBots.fetchAttachment(deviceId, stored) });
 const assignmentControl = createAssignmentControl({ node: (id) => coordinator.node(id), name: (id) => teammateWho(id)?.name, rows: (threadId) => store.activePath(threadId), reachable: (reader, threadId, node) => { const target = store.bot(node.botId); return (!target || canReach(reader, target)) && jobInReach(threadId, node); },
   readable: (node) => threadReadable(node.threadId) && !cloudGuestDriven(node.threadId) && !node.device, restart: (id, note) => coordinator.restartAssignment(id, note),
   cancel: (id, reason, by, byItsRequester) => coordinator.cancelAssignment(id, reason, by, byItsRequester) });
@@ -3323,7 +3329,6 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
         store.patchTask(child.botId, child.threadId, { unread: true });
         return;
       }
-      if (child.status === "completed") jobLines.answered(child);
       if (child.status === "cancelled" && !child.device) jobLines.stopped(child);
       if (!parent || child.mode === "notify" || !store.taskByThread(parent.botId, parent.threadId)) return;
       store.appendMessage(parent.threadId, { role: "bot", kind: "activity", forModel: true, jobPart: { id: child.id, part: "answer" }, text: jobAnswerText(child, parent) });
@@ -3402,6 +3407,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
       const why = remoteThreads.families.started.some((one) => one.threadId === threadId) ? undefined : threadResults.lost(threadId);
       return why && endedWithoutResult(title, threadId, why);
     },
+    answered: (node, helpers) => jobFiles.answered(node, helpers),
     stopHelpers: (node, threadIds) => { const bot = store.bot(node.botId); if (bot) void remoteThreads.stopThreads(bot, threadIds, node.stoppedBy); },
     shareAnswer: createShareAnswer({ askedFrom: (node) => (node.parentId ? coordinator.node(node.parentId)?.threadId : undefined), audienceOf: audienceOf, pinned: (botId, threadId) => store.taskByThread(botId, threadId)?.cwd, botFolder: (botId) => store.bot(botId)?.cwd, privateFolders: TASK_WORKSPACES_DIR }),
   },
@@ -8975,6 +8981,22 @@ function messageFileRootsForThread(senderId: string, threadId: string): string[]
   });
 }
 
+/** Copies a file this turn may read, on this computer or on its own one, into the app's store. */
+async function saveTurnFile(capability: InternalCapability, botId: string, path: string, name?: string): Promise<SavedBotAttachment> {
+  const vm = await attachmentVmForTurn(capability);
+  const saved = await withVpsGuestFile(async () => vm ? undefined : vpsTurnFiles(capability), path, (vpsGuest) => saveBotAttachment({
+    path, name,
+    // The attachment store is not a source: only the bot's own files are.
+    roots: messageFileRootsForThread(botId, capability.threadId).filter((root) => root !== ATTACHMENTS_DIR),
+    ...(vm ? { guest: { root: VM_WORKSPACE_GUEST, host: vm.workspaceDir } } : vpsGuest ? { guest: vpsGuest } : {}),
+    // Saved outside those folders this turn, never from the data dir, which holds every bot's memory and the app's state.
+    ...(capability.deliversSavedFiles && capability.turnStartedAt !== undefined ? { savedThisTurn: { since: capability.turnStartedAt, refuse: [DATA_DIR] } } : {}),
+  }));
+  if (!vm || internalCapabilityIsActive({ ...capability, localVmTarget: vm })) return saved;
+  deleteAttachment(saved.attachment.path);
+  throw Object.assign(new Error("This turn no longer owns the Local VM."), { status: 409 });
+}
+
 /** The turn's VPS desktop for attach_file, once this turn may use it. */
 async function vpsTurnFiles(capability: InternalCapability): Promise<{ alias: string; containerId: string } | undefined> {
   const remote = turnVpsTargets.get(capability.threadId);
@@ -9856,7 +9878,7 @@ const threadResults = createThreadResults({ store, lines: openedLines, wentQuiet
   resultWakes.deliver(bot.id, parentThreadId, { threadId: task.threadId, id: messageId, text, peerAsk: { botId: bot.id, name: bot.name }, ...(origin ? { origin } : {}), accepted, prompt: `${text}\n\n${THREAD_RESULT_NOTE}` });
 } });
 const teammates = createTeammates({ link: deviceLink, rows: deviceBots.botsElsewhere });
-const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jobLines, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from, () => null); return (named) => resolve(named); },
+const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jobLines, files: jobFiles, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from, () => null); return (named) => resolve(named); },
   away: teammateAway, outside: fromOutside, mayReach: outsideLineage.mayReach, waitingFor: queuedStatus, kickAway: () => awayJobs.kick(),
   refusal: (botId, from) => {
     const away = teammateAway(botId), bot = store.bot(botId), asker = store.bot(from.botId)!;
@@ -9875,7 +9897,7 @@ const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jo
   answersForPerson: (turn, botId, threadId) => { const target = store.bot(botId); return Boolean(target && !turn.external && personBehind.actsForPerson(turn.bot, turn.threadId) && canManage(turn.bot, target) && threadReadable(threadId)); },
   ownFolder: (cwd) => sharedProjectFolder(cwd, DATA_DIR), startedFor: (half, askingThreadId) => { if (!threadStarters.get(half.threadId)) threadStarters.set(half.threadId, threadPersonKey(askingThreadId)); } });
 openBotJobs = jobLines.openJobs;
-const awayJobs = createAwayJobs({ link: deviceLink, coordinator, lines: jobLines, jobs: botJobs, store, outside: fromOutside, person: (id) => handedPeople.get(id)?.person, actsFor: (id, person) => handedPeople.record(id, person), lastStep: (threadId) => latestSteps.get(threadId) });
+const awayJobs = createAwayJobs({ link: deviceLink, coordinator, lines: jobLines, files: jobFiles, withheld: withheldAnswer, jobs: botJobs, store, outside: fromOutside, person: (id) => handedPeople.get(id)?.person, actsFor: (id, person) => handedPeople.record(id, person), lastStep: (threadId) => latestSteps.get(threadId) });
 ROUTES.push(createBotJobRoutes({ jobs: botJobs })); awayJobs.kick();
 setInterval(() => retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, moveTo: deviceMoves.moveDuskTo, approval: () => home!.approval(), holdsForHome: () => home?.holdsForHome() ?? true }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.
@@ -10910,13 +10932,15 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const body = await readInternalBody();
         const requestedPath = typeof body.path === "string" ? body.path : "";
         const requestedName = typeof body.name === "string" ? body.name : undefined;
+        const job = coordinator.node(internalCapability.handoffId ?? "");
+        const partOfAnswer = job?.job ? { jobPart: { id: job.id, part: "answer" as const } } : {};
         if (body.screen === true) {
           try {
             const outcome = await attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
               save: async () => savedScreenAttachment(await screenNow(threadId)),
               stillLive: () => internalCapabilityIsActive(internalCapability) && connectorThread(from.id, threadId) !== null,
               publish: (saved) => {
-                store.appendMessage(threadId, { role: "bot", kind: "text", text: "", attachments: [saved.attachment] });
+                store.appendMessage(threadId, { role: "bot", kind: "text", text: "", attachments: [saved.attachment], ...partOfAnswer });
               },
               discard: (saved) => deleteAttachment(saved.attachment.path),
             });
@@ -10928,33 +10952,14 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           }
         }
         try {
-          const vm = await attachmentVmForTurn(internalCapability);
-          const outcome = await withVpsGuestFile(async () => vm ? undefined : vpsTurnFiles(internalCapability), requestedPath, (vpsGuest) => attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
-            save: () => {
-              return saveBotAttachment({
-                path: requestedPath,
-                name: requestedName,
-                // The attachment store is not a source: only the bot's own files are.
-                roots: messageFileRootsForThread(from.id, threadId).filter((root) => root !== ATTACHMENTS_DIR),
-                ...(vm ? { guest: { root: VM_WORKSPACE_GUEST, host: vm.workspaceDir } } : vpsGuest ? { guest: vpsGuest } : {}),
-                // Saved outside those folders this turn, never from the data dir, which holds every bot's memory and the app's state.
-                ...(internalCapability.deliversSavedFiles && internalCapability.turnStartedAt !== undefined
-                  ? { savedThisTurn: { since: internalCapability.turnStartedAt, refuse: [DATA_DIR] } }
-                  : {}),
-              });
-            },
-            stillLive: () => internalCapabilityIsActive({ ...internalCapability, ...(vm ? { localVmTarget: vm } : {}) }) &&
-              connectorThread(from.id, threadId) !== null,
+          const outcome = await attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
+            save: () => saveTurnFile(internalCapability, from.id, requestedPath, requestedName),
+            stillLive: () => internalCapabilityIsActive(internalCapability) && connectorThread(from.id, threadId) !== null,
             publish: (saved) => {
-              store.appendMessage(threadId, {
-                role: "bot",
-                kind: "text",
-                text: "",
-                attachments: [saved.attachment],
-              });
+              store.appendMessage(threadId, { role: "bot", kind: "text", text: "", attachments: [saved.attachment], ...partOfAnswer });
             },
             discard: (saved) => deleteAttachment(saved.attachment.path),
-          }));
+          });
           if (outcome.status === "limit") {
             return json(res, 429, { error: `You already attached ${MAX_ATTACHED_FILES_PER_TURN} files this turn. Put the rest in one document or archive summary instead.` });
           }
@@ -11283,7 +11288,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           coordinator.beginTurn({ id, address: { threadId: internalCapability.threadId, botId: internalSender.id }, brief, level: approvalModeForTurn(running, true, internalCapability.threadId), ...(opener ? { opener } : {}) });
           return id;
         } } } : {}),
-        personWords: (select) => personWordsFor(internalCapability, select), assertActive: requireActiveInternalCapability,
+        personWords: (select) => personWordsFor(internalCapability, select), attach: async (path) => (await saveTurnFile(internalCapability, internalSender.id, path)).attachment, assertActive: requireActiveInternalCapability,
         handedOn: (job) => { usageTrace.link(job.id, job.parentId, { threadId: internalCapability.threadId, turnId: liveTurnByThread.get(internalCapability.threadId) ?? "" }); actingPeople.handOn(internalCapability, job); } };
       type Row = NonNullable<ReturnType<Coordinator["status"]>>["assignment"];
       const lastStepOf = (a: Row) => { const step = a.status !== "running" ? undefined : a.assignee.device ? awayJobs.standing(a.id)?.lastStep : latestSteps.get(a.assignee.destination.threadId); return step ? { lastStep: step } : {}; };

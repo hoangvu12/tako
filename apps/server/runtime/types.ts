@@ -110,10 +110,15 @@ export interface JobFolder {
   worktreeOf?: WorktreeBase;
 }
 
+/** A file in the app's store, there under `stored`. */
+export interface JobFile { stored: string; name: string; image?: true }
+
 /** What the requester sent after the brief. */
 export interface Change {
   id: string;
   text: string;
+  /** To go to the Device that runs the assignment. */
+  files?: JobFile[];
   passedOn?: PassedOnMessage[];
   /** The question the assignment was parked on when this came. */
   asked?: string;
@@ -124,7 +129,7 @@ export interface Change {
 }
 
 /** What the Device that runs an assignment says of it. */
-export type AwayState = Pick<Assignment, "status" | "outcome" | "outcomeDetail" | "stoppedBy" | "level" | "startedAt" | "result" | "output" | "question" | "decide" | "cards">
+export type AwayState = Pick<Assignment, "status" | "outcome" | "outcomeDetail" | "stoppedBy" | "level" | "startedAt" | "result" | "files" | "output" | "question" | "decide" | "cards">
   & { threadId: string };
 
 export interface Assignment {
@@ -173,6 +178,8 @@ export interface Assignment {
   finishedAt?: number;
   /** What the assignee last said or how it ended (at most 12 000 characters). */
   result: string;
+  /** With the brief, to go to the Device that runs it; elsewhere, those of the answer. */
+  files?: JobFile[];
   /** The report reached the requester's conversation. */
   reportedAt?: number;
   deliveredAt?: number;
@@ -254,6 +261,7 @@ export interface EnqueueRequest {
   reply?: Reply;
   title?: string;
   brief: string;
+  files?: JobFile[];
   passedOn?: PassedOnMessage[];
   doneWhen?: string;
   expecting?: boolean;
@@ -369,6 +377,8 @@ export interface TurnRunner {
   progress?(a: Assignment): string[];
   /** What to read in place of a result of this thread that will not come; undefined while it may. */
   helperLost?(helper: Helper): string | undefined;
+  /** A job is done, with the work of these threads. The files that go along, and what its requester reads of them. */
+  answered?(a: Assignment, helpers: readonly string[]): { files: JobFile[]; note?: string };
   /** The assignment ended before these threads did. */
   stopHelpers?(a: Assignment, threadIds: readonly string[]): void;
 }

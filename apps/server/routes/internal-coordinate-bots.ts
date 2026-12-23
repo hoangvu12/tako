@@ -14,6 +14,7 @@ const call = z.object({
   message: z.string().trim().min(1).max(PEER_MESSAGE_MAX),
   title: z.string().trim().min(1).max(80).refine(fitsOnOneLine).optional(),
   job: z.string().trim().min(1).max(128).optional(),
+  files: z.array(z.string().trim().min(1)).max(10).default([]),
   reply: z.enum(["resume", "none"]).default("resume"),
   consult: z.boolean().default(false),
   inMyFolder: z.boolean().optional(),
@@ -40,7 +41,7 @@ export function createCoordinateBotsRoute(deps: CoordinateBotsRouteDeps): RouteH
 
   async function sent(body: unknown): Promise<JobAnswer> {
     const parsed = call.safeParse(body);
-    if (!parsed.success) return { status: 400, body: { error: `Give up to 4 bot_ids, or a job, and a message of 1-${PEER_MESSAGE_MAX} characters; title is one line of at most 80 characters, reply is resume or none, consult is a boolean, done_when at most 1000 characters, mode is async or wait.` } };
+    if (!parsed.success) return { status: 400, body: { error: `Give up to 4 bot_ids, or a job, and a message of 1-${PEER_MESSAGE_MAX} characters; title is one line of at most 80 characters, files at most 10 full paths, reply is resume or none, consult is a boolean, done_when at most 1000 characters, mode is async or wait.` } };
     const { mode, outputSchema, ...rest } = parsed.data;
     const unusable = outputSchema && outputSchemaProblem(outputSchema);
     if (unusable) return { status: 400, body: { error: unusable } };

@@ -136,16 +136,16 @@ export function createJobLines(deps: JobLinesDeps) {
         ...(message.passedOn?.length ? { passedOn: message.passedOn } : {}), ...(message.steered ? { steered: true } : {}) });
     },
 
-    /** Marks the reply that answered the job; `text` when the answer came from another of the bot's chats. */
-    answered(job: HandoffView, text?: string): void {
-      const jobPart = { id: job.id, part: "answer" as const };
-      if (text !== undefined) {
-        store.appendMessage(job.threadId, { role: "bot", kind: "text", text, turnTerminal: true, jobPart });
-        return;
-      }
+    /** The answer the bot sent from another of its chats. */
+    answeredFrom(job: HandoffView, text: string, attachments: NonNullable<Message["attachments"]>): void {
+      store.appendMessage(job.threadId, { role: "bot", kind: "text", text, turnTerminal: true, jobPart: { id: job.id, part: "answer" }, ...(attachments.length ? { attachments } : {}) });
+    },
+
+    /** Marks the reply that answered the job. */
+    answered(job: HandoffView): Message | undefined {
       const since = job.startedAt ?? job.createdAt;
       const reply = store.activePath(job.threadId).findLast((row) => row.role === "bot" && row.kind === "text" && row.turnTerminal && row.at >= since);
-      if (reply && !reply.jobPart) store.patchMessage(job.threadId, reply.id, { jobPart });
+      return reply && !reply.jobPart ? store.patchMessage(job.threadId, reply.id, { jobPart: { id: job.id, part: "answer" } }) ?? undefined : reply;
     },
 
     /** So a later turn in the chat between the two doesn't go on with it. */

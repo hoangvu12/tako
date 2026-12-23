@@ -4,7 +4,7 @@ import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import type { OutputSchema } from "./runtime/output.ts";
-import type { Assignment, AwayState, Change, EnvelopeNames, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
+import type { Assignment, AwayState, Change, EnvelopeNames, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
 
 export type { LegacyThreadResolver };
 
@@ -98,10 +98,11 @@ export interface HandoffOptions {
   doneWhen?: string;
   expecting?: boolean;
   outputSchema?: OutputSchema;
+  files?: JobFile[];
 }
 
 /** A job another Device's bot gave a bot here. */
-export interface JobFromAway extends Pick<HandoffOptions, "title" | "redoOf" | "passedOn" | "doneWhen" | "expecting" | "outputSchema"> {
+export interface JobFromAway extends Pick<HandoffOptions, "title" | "redoOf" | "passedOn" | "doneWhen" | "expecting" | "outputSchema" | "files"> {
   id: string;
   text: string;
   mode: Mode;
@@ -151,6 +152,8 @@ export interface CoordinatorHost {
   progress?(node: HandoffView): string[];
   /** What an assignment reads in place of the result of a thread that will send none; undefined while it may. */
   helperLost?(thread: { threadId: string; title: string }): string | undefined;
+  /** A job is done, with the work of these threads. The files that go along, and what its requester reads of them. */
+  answered?(node: HandoffView, helpers: readonly string[]): { files: JobFile[]; note?: string };
   /** `node` ended before these threads it opened did. */
   stopHelpers?(node: HandoffView, threadIds: readonly string[]): void;
   /** Whether `joiner`'s requester may read the answer `first` gives its own (the same people see both conversations),
@@ -174,7 +177,7 @@ export interface Coordinator {
   /** The same id again is the same job. */
   admit(target: ConversationAddress, job: JobFromAway): HandoffView;
   /** What the requester sent after the brief; `inTurn`: the running turn has it already. False once the job is over. */
-  change(id: string, change: Pick<Change, "id" | "text" | "passedOn">, inTurn?: boolean): boolean;
+  change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean;
   /** A change as the turn that runs the job reads it. */
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string;
   hasChange(id: string, changeId: string): boolean;

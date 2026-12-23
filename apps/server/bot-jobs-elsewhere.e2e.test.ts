@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { LinkedServer } from "./testing/linked-servers.ts";
@@ -47,6 +49,38 @@ it.concurrent("runs a job on the other bot's device, takes a change while it wor
   await soon(() => states(desk)).toEqual({ Atlas: "replied" });
   expect(await bots.jobLines(press)).toMatchObject([{ id: atlas, side: "received", title: "Atlas", state: "replied", peer: { botId: desk.id, name: "Far Desk" } }]);
   expect((await bots.messages(there, half!.threadId)).filter((row) => row.jobPart && !row.forModel).map((row) => row.jobPart)).toEqual(["request", "change", "answer"].map((part) => ({ id: atlas, part })));
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("sends files along with a request and a change, and brings back those the work made", async () => {
+  const [desk, press] = await pair("Cargo");
+  const notes = bots.file(desk, "notes.txt", "Mountains, then rivers."), size = bots.file(desk, "size.txt", "A3"), poster = bots.file(press, "poster.txt", "A poster of mountains.");
+  bots.script(desk,
+    { key: "cargo-go", match: ["CARGO-GO"], steps: [{ arguments: { bot_ids: [press.id], title: "Poster", message: "CARGO-POSTER: print the notes", files: [notes] } }], reply: "Asked." },
+    { key: "cargo-read", ...ended });
+  bots.script(press,
+    { key: "cargo-poster", match: ["CARGO-POSTER"], steps: [{ tool: "start_thread", arguments: { title: "Poster parts", message: "CARGO-PART: draw it" } }], reply: "I've started a subagent." },
+    { key: "cargo-part", match: ["CARGO-PART"], steps: [{ tool: "attach_file", arguments: { path: poster } }], readyFile: bots.gate("cargo-part-runs"), gateFile: bots.gate("cargo-part"), reply: "Drawn." },
+    { key: "cargo-changed", match: ["CARGO-SIZE"], reply: "Noted, the subagent is on it." },
+    { key: "cargo-done", match: ["#Poster parts finished"], reply: "The poster is attached." });
+  await bots.say(desk, "CARGO-GO");
+  await bots.reached("cargo-part-runs");
+  expect(Object.values(bots.copies(bots.prompt("cargo-poster")))).toEqual(["Mountains, then rivers."]);
+  const id = await jobId(desk, "Poster");
+  bots.script(desk, { key: "cargo-change", match: ["CARGO-MORE"], steps: [{ arguments: { job: id, message: "CARGO-SIZE: in this size", files: [size] } }], reply: "Told them." });
+  await bots.say(desk, "CARGO-MORE");
+  await soon(() => bots.ran("cargo-changed")).toEqual(1);
+  expect(Object.values(bots.copies(bots.prompt("cargo-changed")))).toEqual(["A3"]);
+  bots.open("cargo-part");
+
+  await soon(() => bots.answers(desk).length).toEqual(1);
+  const [answer] = bots.answers(desk) as [string];
+  expect(answer).toMatch(/^The poster is attached\./);
+  expect(bots.copies(answer)).toEqual({ [join(here.dataDir, "workspaces", desk.id, "from-bots", "Poster", "poster.txt")]: "A poster of mountains." });
+  const [half] = await bots.half(press, desk);
+  const rows = (await bots.messages(there, half!.threadId)).filter((row) => row.jobPart && !row.forModel);
+  expect(rows.map((row) => [row.jobPart!.part, /name="([^"]+)"/.exec(row.text ?? "")?.[1] ?? row.attachments?.map((file) => "name" in file && file.name)]))
+    .toEqual([["request", "notes.txt"], ["change", "size.txt"], ["answer", ["poster.txt"]]]);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

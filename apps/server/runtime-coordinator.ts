@@ -212,6 +212,7 @@ export class RuntimeCoordinator implements Coordinator {
       ...(options.title ? { title: options.title } : {}),
       ...(options.redoOf ? { redoOf: options.redoOf } : {}),
       ...(options.folder ? { folder: options.folder } : {}),
+      ...(options.files?.length ? { files: options.files } : {}),
       ...(options.passedOn ? { passedOn: options.passedOn } : {}),
       ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}),
       ...(options.expecting ? { expecting: true } : {}),
@@ -238,7 +239,7 @@ export class RuntimeCoordinator implements Coordinator {
     return view(result.assignment);
   }
 
-  change(id: string, change: Pick<Change, "id" | "text" | "passedOn">, inTurn?: boolean): boolean {
+  change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean {
     this.ready();
     return this.runtime.change(id, change, inTurn);
   }
@@ -274,7 +275,7 @@ export class RuntimeCoordinator implements Coordinator {
     this.ready();
     const a = this.store.get(id);
     const parent = a?.parentId ? this.store.get(a.parentId) : undefined;
-    const acknowledged = a && state.status === "completed" && await this.statusOnly(a, parent, "first", { ok: true, text: state.result }, new AbortController().signal);
+    const acknowledged = a && state.status === "completed" && !state.files?.length && await this.statusOnly(a, parent, "first", { ok: true, text: state.result }, new AbortController().signal);
     this.runtime.mirror(id, state, acknowledged === true);
   }
 
@@ -282,8 +283,8 @@ export class RuntimeCoordinator implements Coordinator {
     this.ready();
     const a = this.store.get(id);
     if (!a) return undefined;
-    const { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, output, question, decide, cards } = a;
-    return { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, output, question, decide, cards, threadId: a.assignee.destination.threadId };
+    const { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, files, output, question, decide, cards } = a;
+    return { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, files, output, question, decide, cards, threadId: a.assignee.destination.threadId };
   }
 
   changeTold(id: string, changeId: string): void {
@@ -583,6 +584,7 @@ export class RuntimeCoordinator implements Coordinator {
       outward: a => host.outward ? host.outward(view(a)) : [],
       progress: a => host.progress ? host.progress(view(a)) : [],
       helperLost: helper => host.helperLost?.(helper),
+      answered: (a, helpers) => host.answered?.(view(a), helpers) ?? { files: [] },
       stopHelpers: (a, threadIds) => host.stopHelpers?.(view(a), threadIds),
     };
   }
@@ -694,7 +696,7 @@ export class RuntimeCoordinator implements Coordinator {
     for (;;) {
       if (signal.aborted) return { kind: "failed", outcome: "stopped", text: "" };
       const first = this.store.get(firstId);
-      if (first?.status === "completed") return { kind: "completed", text: `${JOINED_NOTE}\n${first.result.replace(`${JOINED_NOTE}\n`, "")}` };
+      if (first?.status === "completed" && !first.files) return { kind: "completed", text: `${JOINED_NOTE}\n${first.result.replace(`${JOINED_NOTE}\n`, "")}` };
       if (!first || isTerminal(first)) return undefined;
       await Promise.race([stopped, new Promise<void>(resolve => setTimeout(resolve, JOIN_POLL_MS))]);
     }

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, vi } from "vite-plus/test";
@@ -65,6 +65,15 @@ export async function launchScriptedBots(hosts: string[]) {
     settled: async (bot: ScriptedBot) => soon(async () => (await tasks(bot)).some((task) => task.busy || task.waitingForTeammates)).toEqual(false),
     /** The conversation `bot` has with `other`, as `bot`'s side of it. */
     half: async (bot: ScriptedBot, other: ScriptedBot) => (await tasks(bot)).filter((task) => task.openedBy?.kind === "pair" && task.openedBy.botId === other.id),
+    /** A file in the bot's own folder. */
+    file(bot: ScriptedBot, name: string, content: string): string {
+      const folder = join(bot.server.dataDir, "workspaces", bot.id), path = join(folder, name);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(path, content);
+      return path;
+    },
+    /** The files a bot was told came with a message, and what is in each. */
+    copies: (told: string) => Object.fromEntries((told.match(/\/[^"\\\n]*\/from-bots\/[^"\\\n]+/g) ?? []).map((path) => [path, readFileSync(path, "utf8")])),
     /** The one line of each job in the chat of the bot that asked or was asked. */
     jobLines: async (bot: ScriptedBot) => (await messages(bot.server, bot.threadId)).flatMap((message) => message.botJob ?? []),
     async close(): Promise<void> {

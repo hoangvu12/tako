@@ -247,6 +247,7 @@ const TOOL_DEFINITIONS = [
       message: { type: "string", minLength: 1, maxLength: PEER_MESSAGE_MAX, description: "Question or task, standing alone: the goal, what is already done or found (facts, links, exact paths, constraints), and what you need back; never \"as discussed\". message, expecting and context together may run to 120,000 characters; nothing is cut. Send separate requests when responsibilities differ." },
       title: { type: "string", maxLength: 80, description: "Required for a new job. What the job is, in a few words: its name in the person's lists." },
       job: { type: "string", description: "A job id from a receipt or a brief. Open: your message changes it, or answers the question it waits on. Ended: it's done again with your message. A job given to you: your message is your answer." },
+      files: { type: "array", items: { type: "string" }, maxItems: 10, description: "Full paths of files to send along (up to 10). The other bot gets its own copy." },
       reason: { type: "string", maxLength: 200, description: "Optional: why, for the person (shown as a chip)." },
       in_my_folder: { type: "boolean", description: "Default true." },
       isolation: { type: "string", enum: ["shared", "worktree"], description: "shared (default) or worktree: a new git worktree and branch from your commit; uncommitted edits stay out." },

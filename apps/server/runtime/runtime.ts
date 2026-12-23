@@ -205,7 +205,7 @@ export class Runtime {
     const node: Assignment = {
       id: req.id ?? randomUUID(), rootId: parent ? parent.rootId : "", ...(parent ? { parentId: parent.id } : {}), depth: parent ? parent.depth + 1 : 0,
       origin: root ? root.origin : req.origin, requester: req.requester, assignee: target, mode,
-      reply: req.reply ?? (mode === "notify" ? "none" : "resume"), ...(req.title ? { title: req.title } : {}), brief: req.brief, ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
+      reply: req.reply ?? (mode === "notify" ? "none" : "resume"), ...(req.title ? { title: req.title } : {}), brief: req.brief, ...(req.files ? { files: req.files } : {}), ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
       status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
       ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}), ...(req.approved !== undefined ? { approved: req.approved } : {}),
@@ -495,7 +495,7 @@ export class Runtime {
 
   /** What the requester sent after the brief, for the next turn; `inTurn`: the running turn has it already. A question
    * that waits on words goes on with it; one only the person can answer, and a card, still wait for the person. */
-  change(id: string, change: Pick<Change, "id" | "text" | "passedOn">, inTurn = false): boolean {
+  change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn = false): boolean {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return false;
     if (n.changes?.some(c => c.id === change.id)) return true;
@@ -793,6 +793,11 @@ export class Runtime {
     if (outcome === "refused" && detail !== undefined) { n.result = clip(detail, RESULT_MAX); }
     delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying;
     const unfinished = helping(n).map(h => h.threadId);
+    if (status === "completed" && isJob(n) && !runsAway(n)) {
+      const along = this.safe("answered", () => this.runner.answered?.(n, (n.helpers ?? []).map(h => h.threadId)));
+      if (along?.files.length) n.files = along.files;
+      if (along?.note) n.result = `${n.result}\n\n${along.note}`.trim();
+    }
     delete n.helpers;
     newsRead(n);
     n.changes = n.changes?.filter(c => c.read);
