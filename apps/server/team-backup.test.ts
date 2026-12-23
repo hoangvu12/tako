@@ -252,16 +252,18 @@ describe("additive portable team backups", () => {
     store.appendMessage(group.threadId, { role: "user", kind: "text", text: "what are you for?", via: "telegram", relayed: true, sender: { name: "Robin", id: "device-only" } });
     store.appendMessage(group.threadId, { role: "bot", kind: "text", text: "Books.", via: "telegram" });
     store.appendMessage(group.threadId, { role: "bot", kind: "text", text: "From an app that is gone.", via: "slack" as never });
+    store.appendMessage(group.threadId, { role: "user", kind: "text", text: "me too", via: "telegram", relayed: true, sender: { name: "\uFEFF" } });
     const restored = importTeamBackup(store, routines, JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Groups"))), selection());
     const tasks = store.tasks(restored.bots.find((bot) => bot.name === "Mira 2")!.id);
     const club = tasks.find((task) => task.title === "Book club")!;
     expect(club).toMatchObject({ outside: true, chatGroup: { app: "telegram", chatId: "-100200" } });
     expect(tasks.find((task) => task.title === "From the API")).toMatchObject({ outside: true, botApi: true });
-    const [asked, answered, gone] = store.messagesFor(club.threadId);
+    const [asked, answered, gone, nameless] = store.messagesFor(club.threadId);
     expect(asked).toMatchObject({ via: "telegram", relayed: true, sender: { name: "Robin" } });
     expect(asked!.sender).not.toHaveProperty("id");
     expect(answered).toMatchObject({ via: "telegram" });
     expect(gone).not.toHaveProperty("via");
+    expect(nameless).toMatchObject({ text: "me too", relayed: true });
   });
 
   it("keeps first-message title markers armed-once through backup and restore", () => {

@@ -25,7 +25,7 @@ const message = z.object({
   serverCard: z.literal(true).optional(),
   via: z.enum(["api", "call", ...MESSENGER_PLATFORMS]).optional().catch(undefined),
   relayed: z.literal(true).optional(),
-  writer: name.optional(),
+  writer: name.optional().catch(undefined),
 });
 const task = z.object({
   key,
