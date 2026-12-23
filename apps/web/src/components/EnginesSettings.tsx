@@ -208,12 +208,12 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
       <ItemRow title={t("settings.s2.engine.program")} hint={[path, instance.snapshot.version].filter(Boolean).join(" · ") || t("settings.s2.engine.programDefault")}>
         {instance.driverKind === "claudeAgent" && (
           <button type="button" className="ui-button" onClick={updateClaude} disabled={switching || updating}>
-            {updating ? t("engines.updating") : t("engines.updateClaude")}
+            <SteadyLabel words={[t("engines.updating"), t("engines.updateClaude")]}>{updating ? t("engines.updating") : t("engines.updateClaude")}</SteadyLabel>
           </button>
         )}
         {instance.cli && (
           <button type="button" className="ui-button" onClick={reset} disabled={switching || updating}>
-            {switching ? t("engines.resetting") : t("engines.reset")}
+            <SteadyLabel words={[t("engines.resetting"), t("engines.reset")]}>{switching ? t("engines.resetting") : t("engines.reset")}</SteadyLabel>
           </button>
         )}
       </ItemRow>
@@ -260,7 +260,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
     <ItemRow title={instance.displayName}
       hint={usedBy > 0 ? t("accounts.inUse", { count: String(usedBy) }) : undefined}>
       <button type="button" className={remove ? "ui-button ui-button-danger" : "ui-button"} disabled={running || usedBy > 0} onClick={() => setConfirming(true)}>
-        {running ? <Loader2 size={13} className="animate-spin" /> : label}
+        <SteadyLabel words={[label]}>{running ? <Loader2 size={13} className="animate-spin" /> : label}</SteadyLabel>
       </button>
     </ItemRow>
     {error && <NoteRow tone="danger">{error}</NoteRow>}
@@ -288,7 +288,7 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
     <RowsCard>
       <ItemRow title={t("engines.found.title")} hint={t("engines.found.hint", { name: instance.displayName })}>
         <button type="button" className="ui-button ui-button-primary" data-use-found={instance.instanceId} disabled={busy} onClick={use}>
-          {busy ? t("engines.found.using") : t("engines.found.use")}
+          <SteadyLabel words={[t("engines.found.using"), t("engines.found.use")]}>{busy ? t("engines.found.using") : t("engines.found.use")}</SteadyLabel>
         </button>
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}
@@ -353,9 +353,9 @@ function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, o
     <EngineCard instance={instance} bare={bare}>
       <FoundProvider instance={instance} />
       {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows={bare} autoSignIn={bare && autoSignIn} onAutoSignIn={onAutoSignIn} />}
-      {engineReady(instance) && <ApiKeyEngineManage instance={instance} />}
+      {engineReady(instance) && <ApiKeyEngineManage instance={instance} rows={bare} />}
       {/* The setup panel that first said so is gone once the engine is Ready. */}
-      {engineReady(instance) && <AppCopyNotice instance={instance} />}
+      {engineReady(instance) && <AppCopyNotice instance={instance} className={bare ? "px-3.5" : undefined} />}
       {(signedIn || instance.snapshot.update || instance.snapshot.warning) && (
         <RowsCard>
           {signedIn && <ItemRow title={signedIn} value={<Check size={13} className="text-success" aria-label={t("onboarding.engines.ready")} />} />}
@@ -462,7 +462,7 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
   }, [gone, at, back]);
   if (gone) return null;
   if (shown) return <div data-simple-engine={shown.instanceId} className="flex flex-col gap-5">{renderEngine(shown, true)}</div>;
-  if (at === CUSTOM_PROVIDER_PAGE) return <Card><div className="px-2 py-1.5"><OtherOpenAiCompatServers /></div></Card>;
+  if (at === CUSTOM_PROVIDER_PAGE) return <Card><OtherOpenAiCompatServers /></Card>;
   // the panel's row: the provider's mark and name, its status on the right, a chevron to its page
   const row = (instance: InstanceInfo) => (
     <NavRow

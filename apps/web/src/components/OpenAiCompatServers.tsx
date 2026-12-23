@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Plus, RotateCw, Trash2 } from "../icons";
+import { Loader2, Plus } from "../icons";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { addedServers } from "@/lib/openai-compat-endpoints";
@@ -9,7 +9,10 @@ import { KeyCheckNote } from "./keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "./keys/key-check-view";
 import { checkKey } from "./keys/key-save";
 import { askConfirm } from "./ConfirmDialog";
+import { fieldRowCls, rowCls, RowText } from "./ListRows";
 import { Select } from "./Select";
+import { fieldLabelCls, RowIconButton } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { friendlyError } from "@/lib/plain-error";
 
 export function modelIds(text: string): string[] {
@@ -19,7 +22,6 @@ export function modelIds(text: string): string[] {
 const INPUT = cn(KEY_FIELD, "font-sans");
 /** A slow computer can take minutes before a local model's first words, so the wait is the person's call. */
 export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
-const ICON_BUTTON = "ui-icon-button shrink-0 hover:text-ink";
 /** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
 
@@ -67,8 +69,8 @@ export function BuiltInReplyWait() {
   return (
     <div className="flex flex-col gap-1">
       <ReplyWaitSelect server={server} disabled={busy} onPick={pick} />
-      <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
-      {error && <div role="alert" className="text-[12px] leading-4 text-danger">{error}</div>}
+      <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
+      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
   );
 }
@@ -146,44 +148,26 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
   };
 
   return (
-    <div data-api-keys-other>
-      <div className="mb-0.5 text-[13px] leading-[18px] text-ink">{t("apiInstances.title")}</div>
-      <p className="mb-2 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.subtitle")}</p>
-      {servers.length === 0 && <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.empty")}</p>}
+    <div data-api-keys-other className="flex flex-col gap-0.5">
+      <div className={cn(rowCls, "flex-col items-stretch justify-center gap-0")}>
+        <div data-row-title="" className="text-[13px] leading-[18px] text-ink">{t("apiInstances.title")}</div>
+        <p data-row-hint="" className="m-0 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.subtitle")}</p>
+        {servers.length === 0 && <p data-row-hint="" className="m-0 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.empty")}</p>}
+      </div>
       {servers.map((server) => (
-        <div key={server.instanceId} className="mb-1.5 flex items-center justify-between gap-2 rounded-lg border border-transparent bg-inset px-3 py-1.5">
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[12px] text-ink">{server.displayName}</div>
-            {server.url && <div className="truncate font-mono text-[11px] text-ink-secondary">{server.url}</div>}
-          </div>
+        <div key={server.instanceId} className={cn(rowCls, "gap-2")}>
+          <RowText title={<span className="block truncate">{server.displayName}</span>} hint={server.url} />
           <ReplyWaitSelect
             server={server}
             disabled={busy !== null}
             onPick={(minutes) => run("other", () => saveReplyWait(server.instanceId, minutes))}
           />
-          <button
-            type="button"
-            onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}/refresh-models`, { method: "POST" }))}
-            disabled={busy !== null}
-            aria-label={t("apiInstances.refreshModels", { name: server.displayName })}
-            title={t("apiInstances.refreshModels", { name: server.displayName })}
-            className={ICON_BUTTON}
-          >
-            <RotateCw size={13} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void remove(server)}
-            disabled={busy !== null}
-            aria-label={t("apiInstances.remove", { name: server.displayName })}
-            title={t("apiInstances.remove", { name: server.displayName })}
-            className={`${ICON_BUTTON} hover:bg-danger/10 hover:text-danger`}
-          >
-            <Trash2 size={13} aria-hidden="true" />
-          </button>
+          <RowIconButton icon="refresh" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
+            onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}/refresh-models`, { method: "POST" }))} />
+          <RowIconButton icon="trash" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} />
         </div>
       ))}
-      <div className="mt-2 flex flex-col gap-1.5">
+      <div className={fieldRowCls}>
         <button
           type="button"
           onClick={() => { setName(GEMINI_PRESET.name); setUrl(GEMINI_PRESET.url); }}
@@ -192,7 +176,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
         >
           {t("apiInstances.geminiPreset")}
         </button>
-        {url.trim() === GEMINI_PRESET.url && <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.geminiKeyHint")}</p>}
+        {url.trim() === GEMINI_PRESET.url && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.geminiKeyHint")}</p>}
         <input value={name} onChange={edit(setName)} placeholder={t("apiInstances.name")} aria-label={t("apiInstances.name")}
           spellCheck={false} disabled={busy !== null} className={INPUT} />
         <input type="url" value={url} onChange={edit(setUrl)} placeholder="https://api.example.com/v1" aria-label={t("apiInstances.url")}
@@ -201,7 +185,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
           autoComplete="off" disabled={busy !== null} className={cn(INPUT, "font-mono")} />
         <input value={models} onChange={edit(setModels)} placeholder={t("apiInstances.models")} aria-label={t("apiInstances.models")}
           spellCheck={false} disabled={busy !== null} className={cn(INPUT, "font-mono")} />
-        <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.modelsHint")}</p>
+        <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.modelsHint")}</p>
         {check && (
           <KeyCheckNote view={check} busy={busy !== null} saveAnywayLabel={t("apiInstances.addAnyway")}
             onSaveAnyway={() => void add(true)} onUseModel={(model) => { setModels(model); setCheck(null); }} />
@@ -213,10 +197,10 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
           className="ui-button self-start"
         >
           {busy === "add" ? <Loader2 size={12} aria-hidden="true" className="animate-spin" /> : <Plus size={12} aria-hidden="true" />}
-          {busy === "add" ? t("apiInstances.adding") : t("apiInstances.add")}
+          <SteadyLabel words={[t("apiInstances.adding"), t("apiInstances.add")]}>{busy === "add" ? t("apiInstances.adding") : t("apiInstances.add")}</SteadyLabel>
         </button>
+        {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
       </div>
-      {error && <div className="mt-1 text-[12px] text-danger">{error}</div>}
     </div>
   );
 }
@@ -266,12 +250,12 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
   };
 
   return (
-    <div className={cn(heading && "rounded-lg border border-transparent bg-inset px-3 py-2")}>
-      {heading && <div className="text-[13px] text-ink">{t("lmStudio.title")}</div>}
-      <p className={cn("text-[12px] leading-4 text-ink-secondary", heading && "mt-1")}>{t("lmStudio.desc")}</p>
+    <div className={cn(heading && "rounded-lg border border-transparent bg-inset px-1 py-2")}>
+      {heading && <div className="px-2.5 text-[13px] text-ink">{t("lmStudio.title")}</div>}
+      <p className={cn("px-2.5 text-[12px] leading-4 text-ink-secondary", heading && "mt-1")}>{t("lmStudio.desc")}</p>
       <div className="mt-2 flex flex-col gap-1.5">
-        <label className="flex flex-col gap-1 text-[12px] leading-4 text-ink-secondary">
-          {t("lmStudio.port")}
+        <label className="flex flex-col gap-1">
+          <span className={fieldLabelCls}>{t("lmStudio.port")}</span>
           <input
             inputMode="numeric"
             value={port}
@@ -292,8 +276,8 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
           disabled={busy}
           className={cn(INPUT, "font-mono")}
         />
-        <p className="text-[12px] leading-4 text-ink-secondary">{t("lmStudio.tokenHint")}</p>
-        {url && <p className="truncate font-mono text-[12px] leading-4 text-ink-secondary">{url}</p>}
+        <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.tokenHint")}</p>
+        {url && <p className="m-0 truncate px-2.5 font-mono text-[12px] leading-4 text-ink-secondary">{url}</p>}
         <button
           type="button"
           onClick={add}
@@ -301,11 +285,11 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
           className="ui-button self-start"
         >
           {busy ? <Loader2 size={12} aria-hidden="true" className="animate-spin" /> : <Plus size={12} aria-hidden="true" />}
-          {busy ? t("lmStudio.adding") : t("lmStudio.add")}
+          <SteadyLabel words={[t("lmStudio.adding"), t("lmStudio.add")]}>{busy ? t("lmStudio.adding") : t("lmStudio.add")}</SteadyLabel>
         </button>
-        {present && <p className="text-[12px] text-ink-secondary">{t("lmStudio.added")}</p>}
+        {present && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.added")}</p>}
       </div>
-      {error && <div className="mt-1 text-[12px] text-danger">{error}</div>}
+      {error && <div role="alert" className="mt-1 px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
   );
 }
