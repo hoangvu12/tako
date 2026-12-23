@@ -31,7 +31,7 @@ import { serveSessionMcp } from "../session-mcp.ts";
 import { harnessPort } from "../harness-port.ts";
 import { OWN_MCP_HTTP_PATH, SESSION_MCP_SERVER } from "../routes/own-mcp-http-path.ts";
 import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts";
-import { COMPUTER_TOOL_TIMEOUT_SECONDS, DEVICE_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
+import { COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { classifyResumeFailure, mayReplay, rebuiltSessionNotice, recoveryPromptFor } from "../resume-recovery.ts";
 import { ClaudeLoginController } from "./claude-login-auth.ts";
 
@@ -307,7 +307,7 @@ export function readClaudeModelCatalog(env: Record<string, string | undefined> =
 }
 
 const DWEB_PROXY_PATH = SPAWNED_PROXIES.dweb;
-const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email", "device"] as const;
+const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email"] as const;
 /** Claude Code 2.1.332 gives up on an HTTP MCP call after 60 s without an answer, or after 300 s without one on a stream,
  * unless the server's own `timeout` (ms) allows longer; a stdio server has no such limit. */
 const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
@@ -316,7 +316,6 @@ const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
   computer: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   data: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   email: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
-  device: DEVICE_TOOL_TIMEOUT_SECONDS * 1_000,
 };
 const QUESTION_WAIT_MS = 7 * 24 * 60 * 60_000;
 const HOOK_HELPER_PATH = SPAWNED_PROXIES.hook;
@@ -947,9 +946,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : { ...turn.integrations.browser };
         allowed.push("mcp__browser");
       }
-      for (const name of ["data", "device"] as const) {
-        if (turn.integrations?.[name]) { mcpServers[name] = { ...turn.integrations[name] }; allowed.push(`mcp__${name}`); }
-      }
+      if (turn.integrations?.data) { mcpServers.data = { ...turn.integrations.data }; allowed.push("mcp__data"); }
       if (turn.integrations?.email) { mcpServers.email = { ...turn.integrations.email }; allowed.push(...EMAIL_READ_TOOL_NAMES.map((tool) => `mcp__email__${tool}`)); } // Only its reads: a send asks as any tool of a person's own server does.
       if (turn.integrations?.dweb) {
         mcpServers.dweb = {
@@ -2036,7 +2033,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           computerMcp: true,
           composioMcp: true, mcpToolsFoundByName: true,
           browserMcp: true,
-          dataMcp: true, emailMcp: true, deviceMcp: true,
+          dataMcp: true, emailMcp: true,
           images: true,
           nativeImageInput: true,
           effortLevels: ["low", "medium", "high", "xhigh", "max"],

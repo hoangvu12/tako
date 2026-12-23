@@ -105,7 +105,7 @@ describe("other routes to the same goal", () => {
     expect(otherRoutesHint("pastebin.com")).toMatch(/^For pastebin\.com: Pastebin has an API .*api_post\.php.*request_credential.*GitHub gist.*dpaste\.org/);
     expect(otherRoutesHint("www.pastebin.com")).toMatch(/Pastebin has an API/);
     const general = otherRoutesHint("tickets.example");
-    expect(general).toMatch(/^In general: the site's official API .*connected app .*another site .*mac_exec with curl/);
+    expect(general).toMatch(/^In general: the site's official API .*connected app .*another site /);
     expect(general).not.toMatch(/For tickets\.example/);
   });
 });

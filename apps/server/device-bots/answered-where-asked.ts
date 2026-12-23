@@ -244,14 +244,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "the Mac app's own jobs",
-    routes: [
-      "GET /api/mac", "PUT /api/mac", "DELETE /api/mac/self", "GET /api/mac/self/jobs", "POST /api/mac/self/jobs/([\\w-]{1,64})/(result|file)",
-      "GET /api/mac/self/jobs/([\\w-]{1,64})/(result|file)", "GET /api/mac/self/jobs/${id}/file", "POST /api/mac/self/jobs/${id}/file",
-      "PUT /api/mac/self/jobs/${id}/file", "PATCH /api/mac/self/jobs/${id}/file", "DELETE /api/mac/self/jobs/${id}/file",
-    ],
-  },
-  {
     because: "tool servers run on their own device",
     routes: [
       "GET /api/mcp/servers", "POST /api/mcp/servers", "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})", "PATCH /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",

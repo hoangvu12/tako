@@ -30,8 +30,6 @@ export const COMPUTERS: readonly Action[] = [
   action("computer-host.list", "GET /api/computers", "See the added computers", {}, { risk: "everyday" }),
   action("egress", "GET /api/computer/egress", "See whether traffic goes through this computer", {}, { risk: "everyday" }),
   action("egress.set", "PUT /api/computer/egress", "Route bots' traffic through this computer", { enabled: z.boolean().optional(), blockedSitesEnabled: z.boolean().optional() }, { risk: "approval" }),
-  action("mac", "GET /api/mac", "See whether bots may use your Mac", {}, { risk: "everyday" }),
-  action("mac.set", "PUT /api/mac", "Let bots use your Mac", { enabled: z.boolean() }, { risk: "approval", otherDevice: true }),
   action("team-computer.list", "GET /api/team-computers", "List team computers", {}, { risk: "everyday" }),
   action("team-computer.create", "POST /api/team-computers", "Create a team computer", { requestId: z.string(), name: z.string(), acknowledgeCost: z.boolean() }, { risk: "approval" }),
   action("team-computer.assign", "PATCH /api/team-computers/:id", "Assign a team computer to a team", { section: z.string().nullable(), acknowledgeSharedAccess: z.boolean().optional() }, { risk: "approval" }),

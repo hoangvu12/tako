@@ -287,7 +287,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   speakReplies?: boolean;
   replyStyle?: import("../../../../packages/shared/wire").WireBot["replyStyle"];
   voice?: string;
-  voiceNotes?: boolean; xResearch?: boolean; macControl?: boolean; suggestions?: boolean;
+  voiceNotes?: boolean; xResearch?: boolean; suggestions?: boolean;
   memoryEnabled?: boolean;
   pinned?: boolean;
   hidden?: boolean;

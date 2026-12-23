@@ -53,8 +53,6 @@ export interface VpsConfig {
   routeThroughComputer?: boolean;
   /** A site that blocks a bot computer's browser on this server's network goes through the person's computer instead; default true. */
   routeBlockedSites?: boolean;
-  /** This linked VPS's bots may use the owner's Mac through the Mac app while it is online; default true. */
-  macControl?: boolean;
 }
 
 export const vpsConfigSchema = z.object({
@@ -67,7 +65,6 @@ export const vpsConfigSchema = z.object({
   lifecycle: vpsLifecycleSchema.optional(),
   routeThroughComputer: z.boolean().optional(),
   routeBlockedSites: z.boolean().optional(),
-  macControl: z.boolean().optional(),
 }).superRefine((value, context) => {
   const enabled = (["browserIdleMinutes", "screenIdleMinutes", "computerIdleMinutes"] as const).map(key => value.lifecycle?.[key]).filter((minutes): minutes is number => minutes !== undefined && minutes > 0);
   if (enabled.some((minutes, index) => index > 0 && minutes < enabled[index - 1]!)) context.addIssue({ code: "custom", path: ["lifecycle"], message: "enabled lifecycle stages must be ordered from browser to screen to computer" });

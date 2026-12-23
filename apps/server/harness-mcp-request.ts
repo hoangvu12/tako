@@ -2,8 +2,7 @@
 // stdio proxy an engine starts and the HTTP endpoint an engine reaches both answer through it.
 import { DATA_INSTRUCTIONS } from "./data/instructions.ts";
 import { EMAIL_INSTRUCTIONS } from "./email/instructions.ts";
-import { MAC_INSTRUCTIONS, MAC_RECOVERY } from "./mac-control/instructions.ts";
-import { HARNESS_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUTS_MS } from "./harness-budget.ts";
+import { HARNESS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
 import { fitToolListResult } from "./mcp-tool-schema.ts";
 import { capToolListResult } from "./tool-count-limit.ts";
 import type { ToolSchemaProfile } from "./tool-schema-profile.ts";
@@ -11,30 +10,29 @@ import type { ToolSchemaProfile } from "./tool-schema-profile.ts";
 export const MAX_INPUT_BYTES = 1_048_576;
 export const MAX_OUTPUT_BYTES = 16_777_216;
 export type RpcId = string | number | null;
-export type HarnessMcpKind = "browser" | "computer" | "data" | "email" | "device";
+export type HarnessMcpKind = "browser" | "computer" | "data" | "email";
 
-const NAMES: Record<HarnessMcpKind, string> = { browser: "Browser", computer: "Cloud computer", data: "Data", email: "Email", device: "Mac" };
-const INSTRUCTIONS: Partial<Record<HarnessMcpKind, string>> = { data: DATA_INSTRUCTIONS, email: EMAIL_INSTRUCTIONS, device: MAC_INSTRUCTIONS };
+const NAMES: Record<HarnessMcpKind, string> = { browser: "Browser", computer: "Cloud computer", data: "Data", email: "Email" };
+const INSTRUCTIONS: Partial<Record<HarnessMcpKind, string>> = { data: DATA_INSTRUCTIONS, email: EMAIL_INSTRUCTIONS };
 const RECOVERY: Record<HarnessMcpKind, string> = {
   browser: " Your built-in browser is still yours: when this says it is getting ready or could not start, make the same call again in a moment, and read pages with web search meanwhile; never tell the person you have no browser. Keep the requested computer and account; do not bypass a permission refusal or human takeover, and do not repeat an uncertain action without checking its result.",
   computer: " Keep working on the assigned cloud computer only; do not bypass a person's control of it, and take a fresh screenshot before repeating an action whose result is uncertain.",
   data: " The tables already loaded are unchanged; check with data_describe or SHOW TABLES before repeating a load, and do not repeat a statement whose result is uncertain.",
   email: " A send may or may not have gone; look in the Sent folder (EMAIL_SEARCH_MESSAGES) before repeating one.",
-  device: MAC_RECOVERY,
 };
 
 export function parseHarnessMcpKind(value: unknown): HarnessMcpKind | null {
-  return value === "browser" || value === "computer" || value === "data" || value === "email" || value === "device" ? value : null;
+  return value === "browser" || value === "computer" || value === "data" || value === "email" ? value : null;
 }
 
 /** Node's fetch (undici) rejects with the socket error as its `cause`: refused before anything was sent, reset or closed after. */
-function unansweredText(error: unknown, name: string, timeoutMs: number): string {
+function unansweredText(error: unknown, name: string): string {
   const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
   const call = `this ${name.toLowerCase()} call`;
   if (code === "ECONNREFUSED") return `Takodachi is restarting, so ${call} did not reach it and did not run. Wait a few seconds, then make it again.`;
   if (code === "ECONNRESET" || code === "UND_ERR_SOCKET") return `Takodachi restarted while ${call} was running, so it may or may not have taken effect. Check its result before repeating it.`;
   if ((error as { name?: unknown } | null)?.name === "TimeoutError") {
-    return `Takodachi did not answer ${call} within ${timeoutMs / 1_000} seconds. It may still be running, or it may already have taken effect. Do not repeat it until its result is checked.`;
+    return `Takodachi did not answer ${call} within ${HARNESS_PROXY_TIMEOUT_MS / 1_000} seconds. It may still be running, or it may already have taken effect. Do not repeat it until its result is checked.`;
   }
   return error instanceof Error && !/fetch failed|abort|timeout|terminated/i.test(error.message)
     ? error.message : `${name} connection was interrupted. Do not repeat the action until its state is checked.`;
@@ -63,15 +61,6 @@ async function boundedJson(response: Response, name: string): Promise<unknown> {
   } finally { await reader.cancel().catch(() => {}); }
 }
 
-// Node's fetch gives up after 300 s with no response headers whatever its signal allows (undici's headersTimeout), so a
-// kind whose calls may wait longer (a device call waiting on the person's card) goes through an agent without that limit.
-const FETCH_HEADERS_LIMIT_MS = 300_000;
-let unlimited: Promise<(url: URL, init: RequestInit) => Promise<Response>> | undefined;
-const fetchFor = (timeoutMs: number) => (timeoutMs <= FETCH_HEADERS_LIMIT_MS ? Promise.resolve(fetch) : unlimited ??= import("undici").then(({ Agent, fetch: undiciFetch }) => {
-  const dispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
-  return (url: URL, init: RequestInit) => undiciFetch(url, { ...init, dispatcher } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>;
-}));
-
 export async function harnessMcpRequest(
   frame: unknown,
   connection: { url: string; token: string; kind: HarnessMcpKind; toolLimit?: number; schemaProfile?: ToolSchemaProfile; stop?: AbortSignal },
@@ -98,11 +87,10 @@ export async function harnessMcpRequest(
     }
     const body = JSON.stringify({ method: message.method, params: message.params ?? {} });
     if (Buffer.byteLength(body) > MAX_INPUT_BYTES) throw new Error(`${name} request exceeded the size limit.`);
-    const timeoutMs = HARNESS_PROXY_TIMEOUTS_MS[connection.kind] ?? HARNESS_PROXY_TIMEOUT_MS;
-    const response = await (await fetchFor(timeoutMs))(new URL(`/api/internal/${connection.kind}/mcp`, url), {
+    const response = await fetch(new URL(`/api/internal/${connection.kind}/mcp`, url), {
       method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: `Bearer ${connection.token}` },
-      body, signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(connection.stop ? [connection.stop] : [])]),
+      body, signal: AbortSignal.any([AbortSignal.timeout(HARNESS_PROXY_TIMEOUT_MS), ...(connection.stop ? [connection.stop] : [])]),
     });
     const payload = await boundedJson(response, name) as { result?: unknown; error?: unknown };
     if (!response.ok || !payload || typeof payload !== "object" || !Object.hasOwn(payload, "result")) {
@@ -113,7 +101,7 @@ export async function harnessMcpRequest(
       ? capToolListResult(fitToolListResult(payload.result, connection.schemaProfile, log), connection.toolLimit, log) : payload.result;
     return { jsonrpc: "2.0", id, result };
   } catch (error) {
-    return failure(id, message.method, unansweredText(error, name, HARNESS_PROXY_TIMEOUTS_MS[connection.kind] ?? HARNESS_PROXY_TIMEOUT_MS) + RECOVERY[connection.kind]);
+    return failure(id, message.method, unansweredText(error, name) + RECOVERY[connection.kind]);
   }
 }
 

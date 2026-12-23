@@ -28,7 +28,6 @@ describe("describeTool", () => {
     expect(describeTool("mcp__composio__GITHUB_CREATE_AN_ISSUE")).toEqual({ app: "GitHub", label: "Create an issue" });
     expect(describeTool("GOOGLESHEETS_BATCH_UPDATE")).toEqual({ app: "Google Sheets", label: "Batch update" });
     expect(describeTool("HIGHLEVEL_UPDATE_CONTACT")).toEqual({ app: "HighLevel", label: "Update contact" });
-    expect(describeTool("mcp__device__mac_read_file")).toEqual({ app: "Mac", label: "Read file" });
   });
 
   it("treats the bot's computer and its teammates as apps too", () => {

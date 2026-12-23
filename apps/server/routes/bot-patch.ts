@@ -245,11 +245,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.xResearch !== "boolean") return json(res, 400, { error: "xResearch must be true or false" });
         patch.xResearch = body.xResearch;
       }
-      // Remote control of the owner's Mac: an admin decision too.
-      if (body.macControl !== undefined) {
-        if (typeof body.macControl !== "boolean") return json(res, 400, { error: "macControl must be true or false" });
-        patch.macControl = body.macControl;
-      }
       if (body.suggestions !== undefined) {
         if (typeof body.suggestions !== "boolean") return json(res, 400, { error: "suggestions must be true or false" });
         patch.suggestions = body.suggestions;

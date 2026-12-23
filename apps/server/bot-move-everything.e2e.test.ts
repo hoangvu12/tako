@@ -21,7 +21,7 @@ const CAPABILITY_KEY = "bot-move-everything-capability";
 
 type BotMayDiffer =
   | "id" | "threadId" | "tasks" | "movedTo"
-  | "cwd" | "browserProfile" | "macControl" | "computer" | "vpsAlias"
+  | "cwd" | "browserProfile" | "computer" | "vpsAlias"
   | "resumeCursors" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift"
   | "waitingForTeammates" | "mainThreadId" | "yourAccess"
   | "defaultBot";
@@ -29,7 +29,7 @@ type ChatMayDiffer =
   | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
   | "busy" | "activity" | "turnStartedAt" | "jobs" | "hostedOn"
   | "waitingForTeammates" | "sharedChat" | "openAsks" | "inboxChangedAt";
-const BOT_MAY_DIFFER = new Set<string>(["avatarUrl", "cwd", "browserProfile", "macControl", "resumeCursors", "movedTo", "soulHash", "soulDrift", "tasks"]);
+const BOT_MAY_DIFFER = new Set<string>(["avatarUrl", "cwd", "browserProfile", "resumeCursors", "movedTo", "soulHash", "soulDrift", "tasks"]);
 const CHAT_MAY_DIFFER = new Set<string>(["resumeCursors", "lastInstanceId", "handedMessages", "appliedCompactionId", "contextFloor", "lastContextModel", "cacheExpiresAt"]);
 
 type EveryBotField = Required<Omit<BotRecord, BotMayDiffer>>;

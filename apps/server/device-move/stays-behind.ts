@@ -72,7 +72,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start", visibility: "there from the start", createdBy: "there from the start",
   createdAt: "there from the start",
   soul: "named by itself", assignedSkills: "named by itself", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself",
-  macControl: "named by itself", browserProfile: "named by itself",
+  browserProfile: "named by itself",
   avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", autoApprove: "not a setting", vpsAlias: "not a setting",
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
   unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", approvalGrant: "not a setting", lastProfileRequestId: "not a setting",
@@ -106,7 +106,6 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   named("wait", waits.filter((wait) => wait.botId === bot.id && !deps.waitTravels(wait, deviceId)).map((wait) => wait.label));
   named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
   named("toolServer", Object.entries(deps.toolServers()).filter(([, server]) => ownedBy(server, bot.id)).map(([name]) => name));
-  whole("macControl", bot.macControl === true);
   const ready = await deps.enginesReady(deviceId);
   named("limitTurn", deps.heldTurns(bot.id).filter(({ engine }) => joinsMainBot || !ready.has(engine)).map(shownRequest));
   named("laterRun", deps.laterRuns(bot.id));
@@ -156,7 +155,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   limitTurn: "server.moves.stays.limitTurn",
   laterRun: "server.moves.stays.laterRun",
   toolServer: "server.moves.stays.toolServer",
-  macControl: "server.moves.stays.macControl",
   model: "server.moves.stays.model",
   botApi: "server.moves.stays.botApi",
   browser: "server.moves.stays.browser",

@@ -396,7 +396,6 @@
     "apps/server/local-voice/shutdown.e2e.test.ts": 1,
     "apps/server/long-running-chief.e2e.test.ts": 66,
     "apps/server/loop-guard.e2e.test.ts": 8,
-    "apps/server/mac-control.e2e.test.ts": 12,
     "apps/server/main-thread.e2e.test.ts": 30,
     "apps/server/mascot-face-color.e2e.test.ts": 3,
     "apps/server/mcp-app-observer.test.ts": 6,

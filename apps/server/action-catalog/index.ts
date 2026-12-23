@@ -82,8 +82,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/settings-sync/", reason: "the desktop app carrying settings between places" },
   { route: "/api/connector-sync", reason: "sign-ins lent between Devices" },
   { prefix: "/api/connector-sync/", reason: "sign-ins lent between Devices" },
-  { route: "/api/mac/self", reason: "the Mac app's own jobs" },
-  { prefix: "/api/mac/self/", reason: "the Mac app's own jobs" },
   { prefix: "/api/mobile/", reason: "the companion app's plumbing" },
   { route: "/api/live/device-revoked", reason: "the companion app's plumbing" },
   { route: "/api/computer/egress/agent", reason: "the link agent" },
