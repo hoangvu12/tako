@@ -568,7 +568,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     const iconCls = "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-45";
     return (
       <section data-mcp-servers aria-labelledby="mcp-servers-title" className="flex flex-col gap-5">
-        <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>}>
+        <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>} footnote={t("mcp.trustNotice")}>
           <ItemRow title={t("settings.hint.mcp")} hint={servers === null ? t("mcp.loading") : visibleServers?.length === 0 ? t("mcp.empty.title") : undefined}>
             <button type="button" onClick={() => void load()} disabled={busy !== null} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
               <RefreshCw size={13} aria-hidden="true" />
@@ -590,34 +590,36 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
             const underTest = testing.has(server.name);
             const locked = busy !== null || signingIn !== null || underTest;
             return (
-              <div key={server.name} data-hosted-server={hosted?.id} className="contents">
+              <div key={server.name} data-hosted-server={hosted?.id} className="contents max-sm:*:data-panel-row:flex-wrap">
                 <ItemRow data-panel-row={`mcp:${server.name}`}
                   title={<>{hosted ? hosted.label : server.name}{auth && <span className="text-ink-secondary"> · {t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}{server.bot && <span data-mcp-own-bot className="text-ink-secondary"> · {t("mcp.onlyFor", { bot: botName(server.bot) })}</span>}</>}
                   hint={<span className="block truncate">{where}</span>}>
-                  {signingIn === server.name ? (
-                    <button type="button" onClick={() => signInAbort.current?.abort()} className="ui-button">{t("mcp.auth.cancel")}</button>
-                  ) : canSignIn ? (
-                    <button type="button" disabled={locked} onClick={() => void signIn(server)} className="ui-button">
-                      {hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn")}
+                  <div className="flex shrink-0 items-center gap-2 max-sm:shrink max-sm:basis-full max-sm:flex-wrap">
+                    {signingIn === server.name ? (
+                      <button type="button" onClick={() => signInAbort.current?.abort()} className="ui-button">{t("mcp.auth.cancel")}</button>
+                    ) : canSignIn ? (
+                      <button type="button" disabled={locked} onClick={() => void signIn(server)} className="ui-button">
+                        {hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn")}
+                      </button>
+                    ) : auth === "signed-in" ? (
+                      <button type="button" disabled={locked} onClick={() => void signOut(server)} className="ui-button">
+                        {hosted ? t("hostedMcp.disconnect", { service: hosted.label }) : t("mcp.auth.signOut")}
+                      </button>
+                    ) : null}
+                    {underTest
+                      ? <button type="button" onClick={() => cancelTest(server.name)} className="ui-button">{t("common.cancel")}</button>
+                      : <button type="button" disabled={locked} onClick={() => void test(server)} className="ui-button">{t("mcp.test")}</button>}
+                    <button type="button" disabled={locked} onClick={() => openEditor(server.name)} className="ui-button" aria-label={t("mcp.editAria", { name: server.name })}>{t("settings.w6.mcp.edit")}</button>
+                    <button type="button" disabled={locked} onClick={() => void remove(server)} className={iconCls} aria-label={t("mcp.removeAria", { name: server.name })} title={t("mcp.removeAria", { name: server.name })}>
+                      <Trash2 size={13} aria-hidden="true" />
                     </button>
-                  ) : auth === "signed-in" ? (
-                    <button type="button" disabled={locked} onClick={() => void signOut(server)} className="ui-button">
-                      {hosted ? t("hostedMcp.disconnect", { service: hosted.label }) : t("mcp.auth.signOut")}
-                    </button>
-                  ) : null}
-                  {underTest
-                    ? <button type="button" onClick={() => cancelTest(server.name)} className="ui-button">{t("common.cancel")}</button>
-                    : <button type="button" disabled={locked} onClick={() => void test(server)} className="ui-button">{t("mcp.test")}</button>}
-                  <button type="button" disabled={locked} onClick={() => openEditor(server.name)} className="ui-button" aria-label={t("mcp.editAria", { name: server.name })}>{t("settings.w6.mcp.edit")}</button>
-                  <button type="button" disabled={locked} onClick={() => void remove(server)} className={iconCls} aria-label={t("mcp.removeAria", { name: server.name })} title={t("mcp.removeAria", { name: server.name })}>
-                    <Trash2 size={13} aria-hidden="true" />
-                  </button>
-                  <Switch
-                    checked={server.enabled}
-                    disabled={locked}
-                    onClick={() => void toggle(server)}
-                    aria-label={t("mcp.toggleAria", { name: server.name, state: t(server.enabled ? "mcp.state.off" : "mcp.state.on") })}
-                  />
+                    <Switch
+                      checked={server.enabled}
+                      disabled={locked}
+                      onClick={() => void toggle(server)}
+                      aria-label={t("mcp.toggleAria", { name: server.name, state: t(server.enabled ? "mcp.state.off" : "mcp.state.on") })}
+                    />
+                  </div>
                 </ItemRow>
                 <McpAppsSwitch<McpServerListing> server={server} disabled={locked} onSaved={(next) => { loadGeneration.current += 1; listed(next); }} />{renderSignIn(server)}
                 {underTest && (
