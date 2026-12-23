@@ -114,7 +114,6 @@ export function createReadAndDraft(deps: ReadAndDraftDeps) {
     return !ROUTES.has(route) && confines(threadId) && refuse(bot, threadId, route);
   }
 
-  /** True when the call was refused; an allowed draft is counted, so a retry of the run never writes it twice. */
   function refusesAppCall(bot: Pick<Bot, "id" | "name">, threadId: string, call: AppCall): boolean {
     const run = runOf(threadId);
     if (!run || (READS.has(call.slug) && call.app.effect === "read")) return false;
@@ -124,7 +123,6 @@ export function createReadAndDraft(deps: ReadAndDraftDeps) {
     return false;
   }
 
-  /** Connecting an account waits for a person, and nobody is there. */
   const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
 
   return { confines, answers, refusesRoute, refusesAppCall, refusesConnecting };

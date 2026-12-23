@@ -101,7 +101,6 @@ async function connectable() {
   return { catalog: { DUSK_APP_CATALOG_DIR: apps.catalogDir }, connect: (f: any, app: string) => f.api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key }), close: apps.close };
 }
 
-/** The bot asks for two apps in its running turn. */
 async function askForApps(f: any, threadId: string): Promise<[gmail: string, slack: string]> {
   const asked = await f.internal("/api/internal/connectors/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "connect_apps", arguments: { apps: [{ app: "gmail" }, { app: "slack" }] } } }, f.token("apps"));
   expect(asked.body.result?.isError, JSON.stringify(asked.body)).toBeFalsy();

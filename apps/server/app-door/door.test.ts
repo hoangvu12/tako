@@ -37,7 +37,6 @@ interface Setup {
   outside?: boolean;
   unattended?: { mayDraft(threadId: string, to: string | undefined): boolean };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
-  /** What the person does with a card, right after it is shown. */
   person?: (card: Card) => "allow" | "deny" | { body: string } | null;
 }
 
@@ -384,8 +383,10 @@ describe("a sign-in the app turns down", () => {
     const { call, ran } = world({ accounts: gone });
     expect(await call("notes", "find_note")).toMatchObject({ ok: false, app: { id: "notes" }, reconnect: { account: { id: "notes-1" } } });
     expect(ran()).toEqual([]);
-    const later = world({ answer: () => { later.home.set(gone); return { ok: false, why: "signed-out", message: "expired" }; } });
-    expect(await later.call("notes", "find_note")).toMatchObject({ ok: false, reconnect: { account: { id: "notes-1" } } });
+    for (const action of ["find_note", "addNote"]) {
+      const later = world({ full: true, answer: () => { later.home.set(gone); return { ok: false, why: "signed-out", message: "expired" }; } });
+      expect(await later.call("notes", action), action).toMatchObject({ ok: false, reconnect: { account: { id: "notes-1" } } });
+    }
   });
 });
 

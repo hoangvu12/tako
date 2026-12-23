@@ -7333,7 +7333,7 @@ async function beginTurn(
         ],
         skills,
       );
-      const appBot = instance.adapter.capabilities.appsMcp === true ? botHere(bot.id, threadId) : null;
+      const appBot = instance.adapter.capabilities.appsMcp === true ? botWithLimitsHere(bot.id, threadId) : null;
       if (appBot && appBot.composio !== false && appsHost.available()) {
         const names = instance.adapter.capabilities.mcpToolsFoundByName ? "dotted" : "plain";
         integrations.apps = await appsHost.mount({ bot: appBot, names, token: mintInternalCapability({ botId: bot.id, threadId, generation: dispatchClaimId, depth: 0, kind: "connectors", skillAuthoring: false, createdBots: 0, appToolNames: names }) });
@@ -7812,7 +7812,7 @@ async function beginTurn(
         { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
         { id: "route-traffic", label: "Network", text: computerEgress.prompt() },
         { id: "plan", label: "Surface", text: surfacePrompt({ computer: mountedComputer, browser: Boolean(integrations.browser) }, { pinned: hostScreenMissing ? null : plan.pinned, note: plan.note + vpsUnavailableNote + vmUpdateNote + (winuse ? winuseNote(winuseExe()) : "") + (hostScreenMissing ? screenAccessMissingNote(Boolean(integrations.browser), missingScreenPermissions(), Boolean(integrations.agents), worksInWorkspace || Boolean(integrations.shell)) : "") + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""), canSelect: computerSelectionTurns.has(threadId), botOpened: plan.botOpened, browserInComputerTab }) },
-        { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
+        { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botWithLimitsHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
         { id: "mcp", label: "MCP servers", text: mcpPrompt(bot, integrations.custom ?? {}) }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(liveBot ?? bot) },
         { id: "browser", label: "Browser", text: integrations.browser ? browserPromptFor(bot, Boolean(integrations.agents), vaultSays, modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)) !== "hosted") : browserMissing ? browserMissingPrompt(browserMissing) : "" },
         { id: "data", label: "Data", text: integrations.data ? BUILT_IN_DATA_SYSTEM_PROMPT : "" },
@@ -8553,9 +8553,9 @@ const outboundCounts = new OutboundCounts(join(DATA_DIR, "outbound-counts.json")
 const outboundHold = createOutboundHold({ store, dataDir: DATA_DIR, outboundRequests, outboundCounts, holdMs: OUTBOUND_HOLD_MS, notify });
 const appsHost = createAppsHost({
   dataDir: DATA_DIR, harnessUrl: `http://127.0.0.1:${PORT}`, actions: appActions, accounts: appAccounts, store, hold: outboundHold, requests: outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify,
-  decide: (row) => appendDecision(DATA_DIR, row), bot: botHere, fullAccess: (botId, threadId) => sourceApprovalMode(botId, threadId) === "full",
+  decide: (row) => appendDecision(DATA_DIR, row), bot: botWithLimitsHere, fullAccess: (botId, threadId) => sourceApprovalMode(botId, threadId) === "full",
   testRun: (threadId) => routineGuard.dryRun(routines?.runForThread(threadId) ?? null), unattended: proactive.fence, outsideDriven: cloudGuestDriven,
-  fileRoots: (botId, threadId) => [join(workspaceDir(botId), "files"), join(TASK_WORKSPACES_DIR, botId, threadId)],
+  attachableFolders: (botId, threadId) => [join(workspaceDir(botId), "files"), join(TASK_WORKSPACES_DIR, botId, threadId)],
   language: (threadId) => threadLanguage(threadId), waitingThreads: threadsWithOpenCards, resume: maybeResumeConnectors,
 });
 const xAccountCards = createXAccountCards({ store, holdMs: OUTBOUND_HOLD_MS });
@@ -9344,8 +9344,7 @@ function connectorMessage(botId: string, threadId: string, messageId: string) {
   return message?.kind === "connector" && message.connector ? message : null;
 }
 
-/** The bot as it is in this conversation: one that runs here for another device keeps the app limits it has there. */
-function botHere(id: string, threadId?: string): BotRecord | null {
+function botWithLimitsHere(id: string, threadId?: string): BotRecord | null {
   const bot = store.bot(id), carried = threadId ? remoteThreads.personas.of(threadId) : undefined;
   return bot && carried?.name ? { ...bot, composio: carried.apps.composio, connectorTools: carried.apps.connectorTools, connectorScopes: carried.apps.connectorScopes } : bot ?? null;
 }
@@ -12001,7 +12000,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       const connector = message.connector;
       if (m[3] === "status" && method === "GET") {
-        await appsHost.checkCards(connector.slug);
+        await appsHost.markCardsConnected(connector.slug);
         const status = connectorMessage(m[1], threadId, m[2])?.connector?.status;
         return json(res, 200, { connected: status === "connected", pending: status !== "connected", status });
       }

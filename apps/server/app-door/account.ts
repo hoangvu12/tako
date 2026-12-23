@@ -7,7 +7,6 @@ export type AccountPick =
 
 const nameOf = (account: ConnectedAccount): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
 
-/** The account a call uses: the one it names, else the bot's own, else the app's default, else the only one. */
 export function pickAccount({ app, wanted, botId, accounts, choices }: {
   app: { id: string; label: string };
   wanted?: string;
