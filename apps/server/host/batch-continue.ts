@@ -13,7 +13,7 @@ const NOTE_ITEMS_MAX = 40;
 const START_DELAY_MS = 400;
 const NO_CARRY_ON = new Set(["cancelled", "interrupted", "auth_required", "setup_required"]);
 
-export type BatchLine = { kind: "continuing" | "paused"; progress: string; minutes?: number };
+export type BatchLine = { kind: "continuing"; progress: string } | { kind: "paused"; progress: string; done: number; total: number; until: number; minutes: number };
 
 export interface BatchContinueDeps {
   /** The bot of a one-on-one chat this may carry on, or null. */
@@ -87,7 +87,7 @@ export function createBatchContinue(deps: BatchContinueDeps) {
       if (!progressed && !paused) { threads.delete(threadId); return; }
       if (state.continues >= MAX_BATCH_CONTINUES || (paused && state.pauses >= MAX_PAUSES_IN_A_ROW)) { threads.delete(threadId); return; }
       const wait = paused ? pausedUntil - now() : START_DELAY_MS;
-      if (paused) deps.line(threadId, { kind: "paused", progress: progressLine(list), minutes: Math.max(1, Math.round(wait / 60_000)) });
+      if (paused) deps.line(threadId, { kind: "paused", progress: progressLine(list), done: counts(list).done, total: counts(list).total, until: pausedUntil, minutes: Math.max(1, Math.round(wait / 60_000)) });
       later(() => {
         if (deps.held(threadId) || threads.get(threadId) !== state) return;
         const current = openList(state.botId, threadId);
