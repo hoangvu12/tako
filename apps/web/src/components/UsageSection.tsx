@@ -11,7 +11,6 @@ import type { TraceList, TraceRootSummary } from "../../../../packages/shared/us
 import { BotAvatar } from "./Avatar";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
 import { MissingDevicesLine } from "./MissingDevicesLine";
-import { PlanUsage } from "./PlanUsage";
 import { DeviceSplit } from "./usage/DeviceSplit";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "./ListRows";
@@ -22,8 +21,8 @@ import { useLoadedState } from "@/lib/spend";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 import { ArtState } from "./ui/Art";
 
-export type UsageGroupBy = "bot" | "model" | "user" | "day" | "engine" | "routine" | "department";
-const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "user", "department", "day", "engine", "routine"];
+export type UsageGroupBy = "bot" | "model" | "day" | "engine" | "routine";
+const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "day", "engine", "routine"];
 
 export interface UsageGroup {
   key: string;
@@ -45,11 +44,9 @@ interface UsageSummary extends MissingDevices {
 const GROUP_LABEL_KEYS: Record<UsageGroupBy, LocaleKey> = {
   bot: "usage.history.byBot",
   model: "usage.history.byModel",
-  user: "usage.history.byUser",
   day: "usage.history.byDay",
   engine: "usage.history.byEngine",
   routine: "usage.history.byRoutine",
-  department: "usage.history.byDepartment",
 };
 
 const PERIOD_LABEL_KEYS: Record<UsagePeriod, LocaleKey> = {
@@ -63,14 +60,7 @@ const PERIOD_LABEL_KEYS: Record<UsagePeriod, LocaleKey> = {
 const LIVE_REFRESH_MS = 2_000;
 
 export function usageGroupLabel(groupBy: UsageGroupBy, group: Pick<UsageGroup, "key" | "label">): string {
-  if (groupBy === "routine") return group.key === "manual" ? t("usage.history.notRoutine") : group.label;
-  if (groupBy === "department") return group.label || t("usage.history.noDepartment");
-  if (groupBy !== "user") return group.label;
-  if (group.key === "owner") return t("usage.history.owner");
-  if (group.key === "bot") return t("usage.history.botToBot");
-  if (group.key === "upkeep") return t("usage.history.upkeep");
-  if (group.key.startsWith("routine:")) return t("usage.history.routine", { name: group.label.replace(/^Routine: /, "") });
-  return group.label;
+  return groupBy === "routine" && group.key === "manual" ? t("usage.history.notRoutine") : group.label;
 }
 
 function useUsageGroups(range: { from: string; to: string }, groupBy: UsageGroupBy, version: number) {
@@ -259,7 +249,6 @@ export function UsageSection() {
           </section>}
         </>
       )}
-      <PlanUsage />
     </div>
   );
 }

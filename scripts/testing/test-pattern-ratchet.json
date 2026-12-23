@@ -291,7 +291,6 @@
   "apps/web/src/components/PlaceLookCard.test.ts": {"fake": 5},
   "apps/web/src/components/PlacePicture.test.ts": {"fake": 1},
   "apps/web/src/components/PlaceSetup.dom.test.ts": {"markup": 4, "fake": 3},
-  "apps/web/src/components/PlanUsage.test.ts": {"fake": 2},
   "apps/web/src/components/QuestionCard.test.ts": {"markup": 1, "fake": 1},
   "apps/web/src/components/Reactions.shared.test.ts": {"fake": 1},
   "apps/web/src/components/Reactions.test.ts": {"markup": 1, "fake": 1},

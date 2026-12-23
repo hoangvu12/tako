@@ -20,7 +20,6 @@ const run = { id: "run-1", title: "Morning report", startedAt: 1, bots: [], runn
 const answers: Record<string, unknown> = {
   "/api/usage/traces": { from: "", to: "", totals, roots: [run], next: 1 },
   "/api/usage": { groupBy: "bot", groups: [], total: totals },
-  "/api/plan-usage": { providers: [] },
   "/api/attachment-storage": { usedBytes: 3 * 1024 * 1024, maxBytes: 1024 * 1024 * 1024 },
   "/api/model-providers": { place: "computer", catalog: { origin: "snapshot", updatedAt: "2026-11-01T00:00:00Z", providers: 1, models: 1 }, more: [],
     providers: [{ id: "groq", label: "Groq", section: "fast", wire: "openai", baseUrl: "", listModels: "openai", offered: true, modelCount: 3, connected: [] }] },

@@ -44,7 +44,6 @@ import { McpServersPanel } from "./McpServersPanel";
 import { NotificationRows } from "./NotificationSettingsRows";
 import { OpenAtLoginRow } from "./OpenAtLoginRow";
 import { AppMenuEntryRow } from "./AppMenuEntryRow";
-import { PlanUsageSummary } from "./PlanUsage";
 import { BatteryCard } from "./usage/BatteryCard";
 import { ProviderSummary } from "./usage/ProviderSummary";
 import { UsageDisplayRow } from "./usage/UsageDisplayRow";
@@ -413,12 +412,7 @@ export function UsagePane({ has }: { has: Has }) {
   const limits = useEngineLimits().filter(reportsUsage);
   const showsFigures = limits.length > 0;
   if (at === "breakdown") {
-    return (
-      <div className="flex flex-col gap-5">
-        <AdminOnly note="settings.adminOnly.usage"><PlanUsageSummary /></AdminOnly>
-        {has("usage") && <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>}
-      </div>
-    );
+    return has("usage") && <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>;
   }
   return (
     <>
