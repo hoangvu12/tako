@@ -384,6 +384,7 @@ function contextOf(auth: unknown, propsValue: Json, kept: WireFile[], name: stri
 const FILE_MARK = "app-file:";
 
 function keepFile(kept: WireFile[], name: string | undefined, bytes: Buffer): string {
+  if (bytes.length > MAX_FILE_BYTES) throw new Refusal("wrong-input", "The file is larger than 25 MB.");
   const ref = `${FILE_MARK}${kept.length + 1}`;
   kept.push({ ref, name: name || "file", base64: bytes.toString("base64") });
   return ref;

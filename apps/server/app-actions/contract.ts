@@ -65,6 +65,6 @@ export interface AppActions {
   /** The action's input as a JSON schema. */
   describe(app: string, action: string): Promise<Record<string, unknown>>;
   choices(run: Omit<AppRun, "files"> & { field: string; search?: string }): Promise<{ label: string; value: unknown }[]>;
-  check(app: string, access: AppAccess): Promise<{ ok: true; identity?: string } | { ok: false; message: string }>;
+  check(app: string, access: AppAccess, signal?: AbortSignal): Promise<{ ok: true; identity?: string } | { ok: false; message: string }>;
   run(run: AppRun): Promise<AppRunResult>;
 }

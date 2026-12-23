@@ -59,6 +59,11 @@ describe("running an app's action", () => {
     expect(result.files.map((file) => [file.name, Buffer.from(file.bytes).toString()])).toEqual([["report.txt", "contents of report.txt"]]);
   });
 
+  it("takes no file over 25 MB, also when an action gives the bytes themselves", async () => {
+    expect(await run("give_bytes", { size: 3 })).toMatchObject({ ok: true, files: [{ bytes: Buffer.alloc(3) }] });
+    expect(await run("give_bytes", { size: 25 * 1024 * 1024 + 1 })).toMatchObject({ ok: false, message: expect.stringContaining("25 MB") });
+  });
+
   it("refuses input that doesn't fit before the app hears of it", async () => {
     const before = app.requests.length;
     expect(await run("add_note", {})).toMatchObject({ ok: false, why: "wrong-input", message: expect.stringContaining("text") });
@@ -152,6 +157,21 @@ describe("Tako's own addresses", () => {
       other.kill();
       tako.close();
     }
+  });
+});
+
+describe("checking a key", () => {
+  it("ends the app's process when nobody waits for the answer any more", async () => {
+    let left = false;
+    const silent = createPlainServer((request) => { request.socket.on("close", () => { left = true; }); });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const waiting = new AbortController();
+    const answer = actions.check("stand-in", actions.accessFor("stand-in", { way: "key", values: { ...app.key, address: `http://127.0.0.1:${(silent.address() as AddressInfo).port}` } }), waiting.signal);
+    await once(silent, "request");
+    waiting.abort();
+    expect(await answer).toMatchObject({ ok: false });
+    await expect.poll(() => left).toBe(true);
+    silent.close();
   });
 });
 

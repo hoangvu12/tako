@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { AppField, AppSignIn, AppWayIn, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { AppAccess, AppActions } from "../app-actions/contract.ts";
-import type { AppSignIns } from "../app-sign-ins.ts";
+import { APP_SIGN_IN_LASTS_MS, type AppSignIns } from "../app-sign-ins.ts";
 import { SignInRefused, type SignInService } from "./activepieces.ts";
 import type { AccountState } from "./changes.ts";
 import { AppConnectError } from "./connect-error.ts";
@@ -16,7 +16,6 @@ import { accountView, type AppAccountStore, type AppSignInAccess, type StoredAcc
 const RENEW_AHEAD_MS = 10 * 60_000;
 const LIFETIME_WHEN_UNSAID_MS = 60 * 60_000;
 const TURNED_DOWN_AGAIN_WITHIN_MS = 60_000;
-const SIGN_IN_LASTS_MS = 15 * 60_000;
 const APP_ANSWERS_WITHIN_MS = 15_000;
 const FINISH_ANSWERS_WITHIN_MS = 20_000;
 
@@ -99,8 +98,10 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     return account;
   }
 
-  const checked = (app: string, access: AppAccess) =>
-    Promise.race([actions.check(app, access).catch(() => "no-answer" as const), wait(APP_ANSWERS_WITHIN_MS, "no-answer" as const, { ref: false })]);
+  function checked(app: string, access: AppAccess) {
+    const late = new AbortController();
+    return Promise.race([actions.check(app, access, late.signal).catch(() => "no-answer" as const), wait(APP_ANSWERS_WITHIN_MS, "no-answer" as const, { ref: false })]).finally(() => late.abort());
+  }
 
   async function connectWithKey(wanted: NewAppAccount): Promise<ConnectedAccount> {
     const { app, values = {} } = wanted;
@@ -125,7 +126,7 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     const clientId = await service.clientId(spec.package);
     const { url, tokenUrl } = signInAddress({ spec, clientId, values, fields: fieldsOf(app, "sign-in"), state, verifier });
     pending = {
-      handle, state, verifier, pkce: spec.pkce, account: { ...account, values }, expiresAt: now() + SIGN_IN_LASTS_MS, codeUsed: false,
+      handle, state, verifier, pkce: spec.pkce, account: { ...account, values }, expiresAt: now() + APP_SIGN_IN_LASTS_MS, codeUsed: false,
       app: { package: spec.package, clientId, tokenUrl, ...(spec.authorizationMethod ? { authorizationMethod: spec.authorizationMethod } : {}) },
     };
     deps.signIns().started(app);

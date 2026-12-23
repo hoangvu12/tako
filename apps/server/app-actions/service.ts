@@ -79,8 +79,8 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       return end.choices;
     },
 
-    async check(app, access) {
-      const end = await ask(appOf(app), { do: "check", access });
+    async check(app, access, signal) {
+      const end = await ask(appOf(app), { do: "check", access }, signal);
       if (end.do === "check") return end.ok ? { ok: true, ...(end.identity ? { identity: end.identity } : {}) } : { ok: false, message: end.message };
       return { ok: false, message: failed(end).message };
     },
