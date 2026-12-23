@@ -88,9 +88,9 @@ result, and a folded one costs the grace below. A held result stands as the
 turn's if no `init` follows within 2 s (the words were folded after all), or
 if the continuation's `init` is followed by 30 s of silence. The queue-steer
 buttons go through the same `steer()`, so a steer landing in the last
-model call extends the turn into its continuation the same way. (A teammate's
-question no longer lands in a running turn: it is a `coordinate_bots`
-consultation on the job runtime, answered in a work thread of its own.) The CLI's
+model call extends the turn into its continuation the same way. (Another
+bot's question never lands in such a turn: it runs in the conversation the two
+bots have.) The CLI's
 `total_cost_usd` is a running total, so the turn's cost is the latest
 figure; per-turn token usage adds up.
 

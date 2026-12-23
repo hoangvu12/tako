@@ -1,5 +1,6 @@
 // A failed run is the person's to hear about: one notification, never a Chief's thread or turn. A run stopped to free
 // memory starts once more by itself first. A Chief's retry_thread resumes a teammate's stopped thread here too.
+import { betweenBots } from "../../../packages/shared/wire.ts";
 import { memoryStopped } from "../engine-memory.ts";
 import { IncidentLedger, incidentChip, RETRY_BLOCKED, RETRY_LEAD, type Incident, type IncidentKind } from "../incidents.ts";
 import { buildNotification, type Notification } from "../notify.ts";
@@ -62,8 +63,10 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     return true;
   }
 
-  /** Why a teammate's stopped thread cannot be retried now, in words a Chief can act on, or null. */
+  /** Why another bot's stopped thread cannot be retried now, in words a Chief can act on, or null. */
   function retryRefusal(botId: string, threadId: string): string | null {
+    const task = store.taskByThread(botId, threadId);
+    if (task && betweenBots(task)) return "that is its chat with another bot: the bot that gave the job sends it again, with coordinate_bots and the job's id";
     const blocked = deps.threadBusy(botId, threadId) ? (deps.threadSettling?.(threadId) ? "settling" : "running")
       : deps.threadQueued?.(botId, threadId) ? "queued" : null;
     if (blocked) return RETRY_BLOCKED[blocked];

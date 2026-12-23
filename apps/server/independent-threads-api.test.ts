@@ -136,7 +136,7 @@ describe("independent bot tasks through the isolated control surface", () => {
       botId: peer.id,
       botName: "Mailbox Peer",
       outcome: "queued",
-      detail: expect.stringMatching(/^sent to "Review notes"; waiting for a free slot: that teammate is waiting on the person's approval in its thread ".+"; tell the person to open it$/),
+      detail: expect.stringMatching(/^sent to "Review notes"; waiting for a free slot: that bot is waiting on the person's approval in its thread ".+"; tell the person to open it$/),
       requestId: expect.any(String),
       threadId: expect.any(String),
     }]);
@@ -145,7 +145,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(peerThread).toBe(chat);
     expect(queued.body.receipts[0].threadId).toBe(peerThread);
     const status = await internal(token, "GET", `/api/internal/assignment-status?id=${requestId}`);
-    expect(status.body.assignment).toMatchObject({ status: "queued", waiting: expect.stringContaining("waiting for a free slot: that teammate is waiting on the person's approval in its thread") });
+    expect(status.body.assignment).toMatchObject({ status: "queued", waiting: expect.stringContaining("waiting for a free slot: that bot is waiting on the person's approval in its thread") });
     writeFileSync(modelFile(models[0], "gate"), "finish");
     const chiefMessages = async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === chief.id).messages as any[];
     const queuedChips = async () => (await chiefMessages()).filter((message: any) => message.tool?.name?.startsWith("Queued for @Mailbox Peer"));

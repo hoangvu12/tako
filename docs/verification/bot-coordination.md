@@ -1,314 +1,70 @@
-# In-chat team coordination
+# Bots working together
 
-Independent bot conversations dispatch as soon as a handoff is accepted. A Chief waiting for returned
-results exposes `waitingForTeammates: true`, not a fake active `busy` turn.
-The chat header shows **Teammates working**, leaves the composer usable and
-retains Stop. Explicit command-line `wait` still waits for the whole result.
-Accepted handoffs survive a failed source provider turn; explicit Stop,
-deleted conversations and revoked routes keep their existing cancellation
-behavior. This does not remove task capacity limits.
+Two bots have one conversation together, and everything they ask each other goes
+there. Each request is a job. `docs/runtime-contract.md` has the rules underneath.
 
-A restart (quit, update, Cloud rollout or crash) never ends a job silently.
-At the next start (the runtime's restart policy, `apps/server/runtime/runtime.ts` `open()`, docs/runtime-contract.md §5):
+## What a person sees
 
-- A teammate turn the restart cut runs again once, in place: the same request
-  in its own conversation and retained native session, opening with a note to
-  check what that turn already did (files, commits, messages, anything sent or
-  started) before it continues. Its chat shows "Resuming after a restart" (a
-  cut review, "Resumed with … results after a restart, reviewing"), and a
-  direct requester's chat shows "Mira was cut off by a restart; resuming".
-- Never a second automatic run. A restart that cuts that rerun too ends it,
-  failed: "Interrupted by another dusk bot restart after resuming once; not
-  resumed again. Some of its steps may already have taken effect." The
-  requester gets that result like any other; a Chief's own review ended that
-  way says so in the Chief's conversation.
-- A requester whose own turn was cut after it handed out work is not run
-  again: it waits for that work and resumes once with it, told its turn was
-  cut. A turn cut while reviewing results it already had runs that review
-  again once, like any other cut turn.
-- The requester's resume says what the restart did to each teammate it waited
-  on: resumed once and told to check (its rerun completed), set to resume but
-  ended before finishing (never started, start refused, stopped or expired;
-  its result says how, and it may be partly done), or cut twice. It checks the
-  results as usual.
-- No notification is added: a fan-out still sends its one "Results in from …",
-  and the rerun of a review that already sent it sends nothing.
-- Work queued but never started, and a resume owed but not yet run, go ahead.
-  Every time budget of a tree that outlived a restart starts again at boot
-  (downtime is nobody's budget); request and execution counts carry on, and a
-  rerun costs one execution. Stop on the requester cancels a rerun not yet
-  started, "Stopped before it resumed", and a rerun already running, like any
-  teammate mid-turn.
-- A routine run still going at a restart fails, as before, and its
-  teammates' work ends with it, "dusk bot restarted while this routine was
-  running": none of it runs again, so no result lands after the person was
-  told the routine failed.
-- On a quit or update, shutdown dispatches nothing more and leaves the turns
-  it tears down cut for the next start, so a quit ends where a crash does,
-  whatever the engine. Each conversation with a turn still running gets
-  "error: turn interrupted — dusk bot restarted", as a provider reload's
-  does, and nothing more (no unread mark, no notification), unless the next
-  start goes on with that turn: a cut teammate turn, or a requester's turn
-  that had sent work, says what happened when it resumes instead (a failed
-  line there would offer Retry and start the job twice). Any other turn, such
-  as a person's own 1:1 turn with nothing sent out, is not run again, so that
-  line answers it. A crash, or Windows' `SIGTERM`, cannot write that line;
-  the hand-off recovery above still runs.
-- A workspace restore carries the runtime's record (`runtime.db`) as a
-  database snapshot, like `messages.db`, and rewrites nothing in it. At the
-  next start the restart policy above applies to what the restore brought: a
-  cut teammate turn runs again once, told to check what it already did; a
-  requester cut after handing out work waits for that work; queued work and
-  owed resumes go ahead.
+**In the chat that asked:** one line per job, which changes in place.
 
-Regression checks (all use disposable fixtures):
+| Line | When |
+|---|---|
+| Messaged Mira | The job is queued or runs |
+| Waiting for Mira to come online | Mira's computer is off |
+| Mira needs your answer, Mira needs your OK | A question or a permission waits on the person; the line opens the card |
+| Mira replied | Done; the arrow has the answer |
+| Mira couldn't finish, Mira couldn't share the answer | It failed, or the two may no longer reach each other; the arrow has the reason |
+| You stopped Mira, Stopped Mira | The person stopped it, or a bot did |
+
+The asking bot answers by itself once the result is there. Its chat stays usable
+meanwhile: a message to it runs straight away, and the job goes on.
+
+**In the conversation between the two:** every request, change, question and
+answer, each with its job. The person can read it and answer the cards in it, not
+write in it. It sends no notification of its own except for a card, and is never
+marked unread. Work an outside event started has a second conversation of the
+same pair.
+
+**A change** goes to the same job by its id, also while a subagent works on it. An
+ended job is done again as a new one.
+
+**A longer job** is done by a subagent the working bot opens. The job stays open
+until the subagent has ended, and the answer is what the bot says after reading
+its result.
+
+**Stop** on a job ends that job and its subagents. Other jobs go on, and the bot
+that asked isn't started for it. The same work isn't sent out again for the same
+request until the person asks again. **Stop** in the asking chat ends that turn
+and every job it gave.
+
+**Files** a bot names in a request, and those the work made, arrive as the other
+bot's own copies in `from-bots/<job title>/`. A second job with the same title
+gets a folder of its own.
+
+**On another computer** the same job runs under the same id. When that computer is
+off the request waits, and the answer arrives once it is back. A bot can't move to
+another computer while a job to it or from it is open.
+
+**After a restart** a turn that was cut runs again once, told to check what it did
+already, and shows "Resuming after a restart". Cut a second time, the job fails and
+says why. Queued jobs, open questions and answers still owed go on.
+
+## Checks
+
+All of them start servers of their own with a fake AI.
 
 ```sh
-pnpm exec vp test run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts
-pnpm exec vp test run apps/server/delta-context-restart.e2e.test.ts apps/server/delta-context-switch.e2e.test.ts -t "restart"
-pnpm exec vp test run apps/server/full-access-workflows.e2e.test.ts apps/server/runtime-roots.e2e.test.ts
-DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/direct-coordination-ui.e2e.test.ts
+# jobs on one computer, on two linked ones, and with subagents
+DUSK_VITEST_E2E=all pnpm exec vp test run apps/server/bot-jobs.e2e.test.ts apps/server/bot-jobs-elsewhere.e2e.test.ts apps/server/job-subagents.e2e.test.ts
+# a chief of staff's long job: step caps, approvals, restarts, two jobs for one bot
+DUSK_VITEST_E2E=all pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
+# who may reach whom, approvals, stop, routines, other engines
+DUSK_VITEST_E2E=all pnpm exec vp test run apps/server/peer-allowlist.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/remembered-stop.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/comms.test.ts
+# the job record and what the bots are told
+pnpm exec vp test run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/drivers/agents-catalog-wire.test.ts
 ```
 
-The long-running Chief suite plays one Chief of Staff job per scenario through
-the real harness with fake engines, and checks what the person, the Chief and
-each teammate are shown: a consult-and-implement job through a step cap,
-approvals allowed, denied and left unanswered, a quit and a crash mid-job, a
-provider save that changes nothing, a stalled turn, two jobs sharing a
-teammate behind a card, two jobs sharing a busy computer, and what a teammate
-is told for the person's own job and for a routine's run:
-
-```sh
-pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
-```
-
-Gated fake-model turns prove a teammate starts before the Chief settles,
-the Chief becomes available while results are pending, failure of the source
-does not discard accepted work, and exactly one final answer returns to the
-original thread. These tests verify orchestration, not live-model planning.
-
-In an ordinary bot chat, ask the lead to consult named
-teammates or have them build and review a concrete artifact. No new dashboard,
-incoming-route panel or mandatory discussion.
-
-Ordinary bot turns also receive guidance to contact reachable teammates when
-their task needs a teammate's knowledge or independent work, without waiting
-for the person to name that teammate. Questions use `consult: true`, useful
-one-way updates use `reply: "none"`, and independent assignments can be sent
-together. Existing peer approval, visibility, depth and task limits apply.
-`apps/server/peer-allowlist.e2e.test.ts` captures this prompt in a real isolated
-fake-engine turn and checks the roster and endpoint scope. It proves the
-available capability and delivered guidance, not a live model's choice to
-delegate any particular task.
-
-The tools are `list_bots` and `coordinate_bots`. The latter addresses 1–4
-existing bots, each in the sender's one thread with it for that conversation.
-Every bot can reach every other bot, whatever sidebar section it is in; the one
-Chief of Staff oversees them all.
-
-Recipients run with their own models, permissions and working environments.
-Busy recipients queue. Once all requested results arrive,
-the sender resumes in the original conversation. A lead can consult its own
-specialists; it never inherits the parent Chief's authority or permissions.
-Advice is not a verification
-receipt: the lead must ask the reviewer to run the requested checks.
-
-A conversation has one thread with each recipient, titled
-“@Clive · work”. The first request opens it; every later request from that
-conversation — a follow-up, a change of plan, rework — goes into it, so the
-recipient has the earlier work in its own history. If the recipient is still
-working there on what the sender handed it before, the request goes into that
-work: it reaches the running turn, which reads it at its next step, or answers
-the question that work waits on, and the work's one result comes back once.
-Only when the recipient's engine cannot take a message mid-turn does the
-request wait and run next; a second request from the same turn always does.
-The same work never runs twice in parallel. A request can also name, by its
-thread id, any thread the sender opened on that recipient (`thread`), and goes
-there. A different conversation of the sender gets its own thread.
-Successful reported work closes in the sidebar but remains readable, and
-reopens when the next request arrives; failed or withheld work remains
-visible. Each receipt names the thread the request went into. Within the
-sending turn and the turns that resume it, the same text to the same
-recipient and place is one request: a repeat while it is live is not sent
-again, and a repeat after it finished or failed runs again only with
-`rework=true`.
-
-The chat shows an avatar and “Sent to Eli · Delivery”; clicking opens the
-receiving conversation. Receipts remain visible when tool calls are hidden. Files are not copied between
-computers: briefs must include accessible absolute paths or the required content.
-Returned reports stay available to subsequent model turns behind the compact
-receipt, subject to the bounded retention and a fresh reach check (peers list,
-archived bots, audiences).
-Direct-chat receipts use the existing avatar/thread pill, opening the exact
-recipient task without changing other tasks.
-
-Steering is not cancelling. A message sent while teammates are still working
-runs straight away — it is not queued behind them — and the assignments stay
-out: they keep running and each result still returns to this conversation and
-resumes it. The bot reads what is still outstanding with `assignment_status`,
-and answers the new instruction without assuming its fan-out died or sending
-the same work again.
-
-Direct-chat parking is a per-bot opt-in. When it is on, a message that arrives
-while teammates are still working waits in the composer queue — the same
-pending chip a busy thread shows — and runs as its own follow-up turn once
-every outstanding assignment has settled and the resumed coordination has
-finished. Steering stays the default; Stop keeps its conversation-scoped
-behavior either way.
-
-Stop is scoped to the request in the conversation it was pressed in, and stop
-means stop. It ends that bot's turn and everything the request handed out: an
-assignment that had not started yet ("Stopped before it started") and a
-teammate already mid-turn ("Stopped with the request it was for"), with what
-they handed on in turn. Nothing resumes into a stopped chat, and no result
-arrives after it. Each stopped assignment is still recorded and reported back
-here as the usual receipt. Deleting a waiting source still cancels its whole
-tree, and never recreates the conversation.
-
-Provider work and waiting-on-teammate status stay separate internally, so
-waiting does not hold a provider session or block another independent
-conversation.
-
-## Repeatable checks
-
-### Broader coordination checks
-
-```sh
-pnpm exec vp test run apps/server/peer-roster.test.ts apps/server/runtime-coordinator.test.ts apps/server/drivers/agents-proxy.test.ts --maxWorkers=2
-pnpm exec vp test run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts --maxWorkers=1
-pnpm exec vp test run apps/server/turn-dispatch-guard.test.ts
-pnpm exec vp test run apps/server/comms.test.ts apps/server/thread-aware-bots.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/independent-threads-api.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/steer-queue.test.ts
-pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/notification-routing.e2e.test.ts
-DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/direct-coordination-ui.e2e.test.ts
-```
-
-The suite launches the disposable control fixture and exercises Clive → lead → specialist → lead → Clive with
-the real MCP proxy, and no changes to unrelated conversations. It also
-checks that follow-ups from one conversation continue one recipient thread
-(into the running work, never in parallel), that another conversation
-gets its own thread, thread titles, work that closes itself and reopens, recipient model/permission
-defaults, idempotency without extra tasks, capacity-bound queues, dispatch to a
-spare recipient thread while unrelated work remains active, pinned parent
-selection, steering a live coordination (including an automation turn
-landing in the same conversation), conversation-scoped Stop, source
-deletion, access revocation, and fresh transcript replay after
-revocation. The UI test sends from the real
-composer and clicks the existing handoff receipt into the exact recipient task,
-with ordinary tool chips hidden. Screenshots and JSON are retained beside the
-fixture's printed server log; all fixture processes and temporary data are closed.
-A consultation (`coordinate_bots` with `consult: true`) is covered by
-`apps/server/comms.test.ts` and `apps/server/runtime-paths.e2e.test.ts`:
-there is no inline wait; the asker finishes its turn with a receipt and the
-teammate's answer resumes it, in a work thread of the asker's conversation
-(docs/runtime-contract.md §9).
-Follow-up checks cover retained report context and withholding after peer access
-is revoked, without mirroring a second visible transcript.
-Addressing checks cover what a bot may put in a `bot_ids` slot: an id is always
-an id; a name that means exactly one reachable teammate resolves to it and the
-work runs as if the id had been sent; a name nobody has is refused with the
-argument echoed and `list_bots` named (`No bot with id or name "…"`); a hidden
-teammate's id is refused as no longer available; a name two reachable teammates
-share is refused with the count and the way to the ids, never guessed. Every
-roster line the Chief and its peers read carries the teammate's `[id: …]`, so
-the tools can be called straight from the prompt.
-Unit checks cover bounded depth/fan-out, idempotent retry, original request
-retention, automatic return, cancellation, restart recovery (one rerun in
-place, a second cut ending it, the requester told, budgets restarted at boot,
-nothing dispatched while shutting down), and the scoped stop: unstarted work cancelled, a running teammate left with its
-process, its result still reported, and no resume of the stopped conversation.
-Turn-correlation checks cover completion before the provider's dispatch ACK,
-late completion after Stop and a replacement turn, cross-thread isolation, and
-bounded single-use early receipts. Coordination uses the exact provider turn's
-reply, never the latest reply or generation of a reused conversation.
-The real fake-Claude subprocess checks transient retry and rejected-cursor
-recovery through a nested coordinated task. Driver regressions also prove that
-retrying a later turn in a retained session preserves that turn's prompt and
-acknowledged identity, not the session's first request.
-The recovery fixture restarts the same disposable server with an interrupted
-routine and verifies its card and error-free recovery broadcasts.
-The subprocess fixture checks malformed output, unexpected exit and bounded
-cleanup so an agent-process failure cannot silently pass or hang these tests.
-Routine checks enter through real routine execution, where `coordinate_bots`
-hands work on; the run's root names the run as its requester
-(docs/runtime-contract.md §9).
-Thread checks also cover self-owned jobs, queued provenance and the transition
-from a completed routine back to a normal user conversation.
-
-## Real-model and UI checks
-
-Use an isolated home and data directory, never the running app. Create Maya,
-Eli (developer) and Nora (reviewer), and set an explicit shared working folder. Send through
-`control-dusk send`, wait on the source bot, and retain `messages` plus the
-actual files and executed tool evidence. Follow [chat UI](chat-ui.md) for the common launch/control paths.
-
-Ask Maya to have Eli implement a Python CSV export and Nora independently run
-tests before reporting. Check both transcripts, inspect actual tool executions,
-and independently run held-out CSV cases: empty input, boundary dates,
-paid/zero exclusions, quoting and sorted output. Also try a pure consultation
-where each bot holds different requirements. Do not supply special tool
-instructions in the user prompt.
-
-Open the disposable preview, inspect both avatar receipts with tool calls hidden,
-click a receipt and verify the actual receiving conversation. Stop all owned
-preview/server processes afterward; retain evidence without credentials.
-
-## Limits and safety
-
-Peer lists and peer approvals still apply; departments never limit who works with whom.
-Every turn — a chat, a routine run, a webhook run, a goal run, a Cloud
-guest's turn, a standing external runtime — hands teammate work on with the
-one `coordinate_bots` tool (work, a question with `consult`, a one-way notice
-with `reply: "none"`, a fresh thread with `thread: "new"`) and reads it with
-`assignment_status` (docs/runtime-contract.md §9). Any turn can still use
-`start_thread` to open
-separate work on itself, without moving the person's selected conversation;
-the runtime's depth limit bounds the tree. A teammate's hand-off to a bot
-runs in that bot's work thread for the sender, never in a conversation a
-coordination lives in, so it cancels no coordination there. Cancelling a request
-stops the descendants it is still waiting on, except a teammate whose turn had
-already started when the person stopped the conversation above it: that process
-is left alone and reports its result. A restart runs each teammate turn it
-cut again once, in place and told to check what it already did, and tells its
-requester (see the top of this page).
-Limits (docs/runtime-contract.md §6; `DEFAULT_LIMITS` in `apps/server/runtime/types.ts`
-and the coordinator's overrides): depth 4; per root, 24 requests, 48 executions
-and 48 wakes since its last durable progress; a queued assignment that never
-started within 24 hours expires; four hours without durable progress fails the
-tree; a turn with no activity for 24 hours is stalled; a question to the person
-waits 30 minutes, then the assignment expires, never approved. Failures return
-to the sender, not a false success. Model quality and
-provider availability still matter; this is not a guarantee of autonomous
-correctness or permission to bypass approvals.
-
-## Live-model evidence — 2026-09-13
-
-The final main-based integration, including exact-turn correlation and Claude
-retry compatibility, repeated the nested trial with real Sol. Clive → Patch →
-Nora → Patch → Clive completed in approximately three minutes; all three durable
-nodes were completed and reported. Nora actually executed the tests. The exact
-CSV output, a rerun of the generated test, and two independent held-out cases
-all passed. The actual renderer also passed receipt navigation and Chief grant
-checks. Evidence (fixture and temporary auth copy removed):
-`/tmp/dusk-live-team-0913.MwRY2k/nested-gpt-5.6-sol-1789255210986/result.json`
-and `independent-checks.json` beside it.
-
-Two isolated `gpt-5.6-sol` trials used temporary work folders and real tools:
-
-- Delivery: Clive consulted Mira, assigned Patch, requested Nora's independent
-  checks and then Quill's launch copy. The actual CSV exporter and tests passed;
-  no deployment or publishing was requested. Evidence:
-  `/tmp/dusk-live-team-0913.MwRY2k/delivery-gpt-5.6-sol-1789253057867/result.json`
-  and `transcripts.json` beside it.
-- Nested: Clive could reach only Patch; Patch could reach only Nora. The durable
-  tree was Clive → Patch → Nora, all completed and reported. Nora executed the
-  unittest suite, exact export command and schema/email checks. Patch then
-  resumed, followed by Clive, in about 146 seconds. Evidence:
-  `/tmp/dusk-live-team-0913.MwRY2k/nested-gpt-5.6-sol-1789253398198/result.json`.
-
-The first run also exposed a model-quality limitation: Patch claimed Nora had
-verified its work without a corresponding dusk bot handoff. Clive correctly treated
-that claim as insufficient and requested an actual independent check. Prompts
-now explicitly require real coordination receipts for named-bot participation;
-this is guidance, not a guarantee that every model report is truthful. The
-explicit nested run proves actual recipient execution, not merely a plausible
-final summary. These live results do not establish every provider's quality.
+What only a real AI shows, in a disposable home, never the running app: ask one bot
+to have a second one make a page, and to pass on a change while it is being made.
+There is one conversation between the two, one page with the change in it, and one
+answer.

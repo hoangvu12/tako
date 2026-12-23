@@ -85,7 +85,7 @@ Use only mapped, tested commands:
 - [Phone web app installation and safe areas](phone-web-app.md)
 - [Phone sync: launch, two clients and notifications](mobile-sync.md)
 - [Welcome flow](onboarding.md)
-- [In-chat team coordination](bot-coordination.md)
+- [Bots working together](bot-coordination.md)
 - [Engines and Doctor](engines.md)
 - [Cline engine and native loopback qualification](cline.md)
 - [Claude coordination and turn-scoped tools](claude-tool-lifecycle.md)

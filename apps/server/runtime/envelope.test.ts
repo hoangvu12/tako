@@ -90,6 +90,13 @@ describe("composeEnvelope: assignment with person lineage", () => {
     expect(composeEnvelope(apart, names)).toContain("a subagent you open for it works in its own git worktree of that folder.");
   });
 
+  it("tells it to pass on that only the person can start a skill it doesn't have, when the brief asks for one", () => {
+    const line = "say so in your reply, and that they have to type /<skill> to you.";
+    expect(composeEnvelope(assignment({ brief: "Make the page with /print-poster" }), names)).toContain(line);
+    expect(composeEnvelope(assignment({ brief: "Use the print-poster skill" }), names)).toContain(line);
+    expect(composeEnvelope(assignment({ brief: "Copy /home/m/site and/or the logs" }), names)).not.toContain(line);
+  });
+
   it("carries the brief after the harness part, labelled with its author", () => {
     expect(envelope.endsWith("\n\nBrief from @Chief:\nAdd a CSV export to the reports page and push the branch.")).toBe(true);
   });
