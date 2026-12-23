@@ -7,11 +7,15 @@ import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
 import { placeInMessage } from "@/lib/place-in-message";
 import { phoneBridge } from "@/lib/phone-bridge";
+import { imeComposing } from "@/lib/send-key";
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
 import { Icon } from "./Icon";
 import { clampView, fitScale, pannable, wheelGesture, zoomAbout, zoomStep, type View } from "./image-zoom";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import type { ViewerImage } from "./MessageImages";
+import { PictureMarkActions, VIEWER_ROUND } from "./PictureMarkActions";
+import { PictureMarkLayer } from "./PictureMarkLayer";
+import { usePictureMarks } from "./PictureMarking";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
 import { TOAST_MS } from "./ui/Toast";
 import { ViewerStrip } from "./ViewerStrip";
@@ -83,6 +87,7 @@ interface PreviewDialogProps {
   images?: ViewerImage[];
   initialIndex?: number;
   onShow?: (id: string) => void;
+  onMarkedUpSent?: (image: ViewerImage) => void;
   onClose: () => void;
 }
 
@@ -100,14 +105,14 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   return phone ? null : <PreviewDialog {...props} />;
 }
 
-type FeedbackKey = "attach.imageCopied" | "attach.copyImageFailed" | "attach.pathCopied" | "attach.copyPathFailed";
+type FeedbackKey = "attach.markUp.failed" | "attach.imageCopied" | "attach.copyImageFailed" | "attach.pathCopied" | "attach.copyPathFailed";
 interface Feedback { key: FeedbackKey; failed: boolean }
 
 function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
-function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: PreviewDialogProps) {
+function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent, onClose }: PreviewDialogProps) {
   const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
   const [picked, setPicked] = useState(items[initialIndex]!);
   const index = Math.max(0, items.indexOf(picked));
@@ -281,17 +286,32 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     settle(picture, Number.parseFloat(picture.style.translate) || 0);
   };
 
+  const say = (key: FeedbackKey, failed: boolean) => {
+    setFeedback({ key, failed });
+    clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), failed ? TOAST_MS : COPY_FEEDBACK_MS);
+  };
   const report = async (copying: Promise<boolean>, done: FeedbackKey, refused: FeedbackKey) => {
     setMenu(null);
     const run = ++copyRun.current;
     const ok = await copying;
-    if (run !== copyRun.current) return;
-    setFeedback({ key: ok ? done : refused, failed: !ok });
-    clearTimeout(feedbackTimer.current);
-    feedbackTimer.current = setTimeout(() => setFeedback(null), ok ? COPY_FEEDBACK_MS : TOAST_MS);
+    if (run === copyRun.current) say(ok ? done : refused, !ok);
   };
   const copy = () => report(copyImage(current.src), "attach.imageCopied", "attach.copyImageFailed");
   const copyPath = (path: string) => report(copyText(path).then((result) => result === "copied"), "attach.pathCopied", "attach.copyPathFailed");
+
+  const onScreen = useRef<ViewerImage | null>(null);
+  useEffect(() => {
+    onScreen.current = current;
+    return () => { onScreen.current = null; };
+  }, [current]);
+  const marks = usePictureMarks(current, natural, {
+    sent: (sent) => {
+      onMarkedUpSent?.(sent);
+      if (onScreen.current === sent) onClose();
+    },
+    failed: () => { if (onScreen.current === current) say("attach.markUp.failed", true); },
+  });
 
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   onKey.current = (event) => {
@@ -302,8 +322,15 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
       dialogRef.current?.focus();
       return;
     }
-    const keyed = previewKeyAction(event, index, items.length);
-    const action = keyed === "copy" && window.getSelection()?.toString() ? null : keyed;
+    if (marks?.takesKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    const writing = event.target instanceof HTMLTextAreaElement;
+    const keyed = writing && imeComposing(event) ? null : previewKeyAction(event, index, items.length);
+    const belongsToText = writing ? keyed === "copy" || keyed === "previous" || keyed === "next" : keyed === "copy" && Boolean(window.getSelection()?.toString());
+    const action = belongsToText ? null : keyed;
     if (action) {
       event.preventDefault();
       event.stopPropagation();
@@ -326,7 +353,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     const dialog = dialogRef.current;
     if (!dialog) return;
     const focusable = [...dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]):not([tabindex="-1"]), [href], [tabindex]:not([tabindex="-1"])',
+      'button:not([disabled]):not([tabindex="-1"]), textarea, [href], [tabindex]:not([tabindex="-1"])',
     )];
     if (focusable.length === 0) {
       event.preventDefault();
@@ -367,6 +394,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     const wheel = (event: WheelEvent) => {
       event.stopPropagation();
       const gesture = wheelGesture(event);
+      if (!("zoom" in gesture) && event.target instanceof Element && event.target.closest("[data-viewer-scrolls]")) return;
       const strip = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-viewer-strip]") : null;
       if (!("zoom" in gesture) && strip) {
         if (event.deltaX) return;
@@ -426,7 +454,19 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
   const closeFromBackdrop = (event: React.MouseEvent) => {
     if (event.target !== event.currentTarget) return;
     if (menu) setMenu(null);
-    else onClose();
+    else if (!marks?.drawing) onClose();
+  };
+  const openMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    wake();
+    setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
+  };
+  const transition = smooth && !reduced ? "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)" : "none";
+  const placed: React.CSSProperties | undefined = natural && {
+    width: natural.w,
+    height: natural.h,
+    transform: `translate(-50%, -50%) translate(${view.centreOffset.x}px, ${view.centreOffset.y}px) scale(${view.scale})`,
+    transition,
   };
   const percent = `${Math.round(view.scale * 100)}%`;
   const controlsHidden = resting && !menu && !feedback;
@@ -445,7 +485,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     >
       <SheetMotion
         ref={stageRef}
-        className="absolute inset-x-0 top-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] overflow-hidden"
+        className="absolute inset-x-0 top-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] isolate overflow-hidden"
         style={aboveFoot(strip ? STRIP_BAND : 0)}
         onMouseDown={closeFromBackdrop}
       >
@@ -475,11 +515,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
             }}
             onError={() => setFailedSource(current.src)}
             onDoubleClick={(event) => toggleActual(fromStageCentre(event.clientX, event.clientY))}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              wake();
-              setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
-            }}
+            onContextMenu={openMenu}
             onPointerDown={(event) => {
               if (strip && !canPan && event.pointerType !== "mouse") {
                 startSwipe(event);
@@ -516,12 +552,9 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
             }}
             onPointerCancel={(event) => { drag.current = null; cancelSwipe(event.currentTarget); }}
             onLostPointerCapture={(event) => { drag.current = null; cancelSwipe(event.currentTarget); }}
-            style={natural ? {
+            style={placed ? {
+              ...placed,
               touchAction: strip && !canPan ? "pan-y pinch-zoom" : undefined,
-              width: natural.w,
-              height: natural.h,
-              transform: `translate(-50%, -50%) translate(${view.centreOffset.x}px, ${view.centreOffset.y}px) scale(${view.scale})`,
-              transition: smooth && !reduced ? "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)" : "none",
               imageRendering: view.scale > 1 ? "pixelated" : undefined,
             } : { transform: "translate(-50%, -50%)" }}
             className={cn(
@@ -531,7 +564,31 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
             )}
           />
         )}
+        {marks && natural && placed && !failed && (
+          <PictureMarkLayer marks={marks} placement={{ natural, stage, view, fit: fitted.scale, picture: placed, transition, reduced }} onContextMenu={openMenu} />
+        )}
       </SheetMotion>
+      <span dir="auto" title={current.name}
+        className="absolute left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+10px)] z-[1] h-10 max-w-[min(40%,calc(100%-480px))] -translate-x-1/2 truncate rounded-full bg-composer px-3.5 py-2.5 text-[14px] font-medium leading-5 text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] [unicode-bidi:isolate] max-sm:hidden">
+        {current.name}
+      </span>
+      <div role="toolbar" aria-label={t("attach.image")} className="absolute end-3 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[2] flex gap-2">
+        {marks && <PictureMarkActions marks={marks} ready={loaded && !failed} />}
+        {current.downloadUrl && (
+          <a
+            href={current.downloadUrl}
+            download={current.downloadName ?? canonicalDownloadFilename({ fallback: current.name, source: current.downloadUrl })}
+            className={VIEWER_ROUND}
+            aria-label={t("attach.downloadAria", { name: current.name })}
+            title={t("attach.download")}
+          >
+            <Download size={16} strokeWidth={1.75} />
+          </a>
+        )}
+        <button type="button" onClick={onClose} className={VIEWER_ROUND} aria-label={t("attach.close")} title={t("attach.close")}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
       {feedback?.failed && (
         <span aria-hidden="true" style={aboveFoot((strip ? STRIP_BAND : 0) + 64)} className="glass-surface absolute left-1/2 z-[1] -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[13px] leading-5 text-ink">
           {t(feedback.key)}
@@ -547,10 +604,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
           controlsHidden ? "opacity-0 hover:opacity-100 focus-within:opacity-100" : "opacity-100",
         )}
       >
-        <span dir="auto" title={current.name} className={cn("min-w-0 max-w-[16rem] truncate px-2.5 text-[13px] leading-5 [unicode-bidi:isolate]", roomy)}>{current.name}</span>
         {strip && (
           <>
-            <span className="contents max-sm:hidden"><ToolbarDivider /></span>
             <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={TOOLBAR_BUTTON} aria-label={t("attach.previous")} title={t("attach.previous")}>
               <ChevronLeft size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
             </button>
@@ -558,9 +613,9 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
             <button type="button" onClick={() => go(index + 1)} disabled={index === items.length - 1} className={TOOLBAR_BUTTON} aria-label={t("attach.next")} title={t("attach.next")}>
               <ChevronRight size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
             </button>
+            <ToolbarDivider />
           </>
         )}
-        <ToolbarDivider />
         <button type="button" onClick={() => zoomTo(zoomStep(view.scale, -1), undefined, true)} disabled={!loaded} className={cn(TOOLBAR_BUTTON, roomy)} aria-label={t("attach.zoomOut")} title={t("attach.zoomOut")}>
           <Minus size={16} strokeWidth={1.75} />
         </button>
@@ -575,26 +630,12 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
         <button type="button" onClick={() => void copy()} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.copyImage")} title={t("attach.copyImage")}>
           {feedback?.key === "attach.imageCopied" ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
         </button>
-        {current.downloadUrl && (
-          <a
-            href={current.downloadUrl}
-            download={current.downloadName ?? canonicalDownloadFilename({ fallback: current.name, source: current.downloadUrl })}
-            className={TOOLBAR_BUTTON}
-            aria-label={t("attach.downloadAria", { name: current.name })}
-            title={t("attach.download")}
-          >
-            <Download size={16} strokeWidth={1.75} />
-          </a>
-        )}
         {current.openUrl && (
           <a href={current.openUrl} target="_blank" rel="noreferrer" className={TOOLBAR_BUTTON}
             aria-label={t("attach.openOriginalAria", { name: current.name })} title={t("attach.openOriginal")}>
             <ExternalLink size={16} strokeWidth={1.75} />
           </a>
         )}
-        <button type="button" onClick={onClose} className={TOOLBAR_BUTTON} aria-label={t("attach.close")} title={t("attach.close")}>
-          <Icon name="close" size={16} />
-        </button>
         <span role="status" className="sr-only">{feedback ? t(feedback.key) : ""}</span>
       </div>
       {strip && (

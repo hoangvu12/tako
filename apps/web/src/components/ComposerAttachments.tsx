@@ -15,8 +15,9 @@ import {
   type FileAttachment,
   type PasteAttachment,
 } from "@/lib/composer-attachments";
-import { FileGlyph, previewImage, type PreviewImage } from "./AttachmentPreview";
+import { FileGlyph, previewImage } from "./AttachmentPreview";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
+import type { ViewerImage } from "./MessageImages";
 import { movesLess } from "./composer-wrap";
 import { rememberImageSize } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
@@ -234,7 +235,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
   /** Clears the composer's attach notice once the person acts on a tile. */
   onNotice: (notice: AttachNotice | null) => void;
 }) {
-  const [preview, setPreview] = useState<{ images: PreviewImage[]; index: number } | null>(null);
+  const [preview, setPreview] = useState<{ images: ViewerImage[]; index: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const shown = items.length > 0;
   useLayoutEffect(() => {
@@ -258,7 +259,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
     if (a.kind !== "image") return [];
     const image = previewImage(a.path, a.name);
     const src = image?.src ?? a.previewUrl;
-    return src ? [{ id: a.id, image: image ?? { src, name: a.name } }] : [];
+    return src ? [{ id: a.id, image: { ...(image ?? { src, name: a.name }), attachmentId: a.id } }] : [];
   });
   const remove = (id: string) => { onNotice(null); onRemove(id); };
   const retry = (id: string) => { onNotice(null); onRetry(id); };
@@ -345,7 +346,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
           ))}
         </div>
       )}
-      {preview && <AttachmentPreviewDialog image={preview.images[preview.index]!} images={preview.images} initialIndex={preview.index} onClose={() => setPreview(null)} />}
+      {preview && <AttachmentPreviewDialog image={preview.images[preview.index]!} images={preview.images} initialIndex={preview.index} onMarkedUpSent={(image) => { if (image.attachmentId) remove(image.attachmentId); }} onClose={() => setPreview(null)} />}
     </div>
   );
 }
