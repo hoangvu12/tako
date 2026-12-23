@@ -4,7 +4,7 @@ import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { switchIsOn, type AppSkillWire } from "../../../../../packages/shared/app-skills";
 import { askConfirm } from "../ConfirmDialog";
-import { Card, ItemRow, NavRow, NoteRow, pillPrimaryCls, SwitchRow, useSubPage } from "../ListRows";
+import { Card, ItemRow, NavRow, NoteRow, pillPrimaryCls, rowCls, SwitchRow, useSubPage } from "../ListRows";
 import { BotFace, LoadFailed, SaveFailed, Warnings } from "./parts";
 import { UpdateButton, type SkillsView } from "./SkillsPane";
 import { skillAppName, switchKey, switchLocked, useSkillsRead } from "./use-skills";
@@ -72,5 +72,5 @@ export function ReadSkill({ skill, view }: { skill: AppSkillWire; view: SkillsVi
 }
 
 function SkillText({ path, text }: { path?: string; text: string }) {
-  return <Card label={path}><pre className="m-0 whitespace-pre-wrap px-[var(--row-x,8px)] py-[var(--row-y,6px)] font-mono text-[12px] leading-[18px] text-ink [overflow-wrap:anywhere]">{text}</pre></Card>;
+  return <Card label={path}><div className={rowCls}><pre className="m-0 min-w-0 whitespace-pre-wrap font-mono text-[12px] leading-[18px] text-ink [overflow-wrap:anywhere]">{text}</pre></div></Card>;
 }
