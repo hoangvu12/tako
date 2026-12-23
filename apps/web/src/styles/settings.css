@@ -410,6 +410,7 @@
 /* Settings in the voice of dusk.bot's docs index: each group is a small pixel prop over a big lowercase heading, then a
    borderless list. Rows are a bold name and one plain line, the control on the right, and a soft rounded grey on hover,
    drawn at once with no transition. Controls are tonal (a filled chip or a segmented pill), never outlined. */
+:root .settings-dialog .settings-pane { letter-spacing: -0.08px; }
 :root .settings-dialog .settings-pane,
 :root .settings-dialog .settings-pane [data-panel-sections] { gap: 36px; }
 :root .settings-dialog .settings-pane section[data-settings-block],
@@ -505,6 +506,7 @@
   line-height: 16px;
   white-space: normal;
   overflow: visible;
+  overflow-wrap: anywhere;
   text-overflow: clip;
   color: color-mix(in srgb, var(--color-ink) 56%, transparent);
 }
@@ -683,6 +685,7 @@
   /* group headings and footnotes, 16px in */
   :root .settings-dialog .settings-pane [data-settings-group-head] { padding-inline: 16px; }
   :root .settings-dialog .settings-pane [data-settings-heading] { font-size: 14px; font-weight: 600; line-height: 20px; color: color-mix(in srgb, var(--color-ink) 60%, transparent); }
+  :root .settings-dialog .settings-pane [data-settings-group-hint] { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane [data-settings-footnote] { margin-top: 10px; padding-inline: 16px; font-size: 14px; line-height: 20px; }
 
   /* a group's card becomes a stack of segments */
@@ -705,6 +708,7 @@
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
 
   .settings-dialog .settings-pane .text-\[13px\] { font-size: 15px; line-height: 20px; }
+  :root .settings-dialog .settings-pane :is(input, textarea) { font-size: 16px; line-height: 22px; }
   .settings-dialog .settings-pane .text-\[12px\] { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane .ui-button { font-size: 15px; line-height: 20px; }
   :root .settings-dialog .settings-pane :is([data-row-title], [data-setting-row] [data-setting-title]) { font-size: 16px; font-weight: 500; line-height: 22px; }

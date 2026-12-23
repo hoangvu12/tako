@@ -107,7 +107,7 @@ export function PanelEmpty({ children, art, title, ...rest }: { children: ReactN
 
 export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn"; titleId?: string; hintId?: string }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 max-sm:basis-36">
       <div id={titleId} data-row-title="" className={cn(titleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
       {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate")}>{hint}</div>}
     </div>
@@ -193,12 +193,12 @@ export function ItemRow({ title, hint, value, icon, leading, tone, children, ...
   "data-sheet-row"?: string;
 }) {
   return (
-    <div {...rest} className={rowCls}>
+    <div {...rest} className={cn(rowCls, "max-sm:flex-wrap")}>
       {icon && <RowIcon icon={icon} />}
       {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} tone={tone} />
       <RowValue value={value} />
-      {children}
+      <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-x-[var(--row-gap,8px)] gap-y-2 empty:hidden max-sm:flex-wrap">{children}</div>
     </div>
   );
 }

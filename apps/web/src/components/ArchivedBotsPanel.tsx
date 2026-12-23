@@ -253,7 +253,7 @@ export function ArchivedBotsPanel({
           <button type="button" onClick={onClose} disabled={locked} className="settings-close disabled:opacity-40" aria-label={t("sidebar.archived.close")}>
             <X size={14} />
           </button>
-          <header className="settings-pane-header">
+          <header className="settings-pane-header max-sm:ps-8!">
             <h2 id="archived-bots-title" className="settings-pane-title">{t("sidebar.archived.title")}</h2>
             <div className={cn("flex items-center gap-1", SIMPLE_BUTTONS)}>
               {bots.length > 1 && (
@@ -271,7 +271,7 @@ export function ArchivedBotsPanel({
           </header>
           <div className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ gap: 20, paddingBottom: 20 }}>
-              <p className="m-0 px-3.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary text-pretty">{t("sidebar.archived.subtitle")}</p>
+              <p className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary text-pretty">{t("sidebar.archived.subtitle")}</p>
               <SettingsGroup label={t("sidebar.archived.count", { count: bots.length })}>
                 <div data-settings-rows="" className={SIMPLE_CARD}>
                   {rows.map((bot) => (
@@ -288,7 +288,7 @@ export function ArchivedBotsPanel({
                   ))}
                 </div>
               </SettingsGroup>
-              {error && <p role="alert" className="m-0 px-3.5 text-[13px] leading-[18px] text-danger">{error}</p>}
+              {error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{error}</p>}
             </div>
           </div>
         </section>
