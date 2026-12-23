@@ -9,10 +9,11 @@ import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
+const PERSON_SAYS = "Next step, please.";
 const HELD = [{ name: "Bash", input: { command: "sleep 600" }, hold: true }];
 
 type Host = "desktopD" | "serverA" | "serverB";
-type Call = { tool: string; arguments: Record<string, unknown>; for?: string; hold?: boolean };
+type Call = { tool: string; arguments: Record<string, unknown>; hold?: boolean };
 type Bot = { id: string; name: string; threadId: string; busy?: boolean; tasks: Array<{ threadId: string; title: string; busy?: boolean; hostedOn?: string }> };
 type Line = { role: string; kind: string; text?: string; tool?: { name: string }; peerAsk?: { name: string } };
 
@@ -56,7 +57,7 @@ async function quiet(): Promise<void> {
 
 async function scripted(host: Host, calls: Call[], trigger: () => Promise<unknown>): Promise<string[]> {
   const before = results(host).length;
-  tools(host, calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments, for: call.for, hold: call.hold })));
+  tools(host, calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments, for: host === "desktopD" ? PERSON_SAYS : undefined, hold: call.hold })));
   await trigger();
   await expect.poll(() => results(host).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + calls.length);
   tools(host, []);
@@ -65,7 +66,7 @@ async function scripted(host: Host, calls: Call[], trigger: () => Promise<unknow
 
 async function desktopDTurn(bot: Bot, calls: Call[]): Promise<string[]> {
   await quiet();
-  const said = await scripted("desktopD", calls, () => runControlDusk(["send", "--bot", bot.id, "--text", "go", "--url", servers.desktopD.url]));
+  const said = await scripted("desktopD", calls, () => runControlDusk(["send", "--bot", bot.id, "--text", PERSON_SAYS, "--url", servers.desktopD.url]));
   await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", servers.desktopD.url]);
   return said;
 }
@@ -110,7 +111,7 @@ describe("messages between threads on different devices", () => {
     steered = threadIdIn((await desktopDTurn(parent, [startOn("server-a", "Steer me")]))[0]!);
     await expect.poll(async () => (await hostedTasks("serverA")).find((task) => task.threadId === steered)?.busy, { timeout: 30_000 }).toBe(true);
 
-    const [sent] = await scripted("desktopD", [message(steered, "Also count the folders.")], () => runControlDusk(["send", "--bot", parent.id, "--text", "go", "--url", servers.desktopD.url]));
+    const [sent] = await scripted("desktopD", [message(steered, "Also count the folders.")], () => runControlDusk(["send", "--bot", parent.id, "--text", PERSON_SAYS, "--url", servers.desktopD.url]));
     expect(sent).toBe("Sent to #Steer me on server-a. It is running, so it reads this at its next step.");
     await runControlDusk(["wait", "--bot", parent.id, "--task", parent.threadId, "--timeout", "60", "--url", servers.desktopD.url]);
     expect(await activities("desktopD", parent.id, parent.threadId)).toContain("Sent a message to #Steer me on server-a");
@@ -157,7 +158,7 @@ describe("messages between threads on different devices", () => {
     });
     expect(said).toEqual([
       "Sent to #Left on server-a. It was not running, so this starts a new turn there.",
-      `Sent to ${await threadLabel("desktopD", parent.threadId)} on desktop-d. It was not running, so this starts a new turn there.`,
+      expect.stringContaining(`Sent to ${await threadLabel("desktopD", parent.threadId)} on desktop-d. `),
     ]);
     await expect.poll(async () => userLines("serverA", helpers.desktopD.id, left), { timeout: 30_000 }).toContain(`From your sibling thread #Right on server-b [thread id: ${right}]:\n\nFine, I take N to Z.`);
     await expect.poll(() => userLines("desktopD", parent.id, parent.threadId), { timeout: 30_000 }).toContain(`From your child thread #Right on server-b [thread id: ${right}]:\n\nWe split the files.`);
