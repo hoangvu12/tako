@@ -3902,7 +3902,6 @@
   "appSkills.off": "Kapalı",
   "appSkills.update": "Güncelle",
   "appSkills.updateNamed": "{name} becerisini güncelle",
-  "appSkills.read": "Oku",
   "appSkills.madeByBots": "Botlarınız da beceri oluşturur. Bunlar burada, oluşturan bot için açık olarak görünür.",
   "appSkills.onlyFor": "Bu anahtarlar yalnızca {name} için.",
   "appSkills.fromProject": "Kendi klasöründen",
@@ -4009,5 +4008,6 @@
   "chatApps.from": "{app} üzerinden",
   "chatApps.sentTo": "{app} uygulamasına gönderildi",
   "chatApps.notSentTo": "{app} uygulamasına gönderilmedi",
-  "settings.bots.hint.chatApps": "Telegram veya Discord'dan konuşun"
+  "settings.bots.hint.chatApps": "Telegram veya Discord'dan konuşun",
+  "appSkills.instructions": "Talimatlar"
 }

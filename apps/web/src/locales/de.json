@@ -7155,7 +7155,6 @@
   "appSkills.off": "Aus",
   "appSkills.update": "Aktualisieren",
   "appSkills.updateNamed": "{name} aktualisieren",
-  "appSkills.read": "Lesen",
   "appSkills.madeByBots": "Deine Bots schreiben auch selbst Skills. Sie erscheinen hier, eingeschaltet für den Bot, der sie geschrieben hat.",
   "appSkills.onlyFor": "Diese Schalter gelten nur für {name}.",
   "appSkills.fromProject": "Aus seinem Ordner",
@@ -7262,5 +7261,6 @@
   "chatApps.from": "Von {app}",
   "chatApps.sentTo": "An {app} gesendet",
   "chatApps.notSentTo": "Nicht an {app} gesendet",
-  "settings.bots.hint.chatApps": "Schreib ihm über Telegram oder Discord"
+  "settings.bots.hint.chatApps": "Schreib ihm über Telegram oder Discord",
+  "appSkills.instructions": "Anweisungen"
 }

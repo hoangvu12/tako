@@ -4485,7 +4485,6 @@
   "appSkills.off": "Disattivata",
   "appSkills.update": "Aggiorna",
   "appSkills.updateNamed": "Aggiorna {name}",
-  "appSkills.read": "Leggila",
   "appSkills.madeByBots": "Anche i tuoi bot creano abilità. Compaiono qui, attive per il bot che le ha create.",
   "appSkills.onlyFor": "Questi interruttori valgono solo per {name}.",
   "appSkills.fromProject": "Dalla sua cartella",
@@ -4592,5 +4591,6 @@
   "chatApps.from": "Da {app}",
   "chatApps.sentTo": "Inviato su {app}",
   "chatApps.notSentTo": "Non inviato su {app}",
-  "settings.bots.hint.chatApps": "Parlagli da Telegram o Discord"
+  "settings.bots.hint.chatApps": "Parlagli da Telegram o Discord",
+  "appSkills.instructions": "Istruzioni"
 }

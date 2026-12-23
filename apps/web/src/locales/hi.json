@@ -2596,7 +2596,6 @@
   "appSkills.off": "बंद",
   "appSkills.update": "अपडेट करें",
   "appSkills.updateNamed": "{name} अपडेट करें",
-  "appSkills.read": "पढ़ें",
   "appSkills.madeByBots": "आपके बॉट भी कौशल बनाते हैं। वे यहाँ दिखते हैं, जिस बॉट ने बनाया उसके लिए चालू।",
   "appSkills.onlyFor": "ये स्विच सिर्फ़ {name} के लिए हैं।",
   "appSkills.fromProject": "इसके फ़ोल्डर से",
@@ -2703,5 +2702,6 @@
   "chatApps.from": "{app} से",
   "chatApps.sentTo": "{app} पर भेजा गया",
   "chatApps.notSentTo": "{app} पर नहीं भेजा गया",
-  "settings.bots.hint.chatApps": "Telegram या Discord से इससे बात करें"
+  "settings.bots.hint.chatApps": "Telegram या Discord से इससे बात करें",
+  "appSkills.instructions": "निर्देश"
 }

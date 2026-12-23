@@ -4610,7 +4610,6 @@
   "appSkills.off": "Выкл.",
   "appSkills.update": "Обновить",
   "appSkills.updateNamed": "Обновить {name}",
-  "appSkills.read": "Прочитать",
   "appSkills.madeByBots": "Ваши боты тоже создают навыки. Они появляются здесь, включённые для бота, который их создал.",
   "appSkills.onlyFor": "Эти переключатели только для {name}.",
   "appSkills.fromProject": "Из его папки",
@@ -4717,5 +4716,6 @@
   "chatApps.from": "Из {app}",
   "chatApps.sentTo": "Отправлено в {app}",
   "chatApps.notSentTo": "Не отправлено в {app}",
-  "settings.bots.hint.chatApps": "Общайтесь с ним из Telegram или Discord"
+  "settings.bots.hint.chatApps": "Общайтесь с ним из Telegram или Discord",
+  "appSkills.instructions": "Инструкции"
 }

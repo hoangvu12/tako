@@ -4920,7 +4920,6 @@
   "appSkills.off": "꺼짐",
   "appSkills.update": "업데이트",
   "appSkills.updateNamed": "{name} 업데이트",
-  "appSkills.read": "읽기",
   "appSkills.madeByBots": "봇도 스킬을 만들어요. 만든 봇에게 켜진 상태로 여기에 나타나요.",
   "appSkills.onlyFor": "이 스위치는 {name}에만 적용돼요.",
   "appSkills.fromProject": "봇의 폴더에서",
@@ -5027,5 +5026,6 @@
   "chatApps.from": "{app}에서 보냄",
   "chatApps.sentTo": "{app}(으)로 전송됨",
   "chatApps.notSentTo": "{app}(으)로 전송되지 않음",
-  "settings.bots.hint.chatApps": "Telegram이나 Discord에서 대화하기"
+  "settings.bots.hint.chatApps": "Telegram이나 Discord에서 대화하기",
+  "appSkills.instructions": "지침"
 }

@@ -2844,7 +2844,6 @@
   "appSkills.off": "Вимк.",
   "appSkills.update": "Оновити",
   "appSkills.updateNamed": "Оновити {name}",
-  "appSkills.read": "Прочитати",
   "appSkills.madeByBots": "Ваші боти теж створюють навички. Вони з'являються тут, увімкнені для бота, який їх створив.",
   "appSkills.onlyFor": "Ці перемикачі лише для {name}.",
   "appSkills.fromProject": "З його папки",
@@ -2951,5 +2950,6 @@
   "chatApps.from": "З {app}",
   "chatApps.sentTo": "Надіслано в {app}",
   "chatApps.notSentTo": "Не надіслано в {app}",
-  "settings.bots.hint.chatApps": "Спілкуйтеся з ним із Telegram або Discord"
+  "settings.bots.hint.chatApps": "Спілкуйтеся з ним із Telegram або Discord",
+  "appSkills.instructions": "Інструкції"
 }

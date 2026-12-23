@@ -7138,7 +7138,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -7265,7 +7264,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -14307,7 +14307,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -14427,7 +14426,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17009,7 +17009,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -17135,7 +17134,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -19716,7 +19716,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -19842,7 +19841,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -24312,7 +24312,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -24438,7 +24437,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -29048,7 +29048,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -29174,7 +29173,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -34080,7 +34080,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -34205,7 +34204,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -38795,7 +38795,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -38921,7 +38920,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -43414,7 +43414,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -43540,7 +43539,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -48135,7 +48135,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -48261,7 +48260,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -52148,7 +52148,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -52274,7 +52273,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -55103,7 +55103,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -55229,7 +55228,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -59116,7 +59116,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -59242,7 +59241,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -64843,7 +64843,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -64968,7 +64967,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -69491,7 +69491,6 @@
       "appSkills.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
       "appSkills.update": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
       "appSkills.updateNamed": "7fee80257ebbea81da3bf825152699653cdd6a1b08e273fad62eb0aabd1e3741",
-      "appSkills.read": "27efb7274c777c8a5c75a331e59505f3ca7bac1ae35a4906c9c36e90059d902f",
       "appSkills.madeByBots": "8e3714c3b4ea43a648dc5af96fa91143ebf95b7014c58bb43acb09b66581f109",
       "appSkills.onlyFor": "a3f231c7b786dc91f41208a32736011eb9f2de4563a9059c058785f05b82bb7f",
       "appSkills.fromProject": "836fcb81716f9d7de2988ce5dce011d1b1b6ad03f2c88c91612df363d31cc5ac",
@@ -69616,7 +69615,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "appSkills.instructions": "934652dce41d62d3c9ff34b2c5e44e3addaedc67d6137328a9fe75a63c51dbac"
     }
   }
 }

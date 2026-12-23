@@ -3902,7 +3902,6 @@
   "appSkills.off": "Tắt",
   "appSkills.update": "Cập nhật",
   "appSkills.updateNamed": "Cập nhật {name}",
-  "appSkills.read": "Đọc",
   "appSkills.madeByBots": "Bot của bạn cũng tự tạo kỹ năng. Chúng hiện ở đây, bật cho bot đã tạo ra chúng.",
   "appSkills.onlyFor": "Các công tắc này chỉ dành cho {name}.",
   "appSkills.fromProject": "Từ thư mục của nó",
@@ -4009,5 +4008,6 @@
   "chatApps.from": "Từ {app}",
   "chatApps.sentTo": "Đã gửi tới {app}",
   "chatApps.notSentTo": "Chưa gửi tới {app}",
-  "settings.bots.hint.chatApps": "Trò chuyện từ Telegram hoặc Discord"
+  "settings.bots.hint.chatApps": "Trò chuyện từ Telegram hoặc Discord",
+  "appSkills.instructions": "Hướng dẫn"
 }

@@ -4625,7 +4625,6 @@
   "appSkills.off": "オフ",
   "appSkills.update": "更新",
   "appSkills.updateNamed": "{name} を更新",
-  "appSkills.read": "読む",
   "appSkills.madeByBots": "ボットもスキルを作ります。作ったボットでオンになった状態で、ここに表示されます。",
   "appSkills.onlyFor": "このスイッチは {name} だけのものです。",
   "appSkills.fromProject": "フォルダーのスキル",
@@ -4732,5 +4731,6 @@
   "chatApps.from": "{app} から",
   "chatApps.sentTo": "{app} に送信済み",
   "chatApps.notSentTo": "{app} に未送信",
-  "settings.bots.hint.chatApps": "Telegram や Discord から話しかける"
+  "settings.bots.hint.chatApps": "Telegram や Discord から話しかける",
+  "appSkills.instructions": "指示"
 }

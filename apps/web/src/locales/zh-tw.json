@@ -4537,7 +4537,6 @@
   "appSkills.off": "關閉",
   "appSkills.update": "更新",
   "appSkills.updateNamed": "更新 {name}",
-  "appSkills.read": "閱讀",
   "appSkills.madeByBots": "你的機器人也會建立技能。它們會顯示在這裡，並為建立它的機器人開啟。",
   "appSkills.onlyFor": "這些開關只對 {name} 生效。",
   "appSkills.fromProject": "來自它的資料夾",
@@ -4644,5 +4643,6 @@
   "chatApps.from": "來自 {app}",
   "chatApps.sentTo": "已傳送到 {app}",
   "chatApps.notSentTo": "未傳送到 {app}",
-  "settings.bots.hint.chatApps": "從 Telegram 或 Discord 和它聊天"
+  "settings.bots.hint.chatApps": "從 Telegram 或 Discord 和它聊天",
+  "appSkills.instructions": "指令"
 }

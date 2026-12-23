@@ -8157,7 +8157,6 @@
   "appSkills.off": "Off",
   "appSkills.update": "Update",
   "appSkills.updateNamed": "Update {name}",
-  "appSkills.read": "Read it",
   "appSkills.madeByBots": "Your bots make skills too. Those show up here, on for the bot that made them.",
   "appSkills.onlyFor": "These switches are for {name} only.",
   "appSkills.fromProject": "From its folder",
@@ -8264,5 +8263,6 @@
   "chatApps.from": "From {app}",
   "chatApps.sentTo": "Sent to {app}",
   "chatApps.notSentTo": "Not sent to {app}",
-  "settings.bots.hint.chatApps": "Talk to it from Telegram or Discord"
+  "settings.bots.hint.chatApps": "Talk to it from Telegram or Discord",
+  "appSkills.instructions": "Instructions"
 }

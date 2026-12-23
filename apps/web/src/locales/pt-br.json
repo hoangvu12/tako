@@ -4508,7 +4508,6 @@
   "appSkills.off": "Desativada",
   "appSkills.update": "Atualizar",
   "appSkills.updateNamed": "Atualizar {name}",
-  "appSkills.read": "Ler",
   "appSkills.madeByBots": "Seus bots também criam habilidades. Elas aparecem aqui, ativadas para o bot que as criou.",
   "appSkills.onlyFor": "Estes controles são só para {name}.",
   "appSkills.fromProject": "Da pasta dele",
@@ -4615,5 +4614,6 @@
   "chatApps.from": "Do {app}",
   "chatApps.sentTo": "Enviado para o {app}",
   "chatApps.notSentTo": "Não enviado para o {app}",
-  "settings.bots.hint.chatApps": "Converse pelo Telegram ou Discord"
+  "settings.bots.hint.chatApps": "Converse pelo Telegram ou Discord",
+  "appSkills.instructions": "Instruções"
 }

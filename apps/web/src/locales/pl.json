@@ -4605,7 +4605,6 @@
   "appSkills.off": "Wyłączona",
   "appSkills.update": "Aktualizuj",
   "appSkills.updateNamed": "Aktualizuj {name}",
-  "appSkills.read": "Przeczytaj",
   "appSkills.madeByBots": "Twoje boty też tworzą umiejętności. Pojawiają się tutaj, włączone dla bota, który je stworzył.",
   "appSkills.onlyFor": "Te przełączniki dotyczą tylko bota {name}.",
   "appSkills.fromProject": "Z jego folderu",
@@ -4712,5 +4711,6 @@
   "chatApps.from": "Z {app}",
   "chatApps.sentTo": "Wysłano do {app}",
   "chatApps.notSentTo": "Nie wysłano do {app}",
-  "settings.bots.hint.chatApps": "Rozmawiaj z nim z Telegrama lub Discorda"
+  "settings.bots.hint.chatApps": "Rozmawiaj z nim z Telegrama lub Discorda",
+  "appSkills.instructions": "Instrukcje"
 }
