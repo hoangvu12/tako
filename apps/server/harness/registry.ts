@@ -5,7 +5,6 @@ import { installStandaloneEngine, isAppStandaloneCopy, type StandaloneInstalled 
 import type { ProgressSink } from "../install-progress.ts";
 import { installScriptEngine, scriptInstallerOf, type ScriptInstaller } from "../engine-script-install.ts";
 import { withEngineMemory } from "../engine-memory.ts";
-import { withEngineHomes } from "../engine-homes/engine-homes.ts";
 import { withScratchFolders } from "../scratch-folders.ts";
 import { withLocalContext } from "../drivers/local-inject.ts";
 import { engineStatusFile, snapshotFrom } from "./engine-status-file.ts";
@@ -268,13 +267,13 @@ export class ProviderRegistry {
       // The RAW config: decodeConfig fills in the driver default, which would flag every instance as overridden.
       const rawCli = cliOfRaw(entry.config);
       if (rawCli) this.cliByInstance.set(instanceId, rawCli);
-      const live = withLocalContext(withUnaskedStops(withScratchFolders(withEngineHomes(withEngineMemory(await driver.create({
+      const live = withLocalContext(withUnaskedStops(withScratchFolders(withEngineMemory(await driver.create({
         instanceId,
         displayName: entry.displayName ?? driver.metadata.displayName,
         environment: entry.environment ?? {},
         enabled: entry.enabled ?? true,
         config,
-      }))))));
+      })))));
       this.shareSnapshot(live);
       this.nameModels(live);
       return { instanceId, live: decorate ? decorate(live) : live };

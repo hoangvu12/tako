@@ -67,7 +67,4 @@ export const COMPUTERS: readonly Action[] = [
   action("pairing.create", "POST /api/auth/pairing", "Create a pairing code", { scopes: z.unknown().optional(), label: z.string().optional() }, { risk: "approval" }),
   action("pairing.list", "GET /api/auth/pairing", "List open pairing codes", {}, { risk: "everyday" }),
   action("pairing.cancel", "DELETE /api/auth/pairing/:id", "Cancel a pairing code", {}, { risk: "borderline" }),
-  action("team-phone.pair", "POST /api/team/phone-pairing", "Open the team on your phone", {}, { risk: "approval" }),
-  action("team-phone.list", "GET /api/team/phones", "See phones opened as team members", {}, { risk: "everyday" }),
-  action("team-phone.remove", "DELETE /api/team/phones/:id", "Sign a team phone out", {}, { risk: "approval" }),
 ];

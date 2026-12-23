@@ -58,14 +58,6 @@ export function canManage(from: RosterMember, target: RosterMember): boolean {
 
 export type PeerStatus = "available" | "working" | "waiting-on-user" | "not-responding" | "unavailable";
 
-const PEER_STATUS_WORDS: Record<PeerStatus, string> = {
-  available: "available",
-  working: "working right now",
-  "waiting-on-user": "waiting on the user",
-  "not-responding": "not responding",
-  unavailable: "unavailable: needs setup",
-};
-
 export function peerStatus(activity: BotActivity | undefined, busy: boolean | undefined): PeerStatus {
   switch (activity) {
     case "working":
@@ -79,10 +71,6 @@ export function peerStatus(activity: BotActivity | undefined, busy: boolean | un
     default:
       return busy ? "working" : "available";
   }
-}
-
-export function peerStatusWords(status: PeerStatus): string {
-  return PEER_STATUS_WORDS[status];
 }
 
 /** Only the sender's list counts: reading the target's would let a bot refuse work from its own Chief. */

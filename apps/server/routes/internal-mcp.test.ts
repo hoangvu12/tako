@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { customMcpServers, type AppConfig } from "../config.ts";
 import { createMcpConfig } from "../host/mcp-config.ts";
-import type { TeamConnectionsHost } from "../host/team-connections-host.ts";
 import { addBotMcpServer, keepForBot } from "../mcp-bot-servers.ts";
 import { botListing, mcpOwner } from "../mcp-bot-rules.ts";
 import { McpOAuthManager } from "../mcp-oauth.ts";
@@ -26,7 +25,6 @@ const BOT = "kiwi";
 const THREAD = "thread-1";
 const MAC = { environmentId: "env-mac", label: "Ada's Mac" };
 const OWNER_ONLY = "MCP servers are managed by the owner.";
-const ASK_ADMIN = "Ask a workspace admin to add it.";
 
 const linear = { type: "http", url: "https://mcp.linear.app/mcp", headers: {}, enabled: true };
 const notes = { command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_TOKEN: "saved-token" }, enabled: true };
@@ -38,8 +36,6 @@ const userinfo = `https://ada:${USER_TOKEN}@mcp.example.com/mcp-server-productio
 interface Options {
   full?: boolean;
   guest?: boolean;
-  admin?: boolean;
-  personal?: string[];
   mcpServers?: string[];
   leftOut?: string[];
   servers?: Record<string, unknown>;
@@ -57,7 +53,6 @@ function fixture(options: Options = {}) {
   let busy = false;
   const config = createMcpConfig({
     cfg, sessions: { isLive: () => true }, mcpOAuth,
-    teamConnections: { personMcp: () => options.personal ?? [], people: {} as TeamConnectionsHost["people"] },
     fallbackPublicUrl: null,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     mcpServerResponse: () => ({ servers: listMcpServers(cfg.mcpServers) }),
@@ -93,13 +88,10 @@ function fixture(options: Options = {}) {
     sender, threadId: THREAD,
     fullAccess: () => options.full ?? true,
     guestDriven: () => options.guest ?? false,
-    teamAdmin: () => options.admin ?? true,
     canUse: (name) => !options.leftOut?.includes(name),
     config, cfg: () => cfg as AppConfig,
-    personal: () => options.personal ?? [],
     authState: (name, url) => mcpOAuth.authState(name, url),
     signOut: (name, url) => mcpOAuth.signOut(name, url),
-    testAs: () => null,
     redeem: (raw) => vault.redeem(raw, owner, mcpSecretField, MCP_SECRET_FIELDS),
     addToBotList: (name) => { listedOn.push({ bot: sender.id, name }); },
     botAdd: (current, raw, audience) => addBotMcpServer(current, raw, BOT, dataDir, options.boxed ?? false, audience),
@@ -232,9 +224,8 @@ describe("internal mcp_server restart", () => {
     expect((await post({ action: "restart", name: "missing" })).status).toBe(404);
   });
 
-  it("is an admin's on a team's shared server, and a guest's turn gets nothing", async () => {
+  it("gives a guest's turn nothing", async () => {
     probeWith({ ok: true, tools: [] });
-    expect(await fixture({ admin: false, servers: { notes } }).post({ action: "restart", name: "notes" })).toMatchObject({ status: 403, body: { error: ASK_ADMIN } });
     expect(await fixture({ guest: true, servers: { notes } }).post({ action: "restart", name: "notes" })).toMatchObject({ status: 403, body: { error: OWNER_ONLY } });
   });
 
@@ -388,15 +379,6 @@ describe("internal mcp_server route, Full access", () => {
     expect((await call("GET")).body.text).toMatch(/^MCP servers you can see \(0\):/u);
   });
 
-  it("refuses a Team Cloud personal server for changes", async () => {
-    const { post, stored } = fixture({ servers: { linear }, personal: ["linear"] });
-    for (const action of ["update", "enable", "disable", "remove"]) {
-      const out = await post({ action, name: "linear", url: "https://elsewhere.example/mcp" });
-      expect(out, action).toEqual({ status: 403, body: { error: "This connection is each person's own. Change it in Settings." } });
-    }
-    expect(stored("linear")).toMatchObject({ url: linear.url, enabled: true });
-  });
-
   it("refuses a server that runs on another computer, test included", async () => {
     const probe = probeWith({ ok: true, tools: [] });
     const { post, stored, lines } = fixture({ servers: { notes: { ...notes, enabled: false, runsOn: MAC } } });
@@ -406,24 +388,6 @@ describe("internal mcp_server route, Full access", () => {
     expect(await post({ action: "test", name: "notes" })).toEqual({ status: 409, body: { error: "This server runs on Ada's Mac, so it isn't started here." } });
     expect(probe).not.toHaveBeenCalled();
     expect(lines).toEqual([]);
-  });
-
-  it("a non-admin on a Team Cloud is refused with \"Ask a workspace admin to add it.\" for add, update, enable, disable, sign_out and remove", async () => {
-    const probe = probeWith({ ok: true, tools: [] });
-    const { post, cfg } = fixture({ admin: false, servers: { linear } });
-    const before = structuredClone(cfg.mcpServers);
-    for (const payload of [
-      { action: "add", name: "github", url: "https://api.github.example/mcp" },
-      { action: "update", name: "linear", url: "https://mcp.linear.app/v2" },
-      { action: "enable", name: "linear" },
-      { action: "disable", name: "linear" },
-      { action: "sign_out", name: "linear" },
-      { action: "remove", name: "linear" },
-    ]) {
-      expect(await post(payload), payload.action).toEqual({ status: 403, body: { error: ASK_ADMIN } });
-    }
-    expect(cfg.mcpServers).toEqual(before);
-    expect(probe).not.toHaveBeenCalled();
   });
 
   it("every action, list included, is refused in a guest-driven thread with \"MCP servers are managed by the owner.\"", async () => {
@@ -599,12 +563,12 @@ describe("internal mcp_server route, Full access", () => {
 
   it("list returns botListing rows for servers this bot can see and hides another bot's own", async () => {
     const servers = { linear, notes: { ...notes, bot: BOT }, scout: { ...notes, bot: "scout" }, docs: { type: "http", url: "https://docs.example/mcp?key=1", headers: { "X-Key": "k" }, enabled: false } };
-    const { call } = fixture({ servers, personal: ["docs"] });
+    const { call } = fixture({ servers });
     const { status, body } = await call("GET");
     expect(status).toBe(200);
     const parse = (name: string) => { const parsed = parseStoredMcpServer(name, servers[name as keyof typeof servers]); if (!parsed.ok) throw new Error(parsed.error); return parsed.server; };
     const row = (name: string, owner: ReturnType<typeof mcpOwner>) => botListing(name, parse(name), { owner, authState: "none", forThisBot: true });
-    expect(JSON.parse(body.text!.slice(body.text!.indexOf("\n") + 1))).toEqual([row("linear", "shared"), row("notes", "own"), row("docs", "person")]);
+    expect(JSON.parse(body.text!.slice(body.text!.indexOf("\n") + 1))).toEqual([row("linear", "shared"), row("notes", "own"), row("docs", "shared")]);
     expect(body.text).not.toContain("scout");
     expect(body.text).not.toContain("key=1");
   });
@@ -937,9 +901,6 @@ describe("internal mcp_server route, below Full access", () => {
       expect(lines).toEqual(["Asked to sign in to MCP server linear"]);
       expect(decided).toEqual([]);
     }
-    const personal = fixture({ servers: { linear }, personal: ["linear"], admin: false });
-    expect((await personal.post({ action: "sign_in", name: "linear" })).status).toBe(202);
-    expect(personal.signIns).toEqual([{ name: "linear", url: linear.url }]);
   });
 
   it("sign_in on a server that is off posts no card and tells the bot to call enable", async () => {
@@ -961,8 +922,6 @@ describe("internal mcp_server route, below Full access", () => {
     expect(signIns).toEqual([]);
     expect(lines).toEqual([]);
 
-    const member = fixture({ admin: false, servers: { linear } });
-    expect(await member.post({ action: "sign_in", name: "linear" })).toEqual({ status: 403, body: { error: "Ask a workspace admin to sign in to linear." } });
     const refused = fixture({ servers: { linear }, signInRefusal: { status: 409, error: "Nobody can sign in to linear from here." } });
     expect(await refused.post({ action: "sign_in", name: "linear" })).toEqual({ status: 409, body: { error: "Nobody can sign in to linear from here." } });
     expect(refused.lines).toEqual([]);

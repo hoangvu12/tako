@@ -18,7 +18,6 @@ import type {
 } from "../contracts.ts";
 import { newEventId, newId } from "../contracts.ts";
 import { augmentedPath } from "../env-path.ts";
-import { engineHomes } from "../engine-homes/engine-homes.ts";
 import { describeSpawnFailure, execCli, killCliTree, spawnCli, type CliOwner } from "../procs.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { answersAlone } from "./permission-command.ts";
@@ -607,7 +606,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       }
       const configureMcp = servers.length && host.grantedMcp ? (workspace: string) => {
         const env = childEnv();
-        const mounts = museMcpConfig(servers, workspace, engineHomes.forSpawn(env)?.env ?? env, turn.toolScope === undefined);
+        const mounts = museMcpConfig(servers, workspace, env, turn.toolScope === undefined);
         host.mcpNames = mounts.names;
         return mounts.config;
       } : undefined;

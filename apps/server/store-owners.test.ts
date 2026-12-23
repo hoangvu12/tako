@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { botOwner, chiefScope, nameFromEmail } from "../../packages/shared/bot-owner.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
-import { setCreatedBy, setReportsTo } from "./bot-owners.ts";
+import { setReportsTo } from "./bot-owners.ts";
 import { Store } from "./store.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
@@ -58,8 +58,6 @@ describe("a Team Cloud bot's owner", () => {
     expect(new Store(selection).bot(fox.id)).not.toHaveProperty("reportsTo");
     expect(botOwner(store.bot(fox.id)!)).toBe(ADA);
     expect(setReportsTo(store, ["missing"], BOB)).toEqual({ ok: false, reason: "unavailable" });
-    setCreatedBy(store, fox.id, BOB);
-    expect(store.bot(fox.id)?.createdBy).toBe(ADA);
   });
 
   it("keeps one Chief for the whole workspace when nobody owns the bots, whatever their sidebar section", () => {

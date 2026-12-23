@@ -1,5 +1,3 @@
-// The agents catalog's message_person tool and the internal route behind it (apps/server/host/team-messages.ts), which decides
-// where the message goes and refuses in words a bot can repeat. On a team it names a person; anywhere else there is one.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

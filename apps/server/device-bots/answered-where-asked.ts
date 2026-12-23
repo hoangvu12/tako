@@ -97,14 +97,14 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     whyNamedIdsStayHere: "the bot is being sent from this device",
     routes: [
       "GET /api/cloud-send",
-      "GET /api/cloud-send/chats", "POST /api/cloud-send/chats", "PUT /api/cloud-send/chats(?:/(?:settings|owner|verify))?",
-      "POST /api/cloud-send/chats(?:/(?:settings|owner|verify))?", "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
+      "GET /api/cloud-send/chats", "POST /api/cloud-send/chats",
+      "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
       "POST /api/cloud-send/chats/(?:attachments|settings|owner|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
       "GET /api/cloud-send/chats/attachment/", "POST /api/cloud-send/chats/attachment/", "PUT /api/cloud-send/chats/attachment/", "PATCH /api/cloud-send/chats/attachment/", "DELETE /api/cloud-send/chats/attachment/",
       "POST /api/cloud-send/chats/attachment/[A-Za-z0-9-]{1,80}\\.[A-Za-z0-9]{1,10}", "POST /api/cloud-send/chats/attachments", "GET /api/cloud-send/chats/ids",
       "POST /api/cloud-send/chats/owner", "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
       "GET /api/cloud-send/files", "POST /api/cloud-send/files", "GET /api/cloud-send/kind", "PUT /api/cloud-send/kind",
-      "POST /api/cloud-send/kind", "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory",
+      "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory",
     ],
   },
   {
@@ -359,21 +359,10 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "a bot arriving from another place",
-    routes: [
-      "POST /api/team-move-in", "POST /api/team-move-in/(?<bot>[\\w-]+)/done", "POST /api/team-move-in/([\\w-]+)/done",
-    ],
-  },
-  {
     because: "a Team Cloud's people, which has no linked devices",
     routes: [
-      "PUT /api/team/connection-scopes", "GET /api/team/connection-scopes", "GET /api/team/my-connections", "PUT /api/team/my-connections",
-      "PUT /api/team/my-connections/", "GET /api/team/my-connections/", "GET /api/team/my-connections/mcp/([a-z][a-z0-9_-]{0,31})(/sign-in|/key)?",
-      "POST /api/team/my-connections/mcp/([a-z][a-z0-9_-]{0,31})(/sign-in|/key)?", "PUT /api/team/my-connections/mcp/([a-z][a-z0-9_-]{0,31})(/sign-in|/key)?",
-      "DELETE /api/team/my-connections/mcp/([a-z][a-z0-9_-]{0,31})(/sign-in|/key)?", "DELETE /api/team/my-connections/mcp/[a-z][a-z0-9_-]{0,31}",
-      "PUT /api/team/my-connections/mcp/[a-z][a-z0-9_-]{0,31}/key", "POST /api/team/my-connections/mcp/[a-z][a-z0-9_-]{0,31}/sign-in", "GET /api/team/people",
-      "GET /api/team/people/p_[\\w-]{22}/picture", "POST /api/team/phone-pairing", "GET /api/team/phones", "DELETE /api/team/phones/([\\w-]{1,128})",
-      "DELETE /api/team/phones/[\\w-]+",
+      "GET /api/team/people",
+      "GET /api/team/people/p_[\\w-]{22}/picture",
     ],
   },
   {

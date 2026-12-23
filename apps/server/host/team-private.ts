@@ -1,4 +1,4 @@
-// On a Team Cloud a person's private chat with a team bot is theirs alone (audience.ts, docs/team-cloud.md): no other
+// On a Team Cloud a person's private chat with a team bot is theirs alone (audience.ts): no other
 // member and no admin, the Owner included, reads it, writes in it or learns of it. VisibleSet.thread holds the rule; this
 // is where a request meets it besides the path (pathSubject): a conversation named in the query or the JSON body, and
 // the bot's selected conversation, the one a route falls back to when the body names none.

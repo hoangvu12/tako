@@ -1,19 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { audienceBrowserSuffix } from "../browser/audience.ts";
-import { audienceHome, audienceHomeKey, audienceHomes, homedSpawn } from "./layout.ts";
+import { audienceHome, audienceHomeKey, homedSpawn } from "./layout.ts";
 
 const linux = describe.skipIf(process.platform === "win32");
 const serverHome = "/data", dataDir = "/data/.duskbot";
 const bob = audienceHome(dataDir, "member:p_bob"), owner = audienceHome(dataDir, "member:p_olive");
 
 linux("an audience's engine home", () => {
-  it("is keyed like the audience's browser: the team's or a person's, never another's", () => {
+  it("is keyed by its audience: the team's or a person's, never another's", () => {
     expect(audienceHomeKey("team")).toBe("team");
-    expect(audienceHomeKey("member:p_bob")).toBe(audienceBrowserSuffix("member:p_bob").slice(2));
+    expect(audienceHomeKey("member:p_bob")).toMatch(/^member-[0-9a-f]{16}$/);
     expect(audienceHome(dataDir, "team")).toBe("/data/.duskbot/engine-homes/team");
     expect(new Set([bob, owner, audienceHome(dataDir, "team")]).size).toBe(3);
     expect(bob.startsWith(`${owner}/`) || owner.startsWith(`${bob}/`)).toBe(false);
@@ -62,14 +59,5 @@ linux("an audience's engine home", () => {
     expect(twice.env).toEqual(once.env);
     expect(twice.shared).toContainEqual({ source: "/data/.codex/auth.json", target: `${bob}/.codex/auth.json` });
     expect(twice.shared.filter((file) => file.source.startsWith(`${dataDir}/engine-homes/`))).toEqual([]);
-  });
-});
-
-describe("the audience homes made so far", () => {
-  const root = mkdtempSync(join(tmpdir(), "dusk-engine-homes-"));
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
-  it("are the team's and the people's, never the held folder or anything else there", () => {
-    for (const name of ["team", `member-${"a".repeat(16)}`, ".held", ".migrated-x", "member-xyz"]) mkdirSync(join(root, "engine-homes", name), { recursive: true });
-    expect(audienceHomes(root).map((dir) => dir.slice(join(root, "engine-homes").length + 1)).sort()).toEqual([`member-${"a".repeat(16)}`, "team"]);
   });
 });

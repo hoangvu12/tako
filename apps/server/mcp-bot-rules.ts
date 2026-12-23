@@ -11,8 +11,7 @@ export const BOT_STRIPPED_KEYS: readonly string[] = ["bot", "runsOn", "apps", "e
 const WHOLE_REF = /^secret-ref:[0-9a-f]{32}$/;
 const SECRET_FLAG_ARG = /^--(?:token|password|passwd|api-key|apikey|secret|access-key|auth-token)$/i;
 
-export function mcpOwner(name: string, server: StoredMcpServer, botId: string, personal: readonly string[]): McpOwner {
-  if (personal.includes(name)) return "person";
+export function mcpOwner(server: StoredMcpServer, botId: string): McpOwner {
   if (server.bot && server.bot !== botId) return "theirs";
   if (server.runsOn) return "elsewhere";
   if (server.bot) return "own";
@@ -23,7 +22,6 @@ export function mcpOwner(name: string, server: StoredMcpServer, botId: string, p
 export function botMayChange(owner: McpOwner, server?: StoredMcpServer): { ok: true } | { ok: false; error: string } {
   switch (owner) {
     case "theirs": return { ok: false, error: "That server belongs to another bot." };
-    case "person": return { ok: false, error: "This connection is each person's own. Change it in Settings." };
     case "elsewhere": return { ok: false, error: `This server runs on ${server?.runsOn?.label ?? "another computer"}, so it can't be changed here.` };
     default: return { ok: true };
   }

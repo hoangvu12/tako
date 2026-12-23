@@ -1,23 +1,14 @@
-// Where a Team Cloud's engines keep their state: each audience (audience.ts) has its own engine home, which a spawn for
-// that audience's turn gets as HOME, so a conversation's transcript and session files never sit where another audience's
-// turn can list them. Only the engines' sign-ins are the team's, reached from every audience's home (sign-ins.ts).
 import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-import type { Audience } from "../audience.ts";
+import { type Audience, audienceMember } from "../audience.ts";
 import { under } from "../bot-box/plan.ts";
-import { audienceBrowserSuffix } from "../browser/audience.ts";
 
 export const ENGINE_HOMES_DIR = "engine-homes";
-/** Unmatched engine state from before the split; nothing serves it, no box binds it, and it is deleted after HELD_DAYS. */
-export const HELD_DIR = ".held";
-export const HELD_DAYS = 30;
 const MOVED_FOLDERS = ".dusk-folders";
 
-/** `team` or `member-<16 hex>`: the browsers' keys, short enough for a socket path inside the home. */
 export function audienceHomeKey(audience: Audience): string {
-  return audience === "team" ? "team" : audienceBrowserSuffix(audience).slice(2);
+  return audience === "team" ? "team" : `member-${createHash("sha256").update(audienceMember(audience)!).digest("hex").slice(0, 16)}`;
 }
 
 export function engineHomesRoot(dataDir: string): string {
@@ -26,18 +17,6 @@ export function engineHomesRoot(dataDir: string): string {
 
 export function audienceHome(dataDir: string, audience: Audience): string {
   return join(engineHomesRoot(dataDir), audienceHomeKey(audience));
-}
-
-const HOME_KEY = /^(?:team|member-[0-9a-f]{16})$/;
-
-/** Every audience's engine home made so far. */
-export function audienceHomes(dataDir: string): string[] {
-  const root = engineHomesRoot(dataDir);
-  try {
-    return readdirSync(root).filter((name) => HOME_KEY.test(name)).map((name) => join(root, name));
-  } catch {
-    return [];
-  }
 }
 
 /** An engine's own folder: what `env` names when set, else `home` under HOME. `shared` are its sign-in files there. */
@@ -69,9 +48,7 @@ export const ENGINE_FOLDERS: readonly EngineFolder[] = [
 const OTHER_FOLDER_ENV = ["HERMES_HOME", "OPENCODE_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"] as const;
 
 export interface SharedFile {
-  /** The team's file. */
   source: string;
-  /** Where the audience's engine looks for it. */
   target: string;
 }
 

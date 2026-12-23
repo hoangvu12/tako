@@ -8,7 +8,6 @@ import type { InboxItem, InboxRow, InboxView } from "../../../packages/shared/in
 import type { Notification } from "../../../packages/shared/notification.ts";
 import { personWait, type PersonWait } from "../../../packages/shared/person-wait.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
-import { ASK_NOTIFICATIONS } from "../ask-routing.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
@@ -25,6 +24,9 @@ const NOTICE_TEXT_MAX = 2_000;
 const HOUR_MS = 60 * 60_000;
 /** Messages from one conversation in an hour: enough for real news, too few for a loop to bury the person. */
 export const PLACE_MESSAGES_HOURLY = 10;
+const ASK_NOTIFICATIONS: ReadonlySet<Notification["kind"]> = new Set([
+  "approval", "question", "sign-in", "secret", "routine-failed", "routine-deferred", "turn-failed", "incident",
+]);
 
 const id = z.string().min(1).max(512);
 const lineSchema = z.object({

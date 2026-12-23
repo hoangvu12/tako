@@ -74,7 +74,7 @@ export function routesIn(sources: readonly Source[]): SourceRoute[] {
   return [...found].map(([shown, { matches, methods }]) => ({ shown, matches, methods: orEveryMethod(methods) }));
 }
 
-const ONLY_ALLOW_OR_REFUSE = new Set(["device-bots/moving-bots.ts", "host/bot-access-gate.ts", "move-freeze.ts", "request-auth.ts", "team-move-in.ts"]);
+const ONLY_ALLOW_OR_REFUSE = new Set(["device-bots/moving-bots.ts", "device-move/move-routes.ts", "host/bot-access-gate.ts", "request-auth.ts"]);
 const TAKES_NO_ROUTE_DECISION = new Set(["String", "setHeader", "test", "failure", "agentRpc"]);
 const DECIDES_BY_ITS_OWN_ROUTES = new Set(["mcpSignInCards.route"]);
 const METHOD_LISTS = /^(?:METHODS|methods|APP_RPC_METHODS)$/;
