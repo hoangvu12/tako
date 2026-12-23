@@ -10,8 +10,6 @@ export interface TrackedTaskView {
   originThreadId: string;
   /** The thread doing the work, once one started. */
   workerThreadId?: string;
-  links: Array<{ kind: "pr" | "url"; url: string; label?: string }>;
-  archived: boolean;
 }
 
 export const TRACKED_TASKS_FRAME = "trackedTasks";

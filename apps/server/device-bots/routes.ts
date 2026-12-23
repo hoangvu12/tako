@@ -21,6 +21,7 @@ import { reorderStable } from "../../../packages/shared/bot-order.ts";
 import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
+import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
@@ -34,7 +35,7 @@ import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest
 type Wire = Record<string, unknown> & { id: string };
 interface Chat { bots?: Wire[]; sections?: string[] }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted"]);
+const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME]);
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;
@@ -533,6 +534,16 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return PASS;
   }
 
+  async function trackedTasks(ctx: RouteContext): Promise<typeof PASS> {
+    const { answers, missing } = await fromOthers<{ tasks: TrackedTaskView[] }>(ctx.path, ctx);
+    const theirs = answers.flatMap(([deviceId, { tasks }]) => tasks.filter(({ botId }) => (places.holderNow("bot", botId) ?? deviceId) === deviceId));
+    onJsonBody(ctx.res, (body) => {
+      const { tasks } = body as { tasks?: TrackedTaskView[] };
+      return tasks ? { ...missing, tasks: [...tasks, ...theirs] } : body;
+    });
+    return PASS;
+  }
+
   async function reorder({ req, res, json, readBody }: RouteContext): Promise<void> {
     const body = await readBody(req);
     const botIds: unknown = body && typeof body === "object" && !Array.isArray(body) && Object.keys(body).every((key) => key === "botIds")
@@ -690,6 +701,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       }
       case "read-all": return readAllElsewhere(ctx.path);
       case "needs-you": return needsYou(ctx);
+      case "tracked-tasks": return trackedTasks(ctx);
       case "order": return deps.home() ? reorder(ctx) : PASS;
       case "attachment": return attachment(ctx);
       default: return answers[answer](ctx, holders);
