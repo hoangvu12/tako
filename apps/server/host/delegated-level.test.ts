@@ -38,7 +38,7 @@ describe("a Chief's level, every hop down", () => {
     w.handOffTurn(bea, "bea-ada", "turn-1", chain["to-ada"], "job-1");
     expect(w.levelUnderJob(bea, "bea-ada", "turn-1", "ask")).toBe("auto");
     w.handOffTurn(bea, "bea-ada", "turn-2", chain["to-ada"], "job-1");
-    expect(w.lines).toEqual(["Approve for me: handed on by Ada, from Clive, a Chief of Staff on Approve for me"]);
+    expect(w.lines).toEqual(["Decide for me: handed on by Ada, from Clive, a Chief of Staff on Decide for me"]);
     w.handOffTurn(bea, "bea-ada", "turn-3", undefined);
     expect(w.levelUnderJob(bea, "bea-ada", "turn-3", "ask"), "a turn that runs no job").toBe("ask");
     w.handOffTurn(bea, "bea-ola", "turn-4", chain.loop, "job-2");

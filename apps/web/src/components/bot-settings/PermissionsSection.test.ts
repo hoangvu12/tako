@@ -57,10 +57,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Full access in bot settings", () => {
+describe("Just do it in bot settings", () => {
   it.each([false, true])("applies to the bot and every thread at once, with no dialog (desktop bridge: %s)", (bridge) => {
     render(base, bridge);
-    choose("Full access");
+    choose("Just do it");
     expect(dialogs()).toBe(0);
     expect(dispatch).toHaveBeenCalledExactlyOnceWith({
       type: "updateBot", botId: "pepper", patch: { approvalMode: "full", applyToAllThreads: true },
@@ -69,7 +69,7 @@ describe("Full access in bot settings", () => {
 
   it("re-applies Full to every thread from its button, with no dialog and no desktop bridge", () => {
     render({ ...base, approvalMode: "full" });
-    const button = [...host.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply full access to all threads");
+    const button = [...host.querySelectorAll("button")].find((candidate) => candidate.textContent === "Just do it in every chat");
     expect(button).toBeDefined();
     flushSync(() => button!.click());
     expect(dialogs()).toBe(0);
@@ -80,7 +80,7 @@ describe("Full access in bot settings", () => {
 
   it("still warns before Auto on this computer", () => {
     render({ ...base, computer: "local" });
-    choose("Approve for me");
+    choose("Decide for me");
     expect(dispatch).not.toHaveBeenCalled();
     expect(dialogs()).toBe(1);
   });
@@ -123,7 +123,7 @@ describe("PermissionsSection parts", () => {
 });
 
 describe("sending on the person's behalf", () => {
-  it("never shows Ask every time for a Full access bot that sends up to the default cap without asking", () => {
+  it("never shows Ask every time for a Just do it bot that sends up to the default cap without asking", () => {
     const derived = (approvalMode: string) => ({
       patch: vi.fn(), engine: { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" },
       canCoordinate: true, approvalMode, trustedModesAvailable: false, sectionName: "general", currentChief: undefined,

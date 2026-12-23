@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, CircleCheck, Smartphone } from "../../icons";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useFinishedNotifications } from "@/lib/notification-preferences";
 import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing, type PushTestResult } from "../connection/push";
@@ -88,8 +89,13 @@ export function NotificationSettings() {
     {enrollmentError && permission !== "granted" && <p role="alert" className="py-3 pl-14 pr-4 text-[14px] leading-5 text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
     {permission === "granted" && pairing === "paired" && delivering === false && <UndeliverableCard platform={platform} />}
     {permission === "granted" && pairing === "paired" && delivering !== false && <>
-      <SettingsSwitch icon={<CircleCheck />} label={t("settings.deviceNotifications.title")} detail={t("settings.deviceNotifications.hint")} checked={finished} onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
-      {finishedFailed && <p role="alert" className="py-3 pl-14 pr-4 text-[14px] leading-5 text-danger">{t("mobile.settings.finishedFailed")}</p>}
+      <SettingsSwitch icon={<CircleCheck />} label={t("settings.deviceNotifications.title")} checked={finished}
+        detail={<span className="grid *:col-start-1 *:row-start-1">
+          <span className={cn(finishedFailed && "invisible")}>{t("settings.deviceNotifications.hint")}</span>
+          <span className={cn("text-danger", !finishedFailed && "invisible")}>{t("mobile.settings.finishedFailed")}</span>
+        </span>}
+        onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
+      {finishedFailed && <p role="alert" className="sr-only">{t("mobile.settings.finishedFailed")}</p>}
       <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} detail={test ? t(`mobile.settings.push.test.${test}`) : undefined} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
     </>}
     {platform.turnActivity && (

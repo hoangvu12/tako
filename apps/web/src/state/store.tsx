@@ -1738,7 +1738,7 @@ export async function persistBotUpdate(
         await trustedApprovals.setMode(botId, "ask", { acknowledgeLocalAuto: false, ...(applyToAllThreads ? { allThreads: true } : {}) });
       } catch (error) {
         throw new Error(
-          `The cancelled ${approvalMode === "full" ? "Full access" : "Custom approval"} grant could not be revoked: ${
+          `The cancelled ${approvalMode === "full" ? "“Just do it”" : "Custom approval"} grant could not be revoked: ${
             friendlyError(error)
           }`,
         );

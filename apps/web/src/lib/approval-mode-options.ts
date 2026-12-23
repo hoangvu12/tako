@@ -10,44 +10,27 @@ import type { LocaleKey } from "@/locales";
 const APPROVAL_MODE_KEYS: ReadonlyArray<{
   mode: ApprovalMode;
   labelKey: LocaleKey;
-  chipKey: LocaleKey;
   descriptionKey: LocaleKey;
   Icon: typeof Hand;
 }> = [
-  { mode: "ask", labelKey: "approvalMode.ask.label", chipKey: "approvalMode.ask.chip", descriptionKey: "approvalMode.ask.desc", Icon: Hand },
-  { mode: "edits", labelKey: "approvalMode.edits.label", chipKey: "approvalMode.edits.chip", descriptionKey: "approvalMode.edits.desc", Icon: FilePen },
-  { mode: "auto", labelKey: "approvalMode.auto.label", chipKey: "approvalMode.auto.chip", descriptionKey: "approvalMode.auto.desc", Icon: ShieldCheck },
-  { mode: "full", labelKey: "approvalMode.full.label", chipKey: "approvalMode.full.chip", descriptionKey: "approvalMode.full.desc", Icon: ShieldAlert },
-  { mode: "custom", labelKey: "approvalMode.custom.label", chipKey: "approvalMode.custom.chip", descriptionKey: "approvalMode.custom.desc", Icon: Settings },
+  { mode: "ask", labelKey: "approvalMode.ask.label", descriptionKey: "approvalMode.ask.desc", Icon: Hand },
+  { mode: "edits", labelKey: "approvalMode.edits.label", descriptionKey: "approvalMode.edits.desc", Icon: FilePen },
+  { mode: "auto", labelKey: "approvalMode.auto.label", descriptionKey: "approvalMode.auto.desc", Icon: ShieldCheck },
+  { mode: "full", labelKey: "approvalMode.full.label", descriptionKey: "approvalMode.full.desc", Icon: ShieldAlert },
+  { mode: "custom", labelKey: "approvalMode.custom.label", descriptionKey: "approvalMode.custom.desc", Icon: Settings },
 ];
-
-const SIMPLE_NAME_KEYS: Record<ApprovalMode, LocaleKey> = {
-  ask: "botSettings.simple.ask",
-  edits: "approvalMode.edits.label",
-  auto: "botSettings.simple.decide",
-  full: "botSettings.simple.justDoIt",
-  custom: "botSettings.simple.custom",
-};
-
-/** Simple mode's name for a level, the one the bot panel uses. Antigravity's full-access grant shows as Auto, as it
- * does in Advanced. */
-export function simpleApprovalName(mode: ApprovalMode, driverKind?: string): string {
-  return t(SIMPLE_NAME_KEYS[driverKind === "antigravityAgent" && mode === "full" ? "auto" : mode]);
-}
 
 export interface ApprovalModeOption {
   mode: ApprovalMode;
   label: string;
-  chip: string;
   description: string;
   Icon: typeof Hand;
 }
 
 export function approvalModeOptions(): ApprovalModeOption[] {
-  return APPROVAL_MODE_KEYS.map(({ mode, labelKey, chipKey, descriptionKey, Icon }) => ({
+  return APPROVAL_MODE_KEYS.map(({ mode, labelKey, descriptionKey, Icon }) => ({
     mode,
     label: t(labelKey),
-    chip: t(chipKey),
     description: t(descriptionKey),
     Icon,
   }));
@@ -56,7 +39,7 @@ export function approvalModeOptions(): ApprovalModeOption[] {
 export function approvalModeOptionsFor(driverKind: string, trustedModesAvailable = true) {
   return approvalModeOptions()
     .filter((option) => supportsApprovalMode(driverKind, option.mode)
-      // Antigravity has no native reviewer: its full-access grant is shown as Auto below, and the real Auto, which
+      // Antigravity has no native reviewer: its full-access grant carries auto's name below, and the real auto, which
       // behaves as Ask, is not offered.
       && (driverKind !== "antigravityAgent" || option.mode !== "auto")
       && (trustedModesAvailable || option.mode !== "custom"))
@@ -64,8 +47,7 @@ export function approvalModeOptionsFor(driverKind: string, trustedModesAvailable
       if (driverKind === "antigravityAgent" && option.mode === "full") {
         return {
           ...option,
-          label: t("approvalMode.antigravity.label"),
-          chip: t("approvalMode.auto.chip"),
+          label: t("approvalMode.auto.label"),
           description: t("approvalMode.antigravity.desc"),
         };
       }

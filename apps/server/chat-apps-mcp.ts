@@ -27,7 +27,7 @@ const REMOTE_ERROR_CHARS = 1_000;
 const BACKGROUND_PROBE_MS = 45_000;
 const AUTOMATIC_PROBE_EVERY_MS = 10 * 60_000;
 /** An app's change outside Full access: declined, with no card of our own. */
-export const APP_WRITE_DECLINED = "This bot asks before it changes anything, so its apps can only look. Ask the bot to make the change, or set it to Full access.";
+export const APP_WRITE_DECLINED = "This bot asks before it changes anything, so its apps can only look. Ask the bot to make the change, or set it to “Just do it”.";
 
 type Json = Record<string, unknown>;
 function isRecord(value: unknown): value is Json {
