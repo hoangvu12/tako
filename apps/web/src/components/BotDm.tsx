@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Loader2 } from "../icons";
 import { botDms } from "@/lib/bot-dms";
 import { cn } from "@/lib/cn";
-import type { DmRow } from "@/lib/dm-rows";
+import { splitTranscriptAttachments } from "@/lib/composer-attachments";
+import { isSaid, type DmRow } from "@/lib/dm-rows";
 import { eventOf, settledCardLine, type DmPlace } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { peerLine } from "@/lib/peer-message";
@@ -70,9 +71,11 @@ function SpeakerName({ speaker }: { speaker: Speaker }) {
 
 function Said({ row, mine }: { row: DmRow; mine: boolean }) {
   const { message, threadId } = row;
-  const text = (mine ? message.text : peerLine(message)?.body ?? message.text) ?? "";
+  const written = useMemo(() => (mine ? splitTranscriptAttachments(message.text ?? "") : null), [mine, message.text]);
+  const text = (written ? written.display : peerLine(message)?.body ?? message.text) ?? "";
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
-  const files = useMemo(() => [...attached.files, ...(mine ? [] : collectMessageFiles(text, [...attached.images, ...attached.files.map((file) => file.path)]))], [attached, mine, text]);
+  const pictures = [...attached.pictures, ...(written?.images ?? [])];
+  const files = useMemo(() => [...attached.files, ...(written ? written.files : collectMessageFiles(text, [...attached.images, ...attached.files.map((file) => file.path)]))], [attached, written, text]);
   return (
     <>
       {text.trim() && (
@@ -80,8 +83,8 @@ function Said({ row, mine }: { row: DmRow; mine: boolean }) {
           {mine ? text : <ChatMarkdown text={text} message={{ threadId, messageId: message.id }} />}
         </div>
       )}
-      {(attached.pictures.length > 0 || files.length > 0) && (
-        <AttachmentGallery media={message.media} images={attached.pictures} files={files} message={{ threadId, messageId: message.id }} align={mine ? "end" : "start"} />
+      {(pictures.length > 0 || files.length > 0) && (
+        <AttachmentGallery media={message.media} images={pictures} files={files} message={{ threadId, messageId: message.id }} align={mine ? "end" : "start"} />
       )}
     </>
   );
@@ -100,8 +103,6 @@ function OpenCard({ row, asker }: { row: DmRow; asker: Bot | undefined }) {
     : isQuestionCard(card) ? <div className="w-full"><QuestionCard threadId={threadId} asker={asker} message={message} /></div> : null;
   return open && asker ? <OnBotDevice of={asker}>{open}</OnBotDevice> : open;
 }
-
-const isSaid = (message: Message): boolean => message.kind === "text" && Boolean(message.text?.trim() || message.attachments?.length);
 
 type Drawn = { speaker: Speaker | null; body: ReactNode };
 

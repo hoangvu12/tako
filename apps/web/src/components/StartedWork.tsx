@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { runningCount, workTree } from "@/lib/started-work";
 import { useStore } from "@/state/store";
 import { AgentsTab } from "./AgentsTab";
-import { CommandsTab } from "./CommandsTab";
+import { CommandsTab, type Command, type OutputsRead } from "./CommandsTab";
 import { ICON, ICON_SLOT, LINE, QUIET_BUTTON, TRAILING_SLOT, useSecondsClock, useSize, useStripMotion } from "./strip-rows";
 import { RollingText } from "./ui/RollingText";
 import { SegmentedTabs } from "./ui/SegmentedTabs";
@@ -14,7 +14,9 @@ import { MotionDiv } from "./ui/SheetMotion";
 
 type Tab = "agents" | "commands";
 
+const NONE_READ: OutputsRead = new Map();
 const openTab = new Map<string, Tab>();
+const outputsRead = new Map<string, OutputsRead>();
 const cardMounted = new Set<string>();
 const cardDrawn = new Set<string>();
 const watchers = new Set<() => void>();
@@ -26,7 +28,15 @@ const told = () => { for (const changed of watchers) changed(); };
 
 function open(threadId: string, tab: Tab | null) {
   if ((openTab.get(threadId) ?? null) === tab) return;
+  outputsRead.delete(threadId);
   if (tab) openTab.set(threadId, tab); else openTab.delete(threadId);
+  told();
+}
+
+function readOutput(threadId: string, command: Command, on: boolean) {
+  const read = new Map(outputsRead.get(threadId));
+  if (on) read.set(command.id, command.state); else read.delete(command.id);
+  outputsRead.set(threadId, read);
   told();
 }
 
@@ -48,14 +58,16 @@ const TABS: Record<Tab, { Icon: GlyphIcon; title: () => string }> = {
 function usePanel(threadId: string) {
   const { state } = useStore();
   const opened = useSyncExternalStore(watch, () => openTab.get(threadId) ?? null, () => null);
+  const read = useSyncExternalStore(watch, () => outputsRead.get(threadId) ?? NONE_READ, () => NONE_READ);
   return useMemo(() => {
     const task = state.bots.flatMap((bot) => bot.tasks ?? []).find((candidate) => candidate.threadId === threadId);
     const agents = workTree(state.bots, [threadId]), jobs = task?.botJobs ?? [], commands = task?.commands ?? [];
     const running = { agents: runningCount(agents) + jobs.length, commands: commands.filter((command) => command.state === "running").length };
-    const tabs: Tab[] = [...(running.agents ? ["agents" as const] : []), ...(running.commands ? ["commands" as const] : [])];
+    const showsCommands = running.commands > 0 || commands.some((command) => read.has(command.id));
+    const tabs: Tab[] = [...(running.agents ? ["agents" as const] : []), ...(showsCommands ? ["commands" as const] : [])];
     const tab = opened && tabs.includes(opened) ? opened : tabs[0];
-    return { agents, jobs, commands, tabs, tab, running, shown: opened !== null && tab !== undefined };
-  }, [state.bots, threadId, opened]);
+    return { agents, jobs, commands, read, tabs, tab, running, shown: opened !== null && tab !== undefined };
+  }, [state.bots, threadId, opened, read]);
 }
 
 function TabLabel({ tab, running, named = true }: { tab: Tab; running: number; named?: boolean }) {
@@ -63,7 +75,7 @@ function TabLabel({ tab, running, named = true }: { tab: Tab; running: number; n
   return <span data-started-tab={tab} className="flex items-center gap-1.5">
     <span className={ICON_SLOT}><Icon size={ICON} aria-label={named ? undefined : title()} className="text-ink-secondary" /></span>
     {named && <span className="font-medium text-ink">{title()}</span>}
-    <RollingText text={String(running)} className={cn("font-medium", named ? "text-ink-secondary" : "text-ink")} />
+    {running > 0 && <RollingText text={String(running)} className={cn("font-medium", named ? "text-ink-secondary" : "text-ink")} />}
   </span>;
 }
 
@@ -88,7 +100,7 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
       )}
       {tab === "agents"
         ? <AgentsTab key="agents" threadId={threadId} botId={botId} agents={panel.agents} jobs={panel.jobs} now={now} />
-        : <CommandsTab key="commands" threadId={threadId} commands={panel.commands} now={now} />}
+        : <CommandsTab key="commands" threadId={threadId} commands={panel.commands} read={panel.read} onRead={(command, on) => readOutput(threadId, command, on)} now={now} />}
     </div>
   );
 }

@@ -52,6 +52,11 @@ describe("peerLine: the one note", () => {
     expect(peerLine({ role: "user", text: handed })).toEqual({ name: "Lead", delivery: "delegate_bot", body: "Ship it." });
   });
 
+  it("shows of a request from before requests were plain messages only what the bot wrote", () => {
+    const old = (what: string) => `[From @Lead (bot) · ${what} as_7f3k for the user · on their behalf at your level]\nThis is your task: do it with your own tools and permissions.\n\n[From your person (person) · their own messages in the chat this work comes from]\n> ship it\n\nBrief from @Lead:\nShip it.\n\nThen tell me.`;
+    for (const what of ["assignment", "consultation"]) expect(peerLine({ role: "user", text: old(what) })?.body).toBe("Ship it.\n\nThen tell me.");
+  });
+
   it("does not read a note a person wrote into their own line", () => {
     expect(peerLine({ role: "user", text: "(From @Chief (bot) · message · information only] hi" })).toBeNull();
   });

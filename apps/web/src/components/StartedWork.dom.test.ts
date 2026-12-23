@@ -186,6 +186,7 @@ describe("what a chat started that still runs", () => {
     expect(rows()).toEqual([]);
     expect(showFinished()!.textContent).toBe("Show 1 finished");
     click(showFinished());
+    click(host.querySelector('[data-started-command="j1"] button'));
     expect(commands()[2]).toBe("install: done");
     click(host.querySelector('[data-started-work] [role="tab"]'));
     expect(tabs()).toEqual(["Subagents4 (chosen)", "Running2"]);
@@ -239,6 +240,22 @@ describe("what a chat started that still runs", () => {
     await vi.waitFor(() => expect(card()).toBeNull());
     await vi.waitFor(() => expect(pill()).toBeNull());
   });
+
+  it("keeps a command whose output is being read when it ends, until its output is closed", async () => {
+    const all = ["tests", "port", "port checks", "review"];
+    outputs.j2 = { text: "1 passed\n", truncated: false };
+    show(fleet(all, JOBS));
+    openPill("commands");
+    const row = () => host.querySelector('[data-started-command="j2"]');
+    click(row()!.querySelector("button"));
+    await vi.waitFor(() => expect(row()!.textContent).toContain("1 passed"));
+    outputs.j2 = { text: "1 passed\n3 failed\n", truncated: false };
+    show(fleet(all, JOBS.map((job) => ({ ...job, state: "done" as const }))));
+    await vi.waitFor(() => expect(row()!.textContent).toContain("3 failed"));
+    expect(card()!.querySelector("[data-started-tab]")!.textContent).toBe("Running");
+    click(row()!.querySelector("button"));
+    await vi.waitFor(() => expect(card()).toBeNull());
+  });
 });
 
 describe("work for another bot, and the same counts in the strip and the list", () => {
@@ -270,7 +287,7 @@ describe("work for another bot, and the same counts in the strip and the list", 
     show(made(), "otto-chat");
     openStrip();
     click(host.querySelector('[data-bot-job="job-5"] button'));
-    expect(sent).toContainEqual({ type: "openTab", tab: expect.objectContaining({ botId: "juno", threadId: "juno-dm" }) });
+    expect(sent).toContainEqual({ type: "openDm", botId: "otto", withBotId: "juno", at: { jobId: "job-5" } });
   });
 
   it("counts the same finished subagents at every level in the strip and in the bot's list", async () => {
