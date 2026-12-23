@@ -5,7 +5,7 @@ import { useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { scrollParent, scrollWithin } from "@/lib/scroll-within";
 import { t } from "@/lib/i18n";
-import { Card as RowsCard, FormDialog } from "../ListRows";
+import { Card as RowsCard, FormDialog, rowCls } from "../ListRows";
 import { rowButtonCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { LiveProviderSettings } from "../LiveProviderSettings";
@@ -14,7 +14,7 @@ import { liveCallEnabled } from "@/lib/feature-flags";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
 import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from "./key-focus";
 import { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys, VpsRow } from "./KeyPanels";
-import { KeyMarkIcon, KeyPlainRow, KeyRow } from "./KeyRow";
+import { KeyActionLabel, KeyMarkIcon, KeyPlainRow, KeyRow } from "./KeyRow";
 import { SIMPLE_CARD } from "../SettingsPrimitives";
 
 const HIGHLIGHT_MS = 1600;
@@ -52,7 +52,7 @@ function PanelRow({ entry }: { entry: KeyEntry }) {
   const action = saved.configured ? t("keys.row.change") : t("keys.row.setUp");
   return (
     <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name} hint={hint}
-      actions={<button type="button" data-key-open="" className={rowButtonCls} aria-label={`${action}: ${name}`} onClick={() => setOpen(true)}>{action}</button>}>
+      actions={<button type="button" data-key-open="" className={rowButtonCls} aria-label={`${action}: ${name}`} onClick={() => setOpen(true)}><KeyActionLabel>{action}</KeyActionLabel></button>}>
       <AnimatePresence>{open && (
         <FormDialog key="key-panel" data-panel-modal="key-panel" title={name} description={t(entry.purposeKey)} onClose={() => setOpen(false)}>
           <div data-key-dialog={entry.id} className="flex flex-col gap-2">{PANELS[entry.id]?.()}</div>
@@ -74,7 +74,7 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
       actions={opens && (
         <button type="button" data-key-open className={rowButtonCls} aria-label={`${t("keys.row.open")}: ${name}`}
           onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })}>
-          {t("keys.row.open")}
+          <KeyActionLabel>{t("keys.row.open")}</KeyActionLabel>
         </button>
       )} />
   );
@@ -108,19 +108,19 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
   const bodyId = useId();
   const count = rows.filter((entry) => connected(entry, state.config)).length;
   return (
-    <section data-keys-section={id} aria-labelledby={headId}>
+    <section data-keys-section={id} aria-labelledby={headId} className="flex flex-col gap-0.5">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+        className={cn(rowCls, "w-full cursor-pointer text-left outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus")}
       >
-        <span id={headId} className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[-0.08px] text-ink">{t(section.titleKey)}</span>
-        {count > 0 && <span className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t("keys.section.connected", { count })}</span>}
+        <span id={headId} data-row-title="" className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-ink">{t(section.titleKey)}</span>
+        {count > 0 && <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t("keys.section.connected", { count })}</span>}
         <ChevronRight size={14} aria-hidden="true" className={cn("-mr-0.5 shrink-0 text-ink-tertiary", open && "rotate-90")} />
       </button>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-0.5 pb-1">
+      <div id={bodyId} hidden={!open} className="flex flex-col gap-0.5">
         {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} />)}
       </div>
     </section>
@@ -133,7 +133,7 @@ function landOn(page: HTMLElement | null, request: KeyFocusRequest, section: Key
   const scroller = scrollParent(row);
   if (scroller) scrollWithin(scroller, row, request.row ? "center" : "start", 16);
   if (!request.row) return true;
-  row.querySelector<HTMLElement>("[data-key-add], [data-key-input], [data-key-replace], [data-key-own], [data-key-open], input, button")?.focus({ preventScroll: true });
+  row.querySelector<HTMLElement>("[data-key-add], [data-key-input], [data-key-replace], [data-key-open]")?.focus({ preventScroll: true });
   row.setAttribute("data-key-highlight", "");
   window.setTimeout(() => row.removeAttribute("data-key-highlight"), HIGHLIGHT_MS);
   return true;
@@ -177,7 +177,7 @@ export function KeysPage() {
       <SearchField data-keys-search value={query} onChange={setQuery} label={t("keys.search.aria")} placeholder={t("keys.search.placeholder")} />
       {sections.length === 0 ? (
         <p data-keys-empty className="px-3.5 text-[13px] leading-[18px] text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
-      ) : <div className={SIMPLE_CARD}>{sections.map(({ id, rows: sectionRows }) => (
+      ) : <div data-settings-rows="" className={cn(SIMPLE_CARD, "gap-0.5")}>{sections.map(({ id, rows: sectionRows }) => (
         <KeySection
           key={id}
           id={id}
