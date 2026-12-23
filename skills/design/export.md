@@ -24,6 +24,9 @@ A file for one Screen or one part of it, such as a logo or an icon, sharp at eve
 looks the same where the font is missing, and nobody can change the words in it. Images are inside the file. What SVG
 can't hold is in it as a picture, and the answer says so.
 
+`attach_file` doesn't take an SVG. To give the person one, tell them to open the Design and save it with the export button
+at the top right. It exports whole Screens, so give a logo or an icon a Screen of its own.
+
 ## PDF
 
 One file with a page for each Screen, in the order they lie on the Canvas, left to right and top to bottom. With `node`,
