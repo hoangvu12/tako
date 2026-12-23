@@ -216,7 +216,7 @@ const OWN: OwnMcpServers = {
     { source: "codex", theirName: "notes", name: "notes", same: false },
   ],
 };
-const QUINN = { id: "quinn", name: "Quinn", mcpServers: [] as string[], mcpServersOff: ["docs"] }, SAGE = { id: "sage", name: "Sage", mcpServers: [] as string[] };
+const QUINN = { id: "quinn", name: "Quinn", mcpServers: [] as string[], mcpServersOff: ["docs"] }, SAGE: { id: string; name: string; mcpServers: string[]; mcpServersOff?: string[] } = { id: "sage", name: "Sage", mcpServers: [] };
 
 it("gives every bot the servers of the person's AI apps that start, but the ones off for it, and no turn waits for them", async () => {
   const { host, told } = setup({ boxed: false, bots: [QUINN, SAGE], own: OWN, checksUrl: () => true });
@@ -244,7 +244,6 @@ it("lists them with where they come from and why one doesn't work, and none of w
 it("a guest's turn gets none of them, and a thread for another computer's bot gets this one's but those off for the bot", () => {
   const { host } = setup({ boxed: false, bots: [QUINN, SAGE], own: OWN });
   const names = (bot: Parameters<typeof host.mounted>[0]) => Object.keys(host.mounted(bot));
-  host.health.settled();
   const all = Object.keys(OWN.servers);
   expect(host.turnBot(SAGE, { guest: true }).mcpServersOff).toEqual(all);
   expect(host.withoutOwn(SAGE).mcpServersOff).toEqual(all);
