@@ -8,7 +8,7 @@ import type { PictureMarks } from "./PictureMarking";
 
 export const VIEWER_ROUND = "flex size-9 shrink-0 items-center justify-center rounded-full bg-composer text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] transition-colors duration-[120ms] ease-out hover:bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_8%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:text-ink/35";
 export const CENTRED_LABEL = "[text-box:trim-both_cap_alphabetic]";
-const SEND_PART = "flex items-center bg-accent transition-[filter] duration-[120ms] ease-out not-aria-disabled:hover:brightness-110 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent-ink";
+const SEND_PART = "flex items-center bg-accent transition-[filter] duration-[120ms] ease-out not-aria-disabled:hover:brightness-110 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-current";
 
 function EditList({ marks }: { marks: PictureMarks }) {
   const { edits } = marks;
@@ -64,11 +64,11 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
   }
   return (
     <div ref={group} className="relative">
-      <div className="flex h-9 overflow-hidden rounded-full text-[14px] font-medium leading-5 text-accent-ink">
+      <div className="flex h-9 overflow-hidden rounded-full text-[14px] font-medium leading-5">
         <button type="button" onClick={marks.send} aria-disabled={sending} className={cn(SEND_PART, "gap-1.5 rounded-s-full px-2")}>
           {sending
             ? <LoaderCircle size={20} className="animate-spin" />
-            : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-ink/[0.24] px-1.5 text-[12px] font-semibold tabular-nums"><span className={CENTRED_LABEL}>{edits.length}</span></span>}
+            : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-current/[0.24] px-1.5 text-[12px] font-semibold tabular-nums"><span className={CENTRED_LABEL}>{edits.length}</span></span>}
           <span className={CENTRED_LABEL}>{t("chat.send")}</span>
         </button>
         <button type="button" onClick={() => setListed(!listed && !sending)} aria-disabled={sending} aria-expanded={listed} aria-label={t("attach.markUp.edits")} title={t("attach.markUp.edits")}
