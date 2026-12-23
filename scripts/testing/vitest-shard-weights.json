@@ -631,7 +631,10 @@
     "scripts/testing/usage-details-ui.e2e.test.ts": 1,
     "scripts/testing/voice-input.e2e.test.ts": 1,
     "scripts/testing/web-app-ui.e2e.test.ts": 1,
-    "scripts/testing/workspace-backup-ui.e2e.test.ts": 1
+    "scripts/testing/workspace-backup-ui.e2e.test.ts": 1,
+    "apps/server/bot-jobs.e2e.test.ts": 27,
+    "apps/server/bot-jobs-elsewhere.e2e.test.ts": 45,
+    "apps/server/job-subagents.e2e.test.ts": 45
   },
   "win32": {
     "apps/companion/test/mdns.test.ts": 5,
