@@ -171,7 +171,7 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
           {root.timed ? <span className="hidden min-w-[3.5rem] text-right sm:inline">{formatDuration(root.durationMs)}</span>
             : <span className="hidden rounded bg-raised px-1.5 text-[11px] sm:inline">{t("trace.notTimed")}</span>}
           <span className="min-w-[3.5rem] text-end text-ink-secondary">{formatCost(root.costUsd)}</span>
-          <ChevronRight size={14} className="text-ink-tertiary" />
+          <ChevronRight size={14} className="-me-0.5 text-ink-tertiary" />
         </span>
       </button>
     </li>

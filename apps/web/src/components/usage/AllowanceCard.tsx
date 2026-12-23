@@ -9,7 +9,7 @@ import { useServerHas, whenServerHas } from "@/lib/server-compat";
 import { formatCost } from "@/lib/usage-trace";
 import { api } from "@/state/store";
 import { buttonCls, fieldCls } from "../bot-panel/rows";
-import { Card as RowsCard, NoteRow, rowCls, SwitchRow } from "../ListRows";
+import { Card as RowsCard, fieldRowCls, NoteRow, rowCls, SwitchRow } from "../ListRows";
 import { ArtObject } from "../ui/Art";
 import { LoadFailedRow } from "./LoadFailedRow";
 import { friendlyError } from "@/lib/plain-error";
@@ -21,8 +21,8 @@ function AmountForm({ label, initial, hint, onSave, onCancel, busy }: { label: s
   const [text, setText] = useState(initial ? String(initial) : "");
   const [bad, setBad] = useState(false);
   return (
-    <form className="flex flex-col gap-1.5 px-2 py-1.5" onSubmit={(event) => { event.preventDefault(); const usd = amountOf(text); if (usd === null) return setBad(true); onSave(usd); }}>
-      <div className="flex items-center gap-1.5">
+    <form className={fieldRowCls} onSubmit={(event) => { event.preventDefault(); const usd = amountOf(text); if (usd === null) return setBad(true); onSave(usd); }}>
+      <div className="flex items-center gap-1.5 px-2.5">
         <span aria-hidden="true" className="text-[13px] text-ink-secondary">$</span>
         <input autoFocus inputMode="decimal" aria-label={label} aria-invalid={bad || undefined} value={text} placeholder="20"
           onChange={(event) => { setBad(false); setText(event.target.value.replace(/[^\d.]/g, "")); }} className={cn(fieldCls, "max-w-24 flex-none tabular-nums", bad && "border-danger")} />
@@ -30,8 +30,8 @@ function AmountForm({ label, initial, hint, onSave, onCancel, busy }: { label: s
         <button type="submit" disabled={busy} className={buttonCls}>{t("usage.cap.save")}</button>
         <button type="button" onClick={onCancel} className={buttonCls}>{t("common.cancel")}</button>
       </div>
-      {hint && <p className="m-0 text-[12px] leading-4 text-ink-secondary">{hint}</p>}
-      {bad && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{t("usage.cap.invalid")}</p>}
+      {hint && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{hint}</p>}
+      {bad && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{t("usage.cap.invalid")}</p>}
     </form>
   );
 }
@@ -77,7 +77,7 @@ export function AllowanceCard() {
     <RowsCard label={t("usage.allowance.title")} data-settings-block="allowance"
       footnote={set ? t("usage.allowance.footnote") : undefined}>
       {!set && editing !== "weekly" && (
-        <div className="flex items-center gap-3 px-2 py-2" data-allowance="none">
+        <div className={rowCls} data-allowance="none">
           <ArtObject name="coins" className="size-8" />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] leading-[18px] text-ink">{t("usage.allowance.noneTitle")}</span>
@@ -107,7 +107,7 @@ export function AllowanceCard() {
         </button>
       )}
       {near && !shown.dismissed && (
-        <div className="flex flex-col gap-2 px-2 pb-2 pt-1" role="status" data-allowance-notice="near">
+        <div className="flex flex-col gap-2 px-[var(--row-x,8px)] pb-2 pt-1" role="status" data-allowance-notice="near">
           <p className="m-0 text-[13px] leading-[18px] text-ink">
             {t("usage.allowance.near", { spent: formatCost(shown.spentUsd), limit: formatCost(shown.limitUsd!), top: names(shown), when: resets })}
           </p>
@@ -122,7 +122,7 @@ export function AllowanceCard() {
         </div>
       )}
       {over && (
-        <div className="flex flex-col gap-2 px-2 pb-2 pt-1" role="status" data-allowance-notice="over">
+        <div className="flex flex-col gap-2 px-[var(--row-x,8px)] pb-2 pt-1" role="status" data-allowance-notice="over">
           <p className="m-0 text-[13px] leading-[18px] text-ink">
             {t("usage.allowance.over", { limit: formatCost(shown.limitUsd!) })}
             {shown.overrunUsd > 0 ? ` ${t("usage.allowance.overrun", { amount: formatCost(shown.overrunUsd) })}` : ""}
@@ -173,7 +173,7 @@ export function AllowanceCard() {
           <button type="button" disabled={busy} className={buttonCls} onClick={() => void act(() => saveAllowance(null))}>{t("usage.allowance.remove")}</button>
         </div>
       )}
-      {error && <p role="alert" className="m-0 px-2 pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
+      {error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
     </RowsCard>
   );
 }

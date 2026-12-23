@@ -21,7 +21,7 @@ export function UsageSummaryCard({ title, usedPercent, label, note }: {
   const band = meterBand(usedPercent);
   const share = shownShare(usedPercent, display);
   return (
-    <section data-usage-summary="plan" data-band={band} aria-label={label} className={cn(SIMPLE_CARD, "px-3 py-2.5")}>
+    <section data-usage-summary="plan" data-band={band} aria-label={label} className={cn(SIMPLE_CARD, "border-0 px-3.5 py-2.5")}>
       <p className="text-[13px] leading-[18px] text-ink">{title}</p>
       <p className="mt-1 flex items-baseline gap-1.5">
         <span className="text-[17px] font-medium leading-6 text-ink tabular-nums">{share}%</span>
