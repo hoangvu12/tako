@@ -14,7 +14,7 @@ export type Command = NonNullable<Task["commands"]>[number];
 
 interface CommandNode {
   id: string;
-  running: boolean;
+  runningInBranch: boolean;
   children: readonly CommandNode[];
   command: Command;
 }
@@ -102,10 +102,10 @@ function CommandRow({ threadId, command, now }: { threadId: string; command: Com
 export function CommandsTab({ threadId, commands, now }: { threadId: string; commands: readonly Command[]; now: number }) {
   const played = useStripMotion();
   const nodes = commands.toSorted((a, b) => a.startedAt - b.startedAt)
-    .map((command): CommandNode => ({ id: command.id, running: command.state === "running", children: [], command }));
+    .map((command): CommandNode => ({ id: command.id, runningInBranch: command.state === "running", children: [], command }));
   return (
     <StripRows>
-      <FoldTree roots={nodes} level={`commands:${threadId}`} namesAt={STRIP_NAMES_AT} label={t("startedWork.running")} played={played}>
+      <FoldTree roots={nodes} level={`commands:${threadId}`} nameInsetPx={STRIP_NAMES_AT} label={t("startedWork.running")} played={played}>
         {({ command }) => <CommandRow threadId={threadId} command={command} now={now} />}
       </FoldTree>
     </StripRows>

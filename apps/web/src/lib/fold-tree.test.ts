@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vite-plus/test";
 import { foldRows, type Fold } from "./fold-tree";
 
-interface Node { id: string; running: boolean; children: Node[] }
-const going = (id: string, children: Node[] = []): Node => ({ id, running: true, children });
-const done = (id: string, children: Node[] = []): Node => ({ id, running: false, children });
+interface Node { id: string; runningInBranch: boolean; children: Node[] }
+const going = (id: string, children: Node[] = []): Node => ({ id, runningInBranch: true, children });
+const done = (id: string, children: Node[] = []): Node => ({ id, runningInBranch: false, children });
 const many = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => done(`${prefix}${index + 1}`));
 
 const fold = (given: { branches?: Record<string, boolean>; shown?: Record<string, number>; held?: string[] } = {}): Fold => ({
-  branches: new Map(Object.entries(given.branches ?? {})),
-  shown: new Map(Object.entries(given.shown ?? {})),
-  held: new Set(given.held ?? []),
+  openedByHand: new Map(Object.entries(given.branches ?? {})),
+  finishedShownByLevel: new Map(Object.entries(given.shown ?? {})),
+  endedInPlace: new Set(given.held ?? []),
 });
 
 const drawn = (roots: Node[], given?: Parameters<typeof fold>[0]) => foldRows(roots, "top", fold(given)).map((row) => {
   const indent = "  ".repeat(row.depth);
   if (row.kind === "node") return `${indent}${row.node.id}${row.branch ? ` (${row.branch.count}, ${row.branch.open ? "open" : "folded"})` : ""}`;
-  const buttons = row.shown ? [row.more ? `show ${row.more} more` : "", row.canHide ? "hide finished" : ""].filter(Boolean).join(", ") : `show ${row.finished} finished`;
+  const buttons = row.shown ? [row.nextPageSize ? `show ${row.nextPageSize} more` : "", row.canHide ? "hide finished" : ""].filter(Boolean).join(", ") : `show ${row.finished} finished`;
   return `${indent}[${buttons}]`;
 });
 
@@ -71,14 +71,14 @@ describe("a tree that folds", () => {
   });
 
   it("keeps a row that just ended where it was for as long as it is held, branch and all", () => {
-    const after = [going("first"), done("research", [done("codex"), going("gemini")].map((node) => ({ ...node, running: false }))), going("last")];
+    const after = [going("first"), done("research", [done("codex"), going("gemini")].map((node) => ({ ...node, runningInBranch: false }))), going("last")];
     expect(drawn(after, { held: ["research", "codex"] })).toEqual(["first", "research (2, open)", "  codex", "  [show 1 finished]", "last"]);
     expect(drawn(after)).toEqual(["first", "last", "[show 1 finished]"]);
   });
 
   it("says which lines pass a row and where a level's line ends, so the fold button stands clear of them", () => {
     const rows = foldRows([going("a", [going("a1", [going("a1x")]), going("a2"), done("a3")]), going("b")], "top", fold(), 1);
-    expect(rows.map((row) => `${row.key} ${row.kind === "node" ? (row.lastOfLevel ? "ends" : "goes on") : "button"} [${row.through.join(",")}]`)).toEqual([
+    expect(rows.map((row) => `${row.key} ${row.kind === "node" ? (row.lastOfLevel ? "ends" : "goes on") : "button"} [${row.continuingLevels.join(",")}]`)).toEqual([
       "a goes on []",
       "a1 goes on [1]",
       "a1x ends [1,2]",

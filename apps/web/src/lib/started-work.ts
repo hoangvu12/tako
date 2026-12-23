@@ -13,7 +13,7 @@ export interface WorkNode {
   kind: "subagent" | "thread";
   state: StartedState;
   since: number;
-  running: boolean;
+  runningInBranch: boolean;
   children: WorkNode[];
 }
 
@@ -26,24 +26,23 @@ function ownState(task: Task): StartedState {
   return task.waitingForTeammates ? "waiting" : "done";
 }
 
-const asksFirst = (node: WorkNode): boolean => node.state === "needs-you" || node.children.some(asksFirst);
+const needsYou = (node: WorkNode): boolean => node.state === "needs-you" || node.children.some(needsYou);
+const needsYouFirst = (nodes: WorkNode[]): WorkNode[] => [...nodes.filter(needsYou), ...nodes.filter((node) => !needsYou(node))];
 
-/** Everything the conversations in `parents` started, each with what it started in turn: a branch that needs the person
- * first, then oldest first, so a row keeps its place when its neighbour ends. */
 export function workTree(bots: readonly Bot[], parents: readonly string[]): WorkNode[] {
-  const started = parents.flatMap((parent) => childThreads(bots, parent)).sort((a, b) => a.task.createdAt - b.task.createdAt);
-  const nodes = started.map(({ bot, task }): WorkNode => {
+  const oldestFirst = parents.flatMap((parent) => childThreads(bots, parent)).sort((a, b) => a.task.createdAt - b.task.createdAt);
+  const nodes = oldestFirst.map(({ bot, task }): WorkNode => {
     const children = workTree(bots, [task.threadId]);
-    const below = children.some((child) => child.running);
+    const below = children.some((child) => child.runningInBranch);
     const own = ownState(task);
     const state = own === "done" && below ? "waiting" : own;
     return {
       id: task.threadId, botId: bot.id, botName: bot.name, title: task.title, kind: task.subagent ? "subagent" : "thread", state,
       since: state === "working" && task.turnStartedAt ? task.turnStartedAt : task.createdAt,
-      running: stillRunning(state) || below, children,
+      runningInBranch: stillRunning(state) || below, children,
     };
   });
-  return [...nodes.filter(asksFirst), ...nodes.filter((node) => !asksFirst(node))];
+  return needsYouFirst(nodes);
 }
 
 export const runningCount = (nodes: readonly WorkNode[]): number =>

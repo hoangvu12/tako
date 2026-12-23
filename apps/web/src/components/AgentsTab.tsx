@@ -79,7 +79,7 @@ export function AgentsTab({ threadId, botId, agents, jobs, now }: { threadId: st
   return (
     <StripRows>
       {botId && jobs.map((job) => <BotJobRow key={job.id} job={job} botId={botId} now={now} />)}
-      <FoldTree roots={agents} level={threadId} namesAt={STRIP_NAMES_AT} label={t("startedWork.title")} played={played}>
+      <FoldTree roots={agents} level={threadId} nameInsetPx={STRIP_NAMES_AT} label={t("startedWork.title")} played={played}>
         {(node, branch) => <AgentRow node={node} branch={branch} ownerBotId={botId} now={now} />}
       </FoldTree>
     </StripRows>

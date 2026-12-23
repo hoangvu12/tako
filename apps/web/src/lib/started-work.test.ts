@@ -6,7 +6,7 @@ const task = (threadId: string, createdAt: number, extra: Partial<Task> = {}): T
 const bot = (id: string, tasks: Task[], extra: Partial<Bot> = {}): Bot => ({ id, name: id, threadId: tasks[0]!.threadId, tasks, ...extra } as Bot);
 const under = (botId: string, threadId: string) => ({ parent: { botId, threadId } });
 const listed = (nodes: readonly WorkNode[], depth = 0): string[] =>
-  nodes.flatMap((node) => [`${"  ".repeat(depth)}${node.id}: ${node.state}${node.running ? "" : ", ended"}`, ...listed(node.children, depth + 1)]);
+  nodes.flatMap((node) => [`${"  ".repeat(depth)}${node.id}: ${node.state}${node.runningInBranch ? "" : ", ended"}`, ...listed(node.children, depth + 1)]);
 
 describe("workTree", () => {
   const scout = bot("scout", [

@@ -39,7 +39,6 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
   );
 }
 
-/** One row for each bot this one has talked with, whatever number of conversations the two have had. */
 export function BotDmRows({ bot, menu }: { bot: Bot; menu?: SwitcherMenu }) {
   const { state } = useStore();
   const now = useRelativeNow();

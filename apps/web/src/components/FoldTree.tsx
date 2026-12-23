@@ -32,7 +32,7 @@ const trunkOf = (level: number) => TRUNK + (level - 1) * STEP;
 function BranchLines({ row }: { row: FoldRow<unknown> }) {
   const elbow = row.kind === "node" && row.depth > 0;
   return <>
-    {row.through.map((level) => <span key={level} aria-hidden="true" className={cn(BRANCH_LINE, "inset-y-0 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(level) }} />)}
+    {row.continuingLevels.map((level) => <span key={level} aria-hidden="true" className={cn(BRANCH_LINE, "inset-y-0 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(level) }} />)}
     {elbow && <span aria-hidden="true" className={cn(BRANCH_LINE, "top-0 h-1/2 rounded-es-md border-b-[0.5px] border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth), width: ELBOW_REACH }} />}
     {elbow && !row.lastOfLevel && <span aria-hidden="true" className={cn(BRANCH_LINE, "bottom-0 top-1/2 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth) }} />}
   </>;
@@ -47,19 +47,16 @@ function FoldButtons({ row, onShow, onHide }: { row: FoldButtonRow; onShow(count
     return <button type="button" data-fold-show={row.level} aria-expanded="false" onClick={() => onShow(FOLD_PAGE)} className={FOLD_BUTTON}>{word(t("fold.show", { count: row.finished }), false)}</button>;
   }
   return <>
-    {row.more > 0 && <button type="button" data-fold-more={row.level} onClick={() => onShow(row.shown + FOLD_PAGE)} className={FOLD_BUTTON}>{word(t("fold.more", { count: row.more }), false)}</button>}
+    {row.nextPageSize > 0 && <button type="button" data-fold-more={row.level} onClick={() => onShow(row.shown + FOLD_PAGE)} className={FOLD_BUTTON}>{word(t("fold.more", { count: row.nextPageSize }), false)}</button>}
     {row.canHide && <button type="button" data-fold-hide={row.level} aria-expanded="true" onClick={onHide} className={FOLD_BUTTON}>{word(t("fold.hide"), true)}</button>}
   </>;
 }
 
-/** A tree that shows what is going and folds the rest: the Conversations list, the menu under the header and the strip
- * above the message box all draw their rows through it. */
-export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, namesAt, label, played, children }: {
+export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, nameInsetPx, label, played, children }: {
   roots: readonly N[];
   level: string;
   depth?: number;
-  /** Where a row's name starts, in px from the row's own edge; the fold buttons stand in line with it. */
-  namesAt: number;
+  nameInsetPx: number;
   label: string;
   played?: RowMotion;
   children: (node: N, branch: TreeBranch | undefined) => ReactNode;
@@ -77,7 +74,7 @@ export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, names
     if (pointerInside && ended.length) setHeld(new Set([...held, ...ended]));
   }
 
-  const rows = foldRows(roots, level, { branches, shown, held }, depth);
+  const rows = foldRows(roots, level, { openedByHand: branches, finishedShownByLevel: shown, endedInPlace: held }, depth);
   if (!rows.length) return null;
 
   const show = (levelId: string, count: number) => setShown((before) => new Map(before).set(levelId, count));
@@ -91,7 +88,7 @@ export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, names
         <BranchLines row={row} />
         {children(row.node, row.branch && { ...row.branch, toggle: () => setBranches((before) => new Map(before).set(row.node.id, !row.branch!.open)) })}
       </div>
-    : <div data-tree-fold={row.level} className="relative flex min-h-[30px] items-center justify-between pe-2.5 touch:min-h-11" style={{ paddingInlineStart: row.depth * STEP + namesAt }}>
+    : <div data-tree-fold={row.level} className="relative flex min-h-[30px] items-center justify-between pe-2.5 touch:min-h-11" style={{ paddingInlineStart: row.depth * STEP + nameInsetPx }}>
         <BranchLines row={row} />
         <FoldButtons row={row} onShow={(count) => show(row.level, count)} onHide={() => hide(row.level)} />
       </div>;

@@ -56,7 +56,7 @@ function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: Tree
 export function ChildThreads({ parents, level, unnamedBotIds, menu }: { parents: readonly string[]; level: string; unnamedBotIds: readonly string[]; menu?: SwitcherMenu }) {
   const { state } = useStore();
   return (
-    <FoldTree roots={workTree(state.bots, parents)} level={level} depth={1} namesAt={LIST_NAMES_AT} label={t("threads.children")}>
+    <FoldTree roots={workTree(state.bots, parents)} level={level} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("threads.children")}>
       {(node, branch) => <ThreadRow node={node} branch={branch} named={!unnamedBotIds.includes(node.botId)} menu={menu} />}
     </FoldTree>
   );
