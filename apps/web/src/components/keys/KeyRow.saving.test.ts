@@ -105,7 +105,7 @@ describe("a key saved in Settings → API keys", () => {
   it("saves a provider key the server checks itself without testing it first", async () => {
     fixture.api.mockResolvedValueOnce({ opencodeGo: { configured: true } });
     await enterKey({ id: "opencodeGo" });
-    expect(fixture.api).toHaveBeenCalledOnce();
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/config"]);
   });
 
   it("saves an xAI key through the desktop's encrypted store, so Remove clears the stored copy too", async () => {

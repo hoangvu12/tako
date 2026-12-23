@@ -34,7 +34,7 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (!address.trim()) { setEmpty(true); return; }
+    if (!address) { setEmpty(true); return; }
     sendAppSignInAddress(address);
   };
   return (

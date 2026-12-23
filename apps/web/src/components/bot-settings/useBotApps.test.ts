@@ -12,7 +12,7 @@ afterAll(() => vi.unstubAllGlobals());
 const { botAppsFrom } = await import("./useBotApps");
 
 const card = (slug: string, label: string): AppCard => ({ slug, label, blurb: `${label} things`, logo: `https://logo.test/${slug}.png`, domain: `${slug}.com` });
-const cards = new Map([card("gmail", "Gmail"), card("slack", "Slack")].map((entry) => [entry.slug, entry]));
+const cards = new Map([card("gmail", "Gmail"), card("slack", "Slack"), card("hubspot", "HubSpot")].map((entry) => [entry.slug, entry]));
 const inventory = (working: Record<string, boolean>, state: ConnectedApps["state"] = "ready"): ConnectedApps => ({
   state,
   accounts: Object.entries(working).map(([app, works]) => ({ id: `acc_${app}`, app, label: "Work", way: "sign-in" as const, connectedAt: 1, ...(works ? {} : { needsReconnect: true as const }) })),
@@ -28,12 +28,12 @@ describe("the connected apps as one bot sees them", () => {
   });
 
   it("lists only apps with an account that works, in name order, with the catalog's name and mark", () => {
-    const { phase, apps, connectedSlugs } = botAppsFrom({}, inventory({ slack: true, notion: false, gmail: true }), cards);
+    const { phase, apps, connectedSlugs } = botAppsFrom({}, inventory({ hubspot: true, notion: false, gmail: true }), cards);
     expect(phase).toBe("ready");
-    expect(connectedSlugs).toEqual(["gmail", "slack"]);
+    expect(connectedSlugs).toEqual(["gmail", "hubspot"]);
     expect(apps.map((app) => [app.slug, app.label, app.blurb, app.scope])).toEqual([
       ["gmail", "Gmail", "Gmail things", "write"],
-      ["slack", "Slack", "Slack things", "write"],
+      ["hubspot", "HubSpot", "HubSpot things", "write"],
     ]);
     expect(apps[0]!.card).toEqual({ logo: "https://logo.test/gmail.png", domain: "gmail.com", label: "Gmail" });
   });

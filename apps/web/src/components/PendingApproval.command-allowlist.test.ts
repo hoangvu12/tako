@@ -140,7 +140,7 @@ describe("remembering exact command approvals", () => {
       const result = view({ tool, commandAllowlist: undefined, allowSession: undefined, allowKey: undefined,
         heldCode: "approval.held.outbound", outboundRequest: { tool, app: "Slack", calls: [{ app: "Slack", label: "send" }] } });
       expect(result.html).toContain("Allow once");
-      expect(result.html).not.toContain("always allow");
+      expect(result.buttons.map((button) => button.textContent).filter((label) => /always allow/i.test(label ?? ""))).toEqual([]);
     }
   });
 

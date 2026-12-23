@@ -183,7 +183,7 @@ export function reopenAppSignIn(): void {
 }
 
 export function sendAppSignInAddress(address: string): void {
-  void finish({ address: address.trim() });
+  void finish({ address });
 }
 
 export function cancelAppSignIn(): void {
