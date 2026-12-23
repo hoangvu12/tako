@@ -1,5 +1,5 @@
 import type { RuntimeStore } from "./store.ts";
-import { isTerminal, wakeOwner } from "./tree.ts";
+import { isTerminal, runsAway, wakeOwner } from "./tree.ts";
 import type { Assignment, AssignmentEvent, InboxItem, Status } from "./types.ts";
 
 const STATUSES: readonly Status[] = ["queued", "running", "needs_input", "waiting", "resume", "completed", "failed", "cancelled"];
@@ -46,6 +46,7 @@ export function checkInvariants(store: RuntimeStore, live: { running: Set<string
     childrenOf.set(a.parentId, siblings);
   }
   for (const a of rows) {
+    if (runsAway(a)) continue;
     const events = store.events(a.id);
     const label = `${a.id} (${a.status})`;
     if (!isTerminal(a)) {

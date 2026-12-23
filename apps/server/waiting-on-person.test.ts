@@ -1,24 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { queuedBehindPersonText, settledWaitingChip, turnWaitedOnPerson, UnansweredApprovals } from "./waiting-on-person.ts";
-
-describe("the waiting-on-you chip once its card settles", () => {
-  it.each([
-    ["approval", "allow", "user", "@Mira got your approval", true],
-    ["answer", "answer", "user", "@Mira got your answer", true],
-    ["approval", "allow", "auto", "@Mira's request was approved", true],
-    ["approval", "deny", "user", "@Mira's request was denied", false],
-    ["answer", "deny", "user", "@Mira's question was dismissed", false],
-    ["approval", "deny", "timeout", "Nobody answered @Mira's approval in time, so that step did not run", false],
-    // Claude files an unanswered question as an "answer" carrying its own note.
-    ["answer", "answer", "timeout", "Nobody answered @Mira's question in time", false],
-    ["approval", "deny", "system", "@Mira's approval closed before anyone answered, so that step did not run", false],
-    ["approval", "deny", "unavailable", "@Mira's approval closed before anyone answered, so that step did not run", false],
-    ["answer", "answer", "system", "@Mira's turn ended before anyone answered its question", false],
-  ] as const)("a %s settled %s by %s reads %j", (kind, behavior, source, name, ok) => {
-    expect(settledWaitingChip("Mira", kind, behavior, source)).toEqual({ name, ok });
-  });
-});
+import { turnWaitedOnPerson, UnansweredApprovals } from "./waiting-on-person.ts";
 
 describe("an answer the person gives", () => {
   it("sets a running turn that waited on them working again, and leaves a conversation resting on a card waiting", () => {
@@ -26,13 +8,6 @@ describe("an answer the person gives", () => {
     expect(turnWaitedOnPerson({ activity: "waiting-on-you", busy: false })).toBe(false);
     expect(turnWaitedOnPerson({ activity: "idle", busy: false })).toBe(false);
     expect(turnWaitedOnPerson(undefined)).toBe(false);
-  });
-});
-
-describe("work queued behind the person's card", () => {
-  it("names whose card and where, in words that stay true once it is answered", () => {
-    expect(queuedBehindPersonText("Mira", "approval", "@Clive · work")).toBe("Queued for @Mira behind your approval in “@Clive · work”");
-    expect(queuedBehindPersonText("Mira", "question", "Release")).toBe("Queued for @Mira behind your answer in “Release”");
   });
 });
 

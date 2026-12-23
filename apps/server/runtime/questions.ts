@@ -51,6 +51,10 @@ export function ownChoice(ask: { ownAsk?: true; summary: string; questions?: Ask
     && ![one.question, ...one.options.flatMap((option) => [option.label, option.description ?? ""])].some(asksThePerson));
 }
 
+/** What the requester sends next may answer it: it waits on words, and not on some only the person has. */
+export const takesWords = (a: Pick<Assignment, "status" | "question" | "cards" | "decide">): boolean =>
+  a.status === "needs_input" && !a.cards?.length && (a.decide === true || !personOnly(a.question ?? ""));
+
 /** A NEEDS INPUT question split from the default its asker named after it (`Default: …`), when it named one. */
 export function withDefault(question: string): { question: string; default?: string } {
   const named = /^([\s\S]*?)\s*\bDefault:\s*(\S[^\r\n]*)/i.exec(question);

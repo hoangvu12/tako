@@ -735,5 +735,5 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
     return livesElsewhere(ctx);
   };
-  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
+  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
 }

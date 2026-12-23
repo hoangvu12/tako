@@ -5,6 +5,7 @@ import { ago, type WireDevice } from "../../../packages/shared/device-link.ts";
 import { offlineState, whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { indexRead, type BotRow } from "../home-index/rows.ts";
+import type { Teammate } from "../teammates/teammates.ts";
 import { hasAuthority, peerAllowed, peerStatus, reachablePeers, resolveTeammate, type LookedAfterBy, type PeerStatus, type RosterMember } from "../peer-roster.ts";
 import { chiefLevel } from "../chief-level.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -44,7 +45,8 @@ export interface BotDirectoryDeps {
   home(): string | null;
   bots(): BotRecord[];
   runsCommands(bot: BotRecord): boolean;
-  routableElsewhere(botId: string): boolean;
+  /** The bots on other Devices as last read, which stay when the Device that keeps the list is off. */
+  lastKnown(): Teammate[];
   skills(bot: BotRecord): string[];
   mcpServers(bot: BotRecord): string[];
   approvalMode(bot: BotRecord): string;
@@ -197,12 +199,13 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
 
   return {
     async resolver(from: RosterMember, lookedAfterBy: LookedAfterBy) {
-      const { members } = await directory(false);
+      const listed = (await directory(false)).members, known = deps.lastKnown();
+      const members = [...listed, ...known.filter((bot) => !listed.some((one) => one.id === bot.id))];
       return (raw: string): { id: string } | { error: string } => {
         const resolved = resolveTeammate(members, from, raw, lookedAfterBy);
         if ("error" in resolved) return resolved;
         const member = members.find((bot) => bot.id === resolved.id)!;
-        if (member.owner === link.id || deps.routableElsewhere(member.id)) return resolved;
+        if (member.owner === link.id || known.some((bot) => bot.id === member.id)) return resolved;
         return { error: `${member.name} runs on ${member.device}, but Home can't be reached, so nothing was sent. Tell the person; it can be sent once Home answers.` };
       };
     },

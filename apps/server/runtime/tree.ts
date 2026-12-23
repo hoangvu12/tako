@@ -1,6 +1,6 @@
 // "Since this turn began" is read from event ids (one global order), never timestamps: a clock can step back.
 import type { RuntimeStore } from "./store.ts";
-import { terminal, type Assignment, type Helper, type HelperResult, type Owner } from "./types.ts";
+import { terminal, type Assignment, type Change, type Helper, type HelperResult, type Owner } from "./types.ts";
 
 export const CUT_TWICE = "Interrupted by another Takodachi restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
@@ -46,14 +46,28 @@ export const owed = (children: readonly Assignment[]): Assignment[] => awaited(c
  * the rest of the work moves on while the person acts on it. Another card park waits on its card. */
 export const asking = (a: Assignment): boolean => a.status === "needs_input" && (!(a.cards && a.cards.length > 0) || a.level === "full");
 
-const helperResults = (n: Assignment): HelperResult[] => (n.helpers ?? []).flatMap(h => h.results);
+export const helperResults = (n: Assignment): HelperResult[] => (n.helpers ?? []).flatMap(h => h.results);
 export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResults(n).filter(r => !r.given);
 export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h => h.owed);
 
-/** The turn that had these results was cut before it could use them. */
-export function takeBackHelperResults(n: Assignment): void {
-  for (const result of helperResults(n)) delete result.given;
+export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.given && !c.read);
+export const hasNews = (n: Assignment): boolean => unreadHelperResults(n).length > 0 || unreadChanges(n).length > 0;
+
+/** The turn that had these was cut before it could use them. */
+export function takeBackNews(n: Assignment): void {
+  for (const one of [...helperResults(n), ...n.changes ?? []]) delete one.given;
 }
+
+/** The turn that had these is over. */
+export function newsRead(n: Assignment): void {
+  for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.given);
+  if (n.changes) n.changes = n.changes.map(c => c.given ? { id: c.id, text: "", read: true } : c);
+}
+
+/** Work one bot gave another, wherever the asking bot is. */
+export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean => a.parentId !== undefined || a.requester.device !== undefined;
+
+export const runsAway = (a: Pick<Assignment, "assignee">): boolean => a.assignee.device !== undefined;
 
 export function path(store: RuntimeStore, n: Assignment): Assignment[] {
   const out: Assignment[] = [];

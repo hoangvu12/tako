@@ -184,6 +184,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     let m: RegExpMatchArray | null = null;
     const requirePinnedClientThread = pinnedClientThread(auth, req);
     const routines = deps.routines();
+    const writableTaskBot = (botId: string, rawThreadId: unknown): BotRecord => {
+      const bot = requestedTaskBot(botId, rawThreadId), refused = directSendRefusal(bot.id, bot.threadId);
+      if (refused) throw Object.assign(new Error(String(refused.body.error)), { status: refused.status });
+      return bot;
+    };
     m = path.match(/^\/api\/bots\/([\w-]+)\/messages(?:\/(guarded))?$/);
     if (m && method === "POST") {
       const guarded = m[2] === "guarded";
@@ -494,7 +499,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (m && method === "POST") {
       const body = await readBody(req);
       requirePinnedClientThread(m[1], body?.threadId);
-      const bot = requestedTaskBot(m[1], body?.threadId);
+      const bot = writableTaskBot(m[1], body?.threadId);
       const outcome = deps.clearConversation(bot.id, bot.threadId);
       if (outcome === "missing") return json(res, 404, { error: "no such conversation" });
       if (outcome === "busy") return json(res, 409, { error: "this thread is already working: interrupt it first", code: "thread_busy" });
@@ -536,7 +541,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const messageId = m[2];
       const body = await readBody(req);
       requirePinnedClientThread(m[1], body?.threadId);
-      const bot = requestedTaskBot(m[1], body.threadId);
+      const bot = writableTaskBot(m[1], body.threadId);
       const textRefused = messageTextRefusal(body.text);
       if (textRefused) return json(res, 400, { error: textRefused });
       const text = String(body.text ?? "").trim();
@@ -583,7 +588,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (m && method === "POST") {
       const body = await readBody(req);
       requirePinnedClientThread(m[1], body?.threadId);
-      const bot = requestedTaskBot(m[1], body.threadId);
+      const bot = writableTaskBot(m[1], body.threadId);
       if (threadBusy(bot.id, bot.threadId)) return json(res, 409, { error: "the thread is working: stop it before switching versions" });
       if (phoneSecretSubmissions.hasThread(bot.threadId)) {
         return json(res, 409, { error: "this task is securely saving a credential: try again when it finishes" });
@@ -598,7 +603,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const messageId = m[2]!;
       const body = await readBody(req);
       requirePinnedClientThread(m[1], body?.threadId);
-      const bot = requestedTaskBot(m[1], body?.threadId);
+      const bot = writableTaskBot(m[1], body?.threadId);
       if (threadBusy(bot.id, bot.threadId)) return json(res, 409, { error: "the thread is working: stop it before deleting messages" });
       if (phoneSecretSubmissions.hasThread(bot.threadId)) {
         return json(res, 409, { error: "this task is securely saving a credential: try again when it finishes" });

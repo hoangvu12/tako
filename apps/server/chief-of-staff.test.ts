@@ -1,29 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chiefOfStaffSystemPrompt, chiefTidies, EVERYONE_ON_THE_MAP } from "./chief-of-staff.ts";
+import { chiefOfStaffSystemPrompt, EVERYONE_ON_THE_MAP } from "./chief-of-staff.ts";
 import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";
-
-describe("chiefTidies", () => {
-  const chief = { id: "chief", name: "Chief", section: "Work", chiefOfStaff: true };
-  const opener = { id: "opener", name: "Opener", section: "Work" };
-  const recipient = { id: "recipient", name: "Recipient", section: "Work" };
-  const task = { openedBy: { botId: opener.id, name: opener.name, threadId: "source", at: 1 } };
-
-  it("allows only Chiefs and bot-opened, non-routine threads", () => {
-    expect(chiefTidies(chief, task, opener, recipient)).toBe(true);
-    expect(chiefTidies({ ...chief, chiefOfStaff: false }, task, opener, recipient)).toBe(false);
-    expect(chiefTidies(chief, {}, opener, recipient)).toBe(false);
-    expect(chiefTidies(chief, { ...task, routineRunId: "run" }, opener, recipient)).toBe(false);
-  });
-
-  it("needs to reach both the opener and the thread's own bot, in any sidebar section", () => {
-    expect(chiefTidies({ ...chief, peers: ["recipient"] }, task, opener, recipient)).toBe(false);
-    expect(chiefTidies(chief, task, { ...opener, section: "Private" }, { ...recipient, section: "Other" })).toBe(true);
-    expect(chiefTidies(chief, task, { ...opener, hidden: true }, recipient)).toBe(false);
-    expect(chiefTidies(chief, task, undefined, recipient)).toBe(false);
-    expect(chiefTidies(chief, task, { ...opener, visibility: { people: ["person@example.test"] } }, recipient)).toBe(false);
-  });
-});
 
 describe("chiefOfStaffSystemPrompt", () => {
   const bots = [

@@ -15,12 +15,6 @@ export type HelperWorktree = { repo: string; root: string; cwd: string; branch: 
 
 const SHARED = 'Use isolation "shared" to work in your folder.';
 
-export async function isolationBase(call: { away: boolean; thread: string; folder: string | undefined }): Promise<WorktreeBase | { error: string }> {
-  if (call.away) return { error: `Isolation "worktree" works only for teammates on this computer. ${SHARED}` };
-  if (call.thread !== "standing" && call.thread !== "new") return { error: 'Isolation "worktree" opens a new thread for each teammate; leave thread out or set it to "new".' };
-  return worktreeBase(call.folder);
-}
-
 export async function worktreeBase(folder: string | undefined): Promise<WorktreeBase | { error: string }> {
   if (!folder) return { error: `Isolation "worktree" needs this conversation's own project folder, and it has none here. ${SHARED}` };
   let repo: string;
@@ -45,14 +39,6 @@ export async function createHelperWorktree(base: WorktreeBase, dataDir: string):
     throw new Error(`Unable to create the worktree: ${String((error as { stderr?: string }).stderr || (error as Error).message).trim().slice(0, 400)}`);
   }
   return { repo: base.repo, root, cwd: join(root, base.subfolder), branch, commit: base.commit };
-}
-
-export async function removeUntouchedWorktree(worktree: HelperWorktree): Promise<void> {
-  try {
-    if (await git(worktree.root, ["rev-parse", "HEAD"]) !== worktree.commit) return;
-    await git(worktree.repo, ["worktree", "remove", worktree.root]);
-    await git(worktree.repo, ["branch", "-D", worktree.branch]);
-  } catch {}
 }
 
 export function worktreeField(cwd: string | null | undefined, dataDir: string): { worktree?: { path: string; branch?: string } } {

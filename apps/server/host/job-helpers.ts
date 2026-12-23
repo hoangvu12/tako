@@ -1,10 +1,12 @@
 import type { Coordinator } from "../coordinator.ts";
+import { createHelperWorktree } from "../helper-worktree.ts";
 import type { ThreadResult } from "./result-wakes.ts";
 
 export type OpenedThread = { state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string };
 
 export interface JobHelpersDeps {
-  coordinator: Pick<Coordinator, "node" | "helperOpened" | "helperNotStarted" | "helperResult">;
+  coordinator: Pick<Coordinator, "node" | "helperOpened" | "helperNotStarted" | "helperResult" | "worksIn">;
+  dataDir: string;
   betweenBots(threadId: string): boolean;
   /** Stops threads this bot opened, with what they opened. */
   stop(botId: string, threadIds: readonly string[]): Promise<void>;
@@ -17,10 +19,19 @@ export function createJobHelpers(deps: JobHelpersDeps) {
   const { coordinator } = deps;
   const over = (id: string): boolean => ["completed", "failed", "cancelled"].includes(coordinator.node(id)!.status);
   const jobOf = (assignmentId: string | undefined): string | undefined =>
-    assignmentId !== undefined && coordinator.node(assignmentId)?.parentId !== undefined ? assignmentId : undefined;
+    assignmentId !== undefined && coordinator.node(assignmentId)?.job ? assignmentId : undefined;
 
   return {
     jobOf,
+
+    /** The folder the job's requester chose for it. */
+    async folder(jobId: string): Promise<string | undefined> {
+      const folder = coordinator.node(jobId)!.folder;
+      if (!folder?.worktreeOf) return folder?.cwd;
+      const { cwd } = await createHelperWorktree(folder.worktreeOf, deps.dataDir);
+      coordinator.worksIn(jobId, cwd);
+      return cwd;
+    },
 
     async start(jobId: string, thread: { botId: string; threadId: string }, title: string, start: () => Promise<OpenedThread>): Promise<OpenedThread> {
       if (!coordinator.helperOpened(jobId, { threadId: thread.threadId, title })) return { state: "failed", error: JOB_OVER };

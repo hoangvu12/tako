@@ -5,6 +5,7 @@ import { PEER_MESSAGE_MAX } from "../peer-brief.ts";
 import { peerName } from "../peer-roster.ts";
 import { AUTHORITY } from "../provenance-label.ts";
 import { composeRestart } from "../runtime/envelope.ts";
+import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { BotRecord, Message } from "../store.ts";
 
 /** Claude Code (seen in 2.1.326) saves an MCP result over about 25k tokens to a file instead of showing it; bytes, because CJK text runs
@@ -14,7 +15,7 @@ const ITEM_MAX_CHARS = 2_000;
 const PAGE_ITEMS = 10;
 
 const STATUS_WORDS: Record<HandoffView["status"], string> = {
-  source: "running", queued: "queued, not started yet", running: "running", waiting: "waiting on its own hand-offs",
+  source: "running", queued: "queued, not started yet", running: "running", waiting: "waiting on its subagents or its own hand-offs",
   resume: "wrapping up", completed: "completed", failed: "failed", cancelled: "cancelled",
 };
 const statusWord = (node: HandoffView) => node.question ? "waiting on a question" : STATUS_WORDS[node.status];
@@ -25,24 +26,22 @@ export type ControlResult = { status: number; text?: string; error?: string };
 
 export interface AssignmentControlDeps {
   node(id: string): HandoffView | undefined;
-  bot(id: string): BotRecord | undefined;
+  name(botId: string): string | undefined;
   rows(threadId: string): readonly Message[];
-  reachable(reader: BotRecord, botId: string): boolean;
-  /** Security: false for a person's own chat. */
+  reachable(reader: BotRecord, readerThreadId: string, node: HandoffView): boolean;
+  /** False where what it wrote is not here, or not for this bot. */
   readable(node: HandoffView): boolean;
-  steer(sender: BotRecord, senderThreadId: string, node: HandoffView, message: string): Promise<boolean>;
   restart(id: string, note: string): boolean;
-  cancel(id: string, reason: string, byItsRequester: boolean): void;
-  told(node: HandoffView, sender: BotRecord, reason: string | undefined): void;
+  cancel(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void;
 }
 
 type Asker = { sender: BotRecord; threadId: string };
 
-export function delegatedBy(node: HandoffView, asker: { botId: string; threadId: string }, nodeOf: (id: string) => HandoffView | undefined): "requester" | "above" | undefined {
+export function delegatedBy(node: HandoffView, asker: { botId: string }, nodeOf: (id: string) => HandoffView | undefined): "requester" | "above" | undefined {
   const seen = new Set<string>();
   let up = node.parentId ? nodeOf(node.parentId) : undefined;
   for (let depth = 0; up && !seen.has(up.id); depth++) {
-    if (up.botId === asker.botId && up.threadId === asker.threadId) return depth === 0 ? "requester" : "above";
+    if (up.botId === asker.botId) return depth === 0 ? "requester" : "above";
     seen.add(up.id);
     up = up.parentId ? nodeOf(up.parentId) : undefined;
   }
@@ -98,18 +97,18 @@ const ID = z.string().trim().regex(/^[\w-]{4,64}$/);
 const MESSAGE = z.string().trim().min(1).max(PEER_MESSAGE_MAX);
 const CONTROL_INPUT = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), id: ID, view: z.enum(["messages", "activity"]).optional(), before: z.number().int().min(0).optional(), after: z.number().int().min(-1).optional() }),
-  z.object({ action: z.enum(["steer", "restart"]), id: ID, message: MESSAGE }),
+  z.object({ action: z.literal("restart"), id: ID, message: MESSAGE }),
   z.object({ action: z.literal("cancel"), id: ID, message: MESSAGE.optional() }),
 ]);
 
 export function createAssignmentControl(deps: AssignmentControlDeps) {
   function owned(id: string, asker: Asker): { node: HandoffView; by: "requester" | "above"; helper: string } | ControlResult {
     const node = deps.node(id);
-    if (!node) return { status: 404, error: `No assignment ${id} is known here: check the id against your coordinate_bots receipt or list_threads.` };
-    const by = delegatedBy(node, { botId: asker.sender.id, threadId: asker.threadId }, deps.node);
-    if (!by) return { status: 403, error: `Assignment ${id} is not in work this conversation handed out: only its requester and those above it reach it.` };
-    if (!deps.reachable(asker.sender, node.botId)) return { status: 403, error: "Team access changed while the teammate was working: it cannot be reached now." };
-    return { node, by, helper: deps.bot(node.botId)?.name ?? node.botId };
+    if (!node) return { status: 404, error: `No job ${id} is known here: check the id against your coordinate_bots receipt or list_threads.` };
+    const by = delegatedBy(node, { botId: asker.sender.id }, deps.node);
+    if (!by) return { status: 403, error: `Job ${id} is not in work you handed out: only its requester and those above it reach it.` };
+    if (!deps.reachable(asker.sender, asker.threadId, node)) return { status: 403, error: "That job cannot be reached from here now." };
+    return { node, by, helper: deps.name(node.botId) ?? node.botId };
   }
 
   function read(asker: Asker, input: { id: string; view?: AssignmentView; before?: number; after?: number }): ControlResult {
@@ -117,30 +116,22 @@ export function createAssignmentControl(deps: AssignmentControlDeps) {
     if (!("node" in found)) return found;
     const { node, helper } = found;
     if (!deps.readable(node)) {
-      return { status: 403, error: `@${peerName(helper)} works on ${input.id} in a conversation whose audience is not yours: ask it with coordinate_bots instead.` };
+      return { status: 403, error: `What @${peerName(helper)} writes on job ${input.id} can't be read from here: ask with coordinate_bots job "${input.id}" instead.` };
     }
     const view = input.view ?? "messages";
-    const header = `@${peerName(helper)} on assignment ${node.id} (${statusWord(node)}), ${view}${input.after === undefined ? ", newest first" : ""}:`;
+    const header = `@${peerName(helper)} on job ${node.id} (${statusWord(node)}), ${view}${input.after === undefined ? ", newest first" : ""}:`;
     return { status: 200, text: renderAssignmentRead(deps.rows(node.threadId), { header, view, helper, ...input }) };
   }
 
-  async function send(asker: Asker, input: { id: string; message: string; mode: "steer" | "restart" }): Promise<ControlResult> {
+  function restart(asker: Asker, input: { id: string; message: string }): ControlResult {
     const found = owned(input.id, asker);
     if (!("node" in found)) return found;
     const { node, helper } = found;
     const who = `@${peerName(helper)}`;
-    if (node.status !== "running") {
-      if (node.question) return { status: 409, error: `${who} is blocked on a question on ${node.id}: "${node.question}". Nothing was sent. Read it with assignment_status id "${node.id}": it says who answers it. Never guess an answer.` };
-      return { status: 409, error: `${who} runs no turn on ${node.id} now (${statusWord(node)}): nothing was sent. New work for it is a new coordinate_bots.` };
+    if (!deps.restart(node.id, composeRestart(node.id, asker.sender.name, input.message, node.origin?.kind === "outside" ? AUTHORITY.info : AUTHORITY.behalf))) {
+      return { status: 409, error: `${who} runs no turn on ${node.id} here now (${statusWord(node)}), so nothing was restarted. Send it a change with coordinate_bots job "${node.id}".` };
     }
-    if (input.mode === "restart") {
-      if (!deps.restart(node.id, composeRestart(node.id, asker.sender.name, input.message, node.origin?.kind === "outside" ? AUTHORITY.info : AUTHORITY.behalf))) return { status: 409, error: `${who}'s turn on ${node.id} ended meanwhile: nothing was sent.` };
-      return { status: 200, text: `Stopped ${who}'s turn on ${node.id}; it starts again with your message. Its end still wakes you.` };
-    }
-    if (!(await deps.steer(asker.sender, asker.threadId, node, input.message))) {
-      return { status: 409, error: `${who}'s engine cannot take a message mid-turn now: nothing was sent. Use action "restart", or let its result come back.` };
-    }
-    return { status: 200, text: `Handed to ${who}'s running turn on ${node.id}; it reads it between tool calls. Its end still wakes you.` };
+    return { status: 200, text: `Stopped ${who}'s turn on ${node.id}; it starts again with your message. Its end still wakes you.` };
   }
 
   function cancel(asker: Asker, input: { id: string; reason?: string }): ControlResult {
@@ -150,21 +141,20 @@ export function createAssignmentControl(deps: AssignmentControlDeps) {
     const who = `@${peerName(helper)}`;
     if (SETTLED.has(node.status)) return { status: 200, text: `${node.id} (${who}) already ${node.status}: it keeps its result, and there is nothing to stop.` };
     const given = input.reason?.trim() || undefined;
-    deps.cancel(node.id, given ?? `Cancelled by @${peerName(asker.sender.name)}`, by === "requester");
-    deps.told(node, asker.sender, given);
+    deps.cancel(node.id, given ?? `Cancelled by @${peerName(asker.sender.name)}`, { kind: "bot", botId: asker.sender.id, name: asker.sender.name }, by === "requester");
     const parent = node.parentId ? deps.node(node.parentId) : undefined;
-    const after = by === "requester" ? "Nothing comes back from it." : `@${peerName(deps.bot(parent?.botId ?? "")?.name ?? "its requester")}, which handed it out, hears it was stopped.`;
-    return { status: 200, text: `Cancelled ${node.id} (${who}): its running and queued turns and its own hand-offs are stopped, and it was told why. ${after}` };
+    const after = by === "requester" ? "Nothing comes back from it." : `@${peerName(deps.name(parent?.botId ?? "") ?? "its requester")}, which handed it out, hears it was stopped.`;
+    return { status: 200, text: `Cancelled ${node.id} (${who}): its running and queued turns, the subagents it opened and its own hand-offs are stopped. ${after}` };
   }
 
   async function handle(asker: Asker, body: unknown): Promise<ControlResult> {
     const parsed = CONTROL_INPUT.safeParse(body);
-    if (!parsed.success) return { status: 400, error: `Give the assignment id and an action: read (view messages or activity, before, after), steer or restart (with a message of 1-${PEER_MESSAGE_MAX} characters), or cancel (message: why).` };
+    if (!parsed.success) return { status: 400, error: `Give the job id and an action: read (view messages or activity, before, after), restart (with a message of 1-${PEER_MESSAGE_MAX} characters), or cancel (message: why). To send it something, use coordinate_bots with job.` };
     const input = parsed.data;
     if (input.action === "read") return read(asker, input);
     if (input.action === "cancel") return cancel(asker, { id: input.id, reason: input.message });
-    return send(asker, { id: input.id, message: input.message, mode: input.action });
+    return restart(asker, input);
   }
 
-  return { read, send, cancel, handle };
+  return { read, restart, cancel, handle };
 }

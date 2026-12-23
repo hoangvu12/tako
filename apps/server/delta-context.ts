@@ -33,8 +33,8 @@ const KINDS_WITH_WORDS: ReadonlySet<Message["kind"]> = new Set(["text", "widget"
 export const saysText = (m: Pick<Message, "kind">): boolean => KINDS_WITH_WORDS.has(m.kind);
 
 /** A Live call's row (kind "call") is a record for people, never context. */
-export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "roomRequest" | "attachments" | "webhookPost">): boolean {
-  return Boolean((saysText(m) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.roomRequest?.phase === "result");
+export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "botJob" | "attachments" | "webhookPost">): boolean {
+  return Boolean((saysText(m) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.botJob?.side === "received");
 }
 
 export interface HandedState {

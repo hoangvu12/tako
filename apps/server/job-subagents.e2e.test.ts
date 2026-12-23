@@ -27,7 +27,7 @@ const ran = (key: string) => turns().filter((turn) => turn.planKey === key).leng
 const prompt = (key: string) => JSON.stringify(turns().findLast((turn) => turn.planKey === key)?.prompt);
 const subagents = async (): Promise<Task[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as { bots: Array<{ id: string; tasks: Task[] }> }).bots.find((bot) => bot.id === press.id)!.tasks;
 const start = (title: string, message: string, device?: string) => ({ tool: "start_thread", arguments: { title, message, ...(device ? { device } : {}) } });
-const ask = (...messages: string[]) => messages.map((message) => ({ arguments: { bot_ids: [press.id], message } }));
+const ask = (...messages: string[]) => messages.map((message) => ({ arguments: { bot_ids: [press.id], title: message.split(":")[0]!, message } }));
 const answers = () => turns().filter((turn) => turn.planKey === "desk-read").flatMap((turn) => turn.reads ?? [])
   .flatMap((read) => /What @Press said: (".*")/.exec(read)?.slice(1).map((words) => JSON.parse(words) as string) ?? []);
 
@@ -35,7 +35,7 @@ const answers = () => turns().filter((turn) => turn.planKey === "desk-read").fla
 async function plan(steps: unknown[], script: Entry[]): Promise<void> {
   for (const one of linked.servers) {
     writeFileSync(one.planPath, JSON.stringify({
-      [desk.id]: { script: [{ key: "desk", match: ["Please have it made"], steps, reply: "Asked." }, { key: "desk-read", match: ["finished assignment"], repeat: true, reply: "Read it." }] },
+      [desk.id]: { script: [{ key: "desk", match: ["Please have it made"], steps, reply: "Asked." }, { key: "desk-read", match: ["finished job"], repeat: true, reply: "Read it." }] },
       [press.id]: { script },
     }));
     rmSync(`${one.planPath}.evidence.jsonl`, { force: true });

@@ -1,6 +1,8 @@
 // The job runtime's public types: one record for every hand-off between bots, one lifecycle, one wake lane.
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
+import type { WorktreeBase } from "../helper-worktree.ts";
 import type { OutputSchema } from "./output.ts";
 
 /** Where the work ultimately started. Immutable down the whole tree. */
@@ -31,6 +33,10 @@ export interface Requester {
   runId?: string;
   /** The requester is a Chief of Staff conversation: its level may flow down. */
   chief?: boolean;
+  /** The Device the asking bot is on, when that is another one: the assignment is a root here and a child there. */
+  device?: string;
+  /** The level the asking turn ran at, when it ran on another Device. */
+  level?: Level;
 }
 
 export type DestinationKind = "work_thread" | "standing_thread" | "room_thread";
@@ -40,6 +46,8 @@ export interface Assignee {
   /** `threadId` is empty only on a legacy-import row that named no thread: the kind is then
    * "standing_thread" and the host resolves or refuses it at dispatch. */
   destination: { kind: DestinationKind; threadId: string };
+  /** The Device that runs it, when that is another one: it takes no turn here, and its state comes from there. */
+  device?: string;
 }
 
 /** work: do it with your own tools. consult: answer from what you know, act
@@ -59,7 +67,8 @@ export type Status =
   | "failed"
   | "cancelled";
 
-export const TERMINAL: readonly Status[] = ["completed", "failed", "cancelled"];
+export type TerminalStatus = "completed" | "failed" | "cancelled";
+export const TERMINAL: readonly Status[] = ["completed", "failed", "cancelled"] satisfies TerminalStatus[];
 
 /** Why it ended the way it did, typed so a requester can branch on it. */
 export type Outcome =
@@ -95,6 +104,29 @@ export interface Helper {
 
 export interface HelperResult { id: string; text: string; given?: true }
 
+export interface JobFolder {
+  cwd: string;
+  /** The first thread it opens gets a git worktree of this commit, and `cwd` becomes that worktree. */
+  worktreeOf?: WorktreeBase;
+}
+
+/** What the requester sent after the brief. */
+export interface Change {
+  id: string;
+  text: string;
+  passedOn?: PassedOnMessage[];
+  /** The question the assignment was parked on when this came. */
+  asked?: string;
+  /** The running turn has it. */
+  given?: true;
+  /** A finished turn had it, or the Device that runs the assignment confirmed it. */
+  read?: true;
+}
+
+/** What the Device that runs an assignment says of it. */
+export type AwayState = Pick<Assignment, "status" | "outcome" | "outcomeDetail" | "stoppedBy" | "level" | "startedAt" | "result" | "output" | "question" | "decide" | "cards">
+  & { threadId: string };
+
 export interface Assignment {
   id: string;
   rootId: string;
@@ -106,6 +138,8 @@ export interface Assignment {
   assignee: Assignee;
   mode: Mode;
   reply: Reply;
+  /** What the requester called it. */
+  title?: string;
   /** The request, harness-stored (at most 12 000 characters). */
   brief: string;
   passedOn?: PassedOnMessage[];
@@ -120,6 +154,9 @@ export interface Assignment {
   status: Status;
   outcome?: Outcome;
   outcomeDetail?: string;
+  stoppedBy?: StoppedBy;
+  /** It ended here and the Device that runs it was not told yet. */
+  stopDue?: true;
   level: Level;
   levelSource: LevelSource;
   /** Turns started for it, including resumes and reruns. */
@@ -139,15 +176,17 @@ export interface Assignment {
   /** The report reached the requester's conversation. */
   reportedAt?: number;
   deliveredAt?: number;
-  rework: boolean;
+  /** The ended assignment this one does again. */
+  redoOf?: string;
+  /** Where the threads it opens work, when the requester chose it. */
+  folder?: JobFolder;
   /** While parked: the exact question for the person. */
   /** Its reply only acknowledged: its requester takes no turn for it (status-reply.ts). */
   statusOnly?: boolean;
   question?: string;
   decide?: true;
-  /** The answer, harness-quoted, carried into the next turn. */
+  /** The person's answer, harness-quoted, carried into the next turn. */
   answer?: string;
-  answeredBy?: Answerer;
   /** While parked on the person's cards (a root): the ids of the cards the
    * turn left open; the answer arrives when the person acts on them. */
   cards?: string[];
@@ -158,12 +197,11 @@ export interface Assignment {
    * reruns it with them once more; no other turn carries them again. */
   carrying?: string[];
   helpers?: Helper[];
+  changes?: Change[];
   /** A peer-review card allowed this before it was sent. */
   approved?: boolean;
   version: 1;
 }
-
-export type Answerer = { kind: "bot"; botId: string };
 
 export interface TurnEvidence {
   toolCalls?: number;
@@ -205,6 +243,8 @@ export interface InboxItem {
 }
 
 export interface EnqueueRequest {
+  /** The id the asking Device gave it; an id that is known already is the same request. */
+  id?: string;
   /** The requesting conversation's own running assignment; absent when a new root opens. */
   parentId?: string;
   origin: Origin;
@@ -212,12 +252,14 @@ export interface EnqueueRequest {
   assignee: Assignee;
   mode?: Mode;
   reply?: Reply;
+  title?: string;
   brief: string;
   passedOn?: PassedOnMessage[];
   doneWhen?: string;
   expecting?: boolean;
   outputSchema?: OutputSchema;
-  rework?: boolean;
+  redoOf?: string;
+  folder?: JobFolder;
   /** The requester's own level and, for a Chief lineage, the Chief
    * conversation's level, as the harness knows them. */
   levels: { own: Level; chief?: Level };
@@ -248,6 +290,8 @@ export interface RunInput {
   asked?: Assignment[];
   /** Results of the threads it opened that no turn of it has had, and the threads still at work. */
   helpers?: { results: string[]; open: Helper[] };
+  /** What the requester sent that no turn of it has had. */
+  changes?: Change[];
   /** For a continued turn: why it continues and, after a step cap, where
    * the steps so far are listed. */
   continuation?: { note: string; handoffPath?: string };
@@ -295,8 +339,6 @@ export interface EnvelopeNames {
   /** The tool the assignee asks the person a question with set answers, when its engine has one: the exact name its
    * model calls. */
   askTool?: string;
-  /** The bot that gave the answer the turn carries, when a bot did (`answeredBy`). */
-  answerer?: string;
 }
 
 /** What the runtime needs from the server. No method may throw into the runtime: a throw is logged and read as "not now". */
@@ -362,4 +404,4 @@ export interface StatusView {
   inbox: InboxItem[];
 }
 
-export const terminal = (status: Status): boolean => TERMINAL.includes(status);
+export const terminal = (status: Status): status is TerminalStatus => TERMINAL.includes(status);

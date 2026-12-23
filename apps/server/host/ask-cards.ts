@@ -1,16 +1,13 @@
 // A bot asks the person with a card in its own conversation: one it asks with its question tool, or the one a NEEDS
-// INPUT line leaves, in work handed on or in its own chat. The person answers it there, by tap or in words, or
-// from the copy in their inbox; the conversation that handed the work on hears that it waits, unless that conversation is
-// the person's inbox, which has the card itself. At Full access a teammate's question goes to its requester instead: its
-// card says who decides and what was picked, and blocks nothing. A card whose work ended, or that a newer question
-// replaced, closes, so nothing stale waits on the person.
+// INPUT line leaves, in a job another bot gave it or in its own chat. The person answers it there, by tap or in words. At
+// Full access a job's question goes to the bot that asked for it instead: its card says who decides and what was picked,
+// and blocks nothing. A card whose work ended, or that a newer question replaced, closes, so nothing stale waits on the person.
 import { formatQuestionAnswers, isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { splitTranscriptAttachments } from "../../web/src/lib/composer-attachments.ts";
 import { movesPastCards, personWait } from "../../../packages/shared/person-wait.ts";
 import { allowsTool, type ToolIdentity } from "../../../packages/shared/tool-scope.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
-import type { RuntimeEvent } from "../contracts.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -18,20 +15,15 @@ import { isStopCommand } from "../stop-command.ts";
 import { needsInputQuestion } from "../runtime-coordinator.ts";
 import { withDefault } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
-import { conversationLanguage } from "../server-lines.ts";
-import { settledWaitingChip } from "../waiting-on-person.ts";
 
 const OPEN_QUESTION = "needs-input-";
 const NEEDS_INPUT_LINE = /^needs input:/i;
 
 export interface AskCardsDeps {
-  store: Pick<Store, "bot" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "taskByThread" | "patchTask">;
+  store: Pick<Store, "bot" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage">;
+  name(botId: string): string | undefined;
   node(id: string): HandoffView | undefined;
-  /** The conversation that handed this one its work, while that work is live. */
-  delegatorOf(threadId: string): { threadId: string; botId?: string } | undefined;
   notify(notification: Notification | null): void;
-  /** On a Team Cloud: what `botId` asks in `threadId` reaches the inbox conversation `inboxThreadId` as a copy. */
-  copiedInto(inboxThreadId: string, botId: string, threadId: string): boolean;
   /** The bot's turn in `threadId` waits on this card's live request. */
   live(threadId: string, requestId: string): boolean;
   /** The parked node's next turn carries the person's answer. */
@@ -41,8 +33,6 @@ export interface AskCardsDeps {
   answerCard(input: { auth: RequestAuth; threadId: string; requestId: string; behavior: "answer"; message: string; engineMessage?: string }): Promise<{ ok: true } | { ok: false; status: number; error: string }>;
   /** The conversation a card in `threadId` was asked in: an inbox copy's original. */
   answeredIn(threadId: string, requestId: string): string;
-  /** A bot on another Device: its card and its chat live on its Owner. */
-  elsewhere(botId: string): (Pick<BotRecord, "id" | "name" | "color"> & { device: string }) | undefined;
 }
 
 /** The name a bot's model calls its question tool by: its engine's, unless the bot's tool selection leaves it out. The
@@ -59,9 +49,6 @@ export function answerableInWords(card: OptionCardData | undefined): card is Opt
   const questions = card!.questionRequest?.questions;
   return !questions || (questions.length === 1 && !questions[0]!.multiSelect && questions[0]!.custom !== false);
 }
-
-export const openQuestion = (rows: readonly Message[]): Message | undefined => rows.findLast((message) =>
-  message.card?.requestId?.startsWith(OPEN_QUESTION) === true && answerableInWords(message.card));
 
 const carriesAttachments = (text: string): boolean => {
   const { images, files } = splitTranscriptAttachments(text);
@@ -93,32 +80,7 @@ const parkedNodeId = (requestId: string): string =>
  * to a card. */
 
 export function createAskCards(deps: AskCardsDeps) {
-  const { store, delegatorOf, notify } = deps;
-  const waitingOnPersonChips = new Map<string, { threadId: string; messageId: string; name: string; kind: string }>();
-
-  function showWaitingOnPersonChip(threadId: string, requestId: string, asker: BotRecord, kind: "approval" | "answer") {
-    const delegator = delegatorOf(threadId);
-    if (!delegator || delegator.threadId === threadId || deps.copiedInto(delegator.threadId, asker.id, threadId)) return;
-    const chip = store.appendMessage(delegator.threadId, { role: "bot", kind: "activity",
-      from: { botId: asker.id, name: asker.name, color: asker.color },
-      tool: { name: `Waiting on your ${kind} in @${asker.name}` },
-      threadRef: { botId: asker.id, threadId, title: store.taskByThread(asker.id, threadId)?.title ?? asker.name },
-    });
-    waitingOnPersonChips.set(`${threadId}:${requestId}`, { threadId: delegator.threadId, messageId: chip.id, name: asker.name, kind });
-  }
-
-  function settleWaitingOnPersonChips(threadId: string, resolved?: Extract<RuntimeEvent, { type: "request.resolved" }>) {
-    for (const [key, chip] of waitingOnPersonChips) {
-      if (resolved ? key !== `${threadId}:${resolved.requestId}` : !key.startsWith(`${threadId}:`)) continue;
-      waitingOnPersonChips.delete(key);
-      const existing = store.messagesFor(chip.threadId).find((message) => message.id === chip.messageId);
-      if (!existing?.tool) continue;
-      store.patchMessage(chip.threadId, chip.messageId, {
-        tool: { ...existing.tool, ...settledWaitingChip(chip.name, chip.kind, resolved?.behavior ?? "deny", resolved?.source ?? "system", conversationLanguage(chip.threadId)) },
-      });
-    }
-  }
-
+  const { store, notify } = deps;
   /** The card a parked question asks with, in place of its NEEDS INPUT line; `card` presets its state. False when it was
    * there already. */
   function questionCard(node: HandoffView, question: string, card: Partial<OptionCardData> = {}): boolean {
@@ -131,63 +93,23 @@ export function createAskCards(deps: AskCardsDeps) {
     const asking = store.messagesFor(node.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.at >= since
       && needsInputQuestion(message.text ?? "") !== undefined);
     const before = asking ? beforeQuestion(asking.text!) : "";
+    const jobPart = node.job ? { jobPart: { id: node.id, part: "question" as const } } : {};
     if (asking && !before) {
-      store.patchMessage(node.threadId, asking.id, { kind: "options", text: asked.question, card: full });
+      store.patchMessage(node.threadId, asking.id, { kind: "options", text: asked.question, card: full, ...jobPart });
       return true;
     }
     if (asking) store.patchMessage(node.threadId, asking.id, { text: before });
-    store.appendMessage(node.threadId, { role: "bot", kind: "options", text: asked.question, card: full });
+    store.appendMessage(node.threadId, { role: "bot", kind: "options", text: asked.question, card: full, ...jobPart });
     return true;
   }
 
-  /** A chip about this parked work is in the conversation that handed it on already. */
-  const chipShown = (parentThreadId: string, node: HandoffView, chip: string) => store.activePath(parentThreadId).some((message) =>
-    message.kind === "activity" && message.threadRef?.threadId === node.threadId && message.tool?.name === chip
-    && message.at >= (node.startedAt ?? node.createdAt));
-
   /** `restored`: a restart parks it again, and nothing already shown is shown twice. */
   function park(node: HandoffView, question: string, restored?: boolean) {
-    if (!node.parentId && node.cards?.length) return;
-    const own = store.bot(node.botId);
-    const away = own ? undefined : deps.elsewhere(node.botId);
-    const bot = own ?? away;
-    if (!bot || (away && node.decide)) return;
-    if (node.decide) {
-      const parent = node.parentId ? deps.node(node.parentId) : undefined;
-      const decider = parent ? store.bot(parent.botId) : undefined;
-      questionCard(node, question, { decider: decider?.name ?? bot.name });
-      return;
-    }
-    const parent = node.parentId ? deps.node(node.parentId) : undefined;
-    const title = store.taskByThread(bot.id, node.threadId)?.title ?? "Teammate work";
-    const device = away ? { device: away.device } : {};
-    const chip = `${bot.name} needs your input: ${withDefault(question).question.slice(0, 180)}`;
-    const liveParent = parent && store.taskByThread(parent.botId, parent.threadId) ? parent : undefined;
-    const asksWithCard = Boolean(node.parentId && !node.cards?.length);
-    const posted = asksWithCard && !away && questionCard(node, question);
-    if (restored && (asksWithCard && !away ? !posted : !liveParent || chipShown(liveParent.threadId, node, chip))) return;
-    if (liveParent && !(asksWithCard && deps.copiedInto(liveParent.threadId, bot.id, node.threadId))) {
-      store.appendMessage(liveParent.threadId, {
-        role: "bot", kind: "activity",
-        from: { botId: bot.id, name: bot.name, color: bot.color },
-        tool: { name: chip, ok: true },
-        threadRef: { botId: bot.id, threadId: node.threadId, title, ...device },
-      });
-      store.patchTask(liveParent.botId, liveParent.threadId, { unread: true });
-    }
-    if (away) return;
-    store.patchTask(bot.id, node.threadId, { unread: true });
-    if (node.cards?.length) return;
-    notify(buildNotification(asksWithCard ? "question" : "delegation-settled", bot, node.threadId, withDefault(question).question,
-      { avatarUrl: own?.avatarUrl }));
-  }
-
-  const openQuestionIn = (threadId: string): Message | undefined => openQuestion(store.messagesFor(threadId));
-
-  /** The person's own words answered the teammate parked in this conversation: its card says what they answered. */
-  function answeredInWords(threadId: string, text: string): void {
-    const asked = openQuestionIn(threadId);
-    if (asked?.card) store.patchMessage(threadId, asked.id, { card: { ...asked.card, answered: "answer", answeredText: text } });
+    const bot = store.bot(node.botId);
+    if (!bot || node.cards?.length) return;
+    const posted = questionCard(node, question, node.decide ? { decider: deps.name(node.requester.botId!) ?? bot.name } : {});
+    if (node.decide || (restored && !posted)) return;
+    notify(buildNotification("question", bot, node.threadId, withDefault(question).question, { avatarUrl: bot.avatarUrl }));
   }
 
   /** A bot asked a new question: its earlier open questions in that conversation, which no turn waits on any more, are
@@ -223,13 +145,13 @@ export function createAskCards(deps: AskCardsDeps) {
     }
   }
 
-  /** Work handed on ended: a question it left open no longer waits, and its card says why (Stop, an expired wait, or
+  /** A job ended: a question it left open no longer waits, and its card says why (Stop, an expired wait, or
    * closed), a question its requester was still deciding too. */
   function closed(node: HandoffView): void {
-    if (!node.parentId) return;
+    if (!node.job) return;
     for (const message of store.messagesFor(node.threadId)) {
       const card = message.card;
-      if (!card?.requestId || !(card.requestId.startsWith(`${OPEN_QUESTION}${node.id}-`) || (message.at >= node.createdAt && ownQuestionCard(message)))) continue;
+      if (!card?.requestId || message.jobPart?.id !== node.id || !ownQuestionCard(message)) continue;
       const deciding = card.decider !== undefined && !card.answered;
       if ((!deciding && liveCardKind(card) === null) || deps.live(node.threadId, card.requestId)) continue;
       const { decider: _decider, ...rest } = card;
@@ -280,5 +202,5 @@ export function createAskCards(deps: AskCardsDeps) {
     questionCard({ id: `${botId}-${turnId}`, threadId, botId, executions: 1, createdAt: reply.at, startedAt: reply.at } as HandoffView, question);
   }
 
-  return { park, closed, askedAgain, movedOn, answerParked, answeredInWords, typed, ownQuestion, showWaitingOnPersonChip, settleWaitingOnPersonChips };
+  return { park, closed, askedAgain, movedOn, answerParked, typed, ownQuestion };
 }

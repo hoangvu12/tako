@@ -5,10 +5,10 @@ export const ASSIGNMENT_CONTROL_TOOL = "assignment_control";
 
 export const ASSIGNMENT_CONTROL_DEFINITION = {
   name: ASSIGNMENT_CONTROL_TOOL,
-  description: "Read, steer or cancel an assignment you handed out, or one under it. read: its chat, newest first; view activity adds steps; older: before; from the start: after -1. steer: message reaches its running turn between tool calls; restart: stops that turn and reruns it with message. cancel: stops it and its hand-offs, tells it message as why; nothing comes back. Told to run fewer: cancel the extras, start no replacement.",
+  description: "Read, restart or cancel a job you gave another bot, or one under it. read: its chat, newest first; view activity adds steps; older: before; from the start: after -1. restart: stops its running turn and reruns it with message. cancel: stops it and everything it started, tells it message as why; nothing comes back. To add something to it, use coordinate_bots with its id. Told to run fewer: cancel the extras, start no replacement.",
   inputSchema: { type: "object", additionalProperties: false, properties: {
     id: { type: "string" },
-    action: { type: "string", enum: ["read", "steer", "restart", "cancel"] },
+    action: { type: "string", enum: ["read", "restart", "cancel"] },
     message: { type: "string" },
     view: { type: "string", enum: ["messages", "activity"] },
     before: { type: "integer", minimum: 0 },

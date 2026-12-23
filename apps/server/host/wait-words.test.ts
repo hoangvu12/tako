@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { HandoffView } from "../coordinator.ts";
-import { createQueuedNotes, createWaitWords, QUEUED_NOTE_AFTER_MS, type QueuedNotesDeps } from "./wait-words.ts";
+import { createWaitWords } from "./wait-words.ts";
 
 const words = () => {
   const held: [string, string][] = [];
@@ -26,41 +25,5 @@ describe("how a held send reads", () => {
   it("says why", () => {
     expect(words().waits.queued("t", "capacity")).toBe("Queued. Starts when this bot has a free thread slot.");
     expect(words().waits.queued("t", undefined)).toBeUndefined();
-  });
-});
-
-describe("a hand-off held a while", () => {
-  const node = { id: "h", threadId: "t", botId: "b", lastProgressAt: 0, status: "queued" } as HandoffView;
-  const notes = (over: Partial<QueuedNotesDeps> = {}, now = QUEUED_NOTE_AFTER_MS) => {
-    const posted: string[] = [];
-    const note = createQueuedNotes({ now: () => now, language: () => undefined, botName: () => "Ops", parent: () => ({ threadId: "p" }) as HandoffView, post: (_p, _n, line) => posted.push(line), live: () => true,
-      threadBusy: () => false, slots: () => ({ busy: [], limit: 16 }), waitsForComputer: () => false, behindPerson: () => undefined, ...over });
-    return { note, posted };
-  };
-
-  it("says which limit, once", () => {
-    const { note, posted } = notes({ slots: () => ({ busy: [{ threadId: "a", title: "A" }, { threadId: "c", title: "C" }], limit: 2 }) });
-    note(node);
-    note(node);
-    expect(posted).toEqual(["Ops hasn't started this yet: it's already running 2 of 2 threads at once."]);
-  });
-
-  it("names an earlier turn in its thread", () => {
-    const thread = notes({ threadBusy: () => true });
-    thread.note(node);
-    expect(thread.posted).toEqual(["Ops hasn't started this yet: an earlier turn in that thread is still running."]);
-  });
-
-  it("stays quiet for a short hold, a computer's wait and a person's open card, which say so themselves", () => {
-    const busy = { threadBusy: () => true };
-    for (const { over, at, row } of [
-      { over: busy, at: QUEUED_NOTE_AFTER_MS - 1, row: node },
-      { over: { ...busy, waitsForComputer: () => true }, at: QUEUED_NOTE_AFTER_MS, row: node },
-      { over: { ...busy, behindPerson: () => ({ kind: "question" as const, title: "Pick" }) }, at: QUEUED_NOTE_AFTER_MS, row: node },
-    ]) {
-      const { note, posted } = notes(over, at);
-      note(row);
-      expect(posted).toEqual([]);
-    }
   });
 });

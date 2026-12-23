@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { HandoffView } from "../coordinator.ts";
 import type { BotRecord, Message } from "../store.ts";
-import { createSignInSettle, lineSettlesSignIn, signInAnsweredNote, signInChatPrompt, type SignInSettleDeps } from "./sign-in-settle.ts";
+import { createSignInSettle, lineSettlesSignIn, type SignInSettleDeps } from "./sign-in-settle.ts";
 
 function world(parked?: Partial<HandoffView>) {
   let rows: Message[] = [];
@@ -34,50 +34,26 @@ function world(parked?: Partial<HandoffView>) {
 const card = (site = "notion.so") => ({ kind: "signin" as const, text: `Sign in to ${site}`, signIn: { url: `https://${site}`, site, place: "browser" as const } });
 
 describe("a sign-in the person answers in the chat", () => {
-  it("carries work handed on along with the person's line, instead of leaving it parked", () => {
-    const w = world({ parentId: "root", cards: ["m1"] });
-    w.add(card());
-    expect(w.settle.answerInChat("dachs", "work", "Bin angemeldet")).toBe(true);
-    expect(w.answered).toEqual([{ messageId: "m1", text: signInChatPrompt("notion.so", "Bin angemeldet") }]);
-    expect(w.released).toEqual([]);
-    expect(w.rows()[0]!.signIn).toMatchObject({ answeredInChat: true });
-    expect(w.handedBack).toEqual(["dachs"]);
-  });
-
   it("ends a person's own parked conversation, which goes on with the turn their line starts", () => {
     const w = world({ cards: ["m1"] });
     w.add(card());
-    expect(w.settle.answerInChat("dachs", "work", "Bin angemeldet")).toBe(false);
+    w.settle.answerInChat("dachs", "work", "Bin angemeldet");
     expect(w.released).toEqual(["m1"]);
     expect(w.answered).toEqual([]);
+    expect(w.rows()[0]!.signIn).toMatchObject({ answeredInChat: true });
+    expect(w.handedBack).toEqual(["dachs"]);
   });
 
   it("tells the turn the person's line starts that it answered the sign-in, so the bot checks the page instead of asking again", () => {
     const w = world({ cards: ["m1"] });
     w.add(card());
-    const notes: string[] = [];
-    expect(w.settle.answerInChat("dachs", "work", "done", (note) => notes.push(note))).toBe(false);
-    expect(notes).toEqual([signInAnsweredNote(["notion.so"], "done")]);
-    expect(notes[0]).toMatch(/signed in to notion\.so.*do not ask/i);
+    expect(w.settle.answerInChat("dachs", "work", "done")).toMatch(/signed in to notion\.so.*do not ask/i);
 
     const quiet = world();
     quiet.add(card("example.com"));
-    const skipped: string[] = [];
-    quiet.settle.answerInChat("dachs", "work", "skip it, just use the public page", (note) => skipped.push(note));
-    expect(skipped[0]).toMatch(/skipped the sign-in to example\.com/);
+    expect(quiet.settle.answerInChat("dachs", "work", "skip it, just use the public page")).toMatch(/skipped the sign-in to example\.com/);
 
-    const none = world();
-    const nothing: string[] = [];
-    none.settle.answerInChat("dachs", "work", "done", (note) => nothing.push(note));
-    expect(nothing).toEqual([]);
-  });
-
-  it("adds no note when work handed on carries the line itself", () => {
-    const w = world({ parentId: "root", cards: ["m1"] });
-    w.add(card());
-    const notes: string[] = [];
-    expect(w.settle.answerInChat("dachs", "work", "done", (note) => notes.push(note))).toBe(true);
-    expect(notes).toEqual([]);
+    expect(world().settle.answerInChat("dachs", "work", "done")).toBe("");
   });
 });
 
@@ -91,14 +67,6 @@ describe("which of the person's lines settle an open sign-in card", () => {
 });
 
 describe("a sign-in settled without the person pressing Done", () => {
-  it("settles the cards work waits on when another bot passes on an answer", () => {
-    const w = world();
-    w.add(card());
-    w.add(card("github.com"));
-    w.settle.answeredElsewhere({ id: "as_1", threadId: "work", botId: "dachs", cards: ["m2"] } as HandoffView);
-    expect(w.rows().map((row) => row.signIn?.answeredInChat ?? false)).toEqual([false, true]);
-  });
-
   it("is done once the bot goes on with that site in the same turn, and keeps waiting otherwise", () => {
     const w = world();
     w.add(card());

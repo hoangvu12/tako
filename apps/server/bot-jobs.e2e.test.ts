@@ -1,0 +1,195 @@
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+
+import type { LinkedServer } from "./testing/linked-servers.ts";
+import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
+
+let bots: ScriptedBots;
+let server: LinkedServer;
+
+const ask = (to: ScriptedBot, title: string, message: string, more: object = {}) => ({ arguments: { bot_ids: [to.id], title, message, ...more } });
+const ended = { match: ["Read it with assignment_status"], repeat: true, reply: "Read it." };
+const pair = async (name: string, level?: "ask"): Promise<[ScriptedBot, ScriptedBot]> => [await bots.bot(server, `${name} Desk`), await bots.bot(server, `${name} Press`, level)];
+const states = async (bot: ScriptedBot) => Object.fromEntries((await bots.jobLines(bot)).map((line) => [line.title, line.state]));
+const jobId = async (bot: ScriptedBot, title: string) => (await bots.jobLines(bot)).find((line) => line.title === title)!.id;
+
+beforeAll(async () => {
+  bots = await launchScriptedBots(["desktop-d"]);
+  server = bots.servers[0]!;
+}, 120_000);
+
+afterAll(async () => { await bots?.close(); }, 60_000);
+
+it.concurrent("keeps two requests and a change in one conversation, as two jobs with the right answer each", async () => {
+  const [desk, press] = await pair("Two");
+  bots.script(desk,
+    { key: "two-ask", match: ["TWO-GO"], steps: [ask(press, "Menu", "TWO-MENU: print the menu"), ask(press, "Card", "TWO-CARD: print the card")], reply: "Asked." },
+    { key: "two-read", ...ended });
+  bots.script(press,
+    { key: "two-menu", match: ["TWO-MENU"], readyFile: bots.gate("menu-runs"), gateFile: bots.gate("menu"), echoSteered: true, reply: "Menu printed" },
+    { key: "two-card", match: ["TWO-CARD"], reply: "Card printed" });
+  await bots.say(desk, "TWO-GO");
+  await bots.reached("menu-runs");
+  const menu = await jobId(desk, "Menu");
+  bots.script(desk, { key: "two-change", match: ["TWO-BLUE"], steps: [{ arguments: { job: menu, message: "TWO-CHANGE: on blue paper" } }], reply: "Told them." });
+  await bots.say(desk, "TWO-BLUE");
+  await soon(() => bots.ran("two-change")).toEqual(1);
+  bots.open("menu");
+
+  await soon(() => bots.answers(desk).length).toEqual(2);
+  const answers = bots.answers(desk);
+  expect(answers.find((answer) => answer.startsWith("Menu printed"))).toContain("TWO-CHANGE: on blue paper");
+  expect(answers).toContain("Card printed");
+  expect(await states(desk)).toEqual({ Menu: "replied", Card: "replied" });
+  expect(await states(press)).toEqual({ Menu: "replied", Card: "replied" });
+
+  const halves = await bots.half(press, desk);
+  expect(halves).toHaveLength(1);
+  const rows = (await bots.messages(server, halves[0]!.threadId)).filter((row) => row.jobPart && !row.forModel);
+  const card = await jobId(desk, "Card");
+  expect(rows.filter((row) => row.jobPart!.id === menu).map((row) => row.jobPart!.part)).toEqual(["request", "change", "answer"]);
+  expect(rows.filter((row) => row.jobPart!.id === card).map((row) => row.jobPart!.part)).toEqual(["request", "answer"]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("asks in words, takes the answer as part of the same job, and does an ended one again as a new job", async () => {
+  const [desk, press] = await pair("Ask");
+  bots.script(desk,
+    { key: "ask-go", match: ["ASK-GO"], steps: [ask(press, "Poster", "ASK-POSTER: print the poster")], reply: "Asked." },
+    { key: "ask-question", match: ["is blocked on a question"], reply: "I'll find out." },
+    { key: "ask-read", ...ended });
+  bots.script(press,
+    { key: "ask-poster", match: ["ASK-POSTER"], reply: "NEEDS INPUT: Which paper?" },
+    { key: "ask-matte", match: ["ASK-MATTE"], reply: "Printed on matte." },
+    { key: "ask-again", match: ["ASK-BIGGER"], reply: "Printed bigger." });
+  await bots.say(desk, "ASK-GO");
+  await soon(() => bots.ran("ask-question")).toEqual(1);
+  const poster = await jobId(desk, "Poster");
+  bots.script(desk, { key: "ask-answer", match: ["ASK-TELL"], steps: [{ arguments: { job: poster, message: "ASK-MATTE: matte paper" } }], reply: "Told them." });
+  await bots.say(desk, "ASK-TELL");
+  await soon(() => bots.answers(desk)).toEqual(["Printed on matte."]);
+  expect(await states(desk)).toEqual({ Poster: "replied" });
+
+  bots.script(desk, { key: "ask-redo", match: ["ASK-REDO"], steps: [{ arguments: { job: poster, message: "ASK-BIGGER: twice the size" } }], reply: "Sent." });
+  await bots.say(desk, "ASK-REDO");
+  await soon(() => bots.answers(desk)).toEqual(["Printed on matte.", "Printed bigger."]);
+  const lines = await bots.jobLines(desk);
+  expect(lines.map((line) => [line.title, line.state, line.redoOf])).toEqual([["Poster", "replied", undefined], ["Poster", "replied", poster]]);
+  expect(await bots.half(press, desk)).toHaveLength(1);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("leaves a permission card open when the asking bot sends more to the job", async () => {
+  const [desk, press] = await pair("Card", "ask");
+  bots.script(desk,
+    { key: "perm-go", match: ["PERM-GO"], steps: [ask(press, "Export", "PERM-EXPORT: remove the old export")], reply: "Asked." },
+    { key: "perm-read", ...ended });
+  bots.script(press, { key: "perm-export", match: ["PERM-EXPORT"], approve: { tool_name: "Bash", input: { command: "rm -rf old-export" } }, echoSteered: true, reply: "Removed", replyIfDenied: "Not removed" });
+  await bots.say(desk, "PERM-GO");
+  await soon(() => states(desk)).toEqual({ Export: "needs-ok" });
+  const line = (await bots.jobLines(desk))[0]!, [half] = await bots.half(press, desk);
+  expect(line.at).toMatchObject({ botId: press.id, threadId: half!.threadId });
+  bots.script(desk, { key: "perm-more", match: ["PERM-MORE"], steps: [{ arguments: { job: line.id, message: "PERM-OTHER: use another file" } }], reply: "Told them." });
+  await bots.say(desk, "PERM-MORE");
+  await soon(() => bots.ran("perm-more")).toEqual(1);
+  expect(await states(desk)).toEqual({ Export: "needs-ok" });
+  const card = (await bots.messages(server, half!.threadId)).find((row) => row.id === line.at!.messageId)!.card!;
+  expect(card.answered).toBeUndefined();
+
+  expect((await bots.api(server, "POST", `threads/${half!.threadId}/respond`, { requestId: card.requestId, behavior: "allow" })).status).toBe(200);
+  await soon(() => bots.answers(desk)).toEqual([expect.stringMatching(/^Removed.*PERM-OTHER: use another file/s)]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("shows the person where a question waits, and takes the asking bot's words as its answer", async () => {
+  const [desk, press] = await pair("Size", "ask");
+  bots.script(desk,
+    { key: "size-go", match: ["SIZE-GO"], steps: [ask(press, "Banner", "SIZE-BANNER: print the banner")], reply: "Asked." },
+    { key: "size-waits", match: ["waiting on"], reply: "It waits on you." },
+    { key: "size-read", ...ended });
+  bots.script(press,
+    { key: "size-banner", match: ["SIZE-BANNER"], reply: "NEEDS INPUT: How long?" },
+    { key: "size-long", match: ["SIZE-TWO"], reply: "Printed two metres." });
+  await bots.say(desk, "SIZE-GO");
+  await soon(() => states(desk)).toEqual({ Banner: "needs-answer" });
+  const line = (await bots.jobLines(desk))[0]!, [half] = await bots.half(press, desk);
+  const asked = async () => (await bots.messages(server, half!.threadId)).find((row) => row.id === line.at!.messageId)!;
+  expect(line.at).toMatchObject({ botId: press.id, threadId: half!.threadId });
+  expect((await asked()).jobPart).toEqual({ id: line.id, part: "question" });
+  bots.script(desk, { key: "size-tell", match: ["SIZE-TELL"], steps: [{ arguments: { job: line.id, message: "SIZE-TWO: two metres" } }], reply: "Told them." });
+  await bots.say(desk, "SIZE-TELL");
+  await soon(() => bots.answers(desk)).toEqual(["Printed two metres."]);
+  expect(await states(desk)).toEqual({ Banner: "replied" });
+  expect((await asked()).card).toMatchObject({ answered: "answer", answeredBy: { kind: "bot", name: "Size Desk" } });
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("stops one job from the asking chat: the other goes on, and the asking bot isn't started for the stopped one", async () => {
+  const [desk, press] = await pair("Stop");
+  bots.script(desk,
+    { key: "stop-go", match: ["STOP-GO"], steps: [ask(press, "Flyer", "STOP-FLYER: print the flyer"), ask(press, "Badge", "STOP-BADGE: print the badge")], reply: "Asked." },
+    { key: "stop-read", ...ended });
+  bots.script(press,
+    { key: "stop-flyer", match: ["STOP-FLYER"], steps: [{ tool: "start_thread", arguments: { title: "Flyer page", message: "STOP-PART: draw it" } }], reply: "I've started a subagent." },
+    { key: "stop-part", match: ["STOP-PART"], readyFile: bots.gate("flyer-part"), gateFile: bots.gate("never"), reply: "Never said." },
+    { key: "stop-badge", match: ["STOP-BADGE"], readyFile: bots.gate("badge-runs"), gateFile: bots.gate("badge"), reply: "Badge printed." });
+  await bots.say(desk, "STOP-GO");
+  await Promise.all([bots.reached("flyer-part"), bots.reached("badge-runs")]);
+  const flyer = await jobId(desk, "Flyer");
+  expect((await bots.api(server, "POST", `bots/${desk.id}/bot-jobs/${flyer}/stop`)).status).toBe(200);
+  await soon(() => states(desk)).toEqual({ Flyer: "stopped", Badge: "working" });
+  expect((await bots.jobLines(desk)).find((line) => line.id === flyer)!.stoppedBy).toEqual({ kind: "person" });
+  const [half] = await bots.half(press, desk);
+  await soon(async () => (await bots.messages(server, half!.threadId)).flatMap((row) => row.opened ?? []).map((one) => [one.title, one.state])).toEqual([["Flyer page", "stopped"]]);
+  expect((await bots.tasks(press)).find((task) => task.title === "Flyer page")!.busy).toBeFalsy();
+  bots.open("badge");
+
+  await soon(() => bots.answers(desk)).toEqual(["Badge printed."]);
+  await bots.settled(desk);
+  expect(bots.ran("stop-read")).toBe(1);
+  expect(await states(desk)).toEqual({ Flyer: "stopped", Badge: "replied" });
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("takes the person's answer from the working bot's own chat, by the job's id", async () => {
+  const [desk, press] = await pair("Own");
+  bots.script(desk,
+    { key: "own-go", match: ["OWN-GO"], steps: [ask(press, "Colour", "OWN-COLOUR: ask your person which colour")], reply: "Asked." },
+    { key: "own-question", match: ["is blocked on a question"], reply: "They'll say." },
+    { key: "own-read", ...ended });
+  bots.script(press, { key: "own-colour", match: ["OWN-COLOUR"], reply: "NEEDS INPUT: Which colour?" });
+  await bots.say(desk, "OWN-GO");
+  await soon(() => bots.ran("own-question")).toEqual(1);
+  const colour = await jobId(press, "Colour");
+  bots.script(press, { key: "own-told", match: ["OWN-GREEN"], steps: [{ tool: "list_threads" }, { arguments: { job: colour, message: "Green, they said." } }], reply: "Passed on." });
+  await bots.say(press, "OWN-GREEN: that one in green");
+
+  await soon(() => bots.answers(desk)).toEqual(["Green, they said."]);
+  expect(bots.prompt("own-told")).toContain(`[Job ${colour} from Own Desk: \\"Colour\\"`);
+  expect(await states(desk)).toEqual({ Colour: "replied" });
+  const [half] = await bots.half(press, desk);
+  expect((await bots.messages(server, half!.threadId)).filter((row) => row.jobPart?.part === "answer" && !row.forModel).map((row) => row.text)).toEqual(["Green, they said."]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("lets the person read a chat between two bots, but not write in it", async () => {
+  const [desk, press] = await pair("Read");
+  bots.script(desk, { key: "read-go", match: ["READ-GO"], steps: [ask(press, "Note", "READ-NOTE: say hello")], reply: "Asked." }, { key: "read-read", ...ended });
+  bots.script(press, { key: "read-note", match: ["READ-NOTE"], reply: "Hello." });
+  await bots.say(desk, "READ-GO");
+  await soon(() => bots.answers(desk)).toEqual(["Hello."]);
+  const { threadId } = (await bots.half(press, desk))[0]!;
+  const before = await bots.messages(server, threadId);
+  const request = before.find((row) => row.jobPart?.part === "request")!;
+  const send = (path: string, body: object) => bots.api(server, "POST", `bots/${press.id}/${path}`, { threadId, ...body });
+  const refused = await Promise.all([
+    send("messages", { text: "Say it again" }),
+    send("messages", { text: "Say it again", mode: "goal" }),
+    send(`messages/${request.id}/edit`, { text: "Say goodbye" }),
+    send(`messages/${request.id}/truncate`, {}),
+    send("active-branch", { messageId: request.id }),
+    send("clear", {}),
+  ]);
+  expect(refused.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403, 403]);
+  expect(await bots.messages(server, threadId)).toEqual(before);
+  expect((await bots.tasks(press)).find((task) => task.threadId === threadId)!.unread).toBeFalsy();
+}, 120_000);
