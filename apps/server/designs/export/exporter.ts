@@ -18,7 +18,7 @@ import { createUniqueNames, fileName, webName } from "./names.ts";
 import { STYLES_FILE, stylesFor } from "./page.ts";
 
 export interface ExportOrder { format: DesignExportFormat; scale: DesignExportScale; node?: string }
-export interface ExportedFile { name: string; bytes: Uint8Array | string; screen?: { w?: number; h?: number } }
+export interface ExportedFile { name: string; bytes: Uint8Array | string; screen?: { w?: number; h?: number; asPictures?: string[] } }
 
 const SCREEN_MS = 120_000;
 const FILES = "files";
@@ -33,7 +33,7 @@ const onlyScreen = (design: Design, id: string): Design => ({ ...design, screens
 
 export function createExporter(dir: string) {
   const paintBesideTheChats = createPainter(SCREEN_MS);
-  const order = <Kind extends "picture" | "page">(design: Design, screen: string, exports: ExportJob["exports"]) =>
+  const order = <Kind extends "picture" | "svg" | "page">(design: Design, screen: string, exports: ExportJob["exports"]) =>
     paintBesideTheChats<ExportReply<Kind>>({ exports, design: onlyScreen(design, screen), folder: filesFolder(dir, design.botId) } satisfies ExportJob);
 
   async function* pictures(design: Design, screens: readonly string[], { format, scale, node }: ExportOrder & { format: DesignPictureFormat }): AsyncGenerator<ExportedFile> {
@@ -45,6 +45,17 @@ export function createExporter(dir: string) {
       if ("problem" in reply) throw new Error(reply.problem);
       const { bytes, w, h } = reply;
       yield { name: `${unique(fileName(name, id === screen ? `screen-${nth + 1}` : type))}${ending}`, bytes, screen: { w, h } };
+    }
+  }
+
+  async function* svgs(design: Design, screens: readonly string[], node?: string): AsyncGenerator<ExportedFile> {
+    const unique = createUniqueNames();
+    for (const [nth, screen] of screens.entries()) {
+      const id = node ?? screen, { name, type } = design.nodes[id]!;
+      const reply = await order<"svg">(design, screen, { as: "svg", node: id });
+      if ("problem" in reply) throw new Error(reply.problem);
+      const { text, ...about } = reply;
+      yield { name: `${unique(fileName(name, id === screen ? `screen-${nth + 1}` : type))}.svg`, bytes: text, screen: about };
     }
   }
 
@@ -81,6 +92,7 @@ export function createExporter(dir: string) {
       throw new Error(Object.hasOwn(stored.nodes, node) ? `${node} is in a Shared part, which lies nowhere on the Canvas. Export a placement of it.` : `There is no node with the id ${JSON.stringify(node)} in ${name}.`);
     }
     const screens = screen === undefined ? inWrittenOrder(design) : [screen];
+    if (format === "svg") return yield* svgs(design, screens, node);
     if (format !== "html") return yield* pictures(design, screens, { format, scale, node });
     if (screen !== node) throw new Error(`HTML is made of whole Screens, and ${JSON.stringify(node)} is a part of ${JSON.stringify(screen)}. Export that one, or this part as a picture.`);
     yield* pages(design, screens);

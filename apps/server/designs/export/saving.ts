@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { ExportedFile } from "./exporter.ts";
 
 export type ExportedFiles = AsyncIterable<ExportedFile> | Iterable<ExportedFile>;
-export interface SavedScreen { name: string; w?: number; h?: number }
+export interface SavedScreen { name: string; w?: number; h?: number; asPictures?: string[] }
 
 export async function saveIn(folder: string, files: ExportedFiles, isWanted: () => boolean, saved?: (screens: number) => void): Promise<SavedScreen[] | null> {
   const screens: SavedScreen[] = [];

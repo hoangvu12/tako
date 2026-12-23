@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { inWrittenOrder } from "../../../../../packages/shared/design/canvas-order";
 import type { Design } from "../../../../../packages/shared/design/design";
-import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, type DesignExportFormat, type DesignExportScale } from "../../../../../packages/shared/design/export";
+import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, isPictureFormat, type DesignExportFormat, type DesignExportScale } from "../../../../../packages/shared/design/export";
 import { pillCls, pillPrimaryCls, rowCls, RowText, SelectRow } from "../ListRows";
 import { MENU_SHEET } from "../menu-recipe";
 import type { MenuMotion } from "../MenuMotion";
@@ -15,7 +15,7 @@ import { exportDesign, type ShownExport } from "./design-exports";
 export const ALL_SCREENS = "";
 export interface ExportChoice { screen: string; format: DesignExportFormat; scale: DesignExportScale }
 
-const FORMAT_NAMES: Record<DesignExportFormat, string> = { png: "PNG", jpeg: "JPEG", webp: "WebP", html: "HTML" };
+const FORMAT_NAMES: Record<DesignExportFormat, string> = { png: "PNG", jpeg: "JPEG", webp: "WebP", svg: "SVG", html: "HTML" };
 const FORMATS = DESIGN_EXPORT_FORMATS.map((value) => ({ value, label: FORMAT_NAMES[value] }));
 const SCALES = DESIGN_EXPORT_SCALES.map((scale) => ({ value: String(scale), label: `${scale}×` }));
 const DIMS = "transition-opacity duration-150 ease-out motion-reduce:transition-none";
@@ -46,7 +46,7 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
   const options = screens.length > 1 ? [{ value: ALL_SCREENS, label: t("design.export.all", { count: screens.length }) }, ...names] : names;
   const screen = options.some(({ value }) => value === choice.screen) ? choice.screen : options[0]!.value;
   const isWorking = shown?.state === "working", hasFailed = shown?.state === "failed";
-  const hasSize = choice.format !== "html";
+  const hasSize = isPictureFormat(choice.format);
   const start = () => void exportDesign(botId, design.id, {
     format: choice.format,
     ...(hasSize ? { scale: choice.scale } : {}),
@@ -66,15 +66,13 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
     >
       <div inert={isWorking} className={cn("flex flex-col gap-0.5", DIMS, isWorking && "opacity-50")}>
         <SelectRow title={t("design.export.screens")} value={screen} options={options} onChange={(next) => onChoice({ ...choice, screen: next })} />
-        <div className={rowCls}>
-          <RowText title={t("design.export.format")} />
-          <Segmented aria-label={t("design.export.format")} value={choice.format} options={FORMATS} onChange={(format) => onChoice({ ...choice, format })} />
-        </div>
+        <SelectRow title={t("design.export.format")} value={choice.format} options={FORMATS} onChange={(format) => onChoice({ ...choice, format })} />
         <div inert={!hasSize} className={cn(rowCls, DIMS, !hasSize && "opacity-40")}>
           <RowText title={t("design.export.size")} />
           <Segmented aria-label={t("design.export.size")} value={String(choice.scale)} options={SCALES} onChange={(scale) => onChoice({ ...choice, scale: Number(scale) as DesignExportScale })} />
         </div>
       </div>
+      <Reveal>{shown?.state === "saved" && shown.note && <p className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-ink-secondary">{shown.note}</p>}</Reveal>
       <Reveal>{hasFailed && <p role="alert" className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-danger">{shown.error}</p>}</Reveal>
       <div className="mt-1.5 flex items-center gap-2 px-2 pb-1">
         <span role="status" className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tabular-nums text-ink-secondary">

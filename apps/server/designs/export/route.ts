@@ -10,7 +10,7 @@ import type { createDownloads } from "./downloads.ts";
 import type { ExportOrder } from "./exporter.ts";
 import { zipLength, zipOf } from "./zip-stream.ts";
 
-const TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".zip": "application/zip" };
+const TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".zip": "application/zip" };
 
 export function orderIn({ format, scale = 1, node }: { format?: unknown; scale?: unknown; node?: unknown }): ExportOrder | { problem: string } {
   const [known, times] = [DESIGN_EXPORT_FORMATS.find((one) => one === format), DESIGN_EXPORT_SCALES.find((one) => one === scale)];

@@ -125,12 +125,21 @@ it("leaves nothing behind of an export that a stop of the server broke off", asy
   await expect.poll(() => existsSync(join(exports, id)), POLL).toBe(false);
 }, 240_000);
 
+it("gives the person one Screen as an SVG, and says what in it is a picture", async () => {
+  const { design } = await drawn(bot, "Rings", `for (const name of ["Ring", "Plain"]) Insert("canvas", { type: "frame", name, width: 80, height: 80, background: name === "Ring" ? "conic-gradient(#e4572e, #29335c)" : "#e4572e" });`);
+  const { screens } = await api("GET", designPath(bot.id, design.id));
+  const ring = await ready(design, { format: "svg", screen: screens[0] });
+  expect(ring.note).toBe("Conic gradients are pictures inside ring.svg, not shapes.");
+  expect(await downloaded(design, ring)).toMatchObject({ name: "ring.svg", type: "image/svg+xml" });
+  expect((await ready(design, { format: "svg", screen: screens[1] })).note).toBeUndefined();
+}, 60_000);
+
 it("says why an export can't be made", async () => {
   const { design } = await drawn(bot, "Wall", `Insert("canvas", { type: "frame", name: "Wall", width: 5000, height: 5000 });`);
   const { id } = await start(design, { format: "png", scale: 3 });
   await expect.poll(() => api("GET", designExportPath(bot.id, design.id, id)), POLL).toMatchObject({ state: "failed", error: expect.stringContaining("15000 x 15000 pixels") });
   await api("GET", designExportFilePath(bot.id, design.id, id), undefined, 409);
-  expect(await api("POST", designExportsPath(bot.id, design.id), { format: "gif" }, 400)).toEqual({ error: "format is one of png, jpeg, webp, html." });
+  expect(await api("POST", designExportsPath(bot.id, design.id), { format: "gif" }, 400)).toEqual({ error: "format is one of png, jpeg, webp, svg, html." });
   await api("DELETE", designPath(bot.id, design.id));
   expect(await api("POST", designExportsPath(bot.id, design.id), { format: "png" }, 404)).toEqual({ error: "This Design was deleted." });
 }, 60_000);
