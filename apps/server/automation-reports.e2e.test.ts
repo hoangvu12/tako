@@ -199,6 +199,24 @@ it("reports an outside event's run into the main chat too, from a conversation o
   expect(existsSync(join(s.dataDir, "room-plan.json"))).toBe(true);
 }, 120_000);
 
+it("lets an outside event's run open a thread, keeps that thread outside work, and reports its result into the main chat", async () => {
+  const s = await server();
+  s.script([
+    { key: "event", match: ["start a fix in its own thread"], steps: [{ tool: "start_thread", arguments: { title: "Crash fix", message: "FIX-CRASH: find out why the form crashes and fix it" } }], reply: "I opened a thread for the fix." },
+    { key: "fix", match: ["FIX-CRASH"], reply: "Fixed: an empty name crashed the form." },
+    { key: "result", match: ["#Crash fix finished"], reply: "The form no longer crashes on an empty name." },
+  ]);
+  const { credential } = await s.api("POST", "/api/webhooks", { name: "Bug reports", prompt: "When a bug report comes in, start a fix in its own thread.", botId: s.bot.id }, 201);
+  const response = await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": "bug-1" }, body: JSON.stringify({ report: "The form crashes." }) });
+  expect(response.status).toBe(202);
+  const { runId } = await response.json() as any;
+  await s.settled(runId);
+  await expect.poll(async () => (await s.lines()).map((line) => line.text), { timeout: 40_000 })
+    .toEqual(["I opened a thread for the fix.", "The form no longer crashes on an empty name."]);
+  const { threadId } = await s.run(runId);
+  expect((await s.savedBot()).tasks.find((task: any) => task.title === "Crash fix")).toMatchObject({ outside: true, openedBy: { botId: s.bot.id, threadId } });
+}, 120_000);
+
 it("counts an outside event's run that sends nothing as quiet: nothing in its own conversation or the chat, and no push", async () => {
   const s = await server();
   s.script([{ key: "rss", match: ["Post the new titles"], reply: "", repeat: true }]);

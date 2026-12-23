@@ -96,6 +96,7 @@ export interface RemoteThreadsDeps {
   indexedTitle(threadId: string): string | undefined;
   openThread(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }, passedOn: Message["passedOn"]): Promise<Opened>;
   sourceApprovalMode(botId: string, threadId: string): z.infer<typeof startRemoteThread.input>["approvalMode"];
+  outside(threadId: string): boolean;
   checkModel(raw: unknown): { ok: true; selection: { instanceId: string; model: string } } | { ok: false; error: string };
   threadDepth(threadId: string): number;
   engines(): Promise<DeviceEngine[]>;
@@ -333,7 +334,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       hosted.set(task.threadId, record);
       hostedBotRecord(bot, input.botName, task);
     }
-    store.patchTask(bot.botId, task.threadId, { parent: { botId: input.parent.botId, threadId: input.parent.threadId }, approvalMode: input.approvalMode, autoApprove: input.approvalMode === "auto" });
+    store.patchTask(bot.botId, task.threadId, { parent: { botId: input.parent.botId, threadId: input.parent.threadId }, approvalMode: input.approvalMode, autoApprove: input.approvalMode === "auto", ...(input.outside ? { outside: true as const } : {}) });
     if (input.startId) await link.call(caller.id, registerRemoteThread, { startId: input.startId, threadId: task.threadId, title: task.title });
     const opened = await deps.openThread(bot.botId, task.threadId, input.message, input.origin, { botId: input.botId, name: input.botName }, input.passedOn);
     if (opened.state === "failed") {
@@ -414,7 +415,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     try {
       const threadMode = deps.sourceApprovalMode(from.id, fromThreadId), botMode = approvalModeFor(from);
       const approvalMode = approvalModeWidens(botMode, threadMode) ? botMode : threadMode;
-      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode, toolScope: toolScope(fromThreadId) ?? from.toolScope, computerAllowed: from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, botId: from.id, ownerDeviceId: hosted.get(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } });
+      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode, toolScope: toolScope(fromThreadId) ?? from.toolScope, computerAllowed: from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), botId: from.id, ownerDeviceId: hosted.get(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       const text = error.status === 504 ? error.message : `${device.name} refused it: ${error.message}`;

@@ -34,7 +34,8 @@ export interface AutomationLine {
   /** What started the run; "app" is a connected-app event, "wait" a wait's follow-up, "routine" another bot's routine
    * handing on its report. A line from a thread the bot works in apart (apps/server/background-threads.ts) names what opened
    * it instead: "teammate" another bot's work, "api" a Bot API caller, "post" a webhook's post, "thread" a job the bot
-   * opened in a thread; `routineId` is then that thread's id and `runId` the line it reports. */
+   * opened in a thread; `routineId` is then that thread's id and `runId` the line it reports. A finished run's answer to
+   * a thread it opened keeps the run's name and trigger, and `runId` is the line it reports. */
   trigger: RoutineRunTrigger | "app" | "wait" | "job" | "routine" | "teammate" | "post" | "thread";
   executionThreadId: string;
   scheduledFor: number;

@@ -181,6 +181,32 @@ describe("automation reports", () => {
     expect(f.notified).toHaveLength(1);
   });
 
+  it("reports once what the bot says about a result from a thread its finished run opened, after the chat's own turn", () => {
+    const f = fixture();
+    const run = f.finished("I opened a thread for the fix.", "Bug reports", { triggerSource: "webhook" });
+    f.reports.runSettled(run, `turn-${run.id}`);
+    f.busy.add(f.main);
+    f.store.appendMessage(run.threadId!, { role: "user", kind: "text", text: "#Crash fix finished", peerAsk: { botId: f.bot.id, name: "Pepper" } });
+    const answer = f.store.appendMessage(run.threadId!, { role: "bot", kind: "text", text: "The crash is fixed.", turnId: "answer", turnTerminal: true });
+    expect(f.lines().map((line) => line.text)).toEqual(["I opened a thread for the fix."]);
+    f.busy.delete(f.main);
+    f.reports.flush();
+    f.store.patchMessage(run.threadId!, answer.id, { reactions: [{ emoji: "👍", by: "user" }] });
+    expect(f.lines().map((line) => line.text)).toEqual(["I opened a thread for the fix.", "The crash is fixed."]);
+    expect(f.lines()[1]!.automation).toMatchObject({ name: "Bug reports", trigger: "webhook", executionThreadId: run.threadId });
+    expect(f.notified.at(-1)).toEqual({ kind: "done", threadId: f.main, detail: "Bug reports: The crash is fixed." });
+    expect(f.notified).toHaveLength(2);
+  });
+
+  it("keeps an answer the person asked for in a finished run's conversation there", () => {
+    const f = fixture();
+    const run = f.finished("Two new orders.");
+    f.reports.runSettled(run, `turn-${run.id}`);
+    f.store.appendMessage(run.threadId!, { role: "user", kind: "text", text: "Which ones?" });
+    f.store.appendMessage(run.threadId!, { role: "bot", kind: "text", text: "Acme and Birch.", turnId: "answer", turnTerminal: true });
+    expect(f.lines().map((line) => line.text)).toEqual(["Two new orders."]);
+  });
+
   it("leaves a run that began before reports existed to the status card it already has", () => {
     const f = fixture();
     const run = f.finished("Acme replied.");
