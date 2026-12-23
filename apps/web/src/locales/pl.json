@@ -4869,7 +4869,7 @@
   "settings.ambient.display.dock": "Dotyczy Docka botów.",
   "settings.docs.sendKey.hint": "Klawisz, który wysyła. {key} też zawsze wysyła.",
   "botPanel.instructions.tooLong": "Za długie, by zapisać. {count} / {limit}",
-  "botPanel.folder.chats": "Nowe czaty pracują tutaj, podobnie jak te, które miały tylko swój prywatny folder. Czaty będące już w innym folderze zostają w nim.",
+  "botPanel.folder.chats": "Dla nowych czatów i tych, które są jeszcze w swoim prywatnym folderze.",
   "botPanel.where.auto": "{name} wybiera właściwe miejsce dla każdego zadania",
   "botPanel.where.local": "Twoje aplikacje, pliki i ekran, właśnie tutaj",
   "botPanel.where.cloud": "Pulpit w chmurze, który działa, gdy Twój śpi",
@@ -4879,5 +4879,5 @@
   "botPanel.backups.useAutomatic": "Wybieraj zapasowe AI automatycznie",
   "whatsNew.loadFailed": "Nie udało się wczytać informacji o zmianach",
   "botPanel.sheet.researchOnlyX": "Bez klucza treg działa tylko X",
-  "botPanel.approval.newChats": "Dotyczy nowych czatów. Czaty, które już masz, zachowują własne ustawienie."
+  "botPanel.approval.newChats": "Tylko dla nowych czatów."
 }

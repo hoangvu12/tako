@@ -4124,12 +4124,12 @@
   "botAccess.cloud.serverSave": "Kaydet",
   "botPanel.backups.useAutomatic": "Otomatik yedekleri kullan",
   "whatsNew.loadFailed": "Notlar yüklenemedi",
-  "botPanel.folder.chats": "Yeni sohbetler burada çalışır, yalnızca özel klasörü olan sohbetler de öyle. Başka bir klasördeki sohbetler orada kalır.",
+  "botPanel.folder.chats": "Yeni sohbetler ve hâlâ özel klasöründe olan sohbetler için.",
   "botPanel.where.auto": "{name} her görev için doğru yeri seçer",
   "botPanel.where.local": "Uygulamalarınız, dosyalarınız ve ekranınız, tam burada",
   "botPanel.where.cloud": "Sizinki uyurken çalışan, buluttaki bir masaüstü",
   "botPanel.where.off": "{name} bilgisayarsız çalışır",
   "botPanel.instructions.tooLong": "Kaydedilemeyecek kadar uzun. {count} / {limit}",
   "botPanel.sheet.researchOnlyX": "Yalnızca X, treg anahtarı olmadan çalışır",
-  "botPanel.approval.newChats": "Yeni sohbetler için geçerlidir. Var olan sohbetler kendi ayarını korur."
+  "botPanel.approval.newChats": "Yalnızca yeni sohbetler için."
 }

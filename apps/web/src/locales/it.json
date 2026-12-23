@@ -4743,7 +4743,7 @@
   "settings.ambient.display.dock": "Per il dock dei bot.",
   "settings.docs.sendKey.hint": "Il tasto che invia. Anche {key} invia sempre.",
   "botPanel.instructions.tooLong": "Troppo lungo per essere salvato. {count} / {limit}",
-  "botPanel.folder.chats": "Le nuove chat lavorano qui, e anche quelle che avevano solo la loro cartella privata. Le chat già in un'altra cartella restano lì.",
+  "botPanel.folder.chats": "Per le nuove chat e quelle ancora nella loro cartella privata.",
   "botPanel.where.auto": "{name} sceglie il posto giusto per ogni attività",
   "botPanel.where.local": "Le tue app, i tuoi file e il tuo schermo, proprio qui",
   "botPanel.where.cloud": "Un desktop nel cloud che resta acceso mentre il tuo dorme",
@@ -4753,5 +4753,5 @@
   "botPanel.backups.useAutomatic": "Usa i backup automatici",
   "whatsNew.loadFailed": "Impossibile caricare le note",
   "botPanel.sheet.researchOnlyX": "Senza una chiave treg funziona solo X",
-  "botPanel.approval.newChats": "Vale per le nuove chat. Quelle che hai già mantengono la propria impostazione."
+  "botPanel.approval.newChats": "Solo per le nuove chat."
 }

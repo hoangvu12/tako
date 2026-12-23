@@ -4893,7 +4893,7 @@
   "settings.ambient.display.dock": "ボットDockの表示先です。",
   "settings.docs.sendKey.hint": "送信に使うキーです。{key}でもいつでも送信できます。",
   "botPanel.instructions.tooLong": "長すぎて保存できません。{count} / {limit}",
-  "botPanel.folder.chats": "新しいチャットと、専用の非公開フォルダだけを使っていたチャットはここで作業します。ほかのフォルダにあるチャットはそのままです。",
+  "botPanel.folder.chats": "新しいチャットと、まだ専用の非公開フォルダにあるチャットに適用されます。",
   "botPanel.where.auto": "{name}がタスクごとに適した場所を選びます",
   "botPanel.where.local": "あなたのアプリ、ファイル、画面をそのまま使います",
   "botPanel.where.cloud": "あなたのデスクトップがスリープ中も動く、クラウド上のデスクトップ",
@@ -4903,5 +4903,5 @@
   "botPanel.backups.useAutomatic": "予備の AI を自動で選ぶ",
   "whatsNew.loadFailed": "更新内容を読み込めませんでした",
   "botPanel.sheet.researchOnlyX": "tregのキーがないと、使えるのはXだけです",
-  "botPanel.approval.newChats": "新しいチャットに適用されます。今あるチャットはそれぞれの設定のままです。"
+  "botPanel.approval.newChats": "新しいチャットだけに適用されます。"
 }

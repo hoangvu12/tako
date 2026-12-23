@@ -2652,12 +2652,12 @@
   "botAccess.cloud.serverSave": "सहेजें",
   "botPanel.backups.useAutomatic": "अपने-आप वाले बैकअप इस्तेमाल करें",
   "whatsNew.loadFailed": "नोट्स लोड नहीं हो सके",
-  "botPanel.folder.chats": "नई चैट यहीं काम करती हैं, और वे चैट भी जिनके पास सिर्फ़ अपना निजी फ़ोल्डर था। दूसरे फ़ोल्डर वाली चैट वहीं रहती हैं।",
+  "botPanel.folder.chats": "नई चैट और उन चैट के लिए जो अभी अपने निजी फ़ोल्डर में हैं।",
   "botPanel.where.auto": "{name} हर काम के लिए सही जगह चुनता है",
   "botPanel.where.local": "आपके ऐप्स, फ़ाइलें और स्क्रीन, यहीं",
   "botPanel.where.cloud": "क्लाउड में एक डेस्कटॉप, जो आपका डेस्कटॉप सोते समय भी चलता है",
   "botPanel.where.off": "{name} बिना कंप्यूटर के काम करता है",
   "botPanel.instructions.tooLong": "सहेजने के लिए बहुत लंबा है। {count} / {limit}",
   "botPanel.sheet.researchOnlyX": "treg कुंजी के बिना सिर्फ़ X काम करता है",
-  "botPanel.approval.newChats": "यह नई चैट पर लागू होता है। पहले से मौजूद चैट अपनी सेटिंग रखती हैं।"
+  "botPanel.approval.newChats": "सिर्फ़ नई चैट के लिए।"
 }

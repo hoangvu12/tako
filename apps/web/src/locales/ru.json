@@ -4876,7 +4876,7 @@
   "settings.ambient.display.dock": "Для дока ботов.",
   "settings.docs.sendKey.hint": "Клавиша отправки. {key} тоже всегда отправляет.",
   "botPanel.instructions.tooLong": "Слишком длинно, не сохранить. {count} / {limit}",
-  "botPanel.folder.chats": "Новые чаты работают здесь, как и чаты, у которых была только закрытая папка. Чаты из другой папки остаются в ней.",
+  "botPanel.folder.chats": "Для новых чатов и тех, что ещё в своей закрытой папке.",
   "botPanel.where.auto": "{name} выбирает подходящее место для каждой задачи",
   "botPanel.where.local": "Ваши приложения, файлы и экран прямо здесь",
   "botPanel.where.cloud": "Облачный рабочий стол, который работает, пока ваш спит",
@@ -4886,5 +4886,5 @@
   "botPanel.backups.useAutomatic": "Выбирать запасные ИИ автоматически",
   "whatsNew.loadFailed": "Не удалось загрузить список изменений",
   "botPanel.sheet.researchOnlyX": "Без ключа treg работает только X",
-  "botPanel.approval.newChats": "Действует для новых чатов. У уже созданных чатов остаётся своя настройка."
+  "botPanel.approval.newChats": "Только для новых чатов."
 }

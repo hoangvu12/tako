@@ -90,10 +90,9 @@ export function BackupsModal({ bot, derived }: {
                     {instance
                       ? <span data-panel-value="" className={providerCls}>{instance.displayName}</span>
                       : <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
-                    <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                   </BackupChooser>
                   {editable && (
-                    <span className="relative -me-[7px] flex shrink-0 items-center">
+                    <span className="relative flex shrink-0 items-center">
                       {chain.length > 1 && (
                         <>
                           <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />
@@ -111,6 +110,7 @@ export function BackupsModal({ bot, derived }: {
                       />
                     </span>
                   )}
+                  <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                 </li>
               );
             })}
