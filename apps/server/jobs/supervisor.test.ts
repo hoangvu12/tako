@@ -200,7 +200,7 @@ describe("background job CPU limit", () => {
     expect(supervisor.logs(job.id, "bot-a")).toContain("stopped this run: cpu");
   });
 
-  it("says when its list changes and lists a conversation's jobs, oldest first, as running or ended", async () => {
+  it("says when its list changes and lists a conversation's jobs, oldest first, as running or stopped", async () => {
     let changes = 0;
     const { supervisor } = harness({ changed: () => { changes += 1; } });
     const first = (await supervisor.start(spec("sleep 30", { label: "Deal watch" }))).job;
@@ -211,8 +211,8 @@ describe("background job CPU limit", () => {
     supervisor.stop(first.id, "bot-a");
     expect(changes).toBeGreaterThan(afterStarts);
     expect(threadJobs(supervisor.list(), "t-1")).toEqual([
-      { id: first.id, label: "Deal watch", startedAt: first.createdAt, state: "ended" },
-      { id: second.id, label: "Price watch", startedAt: second.createdAt, state: "running" },
+      { id: first.id, label: "Deal watch", command: "sleep 30", startedAt: first.createdAt, state: "stopped", canStop: false },
+      { id: second.id, label: "Price watch", command: "sleep 30", startedAt: second.createdAt, state: "running", canStop: true },
     ]);
   });
 });

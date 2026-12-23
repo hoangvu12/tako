@@ -21,8 +21,8 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   modelSelection: "travels", modelChosen: "travels", fallback: "travels", approvalMode: "travels", autoApprove: "travels", alwaysAllow: "travels",
   surface: "travels", surfaceSource: "travels", cwd: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
   busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", appliedCompactionId: "this device only",
-  contextFloor: "this device only", lastContextModel: "this device only", cacheExpiresAt: "this device only", cacheKeepWarm: "this device only", jobs: "this device only", hostedOn: "this device only",
-  waitingForTeammates: "worked out again", sharedChat: "worked out again", openAsks: "worked out again", inboxChangedAt: "worked out again",
+  contextFloor: "this device only", lastContextModel: "this device only", cacheExpiresAt: "this device only", cacheKeepWarm: "this device only", commands: "this device only", hostedOn: "this device only",
+  waitingForTeammates: "worked out again", botJobs: "worked out again", sharedChat: "worked out again", openAsks: "worked out again", inboxChangedAt: "worked out again",
 };
 
 const only = (record: object, fits: (where: Where | undefined) => boolean) =>

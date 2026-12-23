@@ -15,18 +15,18 @@ const bot = (id: string, name: string, tasks: Task[]): Bot => ({
 } as unknown as Bot);
 const under = (botId: string, threadId: string) => ({ parent: { botId, threadId } });
 
-const JOBS: NonNullable<Task["jobs"]> = [
-  { id: "j1", label: "install", startedAt: 1, state: "ended" },
-  { id: "j2", label: "test watch", startedAt: 2, state: "running" },
-  { id: "j3", label: "dev server", startedAt: 3, state: "running" },
+const JOBS: NonNullable<Task["commands"]> = [
+  { id: "j1", label: "install", command: "pnpm install", startedAt: 1, state: "done", canStop: false },
+  { id: "j2", label: "test watch", command: "pnpm test --watch", startedAt: 2, state: "running", canStop: true },
+  { id: "j3", label: "dev server", command: "pnpm dev", startedAt: 3, state: "running", canStop: true },
 ];
 
-const fleet = (ended: readonly string[] = [], jobs?: Task["jobs"]): Bot[] => {
+const fleet = (ended: readonly string[] = [], commands?: Task["commands"]): Bot[] => {
   const subagent = (threadId: string, createdAt: number, parent = "chat") =>
     task(threadId, createdAt, { ...under("scout", parent), subagent: { status: ended.includes(threadId) ? "done" : "running" } });
   return [
     bot("scout", "Scout", [
-      task("chat", 1, { jobs }),
+      task("chat", 1, { commands }),
       task("old notes", 2, { ...under("scout", "chat"), subagent: { status: "done" } }),
       subagent("tests", 3),
       task("lint", 4, { ...under("scout", "chat"), subagent: { status: "failed" } }),
@@ -142,7 +142,7 @@ describe("what a chat started that still runs", () => {
     expect(rows()).toEqual([]);
     expect(finished()!.textContent).toBe("1 finished");
     click(finished());
-    expect(jobs()[2]).toBe("install: ended");
+    expect(jobs()[2]).toBe("install: done");
     expect(card()!.querySelectorAll('[aria-label^="Stop"]')).toHaveLength(0);
     click(host.querySelector('[data-started-work] [role="tab"]'));
     expect(tabs()).toEqual(["Subagents4 (chosen)", "Running2"]);
@@ -157,7 +157,7 @@ describe("what a chat started that still runs", () => {
     openPill("jobs");
     expect(tabs()).toEqual([]);
     expect(jobs()).toHaveLength(2);
-    show(fleet(all, JOBS.map((job) => ({ ...job, state: "ended" as const }))));
+    show(fleet(all, JOBS.map((job) => ({ ...job, state: "done" as const }))));
     await vi.waitFor(() => expect(card()).toBeNull());
     await vi.waitFor(() => expect(pill()).toBeNull());
   });

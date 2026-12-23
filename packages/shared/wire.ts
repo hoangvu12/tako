@@ -6,7 +6,7 @@ import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
 import type { TurnDigest } from "./digest.ts";
-import type { CompactedField, TaskCompactionFields } from "./compaction.ts";
+import type { CompactedField, TaskCompactionFields } from "./compaction.ts"; import type { WireBotJob, WireCommand, WireEvent, WireOpenBotJob, WireOpenedThread } from "./bot-work.ts";
 import type { BotAvatarCrop, MascotFaceColor } from "./bot-avatar.ts";
 import type { StoredBodyId } from "./bot-body.ts";
 import type { ReplyStyle } from "./reply-style.ts";
@@ -85,9 +85,9 @@ export interface TaskOpenedBy {
   botId: string;
   name: string;
   delegationId?: string;
-  /** What kind of conversation the opener made this: "pair" is the one
-   * durable conversation between two bots; "work" closes itself once its
-   * result has been reported. */
+  /** What kind of conversation the opener made this: "pair" is this bot's
+   * half of its one conversation with the opener; "work" closes itself once
+   * its result has been reported. */
   kind?: "pair" | "work";
   /** The opener's own conversation this "work" thread was opened from.
    * Everything that conversation later sends this bot continues here. */
@@ -123,8 +123,6 @@ export interface BotMovedTo {
   at: number;
 }
 
-export interface WireThreadJob { id: string; label: string; startedAt: number; state: "running" | "ended" }
-
 /** One task = one conversation with its own context, thread and provider
  * session. */
 export interface WireTask extends InboxTask, TaskCompactionFields {
@@ -141,8 +139,10 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   sharedChat?: true;
   /** Organizational grouping only; never a directory or provider context. */
   projectId?: string;
-  /** The background jobs the bot started from this conversation, oldest first. */
-  jobs?: WireThreadJob[];
+  /** The commands the bot runs from this conversation, oldest first. */
+  commands?: WireCommand[];
+  /** The open jobs this conversation asked other bots for, oldest first. */
+  botJobs?: WireOpenBotJob[];
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
   /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
@@ -650,6 +650,10 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
     botId: string; threadId: string; title: string; /** The thread runs on this other Device. */ device?: string;
     /** The thread is this bot's own engine subagent at work, not a message to a teammate. */ subagent?: true;
   };
+  /** One line for a job between bots, for a subagent this chat opened, or for what the app itself has to say. */
+  botJob?: WireBotJob; opened?: WireOpenedThread; event?: WireEvent;
+  /** Only the model reads this row; no client draws it. */
+  forModel?: true;
   /** A document the bot made or changed (create_document, update_document): its file card. */ document?: import("./documents.ts").ChatDocumentCard;
   /** A published Data result, linked to its bot's main viewer. */
   dataResult?: { botId: string; cardId: string; title: string; kind: "table" | "chart" | "text"; sql?: string };
@@ -686,9 +690,10 @@ export function orderedThreadList<T extends { pinned?: boolean; lastThreadOrderA
 /** 0 is the "until new activity" sentinel. The event stream never drops an expired snooze, so check the clock too. */
 export const isSnoozed = (task: Pick<WireTask, "snoozedUntil">, now = Date.now()): boolean => task.snoozedUntil !== undefined && (task.snoozedUntil === 0 || task.snoozedUntil > now);
 
-/** A thread no list of conversations shows (sidebar, panel, switcher, search): a run's own, one the bot works in apart, or
- * a subagent's view, which shows only under the conversation that started it. */
-export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown }): boolean => Boolean(task.routineRunId || task.background || task.subagent);
+/** A thread no list of conversations shows (sidebar, panel, switcher, search): a run's own, one the bot works in apart,
+ * its half of a conversation with another bot, or a subagent's view, which shows only under the conversation that started it. */
+export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown; openedBy?: { kind?: unknown } }): boolean =>
+  Boolean(task.routineRunId || task.background || task.subagent || task.openedBy?.kind === "pair");
 type OpenThreadCandidate = Pick<WireTask, "routineRunId" | "background" | "archivedAt" | "closedBy" | "openedBy" | "snoozedUntil" | "pinned" | "lastThreadOrderAt" | "createdAt">;
 
 /** The top row of the bot's thread list, so deleting the open thread never pulls a hidden one into view. */

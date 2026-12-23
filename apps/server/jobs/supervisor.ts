@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
 
-import type { WireThreadJob } from "../../../packages/shared/wire.ts";
+import type { WireCommand } from "../../../packages/shared/bot-work.ts";
 
 export type JobState = "running" | "stopped" | "done";
 
@@ -458,9 +458,11 @@ export class JobSupervisor {
   }
 }
 
-export function threadJobs(jobs: readonly JobRecord[], threadId: string): WireThreadJob[] {
+export function threadJobs(jobs: readonly JobRecord[], threadId: string): WireCommand[] {
   return jobs.filter((job) => job.threadId === threadId).sort((a, b) => a.createdAt - b.createdAt)
-    .map((job) => ({ id: job.id, label: job.label, startedAt: job.createdAt, state: job.state === "running" ? "running" : "ended" }));
+    .map(({ id, label, command, createdAt, state, lastExitAt }) => ({
+      id, label, command, startedAt: createdAt, state, canStop: state === "running", ...(state === "done" ? { endedAt: lastExitAt } : {}),
+    }));
 }
 
 /** A refusal whose message is for the bot. */

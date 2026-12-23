@@ -55,17 +55,17 @@ describe("startedWork", () => {
 
 describe("startedJobs", () => {
   it("lists a conversation's running commands oldest first, and the ended ones apart, newest first", () => {
-    const jobs = [
-      { id: "j1", label: "install", startedAt: 1, state: "ended" as const },
-      { id: "j2", label: "watch", startedAt: 2, state: "running" as const },
-      { id: "j3", label: "build", startedAt: 3, state: "ended" as const },
-      { id: "j4", label: "serve", startedAt: 4, state: "running" as const },
+    const commands = [
+      { id: "j1", label: "install", command: "pnpm install", startedAt: 1, state: "done" as const, canStop: false },
+      { id: "j2", label: "watch", command: "pnpm test --watch", startedAt: 2, state: "running" as const, canStop: true },
+      { id: "j3", label: "build", command: "pnpm build", startedAt: 3, state: "failed" as const, canStop: false },
+      { id: "j4", label: "serve", command: "pnpm dev", startedAt: 4, state: "running" as const, canStop: true },
     ];
-    const work = startedJobs([bot("scout", [task("chat", 1, { jobs }), task("other", 2)])], "chat");
+    const work = startedJobs([bot("scout", [task("chat", 1, { commands }), task("other", 2)])], "chat");
     expect(work.active.map((job) => job.id)).toEqual(["j2", "j4"]);
     expect(work.finished.map((job) => job.id)).toEqual(["j3", "j1"]);
     expect(work.running).toBe(2);
-    expect(startedJobs([bot("scout", [task("chat", 1, { jobs }), task("other", 2)])], "other")).toEqual({ active: [], finished: [], running: 0 });
+    expect(startedJobs([bot("scout", [task("chat", 1, { commands }), task("other", 2)])], "other")).toEqual({ active: [], finished: [], running: 0 });
   });
 });
 

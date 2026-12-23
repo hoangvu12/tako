@@ -1,4 +1,4 @@
-import { apartThread } from "../../packages/shared/wire.ts";
+import { apartThread, type TaskOpenedBy } from "../../packages/shared/wire.ts";
 
 interface MainThreadCandidate {
   threadId: string;
@@ -9,7 +9,7 @@ interface MainThreadCandidate {
   background?: true;
   chatApp?: boolean;
   /** Set on a thread a bot opened (start_thread, a teammate's hand-off): a job beside the person's chat, not their chat. */
-  openedBy?: unknown;
+  openedBy?: Partial<TaskOpenedBy>;
   parent?: unknown;
   /** Set on a conversation the person started beside another one (/new): never main by being written in, only by their choice. */
   side?: boolean;

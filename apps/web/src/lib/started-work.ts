@@ -73,12 +73,12 @@ export function startedWork(bots: readonly Bot[], threadId: string): StartedWork
   return { active, finished: roots.filter((branch) => branch.urgency === ENDED).flatMap((branch) => rows(branch)), running: active.filter((row) => stillRunning(row.state)).length };
 }
 
-export type StartedJob = NonNullable<Task["jobs"]>[number];
+export type StartedJob = NonNullable<Task["commands"]>[number];
 
 export function startedJobs(bots: readonly Bot[], threadId: string): StartedList<StartedJob> {
-  const jobs = bots.flatMap((bot) => bot.tasks ?? []).find((task) => task.threadId === threadId)?.jobs ?? [];
+  const jobs = bots.flatMap((bot) => bot.tasks ?? []).find((task) => task.threadId === threadId)?.commands ?? [];
   const active = jobs.filter((job) => job.state === "running");
-  return { active, finished: jobs.filter((job) => job.state === "ended").reverse(), running: active.length };
+  return { active, finished: jobs.filter((job) => job.state !== "running").reverse(), running: active.length };
 }
 
 type Waiter = Pick<Bot, "busy" | "activity" | "waitingForTeammates" | "waitingOnStarted">;
