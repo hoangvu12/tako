@@ -91,6 +91,8 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/threads/([\\w-]+)/events", reason: "the app's event stream" },
   { route: "/api/threads/([\\w-]+)/messages/([\\w-]+)/app", reason: "an MCP App's frame inside the chat" },
   { route: "/api/threads/[\\w-]+/messages/[\\w-]+/app", reason: "an MCP App's frame inside the chat" },
+  { route: "/api/threads/([\\w-]+)/messages/([\\w-]+)/pull-request", reason: "fetched when a link is shown" },
+  { route: "/api/threads/[\\w-]+/messages/[\\w-]+/pull-request", reason: "fetched when a link is shown" },
   { prefix: "/api/bots/([\\w-]+)/apps/", reason: "an MCP App's frame inside the chat" },
   { prefix: "/api/bots/[\\w-]+/apps/", reason: "an MCP App's frame inside the chat" },
   { route: "/api/bots/([\\w-]+)/ui-input", reason: "the person's own typing on a UI card, saved as they type" },

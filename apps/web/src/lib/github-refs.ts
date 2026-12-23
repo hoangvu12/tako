@@ -1,4 +1,4 @@
-// Recognised by shape only, never fetched: nothing leaves the app to render a reference.
+import { GITHUB_OWNER, GITHUB_REPO } from "../../../../packages/shared/pull-request";
 
 /** owner/repo#N: GitHub numbers issues and pull requests together, so the text cannot say which. */
 export type GithubRefKind = "pull" | "issue" | "commit" | "ref";
@@ -12,12 +12,20 @@ export type GithubRef = {
   url: string;
 };
 
-const OWNER = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})";
-const REPO = "[A-Za-z0-9._-]{1,100}";
+const OWNER = GITHUB_OWNER;
+const REPO = GITHUB_REPO;
 const URL_SHAPE = new RegExp(
   `^https?://(?:www\\.)?github\\.com/(${OWNER})/(${REPO})/(pull|issues|commit)/([0-9]{1,7}|[0-9a-f]{7,40})(?:[/?#].*)?$`,
   "i",
 );
+
+const PULL_LINK_ALONE = /^(?:<(https?:\/\/[^\s<>]+)>|\[[^\]\n]*\]\((https?:\/\/[^\s()]+)\)|(https?:\/\/\S+))$/i;
+
+export function pullRequestAlone(text: string): GithubRef | null {
+  const match = PULL_LINK_ALONE.exec(text.trim());
+  const ref = parseGithubUrl(match?.[1] ?? match?.[2] ?? match?.[3]);
+  return ref?.kind === "pull" ? ref : null;
+}
 
 export function parseGithubUrl(href: string | undefined): GithubRef | null {
   if (!href) return null;

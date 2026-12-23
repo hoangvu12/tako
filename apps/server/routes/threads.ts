@@ -1,6 +1,7 @@
 import { basename, join } from "node:path";
 
 import type { WireBot } from "../../../packages/shared/wire.ts";
+import { linksPullRequest, pullRequestAddress, type PullRequest, type PullRequestAddress } from "../../../packages/shared/pull-request.ts";
 import {
   ATTACHMENTS_DIR, attachmentStorageUsage, clearAttachments, deleteAttachment, extensionForMime, FILE_MAX_BYTES, IMAGE_MAX_BYTES, imageMimeOf,
   parseAudioRange, readAttachment, saveFile, saveImageUpload, heifUploadAsPicture, refuseDamagedDocument, validateAttachmentUploadId, type SavedAttachment,
@@ -61,6 +62,7 @@ export interface ThreadRouteDeps {
     | "activeLeaf" | "activePath" | "bot" | "botByThread" | "bots" | "messagesFor"
     | "onChange" | "sections" | "taskByThread" | "tasks" | "threadPreviews" | "withMediaSizes">;
   coordinator: Pick<Coordinator, "job">;
+  pullRequest(address: PullRequestAddress): Promise<PullRequest | null>;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
   sessions: ResolveOptions["sessions"];
@@ -235,6 +237,15 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const message = readMessage(m[1], m[2]);
       if (message?.tool?.output === undefined) return json(res, 404, { error: "no tool output on that message" });
       return json(res, 200, { output: message.tool.output });
+    }
+
+    m = path.match(/^\/api\/threads\/([\w-]+)\/messages\/([\w-]+)\/pull-request$/);
+    if (m && method === "GET") {
+      const address = pullRequestAddress(url.searchParams.get("owner"), url.searchParams.get("repo"), url.searchParams.get("number"));
+      if (!address) return json(res, 400, { error: "owner, repo and number must name a pull request" });
+      const message = store.botByThread(m[1]) ? readMessage(m[1], m[2]) : null;
+      if (message?.role !== "bot" || !linksPullRequest(message.text ?? "", address)) return json(res, 404, { error: "no message here links that pull request" });
+      return json(res, 200, { pullRequest: await deps.pullRequest(address) });
     }
 
     // Only a file this exact stored message grants; deliberately not a general path reader.

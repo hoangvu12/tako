@@ -18,9 +18,10 @@ import { repairMarkdownTables } from "../lib/markdown-tables";
 import { TRANSCRIPT_WINDOW_SIZE } from "../lib/transcript-window";
 import { closeUnclosedFileLinks, originalOffset } from "../../../../packages/shared/markdown-unclosed-destinations";
 import { windowsPathDestinations } from "../../../../packages/shared/markdown-windows-paths";
-import { GITHUB_REF_CLASS, isUseMyComputerUrl, LinkWithFavicon, UseMyComputerLink } from "./ChatLinks";
-import { githubRefFromProps, remarkGithubRefs } from "@/lib/github-refs";
-import { GITHUB_REF_ICONS, LinkHoverCard } from "@/components/LinkHoverCard";
+import { isUseMyComputerUrl, LinkWithFavicon, UseMyComputerLink } from "./ChatLinks";
+import { githubRefFromProps, pullRequestAlone, remarkGithubRefs } from "@/lib/github-refs";
+import { LinkHoverCard } from "@/components/LinkHoverCard";
+import { GithubLink, PullRequestMessage } from "@/components/PullRequestCard";
 import { useThreadLinkMenu } from "@/components/ThreadLinkMenu";
 import { looksLikeThreadRefUrl, parseThreadRefUrl, resolveThreadRefAddress, remarkThreadRefs } from "../lib/thread-refs";
 import { knownImageSize, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
@@ -708,19 +709,17 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
     );
   }
   const github = githubRefFromProps(props, href);
-  const Icon = github ? GITHUB_REF_ICONS[github.kind] : null;
+  if (github) return <>{linkMenu.menu}<GithubLink address={github} href={href} message={message} onContextMenu={linkMenu.onContextMenu}>{children}</GithubLink></>;
   return (
-    <LinkHoverCard href={href} github={github}>
-      {(hoverAnchor) => { const anchor = linkMenu.onContextMenu ? { ...hoverAnchor, onContextMenu: linkMenu.onContextMenu } : hoverAnchor; return <>{linkMenu.menu}{Icon ? (
-        <a {...anchor} href={href} target="_blank" rel="noreferrer" dir="ltr" data-github-ref={github!.kind} className={GITHUB_REF_CLASS}>
-          <Icon size={13} aria-hidden="true" className="shrink-0 self-center text-ink-tertiary" />
-          <span>{children}</span>
-        </a>
-      ) : (
-        <a {...anchor} href={href} target="_blank" rel="noreferrer" dir="auto" className="chat-link link-pill">
-          <LinkWithFavicon href={href}>{bareUrlLabel(href, children)}</LinkWithFavicon>
-        </a>
-      )}</>; }}
+    <LinkHoverCard href={href}>
+      {(hoverAnchor) => (
+        <>
+          {linkMenu.menu}
+          <a {...hoverAnchor} onContextMenu={linkMenu.onContextMenu ?? hoverAnchor.onContextMenu} href={href} target="_blank" rel="noreferrer" dir="auto" className="chat-link link-pill">
+            <LinkWithFavicon href={href}>{bareUrlLabel(href, children)}</LinkWithFavicon>
+          </a>
+        </>
+      )}
     </LinkHoverCard>
   );
 }
@@ -891,10 +890,12 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
     return Markdown({ children: source, remarkPlugins, rehypePlugins, urlTransform: chatUrlTransform, components: MARKDOWN_COMPONENTS });
   };
   const markdown = reveal ? draw() : markdownCache.render(text, variant, draw);
+  const pull = pullRequestAlone(text);
+  const body = <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>;
   return (
     <MessageScopeContext.Provider value={{ message, sourceStart, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
       <MessageImageViewer>
-        <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>
+        {pull && message ? <PullRequestMessage address={pull} message={message}>{body}</PullRequestMessage> : body}
       </MessageImageViewer>
     </MessageScopeContext.Provider>
   );
