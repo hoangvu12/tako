@@ -131,8 +131,6 @@ export function registerPushForConnection(platform: MobilePlatform, { prompt = f
   return work;
 }
 
-/** Turns pushes about finished bots on or off, at every place that pushes to this phone. False, and the choice as it was,
- * when the place this phone is on didn't keep it; another place that can't be reached now is told when the phone is next on it. */
 export async function chooseFinishedPushes(platform: MobilePlatform, on: boolean): Promise<boolean> {
   setFinishedNotifications(on);
   await pending.get(platform)?.work;

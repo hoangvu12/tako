@@ -42,8 +42,6 @@ function IconTile({ name }: { name: IconName }) {
   );
 }
 
-/** Grok's Share on the panel, one menu of rich items under the button's right edge: this chat (copy, download), then
- * its usage. */
 export function PanelShareMenu({ bot }: { bot: Bot }) {
   // a "Copied" note never follows the panel into another conversation
   return <ShareMenu key={bot.threadId} bot={bot} />;

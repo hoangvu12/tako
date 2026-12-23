@@ -59,7 +59,6 @@ export function modelsPageHere(): boolean {
   return !phoneApp() && globalThis.window?.duskDesktop?.remoteClient?.active !== true;
 }
 
-/** A page of a bot's settings. */
 export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
 
 export type SettingsBotTarget = { id: string; row: BotSettingsRow; nonce: number };
@@ -70,7 +69,6 @@ const watchers = new Set<() => void>();
 const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
 
-/** Open Settings at one page of this bot's settings. */
 export function openBotSettings(target: { id: string; row: BotSettingsRow }): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();

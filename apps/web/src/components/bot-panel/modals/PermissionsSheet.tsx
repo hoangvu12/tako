@@ -17,7 +17,6 @@ import { RowIconButton, textFieldCls } from "../../ui/GrokDialog";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-/** Chief of Staff, contact with other bots, the approval level with what it lets through, and sending, as rows. */
 export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const { patch, engine, canCoordinate, approvalMode, trustedModesAvailable, currentChief } = derived;
   const { state, dispatch } = useStore();

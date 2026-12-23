@@ -14,7 +14,6 @@ import { FieldCard, sheetAreaCls } from "./sheet-kit";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-/** The bot's apps and tools as rows; app limits, MCP servers and a custom selection each open their own page. */
 export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const sub = useSubPage();
   // the page on top: in Settings a sheet's pages stack under Settings' own, so the first of them is not always the one shown

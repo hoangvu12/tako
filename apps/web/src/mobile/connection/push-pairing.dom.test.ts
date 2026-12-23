@@ -139,7 +139,6 @@ describe("push on a phone that only signed in", () => {
 describe("Tell me when a bot finishes", () => {
   afterEach(() => { setFinishedNotifications(true); });
 
-  /** a place that keeps the choice, or one too old to know it */
   function pushPlace({ knows = true } = {}) {
     const asked: Array<{ url: string; finished: unknown }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {

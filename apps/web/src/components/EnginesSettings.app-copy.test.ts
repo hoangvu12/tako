@@ -46,7 +46,6 @@ it("keeps saying OpenCode now runs the app's copy once the switched copy is Read
   mount([broken]);
   await act(async () => button("Install OpenCode here")!.click());
   expect(dispatch).toHaveBeenCalledWith({ type: "instances", instances: [ready] });
-  // The store takes the returned instances: OpenCode is ready, its setup panel gone, and the notice stays on its page.
   mount([ready]);
   expect(button("Install OpenCode here")).toBeUndefined();
   expect(host.textContent).toContain(NOTICE);

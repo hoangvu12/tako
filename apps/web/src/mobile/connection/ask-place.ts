@@ -8,8 +8,7 @@ function httpOrigins(record: MobileConnectionRecord): string[] {
   return [...new Set(origins.filter((origin): origin is string => Boolean(origin)))];
 }
 
-/** Asks a linked place with this phone's own session there, also while the phone is on another one. Its token goes over
- * https only. Null when no address answered. */
+/** Security: this phone's session token for a place is sent over https only. */
 export async function askPlace(platform: MobilePlatform, record: MobileConnectionRecord, path: string, init: { method: string; body?: string }, request: typeof fetch = globalThis.fetch): Promise<Response | null> {
   const token = await platform.secrets.get(record.sessionRef).catch(() => null);
   if (!token) return null;

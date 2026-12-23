@@ -156,7 +156,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
   /** pushes waiting out their grace, one per phone and conversation: a newer notification there replaces the older */
   const waiting = new Map<string, { timer: ReturnType<typeof setTimeout>; id: string }>();
   const wants = (registration: DeviceRecord["push"], kind: string) => kind !== "done" || registration?.finished !== false;
-  /** not read on any device, wanted, and the phone is not open on that conversation */
   const stillNews = (device: DeviceRecord, message: PushMessage) => !deps.isRead?.(message.id) && wants(device.push, message.kind) && !presence.viewing(device.id, message.threadId);
 
   const desktops = createDesktopPresence({ now });

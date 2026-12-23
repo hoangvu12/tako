@@ -24,7 +24,6 @@ export function targetPage(target: SettingsBotTarget, bot: Bot): { id: string; t
   return { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
 }
 
-/** One page of a bot's settings, opened from a row of the bot's own panel. */
 export function BotsPane({ bot, onDone }: { bot: Bot; onDone: () => void }) {
   const { stack } = useSubPage();
   const top = stack?.[0]?.id;

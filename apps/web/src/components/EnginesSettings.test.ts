@@ -14,8 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
-/** The page of the first AI in the fixture. */
-function renderPage(): string {
+function renderFirstAiPage(): string {
   return renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: `engine:${fixture.instances[0]!.instanceId}`, open: () => {}, back: () => {} } }, createElement(EnginesSettings)));
 }
 
@@ -33,7 +32,7 @@ function render(authenticated: boolean, options: { email?: string; signOut?: boo
     install: { signInCommand: "codex login" },
   }];
   fixture.bots = options.assigned ? [{ modelSelection: { instanceId: "codex" } } as Bot] : [];
-  return renderPage();
+  return renderFirstAiPage();
 }
 
 const accountLine = (html: string, instanceId: string) =>
@@ -67,7 +66,7 @@ describe("Settings → Models → ChatGPT accounts", () => {
     expect(accountActions("chatgpt", account("chatgpt-work", false, true))).toEqual({ signOut: false, remove: true });
     fixture.instances = [{ ...account("chatgpt-work", true, false), cliDefault: "codex" }];
     fixture.bots = [];
-    expect(renderPage()).toContain(">Remove<");
+    expect(renderFirstAiPage()).toContain(">Remove<");
   });
 });
 
@@ -83,7 +82,7 @@ describe("Settings → Models → Grok", () => {
       install: { command: { linux: "curl -fsSL https://x.ai/cli/install.sh | bash" }, signInCommand: "grok login" },
     }];
     fixture.bots = [];
-    return renderPage();
+    return renderFirstAiPage();
   }
 
   it("signs in from Settings with a code, never ChatGPT's card", () => {
@@ -120,15 +119,15 @@ describe("Settings → Models → setup cards", () => {
       [{ instanceId: "antigravity", driverKind: "antigravityAgent", displayName: "Antigravity", cliDefault: "agy_acp_server", snapshot: { state: "available", authenticated }, models: { default: "gemini", options: [] } } as InstanceInfo, "Add Google account", "Add another ChatGPT account"],
     ] as const) {
       fixture.instances = [instance];
-      const html = renderPage();
+      const html = renderFirstAiPage();
       expect(html.split(label)).toHaveLength(2);
       expect(html).not.toContain(other);
       expect(html).not.toContain("Provider icon");
     }
     fixture.instances = [{ ...claude, access: "custom" }];
-    expect(renderPage()).not.toContain("Add another Claude account");
+    expect(renderFirstAiPage()).not.toContain("Add another Claude account");
     fixture.instances = [{ ...chatgpt, snapshot: { ...chatgpt.snapshot, authenticated: false, authenticationUnavailableReason: "Not supported on this server" } }];
-    const unsupported = renderPage();
+    const unsupported = renderFirstAiPage();
     expect(unsupported).not.toContain("Add another ChatGPT account");
     expect(unsupported).toContain("Not supported on this server");
     expect(unsupported).not.toMatch(/<button[^>]*>Sign in<\/button>/);
@@ -139,11 +138,11 @@ describe("Settings → Models → setup cards", () => {
     fixture.bots = [];
     const instance: InstanceInfo = { instanceId: "google-work", driverKind: "antigravityAgent", displayName: "Work", cliDefault: "agy_acp_server", snapshot: { state: "available", authenticated: true, account: { email: "work@example.test" } }, models: { default: "gemini", options: [] } };
     fixture.instances = [instance];
-    expect(renderPage()).toContain("work@example.test");
+    expect(renderFirstAiPage()).toContain("work@example.test");
     delete instance.snapshot.account;
-    expect(renderPage()).toContain("account email unavailable");
+    expect(renderFirstAiPage()).toContain("account email unavailable");
     instance.snapshot.authenticated = false;
-    expect(renderPage()).not.toContain("account email unavailable");
+    expect(renderFirstAiPage()).not.toContain("account email unavailable");
   });
 
   it("offers removal for an added Antigravity account only", () => {
@@ -155,9 +154,9 @@ describe("Settings → Models → setup cards", () => {
       snapshot: { state: "available", authenticated: true }, models: { default: "gemini", options: [] },
     });
     fixture.instances = [account("antigravity")];
-    expect(renderPage()).not.toContain(">Remove<");
+    expect(renderFirstAiPage()).not.toContain(">Remove<");
     fixture.instances = [account("antigravity-work")];
-    expect(renderPage()).toContain(">Remove<");
+    expect(renderFirstAiPage()).toContain(">Remove<");
   });
 
   it("offers Sign out for a signed-in Antigravity account, including the first one", () => {
@@ -170,13 +169,13 @@ describe("Settings → Models → setup cards", () => {
       authentication: { method: "browser", signOut },
     });
     fixture.instances = [account("antigravity", true, true)];
-    expect(renderPage()).toContain(">Sign out<");
+    expect(renderFirstAiPage()).toContain(">Sign out<");
     fixture.instances = [account("antigravity-work", true, true)];
-    expect(renderPage()).toContain(">Sign out<");
+    expect(renderFirstAiPage()).toContain(">Sign out<");
     fixture.instances = [account("antigravity", false, true)];
-    expect(renderPage()).not.toContain(">Sign out<");
+    expect(renderFirstAiPage()).not.toContain(">Sign out<");
     fixture.instances = [account("antigravity", true, false)];
-    expect(renderPage()).not.toContain(">Sign out<");
+    expect(renderFirstAiPage()).not.toContain(">Sign out<");
   });
 
   it("preserves one-click server installs and updates on an AI's page", () => {
@@ -188,12 +187,12 @@ describe("Settings → Models → setup cards", () => {
       snapshot: { state: "unavailable" }, models: { default: "model", options: [] },
       install: { server: { package: "kimi-fixture" }, command: { linux: "npm install -g kimi-fixture" } },
     }];
-    expect(renderPage()).toContain("Install Kimi here");
+    expect(renderFirstAiPage()).toContain("Install Kimi here");
     fixture.instances[0].snapshot = {
       state: "available", authenticated: true,
       update: { title: "Kimi update available", message: "A newer version is available.", command: "npm install -g kimi-fixture@latest" },
     };
-    const html = renderPage();
+    const html = renderFirstAiPage();
     expect(html).toContain("Update Kimi here");
     expect(html).not.toContain("Install Kimi here");
   });
@@ -210,13 +209,13 @@ describe("Settings → Models → setup cards", () => {
       },
       models: { default: "model", options: [] },
     }];
-    const html = renderPage();
+    const html = renderFirstAiPage();
     expect(html).toContain("data-engine-warning-notice");
     expect(html).toContain("Bots inherit this machine&#x27;s Claude Code setup");
     expect(html).toContain("DUSK_CLAUDE_INHERIT_USER_CONFIG=1 is set.");
     expect(html).not.toContain("data-engine-update-notice");
     delete fixture.instances[0].snapshot.warning;
-    expect(renderPage()).not.toContain("data-engine-warning-notice");
+    expect(renderFirstAiPage()).not.toContain("data-engine-warning-notice");
   });
 
   it("exposes managed Antigravity setup and keeps custom engines free of cloud sign-in", () => {
@@ -229,18 +228,18 @@ describe("Settings → Models → setup cards", () => {
       authentication: { method: "paste-code", signOut: true },
       install: { managed: { label: "install Antigravity", downloadBytes: 10 } },
     }];
-    const html = renderPage();
+    const html = renderFirstAiPage();
     expect(html).toContain("Sign in with Google");
     expect(html).not.toContain("Sign in to Claude");
     expect(html).not.toContain("Anthropic");
     expect(html).toContain("CLI path and updates");
     fixture.instances[0].snapshot = { state: "available", authenticated: true, account: { email: "user@example.test" } };
-    const connected = renderPage();
+    const connected = renderFirstAiPage();
     expect(connected).toContain("user@example.test");
     expect(connected).not.toContain("Claude connected");
     fixture.instances[0].snapshot = { state: "available", authenticated: false };
     fixture.instances[0].access = "custom";
-    expect(renderPage()).not.toContain("Sign in with Google");
+    expect(renderFirstAiPage()).not.toContain("Sign in with Google");
   });
 
   it("keeps an API-key engine listed after its key is saved, with the key masked and Replace beside it", () => {
@@ -252,7 +251,7 @@ describe("Settings → Models → setup cards", () => {
       snapshot, models: { default: "gpt-5", options: [] },
     });
     fixture.instances = [openai({ state: "unavailable", reason: "No API key" })];
-    const before = renderPage();
+    const before = renderFirstAiPage();
     expect(before).toContain("OpenAI needs an API key");
     expect(before).toContain('data-key-row="openai"');
     expect(before).toContain('placeholder="sk-…"');
@@ -260,7 +259,7 @@ describe("Settings → Models → setup cards", () => {
 
     fixture.instances = [openai({ state: "available", authenticated: true, version: null })];
     fixture.config = { openai: { configured: true, last4: "a1b2" } };
-    const saved = renderPage();
+    const saved = renderFirstAiPage();
     expect(saved).toContain('data-engine-setup-api-key="configured"');
     expect(saved).toContain("OpenAI uses your API key");
     expect(saved).toContain("••••••••a1b2");
@@ -268,7 +267,7 @@ describe("Settings → Models → setup cards", () => {
     expect(saved).not.toContain("OpenAI needs an API key");
 
     vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    const remote = renderPage();
+    const remote = renderFirstAiPage();
     expect(remote).toContain("open settings → API keys on the computer running Takodachi");
     expect(remote).not.toContain("data-key-row");
     fixture.config = undefined;
@@ -287,12 +286,12 @@ describe("Settings → Models → Antigravity → Free up space", () => {
     vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     fixture.instances = [antigravity(true)];
-    const html = renderPage();
+    const html = renderFirstAiPage();
     expect(html).toContain("Leftover files");
     expect(html).toContain("Free up space");
     expect(html).toContain("Nothing is deleted until you confirm.");
     fixture.instances = [antigravity()];
-    expect(renderPage()).not.toContain("Free up space");
+    expect(renderFirstAiPage()).not.toContain("Free up space");
   });
 
   it("says how much it found before offering to delete", () => {
@@ -343,7 +342,7 @@ describe("Settings → Models → Claude accounts", () => {
     vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.instances = instances;
     fixture.bots = [];
-    return renderPage();
+    return renderFirstAiPage();
   }
 
   it("lists every Claude account on one page", () => {
@@ -451,7 +450,7 @@ it("offers no Use it for a found engine whose saved driver this build lacks, and
     snapshot: { state: "unavailable", reason: 'unknown driver "not-a-real-driver": kept as configured, unavailable here' },
     models: { default: "", options: [] },
   }];
-  const markup = renderPage();
+  const markup = renderFirstAiPage();
   expect(markup).toContain("Saved by another version");
   expect(markup).not.toContain("Use it");
   expect(markup).not.toContain("unknown driver");
