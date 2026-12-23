@@ -47,6 +47,7 @@ const ENTRY_POINTS = [
   "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
+  "office-text.worker.ts",
   "designs/block.worker.ts",
   "designs/picture.worker.ts",
   // the container image's entry point
