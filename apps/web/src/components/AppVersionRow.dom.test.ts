@@ -31,7 +31,8 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.clearAllMocks(); });
 
-const row = () => host.querySelector<HTMLButtonElement>("[data-settings-open='app-update']");
+const row = () => host.querySelector<HTMLElement>("[data-settings-open='app-update']");
+const button = () => row()?.querySelector("button");
 const mount = async () => { await act(async () => { root.render(createElement(AppVersionRow, { bridge, fallback: createElement("p", { "data-fallback": "" }) })); }); };
 const hear = async (state: AppUpdateState) => { await act(async () => { tell(state); }); };
 
@@ -40,9 +41,9 @@ it("a check always answers: checking, then the latest", async () => {
   expect(row()?.textContent).toContain("Check for updates");
   let finish: (v: string | null) => void = () => {};
   bridge.download.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-  await act(async () => { row()?.click(); });
+  await act(async () => { button()?.click(); });
   expect(row()?.textContent).toContain("Checking…");
-  expect(row()?.disabled).toBe(true);
+  expect(button()?.disabled).toBe(true);
   await hear({ ...now, checking: false, failed: false });
   await act(async () => { finish(null); });
   expect(row()?.textContent).toContain("You're on the latest version");
@@ -50,7 +51,7 @@ it("a check always answers: checking, then the latest", async () => {
 
 it("a failed check says so", async () => {
   await mount();
-  await act(async () => { row()?.click(); });
+  await act(async () => { button()?.click(); });
   await hear({ ...now, checking: false, failed: true });
   expect(row()?.textContent).toContain("Couldn't check for updates");
 });
@@ -61,7 +62,7 @@ it("a found update downloads, then offers the restart", async () => {
   expect(row()?.textContent).toContain("Downloading 0.2.13 · 40%");
   await hear({ ...now, ready: "0.2.13", available: "0.2.13", progress: null });
   expect(row()?.textContent).toContain("Restart to update");
-  await act(async () => { row()?.click(); });
+  await act(async () => { button()?.click(); });
   expect(bridge.restart).toHaveBeenCalledOnce();
 });
 
@@ -100,7 +101,7 @@ it("an update the app can't install itself offers the download, never the latest
   await hear({ ...now, available: "0.2.32", manual: { version: "0.2.32", url: "https://dusk.bot/download" } });
   expect(row()?.textContent).toContain("Download 0.2.32");
   expect(row()?.textContent).not.toContain("latest");
-  await act(async () => { row()?.click(); });
+  await act(async () => { button()?.click(); });
   expect(bridge.open).toHaveBeenCalledTimes(1);
   expect(bridge.download).not.toHaveBeenCalled();
 });
@@ -109,7 +110,7 @@ it("an app run from Downloads offers Move to Applications", async () => {
   await mount();
   await hear({ ...now, available: "0.2.32", blocked: "move" });
   expect(row()?.textContent).toContain("Move to Applications");
-  await act(async () => { row()?.click(); });
+  await act(async () => { button()?.click(); });
   expect(bridge.move).toHaveBeenCalledTimes(1);
 });
 
@@ -127,7 +128,7 @@ it("on another server's page (a place, or this app as a client of one) the app's
     expect(row()?.textContent).toContain("Takodachi app 0.2.26");
     expect(row()?.textContent).toContain("Restart to update");
     expect(host.querySelector("[data-fallback]")?.textContent).toBe("Server 0.2.28");
-    await act(async () => { row()?.click(); });
+    await act(async () => { button()?.click(); });
     expect(bridge.restart).toHaveBeenCalledTimes(1);
   } finally {
     delete (window as { duskDesktop?: unknown }).duskDesktop;

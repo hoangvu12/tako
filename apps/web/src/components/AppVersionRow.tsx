@@ -6,7 +6,18 @@ import { t } from "@/lib/i18n";
 import type { AppUpdateBridge, AppUpdateState } from "../../../desktop/app-update.mjs";
 import { RELEASES_PAGE } from "../../../../packages/shared/release-notes";
 import { productName } from "../lib/brand";
-import { ItemRow, NavRow } from "./ListRows";
+import { ItemRow } from "./ListRows";
+import { SteadyLabel } from "./ui/SteadyLabel";
+
+export function UpdateRow({ title, hint, action, disabled, onClick, ...rest }: { title: string; hint?: string; action: string; disabled?: boolean; onClick: () => void; "data-settings-open": string }) {
+  return (
+    <ItemRow {...rest} title={title} hint={hint}>
+      <button type="button" className="ui-button" aria-label={`${title}: ${action}`} disabled={disabled} onClick={onClick}>
+        <SteadyLabel words={[t("settings.updates.check"), t("common.checking")]}>{action}</SteadyLabel>
+      </button>
+    </ItemRow>
+  );
+}
 
 /** this app's own updater: main hands it to this computer's page (also while it is a client of another server), My Cloud's
  * home page, and a place of the person's own open in the window */
@@ -55,23 +66,23 @@ function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update:
       setRestarting(true);
       void bridge.restart().then(ok => { if (!ok) setRestarting(false); }, () => setRestarting(false));
     };
-    return <NavRow data-settings-open="app-update" title={title} hint={t("appUpdate.ready", { version: ready })} value={restarting ? t("settings.updates.restartingShort") : t("appUpdate.restart")} drill={false} disabled={restarting} onClick={restart} />;
+    return <UpdateRow data-settings-open="app-update" title={title} hint={t("appUpdate.ready", { version: ready })} action={restarting ? t("settings.updates.restartingShort") : t("appUpdate.restart")} disabled={restarting} onClick={restart} />;
   }
   // an update this app can't install by itself says what to do, as the sidebar does, never "the latest version"
   if (update.available && update.blocked === "move") {
-    return <NavRow data-settings-open="app-update" title={title} hint={t("appUpdate.moveHint", { app: productName() })} value={t("appUpdate.move")} drill={false} onClick={() => void bridge.move?.()} />;
+    return <UpdateRow data-settings-open="app-update" title={title} hint={t("appUpdate.moveHint", { app: productName() })} action={t("appUpdate.move")} onClick={() => void bridge.move?.()} />;
   }
   if (update.manual) {
     const open = () => void (bridge.open ? bridge.open() : openExternalLink(RELEASES_PAGE));
-    return <NavRow data-settings-open="app-update" title={title} hint={t("appUpdate.manualHint", { version: update.manual.version })} value={t("appUpdate.manual", { version: update.manual.version })} drill={false} onClick={open} />;
+    return <UpdateRow data-settings-open="app-update" title={title} hint={t("appUpdate.manualHint", { version: update.manual.version })} action={t("appUpdate.manual", { version: update.manual.version })} onClick={open} />;
   }
   if (update.available && update.retrying) {
-    return <NavRow data-settings-open="app-update" title={title} hint={`${t("appUpdate.retrying")} · ${t("appUpdate.retryingHint")}`} value={t("common.checking")} drill={false} disabled onClick={() => {}} />;
+    return <UpdateRow data-settings-open="app-update" title={title} hint={`${t("appUpdate.retrying")} · ${t("appUpdate.retryingHint")}`} action={t("common.checking")} disabled onClick={() => {}} />;
   }
   if (update.available && (update.progress != null || update.checking)) {
     const percent = update.progress == null ? null : Math.round(update.progress * 100);
     const hint = percent === null ? t("appUpdate.downloading", { version: update.available }) : `${t("appUpdate.downloading", { version: update.available })} · ${t("appUpdate.percent", { percent })}`;
-    return <NavRow data-settings-open="app-update" title={title} hint={hint} value={t("common.checking")} drill={false} disabled onClick={() => {}} />;
+    return <UpdateRow data-settings-open="app-update" title={title} hint={hint} action={t("common.checking")} disabled onClick={() => {}} />;
   }
   const checking = asked === "checking" || update.checking === true;
   const hint = asked === "done" && !checking ? (update.failed ? t("sidebar.update.checkFailed") : t("appUpdate.latest")) : undefined;
@@ -79,5 +90,5 @@ function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update:
     setAsked("checking");
     void bridge.download?.().then(() => setAsked("done"), () => setAsked("done"));
   };
-  return <NavRow data-settings-open="app-update" title={title} hint={hint} value={checking ? t("common.checking") : t("settings.updates.check")} drill={false} disabled={checking} onClick={check} />;
+  return <UpdateRow data-settings-open="app-update" title={title} hint={hint} action={checking ? t("common.checking") : t("settings.updates.check")} disabled={checking} onClick={check} />;
 }
