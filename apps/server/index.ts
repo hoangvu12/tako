@@ -107,7 +107,7 @@ import { parseToolScope } from "../../packages/shared/tool-scope.ts";
 import type { TeamComputersPayload } from "../../packages/shared/team-computer.ts";
 import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
 import { vpsLeftBehindNotice } from "./cloud-backend.ts";
-import * as composio from "./composio.ts";
+import { createConnectedReads } from "./connected-reads.ts";
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot, renameLegacyDefaultBots } from "./default-bot.ts";
 import { recallThreadIds } from "./recall.ts";
 import { aboutOwner } from "./memory-facts.ts";
@@ -4433,7 +4433,9 @@ const reviewAnswerThreads = new Set<string>();
 let routines: RoutineManager | null = null;
 const automationReports = createAutomationReports({ store, routines: () => routines, busy: threadBusy, wrote: markTaskContextExternallyUpdated, mainThread: botMainThread,  brief: (run, turnId) => proactive.runSettled(run, turnId), threadLanguage,
   notify: (kind, bot, threadId, detail) => notify(buildNotification(kind, bot, threadId, detail, { avatarUrl: bot.avatarUrl }), { routine: true }) });
-const proactive = createProactive({ store, cfg, composio, registry, dataDir: DATA_DIR, ideas: (botId) => memoryUpkeep.ideas(botId), frozen: () => movingBots.any(), routines: () => routines, mainThread: botMainThread, threadBusy, notify, helpers: { decider, extractor }, cloud: false,
+const proactive = createProactive({ store, cfg, registry,
+  reads: createConnectedReads({ accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), mayRead: (...asked) => appsHost.mayRead(...asked), read: (asked) => appsHost.runRead(asked) }),
+  dataDir: DATA_DIR, ideas: (botId) => memoryUpkeep.ideas(botId), frozen: () => movingBots.any(), routines: () => routines, mainThread: botMainThread, threadBusy, notify, helpers: { decider, extractor }, cloud: false,
   engineName: (instanceId) => engineName(instanceId), hostTimeZone: () => hostTimeZone(), decide: (row) => appendDecision(DATA_DIR, row), stale: shouldIgnoreProviderEvent, release: (threadId) => watchdog.setWaitingOnHuman(threadId, false),
   needsYou: () => needsYouNow({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }, { admin: true, thread: () => true, routine: () => true }) }); const offersFast = process.env.DUSK_SUGGESTIONS_FAST === "1"; routineHost.useQuietHours(() => proactive.prefs.get().quiet); quietNow = (kind) => routineNewsHeld(kind, proactive.prefs.get().quiet, localMinute(Date.now(), proactive.brief.timeZone())); const offers = createOffers({ store, dataDir: DATA_DIR, config: () => cfg, owner: () => proactiveOwner(store), prefs: () => proactive.prefs.get(), writer: (botId) => sideJobs.text("suggestions", botId), mainThread: botMainThread, threadBusy, anyBusy: () => store.bots.some((bot) => botHasActiveTurn(bot.id)), timeZone: () => proactive.brief.timeZone(), notify, log: (line) => console.log(line), search: async (botId, queries) => { const credential = researchCredential(cfg.treg?.key); if (!credential || store.bot(botId)?.xResearch === false) return null; const found = await webSearchMany({ queries }, createResearchClient(credential)); return found.results ? found.results.flatMap((answer) => answer.results) : null; }, conversations: (botId, since) => dreamConversations(store, botId, since, (threadId) => !routines?.runForThread(threadId) && !proactive.fence.confines(threadId)), start: async ({ botId, threadId, text, auth }) => { const target = threadId ?? botMainThread(botId); if (!target) throw new Error("the bot is gone"); await acceptDirectSend({ botId, threadId: target, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: true }); return target; }, ...(offersFast ? { timing: { tick: 15_000, boot: 0, every: 60_000, jitter: 1_000, idle: 30_000, gap: 60_000 } } : {}) });
 const localVmOwnerBusy = (botId: string) => store.bot(botId)?.busy === true;
@@ -8283,8 +8285,11 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
   },
 });
 outsideLineage.settle(routines.listRuns());
+routines.clearFrozenResultsThreads();
 // a watch that cannot be set up now is tried again every minute; it never stops this server from starting
-routines.clearFrozenResultsThreads(); try { proactive.ensureWatch(); } catch (error) { console.warn("watch: not made at start", error); }
+const setUpWatch = () => void proactive.ensureWatch().catch((error: unknown) => console.warn("watch: not made yet", error));
+setUpWatch();
+appAccounts.onChange(({ kind }) => { if (kind === "connected") setUpWatch(); });
 // Separate durable stores: after a crash between the two writes, the correlated RoutineRun's terminal state wins.
 const recoveredRoutineGoalRuns = new Map(
   routines.listRuns().filter((run) => run.target === "room-goal").map((run) => [run.id, run]),
@@ -12273,7 +12278,7 @@ const workProbes = {
   liveCall: () => liveCalls.current() !== null, computer: () => activeVpsThreads.size > 0 || vps.vpsLifecycleBusy() || remoteComputerLifecycleBusyOwners.size > 0,
   maintenance: () => workspaceMaintenance.active || providerFleetReloading || providerAuthSessions.active || appSignIns.active() || browserEngineInstall !== null };
 const updateHolds = (): string[] => (Object.entries({ turn: workProbes.turn, run: workProbes.run, "live-call": workProbes.liveCall, computer: workProbes.computer, maintenance: workProbes.maintenance }) as Array<[string, () => boolean]>).filter(([, probe]) => probe()).map(([code]) => code);
-if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, version: serverVersion(), log: (line) => console.log(line), health: () => Array.isArray(store.bots), browser: async () => (builtInBrowserEnabled(cfg) ? (await chromeLauncher.binary()).path : null), connected: async () => { if (!composio.configured(cfg)) return null; const services = await composio.connectedServices(cfg); return { gmail: services.gmail?.connected === true, googlecalendar: services.googlecalendar?.connected === true }; }, relay: (payload, session, signal) => composio.relayMcp(cfg, payload as never, session, undefined, signal), runs: () => routines?.listRuns() ?? [] });
+if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, version: serverVersion(), log: (line) => console.log(line), health: () => Array.isArray(store.bots), browser: async () => (builtInBrowserEnabled(cfg) ? (await chromeLauncher.binary()).path : null), reads: proactive.ownerReads, runs: () => routines?.listRuns() ?? [] });
 
 server.on("error", (error: NodeJS.ErrnoException) => {
   console.error(error.code === "EADDRINUSE"

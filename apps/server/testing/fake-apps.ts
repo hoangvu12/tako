@@ -31,6 +31,7 @@ const APPS: Record<string, { label: string; actions: Record<string, [label: stri
     google_calendar_list_events: ["List Events", "read", "calendar_id", "start_date", "end_date", "search", "singleEvents?"],
     google_calendar_list_calendars: ["List Calendars", "read"],
     google_calendar_create_event: ["Create Event", "write", "title", "attendees[]"],
+    [RAW]: ["Custom API Call", "write"],
   } },
   slack: { label: "Slack", actions: {
     slack_list_channels: ["List Channels", "read"],
@@ -79,7 +80,7 @@ export async function startFakeApps(): Promise<FakeApps> {
     const call = { app, action, input: JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown> };
     fake.calls.push(call);
     const answered = await fake.answer(call);
-    response.writeHead(200, { "content-type": "application/json" });
+    response.writeHead((answered as { status?: number }).status ?? 200, { "content-type": "application/json" });
     response.end(JSON.stringify(answered));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

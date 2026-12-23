@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { CalendarEvent, EmailHeader } from "../connected-reads.ts";
 import {
-  answered, clashes, EMAIL_MAX_AGE_MS, emailSince, FIRST_MAIL_LOOK_BACK_MS, fingerprint, mergeMeetings, nextMeetingDue, planMail, planMeetings, PREP_LEAD_MS, REMINDER_LEAD_MS, TRIAGE_BATCH,
+  answered, clashes, EMAIL_MAX_AGE_MS, emailSince, FIRST_MAIL_LOOK_BACK_MS, fingerprint, mergeMeetings, nextMeetingDue, planMail, planMeetings, PREP_LEAD_MS, REMINDER_LEAD_MS,
 } from "./check-plan.ts";
 
 const MINUTE = 60_000;
@@ -55,12 +55,9 @@ describe("meetings", () => {
 });
 
 describe("mail", () => {
-  it("sends the newest batch to the AI, keeps day-old mail quiet, and leaves the rest waiting", () => {
-    const emails = [...Array.from({ length: TRIAGE_BATCH + 3 }, (_, index) => email(`n${index}`, index * MINUTE)), email("old", EMAIL_MAX_AGE_MS + MINUTE), email("seen", MINUTE)];
-    const plan = planMail({ now, emails, judged: new Set(["seen"]) });
-    expect(plan.batch.map((one) => one.id)).toEqual(Array.from({ length: TRIAGE_BATCH }, (_, index) => `n${index}`));
-    expect(plan.waiting.map((one) => one.id)).toEqual(["n20", "n21", "n22"]);
-    expect(plan.quiet.map((one) => one.id)).toEqual(["old"]);
+  it("sends new mail to the AI and keeps day-old mail quiet", () => {
+    const plan = planMail({ now, emails: [email("new", MINUTE), email("a day", EMAIL_MAX_AGE_MS), email("old", EMAIL_MAX_AGE_MS + MINUTE)] });
+    expect([plan.batch, plan.quiet].map((list) => list.map((one) => one.id))).toEqual([["new", "a day"], ["old"]]);
   });
 
   it("starts from the cursor but never more than a day back, and a first check reads the last 12 hours", () => {

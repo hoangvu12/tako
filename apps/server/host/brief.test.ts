@@ -8,7 +8,8 @@ import type { CalendarEvent, EmailHeader } from "../connected-reads.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineRun } from "../routines.ts";
 import { Store, type Message } from "../store.ts";
-import { AWAY_MS, BRIEF_FILE, createBrief } from "./brief.ts";
+import { googleReads } from "../testing/fake-google.ts";
+import { type BriefDeps, AWAY_MS, BRIEF_FILE, createBrief } from "./brief.ts";
 import { briefMessage, plain } from "./brief-message.ts";
 import { ENGLISH_BRIEF } from "./brief-words.ts";
 
@@ -24,7 +25,7 @@ const standup: CalendarEvent = {
   attendees: [{ email: "me@x.test", self: true, organizer: true }, { email: "ada@x.test", name: "Ada", self: false, organizer: false }],
 };
 
-function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: string[] } = {}) {
+function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: string[]; session?: BriefDeps["session"] } = {}) {
   let watching = true;
   const dir = mkdtempSync(join(tmpdir(), "dusk-brief-"));
   dirs.push(dir);
@@ -41,7 +42,7 @@ function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: 
   const make = () => createBrief({
     store, dataDir: dir, now: () => now, watching: () => watching, mainThread: () => store.bot(chief.id)!.threadId, threadBusy: () => busy,
     notify: (_bot, _thread, detail) => notified.push(detail), runs: () => runs, needsYou: () => options.needsYou ?? [], engineName: () => "Claude",
-    hostTimeZone: () => "UTC", language: () => options.language, session: () => null, address: () => "me@x.test",
+    hostTimeZone: () => "UTC", language: () => options.language, session: options.session ?? (async () => null),
     failRun: (id, why) => failed.push([id, why]), keep: (key) => kept.push(key), items: (key) => items.get(key) ?? null,
     ideas: (botId) => (botId === chief.id && options.ideas ? { ideas: options.ideas, conversations: 3 } : { ideas: [], conversations: 0 }),
   });
@@ -146,7 +147,7 @@ describe("the brief", () => {
     expect(await s.brief.active("desktop")).toEqual({ returned: false });
     expect(s.card()).toBeUndefined();
     // A check's news posts it, still without taking the screen.
-    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", signedOut: false }] });
+    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "failed" }] });
     expect(s.shown()).toContain("Couldn't read Gmail");
     expect(s.shown()).toContain(ENGLISH_BRIEF.intro);
     s.advance(5 * MINUTE);
@@ -164,7 +165,7 @@ describe("the brief", () => {
     s.advance(AWAY_MS);
     expect(await s.brief.active("desktop")).toMatchObject({ returned: true, open: { threadId: s.thread() } });
     expect(s.card()).toEqual(first);
-    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", signedOut: false }] });
+    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "failed" }] });
     expect(s.card()!.id).toBe(first.id);
     expect(s.shown()).toContain(ENGLISH_BRIEF.intro);
     expect(s.shown()).toContain("Quick heads-up, 2 things need you:");
@@ -294,7 +295,7 @@ describe("the brief", () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
     await s.brief.active("desktop", "UTC");
     await s.brief.report({ routine: {} as never, at: s.now(), meetings: [{ ...standup, start: s.now() + 9 * MINUTE, end: s.now() + 40 * MINUTE }], clashes: [],
-      remind: [{ ...standup, start: s.now() + 9 * MINUTE, end: s.now() + 40 * MINUTE }], trouble: [{ app: "gmail", signedOut: true }] });
+      remind: [{ ...standup, start: s.now() + 9 * MINUTE, end: s.now() + 40 * MINUTE }], trouble: [{ app: "gmail", why: "signed-out" }] });
     expect(s.rows().some((message) => message.serverCard && message.widget?.root.title === "Standup with Ada in 9 minutes")).toBe(true);
     expect(s.shown()).toContain("Couldn't read Gmail");
     expect(s.shown()).toContain("Reconnect Gmail in Connected apps.");
@@ -302,11 +303,34 @@ describe("the brief", () => {
     expect(s.shown()).toContain("On your calendar today: Standup at 8:09 AM.");
   });
 
+  it("says once that Home is offline, without asking for a reconnect, and which app needs an account picked", async () => {
+    const s = setup();
+    await s.brief.active("desktop", "UTC");
+    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "home-offline" }, { app: "googlecalendar", why: "home-offline" }] });
+    expect(s.shown().match(/Home is offline/g)).toHaveLength(1);
+    expect(s.shown()).not.toMatch(/reconnect/i);
+    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "pick-account" }] });
+    expect(s.shown()).toContain("Choose which Gmail account I should read in Connected apps.");
+  });
+
+  it("takes an email off once the person has replied in its thread", async () => {
+    const { reads, google } = googleReads();
+    const s = setup({ session: () => reads.open("b1") });
+    const mail = (id: string, from: string, minutesAgo: number) => ({ id, threadId: "t1", at: s.now() - minutesAgo * MINUTE, from, subject: "Q3 numbers", snippet: "" });
+    google.mails = [mail("m1", "Ada <ada@x.test>", 60)];
+    await s.brief.active("desktop", "UTC");
+    await s.brief.report({ routine: {} as never, at: s.now(), picked: [{ email: { ...mail("m1", "Ada <ada@x.test>", 60), preview: "" }, why: "Ada needs the numbers.", needsReply: true }] });
+    expect(s.shown()).toContain("Ada is waiting on your reply");
+    google.mails.push(mail("m2", `Me <${google.address}>`, 5));
+    await s.brief.report({ routine: {} as never, at: s.now() });
+    expect(s.shown()).not.toContain("Ada is waiting on your reply");
+  });
+
   it("waits for a busy chat instead of writing into a turn", async () => {
     const s = setup();
     await s.brief.active("desktop", "UTC");
     s.busy(true);
-    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", signedOut: false }] });
+    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "failed" }] });
     expect(s.shown()).not.toContain("Couldn't read Gmail");
     s.busy(false);
     s.brief.tick();
@@ -317,7 +341,7 @@ describe("the brief", () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
     s.watch(false);
     expect(await s.brief.active("desktop", "UTC")).toEqual({ returned: false });
-    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", signedOut: true }] });
+    await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "signed-out" }] });
     expect(s.card()).toBeUndefined();
     s.watch(true);
     s.advance(AWAY_MS);
