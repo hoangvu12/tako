@@ -31,7 +31,7 @@ export function SettingsRow({ icon, label, detail, value, onClick, href, chevron
   const content = <>
     {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
     <span className="min-w-0 flex-1">
-      <span className="block text-[16px] font-medium leading-[22px]">{label}</span>
+      <span className="block wrap-break-word text-[16px] font-medium leading-[22px]">{label}</span>
       {detail && <span className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
     </span>
     {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}

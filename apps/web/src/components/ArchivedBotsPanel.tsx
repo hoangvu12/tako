@@ -155,8 +155,8 @@ export function ArchivedBotsPanel({
   const locked = restoringAll || Boolean(busyId) || deleting || confirming;
 
   useEffect(() => {
-    if (bots.length === 0) onClose();
-  }, [bots.length, onClose]);
+    if (rows.length === 0) onClose();
+  }, [rows.length, onClose]);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -185,7 +185,6 @@ export function ArchivedBotsPanel({
       dispatch({ type: "botPatched", bot: response.bot });
       openBot(dispatch, response.bot);
       onDone(t("sidebar.archived.restored", { name: bot.name }));
-      if (bots.length === 1) onClose();
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {

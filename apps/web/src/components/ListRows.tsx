@@ -23,7 +23,7 @@ import { useOffReason } from "./OfflineDevice";
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
 export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
-const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
+const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
@@ -168,7 +168,7 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
       disabled={disabled}
       title={tooltip}
       onClick={onClick}
-      className={cn(rowCls, focusCls, "w-full cursor-pointer text-left enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
+      className={cn(rowCls, focusCls, "w-full cursor-pointer text-start enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
     >
       {icon && <RowIcon icon={icon} />}
       {leading && <RowMark>{leading}</RowMark>}
@@ -348,7 +348,7 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
       aria-selected={role === "option" ? checked : undefined}
       disabled={disabled}
       onClick={onClick}
-      className={cn(rowCls, focusCls, "w-full cursor-pointer text-left enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
+      className={cn(rowCls, focusCls, "w-full cursor-pointer text-start enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
     >
       {leading}
       <RowText title={title} hint={hint} />

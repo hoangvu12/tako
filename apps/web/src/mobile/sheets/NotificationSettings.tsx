@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, CircleCheck, Smartphone } from "../../icons";
+import { Toast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useFinishedNotifications } from "@/lib/notification-preferences";
@@ -96,7 +97,8 @@ export function NotificationSettings() {
         </span>}
         onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
       {finishedFailed && <p role="alert" className="sr-only">{t("mobile.settings.finishedFailed")}</p>}
-      <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} detail={test ? t(`mobile.settings.push.test.${test}`) : undefined} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
+      <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} value={(test === "sending" || test === "sent") && <span role="status">{t(`mobile.settings.push.test.${test}`)}</span>} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
+      {test && test !== "sending" && test !== "sent" && <Toast tone="error" timeoutMs={10_000} text={t(`mobile.settings.push.test.${test}`)} onDone={() => setTest(null)} />}
     </>}
     {platform.turnActivity && (
       <SettingsSwitch icon={<Smartphone />} label={t("mobile.settings.liveActivity")} detail={t("mobile.settings.liveActivityDetail")} checked={liveActivity} onChange={(on) => { haptic("toggle"); setLiveActivityEnabled(on); }} />

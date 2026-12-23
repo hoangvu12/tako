@@ -5530,7 +5530,7 @@
   "mobile.settings.push.undeliverable.title": "服务器无法发送通知",
   "mobile.settings.push.undeliverable.body": "这部手机已关联，但其服务器暂时无法发送通知。在服务器上运行 tako push 可查看原因。",
   "mobile.settings.push.test.sending": "正在发送…",
-  "mobile.settings.push.test.sent": "已发送，几秒内应会显示。",
+  "mobile.settings.push.test.sent": "已发送",
   "mobile.settings.push.test.not-registered": "服务器还没有这部手机的通知令牌。请关闭并重新打开 Takodachi，然后重试。",
   "mobile.settings.push.test.not-paired": "这部手机尚未完全关联，因此无法收到通知。",
   "mobile.settings.push.test.undeliverable": "服务器暂时无法向这部手机发送通知。服务器所有者可以用 tako push 检查。",
