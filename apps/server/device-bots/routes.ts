@@ -187,7 +187,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   });
 
   const announce = (deviceId: string) => {
-    if (listGap()) return;
     for (const row of remoteBots(index.lastRead()).filter((one) => one.owner === deviceId)) broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: deviceId });
   };
 
@@ -225,7 +224,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const automation = automations.relayed(deviceId, payload);
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });
-    if (listGap()) return;
     if (kind === "notify") return relayNotify(deviceId, payload);
     if (!RELAYED_KINDS.has(kind)) return;
     if (kind === "bot") {
@@ -291,10 +289,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     shownOnline = nowOnline;
     const gap = listGap();
     if (gap === shownGap) return;
-    const view = index.lastRead();
-    if (gap) {
-      for (const row of remoteBots(view)) broadcast({ kind: "bot.deleted", botId: row.id, [RELAYED_FIELD]: row.owner });
-    } else for (const deviceId of new Set(remoteBots(view).map((row) => row.owner))) announce(deviceId);
     broadcast({ kind: "sharedList", gap });
     shownGap = gap;
   };
@@ -440,8 +434,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   function mergedChat({ res }: RouteContext): typeof PASS {
-    const gap = listGap();
-    const view = gap ? null : index.lastRead();
+    const view = index.lastRead();
     onJsonBody(res, (body) => {
       const chat = body as Chat;
       if (!Array.isArray(chat?.bots)) return body;
@@ -452,7 +445,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         ...chat,
         bots: inOrder([...chat.bots.filter((bot) => !runElsewhere.has(bot.id)), ...bots].map(withHosted), view),
         sections: view?.sections ?? chat.sections,
-        sharedList: gap,
+        sharedList: listGap(),
         botQueuedMessages: automations.queued(),
       };
     });
@@ -708,14 +701,14 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       if (payload.kind === "bot.queued") return { ...payload, queues: automations.queued() };
     }
     if (payload.kind === "bot.left") {
-      const row = listGap() ? undefined : remoteBots(index.lastRead()).find((one) => one.id === payload.botId);
+      const row = remoteBots(index.lastRead()).find((one) => one.id === payload.botId);
       return row ? { kind: "bot", bot: withHosted(shown(row)), [RELAYED_FIELD]: row.owner } : null;
     }
     if (payload.kind !== "bot") return payload;
     const bot = payload.bot as Wire;
     if (payload[RELAYED_FIELD] || here(bot.id)) return { ...payload, bot: withHosted(bot) };
     if (hostedHere.hosts(bot.id)) return null;
-    const row = listGap() ? undefined : remoteBots(index.lastRead()).find((one) => one.id === bot.id);
+    const row = remoteBots(index.lastRead()).find((one) => one.id === bot.id);
     return row ? { kind: "bot", bot: withHosted(shown(row)), [RELAYED_FIELD]: row.owner } : { ...payload, bot: withHosted(bot) };
   }
 

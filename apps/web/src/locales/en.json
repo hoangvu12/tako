@@ -1170,7 +1170,7 @@
   "sidebar.copyConversationId": "Copy conversation ID",
   "sidebar.bot.pin": "Pin",
   "sidebar.bot.unpin": "Unpin",
-  "sidebar.sharedList.home-unreachable": "Home can't be reached, so only this device's bots are listed.",
+  "sidebar.sharedList.home-unreachable": "Home can't be reached, so bots on other devices may be out of date.",
   "sidebar.bot.makeChief": "Make chief of staff",
   "sidebar.bot.removeChief": "Remove chief of staff",
   "sidebar.bot.chiefNeedsEngine": "Choose Claude or an ACP model provider first",

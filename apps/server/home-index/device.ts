@@ -33,12 +33,21 @@ export function startHomeIndex(deps: {
   const { link } = deps;
   let fromHome: IndexView | null = null;
   let mirror: IndexView | null = null;
+  let rowsFrom: string | null = null;
   let reachedHome: string | null = null;
   let written: { home: string; rows: string } | null = null;
   let writing = false;
   let writeAgain = false;
   let waitingForRead: Array<() => void> = [];
   let retryNow = () => {};
+
+  function withRowsNotWrittenThereYet(view: IndexView, home: string): IndexView {
+    if (!fromHome) return view;
+    const wroteThere = new Set([...view.devices, ...(rowsFrom === home ? fromHome.devices : [])].map((device) => device.id));
+    const { bots, threads } = withoutOwners(fromHome, (owner) => wroteThere.has(owner));
+    const without = <Row extends { id: string }>(rows: Row[], known: Row[]) => rows.filter((row) => !known.some((one) => one.id === row.id));
+    return { ...view, bots: [...view.bots, ...without(bots, view.bots)], threads: [...view.threads, ...without(threads, view.threads)] };
+  }
 
   const take = (view: IndexView | null) => {
     const before = mirror;
@@ -84,7 +93,8 @@ export function startHomeIndex(deps: {
       const view = await link.call(home, indexRead, { after, waitMs }, { timeoutMs: waitMs + READ_TIMEOUT_MS });
       if (deps.home() !== home) return null;
       reachedHome = home;
-      take(view);
+      take(withRowsNotWrittenThereYet(view, home));
+      rowsFrom = home;
       if (!view.devices.some((device) => device.id === link.id)) {
         written = null;
         writeOwnRowsSoon();

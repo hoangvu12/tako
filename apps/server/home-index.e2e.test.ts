@@ -44,7 +44,7 @@ function linkCall(from: LinkedServer, to: LinkedServer, route: string, input: un
 
 beforeAll(async () => {
   process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"]);
+  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { wires: true });
   [desktopD, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   for (const server of [desktopD, laptopC]) {
@@ -134,38 +134,48 @@ describe("the Index on Home", () => {
     await expect.poll(() => shownOn(desktopD), { timeout: 1_000, interval: 50 }).toEqual([own.id, scout.id]);
   }, 60_000);
 
-  it("with Home stopped, still lists and runs a Device's own bots and says the shared list and its order are unavailable", async () => {
+  it("with Home stopped, keeps every bot listed and working, says the list may be out of date, and refuses a new order", async () => {
     const own = (await chat(desktopD)).bots.find((bot) => bot.name === "Writer")!;
     const live = await openSse(`${desktopD.url}/api/events`);
     await serverA.stop();
     try {
-      await live.until((frame) => frame.kind === "bot.deleted" && frame.botId === scout.id, 20_000);
       await live.until((frame) => frame.kind === "sharedList" && frame.gap === "home-unreachable", 20_000);
-      live.close();
       expect((await chat(desktopD)).sharedList).toBe("home-unreachable");
-      const shown = (await chat(desktopD)).bots.map((bot) => bot.id);
-      expect(shown).toContain(own.id);
-      expect(shown).not.toContain(scout.id);
+      expect(await listed(desktopD, own.id)).toBeTruthy();
+      expect(await listed(desktopD, scout.id)).toMatchObject({ name: "Ranger", deviceOffline: false });
       expect((await api(desktopD, "PUT", "/api/bots/order", { botIds: [own.id] })).status).toBe(503);
 
       const { threadId } = (await listed(desktopD, own.id)) as Listed & { threadId: string };
       expect((await api(desktopD, "POST", `/api/bots/${own.id}/messages`, { text: "Hello", threadId })).status).toBeLessThan(300);
       await expect.poll(async () => ((await api(desktopD, "GET", `/api/threads/${threadId}/messages?limit=50`)).body.messages as Array<{ role: string; kind: string }>)
         .some((message) => message.role === "bot" && message.kind === "text"), { timeout: 30_000 }).toBe(true);
+      expect((await api(desktopD, "POST", `/api/bots/${scout.id}/messages`, { text: "Hello over there", threadId: scout.threadId })).status).toBeLessThan(300);
+      await live.until((frame) => frame.kind === "message" && frame.threadId === scout.threadId && frame.relayedFrom === laptopC.id && frame.message.role === "bot" && frame.message.kind === "text", 30_000);
+
+      await desktopD.stop();
+      await desktopD.start();
+      expect((await chat(desktopD)).bots.map((bot) => bot.id)).toContain(own.id);
+      expect(await listed(desktopD, scout.id)).toBeUndefined();
     } finally {
+      live.close();
       await serverA.start();
     }
+    expect(live.frames.filter((frame) => frame.kind === "bot.deleted")).toEqual([]);
     await expect.poll(async () => (await chat(desktopD)).sharedList, POLL).toBeNull();
     await expect.poll(() => listed(desktopD, scout.id), POLL).toMatchObject({ name: "Ranger" });
   }, 120_000);
 
-  it("on a Device chosen as Home, lists only rows written since it was chosen, not ones left from an earlier time it held the Index", async () => {
+  it("on a Device chosen as Home, lists the rows written since it was chosen and the bots of a Device that has not written there yet, not ones left from an earlier time it held the Index", async () => {
     await laptopC.stop();
     writeFileSync(join(laptopC.dataDir, "index.json"), JSON.stringify({
       devices: { "gone-device": { id: "gone-device", name: "Gone", alwaysOn: false } },
       owned: { "gone-device": { bots: [{ id: "left-over", owner: "gone-device", name: "Left over" }], threads: [], at: 1 } },
     }));
     await laptopC.start();
+    const late = await newBot(serverA, "Late to tell");
+    await expect.poll(() => listed(desktopD, late.id), POLL).toBeTruthy();
+    const live = await openSse(`${desktopD.url}/api/events`);
+    const letServerTell = linked.wires[1]!.hold(({ route, from }) => route === "index-write" && from === serverA.address);
     expect((await api(desktopD, "PUT", "/api/home", { home: laptopC.id })).status).toBe(200);
 
     for (const [maker, reader] of [[desktopD, laptopC], [laptopC, desktopD]] as const) {
@@ -173,5 +183,12 @@ describe("the Index on Home", () => {
       await expect.poll(() => listed(reader, made.id), POLL).toMatchObject({ name: `Made on ${maker.host}` });
       expect(await listed(reader, "left-over"), reader.host).toBeUndefined();
     }
+    expect(await listed(desktopD, late.id)).toMatchObject({ name: "Late to tell", deviceOffline: false });
+    letServerTell();
+    await expect.poll(() => listed(laptopC, late.id), POLL).toBeTruthy();
+    expect((await api(serverA, "DELETE", `/api/bots/${late.id}`)).status).toBe(200);
+    await expect.poll(() => listed(desktopD, late.id), POLL).toBeUndefined();
+    live.close();
+    expect(live.frames.filter((frame) => frame.kind === "bot.deleted" && frame.botId === scout.id)).toEqual([]);
   }, 120_000);
 });
