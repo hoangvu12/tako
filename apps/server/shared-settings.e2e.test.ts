@@ -76,7 +76,7 @@ it("a section order and sections changed on Laptop C are read back on Server A s
   expect((await sections(serverA)).body.sections).toContain("Clients");
 
   const renamed = await api(serverA, "/api/sidebar-sections?section=Clients", { method: "PATCH", body: { name: "Customers" } });
-  expect(renamed.status).toBe(200);
+  expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
   expect(await sectionOf(laptopC, writerId)).toBe("Customers");
   const onHome = (await sections(desktopD)).body.sections;
   expect(onHome).toContain("Customers");
