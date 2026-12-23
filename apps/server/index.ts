@@ -10361,7 +10361,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
   try {
     if (await serverUpdates.hostRoute(req, res, path)) return;
     // Public like the loopback listener it stands in for: the state is the credential, checked once.
-    if (path.startsWith("/api/app-tokens/") && await tokenApps.publicRoute(req, res, url, method, () => readBody(req), json)) return;
+    if (path.startsWith("/api/app-tokens/") && await tokenApps.publicRoute(req, res, url, method, () => readBody(req), json)) return; if (path.startsWith("/api/connectors/sign-in-page/") && await appAccounts.publicRoute(res, url, method, () => readBody(req, 4_096))) return;
     if (path === MCP_OAUTH_CALLBACK_PATH) {
       const answer = method === "GET"
         ? await mcpOAuth.publicCallback(req.headers.host, url.search)

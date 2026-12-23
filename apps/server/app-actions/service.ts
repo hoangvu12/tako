@@ -8,6 +8,8 @@ export function createAppActions(_deps: { dataDir: string }): AppActions & { rou
     apps: () => [],
     actions: () => [],
     version: () => undefined,
+    signInSpec: () => undefined,
+    accessFor: () => ({}),
     find: () => [],
     describe: notReady,
     choices: notReady,

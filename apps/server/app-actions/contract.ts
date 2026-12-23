@@ -3,7 +3,9 @@ import type { AppActionListing, AppListing } from "../../../packages/shared/conn
 /** What a package gets as its `auth`. Holds secrets: never logged, never written to disk outside Home. */
 export type AppAccess = Record<string, unknown>;
 
+/** In an action's input, `{ "$file": "<ref>" }` stands where the file goes; in its output, where one came from. */
 export interface AppFile {
+  ref: string;
   name: string;
   bytes: Uint8Array;
 }
@@ -15,7 +17,24 @@ export interface AppRun {
   input: Record<string, unknown>;
   files: AppFile[];
   signal?: AbortSignal;
+  /** Called once the package is there and the action starts next. When it throws, nothing is started. */
+  beforeStart?: () => void;
 }
+
+/** How an app's own sign-in works. `{name}` in an address is filled from the field of that name. */
+export interface AppSignInSpec {
+  package: string;
+  authorizeUrl: string;
+  tokenUrl: string;
+  scopes: string[];
+  pkce: boolean;
+  parameters: Record<string, string>;
+  authorizationMethod?: "HEADER" | "BODY";
+}
+
+export type AppCredentials =
+  | { way: "key"; values: Record<string, unknown> }
+  | { way: "sign-in"; tokens: Record<string, unknown>; values: Record<string, unknown> };
 
 export type AppRunFailure =
   /** The app turned the access down. */
@@ -37,6 +56,9 @@ export interface AppActions {
   apps(): AppListing[];
   actions(app: string): AppActionListing[];
   version(app: string): string | undefined;
+  signInSpec(app: string): AppSignInSpec | undefined;
+  /** The credentials in the shape the app's package expects. */
+  accessFor(app: string, credentials: AppCredentials): AppAccess;
   find(words: string, apps?: readonly string[]): { app: string; action: AppActionListing }[];
   /** The action's input as a JSON schema. */
   describe(app: string, action: string): Promise<Record<string, unknown>>;

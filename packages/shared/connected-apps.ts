@@ -56,6 +56,8 @@ export interface AppCallTarget {
   effect: AppEffect;
   raw?: true;
   account: string;
+  /** The account's `connectedAt` when the call was made: another value means another sign-in stands behind the id. */
+  connectedAt: number;
   /** The account's own address, shown as "From" on a mail card. */
   from?: string;
   /** The package version the call was made for. */
