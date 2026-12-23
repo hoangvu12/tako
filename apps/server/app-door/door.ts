@@ -1,4 +1,4 @@
-import { appSlug, changesApp, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { appSlug, changesApp, onlyGets, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../../packages/shared/failed-turn.ts";
@@ -198,7 +198,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       return { held, ...(outside && !answer.approved ? await ask() : {}) };
     }
     const answeredByFence = deps.unattended.confines(turn.threadId);
-    if (answeredByFence || (!outside && (!changesApp(call) || (full && !call.app.raw)))) return {};
+    if (answeredByFence || (!outside && (!changesApp(call) || (full && (!call.app.raw || onlyGets(call)))))) return {};
     return ask();
   }
 

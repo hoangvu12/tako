@@ -17,10 +17,10 @@ const withoutLeadingReadWords = (name: string): string =>
 const named = (call: AppCall, test: (name: string) => boolean): boolean =>
   [call.app.action, call.app.label].some((name) => test(withoutLeadingReadWords(name)));
 
-export function changesApp(call: AppCall): boolean {
-  if (call.app.raw) return !["GET", "HEAD"].includes(String(inputOf(call).method));
-  return call.app.effect !== "read";
-}
+/** A direct API call counts as a change whatever its method: some apps send a message on a GET. */
+export const changesApp = (call: AppCall): boolean => call.app.raw === true || call.app.effect !== "read";
+
+export const onlyGets = (call: AppCall): boolean => call.app.raw === true && ["GET", "HEAD"].includes(String(inputOf(call).method));
 
 export function buysWithApp(call: AppCall): boolean {
   return !call.app.raw && changesApp(call) && named(call, isPurchaseTool);
@@ -42,8 +42,16 @@ function invitesPeople(call: AppCall): boolean {
   return Array.isArray(attendees) ? attendees.length > 0 : typeof attendees === "string" && attendees.trim() !== "";
 }
 
+const RUN_TOGETHER = /^(?:send(?!er)|forward|copymessage)/i;
+
+function sendsByPath(call: AppCall): boolean {
+  const path = String(inputOf(call).path ?? "").replace(/[?#].*$/u, "").replace(/%[0-9a-f]{2}/gi, (code) => String.fromCharCode(parseInt(code.slice(1), 16)));
+  return path.split("/").some((part) => isOutboundTool(part) || reachesPeople(part) || RUN_TOGETHER.test(part));
+}
+
 export function sendsWithApp(call: AppCall): boolean {
   if (!changesApp(call)) return false;
   if (appMailOf(call)) return true;
-  return !call.app.raw && (buysWithApp(call) || invitesPeople(call) || named(call, isOutboundTool) || named(call, reachesPeople) || SENDS_BY_ANOTHER_NAME.has(call.slug));
+  if (call.app.raw) return onlyGets(call) && sendsByPath(call);
+  return buysWithApp(call) || invitesPeople(call) || named(call, isOutboundTool) || named(call, reachesPeople) || SENDS_BY_ANOTHER_NAME.has(call.slug);
 }

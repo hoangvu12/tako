@@ -190,6 +190,25 @@ describe("what waits for the person", () => {
     expect(ran()).toEqual(["notes/delete_note", "notes/custom_api_call"]);
   });
 
+  it("a raw GET asks below Full access, and at Full access one that sends counts as a send", async () => {
+    const asks = world({ person: () => "deny" });
+    expect(await asks.call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: false });
+    expect(asks.cards).toHaveLength(1);
+    const sends = [["slack", "/chat.postMessage"], ["phone", "/sendMessage"], ["phone", "/sendmessage?to=1"], ["phone", "/repl%79"], ["phone", "/v1/get/42/reply"]] as const;
+    for (const [app, path] of sends) {
+      const full = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } }, person: () => "deny" });
+      expect(await full.call(app, "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: false });
+      expect(full.cards.map((card) => card.title), path).toEqual(["Send on your behalf?"]);
+      expect(full.ran(), path).toEqual([]);
+    }
+    const reads = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } } });
+    for (const path of ["/v1/posts/7/comments", "/v3/senders", "/v1/things?q=send+message"]) expect(await reads.call("notes", "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: true });
+    expect(reads.cards).toEqual([]);
+    const allowed = world({ full: true, bot: { outbound: { policy: "allow", dailyCap: 5 } }, person: () => "deny" });
+    expect(await allowed.call("slack", "custom_api_call", { method: "POST", path: "/chat.postMessage" })).toMatchObject({ ok: false });
+    expect(allowed.cards.map((card) => card.appAction?.action)).toEqual(["Make a change"]);
+  });
+
   it("a mail waits also at Full access, unless the person lets the bot send on its own and turned reviewing off", async () => {
     const mail = { receiver: ["a@example.com"], subject: "Hi", body: "Hello" }, outbound = { policy: "allow" as const, dailyCap: 5 };
     const free = world({ bot: { outbound, emailReview: false }, full: true });
@@ -290,7 +309,7 @@ describe("runs nobody watches", () => {
   it("a test run reads and changes nothing", async () => {
     const { call, cards, ran } = world({ testRun: true, full: true });
     await call("notes", "find_note");
-    for (const [app, action, input] of [["notes", "addNote", {}], ["notes", "delete_note", {}], ["slack", "send_channel_message", {}], ["notes", "custom_api_call", RAW_POST]] as const) {
+    for (const [app, action, input] of [["notes", "addNote", {}], ["notes", "delete_note", {}], ["slack", "send_channel_message", {}], ["notes", "custom_api_call", RAW_POST], ["notes", "custom_api_call", RAW_GET]] as const) {
       expect(text(await call(app, action, input))).toContain("test run");
     }
     expect(ran()).toEqual(["notes/find_note"]);

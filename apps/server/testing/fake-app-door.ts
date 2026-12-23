@@ -23,7 +23,7 @@ const CATALOG: Record<string, { label: string; categories?: string[]; ways?: App
   ] },
   till: { label: "Till", actions: [action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
   headlines: { label: "Headlines", ways: [{ kind: "none" }], actions: [action("get_headlines", "read", "Get Headlines"), action("post_headline", "write", "Add Headline")] },
-  phone: { label: "Phone", actions: [action("makePhoneCall", "write", "Make Phone Call")] },
+  phone: { label: "Phone", actions: [action("makePhoneCall", "write", "Make Phone Call"), action("custom_api_call", "write", "Custom API Call", true)] },
   shop: { label: "Shop", categories: ["COMMERCE", "PAYMENT_PROCESSING"], actions: [action("get_order", "read", "Get Order"), action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
 };
 

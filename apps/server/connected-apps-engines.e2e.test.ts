@@ -208,7 +208,7 @@ describe("a bot and its connected apps, on every engine", () => {
       expect(run.dryRun).toBe(true);
       const now = await engineTools(engine, id, async () => (await statusOf(run.id)) === "running");
       expect(await now.use("run_app_action", { app: "stand-in", action: "list_notes", input: {} }), id).toEqual(worked);
-      for (const [action, input] of [["add_note", { text: "From a test run" }], ["delete_note", { id: "1" }], ["custom_api_call", { method: "DELETE", path: "/notes/1" }]] as const) {
+      for (const [action, input] of [["add_note", { text: "From a test run" }], ["delete_note", { id: "1" }], ["custom_api_call", { method: "DELETE", path: "/notes/1" }], ["custom_api_call", { method: "GET", path: "/notes" }]] as const) {
         expect(await now.use("run_app_action", { app: "stand-in", action, input })).toMatchObject({ failed: true, text: expect.stringContaining("test run") });
       }
       await now.close();
