@@ -22,7 +22,6 @@ interface Placement {
   stage: Size;
   view: View;
   fit: number;
-  /** How the picture itself is sized, placed and moved. */
   picture: CSSProperties;
   transition: string;
   reduced: boolean;
@@ -64,7 +63,7 @@ function Shapes({ marks, natural, scale, lineWidth, reduced }: { marks: PictureM
   );
 }
 
-function useDrawing({ setStroke, strokeNow, place }: PictureMarks) {
+function useDrawing({ setStroke, latestStroke, place }: PictureMarks) {
   const start = useRef<{ id: number; at: Point; client: Point } | null>(null);
   const drop = () => {
     start.current = null;
@@ -79,7 +78,7 @@ function useDrawing({ setStroke, strokeNow, place }: PictureMarks) {
       setStroke(event.shiftKey || event.altKey ? { kind: "line", points: [at], moved: true } : { kind: "box", ...between(at, at), moved: false });
     },
     onPointerMove: (event: PointerEvent<SVGSVGElement>) => {
-      const from = start.current, stroke = strokeNow();
+      const from = start.current, stroke = latestStroke();
       if (!stroke || from?.id !== event.pointerId) return;
       if (stroke.kind === "box") {
         const moved = stroke.moved || Math.hypot(event.clientX - from.client.x, event.clientY - from.client.y) > CLICK_SLOP;
@@ -98,7 +97,7 @@ function useDrawing({ setStroke, strokeNow, place }: PictureMarks) {
     onPointerUp: (event: PointerEvent<SVGSVGElement>) => {
       const from = start.current;
       if (from?.id !== event.pointerId) return;
-      const drawn = strokeNow();
+      const drawn = latestStroke();
       drop();
       if (!drawn) return;
       if (drawn.kind === "line") place({ kind: "line", points: drawn.points });
@@ -182,7 +181,6 @@ function NoteBox({ mark, marks, style, reduced }: { mark: NotedMark; marks: Pict
   );
 }
 
-/** Everything that lies on the picture in the viewer: lines, boxes, numbered badges and the open note. */
 export function PictureMarkLayer({ marks, placement, onContextMenu }: { marks: PictureMarks; placement: Placement; onContextMenu: (event: MouseEvent) => void }) {
   const { natural, stage, view, fit, transition, reduced } = placement;
   const pointer = useDrawing(marks);

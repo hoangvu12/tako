@@ -5,8 +5,7 @@ import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 export interface ViewerImage extends PreviewImage {
   id?: string;
   messageId?: string;
-  /** Still waiting in the message box, under this id. */
-  attachmentId?: string;
+  waitingAttachmentId?: string;
 }
 
 interface Tile {

@@ -40,7 +40,6 @@ function EditList({ marks }: { marks: PictureMarks }) {
   );
 }
 
-/** The pencil of the viewer's top bar, which turns into Send with the list of edits once there is something to send. */
 export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; ready: boolean }) {
   const { edits, listed, setListed, sending } = marks;
   const group = useRef<HTMLDivElement>(null);

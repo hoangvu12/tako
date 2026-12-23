@@ -12,7 +12,6 @@ export const LINE_ALPHA = 0.92;
 export const BOX_FILL_ALPHA = 0.08;
 const BOX_ALPHA = 0.7;
 
-/** Every place and length is a fraction of the picture's own width or height. */
 type PinShape = Point & { kind: "pin" };
 type BoxShape = Point & Size & { kind: "box" };
 type LineShape = { kind: "line"; points: readonly Point[] };
@@ -62,7 +61,6 @@ export function removeMarks(drawing: Drawing, ids: readonly number[]): Drawing {
 
 export type Edit = { kind: "note"; mark: NotedMark; number: number; ids: number[] } | { kind: "drawing"; colour: string; ids: number[] };
 
-/** One row per numbered mark; lines drawn one after another share a row. */
 export function editsOf(marks: readonly Mark[]): Edit[] {
   const edits: Edit[] = [];
   let number = 0;
@@ -79,7 +77,6 @@ export function notesText(marks: readonly Mark[]): string {
   return marks.filter(isNoted).map(({ note }, index) => `${index + 1}. ${note.trim().replace(/\s+/g, " ")}`).join("\n");
 }
 
-/** How much larger than their base size marks are drawn on a picture shown at `picture`. */
 export const inkScale = (picture: Size): number => Math.max(1, Math.min(picture.w, picture.h) / UNSCALED_SIDE);
 
 export function linePath(points: readonly Point[], picture: Size): string {
@@ -94,7 +91,6 @@ export function linePath(points: readonly Point[], picture: Size): string {
   return `M${first.x} ${first.y}${curves.join("")}L${last.x} ${last.y}`;
 }
 
-/** The badge's top left corner: its sharp bottom left one sits on the pin or the box's top right, kept on the picture. */
 export function badgeCorner(mark: NotedMark, picture: Size, badge: number): Point {
   const edge = (mark.kind === "box" ? mark.x + mark.w : mark.x) * picture.w;
   return { x: Math.max(0, Math.min(edge, picture.w - badge)), y: Math.max(0, mark.y * picture.h - badge) };
