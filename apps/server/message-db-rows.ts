@@ -64,7 +64,7 @@ const PREVIEW_SQL = `WITH RECURSIVE
     SELECT 'newest' AS pick, ord, pos FROM (
       SELECT b.ord, b.pos FROM branch b CROSS JOIN messages m ON m.rowid = b.ord
       WHERE b.kind NOT IN ('screen', 'digest', 'compaction', 'call')
-        AND NOT (b.kind = 'activity' AND (${AUTO_APPROVAL_CHIP_SQL} OR json_extract(m.json, '$.forModel') IS 1))
+        AND NOT (b.kind = 'activity' AND ((${AUTO_APPROVAL_CHIP_SQL}) IS 1 OR json_extract(m.json, '$.forModel') IS 1))
       ORDER BY b.pos DESC LIMIT 1
     )
     UNION ALL SELECT 'person', ord, pos FROM (

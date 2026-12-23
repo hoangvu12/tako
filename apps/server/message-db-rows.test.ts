@@ -59,6 +59,14 @@ describe("bounded sidebar database rows", () => {
     expect(preview().map((message) => message.id)).toEqual(["person", "reply"]);
   });
 
+  it("shows a job another bot was asked for as the newest row", () => {
+    const preview = fixture([
+      { id: "person", role: "user", text: "Ask Juno about the trip" }, { id: "reply", text: "I'll ask." },
+      { id: "job", kind: "activity", botJob: { id: "j1", side: "asked", peer: { botId: "juno", name: "Juno" }, title: "Plan the trip", state: "working" } },
+    ]);
+    expect(preview().map((message) => message.id)).toContain("job");
+  });
+
   it("keeps the newest open question, bot quote and user barrier in at most four rows", () => {
     const preview = fixture([
       { id: "person", role: "user", text: "Plan my trip" },
