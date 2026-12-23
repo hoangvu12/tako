@@ -13,7 +13,7 @@ import type { JobFile, JobFolder } from "../runtime/types.ts";
 import { personOnly } from "../runtime/questions.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
 import type { Teammate } from "../teammates/teammates.ts";
-import { jobFile, withNote, type JobFiles } from "./job-files.ts";
+import { jobFile, nameOfFile, withNote, type JobFiles } from "./job-files.ts";
 import { jobTitle, type JobLines } from "./job-lines.ts";
 import { OUTSIDE_STAYS_HERE } from "./outside-lineage.ts";
 import type { createQuestionRouting } from "./question-routing.ts";
@@ -60,7 +60,7 @@ export interface BotJobsDeps {
   resolver(from: BotRecord): Promise<(named: string) => { id: string } | { error: string }>;
   away(botId: string): Teammate | undefined;
   refusal(botId: string, from: { botId: string; threadId: string }): string | undefined;
-  approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, consult: boolean): Promise<{ granted: boolean } | { refused: JobAnswer }>;
+  approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, files: readonly string[], consult: boolean): Promise<{ granted: boolean } | { refused: JobAnswer }>;
   outside(threadId: string): boolean;
   mayReach(fromThreadId: string, toThreadId: string): boolean;
   answersForPerson(turn: JobTurn, botId: string, threadId: string): boolean;
@@ -104,7 +104,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     if (job.botId === turn.bot.id && !job.runsOnDevice) return answer(turn, job, call.message, attached);
     if (job.requester.botId !== turn.bot.id) return refuse(403, `Job ${id} is between two other bots.`);
     if (ended(job)) return request(turn, { ...call, botIds: [job.botId], title: call.title ?? jobTitle(job), consult: call.consult || job.mode === "consult" }, attached, job.id);
-    const asked = await deps.approval(turn.bot, turn.threadId, [job.botId], call.message, call.consult);
+    const asked = await deps.approval(turn.bot, turn.threadId, [job.botId], call.message, attached.map(nameOfFile), call.consult);
     turn.assertActive();
     if ("refused" in asked) return asked.refused;
     const words = newSinceLastHandOver([...store.activePath(job.threadId), { id: job.id, passedOn: job.passedOn }], turn.personWords(passOnToFollowUp));
@@ -178,7 +178,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     const folder = await folderFor(turn, call, botIds.some((id) => deps.away(id)));
     if ("error" in folder) return refuse(400, folder.error);
     const nameAsAsked = new Map(botIds.map((id) => [id, nameOf(id)]));
-    const asked = await deps.approval(bot, threadId, botIds, call.message, call.consult);
+    const asked = await deps.approval(bot, threadId, botIds, call.message, attached.map(nameOfFile), call.consult);
     turn.assertActive();
     if ("refused" in asked) return asked.refused;
     const generation = turn.external?.begin(call.message) ?? turn.generation;

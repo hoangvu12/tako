@@ -9890,9 +9890,9 @@ const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jo
     if (!bot) return `No bot with id "${botId}": call list_bots and copy the exact id from the result`;
     return bot.hidden ? `The bot with id "${botId}" is no longer available: call list_bots for the ones you can reach` : localHandoffProblem({ botId, threadId: bot.threadId }, from);
   },
-  approval: async (from, threadId, botIds, message, consult) => {
+  approval: async (from, threadId, botIds, message, files, consult) => {
     if (!peerReviewNeeded(from)) return { granted: false };
-    const verdicts = await Promise.all(botIds.map((id) => requestPeerApproval(approvalBus, from, teammateWho(id)!, message, consult ? "ask_bot" : "delegate_bot", threadId)));
+    const verdicts = await Promise.all(botIds.map((id) => requestPeerApproval(approvalBus, from, teammateWho(id)!, message, consult ? "ask_bot" : "delegate_bot", threadId, files)));
     const blocked = verdicts.flatMap((verdict, index) => verdict === "allow" ? [] : [{ botId: botIds[index]!, ...peerApprovalFailure(verdict) }]);
     if (!blocked.length) return { granted: true };
     return { refused: { status: 403, body: { approvals: blocked, error: blocked.every((failure) => failure.approvalOutcome === "deny") ? "Denied by user; no work sent."

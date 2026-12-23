@@ -88,8 +88,9 @@ function pushApprovalCard(
   action: PeerAction,
   requestId: string,
   sourceThreadId: string,
+  files: readonly string[],
 ): Message {
-  const subtitle = message.length > 200 ? `${message.slice(0, 200)}…` : message;
+  const subtitle = [message.length > 200 ? `${message.slice(0, 200)}…` : message, ...(files.length ? [files.join(", ")] : [])].join(" · ");
   const note = bus.store.appendMessage(sourceThreadId, {
     role: "bot",
     kind: "options",
@@ -122,6 +123,7 @@ export function requestPeerApproval(
   message: string,
   action: PeerAction,
   sourceThreadId = from.threadId,
+  files: readonly string[] = [],
 ): Promise<PeerApprovalOutcome> {
   if (bus.autoApply?.(from.id, sourceThreadId) || allowKeyAllowed(from, peerAllowKey(action, target.id))) {
     return Promise.resolve("allow");
@@ -129,7 +131,7 @@ export function requestPeerApproval(
   return new Promise((resolve) => {
     const requestId = newId();
     // The card must exist before the entry, so an answer or a cancellation can always settle it.
-    const card = pushApprovalCard(bus, from, target, message, action, requestId, sourceThreadId);
+    const card = pushApprovalCard(bus, from, target, message, action, requestId, sourceThreadId, files);
     announceCard(bus, from, card, sourceThreadId);
     pendingComms.set(requestId, {
       resolve,

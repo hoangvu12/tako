@@ -21,8 +21,8 @@ export interface JobFilesDeps {
   fetch(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">;
 }
 
-const nameOf = (file: BotAttachment): string => ("name" in file && file.name) || basename(file.path);
-export const jobFile = (file: BotAttachment): JobFile => ({ stored: basename(file.path), name: nameOf(file), ...(file.kind === "image" ? { image: true } : {}) });
+export const nameOfFile = (file: BotAttachment): string => ("name" in file && file.name) || basename(file.path);
+export const jobFile = (file: BotAttachment): JobFile => ({ stored: basename(file.path), name: nameOfFile(file), ...(file.kind === "image" ? { image: true } : {}) });
 
 const shownFiles = (row: Message): ShownFile[] => (row.attachments ?? []).filter((file) => file.kind !== "audio");
 
@@ -73,8 +73,8 @@ export function createJobFiles(deps: JobFilesDeps) {
       if (!reply) return { files: [] };
       const inChat = store.messagesFor(job.threadId).filter((row) => row.jobPart?.id === job.id).flatMap(shownFiles);
       const inSubagents = subagents.flatMap((threadId) => store.messagesFor(threadId)).filter((row) => row.at >= job.createdAt).sort((a, b) => a.at - b.at).flatMap(shownFiles);
-      const newest = [...new Map([...inSubagents, ...inChat].map((file) => [nameOf(file), file])).values()];
-      const unseen = newest.filter((file) => !inChat.some((one) => nameOf(one) === nameOf(file)));
+      const newest = [...new Map([...inSubagents, ...inChat].map((file) => [nameOfFile(file), file])).values()];
+      const unseen = newest.filter((file) => !inChat.some((one) => nameOfFile(one) === nameOfFile(file)));
       if (unseen.length) store.patchMessage(job.threadId, reply.id, { attachments: [...(reply.attachments ?? []), ...unseen] });
       const files = newest.map(jobFile);
       const goes = !job.requester.device && job.mode !== "notify" && !deps.withheld(job);
