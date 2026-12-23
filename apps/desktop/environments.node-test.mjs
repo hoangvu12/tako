@@ -35,6 +35,12 @@ test("self-hosted pairing supports custom HTTPS and Cloudflare names without Tai
   }
 });
 
+test("a saved Cloud, home or team place is left out rather than read as a server the person added", () => {
+  const own = { id: "a1", kind: "remote", name: "Mini", origin: "https://mini.example" };
+  const marked = [["home", "h1"], ["cloud", "c1"], ["team", "t1"]].map(([mark, id]) => ({ id, kind: "remote", name: mark, origin: `https://${id}.example`, [mark]: true }));
+  assert.deepEqual(env.parseEnvironments({ version: 2, environments: [...marked, own], activeId: "c1" }), { environments: [own], activeId: "local" });
+});
+
 test("persisted state parses defensively and never resurrects Local as a remote", () => {
   const parsed = env.parseEnvironments(
     JSON.stringify({

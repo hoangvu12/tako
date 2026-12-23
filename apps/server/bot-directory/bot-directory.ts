@@ -196,10 +196,10 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
   }
 
   return {
-    async resolver(from: RosterMember, explain: (name: string) => { where: string } | { hint: string } | null, lookedAfterBy: LookedAfterBy) {
+    async resolver(from: RosterMember, lookedAfterBy: LookedAfterBy) {
       const { members } = await directory(false);
       return (raw: string): { id: string } | { error: string } => {
-        const resolved = resolveTeammate(members, from, raw, explain, lookedAfterBy);
+        const resolved = resolveTeammate(members, from, raw, lookedAfterBy);
         if ("error" in resolved) return resolved;
         const member = members.find((bot) => bot.id === resolved.id)!;
         if (member.owner === link.id || deps.routableElsewhere(member.id)) return resolved;

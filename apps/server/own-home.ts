@@ -1,6 +1,4 @@
-// Security: a server is a home only where nobody else signs in, so no one else's bots or turns ever reach a computer lent
-// this way.
-import { movedFrom } from "./cloud-send-arrived.ts";
+// Security: a server counts as one person's own only where nobody else signs in, so what their app copies there reaches no one else.
 import type { RequestAuth } from "./request-auth.ts";
 
 export interface OwnServerFacts {
@@ -24,12 +22,9 @@ export function ownServerOwner(facts: OwnServerFacts, auth: RequestAuth): boolea
   return !email || facts.admins.length === 0 || facts.admins[0] === email;
 }
 
-/** `facts()` is read on every ask, so a sign-in list changed in Settings counts at once. `here()`: this server took a move
- * from its owner (cloud-send-arrived.ts keeps where from), so it is their home and their computers work for it. */
-export function createOwnHome({ facts, dataDir }: { facts(): OwnServerFacts; dataDir: string }) {
+export function createOwnHome(facts: () => OwnServerFacts) {
   return {
     owner: (auth: RequestAuth): auth is Extract<RequestAuth, { kind: "session" }> => ownServerOwner(facts(), auth),
     takesMove: () => oneOwner(facts()),
-    here: () => oneOwner(facts()) && movedFrom(dataDir) !== null,
   };
 }

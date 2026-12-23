@@ -1,14 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { createOwnHome, oneOwner, ownServerOwner, type OwnServerFacts } from "./own-home.ts";
+import { oneOwner, ownServerOwner, type OwnServerFacts } from "./own-home.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { SessionRecord } from "./sessions.ts";
 
-const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 const solo: OwnServerFacts = { shared: false, admins: [] };
 const session = (scopes: Array<"admin" | "client">, email?: string): RequestAuth => ({
   kind: "session", via: "cookie", scopes,
@@ -33,20 +28,5 @@ describe("a server of one person's own", () => {
     expect(ownServerOwner(listed, session(["admin"], "her@example.test"))).toBe(false);
     expect(ownServerOwner(listed, session(["admin"]))).toBe(true);
     expect(ownServerOwner({ ...solo, shared: true }, session(["admin"]))).toBe(false);
-
-  });
-
-  it("is that person's home once a move from them arrived, while it stays theirs alone", () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "dusk-own-home-"));
-    dirs.push(dataDir);
-    let facts = solo;
-    const home = createOwnHome({ dataDir, facts: () => facts });
-    expect(home.takesMove()).toBe(true);
-    expect(home.here()).toBe(false);
-    writeFileSync(join(dataDir, "moved-from.json"), JSON.stringify({ computer: "Work laptop", at: 1, told: [] }));
-    expect(home.here()).toBe(true);
-    facts = { ...solo, shared: true };
-    expect(home.here(), "others sign in now").toBe(false);
-    expect(home.takesMove()).toBe(false);
   });
 });

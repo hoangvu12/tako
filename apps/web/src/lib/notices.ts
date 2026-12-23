@@ -2,8 +2,6 @@ import { hintSeen, hintSeenPatch, type OnboardingStatus } from "@/lib/onboarding
 
 /** The What's new popup's campaign: each person sees it once. A new id shows it once more. */
 export const WHATS_NEW_NOTICE = "whats-new-2026-11";
-/** Bots on this computer and on another place of the person's (two-places.ts): dismissed per place, by main. */
-export const TWO_PLACES_NOTICE = "two-places";
 export const ROUTINE_SLEEP_NOTICE = "routine-sleep-v1";
 /** The Move from Grok Bot popup: each person sees it once, first of all, after their welcome. */
 export const GROK_MOVE_NOTICE = "grok-move-2026-11";
@@ -17,7 +15,6 @@ export const NOTICES = [
   GROK_MOVE_NOTICE,
   WHATS_NEW_NOTICE,
   BRING_NOTICE,
-  TWO_PLACES_NOTICE,
   ROUTINE_SLEEP_NOTICE,
 ] as const;
 

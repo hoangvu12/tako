@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EMPTY_ONBOARDING, type OnboardingStatus } from "@/lib/onboarding";
-import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, noticeSeen, NOTICES, ROUTINE_SLEEP_NOTICE, TWO_PLACES_NOTICE,
+import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, noticeSeen, NOTICES, ROUTINE_SLEEP_NOTICE,
   WHATS_NEW_NOTICE, type NoticeFacts } from "./notices";
 
 let storage: Map<string, string>, session: Map<string, string>;
@@ -16,16 +16,16 @@ const facts = (values: Partial<NoticeFacts> = {}): NoticeFacts => Object.fromEnt
 const none = () => false;
 
 it("queues account and workspace notices without upstream campaigns", () => {
-  expect(NOTICES).toEqual([GROK_MOVE_NOTICE, WHATS_NEW_NOTICE, BRING_NOTICE, TWO_PLACES_NOTICE, ROUTINE_SLEEP_NOTICE]);
-  expect(nextNotice(facts({ [TWO_PLACES_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(TWO_PLACES_NOTICE);
+  expect(NOTICES).toEqual([GROK_MOVE_NOTICE, WHATS_NEW_NOTICE, BRING_NOTICE, ROUTINE_SLEEP_NOTICE]);
+  expect(nextNotice(facts({ [BRING_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(BRING_NOTICE);
   expect(nextNotice(facts({ [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(ROUTINE_SLEEP_NOTICE);
   expect(nextNotice(facts(), none)).toBeNull();
 });
 
 it("waits for unknown state and skips notices already dismissed", () => {
-  const due = { ...facts({ [ROUTINE_SLEEP_NOTICE]: true }), [TWO_PLACES_NOTICE]: null };
+  const due = { ...facts({ [ROUTINE_SLEEP_NOTICE]: true }), [BRING_NOTICE]: null };
   expect(nextNotice(due, none)).toBeNull();
-  expect(nextNotice(due, id => id === TWO_PLACES_NOTICE)).toBe(ROUTINE_SLEEP_NOTICE);
+  expect(nextNotice(due, id => id === BRING_NOTICE)).toBe(ROUTINE_SLEEP_NOTICE);
 });
 
 it("keeps the launch quiet after its first notice closes", () => {

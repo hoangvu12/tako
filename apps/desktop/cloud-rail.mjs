@@ -11,17 +11,17 @@ function circle(entry, kind, activeId) {
   return { id: entry.id, name, color, kind, paint: { swatch }, ...(entry.id === activeId ? { active: true } : {}) };
 }
 
-export function railPlaces({ saved, home = null, offers = () => false }) {
+export function railPlaces({ saved }) {
   const servers = saved.environments.filter(entry => entry.kind !== "local" && entry.origin)
-    .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true, ...(offers(entry) ? { makeHome: true } : {}) }));
-  const all = home ? servers : [circle(environments.savedPlace(saved, environments.LOCAL_ID), "computer", saved.activeId), ...servers];
+    .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true }));
+  const all = [circle(environments.savedPlace(saved, environments.LOCAL_ID), "computer", saved.activeId), ...servers];
   return all.length < RAIL_MIN_PLACES ? [] : all;
 }
 
 const plain = value => (typeof value === "string" ? value : "");
 const CHOICES = Object.freeze(["link", "address"]);
 
-export function installCloudRail({ ipcMain, guard, trusted, places, open, add, targets, makeHome, forget }) {
+export function installCloudRail({ ipcMain, guard, trusted, places, open, add, targets, forget }) {
   let sent = "";
   const handle = (channel, handler) => ipcMain.handle(channel, guard((event, ...args) => {
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
@@ -45,12 +45,6 @@ export function installCloudRail({ ipcMain, guard, trusted, places, open, add, t
     return { outcome: (await forget(place.id)) === false ? "failed" : "removed" };
   };
   handle("workspaces:remove", (_event, id) => removePlace(id));
-  // Make … my home, from a circle's menu: only a server main listed with it, by main's own word for it.
-  handle("workspaces:make-home", (_event, id) => {
-    const place = places().find(entry => entry.id === plain(id) && entry.makeHome);
-    if (!place) throw new Error("That server can't be your bots' home now.");
-    return makeHome(place.id);
-  });
   // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
   // This computer's own page adds too: its add-a-server sheet (the Server menu's Connect to a server…) has no rail to ask.
   handle("workspaces:add", (_event, choice, link) => {

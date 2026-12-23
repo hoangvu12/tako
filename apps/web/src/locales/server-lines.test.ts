@@ -487,9 +487,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/index.ts", "Queued follow-up interrupted by restart or restore: it may have alrea"],
     ["packages/shared/first-reply-rescue.ts", "notice:  …  hasn't heard back from  …  yet."],
   ],
-  "moves to the Cloud": [
-    ["apps/server/cloud-send-arrived.ts", "I'm back on this computer, so my webhook \" … \" has an address here aga"],
-  ],
   "calls": [
     ["packages/shared/live-call.ts", "Call with  …  ·  …"],
   ],

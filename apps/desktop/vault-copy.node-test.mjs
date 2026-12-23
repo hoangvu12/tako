@@ -79,7 +79,7 @@ function wired() {
     handoff: async () => ({ ok: true, login: { site: "ex.test", exactHost: false, username: "u", password: "fake-p", totp: null, bots: "all" } }),
     fetch: async (url, init) => { copied.push(`${init.method} ${url}`); return reply({ bots: [] }); },
     environments: () => [{ kind: "remote", origin: "https://mine.example.test", id: "s1", name: "VPS" }, { kind: "remote", origin: "https://team.example.test", id: "s2", name: "Studio" }],
-    ownHome: { owns: (place) => place.id === "s1" },
+    ownServers: { owns: (place) => place.id === "s1" },
   });
   return { places: (event) => handlers.get("vault-copy:places")(event), run: (event, items) => handlers.get("vault-copy:run")(event, items), copied };
 }
@@ -108,7 +108,7 @@ test("a Device linked to this computer's Home is no place to copy to, while a se
     handoff: async () => { throw new Error("unused"); },
     fetch: async (url) => reply(new URL(url).pathname === "/api/home" ? { home: homeAt[new URL(url).origin] } : { bots: [] }),
     environments: () => Object.keys(homeAt).map((origin, index) => ({ kind: "remote", origin, id: `s${index}`, name: origin.includes("linked") ? "Laptop C" : "VPS" })),
-    ownHome: { owns: () => true },
+    ownServers: { owns: () => true },
   });
   assert.deepEqual(await handlers.get("vault-copy:places")({ page: "local" }), { here: "local", places: [{ key: "server:https://other.example.test", kind: "server", label: "VPS" }] });
   assert.deepEqual(await handlers.get("vault-copy:places")({ origin: "https://linked.example.test" }), { here: "server:https://linked.example.test", places: [{ key: "server:https://other.example.test", kind: "server", label: "VPS" }] });

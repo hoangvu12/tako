@@ -144,13 +144,11 @@ export function unreachableTeammate<T extends RosterMember>(bots: readonly T[], 
   return target && target.id !== from.id && !target.hidden && !target.defaultBot && !canReach(from, target) ? target : null;
 }
 
-/** A name resolves only inside reachablePeers, so it can never reach a bot its id could not. `elsewhere(name)`: why no bot
- * here has that name past "no such bot", when one of the person's other places has it, or when they work as one place. */
+/** A name resolves only inside reachablePeers, so it can never reach a bot its id could not. */
 export function resolveTeammate<T extends RosterMember>(
   bots: readonly T[],
   from: RosterMember,
   raw: string,
-  elsewhere: (name: string) => { where: string } | { hint: string } | null = () => null,
   lookedAfterBy?: LookedAfterBy,
 ): { id: string; byName: boolean } | { error: string } {
   const wanted = raw.trim();
@@ -172,9 +170,7 @@ export function resolveTeammate<T extends RosterMember>(
   if (offList) return { error: reachRefusal(from, offList)! };
   const apart = bots.find(bot => bot.id !== from.id && !bot.hidden && !bot.defaultBot && !sameAudience(from.visibility, bot.visibility) && (fold(bot.name) === name || loose(bot.name) === loose(wanted)));
   if (apart) return { error: reachRefusal(from, apart, lookedAfterBy)! };
-  const away = bots.some(bot => fold(bot.name) === name || loose(bot.name) === loose(wanted)) ? null : elsewhere(wanted);
-  if (away && "where" in away) return { error: away.where };
-  return { error: `No bot with id or name "${shown}": call list_bots and copy the exact id from the result.${teammateChoices(reachable)}${away ? ` ${away.hint}` : ""} ${peerAccessHelp(from)}` };
+  return { error: `No bot with id or name "${shown}": call list_bots and copy the exact id from the result.${teammateChoices(reachable)} ${peerAccessHelp(from)}` };
 }
 
 const CHOICES_MAX = 12;

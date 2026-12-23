@@ -259,7 +259,6 @@
   "apps/web/src/components/HandoffReply.test.ts": {"markup": 1},
   "apps/web/src/components/HelperIntro.test.ts": {"markup": 1, "fake": 9},
   "apps/web/src/components/HelperKeySuggestion.test.ts": {"fake": 2},
-  "apps/web/src/components/HomeLine.test.ts": {"fake": 4},
   "apps/web/src/components/HtmlFilePreview.test.ts": {"markup": 3},
   "apps/web/src/components/Icon.test.ts": {"markup": 1},
   "apps/web/src/components/ImageLoading.test.ts": {"markup": 2},

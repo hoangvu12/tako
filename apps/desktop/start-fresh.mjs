@@ -113,7 +113,7 @@ export function applyPendingDesktopStartFresh({ userData, dataDir, fs = nodeFs, 
   if (!fs.existsSync(marker)) return false;
   const rm = (target) => { try { fs.rmSync(target, { recursive: true, force: true }); } catch (error) { log(`start fresh: could not delete ${target} (${errorText(error)})`); } };
   // named local workspaces this app made, read before environments.json goes; only folders named like a data folder
-  const extra = new Set([`${dataDir}-clean`]);
+  const extra = new Set();
   let names = [];
   try { names = fs.readdirSync(userData); } catch {}
   for (const name of names.filter((one) => /^environments(-.+)?\.json$/.test(one))) {

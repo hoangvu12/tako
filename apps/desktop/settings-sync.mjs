@@ -16,7 +16,7 @@ export function parseSettingsListing(value) {
     if (!KEY.test(key) || !record(entry) || typeof entry.digest !== "string" || !DIGEST.test(entry.digest) || !Number.isFinite(entry.at)) continue;
     settings[key] = { digest: entry.digest, at: entry.at, kind: entry.kind === "secret" ? "secret" : "plain", set: entry.set === true };
   }
-  return { place: { id: value.place.id, label: typeof value.place.label === "string" ? value.place.label : "" }, settings, ...(value.frozen === true ? { frozen: true } : {}) };
+  return { place: { id: value.place.id, label: typeof value.place.label === "string" ? value.place.label : "" }, settings };
 }
 
 async function answer(response) {
@@ -79,18 +79,10 @@ export function localSettingsPlace(request, handoff, { saveSecret } = {}) {
 export async function syncSettings(places, { now = Date.now, log = () => {}, refused = new Map() } = {}) {
   const result = { changed: [], failed: [] };
   for (const [mark, until] of refused) if (until <= now()) refused.delete(mark);
-  const frozenMark = (place) => `${place.key}|frozen`;
-  const frozen = (view, error) => {
-    if (error?.status !== 409 || error.code !== "moved") return false;
-    if (!refused.has(frozenMark(view))) log(`settings sync: ${view.label} takes no changes while its bots live elsewhere`);
-    refused.set(frozenMark(view), now() + REFUSED_MS);
-    return true;
-  };
   const views = [];
   for (const place of places) {
-    if (refused.has(frozenMark(place))) continue;
     const listing = await place.client.list().catch(() => null);
-    if (listing && !listing.frozen) views.push({ ...place, rank: RANK[place.kind], listing });
+    if (listing) views.push({ ...place, rank: RANK[place.kind], listing });
   }
   if (views.length < 2) return result;
 
@@ -122,19 +114,17 @@ export async function syncSettings(places, { now = Date.now, log = () => {}, ref
     const wanted = [...new Set(plan.filter((step) => step.source === source).map((step) => step.key))];
     try { values.set(source, await source.client.values(wanted)); } catch (error) {
       result.failed.push(`read settings at ${source.label}`);
-      if (frozen(source, error)) continue;
       log(`settings sync: reading ${source.label} failed${error?.status ? ` (${error.status})` : ""}`);
     }
   }
   for (const step of plan) {
     const from = values.get(step.source);
-    if (!from || !Object.hasOwn(from, step.key) || refused.has(frozenMark(step.target))) continue;
+    if (!from || !Object.hasOwn(from, step.key)) continue;
     try {
       await step.target.client.put(step.key, from[step.key], step.at);
       result.changed.push({ key: step.key, place: step.target.label });
     } catch (error) {
       result.failed.push(`${step.key} at ${step.target.label}`);
-      if (frozen(step.target, error)) continue;
       // a place that refuses a value (an engine it lacks, a key its provider turns down) is not asked again soon
       if (error?.status >= 400 && error.status < 500 && error.status !== 409) refused.set(step.mark, now() + REFUSED_MS);
       log(`settings sync: ${step.key} at ${step.target.label} failed${error?.status ? ` (${error.status})` : ""}`);

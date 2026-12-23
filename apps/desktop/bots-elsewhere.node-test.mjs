@@ -6,24 +6,24 @@ const memory = (value = null) => { let kept = value; return { read: () => { if (
 const SERVER = { id: "srv", kind: "remote", name: "my-vps", origin: "http://vps.localhost:53713" };
 const HAND = { id: "hand", kind: "remote", name: "Lab box", origin: "http://lab.example.com:8799" };
 
-test("the server the person moved to comes first, then the other saved servers", () => {
-  assert.deepEqual(placesElsewhere({ environments: [HAND, SERVER, { id: "local-2", kind: "local", name: "Work", dataDir: "/x" }], moved: { id: "srv", origin: SERVER.origin } }),
-    [{ id: "srv", name: "my-vps", why: "moved" }, { id: "hand", name: "Lab box", why: "server" }]);
-  assert.deepEqual(placesElsewhere({ environments: [] }), []);
+test("the saved servers are listed in the person's order, other data folders of this computer are not", () => {
+  assert.deepEqual(placesElsewhere([HAND, { id: "local-2", kind: "local", name: "Work", dataDir: "/x" }, SERVER]),
+    [{ id: "hand", name: "Lab box" }, { id: "srv", name: "my-vps" }]);
+  assert.deepEqual(placesElsewhere([]), []);
 });
 
 function wire({ environments = [], chosen = placesChosenStore(memory()) } = {}) {
   const handlers = new Map(), opened = [];
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere({ environments }), counts: async () => ({}), open: (id) => opened.push(id), chosen,
+    places: () => placesElsewhere(environments), counts: async () => ({}), open: (id) => opened.push(id), chosen,
   });
   return { opened, call: (channel, ...args) => handlers.get(channel)({}, ...args) };
 }
 
 test("with bots on a linked server, the page is told so and opens only a place main knows", async () => {
   const w = wire({ environments: [SERVER] });
-  assert.deepEqual(await w.call("elsewhere:state"), { places: [{ id: "srv", name: "my-vps", why: "server" }], chosen: false });
+  assert.deepEqual(await w.call("elsewhere:state"), { places: [{ id: "srv", name: "my-vps" }], chosen: false });
   assert.equal(await w.call("elsewhere:open", "elsewhere"), false);
   assert.equal(await w.call("elsewhere:open", "srv"), true);
   assert.deepEqual(w.opened, ["srv"]);
@@ -34,7 +34,7 @@ test("open answers only once the switch is over, so the page never drops its scr
   let finish;
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere({ environments: [SERVER] }), counts: async () => ({}), chosen: placesChosenStore(memory()),
+    places: () => placesElsewhere([SERVER]), counts: async () => ({}), chosen: placesChosenStore(memory()),
     open: () => new Promise((resolve) => { finish = resolve; }),
   });
   let answered = false;
@@ -49,7 +49,7 @@ test("a switch that throws answers false, so the page can say the place didn't o
   const handlers = new Map(), lines = [];
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere({ environments: [SERVER] }), counts: async () => ({}), chosen: placesChosenStore(memory()),
+    places: () => placesElsewhere([SERVER]), counts: async () => ({}), chosen: placesChosenStore(memory()),
     open: async () => { throw new Error("unreachable"); }, log: (line) => lines.push(line),
   });
   assert.equal(await handlers.get("elsewhere:open")({}, "srv"), false);
@@ -61,7 +61,7 @@ test("a switch that says it didn't open answers false; any other answer means it
   let said = false;
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere({ environments: [SERVER] }), counts: async () => ({}), chosen: placesChosenStore(memory()),
+    places: () => placesElsewhere([SERVER]), counts: async () => ({}), chosen: placesChosenStore(memory()),
     open: async () => said,
   });
   assert.equal(await handlers.get("elsewhere:open")({}, "srv"), false);

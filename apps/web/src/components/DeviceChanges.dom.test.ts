@@ -318,6 +318,7 @@ describe("what was open in a bot's screen when its device went offline", () => {
     await press("Move bot");
     expect(dispatched).toContainEqual({ type: "error", message: "Juniper is answering." });
   });
+
   it("a routine on the phone can't be run or copied", async () => {
     const sheet = createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]);
     await show(sheet, { routines: [routine] });

@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, useStore } from "@/state/store";
 import { cornerPopupWaits, firstChatQuiet } from "@/lib/corner-popup";
-import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, noticeSeen, ROUTINE_SLEEP_NOTICE, TWO_PLACES_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
+import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, noticeSeen, ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { routineSleep, useRoutineWake } from "@/lib/routine-sleep";
 import { useAllowanceNotice } from "@/lib/allowance-notice";
-import { useTwoPlaces } from "@/lib/two-places";
 import { useUpdateDigest } from "@/lib/update-digest";
 import { useServerBehindHint } from "@/lib/server-behind";
 import { useBringNotice } from "@/lib/bring-notice";
@@ -15,7 +14,6 @@ import { RoutineSleepCard } from "./RoutineSleepCard";
 import { NoticeCard, NoticeToast, NotNowButton, PRIMARY_BUTTON } from "./NoticeCard";
 import { Download } from "../icons";
 import { localDesktopPage } from "./onboarding/WelcomeGate";
-import { TwoPlacesCard } from "./TwoPlacesCard";
 import { FirewallCard, useFirewallBlock } from "./FirewallNotice";
 
 export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { quiet?: boolean; viewer?: WelcomeViewer | null; now?: () => number }) {
@@ -30,9 +28,6 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const allowance = useAllowanceNotice();
   // this app's page on an older server: what it hides, said once
   const behind = useServerBehindHint();
-  // Bots in two places: this computer's page only, where main knows what lives here.
-  const two = useTwoPlaces();
-  const twoFact = !local || two.suggest === null ? false : two.suggest === undefined ? null : true;
   // other AI tools here with memory or skills never brought in: the import, offered once
   const bring = useBringNotice();
   const welcomeCovers = useWelcomeOnScreen();
@@ -47,11 +42,10 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const launch = launchNotice();
   const notice = waits || closed ? null
     : firstChatQuiet(state) ? null
-    : routinesBridge || twoFact !== false || bring.fact !== false ? nextNotice({
+    : routinesBridge || bring.fact !== false ? nextNotice({
     [GROK_MOVE_NOTICE]: false,
     [WHATS_NEW_NOTICE]: false,
     [BRING_NOTICE]: bring.fact,
-    [TWO_PLACES_NOTICE]: twoFact,
     [ROUTINE_SLEEP_NOTICE]: sleep === undefined ? null : Boolean(sleep),
   }, () => false, launch) : null;
 
@@ -93,12 +87,6 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
         <NotNowButton onClick={done} />
       </div>
     </NoticeCard>;
-  }
-  if (notice === TWO_PLACES_NOTICE && two.suggest) {
-    const { key } = two.suggest;
-    return <TwoPlacesCard key={key} suggest={two.suggest}
-      onBring={() => two.accept(key).then(close)}
-      onDismiss={() => { two.dismiss(key); close(); }} />;
   }
   return null;
 }

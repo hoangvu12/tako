@@ -7,12 +7,12 @@ import { parseSettingsListing, REFUSED_MS, syncSettings } from "./settings-sync.
 const digest = (key, value) => createHash("sha256").update(`omb-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
 
 /** One place as apps/server/settings-sync.ts answers it, in memory: values and when each changed, every call recorded. */
-function place(kind, label, settings = {}, { secrets = [], refuse = [], frozen = false, answers = null } = {}) {
+function place(kind, label, settings = {}, { secrets = [], refuse = [], answers = null } = {}) {
   const calls = [];
   const state = structuredClone(settings);
   const client = {
     list: async () => parseSettingsListing({ place: { id: label, label }, settings: Object.fromEntries(Object.entries(state).map(([key, { value, at }]) =>
-      [key, { digest: digest(key, value), at, kind: secrets.includes(key) ? "secret" : "plain", set: value !== undefined && value !== null && value !== "" }])), ...(frozen ? { frozen: true } : {}) }),
+      [key, { digest: digest(key, value), at, kind: secrets.includes(key) ? "secret" : "plain", set: value !== undefined && value !== null && value !== "" }])) }),
     values: async (keys) => { calls.push(["values", ...keys]); return Object.fromEntries(keys.map((key) => [key, state[key]?.value ?? null])); },
     put: async (key, value, at) => {
       calls.push(["put", key]);
@@ -77,30 +77,6 @@ test("a value a place refuses is not offered to it again soon, and one that does
 test("one place alone has nothing to bring level", async () => {
   const mac = place("local", "This computer", { language: { value: "fr", at: 5 } });
   assert.deepEqual(await run([mac]), { changed: [], failed: [] });
-});
-
-test("a place whose bots moved elsewhere takes no part: not read, not written, nothing logged", async () => {
-  const mac = place("local", "This computer", { "onboarding.hintsSeen": { value: ["a"], at: 10 }, language: { value: "fr", at: 900 } }, { frozen: true });
-  const cloud = place("server", "Home VPS", { "onboarding.hintsSeen": { value: ["a", "b"], at: 500 }, language: { value: "de", at: 20 } });
-  const lines = [];
-  for (let pass = 0; pass < 3; pass++) assert.deepEqual(await run([mac, cloud], { log: (line) => lines.push(line) }), { changed: [], failed: [] });
-  assert.deepEqual([mac.calls, cloud.calls, lines], [[], [], []]);
-  assert.deepEqual(value(cloud, "language"), "de", "its newer-looking copy does not overwrite the place its bots live in now");
-});
-
-test("a server too old to list itself frozen: one line, then it is left alone for a while and the rest goes on", async () => {
-  const mac = place("local", "This computer", { "onboarding.hintsSeen": { value: ["a"], at: 10 }, "tts.provider": { value: "system", at: 10 } }, { answers: { status: 409, code: "moved" } });
-  const cloud = place("server", "Home VPS", { "onboarding.hintsSeen": { value: ["a", "b"], at: 500 }, "tts.provider": { value: "fish", at: 500 } });
-  const vps = place("server", "vps", { "onboarding.hintsSeen": { value: [], at: 0 } });
-  const refused = new Map(), lines = [];
-  const first = await run([mac, cloud, vps], { refused, log: (line) => lines.push(line) });
-  assert.deepEqual(first.changed, [{ key: "onboarding.hintsSeen", place: "vps" }]);
-  assert.deepEqual(lines, ["settings sync: This computer takes no changes while its bots live elsewhere"]);
-  assert.equal(mac.calls.filter(([op]) => op === "put").length, 1, "asked once, then not again in the same pass");
-  const second = await run([mac, cloud, vps], { refused, log: (line) => lines.push(line) });
-  assert.deepEqual([second.failed, mac.calls.length, lines.length], [[], 1, 1]);
-  const later = await run([mac, cloud], { refused, now: () => 1_000 + REFUSED_MS + 1 });
-  assert.equal(later.failed.length, 1, "looked at again once the wait is over");
 });
 
 test("a place that changed a setting later than the pass read it is asked again next pass", async () => {

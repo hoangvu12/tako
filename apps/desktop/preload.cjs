@@ -124,7 +124,8 @@ const bridge = {
       menuRows: () => ipcRenderer.invoke("workspaces:menu-rows"),
       menuPick: (id) => ipcRenderer.invoke("workspaces:menu-pick", String(id)),
     } : {}),
-    line: () => ipcRenderer.invoke("workspaces:line"),
+    // line, makeHome: stubs for pages of a server still on the last two releases (bridge-contract.json).
+    line: () => Promise.resolve(null),
     places: () => ipcRenderer.invoke("workspaces:places"),
     open: (id) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("workspaces:open", String(id)) : Promise.reject(new Error("Choose a place to open it.")),
@@ -140,10 +141,7 @@ const bridge = {
     // Remove from list, for a Cloud the window's rail lists as removable, from a click on the rail's own page (main refuses any other page).
     remove: (id) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("workspaces:remove", String(id)) : Promise.reject(new Error("Choose Remove from list.")),
-    // Make a server of the person's own their bots' home, from a click on the rail's own page (main refuses any other page).
-    makeHome: (id) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:make-home", String(id)) : Promise.reject(new Error("Choose Make my home.")),
-    // Open a server of the person's own with its move to dusk cloud sheet, from a click on the rail's own page.
+    makeHome: () => Promise.reject(new Error("Moving every bot to a server at once is no longer available.")),
     onChanged: (cb) => {
       const handler = () => cb();
       ipcRenderer.on("workspaces:changed", handler);
@@ -503,17 +501,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("app-update:changed", handler);
     },
   },
-  // This computer's page only (never in REMOTE_SAFE, and main refuses any other): bots in two places, brought together on one.
-  twoPlaces: {
-    state: () => ipcRenderer.invoke("two-places:state"),
-    accept: key => ipcRenderer.invoke("two-places:accept", String(key)),
-    dismiss: key => ipcRenderer.invoke("two-places:dismiss", String(key)),
-    onChanged: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("two-places:changed", handler);
-      return () => ipcRenderer.removeListener("two-places:changed", handler);
-    },
-  },
   // Start fresh (the bot panel's reset): main checks the page and acts as this app's own sign-ins; the page sends only the typed words.
   startFresh: {
     available: () => ipcRenderer.invoke("start-fresh:available"),
@@ -533,15 +520,6 @@ const bridge = {
   /** The OS's own check that a person is at this computer (Touch ID, Windows Hello, polkit), else an in-app confirm.
    * Resolves true only when they pass; never rejects for a failed check. */
   requireUserPresence: reason => ipcRenderer.invoke("presence:require", typeof reason === "string" ? reason : ""),
-  home: {
-    state: () => ipcRenderer.invoke("home:state"),
-    onState: cb => {
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("home:state-changed", handler);
-      return () => ipcRenderer.removeListener("home:state-changed", handler);
-    },
-    retry: () => ipcRenderer.invoke("home:retry"),
-  },
   /** This computer's page while the chosen server isn't answering (main refuses any other sender). */
   reconnect: isLocalPage ? {
     state: () => ipcRenderer.invoke("workspace-reconnect:state"),

@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import environments from "./environments.cjs";
-import { CHOSEN, GONE, JOINED, leavesPlace, settledActive, UNUSABLE } from "./workspace-choice.mjs";
-import { HOME_SCREEN_PATH } from "./home-window.mjs";
+import { CHOSEN, GONE, JOINED, settledActive, UNUSABLE } from "./workspace-choice.mjs";
 import { RECONNECT_PATH } from "./workspace-reconnect.mjs";
 
 const VPS = { id: "vps", kind: "remote", name: "Garage server", origin: "https://garage.example.test" };
@@ -40,27 +39,19 @@ test("main: every write that names the chosen workspace says why, and a failed l
   const sendToPage = MAIN.slice(MAIN.indexOf("function sendToPage("), MAIN.indexOf("function deliverPackageInstall("));
   assert.doesNotMatch(sendToPage.slice(0, sendToPage.indexOf("function askToOpenLinkHere")), /switchEnvironment/, "a link never switches by itself");
   assert.match(sendToPage, /if \(response === 0\) return workspaceMenuAction/, "only the person's yes opens the link's workspace");
-  assert.equal(HOME_SCREEN_PATH, "/home");
   assert.equal(RECONNECT_PATH, "/reconnect");
-  assert.equal((MAIN.match(/rendererOrigin\(\), \["\/home", "\/reconnect"\]\)/g) ?? []).length, 2, "this app's own screens may use its controls while a place stays chosen");
+  assert.equal((MAIN.match(/rendererOrigin\(\), \[RECONNECT_PATH\]\)/g) ?? []).length, 2, "this app's own screens may use its controls while a place stays chosen");
 });
 
 test("the sender guard: this app's own screens count while a server is chosen, nothing else of this computer's page", () => {
   const contents = { mainFrame: { url: "" } };
   const at = (url) => { contents.mainFrame.url = url; return { sender: contents, senderFrame: contents.mainFrame }; };
-  const onVps = saved("vps"), local = "http://127.0.0.1:8799", screens = ["/home", "/reconnect"];
+  const onVps = saved("vps"), local = "http://127.0.0.1:8799", screens = ["/reconnect"];
   assert.equal(environments.workspaceSenderAllowed(at(`${VPS.origin}/`), contents, onVps, local, screens), true);
   assert.equal(environments.workspaceSenderAllowed(at(`${local}/reconnect`), contents, onVps, local, screens), true);
-  assert.equal(environments.workspaceSenderAllowed(at(`${local}/home`), contents, onVps, local, screens), true);
+  assert.equal(environments.workspaceSenderAllowed(at(`${local}/home`), contents, onVps, local, screens), false);
   assert.equal(environments.workspaceSenderAllowed(at(`${local}/`), contents, onVps, local, screens), false, "this computer's app page isn't the chosen workspace");
   assert.equal(environments.workspaceSenderAllowed(at(`${local}/reconnect`), contents, onVps, local), false, "only where main says so");
   assert.equal(environments.workspaceSenderAllowed(at(`${VPS.origin}/reconnect`), contents, saved("other"), local, screens), false, "never another origin's page by its path");
   assert.equal(environments.workspaceSenderAllowed({ sender: contents, senderFrame: { url: `${local}/reconnect` } }, contents, onVps, local, screens), false, "a subframe never");
-});
-
-test("a window closed and opened again while a server is chosen stays on that server; one that showed a place goes back to this computer", () => {
-  assert.equal(leavesPlace({ leaving: true, url: "", serverChosen: true }), false);
-  assert.equal(leavesPlace({ leaving: true, url: "", serverChosen: false }), true);
-  assert.equal(leavesPlace({ leaving: true, url: `${VPS.origin}/`, serverChosen: true }), true);
-  assert.equal(leavesPlace({ leaving: false, url: "", serverChosen: true }), false);
 });

@@ -13,7 +13,3 @@ export function settledActive(before, next, why = null) {
   const kept = before.activeId === environments.LOCAL_ID || next.environments.some((entry) => entry.id === before.activeId);
   return kept ? { ...next, activeId: before.activeId } : next;
 }
-
-export function leavesPlace({ leaving, url, serverChosen }) {
-  return leaving && (Boolean(url) || !serverChosen);
-}
