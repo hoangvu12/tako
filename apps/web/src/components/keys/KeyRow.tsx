@@ -51,9 +51,9 @@ export function KeyInput(input: ComponentProps<"input">) {
 
 export type KeyStatus = { tone: "busy" | "ok" | "bad"; text: string } | null;
 
-export function KeyStatusChip({ status }: { status: KeyStatus }) {
+export function KeyStatusChip({ status, className }: { status: KeyStatus; className?: string }) {
   return (
-    <span aria-live="polite" className="flex min-h-5 shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary">
+    <span aria-live="polite" className={cn("flex min-h-5 shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary", className)}>
       {status?.tone === "busy" && <Loader2 size={12} aria-hidden="true" className="animate-spin" />}
       {status?.tone === "ok" && <Check size={13} aria-hidden="true" className="text-success" />}
       {status?.tone === "bad" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
@@ -624,7 +624,7 @@ export function KeyRow({
 
   return (
     <div {...attributes} className={cn(KEY_ROW, className)}>
-      {bare ? status && <KeyStatusChip status={status} /> : <RowHeading entry={row} status={status} titleId={titleId} purpose={!quiet} />}
+      {bare ? status && <KeyStatusChip status={status} className="gap-1.5 px-2.5" /> : <RowHeading entry={row} status={status} titleId={titleId} purpose={!quiet} />}
       <div className={cn("flex flex-col gap-1.5", !bare && "ps-[30px]")}>
         {fieldOrSaved}
         {messages}
