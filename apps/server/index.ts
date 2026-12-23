@@ -6148,7 +6148,7 @@ async function selectableComputers(bot: BotRecord) {
     let ready = false;
     let canStart = false;
     let canCreate = false;
-    let reason = "This computer is not configured or running. Open the Screen panel to set it up.";
+    let reason = "This computer is not configured or running. Set it up in the bot's settings.";
     try {
       if (off) reason = "Computer access is Off in this bot's settings.";
       else if (toolsLeaveOut && surface !== "browser") reason = toolsLeaveOut;
@@ -13157,7 +13157,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const startsOnFirstCall = claim?.owner.generation === internalCapability.generation && claim.startsComputer === true && !claim.failed;
         const picked = pickComputer(options, requested, current, startsOnFirstCall);
         const option = picked.option;
-        if (!option?.available) return json(res, 409, { error: option?.reason ?? "No configured computer or browser is available. Open the Screen panel to set one up.", options });
+        if (!option?.available) return json(res, 409, { error: option?.reason ?? "No configured computer or browser is available. Set one up in the bot's settings.", options });
         const pointed = option.ready || option.surface === "browser" ? null : toolsFirst.answer(internalCapability.threadId, internalCapability.generation, store.activePath(internalCapability.threadId).findLast((line) => line.role === "user" && line.kind === "text")?.text ?? null, () => connectedTools(bot, { mcpServers: engineMcpServers(bot), skills: listSkills(bot.id) })); if (pointed) return json(res, 200, pointed);
         if (!option.ready && option.surface === "cloud") wakeChosenVps(bot);
         if (!source!.selected && picked.current) {

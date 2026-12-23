@@ -200,7 +200,7 @@ Work up the same path the app takes, cheapest signal first:
    not set up; a host-key prompt means the first manual connect has not happened yet.
 2. **Docker over SSH reaches the daemon:** `ssh my-vps docker info` prints server details. A permission
    error means the SSH user is not in the `docker` group.
-3. **Provision:** choose **Cloud** with the **Self-hosted VPS** backend in the bot's Computer panel. The
+3. **Provision:** choose **Cloud** with the **Self-hosted VPS** backend where the bot works (its settings, Advanced). The
    first provision pulls and builds the Cua image on the VPS, which can take minutes; later ones are fast.
 4. **Read the status states.** The panel surfaces exactly what the server found, in check order: alias not
    configured → daemon unreachable → image missing → container missing / stopped → container unmanaged or

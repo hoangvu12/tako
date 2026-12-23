@@ -175,7 +175,7 @@ export const PLACE_EN = {
   "place.action.clearPin": "Clear this conversation's place",
   "place.action.usePlace": "Use {place}",
   "place.action.changeRoutine": "Change where it runs",
-  "place.action.openComputerPanel": "Open the screen panel",
+  "place.action.openComputerPanel": "Open its screen",
   "place.askAdmin": "Ask an admin to change it.",
   "place.backOnAuto": "This conversation is back on auto.",
 } as const;
@@ -188,18 +188,18 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   "choose-model": "Choose another model in {bot}'s settings.",
   "open-tools": "Change what {bot} can use in its settings.",
   "sign-in": "Sign in to {engine} in Settings.",
-  start: "Start it from the Screen panel.",
-  wake: "Wake it from the Screen panel.",
-  watch: "Watch it from the Screen panel.",
+  start: "Start it from its Computer tab.",
+  wake: "Wake it from its Computer tab.",
+  watch: "Watch it from its Computer tab.",
   "manage-computers": "Manage your cloud desktops in Settings → Computer.",
   "try-again": "Try again.",
   "add-vps": "Add your own machine in Settings → Computer.",
-  "turn-on-browser": "Turn on the built-in browser in the Screen panel.",
+  "turn-on-browser": "Turn on the built-in browser in the bot's settings.",
   "open-team-map": "Open Team map to manage it.",
   "open-vm-settings": "Check it in Settings → Computer.",
   "clear-pin": "Clear this conversation's place in the composer to continue.",
   "change-routine": "Change where this routine runs.",
-  "open-computer-panel": "Check it in the Screen panel.",
+  "open-computer-panel": "Check it in its Computer tab.",
 };
 
 /** The words a person reads, in some language: the app passes its t(), the
