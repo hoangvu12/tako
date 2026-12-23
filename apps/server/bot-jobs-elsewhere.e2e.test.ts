@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -24,6 +24,12 @@ async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, Scripted
   const lists = async (server: LinkedServer, bot: ScriptedBot) => (await bots.api(server, "GET", "bots?messages=0")).body.bots.some((one: { id: string; deviceOffline?: boolean }) => one.id === bot.id && one.deviceOffline === false);
   await soon(async () => await lists(here, press) && await lists(there, desk)).toEqual(true);
   return [desk, press];
+}
+
+const attach = (path: string) => ({ tool: "attach_file", arguments: { path } });
+function deleteAttachment(server: LinkedServer, content: string): void {
+  const stored = join(server.dataDir, "attachments");
+  rmSync(join(stored, readdirSync(stored).find((name) => readFileSync(join(stored, name), "utf8") === content)!));
 }
 
 beforeAll(async () => {
@@ -127,19 +133,24 @@ it.concurrent("takes changes, words in the working bot's own chat and a stop whi
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
-it.concurrent("brings back the files of two subagents, one of them on another device, also when both made one of the same name and the last reply repeats an earlier one, and only the asking bot tells the person", async () => {
+it.concurrent("brings back the files of two subagents, one of them on another device, also when both made one of the same name, another is gone and the last reply repeats an earlier one, and only the asking bot tells the person", async () => {
   const desk = await bots.bot(here, "Twin Desk"), press = await bots.bot(here, "Twin Press");
-  const drafts = [press, { ...press, server: there }].map((bot) => bots.file(bot, "draft.txt", `Drawn on ${bot.server.host}.`));
+  const drafts = [press, { ...press, server: there }].map((bot) => bots.file(bot, "draft.txt", `Drawn on ${bot.server.host}.`)), sketch = bots.file({ ...press, server: there }, "sketch.txt", "A first sketch.");
   const events = await Promise.all([here, there].map((server) => openSse(`${server.url}/api/events`)));
   bots.script(desk, { key: "twin-go", match: ["TWIN-GO"], steps: [ask(press, "Map", "TWIN-MAP: draw it twice")], reply: "Asked." }, { key: "twin-read", ...ended, reply: "Two maps are here." });
   bots.script(press,
     { key: "twin-map", match: ["TWIN-MAP"], steps: [start("North", "TWIN-NORTH: draw it"), start("South", "TWIN-SOUTH: draw it", there.host)], reply: "Both are attached." },
-    ...["NORTH", "SOUTH"].map((half, index) => ({ key: `twin-${half}`, match: [`TWIN-${half}`], steps: [{ tool: "attach_file", arguments: { path: drafts[index] } }], reply: `${half} is drawn.` })),
+    { key: "twin-north", match: ["TWIN-NORTH"], steps: [attach(drafts[0]!)], reply: "North is drawn." },
+    { key: "twin-south", match: ["TWIN-SOUTH"], steps: [attach(sketch), attach(drafts[1]!)], readyFile: bots.gate("south-drawn"), gateFile: bots.gate("south"), reply: "South is drawn." },
     { key: "twin-done", match: [" finished"], repeat: true, reply: "Both are attached." });
   await bots.say(desk, "TWIN-GO");
+  await bots.reached("south-drawn");
+  deleteAttachment(there, "A first sketch.");
+  bots.open("south");
 
   await soon(() => bots.answers(desk).length).toEqual(1);
   expect(Object.values(bots.copies(bots.answers(desk)[0]!)).sort()).toEqual(["Drawn on desktop-d.", "Drawn on server-a."]);
+  expect(bots.answers(desk)[0]).toMatch(/^Both are attached\..*no longer exist[^\n]*\n- sketch\.txt/s);
   const [half] = await bots.half(press, desk);
   expect((await bots.messages(here, half!.threadId)).find((row) => row.jobPart?.part === "answer" && !row.forModel)!.attachments).toHaveLength(2);
   const noticesOf = ({ id }: ScriptedBot) => events.flatMap(({ frames }) => frames).filter((frame) => frame.kind === "notify" && frame.notification.botId === id).map((frame) => frame.notification.body);
@@ -209,7 +220,7 @@ it.concurrent("holds a thread there to its own level when the person lowers the 
     { key: "lower-out", match: ["LOWER-OUT"], steps: [start("Wait", "LOWER-WAIT: hold on")], reply: "Waiting." },
     { key: "lower-wait", match: ["LOWER-WAIT"], readyFile: bots.gate("lower-runs"), gateFile: bots.gate("lower"), reply: "Held." },
     { key: "lower-next", match: ["LOWER-NEXT"], steps: [start("Low", "LOWER-LOW: go", there.host)], reply: "Started." },
-    { key: "lower-low", match: ["LOWER-LOW"], reply: "Low." },
+    { key: "lower-low", match: ["LOWER-LOW"], steps: [start("Low kid", "LOWER-KID: go")], reply: "Low." }, { key: "lower-kid", match: ["LOWER-KID"], reply: "Kid." },
     { key: "lower-more", match: ["#Wait finished"], steps: [start("On", "LOWER-ON: go on"), start("Back", "LOWER-BACK: come back", here.host)], reply: "Going on." },
     { key: "lower-on", match: ["LOWER-ON"], reply: "On." }, { key: "lower-back", match: ["LOWER-BACK"], reply: "Back." },
     { key: "lower-results", match: [" finished"], repeat: true, reply: "Noted." });
@@ -218,11 +229,33 @@ it.concurrent("holds a thread there to its own level when the person lowers the 
   await setLevel(desk, "ask");
   await bots.say(desk, "LOWER-NEXT");
   await allowThreadThere(desk);
-  await soon(() => bots.levels("lower-low")).toEqual(["default"]);
+  await soon(() => bots.levels("lower-low", "lower-kid")).toEqual(["default", "default"]);
   bots.open("lower");
 
   await soon(() => bots.levels("lower-out", "lower-on", "lower-back")).toEqual(["bypassPermissions", "bypassPermissions", "default"]);
   expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
+it.concurrent("keeps a job at the level it was given, also in what its threads open on another device and back here", async () => {
+  const desk = await bots.bot(here, "Cap Desk", "ask"), press = await bots.bot(here, "Cap Press", "full");
+  bots.script(desk, { key: "cap-go", match: ["CAP-GO"], steps: [ask(press, "Chart", "CAP-CHART: draw it")], reply: "Asked." }, { key: "cap-read", ...ended });
+  bots.script(press,
+    { key: "cap-first", match: ["CAP-FIRST"], steps: [start("Old", "CAP-OLD: go", there.host)], reply: "Started." }, { key: "cap-old", match: ["CAP-OLD"], reply: "Old." },
+    { key: "cap-chart", match: ["CAP-CHART"], steps: [start("Far", "CAP-FAR: go", there.host)], reply: "Started." },
+    { key: "cap-far", match: ["CAP-FAR"], steps: [start("Far kid", "CAP-FARKID: go"), start("Back", "CAP-BACK: go", here.host)], reply: "Far." }, { key: "cap-farkid", match: ["CAP-FARKID"], reply: "Far kid." },
+    { key: "cap-back", match: ["CAP-BACK"], steps: [start("Back kid", "CAP-BACKKID: go")], reply: "Back." }, { key: "cap-backkid", match: ["CAP-BACKKID"], reply: "Back kid." },
+    { key: "cap-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(press, "CAP-FIRST");
+  await soon(() => bots.levels("cap-old")).toEqual(["bypassPermissions"]);
+  await bots.say(desk, "CAP-GO");
+  await soon(async () => (await bots.half(press, desk)).length).toEqual(1);
+  await allowThreadThere({ ...press, threadId: (await bots.half(press, desk))[0]!.threadId });
+  const far = async () => (await bots.tasks({ ...press, server: there })).find((task) => task.title === "Far")?.threadId;
+  await soon(async () => await far() !== undefined).toEqual(true);
+  await allowThreadThere({ ...press, server: there, threadId: (await far())! });
+
+  await soon(() => bots.levels("cap-chart", "cap-far", "cap-farkid", "cap-back", "cap-backkid")).toEqual(Array(5).fill("default"));
+  expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
 it.concurrent("keeps a job from each side apart when both bots ask each other at once", async () => {
@@ -346,12 +379,13 @@ it("gives a job, and what is added to it, once each when the other device's repl
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
-it("ends a job the same way on both devices when a stop crosses the answer, and doesn't start the bot that asked", async () => {
-  const [desk, press] = await pair("Cross"), stamp = bots.file(press, "stamp.txt", "A round stamp.");
+it("ends a job the same way on both devices when a stop crosses the answer, also when one of its files is gone, and doesn't start the bot that asked", async () => {
+  const [desk, press] = await pair("Cross"), stamp = bots.file(press, "stamp.txt", "A round stamp."), proof = bots.file(press, "proof.txt", "A first print.");
   bots.script(desk, { key: "cross-go", match: ["CROSS-GO"], steps: [ask(press, "Stamp", "CROSS-STAMP: cut it")], reply: "Asked." }, { key: "cross-read", ...ended });
-  bots.script(press, { key: "cross-stamp", match: ["CROSS-STAMP"], steps: [{ tool: "attach_file", arguments: { path: stamp } }], readyFile: bots.gate("stamp-runs"), gateFile: bots.gate("stamp"), reply: "The stamp is cut." });
+  bots.script(press, { key: "cross-stamp", match: ["CROSS-STAMP"], steps: [attach(proof), attach(stamp)], readyFile: bots.gate("stamp-runs"), gateFile: bots.gate("stamp"), reply: "The stamp is cut." });
   await bots.say(desk, "CROSS-GO");
   await bots.reached("stamp-runs");
+  deleteAttachment(there, "A first print.");
   await soon(() => states(desk)).toEqual({ Stamp: "working" });
   const hear = bots.wires[1]!.replaceAnswer((one) => one.route === "bot-job-state", { status: 504, error: "Too slow." });
   bots.open("stamp");
@@ -361,7 +395,7 @@ it("ends a job the same way on both devices when a stop crosses the answer, and 
   await soon(() => states(desk)).toEqual({ Stamp: "replied" });
   hear();
   expect(await states(press)).toEqual({ Stamp: "replied" });
-  expect((await bots.messages(here, desk.threadId)).findLast((row) => row.jobPart?.part === "answer")!.text).toContain("The stamp is cut.");
+  expect((await bots.messages(here, desk.threadId)).findLast((row) => row.jobPart?.part === "answer")!.text).toMatch(/The stamp is cut\..*no longer exist.*- proof\.txt/s);
   expect(readFileSync(join(here.dataDir, "workspaces", desk.id, "from-bots", "Stamp", "stamp.txt"), "utf8")).toBe("A round stamp.");
   await bots.settled(desk);
   expect(bots.ran("cross-read")).toBe(0);
@@ -410,4 +444,36 @@ it("waits for a device that is off, and gets the answer once it is back, also af
   await soon(async () => [await states(desk), await states(press)]).toEqual([{ Chart: "replied" }, { Chart: "replied" }]);
   expect(bots.ran("off-chart")).toBe(1);
   expect(bots.unplanned(desk, press)).toEqual([]);
+}, 180_000);
+
+it("wakes a bot's thread there with its subagent's result once the bot's own device is back, also after a restart there, and at its own level", async () => {
+  const desk = await bots.bot(here, "Late Desk", "full");
+  bots.script(desk,
+    { key: "late-first", match: ["LATE-FIRST"], steps: [start("Map", "LATE-MAP: go", there.host)], reply: "Started." }, { key: "late-map", match: ["LATE-MAP"], reply: "Mapped." },
+    { key: "late-go", match: ["LATE-GO"], steps: [start("Survey", "LATE-SURVEY: go", there.host)], reply: "Started." },
+    { key: "late-survey", match: ["LATE-SURVEY"], steps: [start("Count", "LATE-COUNT: count them")], reply: "Counting." },
+    { key: "late-count", match: ["LATE-COUNT"], readyFile: bots.gate("late-runs"), gateFile: bots.gate("late"), reply: "Forty." },
+    { key: "late-answer", match: ["#Count finished", "Forty."], steps: [start("Check", "LATE-CHECK: count again")], reply: "Checking." },
+    { key: "late-check", match: ["LATE-CHECK"], reply: "Forty indeed." }, { key: "late-told", match: ["#Check finished"], reply: "There are forty." },
+    { key: "late-read", match: ["There are forty."], reply: "Noted." }, { key: "late-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "LATE-FIRST");
+  await soon(() => bots.levels("late-map")).toEqual(["bypassPermissions"]);
+  await setLevel(desk, "ask");
+  await bots.say(desk, "LATE-GO");
+  await allowThreadThere(desk);
+  await bots.reached("late-runs");
+  const survey = (await bots.tasks({ ...desk, server: there })).find((task) => task.title === "Survey")!.threadId;
+  const queuedThere = async () => (await bots.api(there, "GET", "bots?messages=0")).body.botQueuedMessages[survey]?.length;
+  const reachable = bots.wires[0]!.answerInstead(() => true, { status: 503, error: "Out of reach." });
+  await soon(async () => (await bots.api(there, "GET", "devices")).body.devices.find((device: { id: string }) => device.id === here.id).online).toEqual(false);
+  bots.open("late");
+  await soon(queuedThere).toEqual(1);
+  await there.stopKeepingTailscaleOnline();
+  await there.start();
+  expect(await queuedThere()).toBe(1);
+  reachable();
+
+  await soon(() => bots.ran("late-read")).toEqual(1);
+  expect(bots.levels("late-survey", "late-answer", "late-check")).toEqual(["default", "default", "default"]);
+  expect(bots.unplanned(desk)).toEqual([]);
 }, 180_000);
