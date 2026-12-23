@@ -63,6 +63,8 @@ export interface ChromeFlagsInput {
   egressPort?: number | null;
   /** The page size the window opens at; the driver fits it exactly once a tab runs. */
   viewport?: { width: number; height: number } | null;
+  /** Chrome's headless shell (seen in 153) otherwise rounds letter widths to a screen's pixels, which moves words and line breaks on paper. */
+  forPaper?: boolean;
   /** False only when an operator explicitly turned Chrome's sandbox off. */
   sandbox?: boolean;
   /** Null when session restore reopens the profile's tabs. */
@@ -113,6 +115,7 @@ export function chromeArgs(input: ChromeFlagsInput): string[] {
   // Chrome for Testing 155 keeps a --top-chrome-webui renderer for the omnibox popups and the WebUI reload button, which
   // headless never shows: about 50 MB per browser.
   if (headless) args.push("--mute-audio", "--disable-features=WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIReloadButton");
+  if (input.forPaper) args.push("--font-render-hinting=none");
   if (input.host !== "desktop") args.push("--disk-cache-size=52428800");
   if (input.host === "container") args.push("--disable-dev-shm-usage");
   if (input.sandbox === false) args.push("--no-sandbox");

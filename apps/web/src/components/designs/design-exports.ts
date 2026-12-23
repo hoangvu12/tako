@@ -8,7 +8,7 @@ import { designExportFilePath, designExportPath, designExportsPath } from "../..
 
 export type ShownExport =
   | { state: "working"; done: number; of: number; cancel(): void }
-  | { state: "saved" }
+  | { state: "saved"; picturesNote?: string }
   | { state: "failed"; error: string };
 
 const ASK_EVERY_MS = 400;
@@ -66,8 +66,9 @@ export async function exportDesign(botId: string, designId: string, request: Des
     }
     if (!isWanted) return void api(path, { method: "DELETE" }).catch(() => undefined);
     if (now.state === "failed") throw new Error(now.error);
-    if (now.state === "ready") await save(designExportFilePath(botId, designId, now.id), now.file);
-    show(designId, { state: "saved" });
+    if (now.state !== "ready") return;
+    await save(designExportFilePath(botId, designId, now.id), now.file);
+    show(designId, { state: "saved", picturesNote: now.picturesNote });
   } catch (error) {
     if (isWanted) show(designId, { state: "failed", error: friendlyError(error, t("design.export.failed")) });
   }

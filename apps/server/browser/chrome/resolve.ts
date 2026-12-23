@@ -102,11 +102,16 @@ export function agentBrowserChrome(host: ChromeHost): string | null {
 
 const LINUX_SYSTEM_CHROMES = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium", LINUX_CHROME];
 
+export function anyChrome(host: ChromeHost): string | null {
+  const system = host.platform === "linux" ? LINUX_SYSTEM_CHROMES.find((path) => host.exists(path)) : undefined;
+  return installedGoogleChrome(host) ?? agentBrowserChrome(host) ?? system ?? null;
+}
+
 /** agent-browser's own search when it keeps its own browser (a "legacy" plan): its cache, a system Chrome or Chromium,
  * Puppeteer's and Playwright's caches. False when none is there, so the host's browser tools would only fail. */
 export function legacyBrowserFound(host: ChromeHost): boolean {
   if (host.platform !== "linux") return true;
-  if (agentBrowserChrome(host) || LINUX_SYSTEM_CHROMES.some((path) => host.exists(path))) return true;
+  if (anyChrome(host)) return true;
   const { join } = paths(host.platform);
   const cache = join(host.home, ".cache");
   if (host.list(join(cache, "puppeteer")).some((name) => name.startsWith("chrome"))) return true;

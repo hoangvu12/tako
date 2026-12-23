@@ -7,7 +7,7 @@ import type { Message, Store } from "../store.ts";
 import { createBlockMedia } from "./block-media.ts";
 import { DesignCards } from "./cards.ts";
 import { createDownloads } from "./export/downloads.ts";
-import { createExporter } from "./export/exporter.ts";
+import { createExporter, exportsFolder } from "./export/exporter.ts";
 import { createExportRoute } from "./export/route.ts";
 import { createFilesRoute } from "./files-route.ts";
 import { createHelpersElsewhere, type HelpersElsewhereDeps } from "./helpers-elsewhere.ts";
@@ -68,7 +68,7 @@ export function createDesigns(deps: DesignHostDeps) {
     views: createViews({ dir, fileUnlessSeen: (caller, png) => (deps.chat(caller.botId, caller.threadId) ? deps.fileUnlessSeen(caller, png) : null) }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
   });
   const filesRoute = createFilesRoute({ files, bot });
-  const exportRoute = createExportRoute({ designOf: (botId, designId) => (bot(botId) ? designs.design(botId, designId) : null), downloads: createDownloads(exporter, join(deps.dataDir, "tmp", "design-exports")) });
+  const exportRoute = createExportRoute({ designOf: (botId, designId) => (bot(botId) ? designs.design(botId, designId) : null), downloads: createDownloads(exporter, exportsFolder(dir)) });
   return {
     picks: createPicks(designs),
     internal,

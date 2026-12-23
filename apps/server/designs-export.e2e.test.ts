@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import type { DesignSummary } from "../../packages/shared/design/design.ts";
 import type { DesignExport, DesignExportRequest } from "../../packages/shared/design/export.ts";
 import { designExportFilePath, designExportPath, designExportsPath, designPath, designsPath } from "../../packages/shared/design/routes.ts";
+import { CHROME_PATH } from "../../scripts/testing/headless-chrome.ts";
 import { decodePng } from "../../scripts/testing/png.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { extractZip } from "./zip-archive.ts";
@@ -17,7 +18,7 @@ const MANY = 300;
 
 let server: RestartableServer, bot: Bot;
 beforeAll(async () => {
-  server = await launchRestartableServer({ scripted: true });
+  server = await launchRestartableServer({ scripted: true, env: { DUSK_CHROME_PATH: CHROME_PATH } });
   bot = await newBot("Ada");
 }, 90_000);
 afterAll(() => server?.close());
@@ -34,15 +35,16 @@ async function api(method: string, path: string, body?: unknown, expected = 200)
 const newBot = async (name: string): Promise<Bot> => (await api("POST", "/api/bots", { name }, 201)).bot;
 
 let turns = 0;
-async function drawn(who: Bot, name: string, code: string): Promise<{ design: DesignSummary; answer: string }> {
+async function drawn(who: Bot, name: string, code: string, ...then: object[]): Promise<{ design: DesignSummary; answer: string; after: string[] }> {
   const key = `turn-${turns += 1}`;
-  writeFileSync(server.planPath, JSON.stringify({ [who.id]: { script: [{ key, match: [`Draw ${name}.`], steps: [{ tool: "draw_design", arguments: { name, code } }], reply: "Done." }] } }));
+  writeFileSync(server.planPath, JSON.stringify({ [who.id]: { script: [{ key, match: [`Draw ${name}.`], steps: [{ tool: "draw_design", arguments: { name, code } }, ...then], reply: "Done." }] } }));
   await api("POST", `/api/bots/${who.id}/messages`, { text: `Draw ${name}.`, threadId: who.threadId }, 202);
   const evidence = `${server.planPath}.evidence.jsonl`;
   const turn = () => (existsSync(evidence) ? readFileSync(evidence, "utf8").trim().split("\n") : []).map((line) => JSON.parse(line)).find(({ planKey }) => planKey === key);
   await expect.poll(() => Boolean(turn()), POLL).toBe(true);
   const { designs } = await api("GET", designsPath(who.id));
-  return { design: designs.find((one: DesignSummary) => one.name === name), answer: turn().evidence.find((entry: any) => entry.step).response.result.content[0].text };
+  const [answer, ...after] = turn().evidence.filter((entry: any) => entry.step).map((entry: any) => entry.response.result.content[0].text);
+  return { design: designs.find((one: DesignSummary) => one.name === name), answer, after };
 }
 
 const start = (design: DesignSummary, order: DesignExportRequest): Promise<DesignExport> => api("POST", designExportsPath(bot.id, design.id), order, 201);
@@ -114,6 +116,18 @@ it("gives one Screen as one picture, and web pages as a zip with all they need",
   expect(readFileSync(join(alone.folder, "index.html"), "utf8")).toContain("Front page");
 }, 120_000);
 
+it.skipIf(!existsSync(CHROME_PATH))("gives the person and the bot all Screens as one PDF", async () => {
+  const { design, after: [answer] } = await drawn(bot, "Slides", `for (const name of ["Start", "End"]) Insert("canvas", { type: "frame", name, width: 200, height: 100, background: "#ff0000", children: [{ type: "text", text: name }] });`,
+    { tool: "export_design", arguments: { design: "Slides", format: "pdf" } });
+  const [, path] = /\n(\/.+\/slides\/slides\.pdf) \| 2 pages$/.exec(answer!)!;
+  expect(readFileSync(path!).toString("latin1", 0, 5)).toBe("%PDF-");
+
+  const made = await ready(design, { format: "pdf" });
+  expect(made).toMatchObject({ done: 2, of: 2 });
+  const { name, type, bytes } = await downloaded(design, made);
+  expect([name, type, bytes.toString("latin1", 0, 5)]).toEqual(["slides.pdf", "application/pdf", "%PDF-"]);
+}, 120_000);
+
 it("leaves nothing behind of an export that a stop of the server broke off", async () => {
   const { design } = await drawn(bot, "Long deck", DECK);
   const exports = join(server.dataDir, "tmp", "design-exports");
@@ -125,12 +139,21 @@ it("leaves nothing behind of an export that a stop of the server broke off", asy
   await expect.poll(() => existsSync(join(exports, id)), POLL).toBe(false);
 }, 240_000);
 
+it("gives the person one Screen as an SVG, and says what in it is a picture", async () => {
+  const { design } = await drawn(bot, "Rings", `for (const name of ["Ring", "Plain"]) Insert("canvas", { type: "frame", name, width: 80, height: 80, background: name === "Ring" ? "conic-gradient(#e4572e, #29335c)" : "#e4572e" });`);
+  const { screens } = await api("GET", designPath(bot.id, design.id));
+  const ring = await ready(design, { format: "svg", screen: screens[0] });
+  expect(ring.picturesNote).toBe("Conic gradients are pictures inside ring.svg, not shapes.");
+  expect(await downloaded(design, ring)).toMatchObject({ name: "ring.svg", type: "image/svg+xml" });
+  expect((await ready(design, { format: "svg", screen: screens[1] })).picturesNote).toBeUndefined();
+}, 60_000);
+
 it("says why an export can't be made", async () => {
   const { design } = await drawn(bot, "Wall", `Insert("canvas", { type: "frame", name: "Wall", width: 5000, height: 5000 });`);
   const { id } = await start(design, { format: "png", scale: 3 });
   await expect.poll(() => api("GET", designExportPath(bot.id, design.id, id)), POLL).toMatchObject({ state: "failed", error: expect.stringContaining("15000 x 15000 pixels") });
   await api("GET", designExportFilePath(bot.id, design.id, id), undefined, 409);
-  expect(await api("POST", designExportsPath(bot.id, design.id), { format: "gif" }, 400)).toEqual({ error: "format is one of png, jpeg, webp, html." });
+  expect(await api("POST", designExportsPath(bot.id, design.id), { format: "gif" }, 400)).toEqual({ error: "format is one of png, jpeg, webp, svg, pdf, html." });
   await api("DELETE", designPath(bot.id, design.id));
   expect(await api("POST", designExportsPath(bot.id, design.id), { format: "png" }, 404)).toEqual({ error: "This Design was deleted." });
 }, 60_000);

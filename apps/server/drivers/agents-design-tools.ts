@@ -1,5 +1,6 @@
 import type { ToolCallContext, ToolCallResult, McpImage } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
+import { DESIGN_EXPORT_FORMATS } from "../../../packages/shared/design/export.ts";
 
 const ACTIONS: Readonly<Record<string, "draw" | "read" | "export" | "delete">> = { draw_design: "draw", read_design: "read", export_design: "export", delete_design: "delete" };
 export const DESIGN_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(ACTIONS));
@@ -47,16 +48,16 @@ export const DESIGN_TOOL_DEFINITIONS = [
   },
   {
     name: "export_design",
-    description: "Save a Design, yours or another bot's, in a new folder of yours: a picture of every Screen, or web pages. Answers with the paths: attach_file takes the pictures, show_html the folder of a page.",
+    description: "Save a Design, yours or another bot's, in a new folder of yours: a picture or an SVG of every Screen, one PDF with a page for each, or web pages. Answers with the paths: attach_file takes the pictures and the PDF, show_html the folder of a page.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         bot: { type: "string", description: "Another bot, by name or id." },
         design: { type: "string", description: "A Design's id or name." },
-        node: { type: "string", description: "Only this Screen, or for a picture this part of one." },
-        format: { type: "string", enum: ["png", "jpeg", "webp", "html"] },
-        scale: { type: "number", enum: [1, 2, 3], description: "Of a picture: 2 for sharp screens. 1 if left out." },
+        node: { type: "string", description: "Only this Screen, or for a picture or an SVG this part of one." },
+        format: { type: "string", enum: DESIGN_EXPORT_FORMATS },
+        scale: { type: "number", enum: [1, 2, 3], description: "Of a png, jpeg or webp: 2 for sharp screens. 1 if left out." },
       },
       required: ["design", "format"],
     },

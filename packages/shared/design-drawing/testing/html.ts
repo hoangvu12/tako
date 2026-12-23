@@ -1,7 +1,7 @@
 import type { Design, DesignNode } from "../../design/design.ts";
 import { declarationsOf, svgOf, type UrlOf } from "../css/declarations.ts";
 import { filesOf } from "../files.ts";
-import { fontFiles, INTER } from "../fonts.ts";
+import { fontFiles, INTER, isLatinSlice } from "../fonts.ts";
 import type { DesignValues } from "../values.ts";
 
 const PLACES_ITS_CHILDREN = "position: relative; z-index: 0;";
@@ -11,6 +11,8 @@ const TEXT = `${NODE} white-space: pre-wrap; overflow-wrap: break-word; font-opt
 
 const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const families = ({ fonts }: DesignNode) => `font-family: ${[...new Set([...fontFiles(fonts), INTER])].map((file) => `'${file}'`).join(", ")};`;
+
+const WITHOUT_LOOSE_ACCENTS = " unicode-range: U+0-2FF, U+370-FFFF;";
 
 export function htmlOf(design: Design, urlOf: UrlOf): string {
   const own = (node: DesignNode) => declarationsOf(node, urlOf).map(([property, value]) => `${property}: ${value.replaceAll('"', "'")};`);
@@ -32,6 +34,6 @@ export function htmlOf(design: Design, urlOf: UrlOf): string {
     }
   };
   const fonts = new Set([INTER, ...Object.values(design.nodes).flatMap(filesOf).filter((file) => file.endsWith(".woff2"))]);
-  const faces = [...fonts].map((file) => `@font-face { font-family: '${file}'; src: url('${urlOf(file)}'); font-weight: 100 900; font-style: ${/-italic|Italic/.test(file) ? "italic" : "normal"}; }`);
+  const faces = [...fonts].map((file) => `@font-face { font-family: '${file}'; src: url('${urlOf(file)}'); font-weight: 100 900; font-style: ${/-italic|Italic/.test(file) ? "italic" : "normal"};${isLatinSlice(file) ? WITHOUT_LOOSE_ACCENTS : ""} }`);
   return `<style>body { margin: 0; } ${faces.join(" ")}</style>${design.screens.map((id) => element(id, " position: absolute; overflow: hidden;")).join("")}`;
 }

@@ -29,14 +29,14 @@ export function stylesFor(nodes: readonly DesignNode[], sheetOf: SheetOfFont, ur
   return { css: `${[css, ...rules].join("\n\n")}\n`, fontFiles: files };
 }
 
-function createClasses() {
+function createClasses(prefix: string) {
   const unique = createUniqueNames(), names = new Map<string, string>(), rules: string[] = [];
   return {
     rules,
     classFor(node: DesignNode, declarations: readonly Declaration[]): string {
       const same = JSON.stringify(declarations), known = names.get(same);
       if (known || !declarations.length) return known ?? "";
-      const name = webName(node.name, node.type), selector = unique(/^\d/.test(name) ? `${node.type}-${name}` : name);
+      const name = `${prefix}${webName(node.name, node.type)}`, selector = unique(/^\d/.test(name) ? `${node.type}-${name}` : name);
       names.set(same, selector);
       rules.push(ruleOf(`.${selector}`, declarations));
       return selector;
@@ -61,13 +61,13 @@ function withoutItsPlaceOnTheCanvas(screen: DesignNode): DesignNode {
 const AROUND_A_SCREEN: readonly Declaration[] = [["display", "flex"], ["width", "max-content"], ["max-width", "100%"], ["margin", "0 auto"]];
 
 export interface PageOptions { reachOf: ReachOf; urlOf: UrlOf; pixelsAcross: Readonly<Record<string, number>>; withEmoji: boolean }
+interface Written { body: string; rules: string[] }
 
-export function pageOf(design: Design, screen: PlacedNode, { reachOf, urlOf, pixelsAcross, withEmoji }: PageOptions): string {
-  const main: PlacedNode = { ...screen, node: withoutItsPlaceOnTheCanvas(screen.node) };
-  const { rules, classFor } = createClasses();
+function written(design: Design, main: PlacedNode, around: readonly Declaration[], { reachOf, urlOf, pixelsAcross, withEmoji }: PageOptions, prefix = ""): Written {
+  const { rules, classFor } = createClasses(prefix);
   const more = inPaintOrder(main, reachOf);
   const sizeOf = (node: DesignNode) => lookOf(node).fontSize ?? 16;
-  const mainHeading = allIn(screen).filter(isHeading).toSorted((a, b) => sizeOf(b) - sizeOf(a))[0];
+  const mainHeading = allIn(main).filter(isHeading).toSorted((a, b) => sizeOf(b) - sizeOf(a))[0];
 
   const looksOf = (node: DesignNode, first: readonly Declaration[] = []) => [...first, ...declarationsOf(node, urlOf), ...(more.get(node) ?? [])];
   const startOf = (tag: string, node: DesignNode, declarations: readonly Declaration[], attributes = "") => {
@@ -116,22 +116,18 @@ export function pageOf(design: Design, screen: PlacedNode, { reachOf, urlOf, pix
   }
 
   const own = new Set(declarationsOf(main.node, urlOf).map(([property]) => property));
-  const sheetHeight = Math.floor(screen.h);
-  const sheet = [
-    ruleOf("@page", [["size", `${Math.ceil(screen.w)}px ${sheetHeight}px`], ["margin", "0"]]),
-    ...(sheetHeight < screen.h ? [`@media print {\n${indented(ruleOf("main", [["max-height", `${sheetHeight}px`]]), "  ")}\n}`] : []),
-  ];
-  const body = boxOf(main, AROUND_A_SCREEN.filter(([property]) => !own.has(property)), "main");
+  return { body: boxOf(main, around.filter(([property]) => !own.has(property)), "main"), rules };
+}
 
-  return `<!doctype html>
+const documentOf = (title: string, css: readonly string[], body: string) => `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escaped(screen.node.name ?? design.name)}</title>
+  <title>${escaped(title)}</title>
   <link rel="stylesheet" href="${STYLES_FILE}">
   <style>
-${indented([...sheet, ...rules].join("\n\n"), "    ")}
+${indented(css.join("\n\n"), "    ")}
   </style>
 </head>
 <body>
@@ -139,4 +135,36 @@ ${body}
 </body>
 </html>
 `;
+
+export function pageOf(design: Design, screen: PlacedNode, options: PageOptions): string {
+  const { body, rules } = written(design, { ...screen, node: withoutItsPlaceOnTheCanvas(screen.node) }, AROUND_A_SCREEN, options);
+  const sheetHeight = Math.floor(screen.h);
+  const sheet = [
+    ruleOf("@page", [["size", `${Math.ceil(screen.w)}px ${sheetHeight}px`], ["margin", "0"]]),
+    ...(sheetHeight < screen.h ? [`@media print {\n${indented(ruleOf("main", [["max-height", `${sheetHeight}px`]]), "  ")}\n}`] : []),
+  ];
+  return documentOf(screen.node.name ?? design.name, [...sheet, ...rules], body);
 }
+
+export interface Sheet { css: string[]; html: string }
+
+const PIXELS_PER_POINT = 96 / 72;
+const MOST_ADDED_TO_PAPER = 0.12, STILL_THE_SAME_PAPER = 0.4;
+/** Chrome 153 rounds paper to whole points and then to 1/300 inch. A Screen that kept its own size would have a white line or the next Screen at its edge. */
+function onPaper(pixels: number) {
+  const points = Math.round(pixels / PIXELS_PER_POINT);
+  return { page: `${(points + STILL_THE_SAME_PAPER) * PIXELS_PER_POINT}px`, scale: ((points + MOST_ADDED_TO_PAPER) * PIXELS_PER_POINT) / pixels };
+}
+
+export function sheetOf(design: Design, screen: PlacedNode, { w, h, nth }: { w: number; h: number; nth: number }, options: PageOptions): Sheet {
+  const [across, down] = [onPaper(w), onPaper(h)];
+  const filling: Declaration[] = [["display", "flex"], ["width", "max-content"], ["transform", `scale(${across.scale}, ${down.scale})`], ["transform-origin", "0 0"]];
+  const { body, rules } = written(design, { ...screen, node: withoutItsPlaceOnTheCanvas(screen.node) }, filling, options, `s${nth}-`);
+  const name = `sheet-${nth}`;
+  return {
+    css: [ruleOf(`@page ${name}`, [["size", `${across.page} ${down.page}`], ["margin", "0"]]), ruleOf(`.${name}`, [["page", name], ["width", across.page], ["height", down.page], ["contain", "strict"]]), ...rules],
+    html: `<section class="${name}">\n${body}\n</section>`,
+  };
+}
+
+export const bookOf = (title: string, sheets: readonly Sheet[]): string => documentOf(title, sheets.flatMap(({ css }) => css), sheets.map(({ html }) => html).join("\n"));

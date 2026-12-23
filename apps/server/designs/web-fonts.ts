@@ -33,12 +33,14 @@ export type ReadPackageFile = (path: string) => Promise<Uint8Array>;
 
 const json = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
 
+const WIN_OVER_LATIN_EXTENDED = ["vietnamese", "latin"];
+
 export async function readSheet(family: string, read: ReadPackageFile): Promise<FontSheet> {
   const from = packageOf(family);
   const { version } = json(await read(`${from}@5/package.json`)) as { version: string };
   const [about, ranges] = await Promise.all(["metadata.json", "unicode.json"].map((file) => read(`${from}@${version}/${file}`)));
   const { weights, styles } = json(about!) as Pick<FontSheet, "styles"> & { weights: number[] };
-  const slices = Object.entries(json(ranges!) as Record<string, string>).map(([slice, letters]) => [slice.replace(/[[\]]/g, ""), letters]);
+  const slices = Object.entries(json(ranges!) as Record<string, string>).map(([slice, letters]) => [slice.replace(/[[\]]/g, ""), letters] as const).toSorted(([one], [other]) => WIN_OVER_LATIN_EXTENDED.indexOf(one) - WIN_OVER_LATIN_EXTENDED.indexOf(other));
   return { version, weights: VARIABLE.has(family) ? "variable" : weights, styles, slices: Object.fromEntries(slices) };
 }
 
