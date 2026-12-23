@@ -1,10 +1,6 @@
-// Telegram Bot API (https://core.telegram.org/bots/api, Bot API 9.x). One bot token per dusk bot. Updates arrive by
-// long polling (getUpdates) where this process stays up, or by webhook through the public address on a Cloud home,
-// whose edge wakes a sleeping home and queues the update for it. Telegram allows one of the two at a time per token.
-import { timingSafeEqual } from "node:crypto";
-import type { IncomingMessage, ServerResponse } from "node:http";
+// Telegram Bot API (https://core.telegram.org/bots/api, Bot API 9.x). One bot token per dusk bot.
 import type { InboundChoice, InboundFile, InboundMessage, InboundReaction, MessengerTransport, OutboundFile } from "./bridge.ts";
-import { markdownToTelegramHtml, splitMessage } from "./text.ts";
+import { markdownToTelegramHtml } from "./text.ts";
 
 export class TelegramError extends Error {
   readonly code: number;
@@ -18,7 +14,6 @@ export class TelegramError extends Error {
 }
 
 export const TELEGRAM_TOKEN = /^\d{5,16}:[A-Za-z0-9_-]{30,64}$/;
-export const TELEGRAM_HOOK_PATH = /^\/hooks\/telegram\/([\w-]{1,128})$/;
 const TEXT_MAX = 4096;
 const UPLOAD_MAX = 50 * 1024 * 1024;
 const PHOTO_MAX = 10 * 1024 * 1024;
@@ -90,10 +85,10 @@ const str = (value: unknown): string => typeof value === "string" ? value : type
 
 function personOf(from: Record<string, unknown>) {
   const name = [str(from.first_name), str(from.last_name)].filter(Boolean).join(" ") || str(from.username) || str(from.id);
-  return { id: str(from.id), name, ...(str(from.username) ? { handle: str(from.username) } : {}) };
+  return { id: str(from.id), name };
 }
 
-export interface TelegramChatAdded { chatId: string; title: string; by: { id: string; name: string } }
+export interface TelegramChatAdded { chatId: string; title: string; byId: string }
 
 /** One update as the bridge reads it, or what it says about the bot joining a group, or null for anything else. */
 export function readTelegramUpdate(
@@ -118,8 +113,7 @@ export function readTelegramUpdate(
   if (Object.keys(member).length) {
     const chat = record(member.chat), status = str(record(member.new_chat_member).status);
     if ((chat.type === "group" || chat.type === "supergroup") && (status === "member" || status === "administrator")) {
-      const by = personOf(record(member.from));
-      return { added: { chatId: str(chat.id), title: str(chat.title) || "group", by: { id: by.id, name: by.name } } };
+      return { added: { chatId: str(chat.id), title: str(chat.title) || "group", byId: str(record(member.from).id) } };
     }
     return null;
   }
@@ -176,26 +170,22 @@ export function createTelegramTransport(api: TelegramApi, token: (botId: string)
   const reply = (replyTo?: string) => replyTo ? { reply_parameters: { message_id: Number(replyTo), allow_sending_without_reply: true } } : {};
   return {
     typingEveryMs: 4_500,
-    async sendText(botId, chatId, text, replyTo) {
-      const key = need(botId);
-      for (const [index, chunk] of splitMessage(text, 3_800).entries()) {
-        const extra = index === 0 ? reply(replyTo) : {};
-        try {
-          await api.call(key, "sendMessage", { chat_id: chatId, text: markdownToTelegramHtml(chunk), parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...extra });
-        } catch (error) {
-          if (!(error instanceof TelegramError) || error.code !== 400) throw error;
-          await api.call(key, "sendMessage", { chat_id: chatId, text: chunk.slice(0, TEXT_MAX), ...extra });
-        }
+    maxText: 3_800,
+    refusedForGood: (error) => error instanceof TelegramError && error.code >= 400 && error.code < 500 && error.code !== 429,
+    async sendText(botId, chatId, text, { replyTo, plain } = {}) {
+      const key = need(botId), rest = { chat_id: chatId, link_preview_options: { is_disabled: true }, ...reply(replyTo) };
+      if (!plain) {
+        try { await api.call(key, "sendMessage", { ...rest, text: markdownToTelegramHtml(text), parse_mode: "HTML" }); return; }
+        catch (error) { if (!(error instanceof TelegramError) || error.code !== 400) throw error; }
       }
+      await api.call(key, "sendMessage", { ...rest, text });
     },
-    async sendFile(botId, chatId, file: OutboundFile, replyTo) {
+    async sendFile(botId, chatId, file: OutboundFile) {
       if (file.bytes.byteLength > UPLOAD_MAX) throw new TelegramError(413, "The file is over Telegram's 50 MB limit for bots.");
       const [method, field] = file.kind === "image" && file.bytes.byteLength <= PHOTO_MAX && /^image\/(png|jpeg|webp)$/.test(file.mime) ? ["sendPhoto", "photo"]
         : file.kind === "audio" && file.mime.startsWith("audio/ogg") ? ["sendVoice", "voice"]
           : file.kind === "audio" ? ["sendAudio", "audio"] : ["sendDocument", "document"];
-      const fields: Record<string, string> = { chat_id: chatId };
-      if (replyTo) fields.reply_parameters = JSON.stringify({ message_id: Number(replyTo), allow_sending_without_reply: true });
-      await api.upload(need(botId), method!, fields, { field: field!, name: file.name, mime: file.mime, bytes: file.bytes });
+      await api.upload(need(botId), method!, { chat_id: chatId }, { field: field!, name: file.name, mime: file.mime, bytes: file.bytes });
     },
     async typing(botId, chatId) {
       await api.call(need(botId), "sendChatAction", { chat_id: chatId, action: "typing" });
@@ -205,7 +195,7 @@ export function createTelegramTransport(api: TelegramApi, token: (botId: string)
     },
     async sendChoices(botId, chatId, text, buttons) {
       const rows = buttons.length <= 2 ? [buttons] : buttons.map((button) => [button]);
-      const sent = await api.call<{ message_id?: number }>(need(botId), "sendMessage", { chat_id: chatId, text: text.slice(0, TEXT_MAX),
+      const sent = await api.call<{ message_id?: number }>(need(botId), "sendMessage", { chat_id: chatId, text,
         reply_markup: { inline_keyboard: rows.map((row) => row.map((button) => ({ text: button.label.slice(0, 64), callback_data: button.data }))) } });
       return sent.message_id === undefined ? null : String(sent.message_id);
     },
@@ -280,17 +270,4 @@ export function createTelegramPoller(deps: TelegramPollerDeps) {
       await loop?.catch(() => {});
     },
   };
-}
-
-/** Telegram signs nothing; the secret_token set with setWebhook comes back in this header on every delivery. */
-export function telegramHookSecretMatches(req: IncomingMessage, expected: string | undefined): boolean {
-  const got = req.headers["x-telegram-bot-api-secret-token"];
-  if (!expected || typeof got !== "string") return false;
-  const a = Buffer.from(got), b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-export function hookAnswer(res: ServerResponse, status: number): void {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(status === 200 ? "{\"ok\":true}" : "{\"ok\":false}");
 }

@@ -49,11 +49,11 @@ export function SkillsStep({ skills, botId, onNext }: { skills: readonly Importa
   return (
     <StepFrame art={<TourTako look="book" />} title={t("funnel.skills.title")} sub={t("funnel.skills.sub")} wide
       footer={<>
-        {note && <p role="alert" className="text-pretty text-[13px] leading-[18px] text-ink">{note}</p>}
+        {note && <p role="alert" className="absolute inset-x-0 bottom-full -mb-px bg-app px-6 pt-2 text-pretty text-[13px] leading-[18px] text-ink">{note}</p>}
         <button type="button" data-primary="" disabled={!imported && ticked.ids.size === 0} aria-busy={importing || undefined} onClick={imported ? onNext : () => { if (!importing) void bringIn(); }} className={PRIMARY}>
           {imported ? t("funnel.next") : importing ? t("appSkills.import.importing") : importLabel(ticked.ids.size)}
         </button>
-        {!imported && <button type="button" onClick={onNext} className={QUIET}>{t("notice.notNow")}</button>}
+        <button type="button" onClick={onNext} className={cn(QUIET, imported && "invisible")}>{t("notice.notNow")}</button>
       </>}>
       <div className="flex w-full max-w-[480px] flex-col gap-2 text-start">
         {many && <SearchSkills value={query} onChange={setQuery} label={t("funnel.skills.search", { count: skills.length })} />}

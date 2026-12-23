@@ -149,6 +149,7 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
   /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
+  /** This is a chat-app group's conversation with the bot: locked like the Bot API's, and outside too. */ chatGroup?: { app: import("./messengers.ts").MessengerPlatform; chatId: string };
   openedBy?: TaskOpenedBy; parent?: RemoteOrEngineParent;
   /** The view of a subagent the bot's engine ran in `parent` (Claude's Task/Agent, Codex's spawn_agent): read-only, nobody
    * writes here, and its own words never reach the engine. `status`: running until the subagent reports back. */
@@ -434,6 +435,9 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
  * addresses (and `@domain` entries) plus admins. */
 export type BotVisibility = "everyone" | "admins" | { people: string[] };
 
+/** Where a person's line came from, when they didn't type it in the app: spoken on a Live call, or written in a chat app. */
+export type LineVia = "call" | import("./messengers.ts").MessengerPlatform;
+
 /** The person a user message is from, as the server resolved it from their
  * own session; no request body can supply it. `name` is attribution only:
  * nothing may be allowed or refused because of it. `id` is an opaque
@@ -580,16 +584,17 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * shown under the message. It is no row of the conversation: the model
    * never reads it as a bot turn. */
   quickReply?: string;
-  /** A user-role message that arrived through the server's HTTP API
-   * ("api"), or a request a person spoke on a Live call ("call"). */
-  via?: "api" | "call";
+  /** A user-role message that arrived through the server's HTTP API ("api"), a person's line from outside the app
+   * (LineVia), or a bot's line that went out to a chat app. */
+  via?: "api" | LineVia;
+  /** A bot's line that chat app didn't take: it stays here only. */
+  notSent?: import("./messengers.ts").MessengerPlatform;
   /** The Live call a "call" line was spoken on (LiveCallState.callId). Set
    * only on user messages with `via: "call"`; a turn's own messages point
    * at their request through `requestMessageId` instead. */
   callId?: string;
-  /** A user line an external interface relayed through the guarded send
-   * route (the Slack worker): nobody typed it in one of this workspace's
-   * clients. A Live call never reads it back as what the caller typed. */
+  /** A user line somebody other than the bot's person wrote, in a chat app group: never the person's own words or
+   * request. */
   relayed?: boolean;
   /** Which person sent this user message, when the workspace has more than
    * one. Absent reads as the profile name. */
@@ -697,6 +702,7 @@ export const betweenBots = (task: { openedBy?: { kind?: unknown } }): boolean =>
 
 export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown; openedBy?: { kind?: unknown } }): boolean =>
   Boolean(task.routineRunId || task.background || task.subagent || betweenBots(task));
+export const onBotRow = (task: Parameters<typeof apartThread>[0] & { chatGroup?: unknown }): boolean => !apartThread(task) && !task.chatGroup;
 type OpenThreadCandidate = Pick<WireTask, "routineRunId" | "background" | "archivedAt" | "closedBy" | "openedBy" | "snoozedUntil" | "pinned" | "lastThreadOrderAt" | "createdAt">;
 
 /** The top row of the bot's thread list, so deleting the open thread never pulls a hidden one into view. */

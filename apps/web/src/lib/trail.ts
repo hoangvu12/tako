@@ -155,7 +155,7 @@ export function trailNavigation(page: string, fields: TrailFields = {}): void {
 }
 
 export function canSaveLogs(): boolean {
-  return Boolean(window.duskDesktop?.exportDiagnostics);
+  return Boolean(globalThis.window?.duskDesktop?.exportDiagnostics);
 }
 
 export async function saveLogs(): Promise<string | null> {

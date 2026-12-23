@@ -58,8 +58,21 @@ export function skillWarning(warning: string): string {
 export const switchesLocked = (bot: Bot) => bot.yourAccess === "view" || bot.deviceOffline === true;
 export const switchLocked = (bot: Bot, skill: AppSkillWire) => switchesLocked(bot) || (skill.waiting === "read" && !switchIsOn(bot, skill));
 
+export interface Place { id: string; on: boolean; hasButton: boolean }
+
+export function useKeptPlaces(whose: string, now: readonly Place[]): readonly Place[] {
+  const kept = useRef<{ whose: string; places: Place[] }>({ whose, places: [] });
+  if (kept.current.whose !== whose) kept.current = { whose, places: [] };
+  const { places } = kept.current;
+  places.push(...now.filter(({ id }) => !places.some((place) => place.id === id)));
+  return places;
+}
+
+type Done = "updated" | "reviewed";
+
 export interface SkillSaves {
   busy(key: string): boolean;
+  done(skill: AppSkillWire): Done | undefined;
   failed: { key: string; text: string } | null;
   update(skill: AppSkillWire): Promise<void>;
   setEveryBot(skill: AppSkillWire, on: boolean): Promise<boolean>;
@@ -75,6 +88,7 @@ export function useSkillSaves(request: typeof api, reload: () => Promise<void>, 
   const { state, dispatch } = useStore();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<SkillSaves["failed"]>(null);
+  const [done, setDone] = useState<ReadonlyMap<string, Done>>(new Map());
   const bots = useRef(state.bots);
   bots.current = state.bots;
   useEffect(() => setFailed(null), [page]);
@@ -92,8 +106,13 @@ export function useSkillSaves(request: typeof api, reload: () => Promise<void>, 
       setBusy((now) => new Set([...now].filter((one) => one !== key)));
     }
   }
-  const ofSkill = (skill: AppSkillWire, method: string, body?: object, path = "") => save(skill.id, async () => {
-    await request(`/api/app-skills/${skill.id}${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) }).finally(reload);
+  const ofSkill = (skill: AppSkillWire, method: string, body?: object, path = "", how?: Done) => save(skill.id, async () => {
+    try {
+      await request(`/api/app-skills/${skill.id}${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (how) setDone((before) => new Map(before).set(skill.id, how));
+    } finally {
+      await reload();
+    }
   });
   function showSavedSwitch(botId: string, after: (now: Bot) => SkillSwitches) {
     const now = bots.current.find((one) => one.id === botId);
@@ -108,16 +127,17 @@ export function useSkillSaves(request: typeof api, reload: () => Promise<void>, 
 
   return {
     busy: (key) => busy.has(key),
+    done: (skill) => done.get(skill.id),
     failed,
     async update(skill) {
       const { app, changedHere } = skill.update!;
       if (changedHere && !(await askConfirm({ title: t("appSkills.replace.title", { name: skill.name }), body: t("appSkills.replace.body", { app: skillAppName(app) }), confirmLabel: t("appSkills.replace.confirm") }))) return;
-      await ofSkill(skill, "POST", { evenIfChanged: changedHere }, "/update");
+      await ofSkill(skill, "POST", { evenIfChanged: changedHere }, "/update", "updated");
     },
     setEveryBot: (skill, everyBot) => ofSkill(skill, "PATCH", { everyBot }),
     setForBot: (bot, skill, on) => setSwitch(bot, skill.id, on, (now) => withSwitch(now, skill, on)),
     setProjectSkill: (bot, name, on) => setSwitch(bot, name, on, (now) => withProjectSwitch(now, name, on)),
-    markRead: (skill) => ofSkill(skill, "PATCH", { read: true }),
+    markRead: (skill) => ofSkill(skill, "PATCH", { read: true }, "", "reviewed"),
     remove: (skill) => ofSkill(skill, "DELETE"),
   };
 }

@@ -155,7 +155,7 @@ function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete,
         <span className="flex size-7 shrink-0 items-center justify-center text-ink-secondary" title={t("chat.conversations.main")}>
           <Star size={13} fill="currentColor" aria-hidden="true" />
         </span>
-      ) : onSetMain ? (
+      ) : onSetMain && !conversation.group ? (
         <button
           type="button"
           data-conversation-set-main=""

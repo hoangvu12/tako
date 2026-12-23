@@ -55,7 +55,7 @@ function learnedOn(at: number): string {
 
 function FactRow({ fact, writer, action }: { fact: LibraryFactView; writer?: boolean; action?: ReactNode }) {
   return (
-    <div data-memory-fact={fact.id} className={cn(rowCls, "group/row py-0.5 pr-0.5")}>
+    <div data-memory-fact={fact.id} className={cn(rowCls, "group/row py-0.5")}>
       <div className="min-w-0 flex-1 py-1">
         <div className="text-[13px] leading-[18px] tracking-[0.015em] text-pretty text-ink [overflow-wrap:anywhere]">{fact.text}</div>
         <div className="flex flex-wrap gap-x-3 text-[12px] leading-4 text-ink-secondary">
@@ -83,7 +83,7 @@ function FactList({ facts, named, writer, editable, library }: {
     <Fragment key={fact.id}>
       {named && fact.name && fact.name !== facts[index - 1]?.name && <NameLabel name={fact.name} />}
       <FactRow fact={fact} writer={writer} action={editable && (
-        <RowIconButton reveal icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
+        <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
       )} />
     </Fragment>
   ));
@@ -104,7 +104,7 @@ function SearchResults({ bot, query, library, editable, onClear }: { bot: Bot; q
             </div>
           ) : facts.map((fact) => (
             <FactRow key={fact.id} fact={fact} writer={fact.type === "user_profile"} action={editable && !LEGACY_TYPES.has(fact.type) && (
-              <RowIconButton reveal icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
+              <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
             )} />
           ))}
     </Card>

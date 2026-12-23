@@ -16,6 +16,8 @@ const skill = (name: string, change: Partial<AppSkillWire> = {}): AppSkillWire =
 interface Device { skills: AppSkillWire[]; found: ImportableSkill[] }
 let bots: Bot[], here: Device, laptop: Device, shared: boolean;
 let refused: Partial<Record<string, string>>;
+let own: Array<{ name: string; description: string; project: true }>;
+let slowly: Promise<void> | undefined;
 let root: Root, screen: HTMLElement;
 
 function answer(method: string, path: string, on: string | null, body: any): { status?: number; body: object } {
@@ -38,7 +40,7 @@ function answer(method: string, path: string, on: string | null, body: any): { s
   if (id) return change((one) => ({ ...one, everyBot: body.everyBot || undefined }));
   const [, botId, ref] = /^\/api\/bots\/([^/]+)\/skills\/?(.*)$/.exec(path) ?? [];
   if (ref) bots = bots.map((one) => (one.id === botId ? { ...one, ...withSwitch(one, [...here.skills, ...laptop.skills].find((two) => two.id === ref)!, body.enabled) } : one));
-  return { body: { skills: [] } };
+  return { body: { skills: own } };
 }
 
 function App({ botId }: { botId?: string }) {
@@ -53,8 +55,11 @@ beforeEach(() => {
   laptop = { skills: [], found: [] };
   shared = true;
   refused = {};
+  own = [];
+  slowly = undefined;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://app");
+    if (url.pathname.startsWith("/api/bots/")) await slowly;
     const { status = 200, body } = answer(init?.method ?? "GET", url.pathname, url.searchParams.get("onDevice"), init?.body ? JSON.parse(String(init.body)) : {});
     if (init?.method && init.method !== "GET") setTimeout(() => publishLiveFrame({ kind: "skills" }));
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -77,7 +82,12 @@ async function until<Found>(find: () => Found | null | undefined | false): Promi
   }
   return expect.fail(`never showed; on screen: ${document.body.textContent}`);
 }
-const named = (element: Element) => element.getAttribute("aria-label") ?? element.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ") ?? element.textContent!;
+const readOut = (element: Element) => {
+  const read = element.cloneNode(true) as Element;
+  for (const hidden of read.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return read.textContent!;
+};
+const named = (element: Element) => element.getAttribute("aria-label") ?? element.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ") ?? readOut(element);
 const control = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !one.closest("[inert]") && (typeof name === "string" ? named(one).trim() === name : name.test(named(one))));
 const press = async (name: string | RegExp) => { const found = await until(() => control(name)); flushSync(() => found.click()); };
 const says = (text: string) => until(() => document.body.textContent!.includes(text));
@@ -88,9 +98,15 @@ const type = (into: string, text: string) => {
   const field = document.querySelector<HTMLInputElement>(`input[placeholder="${into}"]`)!;
   flushSync(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, text); field.dispatchEvent(new Event("input", { bubbles: true })); });
 };
+const doneWord = (name: string) => [...screen.querySelectorAll(`[data-panel-row="skill:${name}"] [role="status"]`)].map(readOut).join("");
 async function open(botId?: string): Promise<void> {
   flushSync(() => root.render(createElement(App, { botId })));
   await until(() => rows().length);
+}
+async function reopen(botId?: string): Promise<void> {
+  root.unmount();
+  root = createRoot(screen);
+  await open(botId);
 }
 
 describe("the app's skills for all bots", () => {
@@ -106,6 +122,24 @@ describe("the app's skills for all bots", () => {
     here.skills = [...here.skills, skill("made-by-a-bot")];
     publishLiveFrame({ kind: "skills" });
     await until(() => rows().includes("made-by-a-bot"));
+  });
+
+  it("stay in their places while the page is open, whatever is updated or comes in", async () => {
+    const update = { app: "codex", changedHere: false } as const;
+    here.skills = [skill("notes"), skill("pdf", { update }), skill("travel", { update })];
+    await open();
+    await press("Update pdf");
+    await until(() => doneWord("pdf") === "Updated");
+    here.skills = [...here.skills, skill("another", { update })];
+    publishLiveFrame({ kind: "skills" });
+    await until(() => rows().includes("another"));
+    await press(/^notes/);
+    await until(() => !rows().length);
+    await press("Back");
+    await until(() => rows().length);
+    expect([rows(), doneWord("pdf")]).toEqual([["pdf", "travel", "notes", "another"], "Updated"]);
+    await reopen();
+    expect([rows(), doneWord("pdf")]).toEqual([["travel", "another", "notes", "pdf"], ""]);
   });
 
   it("take the newer text of an original at once, and ask first when it was changed here too", async () => {
@@ -162,10 +196,29 @@ describe("one bot's switches", () => {
     expect(rows()).toEqual(["notes", "travel", "pdf", "review"]);
     expect(["notes", "travel", "pdf", "review"].map(isOn)).toEqual([true, true, false, false]);
     await press("pdf");
-    await until(() => rows().join() === "notes,pdf,travel,review");
+    await until(() => isOn("pdf"));
     await press("notes");
-    await until(() => rows().join() === "pdf,travel,notes,review");
+    await until(() => !isOn("notes"));
+    expect(rows(), "a switched row stays under the pointer").toEqual(["notes", "travel", "pdf", "review"]);
     expect(bots.map((one) => [one.skillsOn, one.skillsOff])).toEqual([[["travel", "pdf"], ["notes"]], [["travel", "review"], undefined]]);
+    await press("Whose skills to show");
+    (await until(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === "Quill"))).click();
+    await until(() => rows().length && isOn("review"));
+    expect(rows(), "another bot's own order").toEqual(["notes", "review", "travel", "pdf"]);
+    await reopen("nova");
+    expect(rows()).toEqual(["pdf", "travel", "notes", "review"]);
+  });
+
+  it("show together with its project's own, however late those come", async () => {
+    own = [{ name: "deploy", description: "Ships it", project: true }];
+    let arrive = () => {};
+    slowly = new Promise((resolve) => { arrive = resolve; });
+    flushSync(() => root.render(createElement(App, { botId: "nova" })));
+    await until(() => control(/^Import from your AI apps/));
+    expect(rows()).toEqual([]);
+    arrive();
+    await until(() => rows().length);
+    expect(rows()).toEqual(["notes", "travel", "deploy", "pdf", "review"]);
   });
 
   it("go back with the reason when the change is refused", async () => {
@@ -180,11 +233,13 @@ describe("one bot's switches", () => {
     here.skills = [skill("risky", { waiting: "read", warnings: ["run.sh: pipes a download straight into a shell (curl|sh); never enable without understanding why"] })];
     await open("nova");
     expect(control("risky")!.disabled).toBe(true);
-    await press("Read risky");
+    expect(screen.querySelector('[data-panel-row="skill:risky"]')!.textContent).toContain("Downloads something and runs it right away");
+    await press("Review risky");
     await says("The whole text of risky");
     await says("run.sh: Downloads something and runs it right away");
     await press("I've read it");
     await until(() => control("risky")?.disabled === false);
+    expect(doneWord("risky")).toBe("Reviewed");
   });
 
   it("are of the bot's own device while the devices have no list in common", async () => {
@@ -196,6 +251,14 @@ describe("one bot's switches", () => {
     expect(rows()).toEqual(["garden", "weather"]);
     await press(/^Import from your AI apps/);
     await says("Nothing new to import");
+  });
+
+  it("leave a way back to the other bots when the bot's device has no skills", async () => {
+    shared = false;
+    bots = [bot("Nova"), bot("Echo", { device: { id: "laptop", name: "Laptop" } })];
+    flushSync(() => root.render(createElement(App, { botId: "echo" })));
+    await says("No skills yet");
+    expect(control("Whose skills to show")).toBeDefined();
   });
 });
 

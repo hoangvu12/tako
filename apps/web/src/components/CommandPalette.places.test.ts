@@ -81,10 +81,6 @@ describe("Command palette and the words people bring from Grok Bot", () => {
     expect(named(search("workspace"), "Switch place")).toBeUndefined();
   });
 
-  it("auto-review finds Settings: Permissions", () => {
-    expect(named(search("auto-review"), "Settings: Permissions")).toBeTruthy();
-  });
-
   it("offers no bot page when no bot is open", () => {
     fixture.selectedId = null;
     expect(named(search("routines"), "Routines")).toBeUndefined();

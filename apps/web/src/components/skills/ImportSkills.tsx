@@ -12,7 +12,7 @@ import { Card, CheckRow, FormDialog, FormField, LabelAction, NoteRow, pillPrimar
 import { ClaudeMark, CodexMark, GeminiMark, PiMark } from "../ProviderIcons";
 import { ArtState } from "../ui/Art";
 import { textFieldCls } from "../ui/GrokDialog";
-import { Description, LoadFailed, matchesSearch, NoMatches, SearchSkills } from "./parts";
+import { Description, LoadFailed, matchesSearch, NoMatches, SameWidth, SearchSkills } from "./parts";
 import { skillAppName, type Read } from "./use-skills";
 
 const MARKS: Partial<Record<SkillSource, typeof ClaudeMark>> = { claudeCode: ClaudeMark, codex: CodexMark, gemini: GeminiMark, pi: PiMark };
@@ -86,7 +86,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
       })}
       {skills.length > 0 && (
         <button type="button" className={cn(pillPrimaryCls, "self-end", chosen.length > 0 && "sticky bottom-10")} disabled={!chosen.length || importing} aria-busy={importing || undefined} onClick={() => void bringIn()}>
-          {importing ? t("appSkills.import.importing") : importLabel(chosen.length)}
+          <SameWidth words={[importLabel(chosen.length), t("appSkills.import.importing")]} shown={importing ? t("appSkills.import.importing") : importLabel(chosen.length)} />
         </button>
       )}
     </>
