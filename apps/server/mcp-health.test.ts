@@ -101,7 +101,7 @@ describe("checking that command servers start", () => {
 
   it("never holds a turn for a server from the person's own AI apps: it joins once it has started, and a failure is not announced", async () => {
     const release: Record<string, (ok: boolean) => void> = {};
-    const own = { command: "own-mcp", args: [], env: {}, background: true as const };
+    const own = { command: "own-mcp", args: [], env: {}, ownApp: true as const };
     const servers = { hangs: own, slow: { ...own, args: ["2"] }, broken: { ...own, args: ["3"] }, notes };
     const base = fixture({ servers });
     const health = createMcpHealth({ ...base.deps, start: (name) => name === "notes" ? Promise.resolve({ ok: true })

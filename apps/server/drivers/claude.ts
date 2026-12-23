@@ -961,13 +961,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         mcpServers[name] = { ...server };
         botOwned.add(name);
       }
-      // --strict-mcp-config makes this the CLI's only MCP source, so the bot project's servers merge last, shadowing
-      // only the person's own. Never for a guest: its folder could declare a command.
+      // --strict-mcp-config makes this the CLI's only MCP source. Never for a guest: its folder could declare a command.
       if (isolated && !turn.guestConfined && turn.cwd) {
         const personal = new Set(turn.ownMcpNames);
         for (const [name, server] of Object.entries(projectMcpServers(turn.cwd))) {
-          const sameName = importedMcpServerName(name);
-          if (personal.delete(sameName) && botOwned.delete(sameName)) delete mcpServers[sameName];
+          const theirs = importedMcpServerName(name);
+          if (personal.delete(theirs) && botOwned.has(theirs)) { mcpServers[theirs] = server; continue; }
           if (Object.hasOwn(mcpServers, name)) continue;
           mcpServers[name] = server;
           botOwned.add(name);

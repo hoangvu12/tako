@@ -41,7 +41,6 @@ export interface SetupMachine {
 
 export interface SetupHost {
   mcpServers(): Record<string, unknown>;
-  /** The entries of the AI apps' files that every bot already has. */
   ownEntries(): readonly OwnMcpEntry[];
   persistMcpServers(next: Record<string, unknown>): void;
   mcpConfigBusy: { get(): boolean; set(busy: boolean): void };
@@ -681,7 +680,7 @@ function findTools(machine: SetupMachine, host: SetupHost, sources?: readonly Se
   const own = host.ownEntries();
   const found = setupPaths(machine).tools.flatMap((tool) => Object.entries(toolEntries(machine, tool) ?? {}).flatMap(([theirName, raw]) => {
     const entry = isRecord(raw) ? foundTool(tool.source, theirName, raw) : null;
-    return entry ? [{ ...entry, listed: own.some((one) => one.same && one.source === tool.source && one.theirName === theirName) }] : [];
+    return entry ? [{ ...entry, listed: own.some((one) => one.runsSameServer && one.source === tool.source && one.theirName === theirName) }] : [];
   }));
   const added = Object.entries(current).flatMap(([name, raw]) => {
     const parsed = parseStoredMcpServer(name, raw);

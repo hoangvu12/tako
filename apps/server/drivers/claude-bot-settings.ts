@@ -92,9 +92,9 @@ function carried(parsed: Settings, processEnv: Record<string, string | undefined
   });
 }
 
-/** A command hook that runs `script` with this app's own Node. Claude Code runs a `command` alone as a shell line: sh on
- * macOS and Linux; on Windows Git Bash, or PowerShell when Git Bash is missing, and the two quote differently. Given `args`
- * (2.1.139), it starts `command` itself. JSON quoting is not shell quoting: $(), backticks and $names expand inside double quotes. */
+/** Claude Code runs a `command` alone as a shell line: sh on macOS and Linux; on Windows Git Bash, or PowerShell when Git
+ * Bash is missing, and the two quote differently. Given `args` (2.1.139), it starts `command` itself. JSON quoting is not
+ * shell quoting: $(), backticks and $names expand inside double quotes. */
 export function nodeHook(script: string, args: readonly string[] = [], platform: NodeJS.Platform = process.platform): { command: string; args?: string[] } {
   if (platform === "win32") return { command: process.execPath, args: [script, ...args] };
   return { command: [process.execPath, script, ...args].map((part) => `'${part.replace(/'/g, "'\\''")}'`).join(" ") };
@@ -102,19 +102,13 @@ export function nodeHook(script: string, args: readonly string[] = [], platform:
 
 type Matcher = { matcher?: string; hooks: Array<{ type: string; command?: unknown; args?: unknown; shell?: unknown }> };
 
-/** `matcher`'s command hooks, each run by `hooks/own-hook.ts`, or undefined when it has none. */
-function holdingBackOnly({ hooks, ...matcher }: Matcher): Matcher | undefined {
+function commandHooksWithoutApproval({ hooks, ...matcher }: Matcher): Matcher | undefined {
   const held = hooks.flatMap(({ command, args, shell, ...hook }) => (hook.type === "command" && typeof command === "string"
     ? [{ ...hook, ...nodeHook(SPAWNED_PROXIES.ownHook, [typeof shell === "string" ? shell : "", command, ...(Array.isArray(args) ? args.map(String) : [])]) }] : []));
   return held.length ? { ...matcher, hooks: held } : undefined;
 }
 
-/** What a turn takes from the person's own `settings.json` in `dir`: what a bot's settings carry and its commit and PR
- * attribution, but nothing that could widen what the bot may do or change its account or model: of its permissions only the
- * deny and ask rules, of its hooks none that answers a permission request and no approval from one before a tool call, no
- * env name of Claude's own, and no plugins, whose skills the app doesn't manage. `names` are the person's servers that a
- * turn mounts under another name: a rule about one holds under both, for a project's server can have the first. */
-export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, names: ReadonlyArray<readonly [string, string]> = []): Settings {
+export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = []): Settings {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
@@ -122,7 +116,7 @@ export function userSettingsFor(dir: string, processEnv: Record<string, string |
     return {};
   }
   if (!isObject(parsed)) return {};
-  const bothNames = (text: string) => [...new Set([text, names.reduce((said, [theirs, name]) => {
+  const underBothNames = (text: string) => [...new Set([text, renamedServers.reduce((said, [theirs, name]) => {
     const prefix = `mcp__${theirs.replace(/[^\w-]/g, "_")}`;
     return said === prefix ? `mcp__${name}` : said.replaceAll(`${prefix}__`, `mcp__${name}__`);
   }, text)])];
@@ -131,10 +125,10 @@ export function userSettingsFor(dir: string, processEnv: Record<string, string |
     ...rest,
     hooks: entriesOf(hooks, (matchers, event) => {
       if (event === "PermissionRequest") return undefined;
-      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: bothNames(entry.matcher).join("|") }));
-      return event === "PreToolUse" ? nonEmpty(own.map(holdingBackOnly).filter((entry) => entry !== undefined)) : own;
+      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: underBothNames(entry.matcher).join("|") }));
+      return event === "PreToolUse" ? nonEmpty(own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined)) : own;
     }),
-    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).flatMap(bothNames) : undefined),
+    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
     env: entriesOf(env, (value, name) => /^(ANTHROPIC|CLAUDE)_/.test(name) ? undefined : value),
     attribution: entriesOf(parsed.attribution, (value, key) =>
       (key === "commit" || key === "pr") && typeof value === "string" || key === "sessionUrl" && typeof value === "boolean" ? value : undefined),

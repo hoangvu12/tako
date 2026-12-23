@@ -25,8 +25,7 @@ const appLabel = (slug: string): string =>
 
 export interface McpSignInCardDeps {
   store: CardStore;
-  /** A server as config.json would keep it. */
-  stored(name: string): unknown;
+  addedOrOwnServer(name: string): unknown;
   /** The sign-ins every bot uses. */
   mcpOAuth: McpOAuthManager;
   /** The https addresses this home is reached at; unset ones are skipped. */
@@ -90,7 +89,7 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
   };
 
   function current(name: string): StoredRemoteMcpServer | Unreachable {
-    const raw = deps.stored(name);
+    const raw = deps.addedOrOwnServer(name);
     const parsed = raw === undefined ? null : parseStoredMcpServer(name, raw);
     if (!parsed?.ok) return { status: 409, reason: (language) => serverLine(language, "server.mcp.card.gone", { name }) };
     const server = parsed.server;

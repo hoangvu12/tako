@@ -36,7 +36,6 @@ const ASKED: Record<McpCardAction, ServerLineKey> = { enable: "server.mcp.askedT
 
 type Applied = "full-access" | "level";
 
-/** A server from the settings of one of the person's own AI apps, and whether the bot has it. */
 type OwnServer = Pick<OwnMcpServerRow, "name" | "source"> & { on: boolean };
 
 /** Only dispatch inside the internal capability gate, with its guarded body reader. The global route table must never

@@ -74,9 +74,9 @@ describe("the MCP servers of the person's AI apps", () => {
       ".codex/config.toml": "[mcp_servers.jottings]\ncommand = \"notes-mcp\"\n[mcp_servers.files]\ncommand = \"other-files\"\n",
     });
     expect(read({ files: { command: "files-mcp" } }).entries).toEqual([
-      { source: "claudeCode", theirName: "My Notes", name: "my-notes", same: true },
-      { source: "codex", theirName: "jottings", name: "my-notes", same: true },
-      { source: "codex", theirName: "files", name: "files", same: false },
+      { source: "claudeCode", theirName: "My Notes", name: "my-notes", runsSameServer: true },
+      { source: "codex", theirName: "jottings", name: "my-notes", runsSameServer: true },
+      { source: "codex", theirName: "files", name: "files", runsSameServer: false },
     ]);
   });
 

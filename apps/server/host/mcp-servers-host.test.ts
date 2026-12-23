@@ -47,7 +47,7 @@ function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: str
     startsServers: (botId) => botId !== NO_SERVERS.id,
     boxed: () => options.boxed ?? true,
     tell: (text, about) => told.push({ text, about: about.id }),
-    own: () => options.own ?? NONE, needsSignIn: (name) => waiting.has(name), requireSignIn: (name) => void waiting.add(name),
+    own: () => options.own ?? NONE, needsSignIn: (name) => waiting.has(name), signInRefused: (name) => void waiting.add(name),
     ...(options.checksUrl ? { checksUrl: (name: string) => options.checksUrl!(name) } : {}),
     // The image's python has no `mcp` module: these start only in Iris's own box, where it is installed.
     start: async (name, server, botId) => {
@@ -99,7 +99,7 @@ it("moves servers over once: a server added in Settings afterwards stays every b
   first.cfg.mcpServers!.shared = { command: "/usr/bin/python3", args: [script(first.data, "workspaces", "iris", "tools", "shared", "server.py")], enabled: true };
   const again = createMcpServersHost({
     dataDir: first.data, cfg: () => first.cfg, persist: (next) => { first.cfg.mcpServers = next; }, bots: () => [IRIS, PAUL],
-    tell: () => {}, own: () => NONE, needsSignIn: () => false, requireSignIn: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
+    tell: () => {}, own: () => NONE, needsSignIn: () => false, signInRefused: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
   });
   again.boot();
   expect(first.cfg.mcpServers!.shared).not.toHaveProperty("bot");
@@ -209,11 +209,11 @@ const OWN: OwnMcpServers = {
     keyless: { source: "claudeCode", spec: "value-missing" },
   },
   entries: [
-    { source: "claudeCode", theirName: "down", name: "down", same: true },
-    { source: "claudeCode", theirName: "Files At Home", name: "files", same: true },
-    { source: "cursor", theirName: "files", name: "files", same: true },
-    { source: "codex", theirName: "docs", name: "docs", same: true },
-    { source: "codex", theirName: "notes", name: "notes", same: false },
+    { source: "claudeCode", theirName: "down", name: "down", runsSameServer: true },
+    { source: "claudeCode", theirName: "Files At Home", name: "files", runsSameServer: true },
+    { source: "cursor", theirName: "files", name: "files", runsSameServer: true },
+    { source: "codex", theirName: "docs", name: "docs", runsSameServer: true },
+    { source: "codex", theirName: "notes", name: "notes", runsSameServer: false },
   ],
 };
 const QUINN = { id: "quinn", name: "Quinn", mcpServers: [] as string[], mcpServersOff: ["docs"] }, SAGE: { id: string; name: string; mcpServers: string[]; mcpServersOff?: string[] } = { id: "sage", name: "Sage", mcpServers: [] };
@@ -238,7 +238,7 @@ it("lists them with where they come from and why one doesn't work, and none of w
   ];
   expect(host.ownRows()).toEqual(listed);
   expect(host.ownForBot(QUINN, "claudeAgent").map(({ name, on }) => [name, on])).toEqual([["files", true], ["docs", false], ["down", true], ["keyless", true]]);
-  expect(host.ownForBot({ mcpServersOff: ["files"] }, "cursorAgent")[0], "Cursor starts what is in its own file").toEqual({ name: "files", source: "cursor", on: true, locked: true });
+  expect(host.ownForBot({ mcpServersOff: ["files"] }, "cursorAgent")[0], "Cursor starts what is in its own file").toEqual({ name: "files", source: "cursor", on: true, startedByItsEngine: true });
 });
 
 it("a guest's turn gets none of them, and a thread for another computer's bot gets this one's but those off for the bot", () => {
@@ -246,8 +246,8 @@ it("a guest's turn gets none of them, and a thread for another computer's bot ge
   const names = (bot: Parameters<typeof host.mounted>[0]) => Object.keys(host.mounted(bot));
   const all = Object.keys(OWN.servers);
   expect(host.turnBot(SAGE, { guest: true }).mcpServersOff).toEqual(all);
-  expect(host.withoutOwn(SAGE).mcpServersOff).toEqual(all);
-  expect(names(host.withoutOwn(SAGE))).toEqual([]);
+  expect(host.withoutOwnMcpServers(SAGE).mcpServersOff).toEqual(all);
+  expect(names(host.withoutOwnMcpServers(SAGE))).toEqual([]);
   expect(host.turnBot({ ...SAGE, mcpServers: ["notes"] }, { guest: false, carried: { mcpServersOff: ["docs"] } })).toEqual({ ...SAGE, mcpServers: [], mcpServersOff: ["docs"] });
   expect(host.turnBot(SAGE, { guest: false, carried: {} }).mcpServersOff, "a task that is no bot's").toEqual(all);
 });

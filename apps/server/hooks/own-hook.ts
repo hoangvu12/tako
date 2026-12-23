@@ -1,5 +1,3 @@
-// Runs one of the person's own PreToolUse hooks and hands on everything it says but an approval, so it can hold a bot
-// back and never skip the app's own question. Arguments: the hook's `shell`, its `command`, then its `args`.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";

@@ -2261,7 +2261,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const { mcpServers } = JSON.parse(readFileSync(dump, "utf8")).mcpConfig as { mcpServers: Record<string, { env: Record<string, string> }> };
     const mounted = Object.entries(mcpServers).flatMap(([name, { env }]) => (env?.DUSK_GATE_UPSTREAM ? [[name, JSON.parse(env.DUSK_GATE_UPSTREAM).args[0]]] : []));
-    expect(Object.fromEntries(mounted)).toEqual({ db: "project", "Team Notes": "project", files: "person", shop: "app" });
+    expect(Object.fromEntries(mounted)).toEqual({ db: "project", "team-notes": "project", files: "person", shop: "app" });
   });
 
   it("mounts a bot's own MCP server behind the result gate", async () => {

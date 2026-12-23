@@ -21,9 +21,7 @@ export function mcpListsToPin(bots: readonly ListedBot[], servers: Readonly<Reco
   }));
 }
 
-/** Lists written before every bot had the person's Claude Code servers name the ones it may use, as `claude-code:<name>`:
- * those stay on for that bot and its other Claude Code servers are off. */
-export function claudeCodeListsConverted(bots: readonly ListedBot[], own: OwnMcpServers): Array<Pinned & { mcpServersOff: string[] }> {
+export function claudeCodePrefixedListsConverted(bots: readonly ListedBot[], own: OwnMcpServers): Array<Pinned & { mcpServersOff: string[] }> {
   return bots.flatMap((bot) => {
     const kept = bot.mcpServers?.filter((name) => name.startsWith(CLAUDE_CODE_MCP_PREFIX)) ?? [];
     if (!kept.length) return [];

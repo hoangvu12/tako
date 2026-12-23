@@ -19,8 +19,7 @@ const EVERY_BOT = "*";
 export interface McpStartCheck { ok: boolean; at: number; error?: string }
 interface ServerHealth { key: string; checks: Record<string, McpStartCheck>; told?: string }
 type Bot = { id: string; name: string };
-/** `background`: from the person's own AI apps, so no turn waits for its first check and nobody is told it fails. */
-type CommandServer = McpServerSpec & { bot?: string; background?: true };
+type CommandServer = McpServerSpec & { bot?: string; ownApp?: true };
 
 export interface McpHealthDeps {
   file: string;
@@ -85,7 +84,7 @@ export function createMcpHealth(deps: McpHealthDeps) {
     const key = startKey(server);
     const health = state[name]?.key === key && state[name]!.checks ? state[name]! : (state[name] = { key, checks: {} });
     health.checks[standsFor(server, botId)] = result.ok ? { ok: true, at: now() } : { ok: false, at: now(), error: result.error };
-    const tell = !result.ok && !server.background && health.told !== key;
+    const tell = !result.ok && !server.ownApp && health.told !== key;
     if (tell) health.told = key;
     save();
     if (!tell) return;
@@ -97,7 +96,7 @@ export function createMcpHealth(deps: McpHealthDeps) {
     const id = `${name}\u0000${standsFor(server, botId)}`;
     const pending = running.get(id);
     if (pending) return pending;
-    const work = (server.background ? backgroundSlot : slot)(() => deps.start(name, server, botId))
+    const work = (server.ownApp ? backgroundSlot : slot)(() => deps.start(name, server, botId))
       .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
       .then((result) => record(name, server, botId, result))
       .finally(() => running.delete(id));
@@ -115,25 +114,24 @@ export function createMcpHealth(deps: McpHealthDeps) {
   };
 
   return {
-    /** Before a turn: waits for the first check of each of the bot's command servers, and starts any check due again in
-     * the background, so a turn waits for a server at most once. */
+    /** Before a turn: waits for the first check of each of the bot's command servers but the AI apps' own, and starts any
+     * check due again in the background, so a turn waits for a server at most once. */
     async prepare(botId: string, names: readonly string[]): Promise<void> {
       const servers = deps.servers(), first: Promise<void>[] = [];
       for (const name of names) {
         const server = servers[name];
         if (!server) continue;
         const last = checkOf(name, server, botId);
-        if (!last && !server.background) first.push(check(name, server, botId));
+        if (!last && !server.ownApp) first.push(check(name, server, botId));
         else if (due(last)) void check(name, server, botId);
       }
       await Promise.all(first);
     },
-    /** `mounted` without the command servers that did not start, or in the background have not yet. */
     usable<T extends McpServerSpec>(botId: string, mounted: Record<string, T>): Record<string, T> {
       const servers = deps.servers();
       return Object.fromEntries(Object.entries(mounted).filter(([name]) => {
         const server = servers[name];
-        return !server || (checkOf(name, server, botId)?.ok ?? !server.background);
+        return !server || (checkOf(name, server, botId)?.ok ?? !server.ownApp);
       }));
     },
     /** Which of `names` are left out of this bot's turns, with why. */

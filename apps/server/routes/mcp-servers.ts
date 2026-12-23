@@ -23,10 +23,8 @@ function botMcpServers(listed: readonly ListedMcpServer[], bot: { id: string; mc
 export interface McpServerRouteDeps extends Pick<McpConfigDeps, "cfg" | "sessions" | "mcpOAuth" | "fallbackPublicUrl" | "savedCustomDomain" | "appCatalog"> {
   config: McpConfig;
   bot(id: string): { id: string; mcpServers?: readonly string[] | null } | null;
-  /** The servers of the person's own AI apps for this bot, and whether its AI also starts what its own settings name. */
-  ownForBot(id: string): { own: Array<OwnMcpServerRow & { on: boolean; locked?: true }>; startsOwnFile: boolean };
-  /** A server as config.json would keep it: the app's own, or one from the person's AI apps. */
-  stored(name: string): unknown;
+  ownForBot(id: string): { own: Array<OwnMcpServerRow & { on: boolean; startedByItsEngine?: true }>; startsOwnFile: boolean };
+  addedOrOwnServer(name: string): unknown;
   /** Secrets as booleans, sign-in state attached. */
   mcpServerResponse(): { servers: readonly ListedMcpServer[] };
   /** Connector sync hears what the person changed here, so the person's other places follow (connector-sync.ts). */
@@ -93,7 +91,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
     const mcpSignIn = /^\/api\/mcp\/servers\/([a-z][a-z0-9_-]{0,31})\/(sign-in|sign-out)(?:\/([0-9a-f-]{36}))?$/.exec(path);
     if (mcpSignIn) {
       const [, name, action, flowId] = mcpSignIn;
-      const raw = deps.stored(name!);
+      const raw = deps.addedOrOwnServer(name!);
       const parsed = raw === undefined ? null : parseStoredMcpServer(name!, raw);
       if (!parsed?.ok) return json(res, 404, { error: "MCP server not found." });
       if (!isRemoteMcpServer(parsed.server)) return json(res, 400, { error: "Only servers reached by URL can be signed in to." });

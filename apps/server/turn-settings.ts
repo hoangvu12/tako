@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { mcpCallTimeoutMinutes, type AppConfig } from "./config.ts";
 import { correctiveRounds } from "./host/loop-guard.ts";
 
-/** The fields of an engine turn that come from Settings and the person's own Claude Code folder. */
 export function settingsTurnFields(cfg: AppConfig, home = homedir()): {
   claudeUserSetupDir: string;
   mcpCallTimeoutMs: number;

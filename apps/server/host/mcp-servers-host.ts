@@ -16,7 +16,7 @@ import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp
 import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from "../mcp-http.ts";
 import { probeMcpServer, sendsCredentials } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
-import { OWN_FILE_SOURCE, STARTS_OWN_FILE, type OwnMcpServers } from "../own-mcp-servers.ts";
+import { ENGINES_WITH_OWN_MCP_FILE, SOURCE_NO_TURN_CAN_SWITCH_OFF, type OwnMcpServers } from "../own-mcp-servers.ts";
 import type { OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 
@@ -37,11 +37,9 @@ export interface McpServersHostDeps {
   /** Whether a URL server is checked like a command server: true only when nothing but its address and saved headers
    * reach it (no sign-in, no person's own key), so a failed check means it is down, not that someone is signed out. */
   checksUrl?(name: string, server: RemoteMcpSpec): boolean;
-  /** The servers of the person's own AI apps on this computer. */
   own(): OwnMcpServers;
   needsSignIn(name: string, url: string): boolean;
-  /** The server at `url` refused a request without a sign-in. */
-  requireSignIn(name: string, url: string): void;
+  signInRefused(name: string, url: string): void;
   start?: McpHealthDeps["start"];
 }
 
@@ -131,7 +129,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const start: McpHealthDeps["start"] = deps.start ?? (async (name, server, botId) => {
     if ("url" in server) {
       const answer = await urlServerAnswers(server);
-      if (answer.ok && answer.refused && Object.hasOwn(deps.own().servers, name) && !sendsCredentials(server)) deps.requireSignIn(name, server.url);
+      if (answer.ok && answer.refused && Object.hasOwn(deps.own().servers, name) && !sendsCredentials(server)) deps.signInRefused(name, server.url);
       return answer;
     }
     const result = await probeMcpServer({ ...server, enabled: true }, startCheckTimeout(server.command), undefined, { asBot: asBot(botId) });
@@ -140,7 +138,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const checks = createMcpHealth({
     file: join(deps.dataDir, "mcp-health.json"),
     servers: () => ({
-      ...Object.fromEntries(Object.entries(ownSpecs()).flatMap(([name, spec]) => ("url" in spec && !deps.checksUrl?.(name, spec) ? [] : [[name, { ...spec, background: true as const }]]))),
+      ...Object.fromEntries(Object.entries(ownSpecs()).flatMap(([name, spec]) => ("url" in spec && !deps.checksUrl?.(name, spec) ? [] : [[name, { ...spec, ownApp: true as const }]]))),
       ...(deps.checksUrl ? enabledUrlServers(deps.cfg(), deps.checksUrl) : {}), ...enabledCommandServers(deps.cfg()),
     }),
     users: (name) => deps.bots().filter((bot) => started(bot).includes(name)),
@@ -150,7 +148,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const restarts = new Map<string, number>();
   const health = { ...checks, changed(name: string): void { restarts.set(name, (restarts.get(name) ?? 0) + 1); checks.changed(name); } };
 
-  const withoutOwn = <T extends Bot>(bot: T): T => ({ ...bot, mcpServersOff: Object.keys(deps.own().servers) });
+  const withoutOwnMcpServers = <T extends Bot>(bot: T): T => ({ ...bot, mcpServersOff: Object.keys(deps.own().servers) });
   const ownRows = (): OwnMcpServerRow[] => Object.entries(deps.own().servers).map(([name, { source, spec }]) => {
     const problem = spec === "value-missing" ? "value-missing" as const
       : "url" in spec && deps.needsSignIn(name, spec.url) ? "sign-in" as const
@@ -161,36 +159,31 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   return {
     health,
     ownRows,
-    /** `bot` without any server of the person's own AI apps: for a guest's turn, and for what another computer is sent. */
-    withoutOwn,
-    /** The bot's servers as `threadBot`'s turn sees them. A thread this computer runs for a bot that lives on another takes
-     * this computer's own servers but those off for the bot, and the app's from what the bot's computer sent (`carried`). */
+    withoutOwnMcpServers,
     turnBot<T extends Bot>(threadBot: T, { guest, carried }: { guest: boolean; carried?: { mcpServersOff?: string[] } }): T {
       const bot = carried ? { ...threadBot, mcpServers: [], mcpServersOff: carried.mcpServersOff } : threadBot;
-      return guest || (carried && !carried.mcpServersOff) ? withoutOwn(bot) : bot;
+      const isNoBotsTask = carried !== undefined && carried.mcpServersOff === undefined;
+      return guest || isNoBotsTask ? withoutOwnMcpServers(bot) : bot;
     },
-    /** What a turn of `bot` tells Claude and Codex about the person's own servers. `carried` are the ones its computer sent. */
-    turnFields(bot: Bot, carried: Readonly<Record<string, unknown>> = {}): Pick<SendTurnInput, "ownMcpNames" | "codexMcpEntries" | "claudeMcpNames"> {
+    turnFields(bot: Bot, fromBotsComputer: Readonly<Record<string, unknown>> = {}): Pick<SendTurnInput, "ownMcpNames" | "codexMcpEntries" | "claudeMcpNames"> {
       const { servers, entries } = deps.own();
       const addedToBot = added(bot);
       const on = (name: string) => (Object.hasOwn(servers, name) ? !bot.mcpServersOff?.includes(name) : Object.hasOwn(addedToBot, name));
       return {
-        ownMcpNames: Object.keys(servers).filter((name) => !Object.hasOwn(carried, name)),
+        ownMcpNames: Object.keys(servers).filter((name) => !Object.hasOwn(fromBotsComputer, name)),
         codexMcpEntries: entries.filter((entry) => entry.source === "codex")
-          .map(({ theirName, name, same }): CodexEntry => ({ theirName, on: on(name), ...(same ? { standsFor: name } : {}) })),
+          .map(({ theirName, name, runsSameServer }): CodexEntry => ({ theirName, on: on(name), ...(runsSameServer ? { standsFor: name } : {}) })),
         claudeMcpNames: entries.filter((entry) => entry.source === "claudeCode" && entry.theirName !== entry.name)
           .map(({ theirName, name }): [string, string] => [theirName, name]),
       };
     },
-    /** The own servers on `bot`'s page. `locked`: its AI starts the server from its own file, so it can't be off. */
-    ownForBot(bot: Pick<Bot, "mcpServersOff">, engineKind: string): Array<OwnMcpServerRow & { on: boolean; locked?: true }> {
-      const source = OWN_FILE_SOURCE[engineKind];
-      const locked = new Set(deps.own().entries.flatMap((entry) => (entry.source === source ? [entry.name] : [])));
-      return ownRows().map((row) => ({ ...row, on: locked.has(row.name) || !bot.mcpServersOff?.includes(row.name), ...(locked.has(row.name) ? { locked: true as const } : {}) }));
+    ownForBot(bot: Pick<Bot, "mcpServersOff">, engineKind: string): Array<OwnMcpServerRow & { on: boolean; startedByItsEngine?: true }> {
+      const source = SOURCE_NO_TURN_CAN_SWITCH_OFF[engineKind];
+      const startedByItsEngine = new Set(deps.own().entries.flatMap((entry) => (entry.source === source ? [entry.name] : [])));
+      return ownRows().map((row) => ({ ...row, on: startedByItsEngine.has(row.name) || !bot.mcpServersOff?.includes(row.name), ...(startedByItsEngine.has(row.name) ? { startedByItsEngine: true as const } : {}) }));
     },
-    startsOwnFile: (engineKind: string): boolean => STARTS_OWN_FILE.has(engineKind),
-    /** A server as config.json would keep it: the app's own entry, or one from the person's AI apps. */
-    stored(name: string): unknown {
+    startsOwnFile: (engineKind: string): boolean => ENGINES_WITH_OWN_MCP_FILE.has(engineKind),
+    addedOrOwnServer(name: string): unknown {
       return deps.cfg().mcpServers?.[name] ?? ownSpecs()[name];
     },
     /** How Test starts a command server: as the turns of its bot, or of any bot. */

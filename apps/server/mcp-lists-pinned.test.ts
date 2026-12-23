@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeCodeListsConverted, mcpListsToPin, pinMcpListsOnce } from "./mcp-lists-pinned.ts";
+import { claudeCodePrefixedListsConverted, mcpListsToPin, pinMcpListsOnce } from "./mcp-lists-pinned.ts";
 import type { OwnMcpServers } from "./own-mcp-servers.ts";
 
 const servers = {
@@ -34,12 +34,12 @@ it("a bot that had some of the person's Claude Code servers keeps those, and its
   const own: OwnMcpServers = {
     servers: { github: { source: "claudeCode", spec }, "my-sentry": { source: "claudeCode", spec }, files: { source: "cursor", spec } },
     entries: [
-      { source: "claudeCode", theirName: "github", name: "github", same: true },
-      { source: "claudeCode", theirName: "My.Sentry", name: "my-sentry", same: true },
-      { source: "claudeCode", theirName: "notes", name: "notes", same: true },
-      { source: "cursor", theirName: "files", name: "files", same: true },
+      { source: "claudeCode", theirName: "github", name: "github", runsSameServer: true },
+      { source: "claudeCode", theirName: "My.Sentry", name: "my-sentry", runsSameServer: true },
+      { source: "claudeCode", theirName: "notes", name: "notes", runsSameServer: true },
+      { source: "cursor", theirName: "files", name: "files", runsSameServer: true },
     ],
   };
   const bots = [{ id: "coder", mcpServers: ["notes", "claude-code:My.Sentry"] }, { id: "picky", mcpServers: ["notes"] }, { id: "new" }];
-  expect(claudeCodeListsConverted(bots, own)).toEqual([{ botId: "coder", mcpServers: ["notes"], mcpServersOff: ["github"] }]);
+  expect(claudeCodePrefixedListsConverted(bots, own)).toEqual([{ botId: "coder", mcpServers: ["notes"], mcpServersOff: ["github"] }]);
 });

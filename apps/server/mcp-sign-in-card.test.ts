@@ -73,7 +73,7 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
     })),
   });
   const cards = createMcpSignInCards({
-    store, stored: (name) => cfg.mcpServers?.[name], mcpOAuth, followCard: () => {},
+    store, addedOrOwnServer: (name) => cfg.mcpServers?.[name], mcpOAuth, followCard: () => {},
     publicOrigins: () => options.origins ?? [],
     language: () => undefined,
     answer: (_threadId, messageId, text) => {

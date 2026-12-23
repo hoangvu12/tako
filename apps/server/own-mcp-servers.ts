@@ -10,13 +10,11 @@ export interface OwnMcpServer {
   spec: McpServerSpec | "value-missing";
 }
 
-/** One switched-on entry in an AI app's file, and the server in the app's list that shows it. */
 export interface OwnMcpEntry {
   source: SetupSource;
   theirName: string;
   name: string;
-  /** False when `name` runs something else, and the entry only shares its name. */
-  same: boolean;
+  runsSameServer: boolean;
 }
 
 export interface OwnMcpServers {
@@ -24,13 +22,11 @@ export interface OwnMcpServers {
   entries: readonly OwnMcpEntry[];
 }
 
-/** The engines that start the servers in their own settings file whatever a turn says. */
-export const STARTS_OWN_FILE: ReadonlySet<string> = new Set([
+export const ENGINES_WITH_OWN_MCP_FILE: ReadonlySet<string> = new Set([
   "codex", "cursorAgent", "geminiAgent", "grokAgent", "piAgent", "antigravityAgent", "qwenAgent", "kimiAgent", "droidAgent",
   "opencodeGo", "hermesAgent", "copilotAgent", "deepseekAgent", "museCode", "customAcp",
 ]);
-/** Those of them whose file is in the list, and that a turn can't tell to leave a server out. */
-export const OWN_FILE_SOURCE: Readonly<Record<string, SetupSource>> = { cursorAgent: "cursor", geminiAgent: "gemini" };
+export const SOURCE_NO_TURN_CAN_SWITCH_OFF: Readonly<Record<string, SetupSource>> = { cursorAgent: "cursor", geminiAgent: "gemini" };
 
 type Entry = Record<string, unknown>;
 type Env = SetupMachine["env"];
@@ -119,7 +115,7 @@ function readServers(added: Readonly<Record<string, unknown>>, machine: SetupMac
       const name = sameAs ?? found?.name ?? importedMcpServerName(theirName);
       if (!name) continue;
       const isNew = !names.has(name);
-      entries.push({ source: tool.source, theirName, name, same: isNew || sameAs !== undefined });
+      entries.push({ source: tool.source, theirName, name, runsSameServer: isNew || sameAs !== undefined });
       if (!isNew) continue;
       names.add(name);
       if (found) nameByIdentity.set(found.identity, name);

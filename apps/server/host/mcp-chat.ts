@@ -57,7 +57,7 @@ export function createMcpChat(deps: McpChatDeps) {
   });
 
   const mcpSignInCards = createMcpSignInCards({
-    store, stored: mcpServersHost.stored, mcpOAuth,
+    store, addedOrOwnServer: mcpServersHost.addedOrOwnServer, mcpOAuth,
     publicOrigins: deps.publicOrigins,
     language: threadLanguage,
     answer: answerCardNode,

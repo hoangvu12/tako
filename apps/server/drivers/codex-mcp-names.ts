@@ -70,8 +70,6 @@ export function codexConfigRunsServer(config: CodexConfigMcp, name: string, serv
   return table.command === server.command && isDeepStrictEqual(args, server.args) && isDeepStrictEqual(texts(table.env), server.env);
 }
 
-/** What a turn does with config.toml's servers: `off` are switched off for it, and those Codex starts itself aren't mounted
- * again. A turn with a tool selection switches them all off and mounts its own. */
 export function codexConfigChoices(config: CodexConfigMcp, turn: Pick<SendTurnInput, "toolScope" | "codexMcpEntries">): { off: Iterable<string>; startedByCodex(name: string, server: McpServerSpec): boolean } {
   if (turn.toolScope !== undefined) return { off: config.names, startedByCodex: () => false };
   const entries = (turn.codexMcpEntries ?? []).filter((entry) => config.names.has(entry.theirName));
