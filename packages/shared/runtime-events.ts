@@ -1,6 +1,7 @@
 /** Canonical runtime-event shapes, as they ride the live wire and the
  * inspector log. */
 import type { AskQuestion } from "./ask-question.ts";
+import type { WireEvent } from "./bot-work.ts";
 import type { LiveStep, TurnProgressFields } from "./turn-progress.ts";
 
 export type DriverKind = string;
@@ -225,7 +226,11 @@ export type RuntimeEvent = RuntimeEventBase &
         nativeCompacted?: true }
     /** Something the person should know that did not fail the turn, for
      * example, a saved model the engine no longer offers was replaced. */
-    | { type: "runtime.notice"; message: string }
+    | {
+        type: "runtime.notice"; message: string; event?: WireEvent;
+        /** The cloud wait an earlier notice of this chat told about has ended; there is nothing to say. */
+        waitOver?: true;
+      }
     /** The engine compacts its own context: `started` with the context it holds, `ended` with what is left, then
      * `summary` with what it goes on from, when the engine reports one. */
     | { type: "context.compaction"; phase: "started"; tokensBefore?: number }
