@@ -152,6 +152,9 @@ export function createEmailCards(deps: EmailCardsDeps) {
   });
 
   return {
+    waitingOf: (botId: string): string[] => [...emails.values()].filter((email) => email.botId === botId && email.state === "waiting")
+      .map(({ review, call }) => review?.subject || review?.to.join(", ") || (outboundCard([call]).app ?? call.slug)),
+
     ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string }): string {
       const { bot, threadId, call, review, files, ownMailbox, inReplyToId } = input;
       const key = sendKey([call]);

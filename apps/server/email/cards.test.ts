@@ -256,6 +256,16 @@ describe("an email that waits on its card", () => {
     expect(at.card(1).answered).toBeUndefined();
   });
 
+  it("is named by its subject, or by who gets it, for as long as it waits", () => {
+    const at = place(), cards = at.start();
+    at.ask(cards);
+    at.ask(cards, { call: call("No subject."), review: { ...REVIEW, subject: "" } });
+    at.ask(cards, { bot: { id: "b2", name: "Rook" }, threadId: "t2" });
+    expect(cards.waitingOf("b1")).toEqual(["Friday", "ana@example.com"]);
+    at.tap(cards, "deny");
+    expect(cards.waitingOf("b1")).toEqual(["ana@example.com"]);
+  });
+
   it("goes with its chat, and a card whose email is gone sends nothing", async () => {
     const at = place(), cards = at.start();
     at.ask(cards);

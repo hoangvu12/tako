@@ -7427,6 +7427,7 @@
       "server.moves.stays.otherWait": "8af7844fbb65c0ad52271c1c452051d3072381f7d1d012c39f7525edd18fcc37",
       "server.moves.stays.limitTurn": "fcb8cb4bdbf86789f7d50bbe450bca483bb935b97a5908b67dc318c403656a0b",
       "server.moves.stays.laterRun": "1ec5809025bf9ae9603578caa92cd69903f5af8a9492bb13b8fe42cea3e43688",
+      "server.moves.stays.waitingEmail": "fb6aa0f9b150edca05b0c0a088c40193749a0a40aa95365e56564bd4166e32fc",
       "server.moves.stays.toolServer": "b2c22f89bfa4806e6fdf24b026ff9cb01d45ffd5e5ce7c0b0397dd6445aaaf40",
       "server.moves.stays.model": "35b8cb8439d74d62aaaf93a562de630f34d805091f53604884c53c0f2114cdcf",
       "server.moves.stays.botApi": "44b34082944a7cda1855ea2254fc58b40a302964958fdd28e5b1111074a69523",
