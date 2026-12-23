@@ -100,6 +100,8 @@ it("refuses every change to a bot from its last copy until it lives on the other
   await expect.poll(() => said(laptopC, lead.threadId), POLL).toContain("Done.");
   expect((await botOn(laptopC, bot.id)).tasks).toHaveLength(1);
   await ok(laptopC, "PATCH", `bots/${lead.id}`, { name: "Leader" });
+  await ok(laptopC, "POST", "sidebar-sections", { name: "Fish", botIds: [lead.id] });
+  await ok(serverA, "PATCH", "sidebar-sections?section=Fish", { name: "Pond fish" });
 
   const letLiveThrough = linked.wires[1]!.hold(({ route }) => route === "bot-move-live");
   lettingThrough.push(letLiveThrough);

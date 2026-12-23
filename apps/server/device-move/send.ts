@@ -62,7 +62,7 @@ const DEVICE_SEEN_MS = 2_000;
 const going = { to: z.string(), name: z.string(), into: z.string().optional() };
 const journalSchema = z.discriminatedUnion("phase", [
   z.object({ ...going, phase: z.literal("copy") }),
-  z.object({ ...going, phase: z.literal("left"), at: z.number(), bot: z.object({ id: z.string(), name: z.string(), threadId: z.string() }), things: z.array(z.string()), aside: z.string(), told: z.literal(true).optional() }),
+  z.object({ ...going, phase: z.literal("left"), at: z.number(), bot: z.object({ id: z.string(), name: z.string(), threadId: z.string(), section: z.string().optional() }), things: z.array(z.string()), aside: z.string(), told: z.literal(true).optional() }),
   z.object({ ...going, phase: z.literal("abandon"), bot: z.string() }),
 ]);
 const abandonKey = (bot: string, to: string) => `${bot}@${to}`;
@@ -202,7 +202,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       memory: memoryRowsOf(bot),
       rest: parcel,
     });
-    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...[...parcel.waits, ...routines].map((one) => one.id)], aside });
+    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId, section: record.section }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...[...parcel.waits, ...routines].map((one) => one.id)], aside });
     save();
   }
 
@@ -432,7 +432,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     return json(res, 202, { move: view(bot) });
   };
   const leaving = (): MovingBot[] => [...journal.values()].flatMap((move) => (move.phase === "left"
-    ? [{ id: move.bot.id, name: move.bot.name, things: move.things, movedTo: { state: "moving" as const, team: { id: move.to, name: move.name }, at: move.at } }] : []));
+    ? [{ id: move.bot.id, name: move.bot.name, section: move.bot.section, things: move.things, movedTo: { state: "moving" as const, team: { id: move.to, name: move.name }, at: move.at } }] : []));
 
   return { routes, moveDuskTo, start, leaving };
 }
