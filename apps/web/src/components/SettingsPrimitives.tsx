@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import { useOptimisticSwitch } from "./ui/optimistic-switch";
 import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 import { Icon, type IconName } from "./Icon";
+import { rowCls, rowEndCls, RowMark, RowText } from "./ListRows";
 
 /** The panel's card: white, 12px corners on a half-pixel edge, 4px in, its rows drawing their own hover pill. */
 export const SIMPLE_CARD = "flex flex-col rounded-[12px] border-[0.5px] border-transparent bg-composer p-1";
@@ -85,34 +86,20 @@ export function Card({
   );
 }
 
-export function SettingRow({
-  title,
-  subtitle,
-  icon,
-  children,
-  message,
-  className,
-}: {
+export function SettingRow({ title, subtitle, icon, children, message }: {
   title: string;
   subtitle?: React.ReactNode;
   icon?: IconName | React.ReactElement;
   children: React.ReactNode;
   message?: React.ReactNode;
-  className?: string;
 }) {
   const titleId = useId();
-  // in Settings it is the panel's row: the name (and a short line) on the left, its value or control on the right
   return (
-    <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn("list-row px-4 in-data-[settings-look=simple]:min-h-[var(--row-min,30px)] in-data-[settings-look=simple]:rounded-[var(--row-radius,8px)] in-data-[settings-look=simple]:px-[var(--row-x,8px)] in-data-[settings-look=simple]:py-[var(--row-y,6px)]", className)}>
-      <div className="grid min-w-0 grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6 in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:min-h-[calc(var(--row-min,30px)-2*var(--row-y,6px))] in-data-[settings-look=simple]:flex-wrap in-data-[settings-look=simple]:justify-between in-data-[settings-look=simple]:gap-x-[var(--row-gap,8px)] in-data-[settings-look=simple]:gap-y-1.5 in-data-[settings-look=simple]:sm:gap-x-[var(--row-gap,8px)] in-data-[settings-look=simple]:sm:gap-y-1.5">
-        {icon && <span aria-hidden="true" className="hidden size-6 shrink-0 items-center justify-center self-center text-ink-secondary in-data-[settings-look=simple]:flex">{typeof icon === "string" ? <Icon name={icon} size={15} /> : icon}</span>}
-        <div className="min-w-0 in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:min-w-28 in-data-[settings-look=simple]:shrink in-data-[settings-look=simple]:grow in-data-[settings-look=simple]:basis-[min-content] in-data-[settings-look=simple]:flex-col in-data-[settings-look=simple]:[overflow-wrap:break-word]">
-          <div id={titleId} data-setting-title="" className="text-[14px] font-medium text-ink in-data-[settings-look=simple]:text-[13px] in-data-[settings-look=simple]:font-normal in-data-[settings-look=simple]:leading-[18px] in-data-[settings-look=simple]:tracking-[0.015em]">{title}</div>
-          {subtitle && <div data-setting-hint="" className="mt-1 text-[12px] leading-relaxed text-pretty text-ink-secondary in-data-[settings-look=simple]:mt-0 in-data-[settings-look=simple]:text-[13px] in-data-[settings-look=simple]:leading-[18px] in-data-[settings-look=simple]:tracking-[0.015em]">{subtitle}</div>}
-        </div>
-        <div className="min-w-0 sm:max-w-[240px] in-data-[settings-look=simple]:ml-auto in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:max-w-full in-data-[settings-look=simple]:shrink-0 in-data-[settings-look=simple]:flex-col in-data-[settings-look=simple]:items-end in-data-[settings-look=simple]:sm:max-w-[60%]">{children}</div>
-      </div>
-      {message && <div className="mt-2 text-[12px]">{message}</div>}
+    <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn(rowCls, "flex-wrap")}>
+      {icon && <RowMark>{typeof icon === "string" ? <Icon name={icon} size={15} className="text-ink-secondary" /> : icon}</RowMark>}
+      <RowText title={title} hint={subtitle} titleId={titleId} />
+      <div className={cn(rowEndCls, "sm:max-w-[60%]")}>{children}</div>
+      {message && <div className="basis-full text-[12px]">{message}</div>}
     </div>
   );
 }
