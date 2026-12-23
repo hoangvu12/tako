@@ -11420,7 +11420,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (tracked && bound) return json(res, 200, { threadId: bound.threadId, title: bound.title, botId: from.id, botName: from.name, taskId: tracked.key, existing: true, state: workerThreadHost.workers.state(from.id, bound.threadId) });
         const inherited = picked?.ok ? { modelSelection: picked.selection, approvalMode: undefined } : parentThreadModel(from.id, fromThreadId);
         const jobId = jobHelpers.jobOf(internalCapability.handoffId);
-        const task = store.createTask(from.id, title, false, projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inherited.approvalMode, inherited.modelSelection, folder ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
+        const task = store.createTask(from.id, title, false, projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, remoteThreads.levelHandedOnHere(from, fromThreadId) ?? inherited.approvalMode, inherited.modelSelection, folder ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
         if (!task) return json(res, 500, { error: "couldn't create that thread" }); outsideLineage.carry(fromThreadId, task.threadId); if (skills.length) setThreadSkills(from.id, task.threadId, skills);
         const mcp = servers.length ? await askMcpServersForThread(from, fromThreadId, { id: task.threadId, title: task.title }, servers) : [];
         threadStarters.set(task.threadId, threadPersonKey(fromThreadId));

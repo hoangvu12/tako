@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { approvalModeFor, approvalModeWidens, narrowerApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import { approvalModeFor, narrowerApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { DEVICE_THREAD_CARD } from "../../../packages/shared/ask-first.ts";
 import { isStoppedTurnName, PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
 import { failedTurnCause } from "../../../packages/shared/failed-turn.ts";
@@ -19,6 +19,7 @@ import type { DefaultSelectionContext } from "../default-model-selection.ts";
 import { signInWarning, threadEngine, type DeviceEngine } from "../device-engines.ts";
 import { passOn, type PersonWords } from "../passed-on.ts";
 import { filesIn, RECEIVER_FETCHES_FILES_TIMEOUT_MS, type JobFiles } from "../host/job-files.ts";
+import { openedFrom } from "../host/opened-from.ts";
 import { jobFilesSchema, stoppedBySchema } from "../runtime/store.ts";
 import { workOrigin, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
@@ -161,16 +162,15 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const holder = store.bots.find(isHolder);
   const asBots = new Map<string, BotRecord>();
 
-  function hostedBotRecord(bot: HostedBot, name: string, task: TaskRecord, level: ApprovalMode = "ask"): BotRecord {
+  function hostedBotRecord(bot: HostedBot, name: string, task: TaskRecord): BotRecord {
     const known = asBots.get(bot.botId);
     if (known) {
-      if (approvalModeWidens(approvalModeFor(known), level)) known.approvalMode = level;
       known.tasks = [task, ...(known.tasks ?? []).filter((one) => one.threadId !== task.threadId)];
       return known;
     }
     const made: BotRecord = {
       id: bot.botId, threadId: task.threadId, name, title: "", description: "", soul: "", soulHash: soulHash(""), notifications: true, color: rotationColor(0),
-      unread: false, modelSelection: structuredClone(task.modelSelection!), approvalMode: level, resumeCursors: {}, createdAt: task.createdAt, cloudBackend: "vps", tasks: [task],
+      unread: false, modelSelection: structuredClone(task.modelSelection!), approvalMode: "ask", resumeCursors: {}, createdAt: task.createdAt, cloudBackend: "vps", tasks: [task],
     };
     asBots.set(bot.botId, made);
     return made;
@@ -186,7 +186,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const kept = legacyTask(row.threadId, task);
     const record: HostedRemoteThread = { ...row, bot, ...(row.bot ? {} : { plain: true }), botName: row.botName || row.parent.botName };
     saved.hosted.push(record);
-    if (kept) hostedBotRecord(bot, record.botName, kept, kept.approvalMode);
+    if (kept) hostedBotRecord(bot, record.botName, kept);
   }
   for (const { task, ...row } of loaded.kept) {
     saved.kept.push(row);
@@ -344,7 +344,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     unsettled.add(task.threadId);
     if (!own) {
       hosted.set(task.threadId, record);
-      hostedBotRecord(bot, input.botName, task, approvalMode);
+      hostedBotRecord(bot, input.botName, task);
     }
     store.patchTask(bot.botId, task.threadId, { parent: { botId: input.parent.botId, threadId: input.parent.threadId, ...(input.worksInBotChat ? { worksInBotChat: true as const } : {}) }, approvalMode, autoApprove: approvalMode === "auto", ...(input.outside ? { outside: true as const } : {}) });
     if (input.startId) await link.call(caller.id, registerRemoteThread, { startId: input.startId, threadId: task.threadId, title: task.title });
@@ -407,6 +407,13 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return { states, lastActivityAt };
   });
 
+  const levelHandedOn = (from: BotRecord, fromThreadId: string): ApprovalMode => {
+    const level = deps.sourceApprovalMode(from.id, fromThreadId);
+    return store.ownBot(from.id) ? narrowerApprovalMode(approvalModeFor(from), level) : level;
+  };
+  const levelHandedOnHere = (from: BotRecord, fromThreadId: string): ApprovalMode | undefined =>
+    [...openedFrom(store, fromThreadId)].some((task) => task.parent) ? levelHandedOn(from, fromThreadId) : undefined;
+
   async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; startRefusal(): string | null; personWords: PersonWords; jobId?: string }): Promise<{ status: number; body: Record<string, unknown> }> {
     const wanted = typeof body.device === "string" ? body.device : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -426,8 +433,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     starting.set(startId, { deviceId: device.id, parent, origin, ...(scope?.jobId ? { jobId: scope.jobId } : {}) });
     let opened: z.output<typeof startRemoteThread.output>;
     try {
-      const approvalMode = narrowerApprovalMode(approvalModeFor(from), deps.sourceApprovalMode(from.id, fromThreadId));
-      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode, toolScope: toolScope(fromThreadId) ?? from.toolScope, computerAllowed: from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), worksInBotChat: deps.worksInBotChat(fromThreadId), botId: from.id, ownerDeviceId: hosted.get(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } });
+      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode: levelHandedOn(from, fromThreadId), toolScope: toolScope(fromThreadId) ?? from.toolScope, computerAllowed: from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), worksInBotChat: deps.worksInBotChat(fromThreadId), botId: from.id, ownerDeviceId: hosted.get(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       const text = error.status === 504 ? error.message : `${device.name} refused it: ${error.message}`;
@@ -553,5 +559,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }
