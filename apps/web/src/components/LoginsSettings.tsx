@@ -279,27 +279,25 @@ export function LoginsSettings() {
         onRemove={async () => { await saved_secrets.remove(openSecret); setOpenSecret(null); }} />}</AnimatePresence>
       <AnimatePresence>{adding && <AddLoginDialog bots={bots} onAdded={load} onClose={() => setAdding(false)} />}</AnimatePresence>
       <AnimatePresence>{editingLogin && loginForm(editingLogin.site, () => setEditing(null),
-        <>
-          <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
-            onCancel={() => setEditing(null)}
-            onSubmit={async (fields) => {
-              await changeLogin(editingLogin.id, { password: fields.password, totp: fields.totp, removeTotp, bots: editBots, ...(editExact === editingLogin.exactHost ? {} : { exactHost: editExact }) });
-              setEditing(null);
-              await load();
-            }}>
-            {editingLogin.hasTotp && <div className="-mx-2.5"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
-            <ExactHostChoice checked={editExact} onChange={setEditExact}
-              label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
-            <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
-          </LoginForm>
-          <div className="mt-3 flex justify-start">
+        <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
+          onCancel={() => setEditing(null)}
+          remove={(
             <button type="button" className={cn(mdSecondaryCls, deleting === editingLogin.id && "bg-danger text-danger-ink enabled:hover:bg-danger")} disabled={busy}
               onClick={() => void remove(editingLogin.id)}
               aria-label={deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.deleteFor", { site: editingLogin.site })}>
               {deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.delete")}
             </button>
-          </div>
-        </>,
+          )}
+          onSubmit={async (fields) => {
+            await changeLogin(editingLogin.id, { password: fields.password, totp: fields.totp, removeTotp, bots: editBots, ...(editExact === editingLogin.exactHost ? {} : { exactHost: editExact }) });
+            setEditing(null);
+            await load();
+          }}>
+          {editingLogin.hasTotp && <div className="-mx-2.5"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
+          <ExactHostChoice checked={editExact} onChange={setEditExact}
+            label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
+          <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
+        </LoginForm>,
       )}</AnimatePresence>
       <OnePasswordConnection status={onePassword} disabled={logins === null} bots={bots} botNames={botNames} openNonce={connectNonce}
         onChange={async (next) => { setOnePassword(next); await load(); }} />

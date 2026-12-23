@@ -39,7 +39,7 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
   return (
     <div data-settings-group-head="" className="mb-2.5 flex min-h-[18px] items-center gap-3 px-3 text-[13px] leading-[18px] tracking-normal text-ink-secondary">
       <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
-        <h3 id={id} data-settings-heading="" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px]">{children}</h3>
+        <h3 id={id} data-settings-heading="" className="m-0 min-w-0 text-[13px] font-normal leading-[18px]">{children}</h3>
         {action}
       </div>
     </div>
