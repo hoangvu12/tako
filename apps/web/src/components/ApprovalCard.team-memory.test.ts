@@ -25,7 +25,7 @@ beforeEach(() => { fixture.admin = false; });
 it("shows a memory notice as a plain saved line without Undo", () => {
   const html = render();
   expect(html).toContain(">Saved to shared memory<");
-  expect(html).toContain(">person: Ada Lovelace<");
+  expect(html).toContain('aria-expanded="false"');
   expect(html).not.toContain(">Undo<");
 });
 

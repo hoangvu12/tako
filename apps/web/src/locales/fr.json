@@ -546,6 +546,7 @@
   "dm.title": "{a} et {b}",
   "dm.message": "Écrire à {name}",
   "dm.halfAway": "Les messages de {name} s'afficheront au retour de {device}",
+  "dm.loadFailed": "Impossible de charger tous les messages.",
   "chats.withBots": "Chats avec d'autres bots",
   "fold.show": "Afficher {count} terminés",
   "fold.hide": "Masquer les terminés",

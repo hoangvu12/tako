@@ -4,6 +4,7 @@ import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { landOnSearchHit } from "@/lib/focus-message";
+import { dmOfThread } from "@/state/bot-dm";
 import { MissingDevicesLine } from "@/components/MissingDevicesLine";
 import type { MissingDevices } from "../../../../../packages/shared/device-link";
 import { t } from "@/lib/i18n";
@@ -123,6 +124,7 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
     try {
       await landOnSearchHit(hit, state, dispatch, true);
       onOpenChat(hit.botId);
+      if (dmOfThread(state.bots, hit.threadId)) return;
       dispatch({ type: "switchTask", botId: hit.botId, threadId: hit.threadId, whole: true });
       dispatch({ type: "focusMessage", threadId: hit.threadId, messageId: hit.messageId, matchText: q });
     } catch {

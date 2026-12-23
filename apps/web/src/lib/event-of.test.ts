@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vite-plus/test";
+import { botWork } from "../../../../scripts/testing/fixtures/bot-work";
+import type { Message, OptionCardData } from "@/state/store";
+import { eventOf, linesInARow, settledCardLine } from "./event-of";
+
+const NOW = Date.UTC(2026, 11, 23, 12);
+const { transcripts } = botWork(NOW);
+const drawn = (threadId: string, botId: string) => transcripts[threadId]!.flatMap((row) => {
+  const line = eventOf(row, { botId });
+  return line ? [{ row, line }] : [];
+});
+const said = (threadId: string, botId: string, has: (row: Message) => boolean) =>
+  drawn(threadId, botId).filter(({ row }) => has(row)).map(({ line }) => [line.words, line.ring ? "ring" : line.arrow ? "arrow" : "", line.tone]);
+
+describe("the line a message is drawn as", () => {
+  it("says each state of a request in the asking bot's chat, with a ring while it goes and an arrow once it has ended", () => {
+    expect(said("otto-chat", "otto", (row) => Boolean(row.botJob))).toEqual([
+      ["Messaged Juno", "ring", "quiet"],
+      ["Waiting for Juno to come online", "ring", "quiet"],
+      ["Messaged Juno", "ring", "quiet"],
+      ["Messaged Juno", "ring", "quiet"],
+      ["Juno needs your answer", "arrow", "quiet"],
+      ["Juno needs your OK", "arrow", "quiet"],
+      ["Juno replied", "arrow", "quiet"],
+      ["Juno couldn't finish", "arrow", "failed"],
+      ["Juno couldn't share the answer", "arrow", "failed"],
+      ["You stopped Juno", "arrow", "quiet"],
+      ["Stopped Juno", "arrow", "quiet"],
+      ["Messaged Juno again", "ring", "quiet"],
+    ]);
+  });
+
+  it("says the same requests from the working bot's side, and names the person only when the person stopped it", () => {
+    expect(said("juno-chat", "juno", (row) => Boolean(row.botJob))).toEqual([
+      ["Message from Otto", "ring", "quiet"],
+      ["Message from Otto", "ring", "quiet"],
+      ["Message from Otto", "ring", "quiet"],
+      ["Message from Otto", "ring", "quiet"],
+      ["Message from Otto", "ring", "quiet"],
+      ["Replied to Otto", "arrow", "quiet"],
+      ["Message from Otto", "arrow", "quiet"],
+      ["Replied to Otto", "arrow", "quiet"],
+      ["You stopped this", "arrow", "quiet"],
+      ["Otto stopped this", "arrow", "quiet"],
+      ["Message from Otto", "ring", "quiet"],
+    ]);
+  });
+
+  it("opens the two bots' conversation at the request, or the card's own thread while one waits for the person", () => {
+    const opens = drawn("otto-chat", "otto").filter(({ row }) => row.botJob).map(({ line }) => line.opens);
+    expect(opens[6]).toEqual({ kind: "dm", withBotId: "juno", at: { jobId: "job-7" } });
+    expect(opens[5]).toEqual({ kind: "thread", botId: "juno", threadId: "juno-drafts", messageId: "drafts-permission", name: "Juno" });
+  });
+
+  it("says what happened to each subagent", () => {
+    expect(said("otto-chat", "otto", (row) => Boolean(row.opened))).toEqual([
+      ["Opened subagent Label inboxes", "ring", "quiet"],
+      ["Opened subagent Build the Windows installer on Laptop", "ring", "quiet"],
+      ["Collect the numbers finished", "arrow", "quiet"],
+      ["Sort the receipts couldn't finish", "arrow", "failed"],
+      ["You stopped Compare the two quotes", "arrow", "quiet"],
+      ["Stopped Rewrite the footer", "arrow", "quiet"],
+    ]);
+  });
+
+  it("says what the app itself did in the app's own words, without the clock times", () => {
+    const withoutTime = (words: string) => words.replace(/ \d{1,2}:\d{2}.*$/, " …");
+    expect(drawn("otto-chat", "otto").filter(({ row }) => row.event).map(({ line }) => [withoutTime(line.words), line.ring ? "ring" : "", line.tone])).toEqual([
+      ["Waiting for the computer", "ring", "quiet"],
+      ["Waited 3 min for the computer", "", "quiet"],
+      ["Stopped waiting for the computer", "", "quiet"],
+      ["Waiting for the browser", "ring", "quiet"],
+      ["Waited 1 min for the browser", "", "quiet"],
+      ["Stopped waiting for the browser", "", "quiet"],
+      ["Waiting for room on this cloud", "ring", "quiet"],
+      ["Switched to Codex until …", "", "quiet"],
+      ["Switched to Claude Opus 5.6", "", "quiet"],
+      ["Codex answered instead", "", "quiet"],
+      ["Claude is still at its limit", "", "failed"],
+      ["Couldn't continue", "", "failed"],
+      ["Trying again", "ring", "quiet"],
+      ["Reconnected", "", "quiet"],
+      ["Paused at 3 of 50", "ring", "quiet"],
+      ["Linear didn't connect", "", "quiet"],
+      ["Added app Linear", "", "quiet"],
+      ["Updated app Linear", "", "quiet"],
+      ["Removed app Linear", "", "quiet"],
+      ["Paused routine Morning summary", "", "quiet"],
+      ["Stopped routine Morning summary", "", "quiet"],
+      ["Routine Tickets for Friday is done", "", "quiet"],
+      ["Routine Price of the kettle couldn't check", "", "quiet"],
+      ["Checking again at …", "", "quiet"],
+      ["Shares a name with Sam", "", "quiet"],
+      ["Answered Juno for you", "", "quiet"],
+    ]);
+  });
+
+  it("turns a row from before requests had one line each into the same line, opening the conversation at its time", () => {
+    const old: Message = {
+      id: "old", role: "bot", kind: "activity", at: NOW - 5_000_000,
+      threadRef: { botId: "juno", threadId: "juno-before", title: "@Otto · work" },
+      handoff: { phase: "sent", from: { botId: "otto", name: "Otto", color: "orange" }, to: { botId: "juno", name: "Juno", color: "teal" } },
+      tool: { name: "Asked Juno to find the blue paint", ok: true },
+    } as Message;
+    expect(eventOf(old, { botId: "otto" })).toMatchObject({ words: "Messaged Juno", ring: false, arrow: true, opens: { kind: "dm", withBotId: "juno", at: { time: old.at } } });
+  });
+});
+
+describe("lines of one kind that stand in a row", () => {
+  it("are said once, by name for two bots and by count for more", () => {
+    const job = (id: string, botId: string, name: string): Message =>
+      ({ id, role: "bot", kind: "activity", at: NOW, botJob: { id, side: "asked", peer: { botId, name }, title: id, state: "replied" } }) as Message;
+    const two = [job("a", "juno", "Juno"), job("b", "milo", "Milo")];
+    const three = [...two, job("c", "moss", "Moss")];
+    const once = (rows: Message[]) => [...linesInARow(rows, (row) => eventOf(row, { botId: "otto" })).values()].flatMap((run) => run === "joined" ? [] : [run.line.words]);
+    expect(once(two)).toEqual(["Juno and Milo replied"]);
+    expect(once(three)).toEqual(["3 bots replied"]);
+  });
+});
+
+describe("a card the person settled where two bots talk", () => {
+  const asker = { botId: "juno", name: "Juno" };
+  const question: OptionCardData = { title: "Which room?", subtitle: "", options: ["A", "B"], requestType: "question", requestId: "q" };
+  const permission: OptionCardData = { title: "Run a command", subtitle: "", options: ["Allow", "Deny"], requestType: "permission", requestId: "p", tool: "Bash" };
+  it("turns into one line that says what the person did", () => {
+    expect(settledCardLine({ ...question }, asker)).toBeNull();
+    expect(settledCardLine({ ...question, answered: "allow", answeredText: "A" }, asker)?.words).toBe("You answered Juno");
+    expect(settledCardLine({ ...question, dismissed: true }, asker)?.words).toBe("You skipped the question");
+    expect(settledCardLine({ ...permission, answered: "allow" }, asker)?.words).toBe("You allowed it");
+    expect(settledCardLine({ ...permission, answered: "deny" }, asker)?.words).toBe("You said no");
+    expect(settledCardLine({ ...permission, expired: true }, asker)?.words).toBe("Juno didn't get an answer");
+  });
+});

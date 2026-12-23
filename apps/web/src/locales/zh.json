@@ -1229,6 +1229,7 @@
   "dm.title": "{a} 和 {b}",
   "dm.message": "给 {name} 发消息",
   "dm.halfAway": "{device} 恢复后会显示 {name} 的消息",
+  "dm.loadFailed": "无法加载全部消息。",
   "chats.withBots": "与其他机器人的聊天",
   "fold.show": "显示 {count} 个已完成",
   "fold.hide": "隐藏已完成",

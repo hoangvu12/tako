@@ -12,7 +12,8 @@ import { BotListItem, botRowProps } from "./Sidebar";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { MentionMenu, teammateChoices } from "./MentionMenu";
 import { AskingLine, NeedsYouButton, NeedsYouTitle, PersonFace } from "./TeamOwner";
-import { TeammateChip } from "./TeammateChip";
+import { EventRow } from "./EventRow";
+import { eventOf } from "@/lib/event-of";
 
 const ADA = { email: "ada@acme.test", name: "Ada", role: "admin" };
 const BOB = { email: "bob@acme.test", name: "Bob", role: "member", you: true as const };
@@ -93,8 +94,8 @@ describe("a teammate's face", () => {
       highlight: 0, onPick: vi.fn(), onHighlight: vi.fn() }));
     expect(menu).toMatch(/<img src="\/api\/team\/people\/p_ada\/picture\?v=1"[^>]*style="width:24px;height:24px"[^>]*>[^]*?Ada</);
     expect(menu).toMatch(/<span aria-hidden="true" style="width:24px;height:24px[^"]*"[^>]*>B<\/span>[^]*?Bob</);
-    const told = (name: string, email: string) => renderToStaticMarkup(createElement(TeammateChip, {
-      message: { id: "m1", role: "bot", kind: "activity", relay: { kind: "told", email, name }, tool: { name: `Told ${name}`, ok: true, output: "hi" } } as never }));
+    const told = (name: string, email: string) => renderToStaticMarkup(createElement(EventRow, { botId: "fox",
+      line: eventOf({ id: "m1", role: "bot", kind: "activity", at: 1, relay: { kind: "told", email, name }, tool: { name: `Told ${name}`, ok: true, output: "hi" } } as never, { botId: "fox" })! }));
     expect(told("Ada", ADA.email)).toContain(`src="${PICTURE}"`);
     expect(told("Bob", BOB.email)).toMatch(/>B<\/span>/);
     const from = (item: Partial<Extract<TeamPeople["needsYou"][number], { kind: "message" }>>) => renderToStaticMarkup(createElement(NeedsYouTitle,

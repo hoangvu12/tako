@@ -29,6 +29,8 @@ import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeed
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
+import { dmOfThread, reduceDm, type DmAction, type OpenedDm } from "./bot-dm";
+import { emitThreadFrame } from "./thread-frames";
 import { aboutSideThread, botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
@@ -525,6 +527,7 @@ export interface AppState {
   consumedQueueIds: Record<string, true>;
   backgroundThreadEvents: Record<string, Array<Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>>>;
   sideThread: SideThread | null;
+  dm: OpenedDm | null;
   loadingOlder: Record<string, true>;
   /** Bumped when a transcript is replaced or its branch moves, never on append; stale scrollback pages are dropped. */
   transcriptGeneration: Record<string, number>;
@@ -669,6 +672,7 @@ export type Action =
   | { type: "toggleSettings"; open?: boolean; section?: BotSettingsSection; botId?: string }
   | { type: "togglePlugins"; open?: boolean; surface?: "apps" | "mcp" }
   | SideAction
+  | DmAction
   | { type: "toggleComputer"; open?: boolean; botId?: string }
   | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../../../packages/shared/wire").Surface }
   | { type: "signInFocusConsumed"; requestId: number }
@@ -1284,7 +1288,12 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return { ...state, notice: action.notice && { ...action.notice, threadId: aboutSideThread(state, action.notice.threadId) } };
     case "revealThread":
       return { ...state, appSettingsOpen: false, shortcutsOpen: false, pluginsOpen: false, rightSide: uncoverChat(state), revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } };
-    case "focusMessage":
+    case "openDm":
+    case "closeDm":
+      return reduceDm(state, action);
+    case "focusMessage": {
+      const dm = dmOfThread(state.bots, action.threadId);
+      if (dm) return reduceDm(state, { type: "openDm", ...dm, at: { threadId: action.threadId, messageId: action.messageId } });
       return {
         ...state,
         focusMessage: {
@@ -1295,6 +1304,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
           consumed: false,
         },
       };
+    }
     case "focusMessageConsumed":
       if (!state.focusMessage || state.focusMessage.nonce !== action.nonce) return state;
       return { ...state, focusMessage: { ...state.focusMessage, consumed: true } };
@@ -1591,6 +1601,7 @@ export const initialState: AppState = {
   modelVariantSessions: {},
   backgroundThreadEvents: {},
   sideThread: null,
+  dm: null,
   loadingOlder: {},
   transcriptGeneration: {},
   bots: [],
@@ -2765,6 +2776,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "message": {
           rawDispatch({ type: "messageAdded", threadId: frame.threadId, message: frame.message as Message });
+          emitThreadFrame({ type: "messageAdded", threadId: frame.threadId, message: frame.message as Message });
           if (frame.message?.role === "user" && typeof frame.message.queueId === "string") {
             rawDispatch({
               type: "consumePendingQueued",
@@ -2780,6 +2792,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         case "message.patch":
           rawDispatch({ type: "messagePatched", threadId: frame.threadId, message: frame.message as Message });
+          emitThreadFrame({ type: "messagePatched", threadId: frame.threadId, message: frame.message as Message });
           break;
         case "thread":
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });

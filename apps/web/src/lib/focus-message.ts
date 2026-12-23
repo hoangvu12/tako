@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { api, MESSAGE_PAGE_SIZE, useStore, type Action, type AppState, type Message } from "@/state/store";
 import type { SearchHit } from "@/lib/search-hit";
+import { dmOfThread } from "@/state/bot-dm";
 
 const FLASH_CLASSES = ["ring-2", "ring-accent/70", "rounded-2xl", "transition-shadow"];
 
@@ -37,6 +38,10 @@ export async function landOnSearchHit(
 ): Promise<void> {
   const bot = state.bots.find((candidate) => candidate.id === hit.botId);
   if (!bot) throw new Error("That conversation is no longer available.");
+  if (dmOfThread(state.bots, hit.threadId)) {
+    dispatch({ type: "focusMessage", threadId: hit.threadId, messageId: hit.messageId });
+    return;
+  }
 
   const switchAlone = bot.threadId !== hit.threadId && !threadsShown ? bot : undefined;
   if (!switchAlone) dispatch({ type: "select", id: bot.id });

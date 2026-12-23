@@ -1,6 +1,6 @@
 import type { Action, AppState } from "./store";
 import { openOwnTeamChat, teamChats } from "./team-chats";
-import { apartThread } from "../../../../packages/shared/wire";
+import { apartThread, betweenBots } from "../../../../packages/shared/wire";
 
 interface NotificationThreadOwner {
   id: string;
@@ -9,7 +9,7 @@ interface NotificationThreadOwner {
   tasks?: Array<RowThread>;
 }
 
-type RowThread = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; updatedAt?: number; createdAt?: number };
+type RowThread = { threadId: string; openedBy?: { botId: string; kind?: unknown }; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; updatedAt?: number; createdAt?: number };
 
 export function visibleNotificationThread(
   state: { bots: NotificationThreadOwner[] } & Pick<AppState, "activeView" | "selectedId">,
@@ -103,6 +103,11 @@ export function openThread(
     owner.threadId === target.threadId || (owner.tasks ?? []).some((task) => task.threadId === target.threadId);
   const owner = state.bots.find(owns);
   const named = state.bots.find((candidate) => candidate.id === target.botId);
+  const opener = owner?.tasks?.find((task) => task.threadId === target.threadId && betweenBots(task))?.openedBy;
+  if (owner && opener) {
+    dispatch({ type: "openDm", botId: owner.id, withBotId: opener.botId });
+    return true;
+  }
   if (owner) openBotThread(dispatch, owner, target.threadId, threadsShown);
   else if (named) openBot(dispatch, named, threadsShown);
   dispatch({ type: "revealThread", threadId: target.threadId });

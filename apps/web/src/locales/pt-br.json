@@ -1018,6 +1018,7 @@
   "dm.title": "{a} e {b}",
   "dm.message": "Enviar mensagem para {name}",
   "dm.halfAway": "As mensagens de {name} aparecem quando {device} voltar",
+  "dm.loadFailed": "Não foi possível carregar todas as mensagens.",
   "chats.withBots": "Conversas com outros bots",
   "fold.show": "Mostrar {count} concluídos",
   "fold.hide": "Ocultar concluídos",

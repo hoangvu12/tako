@@ -316,8 +316,7 @@ describe("ApprovalCard learned skills", () => {
       },
     };
     const markup = renderToStaticMarkup(createElement(ApprovalCard, { message, threadId: "thread-1" }));
-    expect(markup).toContain("Saved how I did this as a skill:");
-    expect(markup).toContain(">invoice-export<");
+    expect(markup).toContain(">Learned skill invoice-export<");
     expect(markup).toContain(">Undo<");
     const undone = renderToStaticMarkup(createElement(ApprovalCard, { message: { ...message, card: { ...message.card!, undone: true } }, threadId: "thread-1" }));
     expect(undone).not.toContain(">Undo<");
@@ -600,7 +599,8 @@ describe("ApprovalCard outbound holds", () => {
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: outboundMessage("allow") }));
     expect(html).toContain('data-approval-row="settled"');
     expect(html).toContain("Send to Linear</span>");
-    expect(html).toContain("· Create linear comment ×2");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("Create linear comment");
     expect(html).not.toContain("· allowed");
     expect(html).not.toContain("issueId");
     expect(html).not.toContain("always asks first");
@@ -663,9 +663,9 @@ describe("ApprovalCard for a change that applied on its own", () => {
     const at = new Date();
     at.setHours(14, 30, 0, 0);
     const markup = render(routineCard(update, { name: "Check before dentist", schedule: { type: "once", at: at.getTime() }, appliedUpdatedAt: 2, before }));
-    expect(markup).toContain(">Updated routine<");
-    expect(markup).toContain(">Check before dentist<");
-    expect(markup).toMatch(/title="Check before dentist, Today 2:30/);
+    expect(markup).toContain(">Updated routine Check before dentist<");
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain("2:30");
     expect(markup).not.toContain(">Undo<");
     expect(markup).not.toContain(">details<");
     expect(markup).not.toContain("30 14 * * 3");
@@ -676,8 +676,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
   it("offers Undo on a routine the bot deleted by itself, and Undone once it is", () => {
     const deleted = routineCard({ action: "delete", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Broken fetch", before });
     const markup = render(deleted);
-    expect(markup).toContain(">Deleted routine<");
-    expect(markup).toContain(">Broken fetch<");
+    expect(markup).toContain(">Deleted routine Broken fetch<");
     expect(markup).toContain(">Undo<");
     expect(render({ ...deleted, card: { ...deleted.card!, undone: true } })).not.toContain(">Undo<");
     expect(render(routineCard({ action: "delete", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Broken fetch" }))).not.toContain(">Undo<");
@@ -688,7 +687,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
       { ...update, changes: { schedule: { type: "cron", expression: "*/7 3-5 * * 1", timeZone: "UTC" } } },
       { name: "Odd hours", schedule: { type: "cron", expression: "*/7 3-5 * * 1", timeZone: "UTC" } },
     ));
-    expect(markup).toContain(">Odd hours<");
+    expect(markup).toContain(">Updated routine Odd hours<");
     expect(markup).not.toContain("*/7");
   });
 
@@ -696,13 +695,11 @@ describe("ApprovalCard for a change that applied on its own", () => {
     const undone = { ...routineCard(update, { name: "Backlog review", appliedUpdatedAt: 2, before }) };
     undone.card = { ...undone.card!, undone: true };
     const markup = render(undone);
-    expect(markup).toContain(">Updated routine<");
-    expect(markup).toContain(">Backlog review<");
+    expect(markup).toContain(">Updated routine Backlog review<");
     expect(markup).toContain("· Undone");
     expect(markup).not.toContain(">Undo<");
     const run = render(routineCard({ action: "run_now", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Backlog review" }));
-    expect(run).toContain(">Ran routine<");
-    expect(run).toContain(">Backlog review<");
+    expect(run).toContain(">Ran routine Backlog review<");
     expect(run).not.toContain(">Undo<");
   });
 
@@ -725,8 +722,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
         createdAt: 1, reason: "asked", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" },
       },
     }));
-    expect(model).toContain(">Changed model to<");
-    expect(model).toContain(">gpt-fixture<");
+    expect(model).toContain(">Switched to gpt-fixture<");
     const skill = render(applied({
       tool: "stage_skill",
       skillRequest: {
@@ -734,8 +730,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
         name: "file-expense", gist: "Files an expense.", warnings: [], createdAt: 1,
       },
     }));
-    expect(skill).toContain(">Added skill<");
-    expect(skill).toContain(">file-expense<");
+    expect(skill).toContain(">Added skill file-expense<");
   });
 
   it("reads team setup as plain bot and group lines, and team memory as one line, with no Undo", () => {
@@ -743,17 +738,16 @@ describe("ApprovalCard for a change that applied on its own", () => {
     const team = render(applied({ tool: "set_up_team", teamSetupRequest: { ...setup, operations: [], resumed: true,
       result: { state: "applied", newTeams: ["hello"], bots: [{ id: "b2", name: "Mira", action: "created" }, { id: "b3", name: "Ada", action: "updated" }] },
       undo: { created: ["b2"], before: [], revisions: {} } } }));
-    expect(team).toMatch(/>Created<.*>Mira<.*>Updated<.*>Ada<.*>Made a group<.*>hello</s);
+    expect(team).toMatch(/>Created Mira<.*>Updated Ada<.*>Created section hello</s);
     expect(team).not.toMatch(/team|>Undo</i);
     const deleted = render(applied({ tool: "delete_bot", teamSetupRequest: { ...setup, operations: [], deletion: { botId: "b3", name: "Ada", expectedRevision: "r" },
       result: { state: "applied", newTeams: [], bots: [{ id: "b3", name: "Ada", action: "deleted" }] } } }));
-    expect(deleted).toContain(">Deleted<");
-    expect(deleted).toContain(">Ada<");
+    expect(deleted).toContain(">Deleted Ada<");
     expect(deleted).not.toContain(">Undo<");
     const memory = render(applied({ tool: "propose_team_memory", subtitle: "person: Ada Lovelace — Runs the payroll review.",
       teamMemoryRequest: { section: "", entryId: "e", kind: "person", revision: "v1" } }));
     expect(memory).toContain(">Saved to shared memory<");
-    expect(memory).toContain(">person: Ada Lovelace<");
+    expect(memory).toContain('aria-expanded="false"');
     expect(memory).not.toContain(">Undo<");
     expect(memory).not.toContain("Remember");
   });
@@ -832,7 +826,7 @@ describe("one approval, one card", () => {
   it("settles a command into a quiet line with the outcome", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Dev" }, message: command("deny") }));
     expect(line).toContain('data-approval-row="settled"');
-    expect(line).toContain("· Denied");
+    expect(line).toContain(">You said no to running a command<");
   });
 
   it("names code run on Composio plainly and keeps the code behind Details", () => {
@@ -877,13 +871,12 @@ describe("one approval, one card", () => {
     const render = (settled?: "fired" | "expired" | "cancelled") =>
       renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Pepper" }, message: message(settled), threadId: "t1" })).replace(/&#x27;/g, "'");
     const open = render();
-    expect(open).toContain(">Waiting for<");
-    expect(open).toContain(">the build<");
+    expect(open).toContain(">Waiting for the build<");
     expect(open).not.toContain(">Cancel<");
-    for (const [settled, line] of [["fired", ">Finished waiting for<"], ["expired", ">Stopped waiting for<"], ["cancelled", ">Cancelled waiting for<"]] as const) {
+    for (const [settled, line] of [["fired", ">Finished waiting for the build<"], ["expired", ">Stopped waiting for the build<"], ["cancelled", ">Stopped waiting for the build<"]] as const) {
       const ended = render(settled);
       expect(ended, settled).toContain(line);
-      expect(ended, settled).not.toMatch(/>Cancel<|>Waiting for<|Undone/);
+      expect(ended, settled).not.toMatch(/>Cancel<|>Waiting for the build<|Undone/);
     }
   });
 });

@@ -1,0 +1,88 @@
+import { useContext, useId, useState, type ReactNode } from "react";
+import { ChevronRight, Loader2, Split } from "../icons";
+import { cn } from "@/lib/cn";
+import type { EventLine, LineIcon, LineOpens } from "@/lib/event-of";
+import { openThread, StoreContext, useStore, type Bot } from "@/state/store";
+import { dmOfThread } from "@/state/bot-dm";
+import { BotAvatar } from "./Avatar";
+import { Icon } from "./Icon";
+import { PersonFace } from "./TeamOwner";
+import { useOpenDm } from "./right-side/use-open-dm";
+import { useOpenHelper } from "./right-side/use-open-helper";
+
+const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-[12px] leading-4 tracking-[0.01em]";
+const LINE = "flex min-h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2";
+const PRESSABLE = "cursor-pointer transition-[background-color,color] duration-[120ms] ease-out hover:bg-menu-hover active:bg-menu-active focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus motion-reduce:transition-none";
+export const LINE_ACTION = cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-ink-secondary hover:text-ink disabled:opacity-60", PRESSABLE);
+
+function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
+  if (icon.kind === "glyph") return icon.name === "subagent" ? <Split size={13} aria-hidden="true" /> : <Icon name={icon.name} size={13} />;
+  if (icon.kind === "person") return <PersonFace person={{ email: icon.email, name: icon.name, role: "member" }} size={16} />;
+  const bot = bots.find((one) => one.id === icon.botId) ?? bots.find((one) => one.name === icon.name);
+  return <BotAvatar bot={bot ?? { name: icon.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />;
+}
+
+type Leads = Extract<LineOpens, { kind: "dm" | "thread" }>;
+
+function useLineOpener(botId: string, opens: Leads): () => void {
+  const { state, dispatch } = useStore();
+  const openDm = useOpenDm();
+  const openHelper = useOpenHelper();
+  return () => {
+    if (opens.kind === "dm") return openDm({ botId, withBotId: opens.withBotId, at: opens.at });
+    const { threadId, messageId } = opens;
+    const dm = dmOfThread(state.bots, threadId);
+    if (dm) return openDm({ ...dm, ...(messageId ? { at: { threadId, messageId } } : {}) });
+    if (!state.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId))) return void openThread(dispatch, opens, state);
+    openHelper(opens);
+    if (messageId) dispatch({ type: "focusMessage", threadId, messageId });
+  };
+}
+
+interface RowProps {
+  line: EventLine;
+  botId: string;
+  behind?: ReactNode;
+  beside?: ReactNode;
+  data: { [data: `data-${string}`]: string | undefined };
+}
+
+function LeadingRow({ opens, ...row }: RowProps & { opens: Leads }) {
+  return <Row {...row} leads={useLineOpener(row.botId, opens)} />;
+}
+
+function Row({ line, behind, beside, data, leads }: RowProps & { leads?: () => void }) {
+  const bots = useContext(StoreContext)?.state.bots ?? [];
+  const [unfolded, setUnfolded] = useState(false);
+  const behindId = useId();
+  const folded = behind ?? (line.opens?.kind === "text" ? <p dir="auto" className="max-w-[min(34rem,100%)] select-text text-center text-balance break-words whitespace-pre-line text-ink-secondary">{line.opens.text}</p> : null);
+  const press = leads ?? (folded ? () => setUnfolded((open) => !open) : undefined);
+  const body = (
+    <>
+      {line.icon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center"><LineFace icon={line.icon} bots={bots} /></span>}
+      <span dir="auto" className="min-w-0 truncate">{line.words}</span>
+      {line.ring && <Loader2 size={12} aria-hidden="true" className="shrink-0 animate-spin text-success" />}
+      {line.arrow && press && <ChevronRight size={12} aria-hidden="true" className={cn("shrink-0 rtl:-scale-x-100", !leads && unfolded && "rotate-90 rtl:rotate-90")} />}
+    </>
+  );
+  const tone = line.tone === "failed" ? "text-danger" : "text-ink-secondary";
+  return (
+    <div {...data} data-event-line="" data-line-tone={line.tone} aria-busy={line.ring || undefined} className={ROW}>
+      <div className="flex max-w-full min-w-0 items-center justify-center gap-0.5">
+        {press
+          ? <button type="button" title={leads ? line.words : undefined} onClick={press} data-thread-chip={line.opens?.kind === "thread" ? line.opens.threadId : undefined}
+              {...(leads ? {} : { "aria-expanded": unfolded, "aria-controls": unfolded ? behindId : undefined })}
+              className={cn(LINE, tone, PRESSABLE, line.tone !== "failed" && "hover:text-ink")}>{body}</button>
+          : <span title={line.words} className={cn(LINE, tone)}>{body}</span>}
+        {beside}
+      </div>
+      {!leads && unfolded && folded && <div id={behindId} className="flex w-full min-w-0 flex-col items-center gap-1">{folded}</div>}
+    </div>
+  );
+}
+
+export function EventRow({ line, botId, behind, beside, ...data }: Omit<RowProps, "data"> & RowProps["data"]) {
+  const opens = line.opens;
+  const row = { line, botId, behind, beside, data };
+  return opens?.kind === "dm" || opens?.kind === "thread" ? <LeadingRow {...row} opens={opens} /> : <Row {...row} />;
+}

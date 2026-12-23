@@ -981,6 +981,7 @@
   "dm.title": "{a} e {b}",
   "dm.message": "Scrivi a {name}",
   "dm.halfAway": "I messaggi di {name} compariranno quando {device} sarà di nuovo online",
+  "dm.loadFailed": "Impossibile caricare tutti i messaggi.",
   "chats.withBots": "Chat con altri bot",
   "fold.show": "Mostra {count} finiti",
   "fold.hide": "Nascondi finiti",
