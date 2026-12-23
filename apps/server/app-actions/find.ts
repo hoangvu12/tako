@@ -7,7 +7,6 @@ const FILLER = new Set(["a", "an", "the", "to", "in", "on", "of", "for", "from",
 const wordsOf = (text: string): string[] => text.replace(/([a-z0-9])([A-Z])/gu, "$1 $2").toLowerCase().split(/[^\p{L}\p{N}]+/u)
   .filter((word) => word && !FILLER.has(word)).map((word) => word.length > 3 ? word.replace(/(?<=[^s])s$/u, "") : word);
 
-/** Actions that hold the words, the ones that name them before the ones that only mention them. */
 export function findActions(catalog: Catalog, words: string, apps?: readonly string[]): { app: string; action: AppActionListing }[] {
   const wanted = [...new Set(wordsOf(words))];
   if (!wanted.length) return [];

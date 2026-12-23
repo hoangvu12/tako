@@ -10,7 +10,7 @@ import {
   iconPng,
   iconUrlAllowed,
   isPublicAddress,
-  normalizeAppSlug,
+  normalizeAppId,
   normalizeSiteDomain,
   rasterInfo,
   selfContainedSvg,
@@ -35,7 +35,7 @@ function harness(dns: Record<string, string[]>, answers: Record<string, Partial<
   };
   const icons = createSiteIcons({
     dir,
-    logoOf: (app) => ({ gmail: "https://logos.example/gmail.png", local: "https://intranet.example/logo.png" })[app],
+    logoUrlOf: (app) => ({ gmail: "https://logos.example/gmail.png", local: "https://intranet.example/logo.png" })[app],
     resolve: async (host) => (dns[host] ?? []).map(v4),
     fetcher,
     encode: (_type, bytes) => (bytes.equals(RED) ? RED : null),
@@ -127,8 +127,8 @@ describe("an app's logo", () => {
     expect(fetched).toEqual(["https://logos.example/gmail.png @93.184.215.20"]);
     for (const other of ["../etc", "nobody-knows", "local"]) expect(await icons.app(other), other).toBeNull();
     expect(fetched).toHaveLength(1);
-    expect(normalizeAppSlug("Google_Sheets")).toBe("google_sheets");
-    expect(normalizeAppSlug("a/b")).toBeNull();
+    expect(normalizeAppId("Google_Sheets")).toBe("google_sheets");
+    expect(normalizeAppId("a/b")).toBeNull();
   });
 });
 

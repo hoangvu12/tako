@@ -16,7 +16,6 @@ export interface DescribedAction {
   about: string;
   audience?: "human" | "ai" | "both";
   mark?: "READ" | "SEARCH" | "WRITE" | "DESTRUCTIVE";
-  /** Its code names what only a flow has: a pause, a store, other flows. */
   flowOnly: boolean;
   schema: Record<string, unknown>;
 }

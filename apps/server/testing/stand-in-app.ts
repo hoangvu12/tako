@@ -12,22 +12,16 @@ const TOKEN = "stand-in-token-1";
 const VERSION = "1.0.0";
 
 export interface StandInApp {
-  /** For `createAppActions({ catalog })`. */
   catalog: Catalog;
-  /** For a whole server: `DUSK_APP_CATALOG_DIR`. */
   catalogDir: string;
-  /** What a person types to connect it with a key. */
   key: { address: string; token: string };
-  /** What the service holds, and every request it got. */
   notes: { id: string; text: string }[];
   mails: Record<string, unknown>[];
   requests: { method: string; path: string; headers: IncomingMessage["headers"] }[];
-  /** From now on only this token is taken. */
-  setToken(token: string): void;
+  acceptOnlyToken(token: string): void;
   close(): Promise<void>;
 }
 
-/** An app called "stand-in" with a service behind it: its package is downloaded, checked and run like a real one. */
 export async function startStandInApp(): Promise<StandInApp> {
   const folder = mkdtempSync(join(tmpdir(), "stand-in-app-"));
   mkdirSync(join(folder, "package"));
@@ -53,7 +47,7 @@ export async function startStandInApp(): Promise<StandInApp> {
     if (path === "/inside") return answer(200, { ok: false, error: "invalid_auth" });
     const elsewhere = /^\/go\/(.+)$/u.exec(path)?.[1];
     if (elsewhere) { response.writeHead(302, { location: decodeURIComponent(elsewhere) }); return void response.end(); }
-    if (request.headers.authorization !== `Bearer ${token}`) return answer(401, { error: { message: "The token isn't right." } });
+    if (request.headers.authorization !== `Bearer ${token}`) return answer(401, { error: { message: `The app doesn't know ${request.headers.authorization}.` } });
     if (path === "/me") return answer(200, { email: "person@example.com" });
     if (path === "/mails") { mails.push(body); return answer(200, { id: `mail-${mails.length}` }); }
     if (path === "/notes" && request.method === "GET") return answer(200, notes);
@@ -85,9 +79,9 @@ export async function startStandInApp(): Promise<StandInApp> {
     apps: [{
       id: "stand-in", label: "Stand-in", about: "An app for tests.", categories: ["productivity"], actions: actions["stand-in"]!.length,
       ways: [{ kind: "sign-in", fields: [addressField] }, { kind: "key", fields: [addressField, { name: "token", label: "Token", kind: "secret", required: true }] }],
-      package: "stand-in", version: VERSION, main: "index.cjs", logo: "", key: "CUSTOM_AUTH",
+      package: "stand-in", version: VERSION, main: "index.cjs", logo: "", keyAuthType: "CUSTOM_AUTH",
       signIn: { authorizeUrl: "{address}/authorize", tokenUrl: "{address}/token", scopes: ["notes"], pkce: true, parameters: { access_type: "offline", prompt: "consent" } },
-      files: [{ path: "", url: `${address}/package.tgz`, integrity: `sha512-${createHash("sha512").update(archive).digest("base64")}` }],
+      files: [{ unpackInto: "", url: `${address}/package.tgz`, integrity: `sha512-${createHash("sha512").update(archive).digest("base64")}` }],
     }],
     actions,
   };
@@ -96,7 +90,7 @@ export async function startStandInApp(): Promise<StandInApp> {
 
   return {
     catalog, catalogDir: folder, key: { address, token: TOKEN }, notes, mails, requests,
-    setToken: (next) => { token = next; },
+    acceptOnlyToken: (next) => { token = next; },
     async close() {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));

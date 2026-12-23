@@ -5,8 +5,7 @@ import type { AppActionListing, AppListing } from "../../../packages/shared/conn
 import { SERVER_ROOT } from "../proxy-paths.ts";
 import type { AppSignInSpec } from "./contract.ts";
 
-/** One file of an app's package: where it is unpacked inside the package's folder, and the hash npm has for it. */
-export interface CatalogFile { path: string; url: string; integrity: string }
+export interface CatalogFile { unpackInto: string; url: string; integrity: string }
 
 export interface CatalogApp extends AppListing {
   package: string;
@@ -14,10 +13,8 @@ export interface CatalogApp extends AppListing {
   main: string;
   logo: string;
   files: CatalogFile[];
-  /** The package's kind of access behind the way "key". */
-  key?: "SECRET_TEXT" | "CUSTOM_AUTH" | "BASIC_AUTH";
+  keyAuthType?: "SECRET_TEXT" | "CUSTOM_AUTH" | "BASIC_AUTH";
   signIn?: Omit<AppSignInSpec, "package">;
-  /** What the package expects for the fields nobody is asked for. */
   keyDefaults?: Record<string, unknown>;
   signInDefaults?: Record<string, unknown>;
 }

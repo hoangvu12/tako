@@ -75,8 +75,7 @@ describe("running an app's action", () => {
 
   it("says when the app turns the access down, and never repeats the access", async () => {
     const result = await run("list_notes", {}, { access: access("an-old-token-that-ended") });
-    expect(result).toMatchObject({ ok: false, why: "signed-out", status: 401 });
-    expect(JSON.stringify(result)).not.toContain("an-old-token");
+    expect(result).toEqual({ ok: false, why: "signed-out", status: 401, message: "The app doesn't know Bearer •••." });
   });
 
   it("takes a refusal inside a good answer for one", async () => {
@@ -86,7 +85,9 @@ describe("running an app's action", () => {
   it("starts nothing when the last check refuses, the app can't be reached or it was stopped before", async () => {
     const before = app.requests.length;
     expect(await run("add_note", { text: "x" }, { beforeStart: () => { throw new Error("Not allowed any more."); } })).toEqual({ ok: false, why: "not-started", message: "Not allowed any more." });
-    expect(await run("add_note", { text: "x" }, { signal: AbortSignal.abort() })).toMatchObject({ ok: false, why: "not-started" });
+    let lastCheck = false;
+    expect(await run("add_note", { text: "x" }, { signal: AbortSignal.abort(), beforeStart: () => { lastCheck = true; } })).toMatchObject({ ok: false, why: "not-started" });
+    expect(lastCheck).toBe(false);
     const nowhere = actions.accessFor("stand-in", { way: "key", values: { address: `http://127.0.0.1:${await closedPort()}`, token: "t" } });
     expect(await run("add_note", { text: "x" }, { access: nowhere })).toMatchObject({ ok: false, why: "not-started" });
     expect(app.requests.length).toBe(before);

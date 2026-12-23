@@ -11,7 +11,6 @@ const RUNNER = resolveProxy("app-actions/runner");
 
 export type ProcessEnd = RunnerAnswer | { do: "ended"; how: "stopped" | "too-long" | "crashed" | "not-started" };
 
-/** One request to one package, in a process of its own that can read the package and nothing else on the disk. */
 export function askPackage(main: string, folder: string, request: RunnerRequest, options: { signal?: AbortSignal; timeLimitMs?: number } = {}): Promise<ProcessEnd> {
   return new Promise((resolve) => {
     if (options.signal?.aborted) return resolve({ do: "ended", how: "not-started" });

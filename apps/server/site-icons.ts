@@ -256,22 +256,19 @@ export function iconPng(type: string, bytes: Buffer): Buffer | null {
 }
 
 const APP_SLUG = /^[a-z0-9][a-z0-9_-]{0,80}$/;
-/** An app's id, the only thing an app logo is asked for by. */
-export function normalizeAppSlug(value: unknown): string | null {
+export function normalizeAppId(value: unknown): string | null {
   const slug = String(value ?? "").trim().toLowerCase();
   return APP_SLUG.test(slug) ? slug : null;
 }
 
 export interface SiteIcons {
   get(domain: unknown): Promise<Buffer | null>;
-  /** A connectable app's logo as the same 96px PNG: its SVG drawn here once, not in the window on every scroll. */
   app(slug: unknown): Promise<Buffer | null>;
 }
 
-export function createSiteIcons({ dir, logoOf, resolve = resolveAll, fetcher = pinnedGet, encode = iconPng, now = Date.now }: {
+export function createSiteIcons({ dir, logoUrlOf, resolve = resolveAll, fetcher = pinnedGet, encode = iconPng, now = Date.now }: {
   dir: string;
-  /** Where an app's logo is, from the list of apps. */
-  logoOf: (app: string) => string | undefined;
+  logoUrlOf: (app: string) => string | undefined;
   resolve?: IconResolver;
   fetcher?: IconFetcher;
   encode?: (type: string, bytes: Buffer) => Buffer | null;
@@ -365,8 +362,8 @@ export function createSiteIcons({ dir, logoOf, resolve = resolveAll, fetcher = p
       return domain ? once(domain, () => find(domain)) : Promise.resolve(null);
     },
     app(value) {
-      const slug = normalizeAppSlug(value);
-      const address = slug && logoOf(slug);
+      const slug = normalizeAppId(value);
+      const address = slug && logoUrlOf(slug);
       return address ? once(`app:${slug}`, () => findAppLogo(address)) : Promise.resolve(null);
     },
   };

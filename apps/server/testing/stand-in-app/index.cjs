@@ -1,5 +1,4 @@
 "use strict";
-// An app package of our own in the shape of an Activepieces one, for tests. Its address and token come with the account.
 
 const text = (displayName, required = true, more = {}) => ({ type: "SHORT_TEXT", displayName, required, ...more });
 const partOf = (auth) => ({ address: auth.props.address, token: auth.access_token ?? auth.props.token });
@@ -17,8 +16,7 @@ async function call(auth, method, path, body, headers = {}) {
   const url = /^https?:/u.test(path) ? path : `${address.replace(/\/$/u, "")}/${path.replace(/^\//u, "")}`;
   const response = await fetch(url, { method, redirect: "follow", headers: { "content-type": "application/json", ...headers, authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
   const said = await response.text();
-  let answer = said;
-  try { answer = JSON.parse(said); } catch { /* the test service also answers with files */ }
+  const answer = JSON.parse(said);
   console.log("package printing", token, said);
   if (!response.ok) throw new HttpError(response.status, answer);
   return answer;

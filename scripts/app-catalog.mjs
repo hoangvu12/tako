@@ -1,8 +1,5 @@
-// Writes apps/server/app-actions/catalog from every Activepieces package. It loads third-party code, each package in the restricted
-// process that also runs actions, so run it in a sandbox: node scripts/app-catalog.mjs
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -12,7 +9,8 @@ import { createPackageStore } from "../apps/server/app-actions/packages.ts";
 
 const run = promisify(execFile);
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../apps/server/app-actions/catalog");
-const WORK = process.env.APP_CATALOG_WORK ?? mkdtempSync(join(tmpdir(), "app-catalog-"));
+const WORK = process.env.APP_CATALOG_WORK;
+if (!WORK) throw new Error("This downloads and loads every package of Activepieces: run it in a sandbox, with APP_CATALOG_WORK set to a folder there for the downloads.");
 const PREFIX = /^@activepieces\/(?:piece-)?/u;
 
 const IDS = JSON.parse(readFileSync(join(OUT, "ids.json"), "utf8"));
@@ -41,7 +39,6 @@ async function each(list, atOnce, work) {
   await Promise.all(Array.from({ length: atOnce }, async () => { for (let item = queue.shift(); item; item = queue.shift()) await work(item); }));
 }
 
-/** Where npm would put each dependency, from its own lock file; no dependency is installed and no script runs. */
 async function dependencyFiles(name, record) {
   if (!Object.keys(record.dependencies ?? {}).length) return { files: [] };
   const project = join(WORK, "locks", name.replace(PREFIX, ""));
@@ -51,7 +48,7 @@ async function dependencyFiles(name, record) {
   const locked = Object.entries(JSON.parse(readFileSync(join(project, "package-lock.json"), "utf8")).packages).filter(([path]) => path);
   if (locked.some(([path]) => /node_modules\/(?:playwright|puppeteer)/u.test(path))) return { reason: "needs a browser" };
   if (locked.some(([, one]) => one.hasInstallScript || one.os || one.cpu)) return { reason: "native code" };
-  return { files: locked.map(([path, one]) => ({ path, url: one.resolved, integrity: one.integrity })) };
+  return { files: locked.map(([unpackInto, one]) => ({ unpackInto, url: one.resolved, integrity: one.integrity })) };
 }
 
 const KINDS = { LONG_TEXT: "long-text", SECRET_TEXT: "secret", NUMBER: "number", CHECKBOX: "yes-no", STATIC_DROPDOWN: "choice" };
@@ -71,14 +68,14 @@ function fieldsOf(auth) {
   return { fields, defaults };
 }
 
-/** Fields that have a default are filled in and not asked: the shared sign-ins work only with it (Microsoft's cloud and tenant). */
 function signInOf(auth) {
   const { fields, defaults } = fieldsOf(auth);
   const filled = (text) => text.replace(/\{(\w+)\}/gu, (whole, name) => defaults[name] ?? whole);
   const parameters = { access_type: "offline", prompt: "consent", ...auth.extra, ...(auth.prompt ? { prompt: auth.prompt } : {}) };
   if (parameters.prompt === "omit") delete parameters.prompt;
+  const fieldsToAsk = fields.filter((field) => field.required && !(field.name in defaults));
   return {
-    way: { kind: "sign-in", fields: fields.filter((field) => !(field.name in defaults) && field.required) },
+    way: { kind: "sign-in", fields: fieldsToAsk },
     signIn: {
       authorizeUrl: filled(auth.authorizeUrl), tokenUrl: filled(auth.tokenUrl), scopes: auth.scopes.map(filled), pkce: auth.pkce, parameters,
       ...(auth.authorizationMethod ? { authorizationMethod: auth.authorizationMethod } : {}),
@@ -100,7 +97,7 @@ function waysOf(described, shared) {
   if (key) {
     const { fields, defaults } = fieldsOf(key);
     found.ways.push({ kind: "key", fields, ...(key.help ? { help: key.help } : {}) });
-    found.key = key.type;
+    found.keyAuthType = key.type;
     if (Object.keys(defaults).length) found.keyDefaults = defaults;
   }
   if (!described.auth.length) found.ways.push({ kind: "none" });
@@ -141,7 +138,7 @@ await each(pieces, 24, async (piece) => {
   const record = await getJson(`https://registry.npmjs.org/${piece.name}/${piece.version}`);
   const dependencies = await dependencyFiles(piece.name, record);
   if (dependencies.reason) return leave(dependencies.reason, short);
-  const files = [{ path: "", url: record.dist.tarball, integrity: record.dist.integrity }, ...dependencies.files];
+  const files = [{ unpackInto: "", url: record.dist.tarball, integrity: record.dist.integrity }, ...dependencies.files];
   const main = (record.main ?? "src/index.js").replace(/^\.\//u, "");
   const folder = await store.folder({ package: piece.name, version: piece.version, files });
   const described = await askPackage(main, folder, { do: "describe" });

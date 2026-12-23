@@ -237,7 +237,6 @@ function fileFrom(value: unknown, prop: Prop, files: Map<string, WireFile>): unk
     : { filename: file.name, data, extension, base64: file.base64 };
 }
 
-/** What `value` becomes for the package, or undefined when it doesn't fit the field. */
 function fitted(prop: Prop, value: unknown, files: Map<string, WireFile>, where: string): unknown {
   switch (prop.type) {
     case "NUMBER": {

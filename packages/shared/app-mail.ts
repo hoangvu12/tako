@@ -20,7 +20,6 @@ export interface AppMail {
 }
 
 interface Attached {
-  /** The field with the list of files; without it the call has one file at most. */
   list?: string;
   file: string;
   name?: string;
@@ -32,25 +31,20 @@ interface Fields {
   cc?: string;
   bcc?: string;
   subject?: string;
-  /** Only one of them may be filled in. */
-  body: readonly string[];
+  bodyOneOf: readonly string[];
   from?: string;
   fromName?: string;
   attached?: Attached;
-  /** Fields that say how the text is written or where the reply belongs, and nothing about what is sent. */
-  notOnCard?: readonly string[];
+  formatOrThreadFields?: readonly string[];
 }
 
 interface MailAction {
   how: AppMail["how"];
   fields?: Fields;
   certain?: true;
-  /** With this field on, the action only saves a draft. */
-  draftSwitch?: string;
-  /** The field that names the saved draft to send. */
-  draftId?: string;
-  /** Filled in, the mail is a reply. */
-  replyTo?: string;
+  savesDraftWhenOn?: string;
+  draftIdField?: string;
+  replyWhenFilled?: string;
   toEveryone?: (input: Record<string, unknown>) => boolean;
 }
 
@@ -59,41 +53,41 @@ const newMail = (fields: Fields, more: Partial<MailAction> = {}): MailAction => 
 
 const ACTIONS: Readonly<Record<string, MailAction>> = {
   "gmail/gmail_send_email": newMail(
-    { app: "Gmail", to: "receiver", cc: "cc", bcc: "bcc", subject: "subject", body: ["body"], from: "from", fromName: "sender_name", attached: FILE_LIST, notOnCard: ["body_type", "in_reply_to", "draft"] },
-    { draftSwitch: "draft", replyTo: "in_reply_to" },
+    { app: "Gmail", to: "receiver", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["body"], from: "from", fromName: "sender_name", attached: FILE_LIST, formatOrThreadFields: ["body_type", "in_reply_to", "draft"] },
+    { savesDraftWhenOn: "draft", replyWhenFilled: "in_reply_to" },
   ),
   "gmail/gmail_reply_to_thread": {
     how: "reply", certain: true, toEveryone: (input) => input.reply_type === "reply_all",
-    fields: { app: "Gmail", body: ["body"], fromName: "sender_name", attached: { file: "attachment", name: "attachment_name" }, notOnCard: ["message_id", "reply_type", "body_type"] },
+    fields: { app: "Gmail", bodyOneOf: ["body"], fromName: "sender_name", attached: { file: "attachment", name: "attachment_name" }, formatOrThreadFields: ["message_id", "reply_type", "body_type"] },
   },
   "gmail/gmail_forward_message": { how: "forward", certain: true },
-  "gmail/gmail_send_draft": { how: "draft", certain: true, draftId: "draft_id" },
-  "outlook/outlook_send_email": newMail({ app: "Outlook", to: "recipients", cc: "ccRecipients", bcc: "bccRecipients", subject: "subject", body: ["body"], attached: { list: "attachments", file: "file", name: "fileName" }, notOnCard: ["bodyFormat"] }),
-  "outlook/outlook_reply_to_message": { how: "reply", certain: true, fields: { app: "Outlook", cc: "ccRecipients", body: ["comment"], notOnCard: ["messageId"] } },
-  "outlook/outlook_reply_all_to_message": { how: "reply", certain: true, toEveryone: () => true, fields: { app: "Outlook", body: ["comment"], notOnCard: ["messageId"] } },
+  "gmail/gmail_send_draft": { how: "draft", certain: true, draftIdField: "draft_id" },
+  "outlook/outlook_send_email": newMail({ app: "Outlook", to: "recipients", cc: "ccRecipients", bcc: "bccRecipients", subject: "subject", bodyOneOf: ["body"], attached: { list: "attachments", file: "file", name: "fileName" }, formatOrThreadFields: ["bodyFormat"] }),
+  "outlook/outlook_reply_to_message": { how: "reply", certain: true, fields: { app: "Outlook", cc: "ccRecipients", bodyOneOf: ["comment"], formatOrThreadFields: ["messageId"] } },
+  "outlook/outlook_reply_all_to_message": { how: "reply", certain: true, toEveryone: () => true, fields: { app: "Outlook", bodyOneOf: ["comment"], formatOrThreadFields: ["messageId"] } },
   "outlook/outlook_forward_message": { how: "forward", certain: true },
-  "outlook/outlook_send_draft": { how: "draft", certain: true, draftId: "messageId" },
+  "outlook/outlook_send_draft": { how: "draft", certain: true, draftIdField: "messageId" },
 
-  "amazon-ses/send_email": newMail({ app: "Amazon SES", to: "toAddresses", cc: "ccAddresses", bcc: "bccAddresses", subject: "subject", body: ["htmlBody", "textBody"], from: "fromEmailAddress", notOnCard: ["bodyFormat"] }),
-  "azure-communication-services/send_email": { how: "new", fields: { app: "Azure", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["content"], from: "from", notOnCard: ["content_type"] } },
-  "bird/email_send": newMail({ app: "Bird", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["html", "text"], from: "from", attached: { list: "attachments", file: "file", name: "filename" } }),
-  "brevo/send_transactional_email": newMail({ app: "Brevo", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["html_content", "text_content"], from: "sender_email", fromName: "sender_name" }),
-  "elastic_email/send_email": newMail({ app: "Elastic Email", to: "recipients", subject: "subject", body: ["bodyContent"], from: "from", notOnCard: ["bodyContentType"] }),
-  "emailit/send_email_ai": newMail({ app: "Emailit", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["html", "text"], from: "from_email", fromName: "from_name" }),
-  "front/sendMessage": newMail({ app: "Front", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["body"], attached: { list: "attachments", file: "file" }, notOnCard: ["channel_id"] }),
-  "front/sendReply": { how: "reply", certain: true, fields: { app: "Front", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["body"], attached: { list: "attachments", file: "file" }, notOnCard: ["conversation_id", "channel_id", "author_id"] } },
-  "lobstermail/send_email": newMail({ app: "LobsterMail", to: "to", cc: "cc", subject: "subject", body: ["body_html", "body_text"], from: "from", notOnCard: ["in_reply_to", "thread_id"] }, { replyTo: "in_reply_to" }),
-  "maileroo/maileroo_send_email": newMail({ app: "Maileroo", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["html", "plain"], from: "from", fromName: "from_name" }),
-  "mailchain/sendEmail": { how: "new", fields: { app: "Mailchain", to: "to", subject: "subject", body: ["content"] } },
-  "mailgun/send_email": newMail({ app: "Mailgun", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["html", "text"], from: "from", notOnCard: ["domain"] }),
-  "plunk/send_transactional_email": newMail({ app: "Plunk", to: "to", subject: "subject", body: ["body"], from: "from", fromName: "name" }),
-  "postmark/send_email": newMail({ app: "Postmark", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["htmlBody", "textBody"], from: "from" }),
-  "resend/send_email": newMail({ app: "Resend", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["content"], from: "from", fromName: "from_name", notOnCard: ["content_type"] }),
-  "salesforce/send_email_message": newMail({ app: "Salesforce", to: "email_addresses", subject: "subject", body: ["body"], from: "sender_address", notOnCard: ["sender_type", "use_line_breaks"] }),
-  "sendgrid/send_email": newMail({ app: "SendGrid", to: "to", subject: "subject", body: ["content"], from: "from", fromName: "from_name", attached: FILE_LIST, notOnCard: ["content_type"] }),
-  "servicenow/send_email": { how: "new", fields: { app: "ServiceNow", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["body"], from: "from" } },
-  "smtp/send-email": { how: "new", fields: { app: "Email", to: "to", cc: "cc", bcc: "bcc", subject: "subject", body: ["body"], from: "from", fromName: "senderName", attached: FILE_LIST, notOnCard: ["body_type"] } },
-  "useinbox/send_transactional_email": newMail({ app: "INBOX", to: "toEmail", subject: "subject", body: ["htmlContent"], from: "fromEmail", fromName: "fromName" }),
+  "amazon-ses/send_email": newMail({ app: "Amazon SES", to: "toAddresses", cc: "ccAddresses", bcc: "bccAddresses", subject: "subject", bodyOneOf: ["htmlBody", "textBody"], from: "fromEmailAddress", formatOrThreadFields: ["bodyFormat"] }),
+  "azure-communication-services/send_email": { how: "new", fields: { app: "Azure", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["content"], from: "from", formatOrThreadFields: ["content_type"] } },
+  "bird/email_send": newMail({ app: "Bird", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["html", "text"], from: "from", attached: { list: "attachments", file: "file", name: "filename" } }),
+  "brevo/send_transactional_email": newMail({ app: "Brevo", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["html_content", "text_content"], from: "sender_email", fromName: "sender_name" }),
+  "elastic_email/send_email": newMail({ app: "Elastic Email", to: "recipients", subject: "subject", bodyOneOf: ["bodyContent"], from: "from", formatOrThreadFields: ["bodyContentType"] }),
+  "emailit/send_email_ai": newMail({ app: "Emailit", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["html", "text"], from: "from_email", fromName: "from_name" }),
+  "front/sendMessage": newMail({ app: "Front", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["body"], attached: { list: "attachments", file: "file" }, formatOrThreadFields: ["channel_id"] }),
+  "front/sendReply": { how: "reply", certain: true, fields: { app: "Front", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["body"], attached: { list: "attachments", file: "file" }, formatOrThreadFields: ["conversation_id", "channel_id", "author_id"] } },
+  "lobstermail/send_email": newMail({ app: "LobsterMail", to: "to", cc: "cc", subject: "subject", bodyOneOf: ["body_html", "body_text"], from: "from", formatOrThreadFields: ["in_reply_to", "thread_id"] }, { replyWhenFilled: "in_reply_to" }),
+  "maileroo/maileroo_send_email": newMail({ app: "Maileroo", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["html", "plain"], from: "from", fromName: "from_name" }),
+  "mailchain/sendEmail": { how: "new", fields: { app: "Mailchain", to: "to", subject: "subject", bodyOneOf: ["content"] } },
+  "mailgun/send_email": newMail({ app: "Mailgun", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["html", "text"], from: "from", formatOrThreadFields: ["domain"] }),
+  "plunk/send_transactional_email": newMail({ app: "Plunk", to: "to", subject: "subject", bodyOneOf: ["body"], from: "from", fromName: "name" }),
+  "postmark/send_email": newMail({ app: "Postmark", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["htmlBody", "textBody"], from: "from" }),
+  "resend/send_email": newMail({ app: "Resend", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["content"], from: "from", fromName: "from_name", formatOrThreadFields: ["content_type"] }),
+  "salesforce/send_email_message": newMail({ app: "Salesforce", to: "email_addresses", subject: "subject", bodyOneOf: ["body"], from: "sender_address", formatOrThreadFields: ["sender_type", "use_line_breaks"] }),
+  "sendgrid/send_email": newMail({ app: "SendGrid", to: "to", subject: "subject", bodyOneOf: ["content"], from: "from", fromName: "from_name", attached: FILE_LIST, formatOrThreadFields: ["content_type"] }),
+  "servicenow/send_email": { how: "new", fields: { app: "ServiceNow", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["body"], from: "from" } },
+  "smtp/send-email": { how: "new", fields: { app: "Email", to: "to", cc: "cc", bcc: "bcc", subject: "subject", bodyOneOf: ["body"], from: "from", fromName: "senderName", attached: FILE_LIST, formatOrThreadFields: ["body_type"] } },
+  "useinbox/send_transactional_email": newMail({ app: "INBOX", to: "toEmail", subject: "subject", bodyOneOf: ["htmlContent"], from: "fromEmail", fromName: "fromName" }),
 
   "convertkit/kit_create_broadcast": { how: "new" },
   "convertkit/kit_update_broadcast": { how: "new" },
@@ -119,8 +113,7 @@ const ACTIONS: Readonly<Record<string, MailAction>> = {
   "zoho_desk/zoho_desk_send_ticket_reply": { how: "reply" },
 };
 
-/** Every action here that isn't a read counts as mail until it's in one of the two lists. */
-const MAILBOXES: ReadonlySet<string> = new Set(["gmail", "outlook", "imap", "lobstermail"]);
+const MAIL_UNLESS_LISTED: ReadonlySet<string> = new Set(["gmail", "outlook", "imap", "lobstermail"]);
 
 const SENDS_NOTHING: ReadonlySet<string> = new Set(Object.entries({
   gmail: `gmail_create_draft gmail_update_draft gmail_delete_draft gmail_stop_watch gmail_archive_message gmail_get_or_create_label gmail_modify_labels
@@ -136,8 +129,7 @@ const SENDS_NOTHING: ReadonlySet<string> = new Set(Object.entries({
   mailjet: "mailjet_cancel_campaign_draft_schedule",
 }).flatMap(([app, actions]) => actions.trim().split(/\s+/u).map((action) => `${app}/${action}`)));
 
-/** Apps that are there to send mail, so a call to their API that changes something may be one. */
-const SENDS_MAIL_BY_API: ReadonlySet<string> = new Set([...MAILBOXES, ...Object.keys(ACTIONS).map((key) => key.split("/")[0]!),
+const SENDS_MAIL_BY_API: ReadonlySet<string> = new Set([...MAIL_UNLESS_LISTED, ...Object.keys(ACTIONS).map((key) => key.split("/")[0]!),
   "campaign-monitor", "constant_contact", "loops", "mailchimp", "mailjet", "sender", "zoho_campaigns"]);
 
 const RAW_SEND = /send_?mail|mail\/send|(?:messages|drafts|emails)\/send/iu;
@@ -180,14 +172,14 @@ function senderOf({ from, fromName }: Fields, input: Record<string, unknown>): s
   return name && address ? `${name} <${address}>` : name || address;
 }
 
-const filledBodies = (fields: Fields, input: Record<string, unknown>) => fields.body.filter((name) => !isEmpty(input[name]));
+const filledBodies = (fields: Fields, input: Record<string, unknown>) => fields.bodyOneOf.filter((name) => !isEmpty(input[name]));
 
 function reviewOf(action: MailAction, fields: Fields, input: unknown): AppMailReview | null {
   if (!isRecord(input)) return null;
-  const known = new Set([fields.to, fields.cc, fields.bcc, fields.subject, ...fields.body, fields.from, fields.fromName, fields.attached?.list ?? fields.attached?.file,
-    fields.attached?.list ? undefined : fields.attached?.name, ...(fields.notOnCard ?? [])]);
+  const known = new Set([fields.to, fields.cc, fields.bcc, fields.subject, ...fields.bodyOneOf, fields.from, fields.fromName, fields.attached?.list ?? fields.attached?.file,
+    fields.attached?.list ? undefined : fields.attached?.name, ...(fields.formatOrThreadFields ?? [])]);
   if (Object.keys(input).some((name) => !known.has(name) && !isEmpty(input[name]))) return null;
-  const single = [fields.subject, ...fields.body, fields.from, fields.fromName].filter((name) => name !== undefined);
+  const single = [fields.subject, ...fields.bodyOneOf, fields.from, fields.fromName].filter((name) => name !== undefined);
   if (single.some((name) => !isEmpty(input[name]) && typeof input[name] !== "string")) return null;
 
   const [body, second] = filledBodies(fields, input);
@@ -195,7 +187,7 @@ function reviewOf(action: MailAction, fields: Fields, input: unknown): AppMailRe
   const [to, cc, bcc] = [fields.to, fields.cc, fields.bcc].map((name) => name ? addressesIn(input[name]) : []);
   const files = filesIn(fields.attached, input);
   if (!to || !cc || !bcc || !files) return null;
-  const reply = action.how === "reply" || Boolean(action.replyTo && !isEmpty(input[action.replyTo]));
+  const reply = action.how === "reply" || Boolean(action.replyWhenFilled && !isEmpty(input[action.replyWhenFilled]));
   if (!to.length && !cc.length && !bcc.length && !reply) return null;
   const from = senderOf(fields, input);
   return {
@@ -209,7 +201,6 @@ function howOf(words: string): AppMail["how"] {
   return /forward/u.test(words) ? "forward" : /reply/u.test(words) ? "reply" : /draft/u.test(words) ? "draft" : "new";
 }
 
-/** Whether an app action sends mail, and what it would send. It would rather call too much mail than too little. */
 export function appMailOf(call: ConnectorCall): AppMail | null {
   const { app, arguments: input } = call;
   if (!app || app.effect === "read") return null;
@@ -220,17 +211,16 @@ export function appMailOf(call: ConnectorCall): AppMail | null {
   const key = `${app.id}/${app.action}`;
   const action = ACTIONS[key];
   if (action) {
-    if (action.draftSwitch && isRecord(input) && input[action.draftSwitch] === true) return null;
+    if (action.savesDraftWhenOn && isRecord(input) && input[action.savesDraftWhenOn] === true) return null;
     const review = action.fields ? reviewOf(action, action.fields, input) : null;
-    const draftId = action.draftId && isRecord(input) ? input[action.draftId] : undefined;
+    const draftId = action.draftIdField && isRecord(input) ? input[action.draftIdField] : undefined;
     return { how: review?.reply ? "reply" : action.how, review, ...(action.certain ? { certain: true } : {}), ...(typeof draftId === "string" && draftId.trim() ? { draftId: draftId.trim() } : {}) };
   }
   if (SENDS_NOTHING.has(key)) return null;
   const words = wordsOf(app.action);
-  return MAILBOXES.has(app.id) || (SENDING.test(words) && MAIL_NOUN.test(words)) ? { how: howOf(words), review: null } : null;
+  return MAIL_UNLESS_LISTED.has(app.id) || (SENDING.test(words) && MAIL_NOUN.test(words)) ? { how: howOf(words), review: null } : null;
 }
 
-/** The arguments the mail goes out with once the person's edits are in; null when the call's mail can't be read, so there was nothing to edit. */
 export function editedAppMail(call: ConnectorCall, edits: EmailEdits): Record<string, unknown> | null {
   const input = call.arguments;
   const fields = call.app && ACTIONS[`${call.app.id}/${call.app.action}`]?.fields;
