@@ -12,6 +12,7 @@ import { parseArgs, promisify } from "node:util";
 import { browserBundlePaths, browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
 import { REAL_ENGINES } from "../apps/server/engine-guard.ts";
 import { pdfFixture } from "../apps/server/testing/pdf-fixture.ts";
+import { buildZip } from "../apps/server/testing/zip-fixture.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: { "browser-bundle": { type: "string" } } });
@@ -174,27 +175,33 @@ try {
   proxyReport = { error: String((error && error.message) || error) };
 }
 
-const pdfProbe = join(staging, "server", "probe-pdf-worker.mjs");
-writeFileSync(pdfProbe, [
+const documentProbe = join(staging, "server", "probe-document-worker.mjs");
+writeFileSync(documentProbe, [
+  'import { readFileSync } from "node:fs";',
+  'import { extname } from "node:path";',
   'import { Worker } from "node:worker_threads";',
-  `const data = Uint8Array.from(Buffer.from(${JSON.stringify(pdfFixture(["Built-in PDF: café €1080", "Second page: INV-2291"]).toString("base64"))}, "base64"));`,
-  'const worker = new Worker(new URL("./pdf-text.worker.js", import.meta.url), { workerData: data, execArgv: [], stdout: true, stderr: true, resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 16 } });',
+  'const [name, path] = process.argv.slice(2);',
+  'const workerData = name === "pdf-text" ? Uint8Array.from(readFileSync(path)) : { path, extension: extname(path) };',
+  'const worker = new Worker(new URL(`./${name}.worker.js`, import.meta.url), { workerData, execArgv: [], stdout: true, stderr: true, resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 16 } });',
   'worker.stdout.resume(); worker.stderr.resume();',
   'const timer = setTimeout(() => { void worker.terminate(); process.exitCode = 1; }, 10000);',
   'worker.on("message", reply => { if (reply.ready) return; console.log(JSON.stringify(reply)); clearTimeout(timer); void worker.terminate(); });',
   'worker.once("error", error => { clearTimeout(timer); console.error(error.message); process.exitCode = 1; });',
 ].join("\n"));
-let pdfReport = null;
-const pdfRuntime = process.env.DUSK_SMOKE_PDF_RUNTIME ?? process.execPath;
-const pdfEnv = { ...fixtureEnv, ELECTRON_RUN_AS_NODE: "1" };
-try {
-  const { stdout } = await promisify(execFile)(pdfRuntime, [pdfProbe], { cwd: staging, env: pdfEnv, timeout: 15_000 });
-  pdfReport = JSON.parse(stdout);
-  const unicodePdf = readFileSync(join(root, "apps", "server", "testing", "fixtures", "unicode-cmap.pdf")).toString("base64");
-  writeFileSync(pdfProbe, readFileSync(pdfProbe, "utf8").replace(pdfFixture(["Built-in PDF: café €1080", "Second page: INV-2291"]).toString("base64"), unicodePdf));
-  const unicode = await promisify(execFile)(pdfRuntime, [pdfProbe], { cwd: staging, env: pdfEnv, timeout: 15_000 });
-  pdfReport.unicode = JSON.parse(unicode.stdout).text;
-} catch (error) { pdfReport = { error: String(error) }; }
+const workerRuntime = process.env.DUSK_SMOKE_PDF_RUNTIME ?? process.execPath;
+const workerEnv = { ...fixtureEnv, ELECTRON_RUN_AS_NODE: "1" };
+async function packagedText(worker, path) {
+  try {
+    const { stdout } = await promisify(execFile)(workerRuntime, [documentProbe, worker, path], { cwd: staging, env: workerEnv, timeout: 15_000 });
+    return JSON.parse(stdout).text;
+  } catch (error) { return String(error); }
+}
+const pdfFile = join(staging, "probe.pdf"), wordFile = join(staging, "probe.docx");
+writeFileSync(pdfFile, pdfFixture(["Built-in PDF: café €1080", "Second page: INV-2291"]));
+writeFileSync(wordFile, buildZip([{ name: "word/document.xml", data: "<w:p><w:r><w:t>Agenda: budget review</w:t></w:r></w:p>" }]));
+const pdfWords = await packagedText("pdf-text", pdfFile);
+const unicodePdfWords = await packagedText("pdf-text", join(root, "apps", "server", "testing", "fixtures", "unicode-cmap.pdf"));
+const wordFileWords = await packagedText("office-text", wordFile);
 
 const pictureProbe = join(staging, "server", "probe-picture-worker.mjs");
 writeFileSync(pictureProbe, [
@@ -209,7 +216,7 @@ writeFileSync(pictureProbe, [
 ].join("\n"));
 let pictureReport = null;
 try {
-  const { stdout } = await promisify(execFile)(pdfRuntime, [pictureProbe], { cwd: staging, env: pdfEnv, timeout: 40_000 });
+  const { stdout } = await promisify(execFile)(workerRuntime, [pictureProbe], { cwd: staging, env: workerEnv, timeout: 40_000 });
   pictureReport = JSON.parse(stdout);
 } catch (error) { pictureReport = { error: String(error) }; }
 
@@ -455,8 +462,13 @@ if (pictureReport?.w?.join() !== "200,200,200,200" || !pictureStarts.every((star
   process.exit(1);
 }
 
-if (!pdfReport?.text?.includes("café €1080") || !pdfReport.text.includes("Second page: INV-2291") || !pdfReport.unicode?.includes("你好 世界")) {
-  console.error("The packaged PDF worker did not read both pages without node_modules:", pdfReport);
+if (!pdfWords?.includes("café €1080") || !pdfWords.includes("Second page: INV-2291") || !unicodePdfWords?.includes("你好 世界")) {
+  console.error("The packaged PDF worker did not read both pages without node_modules:", pdfWords, unicodePdfWords);
+  process.exit(1);
+}
+
+if (wordFileWords !== "Agenda: budget review") {
+  console.error("The packaged Office worker did not read a Word file without node_modules:", wordFileWords);
   process.exit(1);
 }
 

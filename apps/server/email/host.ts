@@ -35,7 +35,7 @@ export interface EmailBot {
 export interface EmailHostDeps {
   service: EmailService;
   dataDir: string;
-  bot(id: string): EmailBot | undefined | null;
+  bot(id: string, threadId: string): EmailBot | undefined | null;
   appendMessage(threadId: string, message: Record<string, unknown>): void;
   /** The bot's own folders a message it sends may attach files from. */
   attachableRoots?(botId: string, threadId: string): string[];
@@ -133,7 +133,7 @@ export function createEmailHost(deps: EmailHostDeps) {
     mounts,
 
     async sendApproved(email: CardEmail, files: MailFile[]): Promise<MailOutcome> {
-      const bot = deps.bot(email.botId);
+      const bot = deps.bot(email.botId, email.threadId);
       const access = bot && emailAccess(bot, email.call.slug);
       if (!access?.ok) return { outcome: "failed", reason: access?.text ?? "This bot no longer exists." };
       const mailbox = service.store.get(email.ownMailbox ?? "");
@@ -163,7 +163,7 @@ export function createEmailHost(deps: EmailHostDeps) {
     async handle(body: unknown, capability: { botId: string; threadId: string }, assertActive: () => void): Promise<{ tools: EmailTool[]; instructions: string } | EmailToolResult> {
       const request = (body ?? {}) as { method?: unknown; params?: unknown };
       // Re-read the live bot on every call, so a permission change wins over a request authenticated under the old one.
-      const verdict = (name: string): Verdict => { const bot = deps.bot(capability.botId); return bot ? emailAccess(bot, name) : { ok: false, text: "This bot no longer exists.", rule: "bot" }; };
+      const verdict = (name: string): Verdict => { const bot = deps.bot(capability.botId, capability.threadId); return bot ? emailAccess(bot, name) : { ok: false, text: "This bot no longer exists.", rule: "bot" }; };
       if (request.method === "tools/list") {
         assertActive();
         return { tools: EMAIL_TOOLS.filter((tool) => verdict(tool.name).ok), instructions: EMAIL_INSTRUCTIONS };
@@ -176,7 +176,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       const name = params.name;
       assertActive();
       const allowed = verdict(name);
-      const bot = deps.bot(capability.botId);
+      const bot = deps.bot(capability.botId, capability.threadId);
       appendDecision(deps.dataDir, { threadId: capability.threadId, botId: capability.botId, ...(bot ? { botName: bot.name } : {}), tool: name, decision: allowed.ok ? "auto-approved" : "auto-denied", source: "connector-scope", rule: allowed.rule });
       if (!allowed.ok) return emailError(allowed.text);
       const mailbox = account(args.account);

@@ -5,6 +5,7 @@ import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { jobFilesSchema } from "../runtime/store.ts";
+import { botApps } from "./persona.ts";
 
 export const remoteScope = z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() });
 const modelSelection = z.object({ instanceId: z.string().min(1), model: z.string().min(1) });
@@ -30,6 +31,7 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     plain: z.boolean(),
     approvalMode: z.enum(APPROVAL_MODES),
     toolScope: remoteScope.optional(),
+    apps: botApps.optional(),
     computerAllowed: z.boolean(),
     depth: z.number().int().min(1).default(1),
     outside: z.boolean().default(false),

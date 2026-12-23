@@ -69,9 +69,10 @@ export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
 export function keepDefaultAccount(app: string, accounts: readonly ConnectedAccount[], dir = DATA_DIR): void {
   const { [app]: held } = readAccountChoices(dir).defaults;
   const own = accounts.filter((account) => account.app === app);
-  if (held && (isDirectLink(held) || own.some((account) => account.id === held))) return;
-  const next = own.length === 1 ? own[0]!.id : null;
-  if (next || held) setAccountChoice({ slug: app, accountId: next }, dir);
+  const defaultStillConnected = held && (isDirectLink(held) || own.some((account) => account.id === held));
+  if (defaultStillConnected) return;
+  const onlyAccount = own.length === 1 ? own[0]!.id : null;
+  if (onlyAccount || held) setAccountChoice({ slug: app, accountId: onlyAccount }, dir);
 }
 
 const entries = (choices: AccountChoices) => Object.keys(choices.defaults).length

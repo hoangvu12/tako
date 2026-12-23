@@ -51,6 +51,17 @@ describe("a turn's Email tools", () => {
     expect(existsSync(two)).toBe(true);
   });
 
+  it("a thread with limits of its own gets no mailbox the bot may use elsewhere", async () => {
+    const { service, dataDir } = await fixture();
+    const host = createEmailHost({ service, dataDir, run: ALL_READS, appendMessage: () => {}, markOutside: () => {}, reviewSend: async () => ({ ok: true }),
+      bot: (_id, threadId) => ({ id: "b1", name: "Ada", color: "blue", ...(threadId === "limited" ? { connectorScopes: { apps: { slack: "read" as const } } } : {}) }) });
+    const ask = (threadId: string, request: Record<string, unknown>) => host.handle(request, { botId: "b1", threadId }, () => {});
+    const read = { method: "tools/call", params: { name: "EMAIL_LIST_MESSAGES", arguments: {} } };
+    expect(await ask("limited", { method: "tools/list" })).toMatchObject({ tools: [] });
+    expect(await ask("limited", read)).toMatchObject({ isError: true });
+    expect((await ask("t1", read) as EmailToolResult).isError).toBeUndefined();
+  });
+
   it("every read marks the conversation as outside work, before the mail comes back", async () => {
     for (const name of EMAIL_READ_TOOL_NAMES) {
       let markedFirst = false;
