@@ -132,7 +132,7 @@ function UsedBy({ skill, bots }: { skill: AppSkillWire; bots: readonly Bot[] }):
   if (!users.length) return t("appSkills.off");
   const names = listOf(users.map((bot) => bot.name));
   return (
-    <span role="img" aria-label={names} title={names} className="relative flex items-center gap-1">
+    <span role="img" aria-label={names} title={names} className="relative flex items-center gap-1 py-1">
       {users.slice(0, FACES_MAX).map((bot) => <BotFace key={bot.id} bot={bot} size={20} />)}
       {users.length > FACES_MAX && <span className="ms-0.5 tabular-nums">+{users.length - FACES_MAX}</span>}
     </span>
