@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
+import { Check, KeyRound, Loader2, Plus, RefreshCw } from "../icons";
 
 import { ApiError, api, useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, EngineSections, RefreshEngines, engineReady } from "./EngineLibrary";
@@ -19,6 +19,8 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
+import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { OtherOpenAiCompatServers } from "./OpenAiCompatServers";
 import { friendlyError } from "@/lib/plain-error";
@@ -430,7 +432,7 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
       <LabelAction data-panel-action="refresh-models" disabled={running || !engines.length} onClick={() => void run()}>
         <span className="inline-flex items-center gap-1.5">
           <RefreshCw size={13} aria-hidden="true" className={cn(running && "animate-spin")} />
-          {running ? t("models.refresh.running") : t("models.refresh")}
+          <SteadyLabel words={[t("models.refresh.running"), t("models.refresh")]}>{running ? t("models.refresh.running") : t("models.refresh")}</SteadyLabel>
         </span>
       </LabelAction>
     </div>
@@ -446,8 +448,10 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
   const { at, open, back } = useSubPage();
   const connectedBefore = useConnectedBefore();
   const disconnected = (instance: InstanceInfo) => !isReady(instance) && disconnectedAi(instance, connectedBefore);
-  const featured = rows.filter((instance) => isReady(instance) || instance.authentication !== undefined || disconnected(instance));
-  const others = rows.filter((instance) => !featured.includes(instance));
+  const [reconnected, setReconnected] = useState<ReadonlySet<string>>(NONE);
+  const above = rows.filter((instance) => !reconnected.has(instance.instanceId));
+  const featured = above.filter((instance) => isReady(instance) || instance.authentication !== undefined || disconnected(instance));
+  const others = above.filter((instance) => !featured.includes(instance));
   const shown = at?.startsWith("engine:") ? rows.find((instance) => `engine:${instance.instanceId}` === at) : undefined;
   const gone = Boolean(at?.startsWith("engine:")) && !shown;
   const backOnce = useRef<string | undefined>(undefined);
@@ -464,7 +468,8 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
     <NavRow
       key={instance.instanceId}
       data-panel-page={`engine:${instance.instanceId}`}
-      title={<span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className="flex shrink-0"><InstanceProviderMark instance={instance} size={16} /></span><span className="truncate">{instance.displayName}</span></span>}
+      leading={<InstanceProviderMark instance={instance} size={16} />}
+      title={<span className="block truncate">{instance.displayName}</span>}
       value={simpleStatus(instance, isReady(instance), disconnected(instance))}
       onClick={() => open(`engine:${instance.instanceId}`, instance.displayName)}
     />
@@ -479,18 +484,21 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
           <NavRow data-panel-page="more-engines" title={t("settings.simple.ai.more", { count: String(others.length) })}
             onClick={() => open("more-engines", t("settings.simple.ai.more", { count: String(others.length) }))} />
         )}
-        <NavRow data-panel-page={CUSTOM_PROVIDER_PAGE} title={t("settings.simple.ai.custom")}
+        <NavRow data-panel-page={CUSTOM_PROVIDER_PAGE} icon={Plus} title={t("settings.simple.ai.custom")}
           onClick={() => open(CUSTOM_PROVIDER_PAGE, t("settings.simple.ai.custom"))} />
       </Card>
-      <HiddenEngines />
+      <HiddenEngines onReconnected={setReconnected} />
     </>
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 type HiddenEngine = { instanceId: string; displayName: string; removable?: boolean };
 
-/** Providers someone disconnected: listed apart, each one click from coming back, and one they added can be removed. */
-export function HiddenEngines() {
+/** Providers someone disconnected: listed apart, each one click from coming back, and one they added can be removed.
+ * One that came back keeps its row here until the page closes; `onReconnected` names those rows. */
+export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: ReadonlySet<string>) => void }) {
   const { state, refreshInstances } = useStore();
   const [hidden, setHidden] = useState<HiddenEngine[]>([]);
   const [failed, setFailed] = useState(false);
@@ -498,6 +506,10 @@ export function HiddenEngines() {
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<HiddenEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [back, setBack] = useState<ReadonlySet<string>>(NONE);
+  const rows = useSteadyRows(hidden, (entry) => entry.instanceId, back);
+  useEffect(() => { onReconnected?.(back); }, [onReconnected, back]);
+  useEffect(() => () => onReconnected?.(NONE), [onReconnected]);
   useEffect(() => {
     let alive = true;
     setFailed(false);
@@ -509,12 +521,15 @@ export function HiddenEngines() {
       });
     return () => { alive = false; };
   }, [state.instances, attempt]);
-  if (hidden.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => setAttempt((n) => n + 1)} /></Card> : null;
+  if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => setAttempt((n) => n + 1)} /></Card> : null;
   const unhide = (instanceId: string) => {
     setBusy(instanceId);
     setError(null);
     api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) })
-      .then(() => Promise.resolve(refreshInstances()).catch(() => {}))
+      .then(() => {
+        setBack((ids) => new Set([...ids, instanceId]));
+        return Promise.resolve(refreshInstances()).catch(() => {});
+      })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(null));
   };
@@ -531,8 +546,8 @@ export function HiddenEngines() {
       .finally(() => setBusy(null));
   };
   return (
-    <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(hidden.length) })} footnote={t("engines.disconnected.hint")}>
-      {hidden.map((entry) => (
+    <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(rows.filter((entry) => !back.has(entry.instanceId)).length) })} footnote={t("engines.disconnected.hint")}>
+      {rows.map((entry) => back.has(entry.instanceId) ? <ItemRow key={entry.instanceId} title={entry.displayName} value={<span role="status">{t("chat.line.reconnected")}</span>} /> : (
         <ItemRow key={entry.instanceId} title={entry.displayName}>
           <div className="flex items-center gap-2">
             {entry.removable && (
@@ -541,7 +556,7 @@ export function HiddenEngines() {
               </button>
             )}
             <button type="button" className="ui-button" data-unhide-engine={entry.instanceId} disabled={busy !== null} onClick={() => unhide(entry.instanceId)}>
-              {busy === entry.instanceId ? t("engines.reconnecting") : t("engines.reconnect")}
+              <SteadyLabel words={[t("engines.reconnecting"), t("engines.reconnect")]}>{busy === entry.instanceId ? t("engines.reconnecting") : t("engines.reconnect")}</SteadyLabel>
             </button>
           </div>
         </ItemRow>
