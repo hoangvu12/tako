@@ -66,7 +66,7 @@ export function returnedCode(body: unknown): { code: string; state?: string } {
     throw new AppConnectError(`That isn't the address of the finished sign-in window. It starts with ${REDIRECT_URL}.`);
   }
   const found = url.searchParams.get("code");
-  if (!found) throw new AppConnectError("That address has no sign-in in it. Copy the whole address.");
   const state = url.searchParams.get("state");
-  return { code: found, ...(state ? { state } : {}) };
+  if (!found || !state) throw new AppConnectError("That address has no sign-in in it. Copy the whole address.");
+  return { code: found, state };
 }
