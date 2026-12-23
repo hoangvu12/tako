@@ -162,6 +162,7 @@ describe("a raw call", () => {
 
   it.each([
     ["a full address", { path: "https://example.com/x" }], ["an address without a scheme", { path: "//example.com/x" }], ["a backslash", { path: "/\\example.com" }],
+    ["a step up", { path: "/notes/../../admin" }], ["an encoded step up", { path: "/notes/%2e%2E/admin" }], ["a step up behind an encoded slash", { path: "/notes/..%2fadmin" }], ["a step in place", { path: "/./notes" }],
     ["another sign-in", { path: "/notes", headers: { Authorization: "Bearer mine" } }], ["another method in a header", { path: "/notes", headers: { "X-HTTP-Method-Override": "DELETE" } }],
     ["a key in the address", { path: "/notes?access_token=mine" }], ["a field we don't know", { path: "/notes", followRedirects: true }],
   ])("refuses %s before the app hears of it", async (_what, input) => {
@@ -173,6 +174,18 @@ describe("a raw call", () => {
   it("doesn't follow the app to another address", async () => {
     const result = await run("custom_api_call", { method: "GET", path: `/go/${encodeURIComponent(`http://localhost:${await closedPort()}/x`)}` });
     expect(result).toMatchObject({ ok: false, why: "unknown", message: "This call may only reach the app's own address." });
+  });
+
+  it("keeps to the port and the scheme of the app's address, not only its name", async () => {
+    let asked = 0;
+    const neighbour = createPlainServer((_request, response) => { asked += 1; response.end("{}"); });
+    await new Promise<void>((resolve) => neighbour.listen(0, "127.0.0.1", resolve));
+    const { port } = neighbour.address() as AddressInfo;
+    for (const to of [`http://127.0.0.1:${port}/x`, `${app.key.address.replace("http:", "https:")}/x`]) {
+      expect(await run("custom_api_call", { method: "GET", path: `/go/${encodeURIComponent(to)}` })).toMatchObject({ ok: false, message: "This call may only reach the app's own address." });
+    }
+    expect(asked).toBe(0);
+    neighbour.close();
   });
 });
 

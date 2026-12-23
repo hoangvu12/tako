@@ -83,7 +83,7 @@ function closeProcess(): void {
   }
 }
 
-const traffic = { tried: false, reached: false, onlyHost: null as string | null, last: null as { status: number; signed: boolean } | null };
+const traffic = { tried: false, reached: false, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
 
 interface Destination { host?: string; port?: number | string; lookup?: LookupFunction }
 
@@ -128,7 +128,8 @@ function watchTraffic(secrets: string[], offLimits: OffLimits[]): void {
   Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
     traffic.tried = true;
     const to = destinationIn(args);
-    if (traffic.onlyHost !== null && to.host !== traffic.onlyHost) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
+    const { only } = traffic;
+    if (only && (to.host !== only.host || Number(to.port) !== only.port || this instanceof tls.TLSSocket !== only.tls)) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
     refuseTako(to);
     this.once(this instanceof tls.TLSSocket ? "secureConnect" : "connect", () => { traffic.reached = true; });
     return connect.apply(this, args as never[]);
@@ -325,9 +326,19 @@ function prepared(props: Record<string, Prop>, input: Json, files: Map<string, W
 const RAW_HEADERS = /^(?:accept|accept-language|content-type|if-match|if-none-match|if-modified-since|idempotency-key|prefer|range|[a-z-]*version)$/iu;
 const RAW_SIGN_IN = /^(?:key|api_?-?key|auth|authorization|token|access_?-?token|secret|password|signature)$|method/iu;
 
+function climbs(path: string): boolean {
+  const [steps] = path.split("?") as [string];
+  try {
+    return decodeURIComponent(steps).split(/[/\\]/u).some((step) => step === "." || step === "..");
+  } catch {
+    return true;
+  }
+}
+
 async function preparedRaw(action: Action, input: Json, auth: unknown, context: Json): Promise<Json> {
   const { method, path, query = {}, headers = {}, body, binary, ...extras } = input;
   if (typeof path !== "string" || !/^\/(?![/\\])[^\\\s#]*$/u.test(path)) throw new Refusal("wrong-input", "\"path\" must be a path on the app's own address that starts with one /.");
+  if (climbs(path)) throw new Refusal("wrong-input", "\"path\" can't hold . or .. as a step.");
   if (typeof method !== "string" || !["GET", "POST", "PATCH", "PUT", "DELETE", "HEAD"].includes(method)) throw new Refusal("wrong-input", "\"method\" must be GET, POST, PATCH, PUT, DELETE or HEAD.");
   if (!isRecord(query) || !isRecord(headers)) throw new Refusal("wrong-input", "\"query\" and \"headers\" must be objects.");
   for (const name of Object.keys(headers)) if (!RAW_HEADERS.test(name)) throw new Refusal("wrong-input", `The header "${name}" can't be set.`);
@@ -336,7 +347,9 @@ async function preparedRaw(action: Action, input: Json, auth: unknown, context: 
   }
   const url = await action.props.url!.props!({ auth }, context).then((fields) => fields.url?.defaultValue).catch(() => undefined);
   if (typeof url !== "string" || !URL.canParse(url)) throw new Refusal("wrong-input", "This app doesn't say its own address, so calls to it by path aren't possible.");
-  traffic.onlyHost = new URL(url).hostname.replace(/^\[|\]$/gu, "");
+  const own = new URL(url);
+  const secure = own.protocol === "https:";
+  traffic.only = { host: own.hostname.replace(/^\[|\]$/gu, ""), port: Number(own.port) || (secure ? 443 : 80), tls: secure };
   return {
     ...prepared(rawExtras(action), extras, new Map()),
     url: { url: path }, method, headers, queryParams: query,
