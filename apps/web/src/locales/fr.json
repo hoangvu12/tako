@@ -385,7 +385,6 @@
   "sidebar.update.howRestart": "Mettre à jour avec : {command}, puis redémarrer l'app",
   "sidebar.update.howDesktop": "Les mises à jour viennent de l’app {app} sur l’ordinateur où tournent ces bots",
   "sidebar.update.howDownload": "Téléchargez-le depuis {site}",
-  "sidebar.update.managed": "Tenu à jour pour vous",
   "sidebar.update.availableOther": "{name} peut passer à la version {version}",
   "sidebar.update.upToDateOther": "{name} est à jour",
   "sidebar.update.howOther": "La personne qui gère ce serveur le met à jour avec : {command}",

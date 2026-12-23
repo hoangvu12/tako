@@ -1291,7 +1291,6 @@
   "sidebar.update.howRestart": "Update with: {command}, then restart the app",
   "sidebar.update.howDesktop": "Updates come from the {app} app on the computer these bots run on",
   "sidebar.update.howDownload": "Download it from {site}",
-  "sidebar.update.managed": "Kept up to date for you",
   "sidebar.update.availableOther": "{name} can update to {version}",
   "sidebar.update.upToDateOther": "{name} is up to date",
   "sidebar.update.howOther": "Whoever runs that server updates it with: {command}",

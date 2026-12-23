@@ -814,7 +814,6 @@
   "sidebar.update.howRestart": "更新コマンド: {command}（実行後にアプリを再起動）",
   "sidebar.update.howDesktop": "これらのボットが動いているコンピューターの {app} アプリから更新されます",
   "sidebar.update.howDownload": "{site}からダウンロードしてください",
-  "sidebar.update.managed": "自動的に最新の状態に保たれます",
   "sidebar.update.availableOther": "{name} は {version} に更新できます",
   "sidebar.update.upToDateOther": "{name} は最新の状態です",
   "sidebar.update.howOther": "そのサーバーを運用している人が更新します: {command}",

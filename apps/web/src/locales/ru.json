@@ -809,7 +809,6 @@
   "sidebar.update.howRestart": "Обновите командой: {command}, затем перезапустите приложение",
   "sidebar.update.howDesktop": "Обновления приходят из приложения {app} на компьютере, где работают эти боты",
   "sidebar.update.howDownload": "Скачайте с {site}",
-  "sidebar.update.managed": "Обновляется автоматически",
   "sidebar.update.checkFailed": "Не удалось проверить обновления — попробуйте снова",
   "sidebar.update.reloadPage": "Перезагрузить для обновления",
   "sidebar.update.pageVersion": "Эта страница устарела",

@@ -767,7 +767,6 @@
   "sidebar.update.howRestart": "Aktualizuj przez: {command}, a następnie uruchom aplikację ponownie",
   "sidebar.update.howDesktop": "Aktualizacje pochodzą z aplikacji {app} na komputerze, na którym działają te boty",
   "sidebar.update.howDownload": "Pobierz z {site}",
-  "sidebar.update.managed": "Aktualizowane automatycznie za ciebie",
   "sidebar.update.availableOther": "{name}: dostępna aktualizacja do {version}",
   "sidebar.update.upToDateOther": "{name} ma najnowszą wersję",
   "sidebar.update.howOther": "Osoba, która prowadzi ten serwer, aktualizuje go przez: {command}",

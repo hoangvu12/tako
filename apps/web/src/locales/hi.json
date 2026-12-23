@@ -385,7 +385,6 @@
   "sidebar.update.howRestart": "इससे अपडेट करें: {command}, फिर ऐप को रीस्टार्ट करें",
   "sidebar.update.howDesktop": "अपडेट उस कंप्यूटर के {app} ऐप से आते हैं जिस पर ये बॉट चलते हैं",
   "sidebar.update.howDownload": "इसे {site} से डाउनलोड करें",
-  "sidebar.update.managed": "आपके लिए अपडेट रखा जाता है",
   "sidebar.update.availableOther": "{name} को {version} पर अपडेट किया जा सकता है",
   "sidebar.update.upToDateOther": "{name} अपडेटेड है",
   "sidebar.update.howOther": "जो उस सर्वर को चलाते हैं, वे इसे इससे अपडेट करते हैं: {command}",

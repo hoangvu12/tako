@@ -709,7 +709,6 @@
   "sidebar.update.howRestart": "Güncellemek için: {command}, ardından uygulamayı yeniden başlatın",
   "sidebar.update.howDesktop": "Güncellemeler, bu botların çalıştığı bilgisayardaki {app} uygulamasından gelir",
   "sidebar.update.howDownload": "{site} adresinden indirin",
-  "sidebar.update.managed": "Sizin için güncel tutuluyor",
   "sidebar.update.availableOther": "{name}, {version} sürümüne güncellenebilir",
   "sidebar.update.upToDateOther": "{name} güncel",
   "sidebar.update.howOther": "O sunucuyu çalıştıran kişi şu komutla günceller: {command}",

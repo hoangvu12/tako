@@ -978,7 +978,6 @@
   "sidebar.update.howRestart": "使用以下命令更新：{command}，然后重启应用",
   "sidebar.update.howDesktop": "更新来自运行这些机器人的电脑上的 {app} 应用",
   "sidebar.update.howDownload": "从 {site} 下载",
-  "sidebar.update.managed": "会自动为你保持最新",
   "sidebar.update.availableOther": "{name} 可更新到 {version}",
   "sidebar.update.upToDateOther": "{name} 已是最新版本",
   "sidebar.update.howOther": "由运行该服务器的人使用以下命令更新：{command}",

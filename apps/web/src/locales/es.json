@@ -1156,7 +1156,6 @@
   "sidebar.update.howRestart": "Actualiza con: {command} y luego reinicia la app",
   "sidebar.update.howDesktop": "Se actualiza desde la app {app} en el equipo donde funcionan estos bots",
   "sidebar.update.howDownload": "Descárgalo desde {site}",
-  "sidebar.update.managed": "Se mantiene al día por ti",
   "sidebar.update.availableOther": "{name} puede actualizarse a {version}",
   "sidebar.update.upToDateOther": "{name} está al día",
   "sidebar.update.howOther": "Quien gestiona ese servidor lo actualiza con: {command}",

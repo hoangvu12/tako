@@ -868,7 +868,6 @@
   "sidebar.update.howRestart": "使用以下指令更新：{command}，然後重新啟動應用程式",
   "sidebar.update.howDesktop": "更新來自執行這些機器人之電腦上的 {app} 應用程式",
   "sidebar.update.howDownload": "從 {site} 下載",
-  "sidebar.update.managed": "會自動為你保持最新",
   "sidebar.update.availableOther": "{name} 可更新到 {version}",
   "sidebar.update.upToDateOther": "{name} 已是最新版本",
   "sidebar.update.howOther": "由執行該伺服器的人使用以下指令更新：{command}",

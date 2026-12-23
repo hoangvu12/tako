@@ -482,7 +482,6 @@
   "sidebar.update.howRestart": "Оновіть командою: {command}, потім перезапустіть застосунок",
   "sidebar.update.howDesktop": "Оновлення надходять через застосунок {app} на комп’ютері, де працюють ці боти",
   "sidebar.update.howDownload": "Завантажте із {site}",
-  "sidebar.update.managed": "Оновлюється за вас",
   "sidebar.update.availableOther": "{name} можна оновити до {version}",
   "sidebar.update.upToDateOther": "{name} має актуальну версію",
   "sidebar.update.howOther": "Той, хто керує цим сервером, оновлює його командою: {command}",

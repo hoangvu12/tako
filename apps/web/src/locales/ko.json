@@ -886,7 +886,6 @@
   "sidebar.update.howRestart": "업데이트 방법: {command} 실행 후 앱 다시 시작",
   "sidebar.update.howDesktop": "업데이트는 이 봇들이 실행되는 컴퓨터의 {app} 앱에서 받아요",
   "sidebar.update.howDownload": "{site}에서 다운로드하세요",
-  "sidebar.update.managed": "자동으로 최신 상태를 유지해요",
   "sidebar.update.availableOther": "{name}을(를) {version}(으)로 업데이트할 수 있어요",
   "sidebar.update.upToDateOther": "{name}은(는) 최신 버전이에요",
   "sidebar.update.howOther": "그 서버를 운영하는 사람이 다음 명령으로 업데이트해요: {command}",
