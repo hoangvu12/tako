@@ -42,7 +42,7 @@ static class WebThings {
   const uint Client = 0xFFFFFFFC;
   enum Role { MenuItem = 12, Document = 15, Grouping = 20, Cell = 29, Link = 30, ListItem = 34, TreeItem = 36, Tab = 37, Picture = 40, Text = 41, Editable = 42, Button = 43, CheckBox = 44, RadioButton = 45, ComboBox = 46 }
   const int Protected = 0x20000000;
-  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80;
+  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80, HitsAtMost = 4, HitPauseMs = 40;
   static readonly HashSet<Role> Whole = new HashSet<Role> {
     Role.MenuItem, Role.Cell, Role.Link, Role.ListItem, Role.TreeItem, Role.Tab, Role.Button, Role.CheckBox, Role.RadioButton, Role.ComboBox,
   };
@@ -106,6 +106,17 @@ static class WebThings {
     return new Node { Owner = owner, Child = 0 };
   }
 
+  // Chromium answers a hit test at once from the page as it last knew it, and only then asks the page itself.
+  static Node? HitPage(IAccessible page, Point at, Budget budget) {
+    Node? hit = Hit(page, at);
+    for (int again = 1; again < HitsAtMost && !budget.Spent; again++) {
+      Thread.Sleep(HitPauseMs);
+      hit = Hit(page, at);
+      if (hit != null && hit.Value.Role != Role.Document) break;
+    }
+    return hit;
+  }
+
   static Node WholeOf(Node node) {
     if (!PartOfOne.Contains(node.Role)) return node;
     Node? around = node.Parent;
@@ -126,7 +137,7 @@ static class WebThings {
 
   public static Thing At(ScreenWindow window, Point at, bool isPicked, Budget budget) {
     IntPtr page = Desktop.ChildAt(window.Handle, PageClass, at);
-    Node? hit = Hit(page == IntPtr.Zero ? Root(window.Handle) : Read(page, budget), at);
+    Node? hit = page == IntPtr.Zero ? Hit(Root(window.Handle), at) : HitPage(Read(page, budget), at, budget);
     if (hit == null) return new Thing { IsWholeWindow = true };
     Node node = WholeOf(hit.Value);
     Role role = node.Role;

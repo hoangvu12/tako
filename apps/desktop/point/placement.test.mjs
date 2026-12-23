@@ -16,7 +16,7 @@ describe("where the bar stands", () => {
   });
 
   it("never covers a pick that leaves room beside it, however long the text", () => {
-    for (const pick of [{ x: 400, y: 480, width: 200, height: 320 }, { x: 400, y: 300, width: 200, height: 460 }]) {
+    for (const pick of [{ x: 400, y: 480, width: 200, height: 420 }, { x: 400, y: 300, width: 200, height: 460 }]) {
       const place = placeBar(WORK, pick), { y } = onScreen(place, BAR.tallest);
       expect(y >= pick.y + pick.height || y + BAR.tallest <= pick.y, JSON.stringify({ pick, place })).toBe(true);
     }
@@ -30,6 +30,7 @@ describe("where the bar stands", () => {
         for (const barHeight of [BAR.height, BAR.tallest]) {
           const bar = onScreen(place, barHeight), chatTop = chat.up ? bar.y + barHeight - chat.height : bar.y;
           expect(contains(work, bar) && contains(work, { x: bar.x + BAR.width, y: bar.y + barHeight }), where).toBe(true);
+          expect(chatTop >= work.y && chatTop + chat.height <= work.y + work.height, where).toBe(true);
           expect(Math.min(bar.y, chatTop) - SHADOW_ROOM, where).toBeGreaterThanOrEqual(window.y);
           expect(Math.max(bar.y + barHeight, chatTop + chat.height) + SHADOW_ROOM, where).toBeLessThanOrEqual(window.y + window.height);
         }

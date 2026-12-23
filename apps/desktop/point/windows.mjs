@@ -5,9 +5,6 @@ const pointWindows = new WeakSet();
 export const isPointWindow = (win) => pointWindows.has(win);
 
 const OVER_EVERYTHING = "pop-up-menu";
-// Chromium 150 on Windows takes a window at full opacity for a solid one, even a see-through one. An app built on it stops
-// drawing its page, and answering what is in it, while such a window covers it.
-const ALMOST_OPAQUE = 254 / 255;
 const SEE_THROUGH = Object.freeze({
   type: "toolbar", show: false, frame: false, transparent: true, backgroundColor: "#00000000", hasShadow: false, roundedCorners: false,
   resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
@@ -33,11 +30,9 @@ function open(BrowserWindow, options, { preload, args = [], log, load }) {
 }
 
 export function openScene({ BrowserWindow, display, log }) {
-  const win = open(BrowserWindow, { ...display.bounds, focusable: false, title: "Takodachi pointer" }, {
+  return open(BrowserWindow, { ...display.bounds, focusable: false, title: "Takodachi pointer" }, {
     preload: "./scene-preload.cjs", log, load: (scene) => scene.loadFile(here("./scene.html")),
   });
-  win.setOpacity(ALMOST_OPAQUE);
-  return win;
 }
 
 export function openBar({ BrowserWindow, url, log }) {
