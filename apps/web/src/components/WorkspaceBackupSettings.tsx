@@ -178,7 +178,7 @@ export function WorkspaceBackupSettings() {
         {error && !exportOpen && !file && <NoteRow tone="danger">{error}</NoteRow>}
       </RowsCard>
       <AnimatePresence>{exportOpen && <FormDialog key="backup-export" data-panel-modal="backup-export" title={t("backup.export")} description={t("backup.passwordHint")}
-        saveLabel={busy === "export" ? t("backup.exporting") : t("settings.w6c.backup.exportTitle")} canSave={exportReady} busy={busy !== null} error={error ?? undefined}
+        saveLabel={t("settings.w6c.backup.exportTitle")} busyLabel={t("backup.exporting")} canSave={exportReady} busy={busy !== null} error={error ?? undefined}
         onSave={exportBackup} onClose={() => { setExportOpen(false); setExportPassword(""); setConfirmPassword(""); }}>
         <FormField label={t("backup.exportPassword")}>
           <input type="password" autoFocus autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} placeholder={t("settings.w6c.backup.passwordPlaceholder")} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className={textFieldCls} />
@@ -188,14 +188,14 @@ export function WorkspaceBackupSettings() {
         </FormField>
       </FormDialog>}</AnimatePresence>
       <AnimatePresence>{file && !preview && <FormDialog key="backup-import" data-panel-modal="backup-import" title={t("backup.import")} description={file.name}
-        saveLabel={busy === "preview" ? t("backup.validating") : t("backup.validate")} canSave={Boolean(importPassword)} busy={busy !== null} error={error ?? undefined}
+        saveLabel={t("backup.validate")} busyLabel={t("backup.validating")} canSave={Boolean(importPassword)} busy={busy !== null} error={error ?? undefined}
         onSave={previewBackup} onClose={closeImport}>
         <FormField label={t("backup.importPassword")}>
           <input type="password" autoFocus autoComplete="off" maxLength={1024} required disabled={disabled} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className={textFieldCls} />
         </FormField>
       </FormDialog>}</AnimatePresence>
       <AnimatePresence>{preview && <FormDialog key="backup-restore" data-panel-modal="backup-restore" title={t("backup.preview")} description={t("backup.replaceWarning")} width={460}
-        saveLabel={busy === "restore" ? t("backup.restoring") : t("backup.replace")} canSave={confirmation === "REPLACE"} busy={busy !== null} error={error ?? undefined}
+        saveLabel={t("backup.replace")} busyLabel={t("backup.restoring")} canSave={confirmation === "REPLACE"} busy={busy !== null} error={error ?? undefined}
         onSave={restoreBackup} onClose={closeImport}>
         <WorkspaceBackupSummaryView summary={preview.summary} />
         <NoteRow tone="danger">{t("backup.trustWarning")}</NoteRow>

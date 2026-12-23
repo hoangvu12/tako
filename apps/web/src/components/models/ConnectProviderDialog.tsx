@@ -135,7 +135,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
       data-panel-modal="connect-provider"
       title={t("models.connect.title", { name: provider.label })}
       description={[provider.note, placeLine(place), keyInApiKeys && t("models.connect.inApiKeys", { name: provider.label })].filter(Boolean).join(" ")}
-      saveLabel={busy ? t("models.connect.saving") : t("models.connect.save")}
+      saveLabel={t("models.connect.save")} busyLabel={t("models.connect.saving")}
       canSave={ready}
       busy={busy}
       error={error}

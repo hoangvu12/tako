@@ -1,6 +1,7 @@
 import { useComputers } from "@/lib/computers";
 import { t } from "@/lib/i18n";
 import { ItemRow, NoteRow } from "./ListRows";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import {
   ComputerState,
   computerStateLabel,
@@ -80,7 +81,8 @@ export function VpsComputersCard({
           return (
             <ItemRow key={`${instance.vpsAlias ?? ""}:${instance.name}`} title={instance.orphaned ? t("vm.vps.orphan", { id: shortId }) : instance.ownerName} hint={hint}>
               <ComputerState label={state} kind={instance.inUse || kind === "running" ? "good" : kind === "stopped" || kind === "paused" ? "idle" : "warn"} />
-              {onRestart && !instance.orphaned && (instance.state === "running" || instance.state === "restarting") && (
+              {onRestart && (instance.orphaned || (instance.state !== "running" && instance.state !== "restarting")
+                ? <span aria-hidden="true" className="ui-button invisible"><SteadyLabel words={[t("vm.vps.restart")]}>{null}</SteadyLabel></span> : (
                 <button
                   type="button"
                   onClick={() => onRestart(instance)}
@@ -91,7 +93,7 @@ export function VpsComputersCard({
                 >
                   {t("vm.vps.restart")}
                 </button>
-              )}
+              ))}
               <button
                 type="button"
                 onClick={() => onRemove(instance)}

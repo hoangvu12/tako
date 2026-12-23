@@ -19,6 +19,7 @@ import { VpsComputersCard } from "./VpsComputersCard";
 import { RouteTrafficRow } from "./RouteTrafficRow";
 import { friendlyError } from "@/lib/plain-error";
 import { ArtState } from "./ui/Art";
+import { SteadyLabel } from "./ui/SteadyLabel";
 
 type Action = "pull" | "run" | "start" | "stop" | "remove" | "recreate";
 
@@ -337,7 +338,9 @@ function Step({ title, done, detail, children }: { title: string; done: boolean;
 
 function CopyCommand({ command }: { command: string }) {
   const { state, copy } = useCopyFeedback(command);
-  return <button type="button" onClick={copy} title={command} className="ui-button">{state === "copied" ? t("settings.w6.setup.copied") : t("settings.w6.setup.copy")}</button>;
+  return <button type="button" onClick={copy} title={command} className="ui-button">
+    <SteadyLabel words={[t("settings.w6.setup.copied"), t("settings.w6.setup.copy")]}>{state === "copied" ? t("settings.w6.setup.copied") : t("settings.w6.setup.copy")}</SteadyLabel>
+  </button>;
 }
 
 function ActionButton({
