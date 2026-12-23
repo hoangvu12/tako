@@ -8,6 +8,7 @@ import { Card as RowsCard, CardLabel, FormDialog, FormField, ItemRow, NavRow, No
 import { textFieldCls } from "./ui/GrokDialog";
 import { GROK_HOVER_TINT } from "./SidebarSimpleTop";
 import { cn } from "@/lib/cn";
+import { formatBytes } from "@/lib/format-bytes";
 import { friendlyError } from "@/lib/plain-error";
 
 type BackupStatus = { busy: boolean; pendingRestore?: boolean; lastRestoreId?: string };
@@ -45,7 +46,7 @@ export function WorkspaceBackupSummaryView({ summary }: { summary: WorkspaceBack
     [t("backup.threads"), summary.threads],
     [t("backup.messages"), summary.messages],
     [t("backup.files"), summary.files],
-    [t("backup.bytes"), summary.bytes.toLocaleString()],
+    [t("backup.bytes"), formatBytes(summary.bytes)],
   ];
   return <section aria-label={t("backup.preview")} className="flex flex-col">
     <CardLabel>{t("backup.preview")}</CardLabel>

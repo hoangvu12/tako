@@ -1,6 +1,7 @@
 import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
 import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
 import { systemMenu } from "@/lib/system-menu";
 import { Icon } from "./Icon";
@@ -8,7 +9,8 @@ import { useMenuMotion } from "./MenuMotion";
 import { Segmented } from "./ui/Segmented";
 import { useCloseWhenOff } from "./OfflineDevice";
 
-export type SettingsSelectOption = { value: string; label: ReactNode; disabled?: boolean; preview?: ReactNode };
+/** `folded`: kept under "More" at the end of the menu until it is the chosen one. */
+export type SettingsSelectOption = { value: string; label: ReactNode; disabled?: boolean; preview?: ReactNode; folded?: boolean };
 
 type Props = {
   value: string;
@@ -34,6 +36,7 @@ function optionsFrom(children: ReactNode): SettingsSelectOption[] {
   return out;
 }
 
+const MORE = "more-options";
 const GAP = 4;
 const MENU_MIN = 200;
 
@@ -61,6 +64,10 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
   const options = given ?? optionsFrom(children);
   const selected = options.find((option) => option.value === value);
   const [open, setOpen] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
+  const tuckedAway = (option: SettingsSelectOption) => Boolean(option.folded) && option.value !== value;
+  const listed = unfolded || !options.some(tuckedAway) ? options : [...options.filter((option) => !tuckedAway(option)), { value: MORE, label: t("settings.rows.more") }];
+  const firstFolded = options.findIndex((option) => option.folded);
   const [active, setActive] = useState(-1);
   const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; up: boolean } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -78,6 +85,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
             key: option.value,
             label: option.label as string,
             disabled: option.disabled,
+            separated: option === options[firstFolded],
           })),
           disabled,
           label,
@@ -97,9 +105,13 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
     if (refocus) trigger.current?.focus();
   };
   useCloseWhenOff(open, close);
-  const choose = (index: number) => {
-    const option = options[index];
+  const choose = (option: SettingsSelectOption | undefined) => {
     if (!option || option.disabled) return;
+    if (option.value === MORE) {
+      setUnfolded(true);
+      setActive(firstFolded);
+      return;
+    }
     close();
     if (option.value !== value) onChange({ target: { value: option.value } });
   };
@@ -110,11 +122,12 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
       const menu = systemMenu();
       if (menu && trigger.current && plain) {
         void menu(trigger.current.getBoundingClientRect(), options.map((option) => ({
-          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled,
-        }))).then((key) => { if (key !== null) choose(options.findIndex((option) => option.value === key)); });
+          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled, separated: option === options[firstFolded],
+        }))).then((key) => { if (key !== null) choose(options.find((option) => option.value === key)); });
         return;
       }
-      setActive(Math.max(0, options.findIndex((option) => option.value === value)));
+      setUnfolded(false);
+      setActive(Math.max(0, options.filter((option) => !tuckedAway(option)).findIndex((option) => option.value === value)));
       setOpen(true);
     };
     if (system && trigger.current) {
@@ -154,9 +167,9 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
   }, [open]);
 
   const step = (from: number, by: number) => {
-    for (let index = from + by, tries = 0; tries < options.length; index += by, tries++) {
-      const wrapped = (index + options.length) % options.length;
-      if (!options[wrapped]?.disabled) return wrapped;
+    for (let index = from + by, tries = 0; tries < listed.length; index += by, tries++) {
+      const wrapped = (index + listed.length) % listed.length;
+      if (!listed[wrapped]?.disabled) return wrapped;
     }
     return from;
   };
@@ -222,13 +235,13 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
             else if (event.key === "ArrowDown") { event.preventDefault(); setActive((index) => step(index, 1)); }
             else if (event.key === "ArrowUp") { event.preventDefault(); setActive((index) => step(index, -1)); }
             else if (event.key === "Home") { event.preventDefault(); setActive(step(-1, 1)); }
-            else if (event.key === "End") { event.preventDefault(); setActive(step(options.length, -1)); }
-            else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(active); }
+            else if (event.key === "End") { event.preventDefault(); setActive(step(listed.length, -1)); }
+            else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(listed[active]); }
           }}
           style={{ top: place.top, bottom: place.bottom, right: place.right, minWidth: MENU_MIN, transformOrigin: place.up ? "right bottom" : "right top" }}
           className={cn(motion.className, "fixed z-[2147482000] flex max-h-[min(360px,calc(100vh-16px))] max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
         >
-          {options.map((option, index) => (
+          {listed.map((option, index) => (
             <div
               key={option.value}
               id={`${id}-${index}`}
@@ -237,7 +250,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
               aria-disabled={option.disabled || undefined}
               data-highlighted={index === active ? "" : undefined}
               onPointerMove={() => !option.disabled && setActive(index)}
-              onClick={() => choose(index)}
+              onClick={() => choose(option)}
               className={cn(
                 "relative flex min-h-[30px] shrink-0 cursor-pointer select-none items-center gap-2 px-3.5 py-1.5",
                 "before:pointer-events-none before:absolute before:inset-y-0 before:inset-x-1.5 before:rounded-[10px] before:content-[''] data-highlighted:before:bg-ink/[0.06]",
@@ -247,6 +260,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
               {option.preview && <span data-select-preview="" className="relative flex shrink-0 items-center">{option.preview}</span>}
               <span className="relative min-w-0 flex-1 truncate">{option.label}</span>
               {option.value === value && <Icon name="check" size={12} className="relative shrink-0" />}
+              {option.value === MORE && <Icon name="chevron-down" size={10} className="relative shrink-0 text-ink-secondary" />}
             </div>
           ))}
         </div>,

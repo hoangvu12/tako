@@ -17,7 +17,8 @@ describe("Settings > Voice", () => {
   it("names the built-in engine for the device and lists only the services that run there", () => {
     const desktop = engineOptions(mac, "system");
     expect(desktop[0]).toEqual({ value: "system", label: t("settings.voice.builtIn.mac") });
-    expect(desktop.map((option) => option.value)).toContain("whisper-cpp");
+    expect(desktop.filter((option) => !option.folded).map((option) => option.label)).toEqual(["Built-in (Mac)", "On this computer", "ElevenLabs", "OpenAI", "Groq"]);
+    expect(desktop.filter((option) => option.folded).map((option) => option.label)).toEqual(["Deepgram", "AssemblyAI", "Sarvam AI", "Soniox", "whisper.cpp", "OpenAI-compatible"]);
     const phone = engineOptions(iphone, "system");
     expect(phone[0]!.label).toBe(t("settings.voice.builtIn.iphone"));
     expect(phone.map((option) => option.value)).not.toContain("whisper-cpp");

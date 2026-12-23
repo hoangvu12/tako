@@ -56,7 +56,7 @@ export function SpokenProgressRow() {
     }
   };
   return (
-    <SettingRow title={t("settings.voice.progress")} subtitle={t("settings.voice.progressHint")} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
+    <SettingRow title={t("settings.voice.progress")} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
       <SettingsSelect
         data-settings-select="voice-spoken-progress"
         aria-label={t("settings.voice.progress")}

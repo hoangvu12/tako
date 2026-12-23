@@ -108,13 +108,13 @@ describe("full backup Settings in the real renderer", () => {
     await evaluate(`(() => { const input = document.querySelector('[role=dialog] input[type=file]'); const transfer = new DataTransfer(); transfer.items.add(new File(['encrypted fixture bytes'], 'fixture.duskbackup', { type: 'application/octet-stream' })); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     await expect.poll(() => evaluate("document.querySelector('[role=dialog] input[autocomplete=off][type=password]')?.disabled")).toBe(false);
     await type("Password for this backup", "wrong password");
-    await click("Validate backup");
+    await click("Check this file");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Fixture password rejected");
-    expect(await evaluate("Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Replace installation')")).toBe(false);
+    expect(await evaluate("Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Replace everything here')")).toBe(false);
     await type("Password for this backup", "fixture password 123");
-    await click("Validate backup");
-    await expect.poll(snapshot, { timeout: 10_000 }).toContain("Validated backup");
-    const replaceDisabled = () => evaluate("Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Replace installation')?.disabled");
+    await click("Check this file");
+    await expect.poll(snapshot, { timeout: 10_000 }).toContain("In this backup");
+    const replaceDisabled = () => evaluate("Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Replace everything here')?.disabled");
     expect(await replaceDisabled()).toBe(true);
     expect(await snapshot()).toContain("Only restore backups you trust");
     await type("Type REPLACE to confirm", "replace");
@@ -123,7 +123,7 @@ describe("full backup Settings in the real renderer", () => {
     expect(await replaceDisabled()).toBe(false);
     const evidence = join(ROOT, ".dusk-scratch", "verify-evidence", "workspace-backup-preview.png");
     await ui("screenshot", "--out", evidence);
-    await click("Replace installation");
+    await click("Replace everything here");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Fully quit dusk bot");
     expect(await evaluate("window.backupFixture.calls.find(call => call.path.endsWith('/restore')).body")).toEqual({ id: "validated-stage", confirmation: "REPLACE" });
     expect(await evaluate("window.backupFixture.calls.find(call => call.path.endsWith('/upload')).rawFile")).toBe(true);

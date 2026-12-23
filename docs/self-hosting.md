@@ -774,7 +774,7 @@ bot, which model and engine, tokens in and out, the cost the engine reported
 engine reports none), and who asked: the email a person signed in with, the
 device label otherwise, a routine, another bot, or this computer. No message
 text is stored. **Settings → Usage → History** shows a period grouped by bot,
-model, person, day or engine, and **Export CSV** downloads one line per turn.
+model, person, day or engine, and **Save as a spreadsheet** downloads one line per turn.
 Owners can read the same over the API:
 
 ```sh

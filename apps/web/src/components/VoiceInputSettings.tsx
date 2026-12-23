@@ -26,7 +26,7 @@ import { textFieldCls } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
-import { SettingsSelect } from "./SettingsSelect";
+import { SettingsSelect, type SettingsSelectOption } from "./SettingsSelect";
 import { hearModelLabel, VoiceLocalModelRow } from "./VoiceLocalModelRow";
 import { BotVoiceNotice, SpokenProgressRow } from "./VoiceServerRows";
 
@@ -47,13 +47,15 @@ export const VOICE_LANGUAGES = [
   "uk-UA", "ru-RU", "tr-TR", "ar-SA", "he-IL", "hi-IN", "id-ID", "vi-VN", "th-TH", "ja-JP", "ko-KR", "zh-CN", "zh-TW",
 ] as const;
 
+const FIRST_SERVICES: ReadonlySet<VoiceProvider> = new Set(["local", "elevenlabs", "openai", "groq"]);
+
 /** The built-in recognizer, named for this device, then every service that can run here (and the chosen one, so the
  * menu always shows what is picked). */
-export function engineOptions(device: VoiceDevice, current: Engine): Array<{ value: Engine; label: string }> {
+export function engineOptions(device: VoiceDevice, current: Engine): SettingsSelectOption[] {
   const services = VOICE_PROVIDERS.filter((provider) => providerRunsOn(provider, device) || provider === current);
   return [
     { value: "system", label: t(BUILT_IN[systemEngineWhere(device)]) },
-    ...services.map((provider) => ({ value: provider, label: VOICE_PROVIDER_INFO[provider].name })),
+    ...services.map((provider) => ({ value: provider, label: VOICE_PROVIDER_INFO[provider].name, folded: !FIRST_SERVICES.has(provider) })),
   ];
 }
 
