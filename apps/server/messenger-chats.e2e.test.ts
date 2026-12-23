@@ -1,4 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
@@ -8,6 +10,7 @@ import { startFakeDiscord } from "./testing/fake-discord.ts";
 import { startFakeTelegram, type FakeTelegram } from "./testing/fake-telegram.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
+import { openSse } from "./testing/sse.ts";
 
 const TELEGRAM_TOKEN = "7000001:AAH" + "x".repeat(32);
 const DISCORD_TOKEN = `${"M".repeat(26)}.Gabcde.${"z".repeat(38)}`;
@@ -44,6 +47,7 @@ async function onTelegram(name: string) {
   const write = (text: string) => telegram.message({ from: OWNER, text });
   const got = () => texts(telegram, OWNER.id);
   const mention = (text: string) => telegram.message({ from: FRIEND, chat: TEAM, text: `${HANDLE} ${text}`, entities: [{ type: "mention", offset: 0, length: HANDLE.length }] });
+  await bots.settled(bot);
   return { telegram, bots, bot, write, got, mention };
 }
 
@@ -150,6 +154,15 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
   const group = (await bots.tasks(bot)).find((task) => task.chatGroup);
   expect(group).toMatchObject({ title: "Book club", chatGroup: { app: "telegram", chatId: String(TEAM.id) } });
   expect(group).not.toHaveProperty("askedAt");
+  writeFileSync(`${bot.server.planPath}.gates.json`, JSON.stringify([{ promptIncludes: "read the whole shelf", gateFile: bots.gate("read") }]));
+  mention("read the whole shelf");
+  await soon(async () => (await bots.tasks(bot)).find((task) => task.chatGroup)?.busy).toEqual(true);
+  mention("and the top one");
+  await soon(async () => (await bots.messages(bot.server, group!.threadId)).some((row) => row.text?.includes("and the top one"))).toEqual(true);
+  bots.open("read");
+  await bots.settled(bot);
+  expect((await bots.tasks(bot)).find((task) => task.chatGroup)).not.toHaveProperty("askedAt");
+
   bots.script(bot, { key: "long", match: ["count the chairs"], readyFile: bots.gate("counting"), gateFile: bots.gate("counted"), reply: "Forty." });
   write("count the chairs");
   await bots.reached("counting");
@@ -164,6 +177,40 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
   write("who wants my password?");
   await soon(got).toEqual(["Nobody."]);
   expect(bots.told("search").join("\n")).not.toContain("run ls");
+}, 120_000);
+
+it("brings over a voice note and a closing question, stops on a reply, and leaves the done notice to the chat app", async () => {
+  const { telegram, bots, bot, write, got, mention } = await onTelegram("Voice");
+  const voice = createServer((req, res) => { req.resume().on("end", () => { res.writeHead(200, { "content-type": "audio/mpeg" }); res.end("ID3 fake"); }); });
+  await new Promise<void>((resolve) => voice.listen(0, "127.0.0.1", resolve));
+  cleanups.push(() => voice.close());
+  await bots.api(bot.server, "PUT", "config", { tts: { provider: "chatterbox", baseUrl: `http://127.0.0.1:${(voice.address() as AddressInfo).port}`, voice: "voice-a" } });
+  const events = await openSse(`${bot.server.url}/api/events`, { origin: bot.server.url });
+  cleanups.push(() => events.close());
+  const doneNotices = () => events.frames.filter((frame) => frame.kind === "notify" && frame.notification?.kind === "done").map((frame) => frame.notification.body);
+  bots.script(bot,
+    { key: "note", match: ["as a voice note"], steps: [{ tool: "send_voice_note", arguments: { text: "The export finished." } }], reply: "Here you go.\nNEEDS INPUT: Which format next?\nDefault: CSV" },
+    { key: "long", match: ["list the museums"], readyFile: bots.gate("looking"), gateFile: bots.gate("museums"), reply: "Two museums are open." },
+    { key: "in-app", match: ["plan a trip"], reply: "Porto it is." });
+
+  write("Send the status as a voice note.");
+  await soon(() => telegram.calls.some((call) => /^send(Voice|Audio)$/.test(call.method))).toEqual(true);
+  await soon(got).toEqual(["Here you go.", expect.stringContaining("Which format next?")]);
+  expect(got().join()).not.toContain("NEEDS INPUT");
+  await bots.settled(bot);
+
+  write("list the museums");
+  await bots.reached("looking");
+  telegram.message({ from: OWNER, text: "stop", reply_to_message: { message_id: 100, text: "Here you go.", from: { id: 7000001, is_bot: true, first_name: "Voice" } } });
+  await bots.settled(bot);
+  bots.open("museums");
+
+  telegram.added({ from: OWNER, chat: TEAM });
+  await soon(() => texts(telegram, TEAM.id).length).toEqual(1);
+  mention("what are you for?");
+  await soon(() => texts(telegram, TEAM.id).at(-1)).toEqual(expect.stringContaining("what are you for?"));
+  await bots.say(bot, "plan a trip");
+  await soon(doneNotices).toEqual(["Porto it is."]);
 }, 120_000);
 
 it("answers the owner on Discord from their one chat, and a channel once it is let in", async () => {

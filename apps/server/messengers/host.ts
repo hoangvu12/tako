@@ -303,8 +303,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   function allow(botId: string, platform: MessengerPlatform, who: string): MessengerStatus {
     const one = link(botId, platform);
     if (!one) throw new MessengerError(409, `This bot has no ${MESSENGER_LABELS[platform]} bot connected.`);
-    const wanted = plainName(who), waiting = state.knocks(botId, platform).find((entry) => entry.id === who.trim() || plainName(entry.name) === wanted);
-    const id = waiting?.id ?? who.trim();
+    const knocks = state.knocks(botId, platform), byId = knocks.find((entry) => entry.id === who.trim());
+    const byName = knocks.filter((entry) => plainName(entry.name) === plainName(who));
+    if (!byId && byName.length > 1) throw new MessengerError(409, `${byName.length} groups called "${who}" are waiting, and anybody can name a group. Let one in by its id: ${byName.map((entry) => entry.id).join(" or ")}.`);
+    const waiting = byId ?? byName[0], id = waiting?.id ?? who.trim();
     if (!/^-?\d{1,24}$/.test(id)) throw new MessengerError(400, `No group called "${who}" is waiting. Mention the bot there once, then let the group in by name.`);
     if (!groupsIn(one).some((entry) => entry.id === id)) secrets.patch(botId, platform, { allowed: [...groupsIn(one), { id, kind: "chat", name: waiting?.name ?? id }] });
     state.forgetKnock(botId, platform, id);
@@ -315,7 +317,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     const one = link(botId, platform);
     if (!one) throw new MessengerError(409, `This bot has no ${MESSENGER_LABELS[platform]} bot connected.`);
     const is = (entry: { id: string; name?: string }) => entry.id === who.trim() || (entry.name !== undefined && plainName(entry.name) === plainName(who));
-    secrets.patch(botId, platform, one.owner && is(one.owner) ? { owner: undefined, pairCode: pairCode() } : { allowed: groupsIn(one).filter((entry) => !is(entry)) });
+    if (one.owner && is(one.owner)) {
+      secrets.patch(botId, platform, { owner: undefined, pairCode: pairCode() });
+      bridge.forgetOwner(botId, platform);
+    } else secrets.patch(botId, platform, { allowed: groupsIn(one).filter((entry) => !is(entry)) });
     return status(botId, platform);
   }
 
@@ -493,6 +498,11 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       let out = text;
       for (const value of secrets.secretValues()) if (value.length >= 12 && out.includes(value)) out = out.replaceAll(value, HELD_SECRET_MASK);
       return out;
+    },
+    answersIn(threadId: string): boolean {
+      if (deps.groupOf(threadId)) return true;
+      const botId = deps.botOf(threadId), platform = lastWroteFrom(deps.messages(threadId));
+      return Boolean(botId && platform && link(botId, platform)?.owner);
     },
     connected: (botId: string): MessengerPlatform[] => MESSENGER_PLATFORMS.filter((platform) => link(botId, platform)),
     start(): void {

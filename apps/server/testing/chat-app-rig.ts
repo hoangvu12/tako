@@ -7,7 +7,7 @@ import { expect } from "vite-plus/test";
 import type { MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { DATA_DIR } from "../config.ts";
 import type { DirectSendInput } from "../direct-send.ts";
-import { createEmailCards, type CardEmail } from "../email/cards.ts";
+import { createEmailCards, type CardEmail, type MailOutcome } from "../email/cards.ts";
 import { createAskCards } from "../host/ask-cards.ts";
 import { createMessengerChats } from "../host/messenger-chats.ts";
 import { createMessengerHost, type MessengerHostDeps } from "../messengers/host.ts";
@@ -34,7 +34,7 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
   const cleared: string[] = [];
   const live = new Set<string>();
   const working = new Set<string>();
-  const state: { clear: "cleared" | "busy"; acceptFails: number; moved: boolean } = { clear: "cleared", acceptFails: 0, moved: false };
+  const state: { clear: "cleared" | "busy"; acceptFails: number; moved: boolean; mail: MailOutcome } = { clear: "cleared", acceptFails: 0, moved: false, mail: { outcome: "sent" } };
 
   const answerCard = (threadId: string, requestId: string, behavior: string, message?: string) => {
     answers.push({ threadId, requestId, behavior, ...(message === undefined ? {} : { message }) });
@@ -44,7 +44,7 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
   };
   const emailCards = createEmailCards({
     store, dataDir, outboundCounts: { record: () => {} } as never, cannotStartNow: () => false, startTurn: async () => {},
-    send: async (email) => { emailsSent.push(email); return { outcome: "sent" }; },
+    send: async (email) => { emailsSent.push(email); return state.mail; },
   });
   const askCards = createAskCards({
     store, name: () => bot.name, node: () => undefined, notify: () => {}, live: (_threadId, requestId) => live.has(requestId), answerNode: () => false,

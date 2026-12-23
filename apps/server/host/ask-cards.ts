@@ -6,7 +6,7 @@ import { allowsTool, type ToolIdentity } from "../../../packages/shared/tool-sco
 import { isMessengerPlatform } from "../../../packages/shared/messengers.ts";
 import type { LineVia, OptionCardData } from "../../../packages/shared/wire.ts";
 import type { HandoffView } from "../coordinator.ts";
-import { writtenAnswer } from "../messengers/cards.ts";
+import { whyUnfit, writtenAnswer } from "../messengers/cards.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
@@ -14,6 +14,7 @@ import { needsInputQuestion } from "../runtime-coordinator.ts";
 import { withDefault } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 
+export const UNFIT_ANSWER = 422;
 const OPEN_QUESTION = "needs-input-";
 const NEEDS_INPUT_LINE = /^needs input:/i;
 
@@ -180,6 +181,8 @@ export function createAskCards(deps: AskCardsDeps) {
     if (origin === threadId && !deps.live(threadId, requestId)) return null;
     const again = line.sendId ? store.messagesFor(threadId).find((message) => message.sendId === line.sendId) : undefined;
     if (again) return { status: 202, message: again };
+    const unfit = askedAsList && whyUnfit(asked.card, text);
+    if (unfit) return { status: UNFIT_ANSWER, error: unfit };
     const answer = askedAsList ? writtenAnswer(asked.card, text) : typedAnswer(asked.card, text);
     if (answer === null) return null;
     const answered = await deps.answerCard({ auth, threadId, requestId, behavior: "answer", message: answer,
@@ -193,7 +196,7 @@ export function createAskCards(deps: AskCardsDeps) {
   /** A bot's own reply in its own chat ended on a NEEDS INPUT line: the line becomes a question card the person taps or
    * answers in words, as their next message there. */
   function ownQuestion(botId: string, threadId: string, turnId: string): void {
-    const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === turnId);
+    const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.text && message.turnId === turnId);
     const question = reply ? needsInputQuestion(reply.text ?? "") : undefined;
     if (!reply || question === undefined) return;
     questionCard({ id: `${botId}-${turnId}`, threadId, botId, executions: 1, createdAt: reply.at, startedAt: reply.at } as HandoffView, question);

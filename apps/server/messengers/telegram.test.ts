@@ -54,6 +54,9 @@ async function inGroup() {
   return Object.assign(f, { say, command });
 }
 
+const EMAIL = { app: "Email", from: "me@shop.example", to: ["ana@example.com"], subject: "Friday", body: "See you at 5." };
+const emailCall = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: EMAIL.to, subject: EMAIL.subject, text: EMAIL.body } };
+const replyToBot = { message_id: 90, text: "Looking them up.", from: { id: 7000001, is_bot: true, first_name: "Nova" } };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 describe("connecting a Telegram bot", () => {
@@ -379,6 +382,102 @@ describe("cards in the owner's Telegram chat", () => {
     expect(f.emailsSent.map((email) => email.review?.body)).toEqual(["See you at 6."]);
   });
 
+  it("says why an email did not go out after Send, and offers it again", async () => {
+    const f = await asked("write to Ana");
+    f.state.mail = { outcome: "failed", reason: "The mail server is down." };
+    f.emailCards.ask({ bot: f.bot, threadId: f.main, review: EMAIL, files: [], call: emailCall });
+    const [send] = await until(() => f.buttons().length === 2 && f.buttons());
+    f.fake.press({ from: OWNER, chatId: OWNER.id, messageId: 1, data: send!.callback_data });
+    const again = await until(() => f.buttons().length === 4 && f.buttons());
+    expect(f.texts().at(-1)).toMatch(/^Not sent\. The mail server is down\.\n\n.*See you at 5\./s);
+    f.state.mail = { outcome: "sent" };
+    f.fake.press({ from: OWNER, chatId: OWNER.id, messageId: 2, data: again[2]!.callback_data });
+    await until(() => f.emailsSent.length === 2);
+    await settle();
+    expect(f.buttons()).toHaveLength(4);
+    expect(f.fake.sent("editMessageText").map((call) => String(call.params.text)).join()).not.toContain("This email changed");
+  });
+
+  it("says once that an email sent from the app did not go out", async () => {
+    const f = await asked("write to Ana");
+    f.state.mail = { outcome: "failed", reason: "The mail server is down." };
+    f.emailCards.ask({ bot: f.bot, threadId: f.main, review: EMAIL, files: [], call: emailCall });
+    await until(() => f.buttons().length === 2);
+    f.emailCards.answer({ threadId: f.main, requestId: f.rows().at(-1)!.card!.requestId!, behavior: "allow", revision: 1 });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(f.rows().at(-1)!.card!.emailProblem).toBeDefined();
+    f.changed(f.main);
+    await f.said(/^Not sent\. The mail server is down\./);
+    await settle();
+    expect(f.buttons()).toHaveLength(4);
+  });
+
+  it("sends nothing about an open email to an account that was removed", async () => {
+    const f = await asked("write to Ana");
+    f.emailCards.ask({ bot: f.bot, threadId: f.main, review: EMAIL, files: [], call: emailCall });
+    await until(() => f.buttons().length === 2);
+    const { requestId } = f.rows().at(-1)!.card!;
+    await f.tool({ action: "remove_access", platform: "telegram", who: "501" });
+    f.fake.message({ from: STRANGER, text: `/start ${f.status("telegram").pairCode}` });
+    await f.said(/^Connected\./);
+    f.fake.calls.length = 0;
+    f.emailCards.answer({ threadId: f.main, requestId: requestId!, behavior: "answer", revision: 1, edits: { to: EMAIL.to, cc: [], bcc: [], subject: "Private", body: "For Ana only." } });
+    f.emailCards.answer({ threadId: f.main, requestId: requestId!, behavior: "deny" });
+    await settle();
+    expect(f.fake.calls.filter((call) => call.params.chat_id !== undefined)).toEqual([]);
+  });
+
+  it("offers no Send for an email it can't show in full there", async () => {
+    const f = await asked("write to Ana");
+    f.emailCards.ask({ bot: f.bot, threadId: f.main, review: null, files: [], call: { slug: "EMAIL_SEND_MESSAGE", arguments: { to: EMAIL.to, html: "<p>See you at 5.</p>" } } });
+    await f.said(/^I need you in Takodachi/);
+    expect(f.buttons()).toEqual([]);
+  });
+
+  it("sends what the bot shows as its text, and a line where there is nothing to read", async () => {
+    const f = await asked("book a table");
+    f.store.appendMessage(f.main, { role: "bot", kind: "widget", text: "What time works? 7 PM or 8 PM" });
+    f.store.appendMessage(f.main, { role: "bot", kind: "ui", text: "Your name:" });
+    f.store.appendMessage(f.main, { role: "bot", kind: "app", text: "" });
+    await f.said("There is something for you to look at in Takodachi.");
+    expect(f.texts()).toEqual(["What time works? 7 PM or 8 PM", "Your name:", "There is something for you to look at in Takodachi."]);
+  });
+
+  it("keeps the app's own suggestions in the app", async () => {
+    const f = await asked();
+    f.store.appendMessage(f.main, { role: "bot", kind: "text", text: "Add a helper key", setupSuggestion: { kind: "helperKey" } });
+    f.reply("Hello.");
+    await f.said("Hello.");
+    expect(f.texts()).toEqual(["Hello."]);
+  });
+
+  it("holds a closing question back until it is the card that asks it", async () => {
+    const f = await asked("paint the door");
+    f.working.add(f.main);
+    const row = f.reply("I looked at the paint.\nNEEDS INPUT: Red or blue?");
+    await settle();
+    expect(f.texts()).toEqual([]);
+    f.store.patchMessage(f.main, row.id, { text: "I looked at the paint." });
+    f.card({ requestId: "req-1", title: "Your bot has a question", subtitle: "Red or blue?" });
+    await f.said("Red or blue?");
+    expect(f.texts()).toEqual(["I looked at the paint.", "Red or blue?"]);
+  });
+
+  it("asks again when one line answers two questions, and files a line for each", async () => {
+    const f = await asked("plan the trip");
+    const questions = [{ question: "Which day?", options: [{ label: "Friday" }, { label: "Saturday" }] }, { question: "Which city?", options: [{ label: "Porto" }, { label: "Lisbon" }] }];
+    f.card({ requestId: "req-1", title: "Two things", questionRequest: { version: 1, questions } });
+    await f.said(/^Which day\?/);
+    f.fake.message({ from: OWNER, text: "1" });
+    await f.said("I asked 2 things. Answer each on its own line, by number or in your own words.");
+    expect(f.answers).toEqual([]);
+    expect(f.accepted).toHaveLength(1);
+    f.fake.message({ from: OWNER, text: "1\n2" });
+    const { message } = await until(() => f.answers[0]);
+    expect(message).toMatch(/Friday.*Lisbon/s);
+    expect(message).not.toMatch(/Saturday|Porto/);
+  });
+
   it("keeps a purchase for the app, and says that it waits there", async () => {
     const f = await asked("buy it");
     f.card({ requestId: "req-1", title: "Buy the plan", tool: "Bash", purchase: { amount: "$5" } });
@@ -427,6 +526,30 @@ describe("Telegram groups", () => {
     await settle();
     expect(f.accepted).toHaveLength(1);
     expect(f.texts()).not.toContain("Too late.");
+  });
+
+  it("asks for the id when two waiting groups have the same name", async () => {
+    const f = await claimed();
+    f.fake.added({ from: STRANGER, chat: TEAM });
+    f.fake.added({ from: STRANGER, chat: { ...TEAM, id: -100300 } });
+    await until(() => f.status("telegram").waiting.length === 2);
+    const refused = await f.tool({ action: "allow", platform: "telegram", who: "Team" });
+    expect(refused).toMatchObject({ status: 409, body: { error: expect.stringMatching(/-100200 or -100300/) } });
+    expect(f.status("telegram").groups).toEqual([]);
+    await f.tool({ action: "allow", platform: "telegram", who: "-100300" });
+    expect(f.status("telegram").groups.map((one) => one.id)).toEqual(["-100300"]);
+  });
+
+  it("takes a stop written as a reply as a bare stop, also where it listens", async () => {
+    const f = await inGroup();
+    f.fake.message({ from: OWNER, text: "stop", reply_to_message: replyToBot });
+    await until(() => f.accepted[0]);
+    f.command("/listen", OWNER);
+    await f.said(/privacy mode/);
+    f.fake.message({ from: STRANGER, chat: TEAM, text: "lunch at 1" });
+    f.fake.message({ from: STRANGER, chat: TEAM, text: "stop", reply_to_message: replyToBot });
+    await until(() => f.accepted[1]);
+    expect(f.accepted.map((one) => one.text)).toEqual(["stop", "stop"]);
   });
 
   it("takes /reset and /listen from the owner only", async () => {
