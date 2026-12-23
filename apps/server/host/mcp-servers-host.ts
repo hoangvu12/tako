@@ -12,12 +12,13 @@ import type { McpServerSpec, RemoteMcpSpec, SendTurnInput, StdioMcpSpec } from "
 import { addBotMcpServer, claimBotMcpServers, keepForBot, withBotMcpServersOff, withoutBotMcpServers, type BotKept, type BotMcpServerAdd, type McpAudience } from "../mcp-bot-servers.ts";
 import { withChosenAppAccounts } from "../mcp-app-accounts.ts";
 import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
+import type { McpAuthState } from "../mcp-oauth.ts";
 import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp-health.ts";
 import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from "../mcp-http.ts";
 import { probeMcpServer, sendsCredentials } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
-import { ENGINES_WITH_OWN_MCP_FILE, SOURCE_NO_TURN_CAN_SWITCH_OFF, type OwnMcpServers } from "../own-mcp-servers.ts";
-import type { OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
+import { ENGINE_THAT_ALWAYS_STARTS, type OwnMcpServers } from "../own-mcp-servers.ts";
+import { ENGINES_WITH_OWN_MCP_FILE, ownServerForBot, type OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 
 type Bot = { id: string; name: string; mcpServers?: string[]; mcpServersOff?: string[]; toolScope?: unknown };
@@ -38,7 +39,7 @@ export interface McpServersHostDeps {
    * reach it (no sign-in, no person's own key), so a failed check means it is down, not that someone is signed out. */
   checksUrl?(name: string, server: RemoteMcpSpec): boolean;
   own(): OwnMcpServers;
-  needsSignIn(name: string, url: string): boolean;
+  authState(name: string, url: string): McpAuthState;
   signInRefused(name: string, url: string): void;
   start?: McpHealthDeps["start"];
 }
@@ -150,10 +151,12 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
 
   const withoutOwnMcpServers = <T extends Bot>(bot: T): T => ({ ...bot, mcpServersOff: Object.keys(deps.own().servers) });
   const ownRows = (): OwnMcpServerRow[] => Object.entries(deps.own().servers).map(([name, { source, spec }]) => {
+    const auth = spec !== "value-missing" && "url" in spec ? deps.authState(name, spec.url) : "none";
     const problem = spec === "value-missing" ? "value-missing" as const
-      : "url" in spec && deps.needsSignIn(name, spec.url) ? "sign-in" as const
+      : auth === "needs-sign-in" ? "sign-in" as const
         : health.offFor(name).length ? "not-starting" as const : undefined;
-    return { name, source, ...(problem ? { problem } : {}) };
+    const startedBy = deps.own().entries.flatMap((entry) => (entry.name === name ? ENGINE_THAT_ALWAYS_STARTS[entry.source] ?? [] : []));
+    return { name, source, ...(startedBy.length ? { startedBy } : {}), ...(auth === "signed-in" ? { signedIn: true as const } : {}), ...(problem ? { problem } : {}) };
   });
 
   return {
@@ -178,9 +181,10 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       };
     },
     ownForBot(bot: Pick<Bot, "mcpServersOff">, engineKind: string): Array<OwnMcpServerRow & { on: boolean; startedByItsEngine?: true }> {
-      const source = SOURCE_NO_TURN_CAN_SWITCH_OFF[engineKind];
-      const startedByItsEngine = new Set(deps.own().entries.flatMap((entry) => (entry.source === source ? [entry.name] : [])));
-      return ownRows().map((row) => ({ ...row, on: startedByItsEngine.has(row.name) || !bot.mcpServersOff?.includes(row.name), ...(startedByItsEngine.has(row.name) ? { startedByItsEngine: true as const } : {}) }));
+      return ownRows().map(({ startedBy, ...row }) => {
+        const { on, startedByItsEngine } = ownServerForBot({ ...row, startedBy }, bot, engineKind);
+        return { ...row, on, ...(startedByItsEngine ? { startedByItsEngine } : {}) };
+      });
     },
     startsOwnFile: (engineKind: string): boolean => ENGINES_WITH_OWN_MCP_FILE.has(engineKind),
     addedOrOwnServer(name: string): unknown {

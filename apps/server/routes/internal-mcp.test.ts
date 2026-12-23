@@ -1089,7 +1089,7 @@ describe("a server that is off for this bot", () => {
     expect(listed.slice(0, listed.indexOf("\n"))).toContain("call mcp_server with action enable, its name and a reason");
 
     expect(await post({ action: "enable", name: "github", reason: "Open the failing pull request" })).toEqual({ status: 202, body: { text: PROPOSED } });
-    expect(card()?.subtitle).toBe("From your Claude Code setup.\nOnly for Kiwi: your other bots stay as they are.\nWhy: Open the failing pull request");
+    expect(card()?.subtitle).toBe("From Claude Code.\nOnly for Kiwi: your other bots stay as they are.\nWhy: Open the failing pull request");
     expect(listedOn).toEqual([]);
     await respond("allow");
     expect(listedOn).toEqual([{ bot: BOT, name: "github" }]);

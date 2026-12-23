@@ -2846,8 +2846,6 @@
   "mcp.oauth.scopes": "Zakresy · oddzielone spacjami",
   "mcp.oauth.saved": "Aplikacja logowania: {clientId}",
   "mcp.oauth.savedWithSecret": "Aplikacja logowania: {clientId} · sekret zapisany",
-  "mcp.claude.aria": "Używaj moich serwerów MCP z Claude Code",
-  "mcp.claude.error": "Nie udało się zapisać tego ustawienia. Spróbuj ponownie.",
   "mcp.paste.prompt": "Wklej link do serwera albo otrzymane polecenie konfiguracji",
   "mcp.paste.label": "Link do serwera lub polecenie konfiguracji",
   "mcp.paste.foundOne": "Gotowe do dodania: {name} ({where}).",

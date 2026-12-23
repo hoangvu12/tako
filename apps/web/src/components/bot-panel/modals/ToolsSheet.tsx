@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
-import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
+import { useBotMcpServers } from "@/lib/own-mcp-servers";
 import { useStore, type Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../../../../packages/shared/connector-scopes";
 import { ConnectorGrantPage, ConnectorGrantRows, GRANT_PAGE } from "../../bot-settings/ConnectorGrantRows";
@@ -130,13 +130,10 @@ function AppLimitsPage({ bot, derived, apps }: { bot: Bot; derived: Derived; app
 
 function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; selection: Selection }) {
   const { open } = useSubPage();
-  const { state } = useStore();
-  const { servers: all, claudeCode, error } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
-  const mounted = servers ? mcpServersForBot(servers, bot.mcpServers, bot.id).length : 0;
+  const { servers, error } = useBotMcpServers(bot, derived.patch);
   const busy = Boolean(bot.busy);
   const serversValue = error ? t("botPanel.sheet.serversError") : servers === null ? t("botPanel.ui.mcpLoading")
-    : servers.length === 0 ? t("botPanel.ui.sheetRowsNoServers") : t("sheet.rows.serversOn", { on: mounted, count: servers.length });
+    : servers.length === 0 ? t("botPanel.ui.sheetRowsNoServers") : t("sheet.rows.serversOn", { on: servers.filter((server) => server.on).length, count: servers.length });
 
   return (
     <Card label={t("botPanel.ui.sheetRowsTools")} footnote={busy ? t("botAccess.tools.busy") : undefined} data-sheet-group="tools">
@@ -226,40 +223,31 @@ function SelectionPage({ bot, selection, grok }: { bot: Bot; selection: Selectio
 }
 
 function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
-  const { state, dispatch } = useStore();
-  const { servers: all, claudeCode, error, refresh } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
-  const mounted = new Set((servers ? mcpServersForBot(servers, bot.mcpServers, bot.id) : []).map((server) => server.name));
-  const usesAll = bot.mcpServers == null;
-  const busy = Boolean(bot.busy);
-  const toggle = (name: string) => {
-    if (!servers || busy || error) return;
-    const current = usesAll ? servers.filter((server) => server.enabled).map((server) => server.name) : [...(bot.mcpServers ?? [])];
-    patch({ mcpServers: current.includes(name) ? current.filter((item) => item !== name) : [...current, name] });
-  };
+  const { dispatch } = useStore();
+  const { servers, error, refresh, locked, usesAll, useAll, alsoStartedByItsAi } = useBotMcpServers(bot, patch);
 
   return (
     <>
-      <Card footnote={busy ? t("botPanel.sheet.busy") : undefined} data-sheet-group="mcp">
+      <Card footnote={bot.busy ? t("botPanel.sheet.busy") : alsoStartedByItsAi} data-sheet-group="mcp">
         {error && <NavRow drill={false} title={t("botPanel.sheet.serversError")} value={t("botPanel.ui.connectorsActionRetry")} onClick={() => void refresh()} />}
         {servers === null ? !error && <NoteRow>{t("botPanel.ui.mcpLoading")}</NoteRow>
           : servers.length === 0 ? <NoteRow>{t("botPanel.sheet.noServers")}</NoteRow>
             : servers.map((server) => (
               <SwitchRow
                 key={server.name}
-                title={mcpServerLabel(server)}
-                hint={server.claudeCode ? t("botAccess.mcpClaudeCode") : !server.enabled ? t("botPanel.sheet.serverOff") : server.offFor?.includes(bot.id) ? t("botPanel.sheet.serverOffHere") : undefined}
-                label={t("botPanel.ui.botAccessMcpAllow", { name: mcpServerLabel(server) })}
-                checked={mounted.has(server.name)}
-                disabled={!server.enabled || busy || Boolean(error)}
-                onChange={() => toggle(server.name)}
+                title={server.name}
+                hint={server.ownHint ?? (!server.added?.enabled ? t("botPanel.sheet.serverOff") : server.added.offFor?.includes(bot.id) ? t("botPanel.sheet.serverOffHere") : undefined)}
+                label={t("botPanel.ui.botAccessMcpAllow", { name: server.name })}
+                checked={server.on}
+                disabled={server.locked}
+                onChange={server.toggle}
               />
             ))}
       </Card>
       <Card>
         <NavRow data-sheet-row="add-server" aria-label={t("botPanel.ui.botAccessMcpAdd")} title={t("botPanel.sheet.addServer")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "mcp" })} />
         {servers && servers.length > 0 && !usesAll && (
-          <NavRow drill={false} data-sheet-row="use-all" disabled={busy || Boolean(error)} title={t("botPanel.sheet.useAll")} onClick={() => patch({ mcpServers: null })} />
+          <NavRow drill={false} data-sheet-row="use-all" disabled={locked} title={t("botPanel.sheet.useAll")} onClick={useAll} />
         )}
       </Card>
     </>

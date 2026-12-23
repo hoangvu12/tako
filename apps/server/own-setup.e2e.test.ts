@@ -71,14 +71,14 @@ it("a Claude bot follows the person's own CLAUDE.md and has their AI apps' MCP s
 
 it("a server from an AI app that asks for a sign-in is left out until the person signs in to it here, and one that refuses its own key is not signed in to", async () => {
   const row = async (name: string) => (await api("/api/mcp/servers")).body.own.find((server: { name: string }) => server.name === name);
-  await expect.poll(() => row("calendar"), { timeout: 60_000 }).toEqual({ name: "calendar", source: "cursor", problem: "sign-in" });
+  await expect.poll(() => row("calendar"), { timeout: 60_000 }).toEqual({ name: "calendar", source: "cursor", startedBy: ["cursorAgent"], problem: "sign-in" });
   await expect.poll(async () => (await writerTurn()).mounted, { timeout: 60_000 }).toContain("old-key");
-  expect(await row("old-key")).toEqual({ name: "old-key", source: "cursor" });
+  expect(await row("old-key")).toEqual({ name: "old-key", source: "cursor", startedBy: ["cursorAgent"] });
   expect((await writerTurn()).mounted).not.toContain("calendar");
 
   const started = await api("/api/mcp/servers/calendar/sign-in", "POST", {});
   expect(started.status).toBe(200);
   expect((await fetch(started.body.auth.authorizationUrl)).status).toBe(200);
-  await expect.poll(() => row("calendar"), { timeout: 20_000 }).toEqual({ name: "calendar", source: "cursor" });
+  await expect.poll(() => row("calendar"), { timeout: 20_000 }).toEqual({ name: "calendar", source: "cursor", startedBy: ["cursorAgent"], signedIn: true });
   expect((await writerTurn()).mounted).toContain("calendar");
 }, 180_000);

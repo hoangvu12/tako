@@ -24,7 +24,7 @@ function script(data: string, ...parts: string[]): string {
   return path;
 }
 
-function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: string; name: string; mcpServers?: string[]; toolScope?: unknown }>; checksUrl?: (name: string) => boolean; own?: OwnMcpServers } = {}) {
+function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: string; name: string; mcpServers?: string[]; toolScope?: unknown }>; checksUrl?: (name: string) => boolean; own?: OwnMcpServers; signedIn?: string[] } = {}) {
   const waiting = new Set<string>();
   const data = options.data ?? mkdtempSync(join(tmpdir(), "dusk-mcp-host-"));
   if (!options.data) dirs.push(data);
@@ -47,7 +47,7 @@ function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: str
     startsServers: (botId) => botId !== NO_SERVERS.id,
     boxed: () => options.boxed ?? true,
     tell: (text, about) => told.push({ text, about: about.id }),
-    own: () => options.own ?? NONE, needsSignIn: (name) => waiting.has(name), signInRefused: (name) => void waiting.add(name),
+    own: () => options.own ?? NONE, authState: (name) => (waiting.has(name) ? "needs-sign-in" : options.signedIn?.includes(name) ? "signed-in" : "none"), signInRefused: (name) => void waiting.add(name),
     ...(options.checksUrl ? { checksUrl: (name: string) => options.checksUrl!(name) } : {}),
     // The image's python has no `mcp` module: these start only in Iris's own box, where it is installed.
     start: async (name, server, botId) => {
@@ -99,7 +99,7 @@ it("moves servers over once: a server added in Settings afterwards stays every b
   first.cfg.mcpServers!.shared = { command: "/usr/bin/python3", args: [script(first.data, "workspaces", "iris", "tools", "shared", "server.py")], enabled: true };
   const again = createMcpServersHost({
     dataDir: first.data, cfg: () => first.cfg, persist: (next) => { first.cfg.mcpServers = next; }, bots: () => [IRIS, PAUL],
-    tell: () => {}, own: () => NONE, needsSignIn: () => false, signInRefused: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
+    tell: () => {}, own: () => NONE, authState: () => "none", signInRefused: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
   });
   again.boot();
   expect(first.cfg.mcpServers!.shared).not.toHaveProperty("bot");
@@ -233,10 +233,11 @@ it("lists them with where they come from and why one doesn't work, and none of w
   host.boot();
   await host.health.settled();
   const listed = [
-    { name: "files", source: "cursor" }, { name: "docs", source: "codex" },
+    { name: "files", source: "cursor", startedBy: ["cursorAgent"] }, { name: "docs", source: "codex" },
     { name: "down", source: "claudeCode", problem: "not-starting" }, { name: "keyless", source: "claudeCode", problem: "value-missing" },
   ];
   expect(host.ownRows()).toEqual(listed);
+  expect(setup({ own: OWN, signedIn: ["docs"] }).host.ownRows()[1]).toEqual({ name: "docs", source: "codex", signedIn: true });
   expect(host.ownForBot(QUINN, "claudeAgent").map(({ name, on }) => [name, on])).toEqual([["files", true], ["docs", false], ["down", true], ["keyless", true]]);
   expect(host.ownForBot({ mcpServersOff: ["files"] }, "cursorAgent")[0], "Cursor starts what is in its own file").toEqual({ name: "files", source: "cursor", on: true, startedByItsEngine: true });
 });

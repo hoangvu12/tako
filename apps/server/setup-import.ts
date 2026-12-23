@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSource, ToolSkip } from "../../packages/shared/setup-import.ts";
+import { SETUP_APP_NAMES } from "../../packages/shared/setup-import.ts";
 import { holdsCredential, redactSecretsInText } from "../../packages/shared/redact.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
@@ -746,7 +747,6 @@ export const MEMORY_LIMITS = {
   chars: 160 * 1024,
 };
 
-const APP_NAMES: Record<InstructionsSource, string> = { claudeCode: "Claude Code", codex: "Codex", gemini: "Gemini CLI", windsurf: "Windsurf" };
 const MEMORY_TOPICS: Record<InstructionsSource, string> = {
   claudeCode: "imported-claude-code.md", codex: "imported-codex.md", gemini: "imported-gemini-cli.md", windsurf: "imported-windsurf.md",
 };
@@ -939,7 +939,7 @@ function findUsage(machine: SetupMachine, now = Date.now()): Partial<Record<Acti
 /** The notes as one topic of the bot's memory per tool, kept beside what an earlier import left there: recalled when a
  * message needs them, never loaded every session, and each one recorded in the fact store as imported. */
 function keepMemory(botId: string, found: FoundMemory): number {
-  const app = APP_NAMES[found.source];
+  const app = SETUP_APP_NAMES[found.source];
   const topic = MEMORY_TOPICS[found.source];
   const existing = readMemoryTopic(botId, topic);
   const held = new Set((existing ?? "").split("\n").map((line) => factIdentity(line.replace(/^- \d{4}-\d{2}-\d{2} · (?:from [^·\n]* · )?/, ""))));

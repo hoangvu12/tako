@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { CLAUDE_CODE_MCP_PREFIX } from "../../packages/shared/app-settings.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import type { OwnMcpServers } from "./own-mcp-servers.ts";
@@ -10,6 +9,7 @@ type ListedBot = { id: string; mcpServers?: string[] };
 type Pinned = { botId: string; mcpServers: string[] };
 
 const PINNED_FILE = "mcp-lists-pinned.json";
+const CLAUDE_CODE_MCP_PREFIX = "claude-code:";
 
 export function mcpListsToPin(bots: readonly ListedBot[], servers: Readonly<Record<string, unknown>> | undefined): Pinned[] {
   return bots.filter((bot) => !bot.mcpServers).map((bot) => ({

@@ -22,11 +22,7 @@ export interface OwnMcpServers {
   entries: readonly OwnMcpEntry[];
 }
 
-export const ENGINES_WITH_OWN_MCP_FILE: ReadonlySet<string> = new Set([
-  "codex", "cursorAgent", "geminiAgent", "grokAgent", "piAgent", "antigravityAgent", "qwenAgent", "kimiAgent", "droidAgent",
-  "opencodeGo", "hermesAgent", "copilotAgent", "deepseekAgent", "museCode", "customAcp",
-]);
-export const SOURCE_NO_TURN_CAN_SWITCH_OFF: Readonly<Record<string, SetupSource>> = { cursorAgent: "cursor", geminiAgent: "gemini" };
+export const ENGINE_THAT_ALWAYS_STARTS: Readonly<Partial<Record<SetupSource, string>>> = { cursor: "cursorAgent", gemini: "geminiAgent" };
 
 type Entry = Record<string, unknown>;
 type Env = SetupMachine["env"];

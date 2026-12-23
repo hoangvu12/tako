@@ -3,6 +3,7 @@ import { relative } from "node:path";
 
 import type { McpChangeRequest } from "../../../packages/shared/mcp-request.ts";
 import type { OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
+import { SETUP_APP_NAMES } from "../../../packages/shared/setup-import.ts";
 import type { WireMessage as Message } from "../../../packages/shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { SERVER_PREFIXES } from "../drivers/agents-bridge.ts";
@@ -410,7 +411,7 @@ function enableOwnServer(deps: Ctx, action: McpAction, { name, source, on }: Own
   if (action !== "enable") return { status: 400, error: `${name} is in the settings of one of the person's own AI apps: you can only ask for it to be turned on for you (enable). They change it in that app.` };
   if (on) return { status: 200, text: `${name} is already on.` };
   if (!deps.approved) {
-    const lines = [...(source === "claudeCode" ? [serverLine(deps.language(), "server.mcp.card.claudeCode")] : []), scopeLine(deps), ...whyLine(deps, why)];
+    const lines = [serverLine(deps.language(), "server.mcp.card.fromApp", { app: SETUP_APP_NAMES[source] }), scopeLine(deps), ...whyLine(deps, why)];
     return ask(deps, { action: "enable", name, subtitle: lines.join("\n"), targetHash: createHash("sha256").update(name).digest("hex") });
   }
   deps.addToBotList(name);

@@ -976,7 +976,7 @@ const appSignIns = createAppSignIns();
 const NO_MCP_SERVERS = {};
 const providerAuthSessions = new ProviderAuthSessions({ signedIn: (instanceId) => limitTakeover.signedIn(instanceId) }); const mcpServersHost = createMcpServersHost({ dataDir: DATA_DIR, cfg: () => cfg, persist: persistMcpServers, bots: () => store.bots, tell: (text, about) => notify(buildNoticeNotification(about, store.bot(about.id)?.threadId ?? "", text)), startsServers: (botId) => { const bot = store.bot(botId); return Boolean(bot && registry.get(bot.modelSelection.instanceId)?.adapter.capabilities.customMcp === true); }, boxed: () => botBox.enabled(),
   checksUrl: (name, server) => mcpOAuth.authState(name, server.url) === "none",
-  own: () => ownMcpServers(cfg.mcpServers ?? NO_MCP_SERVERS), needsSignIn: (name, url) => mcpOAuth.authState(name, url) === "needs-sign-in", signInRefused: (name, url) => mcpOAuth.requireSignIn(name, url) });
+  own: () => ownMcpServers(cfg.mcpServers ?? NO_MCP_SERVERS), authState: (name, url) => mcpOAuth.authState(name, url), signInRefused: (name, url) => mcpOAuth.requireSignIn(name, url) });
 // made once MCP servers can be changed (createConnectorSync below); the private port asks for it through this
 let connectorSyncRef: ConnectorSync | null = null;
 // settings sync (createSettingsSync below), the same way
