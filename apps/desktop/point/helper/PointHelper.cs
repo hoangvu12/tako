@@ -108,12 +108,16 @@ static class PointHelper {
     }
   }
 
+  static void LoadUiAutomation() { AutomationElement.RootElement.FindFirst(TreeScope.Element, Condition.TrueCondition); }
+
   [MTAThread]
   static void Main(string[] args) {
     SetProcessDpiAwarenessContext(new IntPtr(-4));
     app = uint.Parse(args[0]);
     TextReader asked = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
     TextWriter said = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+    LoadUiAutomation();
+    said.WriteLine(Json.Serialize(new Dictionary<string, object> { { "ready", true } }));
     string next;
     while ((next = asked.ReadLine()) != null) {
       string[] line = next.Split(' ');

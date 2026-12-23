@@ -8,13 +8,18 @@ const BUTTON = { x: 120, y: 110 }, PRIVATE = { x: 220, y: 110 }, PAINTED = { x: 
 let helper, picking, missed, handed, told;
 const seen = (read) => vi.waitFor(() => { const value = read(); expect(value).toBeTruthy(); return value; }, 5_000);
 
+const pickingWith = (asked) => createPicking({
+  helper: asked, areaLabel: ({ width, height }) => `Area ${width} × ${height}`,
+  onChange() {}, onPick: () => told.push(picking.picks().map(({ app }) => app)), onMiss: (why) => missed.push(why),
+});
+
 beforeEach(() => {
   missed = [];
   told = [];
   handed = null;
   helper = createHelper({ command: process.execPath, args: [PROGRAM], answerWithinMs: 1_000 });
   helper.open(["1"]);
-  picking = createPicking({ helper, areaLabel: ({ width, height }) => `Area ${width} × ${height}`, onChange() {}, onPick: () => told.push(picking.picks().map(({ app }) => app)), onMiss: (why) => missed.push(why) });
+  picking = pickingWith(helper);
 });
 afterEach(() => { picking.stop(); helper.closeWhenAnswered(); });
 
@@ -32,6 +37,14 @@ it("outlines what the pointer rests on, and hands over what was picked without t
 });
 
 it("hands over what was clicked before anything was known about it", async () => {
+  picking.click(BUTTON, false);
+  expect((await picking.takeAllRead()).map(({ record }) => record.label)).toEqual(["Order"]);
+});
+
+it("waits for a helper that takes longer to start than it may take to answer", async () => {
+  helper.closeWhenAnswered();
+  helper = createHelper({ command: process.execPath, args: [PROGRAM, "700"], answerWithinMs: 400 });
+  picking = pickingWith(helper);
   picking.click(BUTTON, false);
   expect((await picking.takeAllRead()).map(({ record }) => record.label)).toEqual(["Order"]);
 });

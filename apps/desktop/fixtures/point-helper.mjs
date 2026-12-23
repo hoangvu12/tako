@@ -1,4 +1,5 @@
 import readline from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
 
 const say = (answer) => process.stdout.write(`${JSON.stringify(answer)}\n`);
 const PICTURE = { picture: Buffer.from("a picture").toString("base64"), pictureType: "image/png" };
@@ -7,6 +8,10 @@ const BUTTON = { app: "Edge", program: "edge.exe", box: { x: 100, y: 100, width:
 const REGIONS = [
   { name: "empty", until: 100 }, { name: "button", until: 200 }, { name: "private field", until: 300 }, { name: "painted window", until: 400 }, { name: "silent", until: Infinity },
 ];
+
+const [startsAfterMs = "0"] = process.argv.slice(2);
+await delay(Number(startsAfterMs));
+say({ ready: true });
 
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const [id, verb, numbers] = line.split(" ");
