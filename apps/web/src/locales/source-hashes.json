@@ -7629,7 +7629,9 @@
       "tokenApps.gmail.work": "5e9d60ee10b489676923db967fd287187a6f9bd7cd99c4e39d40e7349857569f",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
-      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -15157,7 +15159,9 @@
       "tokenApps.gmail.work": "5e9d60ee10b489676923db967fd287187a6f9bd7cd99c4e39d40e7349857569f",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
-      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -25097,7 +25101,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -29962,7 +29968,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -35182,7 +35190,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -40023,7 +40033,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -44761,7 +44773,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -49609,7 +49623,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -53695,7 +53711,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -60660,7 +60678,9 @@
       "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
       "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
-      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
+      "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -66697,7 +66717,9 @@
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
-      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -71565,7 +71587,9 @@
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
-      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.logins.onePassword.connected.one": "d461e5c352f7f1118a80ac4e87c49dce8681a9c2d54df259f786e7a9b7a2781b",
+      "settings.logins.onePassword.vaultUse.one": "486b656cfd5734cc32408c98f14f1ba4d5ef47f0a6066e8d8990ddc0d1d216ea"
     }
   }
 }

@@ -103,7 +103,7 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
   };
 
   return (
-    <SettingsGroup label={t("settings.docs.ws.title")} hint={t("settings.docs.ws.hint")} block="workspaces">
+    <SettingsGroup label={t("settings.docs.ws.title")} hint={places.length > 1 && t("settings.docs.ws.hint")} block="workspaces">
       <SettingsRows>
         {places.map((place) => (
           <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}

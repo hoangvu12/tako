@@ -166,7 +166,8 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/1password", { method: "POST", body: JSON.stringify({ sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "onepassword.connect||token" } }) });
-    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with dusk bot · 1 logins with a website");
+    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with dusk bot · 1 login with a website");
+    expect(document.body.querySelector("[data-vault]")!.textContent).toContain("1 login · All bots");
     expect(document.body.innerHTML).not.toContain("ops_fake-typed-token");
     const row = document.body.querySelector('[data-login-row="example.com"]')!;
     expect(row.getAttribute("data-login-detail")).toContain("From 1Password · All bots");

@@ -6,6 +6,7 @@ import { Loader2 } from "../icons";
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
 import { t } from "@/lib/i18n";
 import { changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
+import { onePasswordSummary } from "@/lib/one-password-summary";
 import { relativeTime } from "@/lib/relative-time";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore } from "@/state/store";
@@ -497,7 +498,7 @@ function VaultAccess({ vault, bots, botNames, disabled, onChange }: {
   };
   return (
     <li className="flex flex-col" data-vault={vault.title}>
-      <NavRow title={vault.title} hint={t("settings.logins.onePassword.vaultUse", { count: String(vault.items), who: botNames(vault.bots) })}
+      <NavRow title={vault.title} hint={t(vault.items === 1 ? "settings.logins.onePassword.vaultUse.one" : "settings.logins.onePassword.vaultUse", { count: String(vault.items), who: botNames(vault.bots) })}
         disabled={disabled || busy} aria-expanded={editing} aria-label={t("settings.logins.onePassword.changeVault", { vault: vault.title })}
         onClick={() => { setValue(vault.bots); setEditing(!editing); }} />
       {editing && (
@@ -575,7 +576,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
         <SettingsRows>
           <>
               <ItemRow title={t("settings.logins.onePassword.title")}
-                hint={t("settings.logins.onePassword.connected", { vaults: (status.vaults ?? []).map((vault) => vault.title).join(", ") || "-", count: String(status.items ?? 0) })} />
+                hint={onePasswordSummary(status)} />
               {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
               {!!status.vaults?.length && (
                 <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
