@@ -5,7 +5,7 @@ import { switchIsOn, type AppSkillWire, type ImportableSkill, type SkillOriginAp
 import type { SkillsChange, SkillsChangeBots, SkillUndoStep } from "../../../packages/shared/skills-change.ts";
 import { addSkillsFromLink } from "../app-skills/from-link.ts";
 import type { SkillImport } from "../app-skills/import.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, carriedSkill, carriedSkillSchema, acceptFoundSkill, putBackAppSkill, removeAppSkill, setEveryBot, takeInSkill, waitsFor, type AppSkill, type CarriedSkill } from "../app-skills/list.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, carriedSkill, carriedSkillSchema, acceptFoundSkill, putBackAppSkill, removeAppSkill, setEveryBot, takeInSkill, waitsFor, whyNotPutBack, type AppSkill, type CarriedSkill } from "../app-skills/list.ts";
 import { mayHaveGoneThrough } from "../device-bots/answers.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
@@ -323,28 +323,74 @@ export function createBotSkillManage(deps: {
     list: () => false, disable: () => false, add: ({ source }) => !source, import: () => "own folders", update: () => "own folders", enable: () => true, remove: () => true,
   };
 
-  async function undoStep(sender: BotRecord, step: SkillUndoStep): Promise<{ error: string } | null> {
-    const skill = step.id === undefined ? undefined : appSkill(step.id);
-    if (step.step === "removed") return skill?.revision === step.revision ? null : errorOf(putBackAppSkill(step.id, step.revision, "removed"));
-    if (step.id !== undefined && !skill) return null;
-    if (step.step === "everyBot") return errorOf(setEveryBot(step.id, step.was));
-    if (step.step === "added") return skill!.revision === step.revision ? errorOf(removeAppSkill(step.id)) : { error: UNDO_STALE };
-    if (step.step === "text") return skill!.revision === step.from ? null : errorOf(putBackAppSkill(step.id, step.from, { revision: step.to }));
-    const member = { id: step.botId, name: deps.botsHere().find((bot) => bot.id === step.botId)?.name ?? "That bot", owner: step.device, device: step.device };
-    return errorOf(await switchOne(sender, member, { name: step.name, ...(skill ? { skill } : {}) }, step.was));
+  type Refused = { error: string };
+  type SwitchStep = Extract<SkillUndoStep, { step: "switch" }>;
+  type ListStep = Exclude<SkillUndoStep, SwitchStep>;
+
+  function whyNotUndone(step: ListStep): Refused | null {
+    const skill = appSkill(step.id);
+    if (step.step === "added") return skill && skill.revision !== step.revision ? { error: UNDO_STALE } : null;
+    if (step.step === "removed") return skill?.revision === step.revision ? null : whyNotPutBack(step.id, step.revision, "removed");
+    return step.step === "everyBot" || !skill || skill.revision === step.from ? null : whyNotPutBack(step.id, step.from, { revision: step.to });
   }
-  const errorOf = (done: object): { error: string } | null => ("error" in done ? { error: String(done.error) } : null);
+
+  interface SwitchBack { target: Member; skill: Switchable; was: boolean }
+  async function switchesBack(sender: RosterMember, steps: readonly SwitchStep[]): Promise<SwitchBack[] | Refused> {
+    const found: SwitchBack[] = [], members = steps.length ? (await deps.everyBot()).members : [];
+    for (const { botId, device, name, id, was } of steps) {
+      const skill = id === undefined ? undefined : appSkill(id), target = members.find((member) => member.id === botId);
+      const deviceId = target?.owner ?? device, where = link.devices().find((one) => one.id === deviceId), answers = deviceId === link.id || where?.online === true;
+      const skillIsGone = id !== undefined && !skill, botIsGone = !target && (answers || !where);
+      if (skillIsGone || botIsGone) continue;
+      if (!target || !answers) return { error: `${whyNotOnline(where ?? { name: target!.device })} ${target?.name ?? "One of the bots"} runs there, so nothing was undone.` };
+      const allowed = skillTarget<RosterMember>([target], sender, target.id);
+      if (!allowed.ok) return { error: allowed.error };
+      found.push({ target, skill: { name, ...(skill ? { skill } : {}) }, was });
+    }
+    return [...found.filter(({ target }) => target.owner !== link.id), ...found.filter(({ target }) => target.owner === link.id)];
+  }
+
+  async function switchBack(sender: RosterMember, switches: readonly SwitchBack[]): Promise<Refused | null> {
+    const done: SwitchBack[] = [];
+    for (const one of switches) {
+      const switched = await switchOne(sender, one.target, one.skill, one.was);
+      if ("error" in switched) {
+        for (const { target, skill, was } of done) await switchOne(sender, target, skill, !was);
+        return switched;
+      }
+      if (switched.was !== one.was) done.push(one);
+    }
+    return null;
+  }
+
+  async function undoInList(step: ListStep, holders: () => Promise<Holders>): Promise<Refused | null> {
+    const skill = appSkill(step.id);
+    if (step.step === "removed") return skill ? null : errorOf(putBackAppSkill(step.id, step.revision, "removed"));
+    if (!skill) return null;
+    if (step.step === "everyBot") return errorOf(setEveryBot(step.id, step.was));
+    if (step.step === "text") return skill.revision === step.from ? null : errorOf(putBackAppSkill(step.id, step.from, { revision: step.to }));
+    const { having, silent } = await holders(), mayBeInUse = having(skill).length > 0 || silent.length > 0;
+    return mayBeInUse ? null : errorOf(removeAppSkill(step.id));
+  }
+  const errorOf = (done: object): Refused | null => ("error" in done ? { error: String(done.error) } : null);
 
   return {
-    async undo(botId: string, change: SkillsChange): Promise<{ error: string } | null> {
+    async undo(botId: string, change: SkillsChange): Promise<Refused | null> {
       const sender = deps.botsHere().find((bot) => bot.id === botId);
       if (!sender) return { error: UNDO_STALE };
-      const failed = new Set<string>();
-      for (const step of change.undo.toReversed()) {
-        const stopped = await undoStep(sender, step);
-        if (stopped) failed.add(stopped.error);
+      const latestFirst = change.undo.toReversed(), inList = latestFirst.filter((step) => step.step !== "switch");
+      const refused = inList.map(whyNotUndone).find((why) => why !== null);
+      if (refused) return refused;
+      const switches = await switchesBack(sender, latestFirst.filter((step) => step.step === "switch"));
+      const stopped = "error" in switches ? switches : await switchBack(sender, switches);
+      if (stopped) return stopped;
+      let asked: Promise<Holders> | undefined;
+      const holders = () => (asked ??= whoHas());
+      for (const step of inList) {
+        const failed = await undoInList(step, holders);
+        if (failed) return failed;
       }
-      return failed.size ? { error: [...failed].join(" ") } : null;
+      return null;
     },
 
     async internal(ctx: {
