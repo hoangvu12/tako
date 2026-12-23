@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 
 import { useStore, type Bot } from "@/state/store";
 import { imageAttachmentFromFile } from "@/lib/composer-attachments";
-import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, botAvatarUrlFromStoredPath, clampAvatarFocus, clampAvatarZoom } from "../../../../packages/shared/bot-avatar";
+import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarUrlFromStoredPath, clampAvatarFocus, clampAvatarZoom } from "../../../../packages/shared/bot-avatar";
 import { BotAvatar } from "./Avatar";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 import { friendlyError } from "@/lib/plain-error";
+import { PhotoZoomSlider } from "./PhotoZoomSlider";
 import { usePictureDrag } from "./picture-drag";
 
 export type AvatarPatch = Partial<
@@ -48,21 +49,7 @@ export function AvatarFraming({
         <span>Zoom</span>
         <span className="tabular-nums">{Math.round(zoom * 100)}%</span>
       </div>
-      <input
-        type="range"
-        min={AVATAR_ZOOM_MIN}
-        max={AVATAR_ZOOM_MAX}
-        step={0.01}
-        value={zoom}
-        disabled={disabled}
-        aria-label="Zoom avatar"
-        aria-valuemin={AVATAR_ZOOM_MIN}
-        aria-valuemax={AVATAR_ZOOM_MAX}
-        aria-valuenow={zoom}
-        aria-valuetext={`${Math.round(zoom * 100)}%`}
-        onChange={(event) => onPatch({ avatarZoom: clampAvatarZoom(Number(event.target.value)) })}
-        className="w-full accent-ink"
-      />
+      <PhotoZoomSlider zoom={zoom} label="Zoom avatar" disabled={disabled} onZoom={(next) => onPatch({ avatarZoom: clampAvatarZoom(next) })} />
       <div className="mt-1 flex items-center justify-between gap-3 text-[12px] leading-4 text-ink/56">
         <span>Drag the picture to reposition it. Scroll to zoom.</span>
         {framed && (

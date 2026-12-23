@@ -10,6 +10,7 @@ import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../../../..
 import { Camera, Minus, Plus } from "../icons";
 import { askConfirm } from "./ConfirmDialog";
 import { FormDialog, FormField } from "./ListRows";
+import { PhotoZoomSlider } from "./PhotoZoomSlider";
 import { usePictureDrag } from "./picture-drag";
 import { framingOnPicture, keptSquare, openProfilePhoto, storeProfilePhoto, UNTOUCHED_FRAMING, type PhotoFraming, type ProfilePhoto } from "./profile-photo";
 import { personFace, ProfileFace, profileInitials } from "./SidebarProfileMenu";
@@ -56,10 +57,7 @@ function PhotoStep({ picture, framing, onFrame }: ProfilePhoto & { onFrame: (fra
       </div>
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label={t("mermaid.zoomOut")} disabled={framing.zoom <= AVATAR_ZOOM_MIN} onClick={() => zoomBy(-ZOOM_BUTTON_STEP)} className={zoomButtonCls}><Minus size={16} aria-hidden="true" /></button>
-        <input type="range" autoFocus aria-label={t("settings.profile.avatar.zoom")} aria-valuetext={`${Math.round(framing.zoom * 100)}%`}
-          min={AVATAR_ZOOM_MIN} max={AVATAR_ZOOM_MAX} step={0.01} value={framing.zoom}
-          onChange={(event) => frame({ ...framing, zoom: Number(event.target.value) })}
-          className="min-w-0 flex-1 cursor-pointer accent-ink [color-scheme:var(--code-color-scheme)]" />
+        <PhotoZoomSlider autoFocus zoom={framing.zoom} label={t("settings.profile.avatar.zoom")} onZoom={(zoom) => frame({ ...framing, zoom })} />
         <button type="button" aria-label={t("mermaid.zoomIn")} disabled={framing.zoom >= AVATAR_ZOOM_MAX} onClick={() => zoomBy(ZOOM_BUTTON_STEP)} className={zoomButtonCls}><Plus size={16} aria-hidden="true" /></button>
       </div>
       <p className="m-0 text-center text-[12px] leading-4 text-ink-secondary">{t("settings.profile.avatar.dragHint")}</p>
@@ -215,7 +213,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const form = useProfileForm(onClose);
   return (
-    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.submitLabel} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
+    <FormDialog data-panel-modal="profile" title={<span className="ps-0.5">{form.title}</span>} width={440} saveLabel={form.submitLabel} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
       {form.body}
     </FormDialog>
   );
