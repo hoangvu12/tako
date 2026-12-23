@@ -33,7 +33,7 @@ function OfferRows({ bot, offers }: { bot: Bot; offers: Offer[] }) {
     const face = "botId" in tab ? state.bots.find((one) => one.id === tab.botId) : undefined;
     return (
       <OfferRow key={id} kind={tab.kind} title={kindOf(tab).title(tab, bot)} note={note} onClick={() => dispatch({ type: "openTab", tab })}
-        icon={Icon !== "face" ? <Icon size={16} aria-hidden="true" /> : face && <BotAvatar bot={face} state="idle" size={22} animated={false} />} />
+        icon={typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" /> : face && <BotAvatar bot={face} state="idle" size={22} animated={false} />} />
     );
   });
 }

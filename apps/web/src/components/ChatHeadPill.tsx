@@ -15,7 +15,7 @@ import { RIGHT_SIDE_ID } from "./bot-panel/side-panel";
 import { sharedChatAudience } from "./TeamPrivateChatsLine";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher, menuKeyDown } from "./ConversationSwitcher";
-import { MENU_LABEL, MENU_META, MENU_ROW, MENU_SHEET } from "./menu-recipe";
+import { MENU_LABEL, MENU_ROW, MENU_SHEET } from "./menu-recipe";
 import { useMenuMotion } from "./MenuMotion";
 
 export const HEAD_COLUMNS = "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]";
@@ -108,7 +108,6 @@ const levelName = (level: ThreadAncestor) => {
   const main = level.ownerBot ? botOpensTo(level.ownerBot) === level.address.threadId : false;
   return main || level.title ? conversationLabel({ main, title: level.title ?? "" }) : t("threads.elsewhere");
 };
-const otherBot = (level: ThreadAncestor, bot: Bot) => (level.ownerBot && level.ownerBot.id !== bot.id ? level.ownerBot.name : null);
 
 function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, crumb, ancestors, onToggle }: {
   bot: Bot;
@@ -169,7 +168,7 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
               >
                 <span className="flex h-5 items-center"><Ellipsis size={16} aria-hidden="true" /></span>
               </button>
-              <HiddenLevels levels={folded} bot={bot} open={menu === "levels"} onClose={closeLevels} anchor={fold} />
+              <HiddenLevels levels={folded} open={menu === "levels"} onClose={closeLevels} anchor={fold} />
             </div>
           </>
         )}
@@ -185,7 +184,6 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
               className={cn(HALF, "px-2")}
             >
               <span dir="auto" className="min-w-0 max-w-[160px] truncate text-[14px] leading-5 text-ink-secondary">{levelName(level)}</span>
-              {otherBot(level, bot) && <span className="shrink-0 text-[14px] leading-5 text-ink-tertiary">{otherBot(level, bot)}</span>}
             </button>
           </Fragment>
         ))}
@@ -221,9 +219,8 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
   );
 }
 
-function HiddenLevels({ levels, bot, open, onClose, anchor }: {
+function HiddenLevels({ levels, open, onClose, anchor }: {
   levels: ThreadAncestor[];
-  bot: Bot;
   open: boolean;
   onClose: (restoreFocus: boolean) => void;
   anchor: RefObject<HTMLElement | null>;
@@ -266,7 +263,6 @@ function HiddenLevels({ levels, bot, open, onClose, anchor }: {
           className={MENU_ROW}
         >
           <span dir="auto" className="min-w-0 flex-1 truncate">{levelName(level)}</span>
-          {otherBot(level, bot) && <span className={MENU_META}>{otherBot(level, bot)}</span>}
         </button>
       ))}
     </div>

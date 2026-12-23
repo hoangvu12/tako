@@ -15,10 +15,10 @@ import { nextOccurrence } from "../routine-schedules.ts";
 import { createRoutineSelfCap } from "../routine-self-cap.ts";
 import { shapeNewRoutine, useWakingWindow } from "../routine-shape.ts";
 import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
-import { serverLine } from "../server-lines.ts";
 import type { Spend } from "../spend.ts";
 import { fetchPublicPage } from "../wait-probes.ts";
 import { createWakingHours } from "../waking-hours.ts";
+import { translatedLine, type AppLine } from "./app-line.ts";
 import { outsideQuiet, type QuietHours } from "./proactive-prefs.ts";
 
 const FREE_FILE = "free-reruns.json";
@@ -41,7 +41,7 @@ export interface RoutineHostDeps {
   botName(id: string): string | undefined;
   /** The bot's model and engine kind, for a running turn's price. */
   model(botId: string): { driverKind: string; model: string } | undefined;
-  tell(botId: string, threadId: string | undefined, text: string): void;
+  tell(botId: string, threadId: string | undefined, line: AppLine): void;
   language(threadId: string | undefined): string | undefined;
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
@@ -96,7 +96,7 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     },
     failed: (routine, sentence, count) => {
       const thread = resultsThread(routine);
-      deps.tell(routine.botId, thread, serverLine(deps.language(thread), "server.routine.probeStuck", { routine: routine.name, count, reason: sentence }));
+      deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "could-not-check", name: routine.name }, deps.language(thread), "server.routine.probeStuck", { routine: routine.name, count, reason: sentence }));
     },
   });
 
@@ -111,7 +111,7 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     stop: (run: RoutineRun, reason) => {
       void deps.routines()?.cancelRun(run.id, reason);
       const thread = run.resultsThreadId ?? run.sourceThreadId, language = deps.language(thread);
-      deps.tell(run.botId, thread, serverLine(language, "server.routine.selfCap", { routine: run.routineName }));
+      deps.tell(run.botId, thread, translatedLine({ kind: "routine", state: "stopped", name: run.routineName }, language, "server.routine.selfCap", { routine: run.routineName }));
     },
   });
 

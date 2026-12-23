@@ -86,18 +86,18 @@ describe("threadMail", () => {
 
   it("reads a thread's result and drops its thread id from what the person reads", () => {
     expect(threadMail({ role: "user", peerAsk, text: pasted })).toEqual({
-      kind: "result", botId: "pepper", name: "Pepper", title: "README check", ok: true, threadId: "t-1", body: "#README check finished:\n\nAll good.",
+      kind: "result", botId: "pepper", name: "Pepper", title: "README check", ok: true, threadId: "t-1", body: "All good.",
     });
   });
 
   it("drops the device a result came back from, even one with spaces in its name", () => {
-    expect(threadMail({ role: "user", peerAsk, text: "#Build on Laptop failed [thread id: t-2]:\n\nIt broke." })).toMatchObject({ title: "Build", ok: false, body: "#Build failed:\n\nIt broke." });
-    expect(threadMail({ role: "user", peerAsk, text: "#Build on Mac on Desk finished [thread id: t-2]:\n\nDone." })).toMatchObject({ title: "Build", body: "#Build finished:\n\nDone." });
+    expect(threadMail({ role: "user", peerAsk, text: "#Build on Laptop failed [thread id: t-2]:\n\nIt broke." })).toMatchObject({ title: "Build", ok: false, body: "It broke." });
+    expect(threadMail({ role: "user", peerAsk, text: "#Build on Mac on Desk finished [thread id: t-2]:\n\nDone." })).toMatchObject({ title: "Build", body: "Done." });
   });
 
   it("keeps a local thread's whole title when it has the word on in it", () => {
     const titleOf = (threadId: string) => (threadId === "t-3" ? "Notes on pricing" : undefined);
-    expect(threadMail({ role: "user", peerAsk, text: "#Notes on pricing finished [thread id: t-3]:\n\nDone." }, { titleOf })).toMatchObject({ title: "Notes on pricing", body: "#Notes on pricing finished:\n\nDone." });
+    expect(threadMail({ role: "user", peerAsk, text: "#Notes on pricing finished [thread id: t-3]:\n\nDone." }, { titleOf })).toMatchObject({ title: "Notes on pricing", body: "Done." });
     expect(threadMail({ role: "user", peerAsk, text: "From your parent thread #Notes on pricing on Mac on Desk [thread id: t-3]:\n\nHi." }, { titleOf })).toMatchObject({ from: "#Notes on pricing" });
   });
 

@@ -24,6 +24,7 @@ import { initializeCodexAppServer, noteCodexTurnFailure, reportCodexTurn } from 
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { captureCliTree, cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli, waitForExit } from "../procs.ts";
 import { CodexAppServerPool, codexSpawnKey, codexWarmEnabled, type CodexUsageTotal } from "./codex-app-server-pool.ts";
+import { codexCommands } from "./codex-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { codexLaunch, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, RELAUNCH_EXIT_WAIT_MS, spawnHoldingSlot, tryCodexLaunchSlot } from "./codex-process.ts";
 import { isReservedMcpEnvEntry } from "../mcp-registry.ts";
 import { HARNESS_SET_MCP_ENV } from "../mcp-app-catalog.ts";
@@ -400,6 +401,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       pid?: number;
     }
     const active = new Map<string, Turn>();
+    const engineCommands = createEngineCommands(), shellCommands = codexCommands(engineCommands);
     const appServers = new CodexAppServerPool({ label: instanceId, compacted: (server, nativeThreadId, phase) => {
       const duskThreadId = server.threads.get(nativeThreadId)?.duskThreadId;
       if (!duskThreadId) return;
@@ -620,6 +622,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             cwd: turn.cwd ?? homedir(), env, stdio: ["pipe", "pipe", "pipe"], box: { ro: shellCommandFolders(turn.integrations?.secretRun, turn.integrations?.takoCli) },
           }, "bot")));
         } catch (error) { renewal?.release(); throw error; }
+        if (!reused) shellCommands.watch(server);
         renewal?.track(server.child);
         if (!warm) server.retiring = true;
         const child = server.child;
@@ -1769,6 +1772,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         if (!turn?.sideQuestion) throw new Error("no running turn");
         return turn.sideQuestion(question, history, signal);
       },
+      commands: engineCommands.commands,
       respondToRequest: async (threadId, requestId, decision) => {
         const turn = active.get(threadId);
         const finish = turn?.asks.get(requestId);

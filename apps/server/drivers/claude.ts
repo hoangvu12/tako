@@ -17,6 +17,7 @@ import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killCla
 import { projectMcpServers } from "./claude-project-mcp.ts";
 import { botSettingsFor, compactionSettingsFor, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
+import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts"; import { turnScratchFolder } from "../scratch-folders.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeModelList } from "./claude-model-discovery.ts";
@@ -690,6 +691,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       nativePermissionMode: string | null;
       replaysUserMessages: boolean;
       shells: ClaudeShellTasks;
+      commands: ReturnType<typeof claudeCommands>;
       subagents: Map<string, { background?: true; said?: string }>;
       compaction: ClaudeCompaction;
       turn: {
@@ -728,7 +730,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       finishClose?: () => Promise<void>;
       closed: Promise<void>;
     }
-    const sessions = new Map<string, Session>();
+    const sessions = new Map<string, Session>(), engineCommands = createEngineCommands();
     const sessionBackgroundRunning = (session: Session) =>
       session.shells.running() || [...session.subagents.values()].some((subagent) => subagent.background);
     const warmContracts = new Map<string, KeepWarmContract>();
@@ -1205,9 +1207,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
 
       let child: ReturnType<typeof spawnCli>;
+      const tempSharedWithBox = botBox.enabled() ? turnScratchFolder() : undefined;
+      const spawnEnv = tempSharedWithBox ? { ...env, CLAUDE_CODE_TMPDIR: tempSharedWithBox } : env;
       const renewal = await enterClaudeRenewal(env);
       try {
-        child = spawnCli(config.cli, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { ro: [...(hookTokenPath ? [dirname(hookTokenPath)] : []), ...shellCommandFolders(secretRun, takoCli)] } }, "bot");
+        child = spawnCli(config.cli, args, { cwd, env: spawnEnv, stdio: ["pipe", "pipe", "pipe"], box: { ro: [...(hookTokenPath ? [dirname(hookTokenPath)] : []), ...shellCommandFolders(secretRun, takoCli)] } }, "bot");
       } catch (error) {
         renewal.release();
         cleanupUnownedLaunch();
@@ -1256,6 +1260,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           appendNative(threadId, { dir: "out", source: "claude.session", msg: request });
           void writeControl(request);
         } : null),
+        commands: claudeCommands(engineCommands, { threadId, folder: claudeTasksFolder(spawnEnv), control: writeControl }),
         subagents: new Map(),
         compaction: new ClaudeCompaction(),
         turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },
@@ -1360,6 +1365,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         const subagentFrame: string | undefined = typeof o.parent_tool_use_id === "string" && o.parent_tool_use_id ? o.parent_tool_use_id : undefined;
         const viewedSubagent = subagentFrame && subagents.has(subagentFrame) ? subagentFrame : undefined;
+        session.commands.frame(o);
         const shellEnded = session.shells.frame(o);
         if (shellEnded) {
           emit({ ...base(threadId, currentTurnId()), type: "item.completed", itemType: "tool", itemId: shellEnded.toolUseId, ok: shellEnded.ok, output: shellEnded.summary, backgroundEnded: true });
@@ -1443,7 +1449,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             const msg = o.message ?? {};
             const text = firstText(msg.content);
             const swap = modelSwapNotice(session, threadId, session.turn?.input.model, o, models);
-            if (swap) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: swap });
+            if (swap) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: swap.english, event: swap.event });
             // Signed out, the CLI answers with an api-error frame whose only content is "run /login".
             if (claudeAuthFailure(o, text)) {
               if (!claudeRefusalIsSignOut(environment())) {
@@ -1667,6 +1673,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         if (closeFinalized) return;
         closeFinalized = true;
+        session.commands.processExited();
         session.quick.close();
         if (session.turn?.stopRequested && !session.turn.settled) {
           settle(false, "interrupted");
@@ -2066,7 +2073,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         },
         hasSession: (threadId) => active.has(threadId),
         enginePid: (threadId) => (active.has(threadId) ? sessions.get(threadId)?.child.pid : undefined), forceStop: (threadId) => { const session = sessions.get(threadId); if (session) stopSession(session); },
-        cacheKeepWarm: forks.adapter,
+        cacheKeepWarm: forks.adapter, commands: engineCommands.commands,
         stopAll: async () => {
           for (const { stop } of active.values()) stop();
           for (const threadId of Array.from(sessions.keys())) closeSession(threadId, "stopAll");

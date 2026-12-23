@@ -4,8 +4,9 @@ import { addedAccount } from "../../../packages/shared/engine-accounts.ts";
 import { goneModelBackup, otherAccountOf } from "../automatic-recovery.ts";
 import type { DefaultSelectionContext, SelectableInstance } from "../default-model-selection.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
-import { conversationLanguage, serverLine } from "../server-lines.ts";
+import { conversationLanguage } from "../server-lines.ts";
 import type { Store } from "../store.ts";
+import { translatedLine } from "./app-line.ts";
 
 type Backup = Pick<ModelSelection, "instanceId" | "model">;
 
@@ -53,15 +54,13 @@ export function createGoneModel(deps: GoneModelDeps) {
     const onIt = store.tasks(botId).filter((task) => task.modelSelection?.instanceId === from.instanceId).map((task) => task.threadId);
     if (onIt.length) store.followBotModel(botId, onIt);
     console.log(`[model] bot ${botId}: provider instance "${from.instanceId}" is gone, moved to ${sibling ? "another account of its provider" : "its backup"} ${next.instanceId} / ${next.model}`);
-    const language = conversationLanguage(threadId);
-    store.appendMessage(threadId, { role: "bot", kind: "activity", tool: {
-      name: `notice: ${sibling && account
-        ? serverLine(language, "server.model.accountGoneMoved", { bot: bot.name, provider: account.provider, next: deps.modelName(next) })
-        : from.model
-        ? serverLine(language, "server.model.goneMoved", { model: from.model, bot: bot.name, next: deps.modelName(next) })
-        : serverLine(language, "server.model.goneMovedUnnamed", { bot: bot.name, next: deps.modelName(next) })}`,
-      ok: true, pickModel: true,
-    } });
+    const language = conversationLanguage(threadId), name = deps.modelName(next), switched = { kind: "ai", state: "switched", name, pickModel: true } as const;
+    const { english, event } = sibling && account
+      ? translatedLine(switched, language, "server.model.accountGoneMoved", { bot: bot.name, provider: account.provider, next: name })
+      : from.model
+      ? translatedLine(switched, language, "server.model.goneMoved", { model: from.model, bot: bot.name, next: name })
+      : translatedLine(switched, language, "server.model.goneMovedUnnamed", { bot: bot.name, next: name });
+    store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${english}`, ok: true, pickModel: true }, event });
   }
   return { engines, move };
 }

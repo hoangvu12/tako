@@ -275,6 +275,24 @@ describe("going back", () => {
 });
 
 describe("Android's back gesture", () => {
+  it("moves only the page on top when one stack's page covers another stack's", async () => {
+    const listeners: Array<(event: BackGestureEvent) => boolean> = [];
+    const platform = { onBackGesture: (listener) => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } } as MobilePlatform;
+    const send = (event: BackGestureEvent) => act(() => { for (const listener of listeners) listener(event); });
+    const settle = () => act(() => { for (const slide of slides.splice(0)) slide.animation.onfinish?.(); });
+    const under = createElement(NavStack, { ignoresBackGesture: true, base: createElement("p", null, "home"), page: createElement("p", null, "chat"), pageKey: "chat", onBack: () => log.push("chat back") });
+    act(() => root.render(createElement(PlatformContext.Provider, { value: platform },
+      createElement(NavStack, { base: under, page: createElement("p", null, "over"), pageKey: "over", onBack: () => log.push("over back") }))));
+    await act(async () => {});
+    settle();
+    send({ phase: "start", progress: 0 });
+    send({ phase: "progress", progress: 0.5 });
+    send({ phase: "commit" });
+    settle();
+    expect(log).toEqual(["over back"]);
+    expect(host.textContent).toBe("homechat");
+  });
+
   it("moves the page with its progress and lands it back on the list on the push's spring when it commits", async () => {
     await opened();
     let taken = false;

@@ -8,6 +8,7 @@ import { emptyRightSide, frontTab, NEW_PAGE, openTabs, sideExpanded } from "@/st
 import { useStore, type Bot } from "@/state/store";
 import { ChevronRight, Maximize2, Minimize2, Plus, X } from "../../icons";
 import { BotAvatar } from "../Avatar";
+import { DmFaces } from "../BotDm";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { RIGHT_SIDE_ID } from "../bot-panel/side-panel";
 import { roundButtonCls } from "../ListRows";
@@ -143,7 +144,8 @@ function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFro
         onClick={bringToFront}
         className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", isFront && closes ? "pe-1" : "pe-3.5")}
       >
-        {Icon !== "face" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
+        {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
+          : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
         <span dir="auto" className="max-w-[180px] truncate">{title}</span>
       </button>
       {isFront && closes && (

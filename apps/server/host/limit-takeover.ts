@@ -15,8 +15,10 @@ import { classifyError } from "../drivers/retry.ts";
 import { failoverLine, limitBackupAllowed, signedOutLine, type LimitFailover } from "../limit-failover.ts";
 import { LimitNotices, limitNoticeText, signedOutNoticeText } from "../limit-notices.ts";
 import { UNNAMED_LIMIT_MS } from "../limit-resets.ts";
+import type { WireEvent } from "../../../packages/shared/bot-work.ts";
 import type { LimitMode, ModelSelection } from "../../../packages/shared/wire.ts";
 import { freeFallback } from "../../../packages/shared/ai-ranking.ts";
+import { appLine } from "./app-line.ts";
 
 /** What a usage limit refused (the runtime error's `limit`): the account on that engine, one model's own window, or
  * one model's extra usage credits. */
@@ -90,7 +92,7 @@ export function signedOutStop(stopReason: string | null | undefined, said: strin
   return stopReason === "auth_required" && !(said && (engineFailureKind(said) === "credits" || classifyError({ text: said }).reason === "quota"));
 }
 /** A row a conversation shows when its turn carried on elsewhere: `setup` marks the one signing in fixes. */
-export interface CarriedOnRow { name: string; ok: boolean; setup?: boolean }
+export interface CarriedOnRow { name: string; ok: boolean; setup?: boolean; event?: WireEvent }
 
 export function createLimitTakeover(deps: LimitTakeoverDeps) {
   const now = deps.now ?? Date.now;
@@ -333,7 +335,8 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
       }
       const line = facts.scope === "signed-out" ? signedOutLine(refusedName(from, facts.scope), label(to, from))
         : failoverLine(refusedName(from, facts.scope), label(to, from), facts.resetsAt);
-      return [{ name: `recovery: ${line}`, ok: true }, ...(told && facts.scope === "signed-out" ? [{ name: `notice: ${told}`, ok: true, setup: true }] : [])];
+      const { event } = appLine({ kind: "ai", state: "switched", name: label(to, from), ...(facts.resetsAt ? { until: facts.resetsAt } : {}) }, line);
+      return [{ name: `recovery: ${line}`, ok: true, event }, ...(told && facts.scope === "signed-out" ? [{ name: `notice: ${told}`, ok: true, setup: true }] : [])];
     },
     /** True once per bot for each stretch of this limit or sign-out: the one incident its Chief is told about, not one per
      * refused turn. */

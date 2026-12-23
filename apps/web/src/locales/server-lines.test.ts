@@ -305,6 +305,8 @@ export function findServerLines(paths: readonly string[], read: (path: string) =
           if (text) trace(source, valueOf(text), at(node, "line"), new Set());
         } else if (called === "notice") {
           for (const argument of node.arguments) trace(source, argument, at(node, "notice"), new Set());
+        } else if (called === "appLine") {
+          for (const argument of node.arguments.slice(1)) trace(source, argument, at(node, "app line"), new Set());
         }
       }
       ts.forEachChild(node, visit);
@@ -402,7 +404,11 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/drivers/acp/cursor.ts", "…  isn't available here, so this chat uses  … . Pick another model to s"],
     ["apps/server/drivers/acp/cursor.ts", "the default model"],
     ["apps/server/drivers/codex-unsupported-calls.ts", "Couldn't use  …  with this model. Pick another model for this bot to u"],
-    ["apps/server/index.ts", "notice: This thread's model ( … ) isn't available, so it now uses  … '"],
+    ["apps/server/host/app-lines.ts", "This thread's model ( … ) isn't available, so it now uses  … 's model"],
+    ["apps/server/host/app-lines.ts", "Automatic recovery:  …  could not start. Trying  …  ·  …  once in this"],
+    ["apps/server/limit-failover.ts", "…  is signed in again, so this conversation is back on  … ."],
+    ["apps/server/limit-failover.ts", "… 's limit has reset, so this conversation is back on  … ."],
+    ["apps/server/limit-failover.ts", "…  is signed out, so  …  took over."],
     ["apps/server/quota-switch.ts", "while  …  is signed out"],
     ["apps/server/quota-switch.ts", "because  …  did not answer"],
     ["apps/server/quota-switch.ts", "switched to  … . Your request waits on a card above and continues on"],

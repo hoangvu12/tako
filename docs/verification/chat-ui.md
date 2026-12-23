@@ -258,6 +258,38 @@ chat), `apps/web/src/components/TurnPresence.test.ts`,
 `apps/web/src/components/ChatView.live-status.test.ts` (the line and the card) and
 `apps/web/src/components/Sidebar.simple-mode.test.ts` (the sidebar row).
 
+## Small lines and the conversation of two bots
+
+Everything that happens in a chat without being said is one small grey line: a
+job for another bot, a subagent, a wait, a switched model, a routine, a stop.
+`apps/web/src/lib/event-of.ts` turns a row into its icon and words, and
+`EventRow.tsx` draws it. A ring means it is still going, an arrow that there is
+something to open, and red that it really failed. A line changes in place; it
+never gets a second one.
+
+A line about another bot opens the conversation of the two bots: beside the
+chat, or as its own page on a phone. It shows every thread between the two as one
+conversation, by time. The person reads it and can answer an open question or
+permission there; for anything else, two buttons lead to each bot's own chat.
+
+A page with made-up data shows every line and that conversation without a
+server. Start `vp dev` and open:
+
+```
+/src/testing/bot-lines.html                      the asking bot's chat
+/src/testing/bot-lines.html?bot=juno             the working bot's chat
+/src/testing/bot-lines.html?dm=1&job=job-7       the two bots, at one request
+/src/testing/bot-lines.html?dm=1&phone=1&lang=de the same on a phone, in German
+```
+
+`window.changeJob("otto-chat", "job-2", "replied")` changes a line while you look:
+the lines around it must not move. `bot-lists.html` beside it shows the
+Conversations list and the strip above the message box.
+
+```sh
+pnpm exec vp test run apps/web/src/lib/event-of.test.ts apps/web/src/lib/dm-rows.test.ts apps/web/src/components/BotDm.dom.test.ts
+```
+
 ## Bot setup and MCP access recipe
 
 `scripts/testing/bot-tools-ui.e2e.test.ts` uses the same full-app launcher and

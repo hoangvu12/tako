@@ -32,7 +32,7 @@ function fakes(prompt = "Summarize my Gmail") {
     pause: () => { routine.enabled = false; },
     resume: () => { routine.enabled = true; },
     recheck: () => {},
-    tell: (_bot, _thread, text, quiet) => told.push({ text, quiet }),
+    tell: (_bot, _thread, line, quiet) => told.push({ text: typeof line === "string" ? line : line.english, quiet }),
     language: () => undefined,
     spendOver: () => null,
     signedOut: (run) => signedOut.get(run.id) ?? [],

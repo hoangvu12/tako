@@ -27,15 +27,15 @@ afterEach(async () => { await act(async () => root?.unmount()); root = null; });
 const rowFor = (body: HTMLElement, text: string) => [...body.querySelectorAll("*")].find((node) => node.children.length === 0 && node.textContent === text);
 
 describe("a server notice among tool calls", () => {
-  it("reads as one plain line on its own row, while a tool call keeps its tool row", async () => {
+  it("reads as one line on its own row that opens its whole text, while a tool call keeps its tool row", async () => {
     const body = await render(createElement("div", null,
       createElement(ToolActivity, { tool: notice.tool! }),
       createElement(ToolActivity, { tool: call.tool! })));
     const line = rowFor(body, NOTICE)!;
-    expect(line.closest("[data-transcript-note]")).not.toBeNull();
+    expect(line.closest("[data-event-line]")).not.toBeNull();
     expect(line.closest('[data-testid="tool-activity"]')).toBeNull();
     expect(body.querySelectorAll('[data-testid="tool-activity"]')).toHaveLength(1);
-    expect(body.querySelectorAll("[aria-expanded]")).toHaveLength(1);
+    expect(body.querySelectorAll("[aria-expanded]")).toHaveLength(2);
     expect(body.textContent).not.toContain("No result");
   });
 

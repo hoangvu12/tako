@@ -1666,7 +1666,7 @@ async function bindTurnComputer(owner: TurnOwner, resource: string, exclusive = 
     waitEnded = true;
     const waitedMs = waitedSince === undefined ? 0 : Date.now() - waitedSince;
     if (outcome === "acquired") turnResources.noteWait(resource, waitedMs);
-    appLines.computerWaitEnded(owner.threadId, outcome, holder, { ms: waitedMs, maxMs: COMPUTER_WAIT_MAX_MS }, holderThreadRef);
+    appLines.computerWaitEnded(owner.threadId, outcome, holder, { ms: waitedMs, maxMs: COMPUTER_WAIT_MAX_MS });
     bus.publish({
       ...waitEventBase(owner.threadId),
       type: "turn.wait_ended",
@@ -7202,7 +7202,7 @@ async function beginTurn(
     const source = store.activePath(threadId).findLast(message => message.id === userMessage?.id && message.role === "user" && !message.peerAsk);
     if (source) computerSelectionTurns.set(threadId, { generation: dispatchClaimId, botId: bot.id, source, text, dataContext: opts?.dataContext });
   }
-  store.setTaskActivity(bot.id, threadId, "working");
+  store.setTaskActivity(bot.id, threadId, "working"); appLines.closeLeftoverWaits(threadId);
   // Watch from admission, not dispatch: a turn can wedge in setup long before any provider event exists.
   watchdog.watch(threadId, bot.id);
   if (!opts?.compact) store.setTaskClosedBy(bot.id, threadId, null);
@@ -8318,7 +8318,7 @@ store.reconcileInterruptedGoals((runId, threadId) => {
   );
   return { status, detail, finishedAt: run.finishedAt ?? goalRecoveryAt };
 });
-const botWaits = new WaitManager({ ...createWaitHost({ store, directChat: directChatOf, threadBusy, wrote: markTaskContextExternallyUpdated, notify, enqueue: (input) => routines!.enqueueWebhook(input) }), changed: () => broadcast({ kind: "waits" }) }); store.onChange((change) => { if (change.type === "bot" && store.bot(change.botId)?.busy) botWaits.noteBotBusy(change.botId); }); ROUTES.push(createWaitListRoutes({ waits: botWaits, sees: (auth) => { const visible = visibleTo(viewerFor(auth)); return (botId) => routineVisible({ botId }, visible); } })); ROUTES.push(createTrackedTaskViewRoutes({ sees: (auth) => { const visible = visibleTo(viewerFor(auth)); return (botId) => routineVisible({ botId }, visible); }, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) })); const jobs = createJobsHost({ dataDir: DATA_DIR, port: PORT, wrap: (request) => botBox.wrap(request), secret: async (label, botId) => (await vault.secretFind(label, botId).catch(() => null))?.value ?? null, store, directChat: directChatOf, mainThread: botMainThread, threadBusy, wrote: markTaskContextExternallyUpdated, notify, routines: () => routines!, openCards: (tool) => optionCardsForTools([tool]), changed: () => { for (const botId of new Set(jobs.supervisor.list().map((job) => job.botId))) { const bot = store.bot(botId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } } }); const runningCommands = createRunningCommands(jobs.supervisor); commandsOf = runningCommands.of; ROUTES.push(createThreadCommandRoutes({ commands: runningCommands, viewerFor, visibleTo })); store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") jobs.removeForBot(change.botId); });
+const botWaits = new WaitManager({ ...createWaitHost({ store, directChat: directChatOf, threadBusy, wrote: markTaskContextExternallyUpdated, notify, enqueue: (input) => routines!.enqueueWebhook(input) }), changed: () => broadcast({ kind: "waits" }) }); store.onChange((change) => { if (change.type === "bot" && store.bot(change.botId)?.busy) botWaits.noteBotBusy(change.botId); }); ROUTES.push(createWaitListRoutes({ waits: botWaits, sees: (auth) => { const visible = visibleTo(viewerFor(auth)); return (botId) => routineVisible({ botId }, visible); } })); ROUTES.push(createTrackedTaskViewRoutes({ sees: (auth) => { const visible = visibleTo(viewerFor(auth)); return (botId) => routineVisible({ botId }, visible); }, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) })); const jobs = createJobsHost({ dataDir: DATA_DIR, port: PORT, wrap: (request) => botBox.wrap(request), secret: async (label, botId) => (await vault.secretFind(label, botId).catch(() => null))?.value ?? null, store, directChat: directChatOf, mainThread: botMainThread, threadBusy, wrote: markTaskContextExternallyUpdated, notify, routines: () => routines!, openCards: (tool) => optionCardsForTools([tool]), changed: () => { for (const botId of new Set(jobs.supervisor.list().map((job) => job.botId))) { const bot = store.bot(botId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } } }); const runningCommands = createRunningCommands({ jobs: jobs.supervisor, engines: () => registry.instances().map(({ adapter }) => adapter), changed: (threadId) => { const bot = store.botByThread(threadId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } }); commandsOf = runningCommands.of; ROUTES.push(createThreadCommandRoutes({ commands: runningCommands, viewerFor, visibleTo })); store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") jobs.removeForBot(change.botId); });
 const recoveryOwners = routines.routineRequestReceiptOwners();
 if (recoveryOwners.length > 0) {
   const recoveryThreads = [...new Set(recoveryOwners.map((owner) => owner.threadId))];

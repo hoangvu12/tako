@@ -17,7 +17,6 @@ import { friendlyError } from "@/lib/plain-error";
 import {
   parseSidebarBotOrder, setSidebarBotOrder, setSidebarNeedsYou, useSidebarBotOrder, useSidebarNeedsYou,
 } from "@/lib/sidebar-preferences";
-import { setShowPeerReplies, useShowPeerReplies } from "@/lib/peer-replies-preference";
 
 export function NewBotEffortRow() {
   const { state, dispatch } = useStore();
@@ -269,16 +268,6 @@ export function NeedsYouTopRow() {
   return (
     <SettingRow icon="bell" title={title} subtitle={t("settings.needsYouTop.hint")}>
       <Switch checked={shown} aria-label={title} onClick={() => setSidebarNeedsYou(!shown)} />
-    </SettingRow>
-  );
-}
-
-export function PeerRepliesRow() {
-  const shown = useShowPeerReplies();
-  const title = t("settings.peerReplies.title");
-  return (
-    <SettingRow icon="people" title={title} subtitle={t("settings.peerReplies.hint")}>
-      <Switch checked={shown} aria-label={title} data-settings-switch="peer-replies" onClick={() => setShowPeerReplies(!shown)} />
     </SettingRow>
   );
 }

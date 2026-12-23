@@ -1,0 +1,279 @@
+import type { IconName } from "@/components/Icon";
+import type { Message, OptionCardData } from "@/state/store";
+import type { BotRef, WireBotJob, WireEvent, WireOpenedThread } from "../../../../packages/shared/bot-work";
+import { PERSON_STOPPED_TURN_NAME } from "../../../../packages/shared/client-cancel";
+import { failedTurnCause } from "../../../../packages/shared/failed-turn";
+import { statusActivity } from "./activity-runs";
+import { formatTime } from "./format-time";
+import { activeLocale, t } from "./i18n";
+import { isQuestionCard } from "./question-card";
+import { peerLine, peerRequest, threadMail, type MailPlace } from "./peer-message";
+
+export type LineIcon =
+  | { kind: "bot"; botId?: string; name: string }
+  | { kind: "person"; name: string; email: string }
+  | { kind: "glyph"; name: IconName | "subagent" };
+
+export type DmPlace = { jobId: string } | { time: number } | { threadId: string; messageId: string };
+
+export type LineOpens =
+  | { kind: "dm"; withBotId: string; at: DmPlace }
+  | { kind: "thread"; botId: string; threadId: string; name: string; messageId?: string }
+  | { kind: "text"; text: string }
+  | { kind: "message" };
+
+export type LineGroup = "opened-running" | "opened-finished" | "asked-going" | "asked-replied";
+
+export interface EventLine {
+  icon: LineIcon | null;
+  words: string;
+  ring: boolean;
+  arrow: boolean;
+  tone: "quiet" | "failed";
+  opens?: LineOpens;
+  pickModel?: true;
+  signIn?: true;
+  group?: { kind: LineGroup; subject: string; name: string };
+}
+
+const SUBAGENT: LineIcon = { kind: "glyph", name: "subagent" };
+const glyph = (name: IconName): LineIcon => ({ kind: "glyph", name });
+const face = (bot: BotRef): LineIcon => ({ kind: "bot", botId: bot.botId, name: bot.name });
+
+function line(icon: LineIcon | null, words: string, more: Partial<Omit<EventLine, "icon" | "words">> = {}): EventLine {
+  const ring = more.ring ?? false;
+  return { icon, words, tone: "quiet", ...more, ring, arrow: more.arrow ?? (Boolean(more.opens) && !ring) };
+}
+
+export const listOf = (names: readonly string[]): string =>
+  new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(names);
+
+function duration(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  const [value, unit] = minutes >= 1 ? [minutes, "minute"] : [Math.max(1, Math.round(ms / 1000)), "second"];
+  return new Intl.NumberFormat(activeLocale(), { style: "unit", unit, unitDisplay: "short" }).format(value);
+}
+
+const GOING: ReadonlySet<WireBotJob["state"]> = new Set(["waiting", "offline", "working", "needs-answer", "needs-ok"]);
+
+function jobLine(job: WireBotJob): EventLine {
+  const { peer } = job, name = peer.name;
+  const opens: LineOpens = job.at
+    ? { kind: "thread", botId: job.at.botId, threadId: job.at.threadId, messageId: job.at.messageId, name }
+    : { kind: "dm", withBotId: peer.botId, at: { jobId: job.id } };
+  const by = job.stoppedBy;
+  if (job.side === "received") {
+    const going = GOING.has(job.state);
+    const words = job.state === "replied" || job.state === "withheld" ? t("chat.line.repliedTo", { name })
+      : job.state !== "stopped" ? t("chat.line.from", { name })
+      : by?.kind === "bot" ? t("chat.line.stoppedThis", { name: by.name }) : t("chat.line.youStoppedThis");
+    return line(face(peer), words, { opens, ring: going });
+  }
+  const asked = (words: string, more: Partial<EventLine> = {}) => line(face(peer), words, { opens, ...more });
+  switch (job.state) {
+    case "waiting":
+    case "working":
+      return asked(job.redoOf ? t("chat.line.messagedAgain", { name }) : t("chat.line.messaged", { names: name }),
+        { ring: true, ...(job.redoOf ? {} : { group: { kind: "asked-going" as const, subject: peer.botId, name } }) });
+    case "offline": return asked(t("chat.line.offline", { name }), { ring: true });
+    case "needs-answer": return asked(t("chat.line.needsAnswer", { name }));
+    case "needs-ok": return asked(t("chat.line.needsOk", { name }));
+    case "replied": return asked(t("chat.line.replied", { names: name }), { group: { kind: "asked-replied", subject: peer.botId, name } });
+    case "failed": return asked(t("chat.line.failed", { name }), { tone: "failed" });
+    case "withheld": return asked(t("chat.line.withheld", { name }), { tone: "failed" });
+    case "stopped": return asked(by?.kind === "bot" ? t("chat.line.stopped", { name }) : t("chat.line.youStopped", { name }));
+  }
+}
+
+function openedLine(opened: WireOpenedThread): EventLine {
+  const name = opened.title;
+  const more = { opens: { kind: "thread" as const, botId: opened.botId, threadId: opened.threadId, name } };
+  const group = (kind: LineGroup) => ({ group: { kind, subject: opened.threadId, name } });
+  switch (opened.state) {
+    case "running":
+      return line(SUBAGENT, opened.device ? t("chat.line.openedOn", { name, device: opened.device }) : t("chat.line.opened", { name }),
+        { ...more, ring: true, ...(opened.device ? {} : group("opened-running")) });
+    case "finished": return line(SUBAGENT, t("chat.line.finished", { name }), { ...more, ...group("opened-finished") });
+    case "failed": return line(SUBAGENT, t("chat.line.failed", { name }), { ...more, tone: "failed" });
+    case "stopped":
+      return line(SUBAGENT, opened.stoppedBy?.kind === "bot" ? t("chat.line.stopped", { name }) : t("chat.line.youStopped", { name }), more);
+  }
+}
+
+const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.browserWaiting", cloud: "chat.line.cloudWaiting" } as const;
+const WAITED = { computer: "chat.line.computerWaited", browser: "chat.line.browserWaited" } as const;
+const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.line.browserStopped" } as const;
+const APP = { "not-connected": "chat.line.appOffline", added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
+const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routineStopped", done: "chat.line.routineDone", "could-not-check": "chat.line.routineCouldntCheck" } as const;
+
+export function appLine(event: WireEvent): EventLine | null {
+  const why = "why" in event && event.why ? { opens: { kind: "text" as const, text: event.why } } : {};
+  switch (event.kind) {
+    case "wait": {
+      const icon = glyph("hourglass");
+      if (event.state === "waiting") return line(icon, t(WAITING[event.for]), { ...why, ring: true });
+      return line(icon, event.state === "done" ? t(WAITED[event.for], { time: duration(event.ms ?? 0) }) : t(WAIT_STOPPED[event.for]), why);
+    }
+    case "ai": {
+      const icon = glyph("chip"), name = event.name ?? "";
+      switch (event.state) {
+        case "switched":
+          return line(icon, event.until ? t("chat.line.switchedUntil", { name, time: formatTime(event.until) }) : t("chat.line.switchedTo", { name }),
+            { ...why, ...(event.pickModel ? { pickModel: true as const } : {}) });
+        case "answered-instead": return line(icon, t("chat.line.answeredInstead", { name }), why);
+        case "still-limited": return line(icon, t("chat.line.stillLimited", { name }), { ...why, tone: "failed" });
+        case "cannot-continue": return line(icon, t("chat.line.cannotContinue"), { ...why, tone: "failed" });
+        case "retrying": return line(icon, t("chat.line.retrying"), { ...why, ring: true });
+        case "reconnected": return line(icon, t("chat.line.reconnected"), why);
+      }
+    }
+    case "batch": return line(glyph("pause"), t("chat.line.batchPaused", { done: event.done, total: event.total }), { ...why, ring: true });
+    case "app": return line(glyph("plug"), t(APP[event.state], { name: event.name }), why);
+    case "routine":
+      return line(glyph("clock"), event.state === "checking-again" ? t("chat.line.checkingAgain", { time: formatTime(event.at ?? 0) }) : t(ROUTINE[event.state], { name: event.name }), why);
+    case "same-name": return line(glyph("person"), t("chat.line.sameName", { name: event.name }), why);
+    case "answered-for-you": return line(face(event.peer), t("chat.line.answeredForYou", { name: event.peer.name }));
+  }
+}
+
+function lineBeforeBotJobs(message: Message, botId: string): EventLine | null {
+  const ref = message.threadRef, tool = message.tool;
+  if (!ref || !tool) return null;
+  const at = { time: message.at };
+  if (ref.subagent || ref.device || ref.botId === botId) {
+    return line(SUBAGENT, t("chat.line.opened", { name: ref.title }), { opens: { kind: "thread", botId: ref.botId, threadId: ref.threadId, name: ref.title } });
+  }
+  const opens: LineOpens = { kind: "dm", withBotId: ref.botId, at };
+  const from = message.from;
+  if (message.roomRequest?.phase === "result" && from?.name) {
+    const peer = { botId: from.botId ?? ref.botId, name: from.name };
+    return tool.ok === false ? line(face(peer), t("chat.line.failed", { name: peer.name }), { opens, tone: "failed" })
+      : line(face(peer), t("chat.line.replied", { names: peer.name }), { opens });
+  }
+  const to = message.handoff?.to;
+  if (to && tool.ok !== false) return line(face(to), t("chat.line.messaged", { names: to.name }), { opens });
+  return line({ kind: "bot", botId: ref.botId, name: ref.title }, tool.name, { opens, ...(tool.ok === false ? { tone: "failed" as const } : {}) });
+}
+
+function statusLine(message: Message): EventLine | null {
+  const status = statusActivity(message);
+  if (!status) return null;
+  if (status.kind === "stopped") return message.tool?.name === PERSON_STOPPED_TURN_NAME ? line(null, t("chat.line.youStoppedThis")) : null;
+  const tool = message.tool;
+  return line(null, status.text, {
+    opens: { kind: "text", text: status.text },
+    ...(tool?.pickModel ? { pickModel: true as const } : {}),
+    ...(tool?.signIn ? { signIn: true as const } : {}),
+  });
+}
+
+function mailLine(message: Message, place: MailPlace): EventLine | null {
+  const mail = threadMail(message, place);
+  if (!mail) return null;
+  const opens: LineOpens = { kind: "message" };
+  if (mail.kind === "result") return line(SUBAGENT, t(mail.ok ? "chat.line.finished" : "chat.line.failed", { name: mail.title }), { opens, ...(mail.ok ? {} : { tone: "failed" as const }) });
+  const name = mail.name ?? "";
+  const icon: LineIcon = { kind: "bot", botId: mail.botId, name };
+  return line(icon, t(mail.kind === "brief" ? "chat.line.openedBy" : "chat.line.from", { name }), { opens });
+}
+
+export interface LinePlace extends MailPlace {
+  botId: string;
+}
+
+export function eventOf(message: Message, place: LinePlace): EventLine | null {
+  if (message.forModel) return null;
+  if (message.botJob) return jobLine(message.botJob);
+  if (message.opened) return openedLine(message.opened);
+  if (message.event) return appLine(message.event);
+  if (message.kind === "compacted" && message.compacted) {
+    const { state, summary } = message.compacted;
+    const words = state === "running" ? t("chat.line.compacting") : state === "done" ? t("chat.line.compacted") : t("chat.compacted.stopped");
+    return line(glyph("layers"), words, { ring: state === "running", ...(summary?.trim() ? { opens: { kind: "message" as const } } : {}) });
+  }
+  if (message.kind === "activity") {
+    if (message.dataResult) return null;
+    if (message.relay?.kind === "told") {
+      const passed = message.tool?.output?.trim();
+      return line({ kind: "person", name: message.relay.name, email: message.relay.email }, t("chat.line.messaged", { names: message.relay.name }),
+        passed ? { opens: { kind: "text", text: passed } } : {});
+    }
+    if (message.threadRef) return lineBeforeBotJobs(message, place.botId);
+    const tool = message.tool;
+    if (tool?.partial && !tool.owned && failedTurnCause(tool.name) !== null) {
+      return line(glyph("exclamation-circle"), t("chat.line.partlyDone"), { opens: { kind: "text", text: failedTurnCause(tool.name) ?? tool.name } });
+    }
+    return statusLine(message);
+  }
+  if (message.kind === "text") {
+    const asked = peerRequest(message, place.botId);
+    if (asked) return line({ kind: "bot", botId: asked.botId, name: asked.name }, t("chat.line.from", { name: asked.name }), { opens: { kind: "message" } });
+  }
+  if (message.role === "user" && message.kind === "text") {
+    const mail = mailLine(message, place);
+    if (mail) return mail;
+    const peer = peerLine(message);
+    if (peer && peer.botId !== place.botId && !message.relay && !message.sender) {
+      return line({ kind: "bot", botId: peer.botId, name: peer.name }, t("chat.line.from", { name: peer.name }), { opens: { kind: "message" } });
+    }
+  }
+  return null;
+}
+
+export function settledCardLine(card: OptionCardData, asker: BotRef): EventLine | null {
+  const settled = card.answered || card.dismissed || card.expired || card.stopped;
+  if (!card.requestId || !settled) return null;
+  const icon = face(asker), name = asker.name;
+  const asked = [...new Set([card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean))];
+  const said = (answer?: string) => {
+    const text = [...asked, ...(answer?.trim() ? [answer.trim()] : [])].join("\n");
+    return text ? { opens: { kind: "text" as const, text } } : {};
+  };
+  if (card.expired || card.stopped) return line(icon, t("chat.line.noAnswer", { name }), said());
+  if (isQuestionCard(card)) {
+    return card.dismissed && !card.answeredText ? line(icon, t("chat.line.youSkipped"), said()) : line(icon, t("chat.line.youAnswered", { name }), said(card.answeredText));
+  }
+  return line(icon, card.answered === "allow" ? t("chat.line.youAllowed") : t("chat.line.youDenied"), said());
+}
+
+export interface LineRun<Row> { rows: Row[]; line: EventLine }
+
+export function linesInARow<Row>(rows: readonly Row[], lineOf: (row: Row) => EventLine | null | "skip"): Map<Row, LineRun<Row> | "joined"> {
+  const runs = new Map<Row, LineRun<Row> | "joined">();
+  let open: { rows: Row[]; lines: EventLine[] } | null = null;
+  const close = () => {
+    if (open && open.rows.length > 1) {
+      runs.set(open.rows[0]!, { rows: open.rows, line: runLine(open.lines) });
+      for (const row of open.rows.slice(1)) runs.set(row, "joined");
+    }
+    open = null;
+  };
+  for (const row of rows) {
+    const one = lineOf(row);
+    if (one === "skip") continue;
+    const group = one?.group;
+    const joins = group && open && open.lines[0]!.group!.kind === group.kind
+      && (!group.kind.startsWith("asked") || open.lines.every((other) => other.group!.subject !== group.subject));
+    if (!joins) close();
+    if (!group) continue;
+    open ??= { rows: [], lines: [] };
+    open.rows.push(row);
+    open.lines.push(one);
+  }
+  close();
+  return runs;
+}
+
+const MANY = {
+  "opened-running": "chat.line.openedMany", "opened-finished": "chat.line.finishedMany",
+  "asked-going": "chat.line.messagedMany", "asked-replied": "chat.line.repliedMany",
+} as const;
+const NAMED = { "asked-going": "chat.line.messaged", "asked-replied": "chat.line.replied" } as const;
+
+function runLine(lines: readonly EventLine[]): EventLine {
+  const first = lines[0]!, kind = first.group!.kind, count = lines.length;
+  const words = (kind === "asked-going" || kind === "asked-replied") && count === 2
+    ? t(NAMED[kind], { names: listOf(lines.map((one) => one.group!.name)) })
+    : t(MANY[kind], { count });
+  return { icon: first.icon, words, ring: first.ring, arrow: !first.ring, tone: "quiet" };
+}

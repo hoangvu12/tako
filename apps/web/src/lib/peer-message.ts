@@ -70,7 +70,7 @@ export function threadMail(message: MailRow, place: MailPlace = {}): ThreadMail 
   if (result) {
     const [head, shown, word, threadId] = result;
     const title = place.titleOf?.(threadId!) ?? shown!;
-    return { kind: "result", ...sender, title, ok: word === "finished", threadId: threadId!, body: `#${title} ${word}:\n\n${text.slice(head.length)}` };
+    return { kind: "result", ...sender, title, ok: word === "finished", threadId: threadId!, body: text.slice(head.length) };
   }
   const brief = BRIEF.exec(text);
   if (brief) return { kind: "brief", ...sender, ...(brief[1] ? { from: brief[1] } : {}), body: text.slice(brief[0].length) };

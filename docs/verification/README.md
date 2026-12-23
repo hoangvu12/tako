@@ -72,6 +72,7 @@ Use only mapped, tested commands:
 - [Voice calls with the built-in voice](voice-calls.md)
 - [Proactive routines and the brief](proactive-routines.md)
 - [Waits: tell me when, with no AI while waiting](waits.md)
+- [Running commands: what a bot runs, what it prints, and Stop](running-commands.md)
 - [Chat widgets](widgets.md)
 - [Lists and quotes in the message box](composer-lists.md)
 - [The Inbox](inbox.md)
