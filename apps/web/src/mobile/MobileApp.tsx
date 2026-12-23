@@ -18,7 +18,6 @@ import { parseBotRefUrl, parseThreadRefUrl } from "@/lib/thread-refs";import { e
 import { parseMobileOpenLink, type MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { setAppAway, setAppSaysAway, setChatCovered } from "@/lib/chat-in-front";
 import { readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
-import { AiConsentProvider, AiConsentSheet } from "./consent/AiConsent";
 import { registerPushForConnection } from "./connection/push";
 import { ActiveConnection } from "./connection/active"; import { useConnections } from "./connection/connections";
 import { useExternalPages } from "./external-pages";
@@ -403,7 +402,6 @@ function Shell() {
       {browserTakeover && takeoverBot && (
         <PhoneBrowserTakeover bot={takeoverBot} signIn={browserTakeover.signIn} onClose={() => setBrowserTakeover(null)} />
       )}
-      <AiConsentSheet />
       <PhoneUpdatedLine />
       <Sheet open={desktopOnly} onClose={() => setDesktopOnly(false)} title={t("mobile.desktopOnly.title")}>
         <div className="px-5 pb-[calc(var(--m-safe-bottom)+16px)]">
@@ -421,7 +419,7 @@ export function MobileApp() {
       <DesktopCapabilitiesProvider>
         <StoreProvider>
           <ThreadRefsProvider>
-            <AiConsentProvider><Shell /></AiConsentProvider>
+            <Shell />
           </ThreadRefsProvider>
           {liveCallEnabled() && <LiveCallHost />}
         </StoreProvider>

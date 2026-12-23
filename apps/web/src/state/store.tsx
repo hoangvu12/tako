@@ -1,7 +1,6 @@
 import { pullSyncedPrefs } from "@/lib/synced-prefs";
 import { refreshInbox } from "./inbox";
 import { refreshNeedsYou } from "./team-people";
-import { aiSendAllowed } from "@/lib/ai-consent-gate";
 import { trailAction } from "@/lib/trail-actions";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
@@ -2013,7 +2012,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
-      if ((action.type === "send" || action.type === "editMessage") && !aiSendAllowed(() => wrapped(action))) return;
       if (["select", "newTask", "switchTask", "showChat"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots);
