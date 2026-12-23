@@ -5,7 +5,7 @@ import { useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { scrollParent, scrollWithin } from "@/lib/scroll-within";
 import { t } from "@/lib/i18n";
-import { Card as RowsCard, FormDialog, rowCls } from "../ListRows";
+import { FormDialog, rowCls } from "../ListRows";
 import { rowButtonCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { LiveProviderSettings } from "../LiveProviderSettings";
@@ -13,7 +13,7 @@ import { BuiltInReplyWait, LmStudioServer } from "../OpenAiCompatServers";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
 import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from "./key-focus";
-import { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys, VpsRow } from "./KeyPanels";
+import { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys } from "./KeyPanels";
 import { KeyActionLabel, KeyMarkIcon, KeyPlainRow, KeyRow } from "./KeyRow";
 import { SIMPLE_CARD } from "../SettingsPrimitives";
 
@@ -82,7 +82,6 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
 
 export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
   if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} quiet={quiet(entry)} compact />;
-  if (entry.id === "vps") return <VpsRow entry={entry} />;
   if (entry.kind === "panel") return <PanelRow entry={entry} />;
   if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
   return (

@@ -42,8 +42,8 @@ export interface KeyTarget {
 
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
-  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "vps" | "onePassword" | "treg"
-  | "jev" | "openrouterHelper" | "gatewayHelper" | "workersAi" | "imageOpenai" | "imageCustom";
+  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "onePassword" | "treg"
+  | "jev" | "openrouterHelper" | "gatewayHelper" | "imageOpenai" | "imageCustom";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: GlyphIcon };
 
@@ -163,9 +163,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["openai", "voice", "voices", "speech", "tts", "transcription", "dictation", "whisper"], mark: { icon: AudioLines }, kind: "uses", uses: "openai" },
   { id: "groqWhisper", section: "voice", labelKey: "keys.label.groqWhisper", purposeKey: "keys.purpose.groqWhisper", name: "Groq", env: [],
     words: ["groq", "whisper", "speech", "transcription", "dictation", "listen"], mark: { icon: AudioLines }, kind: "uses", uses: "groq" },
-  { id: "vps", section: "computers", labelKey: "keys.vps.label", purposeKey: "keys.purpose.vps", name: "VPS", env: [],
-    words: ["vps", "ssh", "server", "self-hosted", "computer", "docker"], mark: { icon: Server }, kind: "panel",
-    status: (config) => ({ configured: config.vps?.configured === true }) },
   { id: "onePassword", section: "computers", labelKey: "settings.logins.onePassword.title", purposeKey: "keys.purpose.onePassword", name: "1Password", env: [],
     words: ["1password", "one password", "logins", "passwords", "vault", "service account"], mark: { icon: LockKeyhole }, kind: "elsewhere",
     opens: "logins", whereKey: "keys.where.logins" },
@@ -188,9 +185,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     target: { patch: (value) => ({ decider: { gatewayKey: value } }), slot: "gatewayDeciderKey", verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.gatewayDeciderKey ?? { configured: config.helpers?.own.gateway === true }),
       placeholder: "…", href: "https://vercel.com/ai-gateway" } },
-  { id: "workersAi", section: "helpers", labelKey: "decider.workersAi.title", purposeKey: "keys.purpose.workersAi", name: "Cloudflare", env: ["DUSK_WORKERS_AI_TOKEN"],
-    words: ["cloudflare", "workers ai", "clef", "clairic", "decisions", "helper"], mark: { icon: Zap }, kind: "elsewhere", whereKey: "keys.where.workersAi",
-    status: (config) => flag(config.savedKeys?.workersAiToken ?? { configured: config.helpers?.own.workersAi === true }) },
   { id: "imageOpenai", section: "helpers", labelKey: "keys.label.imageOpenai", purposeKey: "keys.purpose.imageOpenai", name: "OpenAI", env: ["DUSK_OPENAI_IMAGE_KEY"],
     words: ["openai", "image", "images", "pictures", "avatar", "gpt image"], mark: { icon: Image }, kind: "key",
     target: { patch: (value) => ({ imageGen: { key: value } }), slot: "openaiImageApiKey",

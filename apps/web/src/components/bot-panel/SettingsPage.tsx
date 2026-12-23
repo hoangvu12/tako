@@ -12,7 +12,7 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { SoulField } from "../SoulField";
 import { LIMIT_MODES } from "../../../../../packages/shared/wire";
 import { BackupAis, MAX_BACKUPS } from "./BackupAis";
-import { radioArrows, RadioRow } from "./rows";
+import { radioArrows, CheckRow } from "./rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
@@ -109,7 +109,8 @@ export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) 
     <Card label={t("botPanel.limitMode.title")} anchor="limit-mode" data-sheet-group="limit-mode" footnote={t("botPanel.limitMode.hint")}>
       <div role="radiogroup" aria-label={t("botPanel.limitMode.title")} onKeyDown={radioArrows} className="contents">
         {LIMIT_MODES.map((choice) => (
-          <RadioRow
+          <CheckRow
+            role="radio"
             key={choice}
             data-panel-choice={`limit-${choice}`}
             title={t(LIMIT_MODE_TEXT[choice].title)}

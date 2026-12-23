@@ -80,7 +80,7 @@ beforeEach(() => {
   fx.dispatch.mockImplementation((action: { type: string; config?: Record<string, unknown> }) => {
     if (action.type === "configStatus") setConfig(action.config!);
   });
-  fx.config = { vps: { configured: false, sshAlias: "" } };
+  fx.config = {};
   fx.instances = [];
   host = document.createElement("div");
   document.body.append(host);
@@ -174,10 +174,10 @@ describe("the keys page", () => {
   });
 
   it("keeps a section that holds a saved key folded, and counts what is connected", () => {
-    setConfig({ ...fx.config, vps: { configured: true, sshAlias: "fixture" } });
+    setConfig({ ...fx.config, savedKeys: { cartesiaKey: { configured: true } } });
     page();
-    expect(expanded("computers")).toBe("false");
-    expect(section("computers").querySelector("button")!.textContent).toContain("1 connected");
+    expect(expanded("voice")).toBe("false");
+    expect(section("voice").querySelector("button")!.textContent).toContain("1 connected");
   });
 
   it("filters rows live by name, purpose and section, and says so when nothing matches", () => {
@@ -186,7 +186,7 @@ describe("the keys page", () => {
     type(search, "fish");
     expect(rowsShown()).toEqual(["fishAudio"]);
     type(search, "computers and browser");
-    expect(rowsShown()).toEqual(["vps", "onePassword"]);
+    expect(rowsShown()).toEqual(["onePassword"]);
     type(search, "research");
     expect(rowsShown()).toEqual(["treg"]);
     type(search, "zzz");
@@ -280,12 +280,4 @@ describe("the keys page", () => {
     expect(dialog("cartesia")).toBeNull();
     expect(fx.api).toHaveBeenCalledOnce();
   });
-});
-
-it("opens the VPS setup in Computer settings without a paid provider key", () => {
-  page();
-  expect(row("box")).toBeNull();
-  flushSync(() => row("vps")!.querySelector<HTMLButtonElement>("[data-key-open]")!.click());
-  expect(fx.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "computer" });
-  expect(dialog("vps")).toBeNull();
 });

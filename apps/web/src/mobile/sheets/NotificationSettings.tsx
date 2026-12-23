@@ -85,11 +85,11 @@ export function NotificationSettings() {
     {permission && permission !== "granted" && (
       <SettingsRow icon={<BellOff />} label={t("mobile.settings.allowNotifications")} detail={t(permission === "denied" ? "mobile.settings.allowNotificationsDenied" : "mobile.settings.allowNotificationsDetail")} onClick={enrolling ? undefined : () => { void allow(); }} />
     )}
-    {enrollmentError && permission !== "granted" && <p role="alert" className="px-4 pb-2 text-[14px] leading-5 text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
+    {enrollmentError && permission !== "granted" && <p role="alert" className="py-3 pl-14 pr-4 text-[14px] leading-5 text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
     {permission === "granted" && pairing === "paired" && delivering === false && <UndeliverableCard platform={platform} />}
     {permission === "granted" && pairing === "paired" && delivering !== false && <>
       <SettingsSwitch icon={<CircleCheck />} label={t("settings.deviceNotifications.title")} detail={t("settings.deviceNotifications.hint")} checked={finished} onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
-      {finishedFailed && <p role="alert" className="px-4 pb-2 text-[13px] text-danger">{t("mobile.settings.finishedFailed")}</p>}
+      {finishedFailed && <p role="alert" className="py-3 pl-14 pr-4 text-[14px] leading-5 text-danger">{t("mobile.settings.finishedFailed")}</p>}
       <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} detail={test ? t(`mobile.settings.push.test.${test}`) : undefined} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
     </>}
     {platform.turnActivity && (

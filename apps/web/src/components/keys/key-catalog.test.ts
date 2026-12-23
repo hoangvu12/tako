@@ -13,6 +13,7 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
   DUSK_CLOUD_CONNECTED_APPS_GRANT: "dusk cloud's connected apps",
   DUSK_BROWSER_CONNECTION: "the app's own browser, not a credential",
+  DUSK_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
   DUSK_USER_DATA: "the app's own data folder, not a credential",
 };
 
@@ -42,7 +43,7 @@ describe("every credential has one home on the keys page", () => {
       if (home?.target) expect(home.target.slot, name).toBe(name);
     }
     const homed = (name: string) => KEY_CATALOG.some((entry) => entry.target?.slot === name)
-      || stored.some((row) => row.name === name && KEY_CATALOG.some((entry) => entry.env.includes(row.env)));
+      || stored.some((row) => row.name === name && (row.env in NOT_A_PERSONS_KEY || KEY_CATALOG.some((entry) => entry.env.includes(row.env))));
     for (const name of patched) expect(homed(name), name).toBe(true);
   });
 
@@ -126,7 +127,7 @@ describe("searching the keys", () => {
   it("matches a provider's name, what the key is for, and its section's title", () => {
     expect(found("fish")).toEqual(["fishAudio"]);
     expect(found("ElevenLabs")).toEqual(["elevenlabs"]);
-    expect(found("computers and browser")).toEqual(["vps", "onePassword"]);
+    expect(found("computers and browser")).toEqual(["onePassword"]);
     expect(found("voice")).toEqual(expect.arrayContaining(["liveCalls", "liveKey", "elevenlabs", "fishAudio"]));
     expect(found("openai")).toEqual(expect.arrayContaining(["openai", "liveCalls", "liveKey", "imageOpenai"]));
     expect(found("gemini")).toEqual(["openaiCompat", "geminiTts"]);

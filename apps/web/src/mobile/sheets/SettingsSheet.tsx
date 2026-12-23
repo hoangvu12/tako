@@ -428,8 +428,8 @@ const DOT: Record<PlaceStatus, string> = {
   online: "bg-[var(--m-status-online,#34c759)] ring-[3px] ring-[var(--m-status-online-ring,rgb(52_199_89/0.18))]",
   offline: "border-[1.5px] border-ink/[0.34] bg-transparent",
 };
-const ROW = "flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left";
-const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left";
+const ROW = "flex min-h-[52px] w-full items-center gap-4 px-4 py-2 text-left";
+const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-4 py-2 pl-4 pr-1 text-left";
 
 function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }: {
   places: Place[] | null;
@@ -445,7 +445,7 @@ function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }:
     <div role="status" aria-label={t("mobile.settings.placesLoading")}>
       {Array.from({ length: Math.max(expected, 1) }, (_, index) => (
         <div key={index} aria-hidden className={ROW}>
-          <span className="flex size-5 shrink-0 items-center justify-center"><span className="size-2 rounded-full bg-ink/[0.08]" /></span>
+          <span className="flex size-6 shrink-0 items-center justify-center"><span className="size-2 rounded-full bg-ink/[0.08]" /></span>
           <span className="h-4 rounded-full bg-ink/[0.06]" style={{ width: `${[46, 34, 40][index % 3]}%` }} />
         </div>
       ))}
@@ -616,7 +616,7 @@ function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
   onRemove: () => void;
 }) {
   const content = <>
-    <span aria-hidden data-place-status={place.status ?? ""} className="flex size-5 shrink-0 items-center justify-center">
+    <span aria-hidden data-place-status={place.status ?? ""} className="flex size-6 shrink-0 items-center justify-center">
       {place.status && <span className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />}
     </span>
     <span className={`min-w-0 flex-1 truncate text-[16px] text-ink ${place.active ? "font-semibold" : "font-medium"}`}>{place.name}</span>
