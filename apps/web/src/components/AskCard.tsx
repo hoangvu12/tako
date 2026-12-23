@@ -204,10 +204,9 @@ export function AskDetail({ text, mono = false, label }: { text: string; mono?: 
         dir="auto"
         aria-label={label}
         className={cn("rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 [overflow-wrap:anywhere]",
-          mono ? "font-mono text-[13px] leading-[18px] whitespace-pre-wrap text-ink" : "whitespace-pre-wrap text-[13px] leading-5 text-ink-secondary",
-          long && !open && "line-clamp-3")}
+          mono ? "font-mono text-[13px] leading-[18px] whitespace-pre-wrap text-ink" : "whitespace-pre-wrap text-[13px] leading-5 text-ink-secondary")}
       >
-        {mono ? <RevealedText text={text} /> : text}
+        <div className={cn(long && !open && "line-clamp-3")}>{mono ? <RevealedText text={text} /> : text}</div>
       </div>
       {mono && <HiddenCharactersNote text={text} />}
       {long && (
