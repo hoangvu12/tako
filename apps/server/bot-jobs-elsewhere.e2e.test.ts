@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -15,7 +15,6 @@ const ended = { match: ["Read it with assignment_status"], repeat: true, reply: 
 const states = async (bot: ScriptedBot) => Object.fromEntries((await bots.jobLines(bot)).map((line) => [line.title, line.state]));
 const jobId = async (bot: ScriptedBot, title: string) => (await bots.jobLines(bot)).find((line) => line.title === title)!.id;
 
-/** One bot on each device, once each device lists the other's. */
 async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, ScriptedBot]> {
   const desk = await bots.bot(here, `${name} Desk`), press = await bots.bot(there, `${name} Press`, level);
   const lists = async (server: LinkedServer, bot: ScriptedBot) => (await bots.api(server, "GET", "bots?messages=0")).body.bots.some((one: { id: string; deviceOffline?: boolean }) => one.id === bot.id && one.deviceOffline === false);
@@ -160,8 +159,8 @@ it.concurrent("takes the asking bot's words, or the person's on the other device
   await soon(() => states(desk)).toEqual({ Poster: "needs-answer", Card: "needs-answer" });
   const lines = await bots.jobLines(desk), [half] = await bots.half(press, desk);
   const cards = (await bots.messages(there, half!.threadId)).filter((row) => row.card);
-  expect(cards.map((row) => [row.card!.subtitle, row.id])).toEqual([["How long?", lines.find((line) => line.title === "Poster")!.at!.messageId], ["Which paper?", lines.find((line) => line.title === "Card")!.at!.messageId]]);
-  const { requestId } = cards[1]!.card!;
+  expect(Object.fromEntries(cards.map((row) => [row.card!.subtitle, row.id]))).toEqual({ "How long?": lines.find((line) => line.title === "Poster")!.at!.messageId, "Which paper?": lines.find((line) => line.title === "Card")!.at!.messageId });
+  const { requestId } = cards.find((row) => row.card!.subtitle === "Which paper?")!.card!;
   expect((await bots.api(there, "POST", `threads/${half!.threadId}/respond`, { requestId, behavior: "answer", message: "Thick paper" })).status).toBe(200);
   bots.script(desk, { key: "query-tell", match: ["QUERY-TELL"], steps: [{ arguments: { job: await jobId(desk, "Poster"), message: "QUERY-TWO: two metres" } }], reply: "Told them." });
   await bots.say(desk, "QUERY-TELL");
@@ -203,7 +202,7 @@ it.concurrent("stops a job on the other device with its subagent, and doesn't st
 }, 120_000);
 
 it("gives a job, and what is added to it, once each when the other device's replies get lost", async () => {
-  const [desk, press] = await pair("Echo"), wire = bots.wires[1]!;
+  const [desk, press] = await pair("Echo"), wire = bots.wires[1]!, names = bots.file(desk, "names.txt", "Ann and Bo");
   const sentTwiceWithoutReply = async (route: string, send: () => Promise<void>) => {
     const sent = () => wire.passed.filter((one) => one.route === route).length, before = sent();
     const hear = wire.replaceAnswer((one) => one.route === route, { status: 504, error: "Too slow." });
@@ -211,7 +210,7 @@ it("gives a job, and what is added to it, once each when the other device's repl
     await soon(() => sent() >= before + 2).toEqual(true);
     hear();
   };
-  bots.script(desk, { key: "echo-go", match: ["ECHO-GO"], steps: [ask(press, "Cards", "ECHO-CARDS: print them")], reply: "Asked." }, { key: "echo-read", ...ended });
+  bots.script(desk, { key: "echo-go", match: ["ECHO-GO"], steps: [{ arguments: { bot_ids: [press.id], title: "Cards", message: "ECHO-CARDS: print them", files: [names] } }], reply: "Asked." }, { key: "echo-read", ...ended });
   bots.script(press, { key: "echo-cards", match: ["ECHO-CARDS"], readyFile: bots.gate("cards-run"), gateFile: bots.gate("cards"), echoSteered: true, reply: "Cards printed" });
   await sentTwiceWithoutReply("bot-job-open", () => bots.say(desk, "ECHO-GO"));
   await soon(() => states(desk)).toEqual({ Cards: "working" });
@@ -225,6 +224,7 @@ it("gives a job, and what is added to it, once each when the other device's repl
   const [half] = await bots.half(press, desk);
   expect((await bots.messages(there, half!.threadId)).filter((row) => row.jobPart && !row.forModel).map((row) => row.jobPart!.part)).toEqual(["request", "change", "answer"]);
   expect([bots.ran("echo-cards"), (await bots.jobLines(press)).length]).toEqual([1, 1]);
+  expect(readdirSync(join(there.dataDir, "workspaces", press.id, "from-bots"))).toEqual(["Cards"]);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

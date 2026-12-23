@@ -1,7 +1,3 @@
-// A thread a bot works in apart (task.background): a Bot API caller's ask, a webhook's post.
-// No list shows it. What each of its turns ends with lands as one line in the bot's starred chat, and a card it waits on
-// is copied there; answering the copy answers it.
-// Nothing is written into a chat while a turn runs or settles there: a line waits for the next flush.
 // Security invariant: the line is an automation line, so the chat's session reads it as information only
 // (automationContextText) and nothing counts it as the person's words; it never marks the chat it lands in as outside.
 import type { AutomationLine } from "../../packages/shared/routine-run.ts";

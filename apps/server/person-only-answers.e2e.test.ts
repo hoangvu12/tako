@@ -1,7 +1,3 @@
-// Which of the person's own accounts to use is theirs to say, end to end on the scripted engine at Full access. Modelled on
-// a real run: the mail bot asked which email account to connect, and the teammate that asked it answered for the person
-// ("Gmail, with their address"), which the mail bot then treated as confirmed. Now the question waits on the person, the
-// asking bot is told not to answer it, and what it sends anyway only goes along with the person's answer.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";

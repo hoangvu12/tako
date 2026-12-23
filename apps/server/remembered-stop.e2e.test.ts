@@ -1,6 +1,3 @@
-// A stop the person made is remembered, end to end on the scripted engine. The person stops a bot's job for their
-// request; the bot that asked, back from its other job, tries to hand the same work out again: refused, until the person
-// asks again. Then it goes through as usual.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";

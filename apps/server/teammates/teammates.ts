@@ -5,7 +5,6 @@ import type { BotRow } from "../home-index/rows.ts";
 import type { RosterMember } from "../peer-roster.ts";
 import type { BotRecord } from "../store.ts";
 
-/** A bot on another Device, as this one's bots see it. */
 export interface Teammate extends RosterMember {
   owner: string;
   device: string;

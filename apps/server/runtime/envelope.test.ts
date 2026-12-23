@@ -86,7 +86,7 @@ describe("composeEnvelope: assignment with person lineage", () => {
 
   it("says where the job's files are, and that each subagent gets its own copy when they are to stay apart", () => {
     expect(composeEnvelope(assignment({ folder: { cwd: "/home/m/site" } }), names)).toContain("The files for this job are in /home/m/site: a subagent you open for it works there.");
-    const apart = assignment({ folder: { cwd: "/home/m/site", worktreeOf: { repo: "/home/m/site", commit: "abc", subfolder: "" } } });
+    const apart = assignment({ folder: { cwd: "/home/m/site", makeWorktreeOf: { repo: "/home/m/site", commit: "abc", subfolder: "" } } });
     expect(composeEnvelope(apart, names)).toContain("a subagent you open for it works in its own git worktree of that folder.");
   });
 

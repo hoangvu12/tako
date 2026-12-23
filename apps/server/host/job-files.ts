@@ -14,12 +14,10 @@ type ShownFile = Exclude<BotAttachment, { kind: "audio" }>;
 
 export interface JobFilesDeps {
   store: Pick<Store, "messagesFor" | "patchMessage">;
-  lines: Pick<JobLines, "answered">;
-  /** Where the app keeps the files its chats show. */
+  lines: Pick<JobLines, "markAnswer">;
   attachments: string;
   botFolder(botId: string): string;
   withheld(job: HandoffView): string | undefined;
-  /** Copies a stored file from another Device into this one's store. */
   fetch(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">;
 }
 
@@ -30,7 +28,6 @@ const shownFiles = (row: Message): ShownFile[] => (row.attachments ?? []).filter
 
 export const withNote = (text: string, note: string | undefined): string => (note ? `${text}\n\n${note}`.trim() : text);
 
-/** The files bots send each other: a request or a change brings those its sender names, an answer those the work attached. */
 export function createJobFiles(deps: JobFilesDeps) {
   const { store } = deps;
 
@@ -43,8 +40,7 @@ export function createJobFiles(deps: JobFilesDeps) {
     return folder;
   }
 
-  /** Gives the bot its own copies and says where they are. */
-  function land(botId: string, title: string, files: readonly JobFile[] = []): string | undefined {
+  function copyToBot(botId: string, title: string, files: readonly JobFile[] = []): string | undefined {
     if (!files.length) return undefined;
     const folder = newFolder(botId, title);
     const paths = files.map(({ stored, name }) => {
@@ -58,7 +54,7 @@ export function createJobFiles(deps: JobFilesDeps) {
   }
 
   return {
-    land,
+    copyToBot,
 
     async bring(deviceId: string, files: readonly JobFile[] = []): Promise<void> {
       for (const { stored, name } of files) {
@@ -69,14 +65,11 @@ export function createJobFiles(deps: JobFilesDeps) {
       }
     },
 
-    /** A request or a change as the chat between the two shows it. */
     shown: (text: string, files: readonly JobFile[] = []): string =>
       [text, ...files.map(({ stored, name, image }) => `<attached-${image ? "image" : "file"} path="${escapeAttribute(join(deps.attachments, stored))}" name="${escapeAttribute(name)}" />`)].join("\n\n"),
 
-    /** What a job's work attached, here and in its subagents, the newest of each name: it shows on the answer, and goes to
-     * the bot that asked. */
-    answered(job: HandoffView, subagents: readonly string[]): { files: JobFile[]; note?: string } {
-      const reply = deps.lines.answered(job);
+    handOverAnswer(job: HandoffView, subagents: readonly string[]): { files: JobFile[]; note?: string } {
+      const reply = deps.lines.markAnswer(job);
       if (!reply) return { files: [] };
       const inChat = store.messagesFor(job.threadId).filter((row) => row.jobPart?.id === job.id).flatMap(shownFiles);
       const inSubagents = subagents.flatMap((threadId) => store.messagesFor(threadId)).filter((row) => row.at >= job.createdAt).sort((a, b) => a.at - b.at).flatMap(shownFiles);
@@ -85,7 +78,7 @@ export function createJobFiles(deps: JobFilesDeps) {
       if (unseen.length) store.patchMessage(job.threadId, reply.id, { attachments: [...(reply.attachments ?? []), ...unseen] });
       const files = newest.map(jobFile);
       const goes = !job.requester.device && job.mode !== "notify" && !deps.withheld(job);
-      return { files, ...(goes ? { note: land(job.requester.botId!, jobTitle(job), files) } : {}) };
+      return { files, ...(goes ? { note: copyToBot(job.requester.botId!, jobTitle(job), files) } : {}) };
     },
   };
 }

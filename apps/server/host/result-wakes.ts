@@ -6,7 +6,6 @@ export const THREAD_RESULT_NOTE = "(A result from a thread you opened: not the p
 
 export interface ThreadResult {
   threadId: string;
-  /** The same for each delivery of one result. */
   id: string;
   text: string;
   prompt: string;
@@ -16,8 +15,8 @@ export interface ThreadResult {
 }
 
 export interface ResultWakesDeps {
-  /** The chat to wake with a result of a thread this one opened. Undefined: none, a turn of a job reads it. */
-  reader(parentThreadId: string, result: ThreadResult): string | undefined;
+  keepForJobs(result: ThreadResult): boolean;
+  chatToWake(parentThreadId: string, result: ThreadResult): string | undefined;
   busy(botId: string, threadId: string): boolean;
   steer(threadId: string, prompt: string): Promise<boolean>;
   steered(threadId: string, result: ThreadResult): void;
@@ -40,8 +39,8 @@ export function createResultWakes(deps: ResultWakesDeps) {
   return {
     waiting: (threadId: string) => gathering.has(threadId),
     deliver(botId: string, parentThreadId: string, result: ThreadResult): void {
-      const threadId = deps.reader(parentThreadId, result);
-      if (!threadId) return;
+      const threadId = deps.keepForJobs(result) ? undefined : deps.chatToWake(parentThreadId, result);
+      if (!threadId) return result.accepted();
       const gathered = gathering.get(threadId);
       if (gathered) return void gathered.push(result);
       if (deps.busy(botId, threadId)) return void hand(botId, threadId, [result]);

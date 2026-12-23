@@ -31,7 +31,6 @@ const ask = (...messages: string[]) => messages.map((message) => ({ arguments: {
 const answers = () => turns().filter((turn) => turn.planKey === "desk-read").flatMap((turn) => turn.reads ?? [])
   .flatMap((read) => /What @Press said: (".*")/.exec(read)?.slice(1).map((words) => JSON.parse(words) as string) ?? []);
 
-/** `desk`: the turn that asks. `script`: what the asked bot does, in its own turns and those of its subagents. */
 async function plan(steps: unknown[], script: Entry[]): Promise<void> {
   for (const one of linked.servers) {
     writeFileSync(one.planPath, JSON.stringify({

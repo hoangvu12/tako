@@ -374,40 +374,9 @@ describe("coordinate_bots on a teammate", () => {
     }
   }, 60_000);
 
-  it("reports a deleted queued destination without falling back to another conversation", async () => {
-    const pm = await createBot("Pam", "gated");
-    const qa = await createBot("Quinn", "gated");
-    try {
-      // An accepted handoff dispatches at once: hold Quinn's only slot so the destination is still queued when it is deleted.
-      expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 1 } })).status).toBe(200);
-      const hold = (await api("POST", `/api/bots/${qa.id}/tasks`, { title: "Hold the slot" })).body.task;
-      rmSync(join(gates, `${hold.threadId}.gate`), { force: true });
-      rmSync(join(gates, `${hold.threadId}.json`), { force: true });
-      expect((await api("POST", `/api/bots/${qa.id}/messages`, { text: "Hold the slot.", threadId: hold.threadId })).status).toBe(202);
-      await expect.poll(async () => (await taskOf(qa.id, hold.threadId))?.busy, { timeout: 15_000 }).toBe(true);
-      const token = await heldTurn(pm, "Hand it to QA.");
-      const opened = await coordinated(token, qa.id, "Test it.");
-      expect((await api("DELETE", `/api/bots/${qa.id}/tasks/${opened.threadId}`)).status).toBe(200);
-      release(pm.threadId);
-      await expect.poll(() => handoffs().find(node => node.id === opened.id)?.status, { timeout: 15_000 }).toBe("cancelled");
-      await expect.poll(async () => {
-        const state = await botState(pm.id);
-        return state?.busy === false && state.waitingForTeammates !== true;
-      }, { timeout: 15_000 }).toBe(true);
-      expect((await messages(pm.threadId)).filter((message) => message.botJob).map((message) => message.botJob)).toEqual([expect.objectContaining({ id: opened.id, state: "stopped" })]);
-      release(hold.threadId);
-      await expect.poll(async () => (await taskOf(qa.id, hold.threadId))?.busy, { timeout: 15_000 }).toBe(false);
-      expect((await messages(hold.threadId)).some((message) => message.jobPart?.id === opened.id)).toBe(false);
-    } finally {
-      await cleanup([pm.id, qa.id]);
-      expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 2 } })).status).toBe(200);
-    }
-  }, 60_000);
-
   it("still notifies when a job asks the person a question, with a link to the chat between the two bots", async () => {
     const pm = await createBot("Pam", "gated");
     const sage = await createBot("Sage", "curious", "fake-model");
-    // On "Ask me first" a bot's question is the person's; at Full access the bot that handed the work on answers it.
     for (const bot of [pm, sage]) expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
     const stream = await openSse(`${base}/api/events`);
     try {

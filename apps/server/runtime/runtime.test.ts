@@ -1422,7 +1422,7 @@ describe("Runtime: a job and the threads its turns opened", () => {
     const root = w.runtime.begin(beginReq());
     const job = ok(w.runtime.enqueue(toBot("builder", root.id)));
     w.runtime.tick();
-    w.runtime.helperOpened(job.id, { threadId: "part", title: "Part" });
+    w.runtime.waitForHelper(job.id, { threadId: "part", title: "Part" });
     await w.runner.release(job.id, { kind: "needs_input", question: "Which colour?" });
     expect(w.runtime.helperResult("part", result("m1", "#Part finished: 4 files"))).toBe(true);
     w.runtime.tick();
@@ -1444,8 +1444,8 @@ describe("Runtime: a job and the threads its turns opened", () => {
     const [first, second] = ["Page", "Card"].map((brief) => ok(w.runtime.enqueue(toBot("builder", root.id, brief))));
     for (const job of [first!, second!]) {
       w.runtime.tick();
-      w.runtime.helperOpened(job.id, { threadId: `${job.brief}-done`, title: "Done" });
-      w.runtime.helperOpened(job.id, { threadId: `${job.brief}-works`, title: "Works" });
+      w.runtime.waitForHelper(job.id, { threadId: `${job.brief}-done`, title: "Done" });
+      w.runtime.waitForHelper(job.id, { threadId: `${job.brief}-works`, title: "Works" });
       await w.runner.release(job.id, { kind: "completed", text: "Started two." });
       expect(w.store.get(job.id)?.status).toBe("waiting");
     }
@@ -1471,7 +1471,7 @@ describe("Runtime: a job and the threads its turns opened", () => {
     const root = w.runtime.begin(beginReq());
     const job = ok(w.runtime.enqueue(toBot("builder", root.id)));
     w.runtime.tick();
-    w.runtime.helperOpened(job.id, { threadId: "part", title: "Part" });
+    w.runtime.waitForHelper(job.id, { threadId: "part", title: "Part" });
     w.runtime.helperResult("part", result("m1", "#Part finished"));
     w.runtime.helperResult("part", result("m1", "#Part finished"));
     await w.runner.release(job.id, { kind: "completed", text: "Started one." });

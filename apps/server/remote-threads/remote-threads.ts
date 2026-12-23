@@ -106,8 +106,7 @@ export interface RemoteThreadsDeps {
   drainQueue(): void;
   workers: Pick<WorkerThreadsDeps, "state" | "answerableQuestion" | "answer" | "steer" | "queue" | "stop" | "messaged" | "stopped" | "stopJobs"> & { lines: OpenedLines };
   results: Pick<ResultWakes, "deliver">;
-  jobs: Pick<Coordinator, "helperOpened" | "helperNotStarted" | "helperResult">;
-  /** A thread that waited for one started from here has nothing left to wait for. */
+  jobs: Pick<Coordinator, "waitForHelper" | "helperNotStarted" | "helperResult">;
   settleLocal(): void;
 }
 
@@ -304,7 +303,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       throw new DeviceLinkError(409, "No matching thread start is pending.");
     }
     const { jobId, ...started } = pending;
-    if (jobId && !deps.jobs.helperOpened(jobId, { threadId, title })) throw new DeviceLinkError(409, "The job this thread was for has ended.");
+    if (jobId && !deps.jobs.waitForHelper(jobId, { threadId, title })) throw new DeviceLinkError(409, "The job this thread was for has ended.");
     starting.delete(startId);
     saved.started.push({ ...started, threadId, title, startedAt: Date.now(), state: "running" });
     save();
@@ -493,7 +492,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
             save();
           }
           const waitedFor = scope.jobId ? workers.threadUnder(scope.fromThreadId, String(body.thread_id).trim()) : undefined;
-          if (waitedFor) deps.jobs.helperOpened(scope.jobId!, waitedFor);
+          if (waitedFor) deps.jobs.waitForHelper(scope.jobId!, waitedFor);
           store.appendMessage(scope.fromThreadId, {
             role: "bot", kind: "activity",
             tool: { name: serverLine(conversationLanguage(scope.fromThreadId), "server.threadMessages.sent", { thread: acted.body.label, device: acted.body.device }), ok: true },

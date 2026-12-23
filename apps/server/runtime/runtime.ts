@@ -5,7 +5,7 @@ import { plainComputerFailure } from "../../../packages/shared/computer-unreacha
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { askerCap, assignmentLevel } from "./level.ts";
-import { takesWords } from "./questions.ts";
+import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
 import { asking, awaited, childrenSince, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
   takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
@@ -64,7 +64,7 @@ export class Runtime {
   private readonly turns = new Map<string, LiveTurn>();
   private readonly heldFor = new Map<string, string>();
   private readonly reportDue = new Set<string>();
-  private readonly stopDue = new Set<string>();
+  private readonly stopNotTold = new Set<string>();
   private batch: Map<string, Assignment> | null = null;
   private lastThrew = false;
 
@@ -124,7 +124,7 @@ export class Runtime {
       }
       for (const n of this.store.all()) {
         if (isTerminal(n) && n.reportedAt === undefined) this.reportDue.add(n.id);
-        if (n.stopDue) this.stopDue.add(n.id);
+        if (n.stopNotTold) this.stopNotTold.add(n.id);
       }
     });
   }
@@ -353,7 +353,7 @@ export class Runtime {
       };
       delivered = inbox.map(i => i.id);
       carrying = asked.map(c => c.id);
-      for (const one of [...news, ...changes]) one.given = true;
+      for (const one of [...news, ...changes]) one.inTurn = true;
     } catch (error) {
       this.log(`dispatch(${n.id}) could not compose the turn: ${String(error)}`);
       return false;
@@ -478,7 +478,6 @@ export class Runtime {
     this.store.update(n, { kind: "held", at: this.clock.now(), detail: clip(why, DETAIL_MAX) });
   }
 
-  /** The person answered a parked question; the next turn carries it. */
   answer(id: string, text: string): boolean {
     const n = this.store.get(id);
     if (!n || n.status !== "needs_input" || runsAway(n)) return false;
@@ -493,14 +492,12 @@ export class Runtime {
     return true;
   }
 
-  /** What the requester sent after the brief, for the next turn; `inTurn`: the running turn has it already. A question
-   * that waits on words goes on with it; one only the person can answer, and a card, still wait for the person. */
   change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn = false): boolean {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return false;
     if (n.changes?.some(c => c.id === change.id)) return true;
-    const goesOn = !runsAway(n) && takesWords(n);
-    n.changes = [...n.changes ?? [], { ...change, ...(goesOn ? { asked: n.question } : {}), ...(inTurn ? { given: true } : {}) }];
+    const goesOn = !runsAway(n) && requesterMayAnswer(n);
+    n.changes = [...n.changes ?? [], { ...change, ...(goesOn ? { asked: n.question } : {}), ...(inTurn ? { inTurn: true } : {}) }];
     if (goesOn) { n.status = "resume"; delete n.question; delete n.decide; }
     n.lastActivityAt = this.clock.now();
     this.store.update(n, { kind: goesOn ? "resume_due" : "progress", at: n.lastActivityAt, detail: `${n.status}: changed by its requester` });
@@ -515,8 +512,7 @@ export class Runtime {
     this.store.update(n);
   }
 
-  /** The assignee answered from another of its conversations: that is the answer, whatever a turn here still says. */
-  deliverAnswer(id: string, text: string): boolean {
+  answerFromOtherChat(id: string, text: string): boolean {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return false;
     n.result = clip(text, RESULT_MAX);
@@ -524,7 +520,6 @@ export class Runtime {
     return true;
   }
 
-  /** The Device that runs the assignment says how it stands. Its first ending counts. */
   mirror(id: string, state: AwayState, statusOnly: boolean): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n) || !runsAway(n)) return;
@@ -548,7 +543,6 @@ export class Runtime {
     if (asks) this.wake(next, "needs_input");
   }
 
-  /** The Device that runs the assignment has this change. */
   changeTold(id: string, changeId: string): void {
     const n = this.store.get(id);
     if (!n?.changes) return;
@@ -556,18 +550,16 @@ export class Runtime {
     this.store.update(n);
   }
 
-  /** The Device that ran the assignment knows it ended. */
   stopTold(id: string): void {
-    this.stopDue.delete(id);
+    this.stopNotTold.delete(id);
     const n = this.store.get(id);
-    if (!n?.stopDue) return;
-    delete n.stopDue;
+    if (!n?.stopNotTold) return;
+    delete n.stopNotTold;
     this.store.update(n);
   }
 
-  /** What another Device runs, or still has to hear is over. */
   away(): Assignment[] {
-    return [...this.store.all({ nonTerminal: true }).filter(runsAway), ...[...this.stopDue].flatMap(id => this.store.get(id) ?? [])];
+    return [...this.store.all({ nonTerminal: true }).filter(runsAway), ...[...this.stopNotTold].flatMap(id => this.store.get(id) ?? [])];
   }
 
   /** A newer card replaced one this parked turn waits on: it waits on the newer one. */
@@ -586,7 +578,6 @@ export class Runtime {
     this.withBatch(() => this.cancelTree(n, reason, "cancelled", "stopped", by));
   }
 
-  /** Cancel it, and its requester takes no turn for that. */
   withdraw(id: string, reason: string, by?: StoppedBy): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return;
@@ -611,8 +602,7 @@ export class Runtime {
     return true;
   }
 
-  /** The running turn of `id` opens this thread, or writes to it: the assignment waits for its result. False once that turn is over. */
-  helperOpened(id: string, thread: { threadId: string; title: string }): boolean {
+  waitForHelper(id: string, thread: { threadId: string; title: string }): boolean {
     const n = this.store.get(id);
     if (!n || n.status !== "running") return false;
     const known = n.helpers?.find(h => h.threadId === thread.threadId);
@@ -623,7 +613,6 @@ export class Runtime {
     return true;
   }
 
-  /** The thread never started: its opener was told so in the same turn. */
   helperNotStarted(id: string, threadId: string): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n) || !n.helpers) return;
@@ -632,11 +621,10 @@ export class Runtime {
     this.touch(n);
   }
 
-  /** Keeps the result with the open assignments that wait for this thread, or else the last one that used it. False when none did. */
   helperResult(threadId: string, result: HelperResult): boolean {
-    const using = this.store.all({ nonTerminal: true }).filter(a => a.helpers?.some(h => h.threadId === threadId));
-    const waiting = using.filter(a => helping(a).some(h => h.threadId === threadId));
-    const takers = waiting.length ? waiting : using.slice(-1);
+    const opened = this.store.all({ nonTerminal: true }).filter(a => a.helpers?.some(h => h.threadId === threadId));
+    const waiting = opened.filter(a => helping(a).some(h => h.threadId === threadId));
+    const takers = waiting.length ? waiting : opened.slice(-1);
     this.store.transaction(() => {
       for (const n of takers) {
         const helper = n.helpers!.find(h => h.threadId === threadId)!;
@@ -652,7 +640,7 @@ export class Runtime {
   private noteLostHelpers(n: Assignment): void {
     let lost = false;
     for (const helper of helping(n)) {
-      const text = this.safe("helperLost", () => this.runner.helperLost?.(helper));
+      const text = this.safe("lostHelperText", () => this.runner.lostHelperText?.(helper));
       if (!text) continue;
       lost = true;
       helper.owed = false;
@@ -780,7 +768,7 @@ export class Runtime {
     const fresh = this.store.get(n.id);
     if (!fresh || isTerminal(fresh)) return;
     if (status === "cancelled") fresh.stoppedBy = by;
-    if (runsAway(fresh)) { fresh.stopDue = true; this.stopDue.add(fresh.id); }
+    if (runsAway(fresh)) { fresh.stopNotTold = true; this.stopNotTold.add(fresh.id); }
     this.settle(fresh, status, outcome, reason);
   }
 
@@ -795,7 +783,7 @@ export class Runtime {
     const unfinished = helping(n).map(h => h.threadId);
     if (status === "completed" && isJob(n) && !runsAway(n)) {
       const along = this.safe("answered", () => this.runner.answered?.(n, (n.helpers ?? []).map(h => h.threadId)));
-      if (along?.files.length) n.files = along.files;
+      if (along?.files.length) n.answerFiles = along.files;
       if (along?.note) n.result = `${n.result}\n\n${along.note}`.trim();
     }
     delete n.helpers;

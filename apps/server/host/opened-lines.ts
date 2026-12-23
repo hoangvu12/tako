@@ -1,7 +1,6 @@
 import type { StoppedBy, WireOpenedThread } from "../../../packages/shared/bot-work.ts";
 import type { Store } from "../store.ts";
 
-/** The one line of a subagent in the chat that opened it. */
 export function createOpenedLines(store: Pick<Store, "messagesFor" | "appendMessage" | "patchMessage">) {
   function set(parentThreadId: string, threadId: string, standing: { state: WireOpenedThread["state"]; stoppedBy?: StoppedBy }): void {
     const row = store.messagesFor(parentThreadId).findLast((message) => message.opened?.threadId === threadId);

@@ -33,16 +33,13 @@ export interface JobCall {
   outputSchema?: HandoffOptions["outputSchema"];
 }
 
-/** The turn that sends. */
 export interface JobTurn {
   bot: BotRecord;
   threadId: string;
   generation: string;
   handoffId?: string;
-  /** A program outside runs this bot: nothing wakes it, so it reads each answer itself. */
   external?: { begin(brief: string): string };
   personWords: PersonWords;
-  /** Copies a file this turn may read into the app's store. */
   attach(path: string): Promise<BotAttachment>;
   assertActive(): void;
   handedOn(job: HandoffView): void;
@@ -58,18 +55,14 @@ export interface BotJobsDeps {
   dataDir: string;
   coordinator: Coordinator;
   lines: JobLines;
-  files: Pick<JobFiles, "land" | "shown">;
-  questions: Pick<ReturnType<typeof createQuestionRouting>, "intoTurn" | "wentOn" | "answerForPerson">;
+  files: Pick<JobFiles, "copyToBot" | "shown">;
+  questions: Pick<ReturnType<typeof createQuestionRouting>, "intoTurn" | "markCardAnswered" | "answerForPerson">;
   resolver(from: BotRecord): Promise<(named: string) => { id: string } | { error: string }>;
   away(botId: string): Teammate | undefined;
-  /** Why `from` may not send to this bot. */
   refusal(botId: string, from: { botId: string; threadId: string }): string | undefined;
-  /** What the person said to a send that needs their OK first; undefined when it may go. */
   approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, consult: boolean): Promise<{ granted: boolean } | { refused: JobAnswer }>;
-  /** Work that came in from outside runs apart from the two bots' own conversation. */
   outside(threadId: string): boolean;
   mayReach(fromThreadId: string, toThreadId: string): boolean;
-  /** A Chief acting for the person may answer the question a bot it manages waits on in this thread. */
   answersForPerson(turn: JobTurn, botId: string, threadId: string): boolean;
   ownFolder(cwd: string | null | undefined): string | undefined;
   startedFor(half: TaskRecord, askingThreadId: string): void;
@@ -82,7 +75,6 @@ export const ended = (job: Pick<HandoffView, "status">): boolean => ENDED.has(jo
 
 const refuse = (status: number, error: string): JobAnswer => ({ status, body: { error } });
 
-/** Work bots give each other: each request is a job in the chat between the two, and everything after it goes by its id. */
 export function createBotJobs(deps: BotJobsDeps) {
   const { store, coordinator, lines, files, questions } = deps;
   const nameOf = (botId: string) => store.bot(botId)?.name ?? deps.away(botId)?.name ?? "the other bot";
@@ -109,7 +101,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     const job = coordinator.node(id);
     if (!job?.job) return forPerson(turn, call, id);
     if (deps.outside(turn.threadId) && !store.taskByThread(job.botId, job.threadId)?.outside) return refuse(403, OUTSIDE_STAYS_HERE);
-    if (job.botId === turn.bot.id && !job.device) return answer(turn, job, call.message, attached);
+    if (job.botId === turn.bot.id && !job.runsOnDevice) return answer(turn, job, call.message, attached);
     if (job.requester.botId !== turn.bot.id) return refuse(403, `Job ${id} is between two other bots.`);
     if (ended(job)) return request(turn, { ...call, botIds: [job.botId], title: call.title ?? jobTitle(job), consult: call.consult || job.mode === "consult" }, attached, job.id);
     const asked = await deps.approval(turn.bot, turn.threadId, [job.botId], call.message, call.consult);
@@ -117,9 +109,9 @@ export function createBotJobs(deps: BotJobsDeps) {
     if ("refused" in asked) return asked.refused;
     const words = newSinceLastHandOver([...store.activePath(job.threadId), { id: job.id, passedOn: job.passedOn }], turn.personWords(passOnToFollowUp));
     const change = { id: randomUUID(), text: call.message, passedOn: words, files: attached.map(jobFile) };
-    const took = job.device ? coordinator.change(id, change) && "sent" : await take(job, change);
-    if (!took) return toJob(turn, call, id, attached);
-    if (job.device) deps.kickAway();
+    const took = job.runsOnDevice ? coordinator.change(id, change) ? "sent" : "ended" : await take(job, change);
+    if (took === "ended") return toJob(turn, call, id, attached);
+    if (job.runsOnDevice) deps.kickAway();
     const name = nameOf(job.botId), title = `job ${id}, "${jobTitle(job)}"`;
     const waits = coordinator.node(id)!;
     const said = took === "read" ? `${name} has it in the turn it is on, as part of ${title}.`
@@ -143,18 +135,17 @@ export function createBotJobs(deps: BotJobsDeps) {
     const asker = nameOf(job.requester.botId!);
     if (ended(job)) return refuse(409, `Job ${job.id} has ended already, so ${asker} gets nothing more from it. If there is something new, send ${asker} a request of your own.`);
     lines.answeredFrom(job, text, attached);
-    coordinator.deliverAnswer(job.id, text);
+    coordinator.answerFromOtherChat(job.id, text);
     return one(peerDeliveryReceipt({ botId: job.requester.botId!, botName: asker, outcome: "injected", requestId: job.id, detail: `Your answer to job ${job.id}, "${jobTitle(job)}", went to ${asker}. The job is done.` }), false);
   }
 
-  /** What the asking bot sent to a job that runs here. Undefined once the job is over. */
-  async function take(job: HandoffView, { files: along, ...sent }: { id: string; text: string; passedOn?: PassedOnMessage[]; files?: JobFile[] }): Promise<"read" | "sent" | undefined> {
+  async function take(job: HandoffView, { files: along, ...sent }: { id: string; text: string; passedOn?: PassedOnMessage[]; files?: JobFile[] }): Promise<"read" | "sent" | "ended"> {
     if (coordinator.hasChange(job.id, sent.id)) return "sent";
-    const change = { ...sent, text: withNote(sent.text, files.land(job.botId, jobTitle(job), along)) };
+    const change = { ...sent, text: withNote(sent.text, files.copyToBot(job.botId, jobTitle(job), along)) };
     const from = { botId: job.requester.botId!, name: nameOf(job.requester.botId!) };
     const inTurn = await questions.intoTurn(job, from, change.text, (asked) => coordinator.changeNote(job.id, { ...change, ...(asked ? { asked } : {}) }));
-    if (!coordinator.change(job.id, change, inTurn)) return undefined;
-    if (job.status === "waiting" && coordinator.node(job.id)!.status !== "waiting") questions.wentOn(job, from, change.text);
+    if (!coordinator.change(job.id, change, inTurn)) return "ended";
+    if (job.status === "waiting" && coordinator.node(job.id)!.status !== "waiting") questions.markCardAnswered(job, from, change.text);
     lines.said(job, "change", { ...sent, text: files.shown(sent.text, along), ...(inTurn ? { steered: true } : {}) });
     coordinator.tick();
     return inTurn ? "read" : "sent";
@@ -167,7 +158,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     if (mine.error) return { error: mine.error };
     if (call.isolation !== "worktree") return mine.cwd ? { folder: { cwd: mine.cwd } } : {};
     const base = await worktreeBase(deps.ownFolder(cwd));
-    return "error" in base ? base : { folder: { cwd: base.repo, worktreeOf: base } };
+    return "error" in base ? base : { folder: { cwd: base.repo, makeWorktreeOf: base } };
   }
 
   async function request(turn: JobTurn, call: JobCall, attached: BotAttachment[], redoOf?: string): Promise<JobAnswer> {
@@ -201,7 +192,7 @@ export function createBotJobs(deps: BotJobsDeps) {
         const half = away ? undefined : store.pairThread(botId, { botId: bot.id, name: bot.name }, outside);
         if (!away && !half) throw new Error("That bot no longer exists");
         if (half) deps.startedFor(half, threadId);
-        const job = coordinator.enqueue(from, generation, turn.handoffId, { botId, threadId: half?.threadId ?? "", ...(away ? { device: away.owner } : {}) }, away ? call.message : withNote(call.message, files.land(botId, call.title, along)), {
+        const job = coordinator.enqueue(from, generation, turn.handoffId, { botId, threadId: half?.threadId ?? "", ...(away ? { device: away.owner } : {}) }, away ? call.message : withNote(call.message, files.copyToBot(botId, call.title, along)), {
           title: call.title, mode, reply, approvalGranted: asked.granted, ...(redoOf ? { redoOf } : {}), ...folder,
           ...(mode === "consult" ? {} : { passedOn: turn.personWords(passOn) }), ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}),
           ...(call.expecting ? { expecting: true } : {}), ...(call.outputSchema ? { outputSchema: call.outputSchema } : {}), ...(away ? { files: along } : {}),
@@ -238,12 +229,11 @@ export function createBotJobs(deps: BotJobsDeps) {
     admit(botId: string, asker: { botId: string; name: string }, outside: boolean, { files: along, ...job }: JobFromAway): void {
       if (coordinator.node(job.id)) return;
       const half = store.pairThread(botId, asker, outside)!;
-      const admitted = coordinator.admit({ botId, threadId: half.threadId }, { ...job, text: withNote(job.text, files.land(botId, job.title ?? asker.name, along)) });
+      const admitted = coordinator.admit({ botId, threadId: half.threadId }, { ...job, text: withNote(job.text, files.copyToBot(botId, job.title ?? asker.name, along)) });
       lines.said(admitted, "request", { id: admitted.id, text: files.shown(job.text, along), passedOn: admitted.passedOn });
       coordinator.tick();
     },
 
-    /** Ends one job and the subagents it opened; the bot that asked takes no turn for it. */
     stop(askingBotId: string, jobId: string, by: StoppedBy): boolean {
       const job = coordinator.node(jobId);
       if (!job?.job || job.requester.botId !== askingBotId || ended(job)) return false;

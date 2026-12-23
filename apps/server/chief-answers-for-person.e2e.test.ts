@@ -1,5 +1,3 @@
-// A question a bot asks the person in their own chat, which that bot's Chief answers for the person: with coordinate_bots
-// and the chat's id, from any of the Chief's chats. A bot that is not its Chief, and a turn a webhook started, may not.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -58,7 +56,6 @@ async function scenario(test: (f: any) => Promise<void>) {
     const turns = (botId: string): any[] => jsonl(`${planPath}.evidence.jsonl`).filter((turn) => turn.botId === botId);
     const keys = (botId: string) => turns(botId).map((turn) => turn.planKey);
     const turn = (key: string) => jsonl(`${planPath}.evidence.jsonl`).find((candidate) => candidate.planKey === key);
-    /** What each coordinate_bots step of a turn got back: its receipts, or a refusal's words. */
     const toolText = (key: string, tool: string): string => String((turn(key)?.evidence ?? []).find((entry: any) => entry?.step?.tool === tool)?.response.result.content[0].text);
     const replies = (key: string): any[] => (turn(key)?.evidence ?? []).filter((entry: any) => entry?.step && !entry.step.tool)
       .map((entry: any) => { const text = String(entry.response.result.content[0].text); return entry.response.result.isError ? text : JSON.parse(text); });

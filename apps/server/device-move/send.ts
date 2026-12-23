@@ -37,7 +37,6 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> 
   sessions: SelfSessions;
   loopbackUrl: string;
   dataDir: string;
-  /** A job this bot gave or got that is still open. */
   openJob(botId: string): { title: string; peer: string } | undefined;
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;

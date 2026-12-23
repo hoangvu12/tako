@@ -4,7 +4,6 @@ import type { Json } from "./agents-client.ts";
 
 const GONE = ["thread", "rework", "answers", "device"];
 
-/** What the server is asked to send, from the arguments a model wrote. */
 export function coordinateCall(args: Json): { request: Json } | ToolCallResult {
   const given: Json = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined && value !== null));
   const old = GONE.filter((key) => given[key] !== undefined);

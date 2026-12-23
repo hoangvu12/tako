@@ -70,9 +70,9 @@ export function view(a: Assignment): HandoffView {
     text: a.brief, createdAt: a.createdAt, status, result: a.result, reported: a.reportedAt !== undefined, executions: a.executions,
     lastProgressAt: a.lastActivityAt, approvalGranted: a.approved ?? false, restarts: a.restarts,
     mode: a.mode, reply: a.reply, level: a.level, helpers: helping(a).map(({ threadId, title }) => ({ threadId, title })),
-    unread: [...(a.changes ?? []).filter(change => !change.read), ...helperResults(a)].map(({ id }) => id),
+    unfinishedNewsIds: [...(a.changes ?? []).filter(change => !change.read), ...helperResults(a)].map(({ id }) => id),
   };
-  if (a.assignee.device !== undefined) node.device = a.assignee.device;
+  if (a.assignee.device !== undefined) node.runsOnDevice = a.assignee.device;
   if (a.title !== undefined) node.title = a.title;
   if (a.redoOf !== undefined) node.redoOf = a.redoOf;
   if (a.folder !== undefined) node.folder = a.folder;
@@ -261,9 +261,9 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.worksIn(id, cwd);
   }
 
-  deliverAnswer(id: string, text: string): boolean {
+  answerFromOtherChat(id: string, text: string): boolean {
     this.ready();
-    return this.runtime.deliverAnswer(id, text);
+    return this.runtime.answerFromOtherChat(id, text);
   }
 
   away(): Assignment[] {
@@ -275,7 +275,7 @@ export class RuntimeCoordinator implements Coordinator {
     this.ready();
     const a = this.store.get(id);
     const parent = a?.parentId ? this.store.get(a.parentId) : undefined;
-    const acknowledged = a && state.status === "completed" && !state.files?.length && await this.statusOnly(a, parent, "first", { ok: true, text: state.result }, new AbortController().signal);
+    const acknowledged = a && state.status === "completed" && !state.answerFiles?.length && await this.statusOnly(a, parent, "first", { ok: true, text: state.result }, new AbortController().signal);
     const mirror = () => this.runtime.mirror(id, state, acknowledged === true);
     if (state.stoppedBy?.kind === "person") this.rememberingStop(n => n.id === id, mirror); else mirror();
   }
@@ -284,8 +284,8 @@ export class RuntimeCoordinator implements Coordinator {
     this.ready();
     const a = this.store.get(id);
     if (!a) return undefined;
-    const { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, files, output, question, decide, cards } = a;
-    return { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, files, output, question, decide, cards, threadId: a.assignee.destination.threadId };
+    const { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, answerFiles, output, question, decide, cards } = a;
+    return { status, outcome, outcomeDetail, stoppedBy, level, startedAt, result, answerFiles, output, question, decide, cards, threadId: a.assignee.destination.threadId };
   }
 
   changeTold(id: string, changeId: string): void {
@@ -440,9 +440,9 @@ export class RuntimeCoordinator implements Coordinator {
     for (const n of this.live()) if (n.assignee.destination.threadId === threadId) this.runtime.cancel(n.id, reason);
   }
 
-  cancelAssignment(id: string, reason: string, by: StoppedBy, quiet: boolean): void {
+  cancelAssignment(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void {
     this.ready();
-    const stop = () => { if (quiet) this.runtime.withdraw(id, reason, by); else this.runtime.cancel(id, reason, by); };
+    const stop = () => { if (byItsRequester) this.runtime.withdraw(id, reason, by); else this.runtime.cancel(id, reason, by); };
     if (by.kind === "person") this.rememberingStop(a => a.id === id, stop); else stop();
   }
 
@@ -584,7 +584,7 @@ export class RuntimeCoordinator implements Coordinator {
       names: (a, parent) => host.names(view(a), parent && view(parent)),
       outward: a => host.outward ? host.outward(view(a)) : [],
       progress: a => host.progress ? host.progress(view(a)) : [],
-      helperLost: helper => host.helperLost?.(helper),
+      lostHelperText: helper => host.lostHelperText?.(helper),
       answered: (a, helpers) => host.answered?.(view(a), helpers) ?? { files: [] },
       stopHelpers: (a, threadIds) => host.stopHelpers?.(view(a), threadIds),
     };
@@ -650,9 +650,9 @@ export class RuntimeCoordinator implements Coordinator {
     return a !== undefined && (helping(a).length > 0 || hasNews(a));
   }
 
-  helperOpened(id: string, thread: { threadId: string; title: string }): boolean {
+  waitForHelper(id: string, thread: { threadId: string; title: string }): boolean {
     this.ready();
-    return this.runtime.helperOpened(id, thread);
+    return this.runtime.waitForHelper(id, thread);
   }
 
   helperNotStarted(id: string, threadId: string): void {
@@ -697,7 +697,7 @@ export class RuntimeCoordinator implements Coordinator {
     for (;;) {
       if (signal.aborted) return { kind: "failed", outcome: "stopped", text: "" };
       const first = this.store.get(firstId);
-      if (first?.status === "completed" && !first.files) return { kind: "completed", text: `${JOINED_NOTE}\n${first.result.replace(`${JOINED_NOTE}\n`, "")}` };
+      if (first?.status === "completed" && !first.answerFiles) return { kind: "completed", text: `${JOINED_NOTE}\n${first.result.replace(`${JOINED_NOTE}\n`, "")}` };
       if (!first || isTerminal(first)) return undefined;
       await Promise.race([stopped, new Promise<void>(resolve => setTimeout(resolve, JOIN_POLL_MS))]);
     }

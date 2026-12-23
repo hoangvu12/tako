@@ -13,16 +13,13 @@ interface ThreadRow {
   threadId: string; botId: string; botName: string; title: string;
   state: ThreadState;
   unread: boolean; openedAt: number; lastActivityAt: number; own: boolean;
-  /** The job it works for. */
   job?: string;
   asksThePerson?: { question: string; since: number };
 }
 
 interface JobRow {
   job: string; title: string; state: BotJobState; askedAt: number;
-  /** The bot that asked for it, or the one that has it. */
   from?: string; to?: string;
-  /** Why it hasn't started. */
   waiting?: string;
   question?: string;
   subagents?: { threadId: string; title: string }[];
@@ -48,7 +45,6 @@ export function createInternalThreadRoutes(deps: {
 }): RouteHandler {
   const { store, coordinator, from, fromThreadId } = deps;
   return async ({ res, path, method, json }) => {
-    // list_threads: the caller's own threads, and the jobs between it and other bots that are still open.
     if (method === "GET" && path === "/api/internal/threads") {
       if (!deps.ownsThread(from.id, fromThreadId)) {
         return json(res, 403, { error: "source conversation does not belong to sender" });
@@ -81,10 +77,10 @@ export function createInternalThreadRoutes(deps: {
       rows.sort((a, b) => b.openedAt - a.openedAt);
       const jobs = coordinator.active().filter((job) => job.job && deps.inReach(job)).flatMap((job): JobRow[] => {
         const mine = job.requester.botId === from.id;
-        if (!mine && (job.botId !== from.id || job.device)) return [];
+        if (!mine && (job.botId !== from.id || job.runsOnDevice)) return [];
         return [{ job: job.id, title: jobTitle(job), state: deps.jobState(job).state, askedAt: job.createdAt,
           ...(mine ? { to: deps.name(job.botId) } : { from: deps.name(job.requester.botId!) }),
-          ...(job.status === "queued" && !job.device ? { waiting: deps.queuedReason(job, mine ? undefined : deps.shown) } : {}),
+          ...(job.status === "queued" && !job.runsOnDevice ? { waiting: deps.queuedReason(job, mine ? undefined : deps.shown) } : {}),
           ...(job.question ? { question: job.question } : {}), ...(!mine && job.helpers.length ? { subagents: job.helpers } : {}) }];
       });
       return json(res, 200, { threads: rows.slice(0, 100), jobs });

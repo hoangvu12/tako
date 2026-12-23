@@ -120,7 +120,7 @@ describe("view: an Assignment as the legacy node", () => {
       id: "as_1", rootId: "gen-1", parentId: "gen-1", threadId: "builder-work", botId: "builder", job: true, requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" }, text: "Build it",
       createdAt: 1_000, status: "queued", result: "half done", reported: true, executions: 2, startedAt: 1_500, lastProgressAt: 2_000,
       approvalGranted: true, origin: { kind: "user", request: "Ship the CSV export" }, restarts: 1, restart: "rerun",
-      mode: "work", reply: "resume", level: "ask", helpers: [], unread: [],
+      mode: "work", reply: "resume", level: "ask", helpers: [], unfinishedNewsIds: [],
     });
     const plain = view(base);
     expect(plain).toMatchObject({ reported: false, approvalGranted: false, restarts: 0, lastProgressAt: 2_000 });

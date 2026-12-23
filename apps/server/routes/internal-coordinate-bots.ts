@@ -31,7 +31,6 @@ export interface CoordinateBotsRouteDeps {
   coordinator: Pick<Coordinator, "status" | "deliveredInTurn">;
   readBody(): Promise<unknown>;
   settled(named: readonly string[], status: number): void;
-  /** The names of the bots among these that can run nothing. */
   withoutComputer(botIds: readonly string[]): string[];
   row(assignment: Assignment): unknown;
 }

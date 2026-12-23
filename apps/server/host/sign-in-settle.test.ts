@@ -37,7 +37,7 @@ describe("a sign-in the person answers in the chat", () => {
   it("ends a person's own parked conversation, which goes on with the turn their line starts", () => {
     const w = world({ cards: ["m1"] });
     w.add(card());
-    w.settle.answerInChat("dachs", "work", "Bin angemeldet");
+    w.settle.settleForNewTurn("dachs", "work", "Bin angemeldet");
     expect(w.released).toEqual(["m1"]);
     expect(w.answered).toEqual([]);
     expect(w.rows()[0]!.signIn).toMatchObject({ answeredInChat: true });
@@ -47,13 +47,13 @@ describe("a sign-in the person answers in the chat", () => {
   it("tells the turn the person's line starts that it answered the sign-in, so the bot checks the page instead of asking again", () => {
     const w = world({ cards: ["m1"] });
     w.add(card());
-    expect(w.settle.answerInChat("dachs", "work", "done")).toMatch(/signed in to notion\.so.*do not ask/i);
+    expect(w.settle.settleForNewTurn("dachs", "work", "done")).toMatch(/signed in to notion\.so.*do not ask/i);
 
     const quiet = world();
     quiet.add(card("example.com"));
-    expect(quiet.settle.answerInChat("dachs", "work", "skip it, just use the public page")).toMatch(/skipped the sign-in to example\.com/);
+    expect(quiet.settle.settleForNewTurn("dachs", "work", "skip it, just use the public page")).toMatch(/skipped the sign-in to example\.com/);
 
-    expect(world().settle.answerInChat("dachs", "work", "done")).toBe("");
+    expect(world().settle.settleForNewTurn("dachs", "work", "done")).toBe("");
   });
 });
 

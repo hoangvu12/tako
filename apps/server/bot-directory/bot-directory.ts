@@ -45,7 +45,6 @@ export interface BotDirectoryDeps {
   home(): string | null;
   bots(): BotRecord[];
   runsCommands(bot: BotRecord): boolean;
-  /** The bots on other Devices as last read, which stay when the Device that keeps the list is off. */
   lastKnown(): Teammate[];
   skills(bot: BotRecord): string[];
   mcpServers(bot: BotRecord): string[];

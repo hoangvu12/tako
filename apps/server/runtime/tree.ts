@@ -47,24 +47,21 @@ export const owed = (children: readonly Assignment[]): Assignment[] => awaited(c
 export const asking = (a: Assignment): boolean => a.status === "needs_input" && (!(a.cards && a.cards.length > 0) || a.level === "full");
 
 export const helperResults = (n: Assignment): HelperResult[] => (n.helpers ?? []).flatMap(h => h.results);
-export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResults(n).filter(r => !r.given);
+export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResults(n).filter(r => !r.inTurn);
 export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h => h.owed);
 
-export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.given && !c.read);
+export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.inTurn && !c.read);
 export const hasNews = (n: Assignment): boolean => unreadHelperResults(n).length > 0 || unreadChanges(n).length > 0;
 
-/** The turn that had these was cut before it could use them. */
 export function takeBackNews(n: Assignment): void {
-  for (const one of [...helperResults(n), ...n.changes ?? []]) delete one.given;
+  for (const one of [...helperResults(n), ...n.changes ?? []]) delete one.inTurn;
 }
 
-/** The turn that had these is over. */
 export function newsRead(n: Assignment): void {
-  for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.given);
-  if (n.changes) n.changes = n.changes.map(c => c.given ? { id: c.id, text: "", read: true } : c);
+  for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.inTurn);
+  if (n.changes) n.changes = n.changes.map(c => c.inTurn ? { id: c.id, text: "", read: true } : c);
 }
 
-/** Work one bot gave another, wherever the asking bot is. */
 export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean => a.parentId !== undefined || a.requester.device !== undefined;
 
 export const runsAway = (a: Pick<Assignment, "assignee">): boolean => a.assignee.device !== undefined;

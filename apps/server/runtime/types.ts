@@ -33,9 +33,7 @@ export interface Requester {
   runId?: string;
   /** The requester is a Chief of Staff conversation: its level may flow down. */
   chief?: boolean;
-  /** The Device the asking bot is on, when that is another one: the assignment is a root here and a child there. */
   device?: string;
-  /** The level the asking turn ran at, when it ran on another Device. */
   level?: Level;
 }
 
@@ -46,7 +44,6 @@ export interface Assignee {
   /** `threadId` is empty only on a legacy-import row that named no thread: the kind is then
    * "standing_thread" and the host resolves or refuses it at dispatch. */
   destination: { kind: DestinationKind; threadId: string };
-  /** The Device that runs it, when that is another one: it takes no turn here, and its state comes from there. */
   device?: string;
 }
 
@@ -90,46 +87,34 @@ export type Outcome =
 export type Level = ApprovalMode;
 export type LevelSource = "own" | "chief" | "engine_cap" | "asker";
 
-/** A thread this assignment's own turn opened for part of the work. */
 export interface Helper {
   threadId: string;
   title: string;
-  /** The turn (`executions`) that opened it or last wrote to it. */
   openedIn: number;
-  /** Its result is still to come. */
   owed: boolean;
-  /** Its results no finished turn has had; `given` marks those the running turn has. */
   results: HelperResult[];
 }
 
-export interface HelperResult { id: string; text: string; given?: true }
+export interface HelperResult { id: string; text: string; inTurn?: true }
 
 export interface JobFolder {
   cwd: string;
-  /** The first thread it opens gets a git worktree of this commit, and `cwd` becomes that worktree. */
-  worktreeOf?: WorktreeBase;
+  makeWorktreeOf?: WorktreeBase;
 }
 
-/** A file in the app's store, there under `stored`. */
 export interface JobFile { stored: string; name: string; image?: true }
 
-/** What the requester sent after the brief. */
 export interface Change {
   id: string;
   text: string;
-  /** To go to the Device that runs the assignment. */
   files?: JobFile[];
   passedOn?: PassedOnMessage[];
-  /** The question the assignment was parked on when this came. */
   asked?: string;
-  /** The running turn has it. */
-  given?: true;
-  /** A finished turn had it, or the Device that runs the assignment confirmed it. */
+  inTurn?: true;
   read?: true;
 }
 
-/** What the Device that runs an assignment says of it. */
-export type AwayState = Pick<Assignment, "status" | "outcome" | "outcomeDetail" | "stoppedBy" | "level" | "startedAt" | "result" | "files" | "output" | "question" | "decide" | "cards">
+export type AwayState = Pick<Assignment, "status" | "outcome" | "outcomeDetail" | "stoppedBy" | "level" | "startedAt" | "result" | "answerFiles" | "output" | "question" | "decide" | "cards">
   & { threadId: string };
 
 export interface Assignment {
@@ -143,7 +128,6 @@ export interface Assignment {
   assignee: Assignee;
   mode: Mode;
   reply: Reply;
-  /** What the requester called it. */
   title?: string;
   /** The request, harness-stored (at most 12 000 characters). */
   brief: string;
@@ -160,8 +144,7 @@ export interface Assignment {
   outcome?: Outcome;
   outcomeDetail?: string;
   stoppedBy?: StoppedBy;
-  /** It ended here and the Device that runs it was not told yet. */
-  stopDue?: true;
+  stopNotTold?: true;
   level: Level;
   levelSource: LevelSource;
   /** Turns started for it, including resumes and reruns. */
@@ -178,21 +161,18 @@ export interface Assignment {
   finishedAt?: number;
   /** What the assignee last said or how it ended (at most 12 000 characters). */
   result: string;
-  /** With the brief, to go to the Device that runs it; elsewhere, those of the answer. */
   files?: JobFile[];
+  answerFiles?: JobFile[];
   /** The report reached the requester's conversation. */
   reportedAt?: number;
   deliveredAt?: number;
-  /** The ended assignment this one does again. */
   redoOf?: string;
-  /** Where the threads it opens work, when the requester chose it. */
   folder?: JobFolder;
   /** While parked: the exact question for the person. */
   /** Its reply only acknowledged: its requester takes no turn for it (status-reply.ts). */
   statusOnly?: boolean;
   question?: string;
   decide?: true;
-  /** The person's answer, harness-quoted, carried into the next turn. */
   answer?: string;
   /** While parked on the person's cards (a root): the ids of the cards the
    * turn left open; the answer arrives when the person acts on them. */
@@ -250,7 +230,6 @@ export interface InboxItem {
 }
 
 export interface EnqueueRequest {
-  /** The id the asking Device gave it; an id that is known already is the same request. */
   id?: string;
   /** The requesting conversation's own running assignment; absent when a new root opens. */
   parentId?: string;
@@ -296,9 +275,7 @@ export interface RunInput {
   /** The awaited children parked on a question this turn passes on: a question not yet delivered, or, in the rerun
    * of a turn a restart cut, the questions that turn carried. */
   asked?: Assignment[];
-  /** Results of the threads it opened that no turn of it has had, and the threads still at work. */
   helpers?: { results: string[]; open: Helper[] };
-  /** What the requester sent that no turn of it has had. */
   changes?: Change[];
   /** For a continued turn: why it continues and, after a step cap, where
    * the steps so far are listed. */
@@ -375,11 +352,8 @@ export interface TurnRunner {
   outward?(a: Assignment): string[];
   /** What the cut turn of this node already did, as short lines, for the turn that reruns it. */
   progress?(a: Assignment): string[];
-  /** What to read in place of a result of this thread that will not come; undefined while it may. */
-  helperLost?(helper: Helper): string | undefined;
-  /** A job is done, with the work of these threads. The files that go along, and what its requester reads of them. */
+  lostHelperText?(helper: Helper): string | undefined;
   answered?(a: Assignment, helpers: readonly string[]): { files: JobFile[]; note?: string };
-  /** The assignment ended before these threads did. */
   stopHelpers?(a: Assignment, threadIds: readonly string[]): void;
 }
 

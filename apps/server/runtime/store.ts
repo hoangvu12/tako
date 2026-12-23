@@ -70,11 +70,12 @@ const assignmentSchema = z.object({
   finishedAt: z.number().optional(),
   result: z.string(),
   files: jobFilesSchema.optional(),
+  answerFiles: jobFilesSchema.optional(),
   statusOnly: z.boolean().optional(),
   reportedAt: z.number().optional(),
   deliveredAt: z.number().optional(),
   redoOf: z.string().optional(),
-  folder: z.object({ cwd: z.string(), worktreeOf: z.object({ repo: z.string(), commit: z.string(), subfolder: z.string() }).optional() }).optional(),
+  folder: z.object({ cwd: z.string(), makeWorktreeOf: z.object({ repo: z.string(), commit: z.string(), subfolder: z.string() }).optional() }).optional(),
   question: z.string().optional(),
   decide: z.union([z.literal(true), z.object({}).transform(() => true as const)]).optional(),
   answer: z.string().optional(),
@@ -84,17 +85,17 @@ const assignmentSchema = z.object({
   carrying: z.array(z.string()).optional(),
   helpers: z.array(z.object({
     threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(),
-    results: z.array(z.object({ id: z.string(), text: z.string(), given: z.literal(true).optional() })),
+    results: z.array(z.object({ id: z.string(), text: z.string(), inTurn: z.literal(true).optional() })),
   })).optional(),
-  changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), given: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
+  changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), inTurn: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
   stoppedBy: z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]).optional(),
-  stopDue: z.literal(true).optional(),
+  stopNotTold: z.literal(true).optional(),
   approved: z.boolean().optional(),
   version: z.literal(1),
 });
 
 export const awayStateSchema: z.ZodType<AwayState> = assignmentSchema.pick({ status: true, outcome: true, outcomeDetail: true, stoppedBy: true, level: true, startedAt: true,
-  result: true, files: true, output: true, question: true, decide: true, cards: true }).extend({ threadId: z.string().min(1) });
+  result: true, answerFiles: true, output: true, question: true, decide: true, cards: true }).extend({ threadId: z.string().min(1) });
 
 export interface RuntimeStore {
   readonly path: string;

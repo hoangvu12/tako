@@ -52,7 +52,6 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return level ? { level, chief: above.chief, chiefMode } : null;
   }
 
-  /** A thread opened for a job works at the job's level, not at its bot's own. */
   function forSubagent(job: Pick<HandoffView, "level">, bot: BotRecord, threadId: string): void {
     if (deps.turnLevel(bot, false, threadId) !== job.level) store.patchTask(bot.id, threadId, { approvalMode: job.level, autoApprove: false, alwaysAllow: [] });
   }
@@ -60,8 +59,6 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
   const riding = new Map<string, { generation: string; from: Hop }>();
   const announced = new Set<string>();
 
-  /** The chat between two bots keeps its own level: a Chief's level rides only the turn that runs the hand-off (`from`, the
-   * sender's node), and says so once per piece of work (`workId`) it raises. A turn with no hand-off ends the ride. */
   function handOffTurn(target: BotRecord, threadId: string, generation: string, from: Hop | undefined, workId?: string): void {
     if (!from) { riding.delete(threadId); return; }
     riding.set(threadId, { generation, from });

@@ -17,8 +17,7 @@ import { jobTitle, type JobLines, type JobNeeds } from "./job-lines.ts";
 
 const POLL_MS = 1_000;
 const TIMEOUT_MS = 5_000;
-/** The other Device fetches the files before it answers. */
-const FILES_TIMEOUT_MS = 5 * 60_000;
+const RECEIVER_FETCHES_FILES_TIMEOUT_MS = 5 * 60_000;
 const OLDER_APP = "No such device link route.";
 
 const change = z.object({ id: z.string().min(1), text: z.string().min(1), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional() });
@@ -42,12 +41,10 @@ export interface AwayJobsDeps {
   coordinator: Coordinator;
   lines: JobLines;
   jobs: Pick<BotJobs, "admit" | "take" | "stop">;
-  files: Pick<JobFiles, "bring" | "land">;
-  /** Why the asking bot may not have this answer. */
+  files: Pick<JobFiles, "bring" | "copyToBot">;
   withheld(job: HandoffView): string | undefined;
   store: Pick<Store, "bot" | "ownBot">;
   outside(threadId: string): boolean;
-  /** Whom the job's work acts for. */
   person(jobId: string): string | undefined;
   actsFor(jobId: string, person: string): void;
   lastStep(threadId: string): z.infer<typeof lastStep> | undefined;
@@ -58,8 +55,6 @@ export interface AwayStanding {
   lastStep?: z.infer<typeof lastStep>;
 }
 
-/** Jobs a bot here gave a bot on another Device. That Device runs the job under the same id and decides how it stands;
- * this one opens it, sends what comes after it, in order and until it is confirmed, and asks how it stands. */
 export function createAwayJobs(deps: AwayJobsDeps) {
   const { link, coordinator, lines, files, store } = deps;
   const standing = new Map<string, AwayStanding>();
@@ -69,7 +64,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
   const failed = (job: Assignment, why: string): AwayState =>
     ({ status: "failed", outcome: "host_error", outcomeDetail: why, result: why, level: job.level, threadId: job.assignee.destination.threadId || job.id });
 
-  const timeout = (along: Assignment["files"]) => along?.length ? FILES_TIMEOUT_MS : TIMEOUT_MS;
+  const timeout = (along: Assignment["files"]) => along?.length ? RECEIVER_FETCHES_FILES_TIMEOUT_MS : TIMEOUT_MS;
 
   function open(job: Assignment) {
     const asker = store.bot(job.requester.botId!);
@@ -86,7 +81,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     if (!link.devices().find((one) => one.id === device)?.online) return lines.sync(coordinator.node(job.id)!);
     const opened = job.assignee.destination.threadId !== "";
     try {
-      if (job.stopDue) {
+      if (job.stopNotTold) {
         await link.call(device, jobStop, { id: job.id, by: job.stoppedBy ?? { kind: "person" } }, { timeoutMs: TIMEOUT_MS });
         coordinator.stopTold(job.id);
         return;
@@ -104,15 +99,15 @@ export function createAwayJobs(deps: AwayJobsDeps) {
         heard = rest;
       }
       standing.set(job.id, heard);
-      if (state.files && !deps.withheld(coordinator.node(job.id)!)) {
-        await files.bring(device, state.files);
-        state = { ...state, result: withNote(state.result, files.land(job.requester.botId!, jobTitle(coordinator.node(job.id)!), state.files)) };
+      if (state.answerFiles && !deps.withheld(coordinator.node(job.id)!)) {
+        await files.bring(device, state.answerFiles);
+        state = { ...state, result: withNote(state.result, files.copyToBot(job.requester.botId!, jobTitle(coordinator.node(job.id)!), state.answerFiles)) };
       }
       await coordinator.mirror(job.id, state);
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       if (error.status >= 500) return;
-      if (job.stopDue) return coordinator.stopTold(job.id);
+      if (job.stopNotTold) return coordinator.stopTold(job.id);
       await coordinator.mirror(job.id, failed(job, error.message === OLDER_APP ? `${link.devices().find((one) => one.id === device)?.name ?? "That device"} runs an older Takodachi: update it there.` : error.message));
     }
     lines.sync(coordinator.node(job.id)!);
@@ -155,7 +150,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
   link.handle(jobStateOf, async ({ id }, caller) => (given(id, caller), stateHere(id)));
   link.handle(jobChange, async ({ id, change: sent }, caller) => {
     await files.bring(caller.id, sent.files);
-    const taken = await deps.jobs.take(given(id, caller), sent) !== undefined;
+    const taken = await deps.jobs.take(given(id, caller), sent) !== "ended";
     return { taken, ...stateHere(id) };
   });
   link.handle(jobStop, async ({ id, by: who }, caller) => {
@@ -165,7 +160,6 @@ export function createAwayJobs(deps: AwayJobsDeps) {
 
   return {
     kick: round,
-    /** What the Device that runs this job last said of it. */
     standing: (id: string): AwayStanding | undefined => standing.get(id),
   };
 }

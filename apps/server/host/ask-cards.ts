@@ -1,7 +1,3 @@
-// A bot asks the person with a card in its own conversation: one it asks with its question tool, or the one a NEEDS
-// INPUT line leaves, in a job another bot gave it or in its own chat. The person answers it there, by tap or in words. At
-// Full access a job's question goes to the bot that asked for it instead: its card says who decides and what was picked,
-// and blocks nothing. A card whose work ended, or that a newer question replaced, closes, so nothing stale waits on the person.
 import { formatQuestionAnswers, isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { splitTranscriptAttachments } from "../../web/src/lib/composer-attachments.ts";
@@ -142,8 +138,6 @@ export function createAskCards(deps: AskCardsDeps) {
     }
   }
 
-  /** A job ended: a question it left open no longer waits, and its card says why (Stop, an expired wait, or
-   * closed), a question its requester was still deciding too. */
   function closed(node: HandoffView): void {
     if (!node.job) return;
     for (const message of store.messagesFor(node.threadId)) {

@@ -29,7 +29,6 @@ export interface AssignmentControlDeps {
   name(botId: string): string | undefined;
   rows(threadId: string): readonly Message[];
   reachable(reader: BotRecord, readerThreadId: string, node: HandoffView): boolean;
-  /** False where what it wrote is not here, or not for this bot. */
   readable(node: HandoffView): boolean;
   restart(id: string, note: string): boolean;
   cancel(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void;

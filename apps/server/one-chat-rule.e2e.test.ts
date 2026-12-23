@@ -42,7 +42,6 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
     const askerChat = asker.activeTaskId as string, booksChat = books.activeTaskId as string;
     expect([await starred(asker.id), await starred(books.id)]).toEqual([askerChat, booksChat]);
 
-    // another bot's job
     await cli("send", "--bot", asker.id, "--task", askerChat, "--text", "HAND-JOB: have Books count the ledgers");
     await expect.poll(() => ran("HAND-DONE"), { timeout: 30_000 }).toBe(true);
 

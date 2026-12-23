@@ -88,9 +88,7 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     return settled;
   };
 
-  /** The person's own line answers every sign-in request still open in their conversation, as Done would, and starts a turn:
-   * the work parked there ends, so nothing resumes it twice. Returns the note for that turn. */
-  const answerInChat = (botId: string, threadId: string, line: string): string => {
+  const settleForNewTurn = (botId: string, threadId: string, line: string): string => {
     const bot = store.bot(botId);
     if (!bot) return "";
     const settled = answered(bot, threadId);
@@ -118,5 +116,5 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     });
   };
 
-  return { settle, answerInChat, verified };
+  return { settle, settleForNewTurn, verified };
 }

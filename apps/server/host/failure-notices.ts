@@ -63,7 +63,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     return true;
   }
 
-  /** Why another bot's stopped thread cannot be retried now, in words a Chief can act on, or null. */
   function retryRefusal(botId: string, threadId: string): string | null {
     const task = store.taskByThread(botId, threadId);
     if (task && betweenBots(task)) return "that is its chat with another bot: the bot that gave the job sends it again, with coordinate_bots and the job's id";

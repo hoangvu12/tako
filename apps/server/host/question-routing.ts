@@ -1,8 +1,3 @@
-// Who answers a bot's question. At Full access ("Just do it") a question asked with an ask tool in work handed on that the
-// person started is not put to them: the bot takes its default, or hands a real choice to its requester.
-// Otherwise a question waits for the person. What the asking bot sends to a job that asked something in words reaches the
-// bot that asked, which judges whether it answers; a card only the person may press stays theirs.
-// A Chief may also answer, for the person, a question a teammate it manages puts to them in a thread the Chief did not open.
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { BotRef } from "../../../packages/shared/bot-work.ts";
 import type { HandoffView } from "../coordinator.ts";
@@ -59,8 +54,6 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     return "Not asked: the person wants you to decide choices like this yourself. Pick what best fits their request, what they said before and your memory, carry on, and say in one plain line what you chose so they can change it. Ask again only for something only they know that you cannot look up.";
   }
 
-  /** What the asking bot sent goes into the turn this job is running: to the question card that turn waits on, or to its
-   * engine, which reads it at its next step. False when the turn cannot take it now, or only the person can answer. */
   async function intoTurn(job: HandoffView, from: BotRef, text: string, noted: (asked?: string) => string): Promise<boolean> {
     if (job.status !== "running") return false;
     const card = store.messagesFor(job.threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.live(job.threadId, row.card!.requestId!));
@@ -76,8 +69,7 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     if (card) store.patchMessage(threadId, messageId, { card: { ...card, answered: "answer", answeredText: text, answeredBy: { kind: "bot", name: from.name } } });
   }
 
-  /** The question this job was parked on went on with what the asking bot sent. */
-  function wentOn(job: HandoffView, from: BotRef, text: string): void {
+  function markCardAnswered(job: HandoffView, from: BotRef, text: string): void {
     const asked = store.messagesFor(job.threadId).findLast((row) => row.card?.requestId?.startsWith(`needs-input-${job.id}-`) && !row.inbox && !row.card.answered);
     if (asked) answeredBy(job.threadId, asked.id, from, text);
   }
@@ -122,5 +114,5 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
       detail: `answered its question "${question}" for the person; it carries on with your answer, and the person can still give their own in that thread` });
   }
 
-  return { notAsked, intoTurn, wentOn, answerForPerson, waitingForPerson };
+  return { notAsked, intoTurn, markCardAnswered, answerForPerson, waitingForPerson };
 }

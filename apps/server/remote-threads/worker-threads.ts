@@ -310,7 +310,6 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     }));
   }
 
-  /** The thread directly under `topThreadId` that `threadId` is, or belongs to. */
   function threadUnder(topThreadId: string, threadId: string): { threadId: string; title: string } | undefined {
     const seen = new Set<string>();
     for (let at = threadId; !seen.has(at); ) {

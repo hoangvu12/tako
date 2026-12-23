@@ -16,11 +16,9 @@ export interface HandoffView {
   parentId?: string;
   threadId: string;
   botId: string;
-  /** Work one bot gave another; its asking bot is `requester`. */
   job: boolean;
   requester: Requester;
-  /** The Device that runs it, when that is another one. */
-  device?: string;
+  runsOnDevice?: string;
   title?: string;
   redoOf?: string;
   text: string;
@@ -44,15 +42,12 @@ export interface HandoffView {
   outcome?: Outcome;
   outcomeDetail?: string;
   stoppedBy?: StoppedBy;
-  /** The threads it opened that still work for it. */
   helpers: { threadId: string; title: string }[];
-  /** The changes and results of its threads that no finished turn of it has had. */
-  unread: string[];
+  unfinishedNewsIds: string[];
   folder?: JobFolder;
   question?: string;
   /** Parked at Full access on a question its requester answers, not the person (`Assignment.decide`). */
   decide?: true;
-  /** The person's answer its next turn carries. */
   answer?: string;
   cards?: string[];
   continuation?: { note: string; handoffPath?: string; count: number };
@@ -101,7 +96,6 @@ export interface HandoffOptions {
   files?: JobFile[];
 }
 
-/** A job another Device's bot gave a bot here. */
 export interface JobFromAway extends Pick<HandoffOptions, "title" | "redoOf" | "passedOn" | "doneWhen" | "expecting" | "outputSchema" | "files"> {
   id: string;
   text: string;
@@ -150,11 +144,8 @@ export interface CoordinatorHost {
   outward?(node: HandoffView): string[];
   /** What the cut turn already did, as short lines, so its rerun carries on instead of starting over. */
   progress?(node: HandoffView): string[];
-  /** What an assignment reads in place of the result of a thread that will send none; undefined while it may. */
-  helperLost?(thread: { threadId: string; title: string }): string | undefined;
-  /** A job is done, with the work of these threads. The files that go along, and what its requester reads of them. */
+  lostHelperText?(thread: { threadId: string; title: string }): string | undefined;
   answered?(node: HandoffView, helpers: readonly string[]): { files: JobFile[]; note?: string };
-  /** `node` ended before these threads it opened did. */
   stopHelpers?(node: HandoffView, threadIds: readonly string[]): void;
   /** Whether `joiner`'s requester may read the answer `first` gives its own (the same people see both conversations),
    * so the same request from two teammates is answered once. Absent: never. */
@@ -174,20 +165,13 @@ export interface Coordinator {
   /** A generation with no root is refused; throws an Error whose message is the typed refusal shown to the model. */
   enqueue(source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress & { device?: string }, text: string,
     options?: HandoffOptions): HandoffView;
-  /** The same id again is the same job. */
   admit(target: ConversationAddress, job: JobFromAway): HandoffView;
-  /** What the requester sent after the brief; `inTurn`: the running turn has it already. False once the job is over. */
   change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean;
-  /** A change as the turn that runs the job reads it. */
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string;
   hasChange(id: string, changeId: string): boolean;
-  /** The folder its threads work in from now on. */
   worksIn(id: string, cwd: string): void;
-  /** The bot that has the job answered it from another of its conversations. False once the job is over. */
-  deliverAnswer(id: string, text: string): boolean;
-  /** Jobs another Device runs, and those that ended here before that Device heard of it. */
+  answerFromOtherChat(id: string, text: string): boolean;
   away(): Assignment[];
-  /** How a job another Device runs stands there. */
   mirror(id: string, state: AwayState): Promise<void>;
   awayState(id: string): AwayState | undefined;
   changeTold(id: string, changeId: string): void;
@@ -204,7 +188,6 @@ export interface Coordinator {
   outstandingFor(threadId: string): HandoffView[];
   beginTurn(req: BeginTurnRequest): HandoffView;
   endTurn(id: string, result: HostTurnResult): void;
-  /** The parked node's next turn carries what the person answered. */
   answerNode(id: string, text: string): boolean;
   parkedDirect(threadId: string): HandoffView | undefined;
   /** A newer card replaced `from`: work parked on it in this conversation waits on `to`. */
@@ -213,19 +196,14 @@ export interface Coordinator {
   releaseParked(id: string, reason: string): void;
   prune(before: number): number;
   cancelDirect(threadId: string, reason?: string): void;
-  /** `quiet`: its requester takes no turn for it. */
-  cancelAssignment(id: string, reason: string, by: StoppedBy, quiet: boolean): void;
+  cancelAssignment(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void;
   restartAssignment(id: string, note: string): boolean;
   activeDirect(threadId: string): boolean;
-  /** A bot, here or on another Device, waits for what this thread works on. */
   worksForBot(threadId: string): boolean;
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
-  /** The running turn of `id` opens this thread, or writes to it: `id` stays open until the thread's result was given to
-   * a turn of it. False once that turn is over. */
-  helperOpened(id: string, thread: { threadId: string; title: string }): boolean;
+  waitForHelper(id: string, thread: { threadId: string; title: string }): boolean;
   helperNotStarted(id: string, threadId: string): void;
-  /** Whether an open assignment took the thread's result. */
   helperResult(threadId: string, result: { id: string; text: string }): boolean;
   liveEdges(): LiveHandoffEdge[];
   /** The conversation stopped: its work and everything that work handed out end, and nothing resumes it. */

@@ -14,7 +14,6 @@ export interface PersonStopDeps {
   /** Remembers that the person stopped the turn running in this thread, so it ends as their stop; `said`: the
    * streaming reply's words their app showed, where the kept words end. */
   markStopped(threadId: string, said?: string): void;
-  /** In a conversation between two bots, stops the one job at work there; false in any other. */
   stopRunningJob(botId: string, threadId: string): boolean;
   /** Ends a goal running in this one-on-one chat, so the interrupted turn is its last. */
   stopGoal(threadId: string): void;

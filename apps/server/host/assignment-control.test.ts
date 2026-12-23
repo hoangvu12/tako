@@ -9,7 +9,7 @@ const BOTS = new Map([["lead", bot("lead", "Lead")], ["coder", bot("coder", "Cod
 
 const node = (id: string, botId: string, threadId: string, patch: Partial<HandoffView> = {}): HandoffView => ({
   id, rootId: "root-1", threadId, botId, job: true, requester: { kind: "bot_turn", botId: "lead", threadId: "lead-chat" }, text: "", createdAt: 0, status: "running", result: "", reported: false, executions: 1,
-  approvalGranted: false, helpers: [], unread: [], restarts: 0, mode: "work", reply: "resume", level: "auto", ...patch,
+  approvalGranted: false, helpers: [], unfinishedNewsIds: [], restarts: 0, mode: "work", reply: "resume", level: "auto", ...patch,
 });
 const text = (i: number, role: "user" | "bot", said: string): Message => ({ id: `m${i}`, role, kind: "text", text: said }) as Message;
 

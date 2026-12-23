@@ -15,13 +15,12 @@ export interface ThreadResultsDeps {
   workUnder(botId: string, threadId: string): boolean;
   deliver(bot: BotRecord, task: TaskRecord, parentThreadId: string, outcome: ThreadOutcome, accepted: () => void, origin?: WorkOrigin): void;
   lines: Pick<OpenedLines, "set" | "ended">;
-  /** A thread went quiet without a result a while ago: whoever waits for it can ask `lost`. */
   wentQuiet(): void;
 }
 
 export const openedOnItself = (bot: BotRecord, task: TaskRecord) => task.openedBy?.botId === bot.id && task.openedBy.threadId ? task.openedBy.threadId : undefined;
 
-const LOST_AFTER_MS = 5_000;
+const QUIET_BEFORE_LOST_MS = 5_000;
 
 const db = () => conversationsDb();
 
@@ -63,17 +62,15 @@ export function createThreadResults(deps: ThreadResultsDeps) {
     if (!quietSince.has(threadId)) setTimeout(() => {
       deps.wentQuiet();
       const job = watched.get(threadId), opener = job && store.taskByThread(job.botId, threadId)?.openedBy?.threadId;
-      if (opener && lost(threadId)) deps.lines.ended(opener, threadId, { ok: false, stopped: false });
-    }, LOST_AFTER_MS).unref();
+      if (opener && whyLost(threadId)) deps.lines.ended(opener, threadId, { ok: false, stopped: false });
+    }, QUIET_BEFORE_LOST_MS).unref();
     quietSince.set(threadId, since);
     return since;
   }
 
-  /** Why no result of the thread will come: nothing runs in it and none is on its way. Only said after a while, because a
-   * turn cut by a restart takes a moment to run again. */
-  function lost(threadId: string): string | undefined {
+  function whyLost(threadId: string): string | undefined {
     const job = watched.get(threadId), task = job && store.taskByThread(job.botId, threadId);
-    if (unsettled.has(threadId) || (task && live(job.botId, task)) || Date.now() - quietFrom(threadId) < LOST_AFTER_MS) return undefined;
+    if (unsettled.has(threadId) || (task && live(job.botId, task)) || Date.now() - quietFrom(threadId) < QUIET_BEFORE_LOST_MS) return undefined;
     if (!task) return "it was deleted";
     return stoppedByPerson(store.activePath(threadId)) ? STOPPED_BY_PERSON : "it stopped before it answered";
   }
@@ -145,7 +142,6 @@ export function createThreadResults(deps: ThreadResultsDeps) {
 
   return {
     settleSoon,
-    /** Watches the thread from before its first turn, so one that ends at once is heard too. */
     async open<S extends { state: string }>(botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin, start: () => Promise<S>): Promise<S> {
       const job: { botId: string; origin: WorkOrigin; deliveredThrough?: string } = { botId, origin };
       watched.set(threadId, job);
@@ -165,7 +161,7 @@ export function createThreadResults(deps: ThreadResultsDeps) {
       return started;
     },
     owed: (threadId: string): boolean => unsettled.has(threadId),
-    lost,
+    whyLost,
     owes(parentThreadId: string): boolean {
       return [...unsettled].some((threadId) => {
         const job = watched.get(threadId);

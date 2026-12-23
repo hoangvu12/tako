@@ -3250,23 +3250,21 @@ const questionRouting = createQuestionRouting({ store, active: () => coordinator
   answerLive: async (threadId, requestId, text) => await answerRequest(threadId, botForThread(store.botByThread(threadId)?.id ?? "", threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered",
   steer: async (threadId, text) => canSteerThread(threadId) && (await steerThread(threadId, text)) !== "refused" });
 const fromOutside = (threadId: string) => outsideDrivenThread(threadId) || outsideWorkStaysHere(threadId);
-/** Work that came in from outside reaches only the jobs that did too. */
 const jobInReach = (threadId: string, job: HandoffView) => !fromOutside(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true;
 const openedLines = createOpenedLines(store);
 function openJobOf(botId: string): { title: string; peer: string } | undefined {
   const job = coordinator.active().find((one) => one.job && (one.botId === botId || one.requester.botId === botId));
   return job && { title: jobTitle(job), peer: teammateWho(job.botId === botId ? job.requester.botId! : job.botId)?.name ?? "another bot" };
 }
-/** Why the bot that asked may not have a job's answer. */
 function withheldAnswer(job: HandoffView): string | undefined {
   const asker = job.parentId ? coordinator.node(job.parentId) : undefined;
   return asker && handoffProblem(job, asker);
 }
 const jobLines = createJobLines({ store, active: () => coordinator.active(), name: (botId) => teammateWho(botId)?.name, mainThread: botMainThread, online: (deviceId) => deviceLink.devices().find((device) => device.id === deviceId)?.online === true,
   needsAway: (id) => awayJobs.standing(id)?.needs, withheld: withheldAnswer });
-const jobFiles = createJobFiles({ store, lines: jobLines, attachments: ATTACHMENTS_DIR, botFolder: workspaceDir, withheld: withheldAnswer, fetch: (deviceId, stored) => deviceBots.fetchAttachment(deviceId, stored) });
+const jobFiles = createJobFiles({ store, lines: jobLines, attachments: ATTACHMENTS_DIR, botFolder: workspaceDir, withheld: withheldAnswer, fetch: (deviceId, stored) => deviceBots.copyAttachmentHere(deviceId, stored) });
 const assignmentControl = createAssignmentControl({ node: (id) => coordinator.node(id), name: (id) => teammateWho(id)?.name, rows: (threadId) => store.activePath(threadId), reachable: (reader, threadId, node) => { const target = store.bot(node.botId); return (!target || canReach(reader, target)) && jobInReach(threadId, node); },
-  readable: (node) => threadReadable(node.threadId) && !cloudGuestDriven(node.threadId) && !node.device, restart: (id, note) => coordinator.restartAssignment(id, note),
+  readable: (node) => threadReadable(node.threadId) && !cloudGuestDriven(node.threadId) && !node.runsOnDevice, restart: (id, note) => coordinator.restartAssignment(id, note),
   cancel: (id, reason, by, byItsRequester) => coordinator.cancelAssignment(id, reason, by, byItsRequester) });
 const teammateAway = (botId: string): Teammate | undefined => teammates.row(botId);
 const teammateWho = (botId: string) => store.bot(botId) ?? teammateAway(botId);
@@ -3288,7 +3286,7 @@ function localHandoffProblem(node: ConversationAddress, parent?: ConversationAdd
   return peerAllowed(from, bot) ? undefined : reachRefusal(from, bot)!;
 }
 function handoffProblem(node: HandoffView, parent?: HandoffView): string | undefined {
-  if (!node.device) return localHandoffProblem(node, parent);
+  if (!node.runsOnDevice) return localHandoffProblem(node, parent);
   const away = teammateAway(node.botId);
   return away && teammateAwayProblem(away, parent);
 }
@@ -3334,7 +3332,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
         store.patchTask(child.botId, child.threadId, { unread: true });
         return;
       }
-      if (child.status === "cancelled" && !child.device) jobLines.stopped(child);
+      if (child.status === "cancelled" && !child.runsOnDevice) jobLines.stopped(child);
       if (!parent || child.mode === "notify" || !store.taskByThread(parent.botId, parent.threadId)) return;
       store.appendMessage(parent.threadId, { role: "bot", kind: "activity", forModel: true, jobPart: { id: child.id, part: "answer" }, text: jobAnswerText(child, parent) });
       markTaskContextExternallyUpdated(store.bot(parent.botId)!, parent.threadId);
@@ -3409,11 +3407,11 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
       }
       return outwardActions(turnRows(node));
     }, progress: node => cutTurnProgress(turnRows(node)),
-    helperLost: ({ threadId, title }) => {
-      const why = remoteThreads.families.started.some((one) => one.threadId === threadId) ? undefined : threadResults.lost(threadId);
+    lostHelperText: ({ threadId, title }) => {
+      const why = remoteThreads.families.started.some((one) => one.threadId === threadId) ? undefined : threadResults.whyLost(threadId);
       return why && endedWithoutResult(title, threadId, why);
     },
-    answered: (node, helpers) => jobFiles.answered(node, helpers),
+    answered: (node, helpers) => jobFiles.handOverAnswer(node, helpers),
     stopHelpers: (node, threadIds) => { const bot = store.bot(node.botId); if (bot) void remoteThreads.stopThreads(bot, threadIds, node.stoppedBy); },
     shareAnswer: createShareAnswer({ askedFrom: (node) => (node.parentId ? coordinator.node(node.parentId)?.threadId : undefined), audienceOf: audienceOf, pinned: (botId, threadId) => store.taskByThread(botId, threadId)?.cwd, botFolder: (botId) => store.bot(botId)?.cwd, privateFolders: TASK_WORKSPACES_DIR }),
   },
@@ -6603,7 +6601,7 @@ async function acceptDirectSend(
           });
           store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
-          if (lineSettlesSignIn(text)) signInSettle.answerInChat(botId, threadId, text);
+          if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text);
           inLine = undefined;
           void quickReplies.handle({ botId, threadId, messageId: message.id, text, prompt: refBlock + queuedPrompt, at: message.at, replyToId: replyTo?.id, dataContext, sender, trigger, mentions }, turn.done);
           return { ok: true as const, steered: true as const, threadId, message };
@@ -6655,7 +6653,7 @@ async function acceptDirectSend(
           store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
           handoffs.steered(threadId, steerTarget, instance?.instanceId, message.id);
-          if (lineSettlesSignIn(text)) signInSettle.answerInChat(botId, threadId, text);
+          if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text);
           return { ok: true as const, steered: true as const, threadId, message };
         }
         if (!current.busy) {
@@ -6663,7 +6661,7 @@ async function acceptDirectSend(
         }
         if (personsOwn && !relayed && !chose) {
           if (personPresent) clearUnattended(threadId); const message = store.appendMessage(threadId, { role: "user", kind: "text", text, replyToId: replyTo?.id, sendId, ...(dataContext ? { dataContext } : {}), ...(refs?.length ? { refs } : {}), steered: true, sender, ...spokenLineFields(via, callId) });
-          store.setTaskAskedAt(botId, threadId, message.at); askCards.movedOn(threadId); if (lineSettlesSignIn(text)) signInSettle.answerInChat(botId, threadId, text); queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: true, queuedAt: message.at, replyToId: replyTo?.id, sendId, dataContext, sender, trigger, via, callId, mentions }); return { ok: true as const, steered: true as const, threadId, message }; }
+          store.setTaskAskedAt(botId, threadId, message.at); askCards.movedOn(threadId); if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text); queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: true, queuedAt: message.at, replyToId: replyTo?.id, sendId, dataContext, sender, trigger, via, callId, mentions }); return { ok: true as const, steered: true as const, threadId, message }; }
         const queued = queueSteeredMessage(current.id, threadId, text, {
           replyToId: replyTo?.id, ...(relayed ? { relayed: true, origin: OUTSIDE } : {}),
           sendId,
@@ -7146,7 +7144,7 @@ async function beginTurn(
   const personLine = !opts?.coordination && !opts?.cardContinuation && !opts?.automationSource && !opts?.compact
     && !opts?.computerSelectionContinuation && !opts?.editedMessageId && !commsDepth && !opts?.peerAsk && !userMessage.peerAsk;
   if (personLine && !userMessage.relayed) { askCards.movedOn(threadId); if (limitHold.cancel(threadId)) carryIntoNextTurn(threadId); }
-  const signInNote = personLine && !userMessage.relayed && lineSettlesSignIn(text) ? signInSettle.answerInChat(bot.id, threadId, text) : "";
+  const signInNote = personLine && !userMessage.relayed && lineSettlesSignIn(text) ? signInSettle.settleForNewTurn(bot.id, threadId, text) : "";
   const setupLine = takeSetupRequest(store, { botId: bot.id, threadId, line: userMessage, person: personLine, editedFrom: opts?.editedMessageId, mounted: instance.adapter.capabilities.agentsMcp === true }); if (setupLine) { userMessage = setupLine; providerText = setupTurnText(setupLine, usesNativeImageInput); } if (route.quickModel && !opts?.cardContinuation && userMessage.quickModel !== route.quickModel) userMessage = store.patchMessage(threadId, userMessage.id, { quickModel: route.quickModel }) ?? userMessage; if (signInNote) providerText = `${providerText}\n\n${signInNote}`;
   const recoveryUserMessageId = opts?.coordination
     ? store.activePath(threadId).findLast(m => m.role === "user" && m.kind === "text")?.id
@@ -7237,7 +7235,7 @@ async function beginTurn(
       const activeMessages = store.activePath(threadId);
       const coordinationChildren = opts?.coordination?.resumed
         ? new Set(coordinator.children(opts.coordination.id).map((child) => child.id)) : undefined;
-      const toRead = new Set(coordinator.active().filter((node) => node.threadId === threadId).flatMap((node) => node.unread));
+      const toRead = new Set(coordinator.active().filter((node) => node.threadId === threadId).flatMap((node) => node.unfinishedNewsIds));
       for (const m of activeMessages) {
         if (m.sideReply) skipTranscript.add(m.id);
         const job = m.jobPart && coordinator.node(m.jobPart.id);
@@ -8950,7 +8948,6 @@ function answerWithReachNow(threadId: string, row: Message): string | undefined 
   const job = row.jobPart && coordinator.node(row.jobPart.id), asker = job?.parentId ? coordinator.node(job.parentId) : undefined;
   return job && asker?.threadId === threadId ? jobAnswerText(job, asker) : undefined;
 }
-/** The turn that asked for this job, wherever it ran. */
 const askingHop = ({ parentId, requester }: HandoffView): Hop | undefined => parentId ? coordinator.node(parentId)
   : requester.device ? { botId: requester.botId!, threadId: requester.threadId!, ...(requester.level ? { level: requester.level } : {}) } : undefined;
 
@@ -8990,7 +8987,6 @@ function messageFileRootsForThread(senderId: string, threadId: string): string[]
   });
 }
 
-/** Copies a file this turn may read, on this computer or on its own one, into the app's store. */
 async function saveTurnFile(capability: InternalCapability, botId: string, path: string, name?: string): Promise<SavedBotAttachment> {
   const vm = await attachmentVmForTurn(capability);
   const saved = await withVpsGuestFile(async () => vm ? undefined : vpsTurnFiles(capability), path, (vpsGuest) => saveBotAttachment({
@@ -9868,7 +9864,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(create
 } })); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) }));
 const workerThreadHost = createWorkerThreadHost({ store, awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), busy: threadBusy, openAsk: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`), answerAsk: async (botId, threadId, requestId, text) => await answerRequest(threadId, botForThread(botId, threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered", canSteer: canSteerThread, steer: steerThread, startQueuedTurns: drainQueuedSends, stop: (botId, threadId) => stopThreadForPerson(botId, threadId) });
 const jobHelpers = createJobHelpers({ coordinator, dataDir: DATA_DIR, betweenBots: (threadId) => { const task = store.botByThread(threadId) && store.taskByThread(store.botByThread(threadId)!.id, threadId); return Boolean(task && betweenBots(task)); }, stop: async (botId, threadIds) => { const bot = store.bot(botId); if (bot) await remoteThreads.stopThreads(bot, threadIds); }, lastSender: (threadId) => { const mail = store.activePath(threadId).map((row) => threadMail(row)).findLast((one) => one?.kind === "message"); return mail?.kind === "message" ? mail.threadId : undefined; } });
-const resultWakes = createResultWakes({ reader: jobHelpers.reader, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => void store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }), queue: (botId, threadId, { text, prompt, peerAsk, origin }) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin }), startQueuedTurns: drainQueuedSends });
+const resultWakes = createResultWakes({ keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => void store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }), queue: (botId, threadId, { text, prompt, peerAsk, origin }) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin }), startQueuedTurns: drainQueuedSends });
 const rerunsAfterRestart = (threadId: string) => coordinator.active().some((node) => node.threadId === threadId && node.status === "queued" && node.restart === "rerun");
 const hasTurnToFinish = (botId: string, threadId: string) => threadBusy(botId, threadId) || cutOffContinue.carryOnPending(threadId) || rerunsAfterRestart(threadId);
 const threadWorkUnder = (botId: string, threadId: string) => threadResults.owes(threadId) || resultWakes.waiting(threadId) || remoteThreads.waitsElsewhere(threadId) || store.tasks(botId).some((task) => (task.parent?.threadId === threadId && task.subagent?.status === "running") || (task.openedBy?.threadId === threadId && ["running", "queued"].includes(workerThreadHost.workers.state(botId, task.threadId))));
@@ -11425,12 +11421,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (tracked && bound) return json(res, 200, { threadId: bound.threadId, title: bound.title, botId: from.id, botName: from.name, taskId: tracked.key, existing: true, state: workerThreadHost.workers.state(from.id, bound.threadId) });
         const inherited = picked?.ok ? { modelSelection: picked.selection, approvalMode: undefined } : parentThreadModel(from.id, fromThreadId);
         const jobId = jobHelpers.jobOf(internalCapability.handoffId);
-        const task = store.createTask(from.id, title, false, projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inherited.approvalMode, inherited.modelSelection, folder ? undefined : jobId && await jobHelpers.folder(jobId), false, true);
+        const task = store.createTask(from.id, title, false, projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inherited.approvalMode, inherited.modelSelection, folder ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
         if (!task) return json(res, 500, { error: "couldn't create that thread" }); if (jobId) delegatedLevel.forSubagent(coordinator.node(jobId)!, from, task.threadId); if (skills.length) setThreadSkills(from.id, task.threadId, skills);
         const mcp = servers.length ? await askMcpServersForThread(from, fromThreadId, { id: task.threadId, title: task.title }, servers) : [];
         threadStarters.set(task.threadId, threadPersonKey(fromThreadId));
         openedLines.opened(fromThreadId, { botId: from.id, threadId: task.threadId, title: task.title });
-        // Mark the bot's own words, so a later turn never mistakes the request for the person's.
         const opening = `[Thread you opened yourself${sourceTitle ? ` from #${sourceTitle}` : ""}. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\n${message}`;
         const origin = withPerson(turnOrigin(internalCapability), actingPeople.requester(internalCapability.threadId, internalCapability.generation));
         const worker = { kind: "thread" as const, botId: from.id, threadId: task.threadId }; const begin = () => threadResults.open(from.id, task.threadId, fromThreadId, origin, () => startOrQueueOpenedThread(from.id, task.threadId, opening, isUnattended(from.id, fromThreadId), origin, personWordsFor(internalCapability, passOn), (queuedId) => { Object.assign(worker, { queuedId }); }));
