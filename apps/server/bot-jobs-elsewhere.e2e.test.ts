@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -24,6 +24,12 @@ async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, Scripted
   const lists = async (server: LinkedServer, bot: ScriptedBot) => (await bots.api(server, "GET", "bots?messages=0")).body.bots.some((one: { id: string; deviceOffline?: boolean }) => one.id === bot.id && one.deviceOffline === false);
   await soon(async () => await lists(here, press) && await lists(there, desk)).toEqual(true);
   return [desk, press];
+}
+
+const attach = (path: string) => ({ tool: "attach_file", arguments: { path } });
+function deleteAttachment(server: LinkedServer, content: string): void {
+  const stored = join(server.dataDir, "attachments");
+  rmSync(join(stored, readdirSync(stored).find((name) => readFileSync(join(stored, name), "utf8") === content)!));
 }
 
 beforeAll(async () => {
@@ -127,19 +133,24 @@ it.concurrent("takes changes, words in the working bot's own chat and a stop whi
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
-it.concurrent("brings back the files of two subagents, one of them on another device, also when both made one of the same name and the last reply repeats an earlier one, and only the asking bot tells the person", async () => {
+it.concurrent("brings back the files of two subagents, one of them on another device, also when both made one of the same name, another is gone and the last reply repeats an earlier one, and only the asking bot tells the person", async () => {
   const desk = await bots.bot(here, "Twin Desk"), press = await bots.bot(here, "Twin Press");
-  const drafts = [press, { ...press, server: there }].map((bot) => bots.file(bot, "draft.txt", `Drawn on ${bot.server.host}.`));
+  const drafts = [press, { ...press, server: there }].map((bot) => bots.file(bot, "draft.txt", `Drawn on ${bot.server.host}.`)), sketch = bots.file({ ...press, server: there }, "sketch.txt", "A first sketch.");
   const events = await Promise.all([here, there].map((server) => openSse(`${server.url}/api/events`)));
   bots.script(desk, { key: "twin-go", match: ["TWIN-GO"], steps: [ask(press, "Map", "TWIN-MAP: draw it twice")], reply: "Asked." }, { key: "twin-read", ...ended, reply: "Two maps are here." });
   bots.script(press,
     { key: "twin-map", match: ["TWIN-MAP"], steps: [start("North", "TWIN-NORTH: draw it"), start("South", "TWIN-SOUTH: draw it", there.host)], reply: "Both are attached." },
-    ...["NORTH", "SOUTH"].map((half, index) => ({ key: `twin-${half}`, match: [`TWIN-${half}`], steps: [{ tool: "attach_file", arguments: { path: drafts[index] } }], reply: `${half} is drawn.` })),
+    { key: "twin-north", match: ["TWIN-NORTH"], steps: [attach(drafts[0]!)], reply: "North is drawn." },
+    { key: "twin-south", match: ["TWIN-SOUTH"], steps: [attach(sketch), attach(drafts[1]!)], readyFile: bots.gate("south-drawn"), gateFile: bots.gate("south"), reply: "South is drawn." },
     { key: "twin-done", match: [" finished"], repeat: true, reply: "Both are attached." });
   await bots.say(desk, "TWIN-GO");
+  await bots.reached("south-drawn");
+  deleteAttachment(there, "A first sketch.");
+  bots.open("south");
 
   await soon(() => bots.answers(desk).length).toEqual(1);
   expect(Object.values(bots.copies(bots.answers(desk)[0]!)).sort()).toEqual(["Drawn on desktop-d.", "Drawn on server-a."]);
+  expect(bots.answers(desk)[0]).toMatch(/^Both are attached\..*no longer exist[^\n]*\n- sketch\.txt/s);
   const [half] = await bots.half(press, desk);
   expect((await bots.messages(here, half!.threadId)).find((row) => row.jobPart?.part === "answer" && !row.forModel)!.attachments).toHaveLength(2);
   const noticesOf = ({ id }: ScriptedBot) => events.flatMap(({ frames }) => frames).filter((frame) => frame.kind === "notify" && frame.notification.botId === id).map((frame) => frame.notification.body);
@@ -346,10 +357,10 @@ it("gives a job, and what is added to it, once each when the other device's repl
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
-it("ends a job the same way on both devices when a stop crosses the answer, and doesn't start the bot that asked", async () => {
-  const [desk, press] = await pair("Cross"), stamp = bots.file(press, "stamp.txt", "A round stamp.");
+it("ends a job the same way on both devices when a stop crosses the answer, also when one of its files is gone, and doesn't start the bot that asked", async () => {
+  const [desk, press] = await pair("Cross"), stamp = bots.file(press, "stamp.txt", "A round stamp."), proof = bots.file(press, "proof.txt", "A first print.");
   bots.script(desk, { key: "cross-go", match: ["CROSS-GO"], steps: [ask(press, "Stamp", "CROSS-STAMP: cut it")], reply: "Asked." }, { key: "cross-read", ...ended });
-  bots.script(press, { key: "cross-stamp", match: ["CROSS-STAMP"], steps: [{ tool: "attach_file", arguments: { path: stamp } }], readyFile: bots.gate("stamp-runs"), gateFile: bots.gate("stamp"), reply: "The stamp is cut." });
+  bots.script(press, { key: "cross-stamp", match: ["CROSS-STAMP"], steps: [attach(proof), attach(stamp)], readyFile: bots.gate("stamp-runs"), gateFile: bots.gate("stamp"), reply: "The stamp is cut." });
   await bots.say(desk, "CROSS-GO");
   await bots.reached("stamp-runs");
   await soon(() => states(desk)).toEqual({ Stamp: "working" });
@@ -361,7 +372,7 @@ it("ends a job the same way on both devices when a stop crosses the answer, and 
   await soon(() => states(desk)).toEqual({ Stamp: "replied" });
   hear();
   expect(await states(press)).toEqual({ Stamp: "replied" });
-  expect((await bots.messages(here, desk.threadId)).findLast((row) => row.jobPart?.part === "answer")!.text).toContain("The stamp is cut.");
+  expect((await bots.messages(here, desk.threadId)).findLast((row) => row.jobPart?.part === "answer")!.text).toMatch(/The stamp is cut\..*no longer exist.*- proof\.txt/s);
   expect(readFileSync(join(here.dataDir, "workspaces", desk.id, "from-bots", "Stamp", "stamp.txt"), "utf8")).toBe("A round stamp.");
   await bots.settled(desk);
   expect(bots.ran("cross-read")).toBe(0);
@@ -374,6 +385,7 @@ it("stops a stopped job's subagent on another device once that device can be tol
   bots.script(press,
     { key: "owed-kite", match: ["OWED-KITE"], steps: [start("Kite tail", "OWED-TAIL: sew it", there.host)], reply: "I've started a subagent." },
     { key: "owed-tail", match: ["OWED-TAIL"], readyFile: bots.gate("tail-runs"), gateFile: bots.gate("no-tail"), reply: "Never said." });
+  deleteAttachment(there, "A first print.");
   await bots.say(desk, "OWED-GO");
   await bots.reached("tail-runs");
   const sewing = async () => (await bots.tasks({ ...press, server: there })).some((task) => task.busy);

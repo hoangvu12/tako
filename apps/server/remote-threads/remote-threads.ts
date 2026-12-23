@@ -20,7 +20,6 @@ import { signInWarning, threadEngine, type DeviceEngine } from "../device-engine
 import { passOn, type PersonWords } from "../passed-on.ts";
 import { filesIn, RECEIVER_FETCHES_FILES_TIMEOUT_MS, type JobFiles } from "../host/job-files.ts";
 import { jobFilesSchema, stoppedBySchema } from "../runtime/store.ts";
-import type { JobFile } from "../runtime/types.ts";
 import { workOrigin, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
@@ -152,11 +151,6 @@ export function lastOutcome(path: readonly Message[], deliveredThrough?: string)
   if (delivered > sent) return null;
   return { messageId: last.id, ...(failure ? { ok: false, result: failure } : endedWithoutReply(after)) };
 }
-
-const ifGone = (error: unknown): JobFile[] => {
-  if (error instanceof DeviceLinkError && error.status === 410) return [];
-  throw error;
-};
 
 const isHolder = (bot: BotRecord) => (bot as { hostsThreads?: unknown }).hostsThreads === true;
 
@@ -378,7 +372,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (moved) throw new DeviceLinkError(409, moved);
     if (!parent || (!store.taskByThread(parent.id, record.parent.threadId) && parent.threadId !== record.parent.threadId)) return { delivered: true };
     deps.workers.lines.ended(record.parent.threadId, record.threadId, { ok: input.ok, stopped: input.stopped === true });
-    const files = await deps.files.bring(caller.id, input.files).then(() => input.files, ifGone);
+    await deps.files.bring(caller.id, input.files);
     const where = `#${record.title} on ${deviceName(record.deviceId)}`;
     const text = `${input.ok ? `${where} finished` : `${where} failed`} [thread id: ${record.threadId}]:\n\n${clippedReport(input.result)}`;
     const report = `${record.threadId}:${input.messageId ?? newId()}`;
@@ -388,7 +382,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       return { delivered: true };
     }
     const handing = handingBack.get(report) ?? new Promise<void>((resolve) => deps.results.deliver(parent.id, record.parent.threadId, {
-      threadId: record.threadId, id: report, text, files, peerAsk: { botId: parent.id, name: parent.name }, origin: record.origin,
+      threadId: record.threadId, id: report, text, files: input.files, peerAsk: { botId: parent.id, name: parent.name }, origin: record.origin,
       prompt: `${text}\n\n${THREAD_RESULT_NOTE}`,
       accepted: () => {
         record.handedBack = input.messageId;
