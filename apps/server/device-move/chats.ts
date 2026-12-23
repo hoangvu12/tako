@@ -19,7 +19,7 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   unread: "travels", lastReadMessageId: "travels", rewound: "travels", link: "travels", linkAuto: "travels",
   parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", botApi: "travels", private: "travels", inbox: "travels",
   modelSelection: "travels", modelChosen: "travels", fallback: "travels", approvalMode: "travels", autoApprove: "travels", alwaysAllow: "travels",
-  surface: "travels", surfaceSource: "travels", cwd: "travels", fileRoots: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
+  surface: "travels", surfaceSource: "travels", cwd: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
   busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", appliedCompactionId: "this device only",
   contextFloor: "this device only", lastContextModel: "this device only", cacheExpiresAt: "this device only", cacheKeepWarm: "this device only", commands: "this device only", hostedOn: "this device only",
   waitingForTeammates: "worked out again", botJobs: "worked out again", sharedChat: "worked out again", openAsks: "worked out again", inboxChangedAt: "worked out again",
@@ -31,13 +31,12 @@ const only = (record: object, fits: (where: Where | undefined) => boolean) =>
 export const folderElsewhere = (cwd: string | null | undefined, dataDir: string): boolean => Boolean(cwd) && !`${cwd}/`.startsWith(`${dataDir}/`);
 
 function carriedChat(chat: TaskRecord, dataDir: string): Record<string, unknown> {
-  const { approvalMode, autoApprove, surface, surfaceSource, cwd, fileRoots, ...rest } = only(chat, (where) => where === "travels");
+  const { approvalMode, autoApprove, surface, surfaceSource, cwd, ...rest } = only(chat, (where) => where === "travels");
   return {
     ...rest,
     ...(approvalMode === "custom" ? {} : { approvalMode, autoApprove }),
     ...(surface === "local" || surface === "vm" ? {} : { surface, surfaceSource }),
     ...(folderElsewhere(cwd as string | null | undefined, dataDir) ? {} : { cwd }),
-    ...(fileRoots ? { fileRoots: (fileRoots as string[]).filter((folder) => !folderElsewhere(folder, dataDir)) } : {}),
   };
 }
 

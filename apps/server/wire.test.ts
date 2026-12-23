@@ -32,7 +32,6 @@ const fullTask: TaskRecord = {
   cwd: "/tmp",
   resumeCursors: { claude: "cursor" },
   lastInstanceId: "claude",
-  fileRoots: ["/tmp/merged"],
 };
 const botModel = { instanceId: "codex", model: "bot-model" };
 
@@ -47,8 +46,7 @@ describe("shared wire model", () => {
     ]);
     expect(wire).not.toHaveProperty("resumeCursors");
     expect(wire).not.toHaveProperty("lastInstanceId");
-    expect(wire).not.toHaveProperty("fileRoots");
-    expect(wire).toEqual({ ...fullTask, followsBotModel: false, resumeCursors: undefined, lastInstanceId: undefined, fileRoots: undefined });
+    expect(wire).toEqual({ ...fullTask, followsBotModel: false, resumeCursors: undefined, lastInstanceId: undefined });
     expect(fullTask.resumeCursors).toEqual({ claude: "cursor" });
     expect(fullTask.lastInstanceId).toBe("claude");
   });
