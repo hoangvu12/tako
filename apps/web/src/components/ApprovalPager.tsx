@@ -8,10 +8,12 @@ import { ChevronLeft, ChevronRight } from "../icons";
 import { ELEVATED_CARD } from "./elevated";
 import { PendingApprovalActions, PendingApprovalPanel, type Pending } from "./PendingApproval";
 
+type ArrowSpace = "inside" | "beside" | undefined;
+
 interface Place {
   requestId: string;
   index: number;
-  arrowShown: boolean;
+  arrowSpace: ArrowSpace;
 }
 
 export function useShownApproval(waiting: Pending[], threadId: string, botId: string | undefined) {
@@ -25,10 +27,12 @@ export function useShownApproval(waiting: Pending[], threadId: string, botId: st
   const index = found >= 0 ? found : Math.max(0, Math.min(place?.index ?? 0, requests.length - 1));
   const shown = requests.at(index);
   const covers = shown ? allowAllCovers(shown, requests) : [];
-  const arrowShown = covers.length > 0 || Boolean(shown && place?.arrowShown);
+  const stillShown = shown !== undefined && place?.requestId === shown.requestId;
+  const keptSpace: ArrowSpace = stillShown || place?.arrowSpace ? place?.arrowSpace : requests.some(({ message }) => isAppRequest(message)) ? "beside" : undefined;
+  const arrowSpace: ArrowSpace = covers.length > 0 ? "inside" : keptSpace;
   if (!shown && place) setPlace(undefined);
-  else if (shown && (place?.requestId !== shown.requestId || place.index !== index || place.arrowShown !== arrowShown)) {
-    setPlace({ requestId: shown.requestId, index, arrowShown });
+  else if (shown && (!stillShown || place.index !== index || place.arrowSpace !== arrowSpace)) {
+    setPlace({ requestId: shown.requestId, index, arrowSpace });
   }
 
   const allowAll = (allowed: readonly Pending[]) => {
@@ -48,10 +52,10 @@ export function useShownApproval(waiting: Pending[], threadId: string, botId: st
   return {
     shown,
     running,
-    arrowShown,
+    arrowSpace,
     allowAll: covers.length ? { covers, run: allowAll } : undefined,
     pager: requests.length > 1 && shown
-      ? <ApprovalPager index={index} count={requests.length} disabled={running} onGo={(to) => setPlace({ requestId: requests[to]!.requestId, index: to, arrowShown })} />
+      ? <ApprovalPager index={index} count={requests.length} disabled={running} onGo={(to) => setPlace({ requestId: requests[to]!.requestId, index: to, arrowSpace })} />
       : undefined,
   };
 }
@@ -72,7 +76,7 @@ function ApprovalPager({ index, count, disabled, onGo }: { index: number; count:
   );
 }
 
-export function ApprovalDock({ approval: { shown, running, arrowShown, allowAll, pager }, threadId, bot, onCancelTurn }: {
+export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll, pager }, threadId, bot, onCancelTurn }: {
   approval: ReturnType<typeof useShownApproval>; threadId: string; bot: Bot | undefined; onCancelTurn: () => void;
 }) {
   if (!shown) return null;
@@ -87,7 +91,7 @@ export function ApprovalDock({ approval: { shown, running, arrowShown, allowAll,
         locale={activeLocale()}
         actions={
           <fieldset disabled={running} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <PendingApprovalActions part="primary" {...actions} allowAll={allowAll} arrowSpace={arrowShown ? "inside" : isAppRequest(shown.message) ? "beside" : undefined} />
+            <PendingApprovalActions part="primary" {...actions} allowAll={allowAll} arrowSpace={arrowSpace} />
           </fieldset>
         }
         more={shown.message.inbox ? undefined : <PendingApprovalActions part="more" {...actions} />}

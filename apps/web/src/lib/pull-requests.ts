@@ -37,7 +37,7 @@ function noteAnswered(answered: boolean): void {
   } catch {}
 }
 
-const settled = (value: Known): boolean => typeof value === "string" ? value === "unreadable" : value.state === "merged" || value.state === "closed";
+const settled = (value: Known): boolean => typeof value !== "string" && (value.state === "merged" || value.state === "closed");
 
 async function refresh(entry: Entry, path: string): Promise<void> {
   if (entry.asking || settled(entry.value) || Date.now() - entry.at < STALE_MS) return;
@@ -48,7 +48,10 @@ async function refresh(entry: Entry, path: string): Promise<void> {
     noteAnswered(pullRequest !== null);
     entry.value = pullRequest ?? "unreadable";
   } catch {
-    if (entry.value === "unasked") entry.value = "unreadable";
+    if (typeof entry.value === "string") {
+      entry.value = "unreadable";
+      entry.at = 0;
+    }
   }
   entry.asking = false;
   for (const listener of entry.listeners) listener();
@@ -82,15 +85,19 @@ export function usePullRequest(ref: GithubRef | null, message: LinkingMessage | 
   useEffect(() => {
     if (!key || !onScreen || finished) return;
     const ask = () => {
-      if (document.visibilityState === "visible" && (document.hasFocus() || entryOf(key).value === "unasked")) void refresh(entryOf(key), path);
+      if (document.visibilityState === "visible" && document.hasFocus()) void refresh(entryOf(key), path);
     };
     ask();
-    const timer = setInterval(ask, REFRESH_MS);
+    const timer = setInterval(() => {
+      if (entryOf(key).value !== "unreadable") ask();
+    }, REFRESH_MS);
     window.addEventListener("focus", ask);
+    window.addEventListener("online", ask);
     document.addEventListener("visibilitychange", ask);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", ask);
+      window.removeEventListener("online", ask);
       document.removeEventListener("visibilitychange", ask);
     };
   }, [key, path, onScreen, finished]);

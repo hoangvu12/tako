@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -10,7 +10,7 @@ const OPEN = {
   body: "## What\n\nLists **today's** [two low tides](https://example.com).\n\n<!-- for reviewers -->\n<img src=x onerror=alert(1)>",
 };
 
-it.skipIf(process.platform === "win32")("reads a linked pull request with this computer's gh, once for everyone who looks", async () => {
+it.skipIf(process.platform === "win32")("reads a linked pull request with this computer's gh, once for all its owner's windows and for nobody else", async () => {
   const bin = mkdtempSync(join(tmpdir(), "dusk-gh-"));
   const calls = join(bin, "calls.txt");
   writeFileSync(join(bin, "gh"), `#!/usr/bin/env node
@@ -25,8 +25,8 @@ else process.exit(1);
   const fixture = await launchVerificationServer({ DUSK_EXTRA_PATH: bin, FAKE_CLAUDE_REPLIES: JSON.stringify([links]) });
   try {
     const { url } = fixture.info;
-    const api = async (path: string, body?: unknown) => {
-      const response = await fetch(url + path, { headers: { origin: url, "content-type": "application/json" }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
+    const api = async (path: string, body?: unknown, token?: string) => {
+      const response = await fetch(url + path, { headers: { origin: url, "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
       return { status: response.status, body: await response.json() as any };
     };
     const { bot } = (await api("/api/bots", { name: "Pull request fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body;
@@ -34,7 +34,12 @@ else process.exit(1);
     const messages = async (): Promise<any[]> => (await api(`/api/threads/${bot.threadId}/messages?limit=50`)).body.messages;
     await expect.poll(async () => (await messages()).some((message) => message.role === "bot" && message.text?.includes("/pull/118")), { timeout: 20_000 }).toBe(true);
     const said = (await messages()).find((message) => message.text?.includes("/pull/118")), asked = (await messages()).find((message) => message.text?.includes("/pull/7"));
-    const look = (message: { id: string }, repo: string, number: string) => api(`/api/threads/${bot.threadId}/messages/${message.id}/pull-request?owner=birch&repo=${repo}&number=${number}`);
+    const look = (message: { id: string }, repo: string, number: string, token?: string) => api(`/api/threads/${bot.threadId}/messages/${message.id}/pull-request?owner=birch&repo=${repo}&number=${number}`, undefined, token);
+    const { code } = (await api("/api/auth/pairing", { label: "Teammate fixture", scopes: ["client"] })).body;
+    const teammate = (await api("/api/auth/pair", { code })).body.token;
+    const justTheLink = { status: 200, body: { pullRequest: null } };
+    expect(await look(said, "tide-times", "118", teammate)).toEqual(justTheLink);
+    expect(existsSync(calls)).toBe(false);
 
     const [one, two] = await Promise.all([look(said, "tide-times", "118"), look(said, "tide-times", "118")]);
     expect(one).toEqual({ status: 200, body: { pullRequest: {
@@ -42,7 +47,8 @@ else process.exit(1);
       author: { login: "mara-k", you: true }, head: "feat/low-tide", base: "main", additions: 212, deletions: 18,
     } } });
     expect(two).toEqual(one);
-    expect(await look(said, "private", "14")).toEqual({ status: 200, body: { pullRequest: null } });
+    expect(await look(said, "tide-times", "118", teammate)).toEqual(justTheLink);
+    expect(await look(said, "private", "14")).toEqual(justTheLink);
 
     expect((await look(said, "tide-times", "9")).status).toBe(404);
     expect((await look(asked, "tide-times", "7")).status).toBe(404);

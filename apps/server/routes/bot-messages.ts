@@ -647,10 +647,14 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         if (behavior !== "allow" || !saysYesInAnyLanguage(typedYes)) return json(res, 400, { error: "typedYes must be a plain yes that allows the request" });
         if (!yesSettles(asked?.card)) return json(res, 409, { error: "This request can't be allowed with a typed yes." });
       }
+      let allowedHere = false;
       await answeringCardAs(auth, threadId, requestId, async () => {
         const access = deps.resolveAccessRequest?.(threadId, requestId, behavior, body.message);
         if (access) return json(res, access.status, access.body);
-        if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) return;
+        if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) {
+          allowedHere = store.messagesFor(threadId).some(({ card }) => card?.requestId === requestId && card.answered === "allow");
+          return;
+        }
         const skillCard = store.messagesFor(threadId).find(
           (message) => message.card?.requestId === requestId && message.card.skillRequest,
         );
@@ -726,7 +730,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           })) return;
         }
         const own = await harnessCardOutcome(threadId, requestId, behavior, body.message);
-        if (own) return json(res, 200, { ok: true, outcome: own });
+        if (own) {
+          allowedHere = own === "allowed-once";
+          return json(res, 200, { ok: true, outcome: own });
+        }
         const pending = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
         const dismissed = dismissQuestionCard(store, threadId, pending, body);
         if (dismissed) return json(res, dismissed.status, dismissed.body);
@@ -734,6 +741,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         if (!owner && !pending) return json(res, 404, { error: "nothing is waiting on an answer in this conversation" });
         const requestOwner = owner ? botForThread(owner.id, threadId) : null;
         const outcome = await answerRequest(threadId, requestOwner?.modelSelection.instanceId ?? "", requestId, behavior, body.message, owner ? { id: owner.id, name: owner.name } : undefined, body.always === true, body.rememberCommand === true);
+        allowedHere = outcome === "allowed-once";
         if (outcome === "unavailable" && isPersistentQuestionCard(pending?.card) && behavior === "answer") {
           if (!pending?.card) return json(res, 404, { error: "this question is no longer available" });
           const answer = typeof body.message === "string" ? body.message.trim() : "";
@@ -748,9 +756,9 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         }
         return json(res, 200, { ok: true, outcome });
       });
-      if (typedYes !== undefined && asked && store.messagesFor(threadId).some(({ card }) => card?.requestId === requestId && card.answered === "allow")) {
+      if (typedYes !== undefined && asked && allowedHere) {
         const sender = messageSender(auth);
-        store.appendMessage(m[1], { role: "user", kind: "text", text: typedYes, replyToId: asked.id, ...(sender ? { sender } : {}) });
+        store.appendMessage(m[1], { role: "user", kind: "text", text: typedYes, replyToId: asked.id, allowedRequest: true, ...(sender ? { sender } : {}) });
       }
       return;
     }

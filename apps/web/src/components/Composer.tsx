@@ -40,7 +40,7 @@ import { SlashCommandMenu } from "./SlashCommandMenu";
 import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
-import { takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
+import { pointedChips, takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
@@ -184,14 +184,13 @@ export const Composer = memo(function Composer({
   const unsentUpload = attachments.some((attachment) => attachment.kind !== "paste" && attachment.uploading);
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { noteTyping, allows: typedYesAllows } = useTypedYes({ pending: approval, threadId, botId: bot?.id, draftId, text });
+  const { noteInput, allows: typedYesAllows } = useTypedYes({ pending: approval, threadId, botId: bot?.id, draftId, text });
   const editText = useCallback(
     (next: string) => {
-      noteTyping();
       markDraftEdited(draftId);
       setText(next);
     },
-    [draftId, setText, noteTyping],
+    [draftId, setText],
   );
   const editAttachments = useCallback(
     (next: SetStateAction<Attachment[]>) => {
@@ -656,7 +655,7 @@ export const Composer = memo(function Composer({
       setSendAfterVoice({ followUp });
       return;
     }
-    if (!attachments.length && !replyTo && !quote && effectiveChannelMode === "chat" && typedYesAllows()) {
+    if (!attachments.length && !replyTo && !quote && !pointedChips(threadId).length && effectiveChannelMode === "chat" && typedYesAllows()) {
       stopDictation(); setText(""); refocusInput();
       return;
     }
@@ -960,6 +959,7 @@ export const Composer = memo(function Composer({
           value={text}
           onChange={(e) => {
             if (bot) cueMascot(bot.id, "watch");
+            noteInput(e.target.value, (e.nativeEvent as InputEvent).inputType);
             editText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setDismissedAt(null);

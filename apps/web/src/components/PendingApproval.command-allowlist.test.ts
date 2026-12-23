@@ -130,9 +130,8 @@ describe("remembering exact command approvals", () => {
     expect(row).toContain('aria-label="Always allow this command"');
     expect(row).toContain(">Always allow</button>");
     expect(row).not.toContain("Cancel turn");
-    // grok's order: the bare refusal, the quiet standing yes, then the one primary
-    expect(row.indexOf(">Deny<")).toBeLessThan(row.indexOf(">Always allow<"));
-    expect(row.indexOf(">Always allow<")).toBeLessThan(row.indexOf(">Allow once<"));
+    expect(row.indexOf(">Always allow<")).toBeLessThan(row.indexOf(">Deny<"));
+    expect(row.indexOf(">Deny<")).toBeLessThan(row.indexOf(">Allow once<"));
   });
 
   it("never offers always allow on a raw request or a real send", () => {
@@ -154,7 +153,7 @@ describe("remembering exact command approvals", () => {
       expect(name).toContain("pointer-coarse:h-11");
       expect(name).toContain("text-[14px]");
     }
-    const [deny, always, allow] = classes;
+    const [always, deny, allow] = classes;
     // grok's Never sits at regular weight beside the medium answers
     expect(deny).toContain("font-normal");
     expect(always).toContain("font-medium");

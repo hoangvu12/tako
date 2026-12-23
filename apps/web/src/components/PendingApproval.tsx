@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from "react";
+import { Fragment, memo, useState, type ReactNode } from "react";
 import { lowerFirst, upperFirst } from "../lib/lower-first";
 import { ChevronDown, Send, ShieldCheck, TriangleAlert } from "../icons";
 import { useStore, type Bot, type Message } from "@/state/store";
@@ -383,23 +383,13 @@ export function PendingApprovalActions({
         : !pending.allowKey && pending.allowSession
           ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
           : null;
-  if ((purchase || email || message || waits) && part !== "more") return <ReviewActions editKey={draftKey(pending.requestId, pending.message.card)} canSaveEdits={waits} purchase={Boolean(purchase)} email={email} message={message} marked={marked} decide={decide} />;
+  if ((purchase || email || message || waits) && part !== "more") return <ReviewActions key={pending.requestId} editKey={draftKey(pending.requestId, pending.message.card)} canSaveEdits={waits} purchase={Boolean(purchase)} email={email} message={message} marked={marked} decide={decide} />;
   const more = showMore && !durableRequest ? [
     <button key="cancel" type="button" onClick={onCancelTurn} className={cardTertiary(CARD_BUTTON_MD)}>
       {t("approval.action.cancelTurn")}
     </button>,
   ] : [];
   const primary = showPrimary ? [
-    <button
-      key="deny"
-      {...marked("deny")}
-      data-approval-deny=""
-      type="button"
-      onClick={() => decide("deny")}
-      className={cardTertiary(CARD_BUTTON_MD)}
-    >
-      {isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
-    </button>,
     always && (
       <button
         key="always"
@@ -412,39 +402,48 @@ export function PendingApprovalActions({
         {pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
       </button>
     ),
-    <span key="allow" className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
+    <span key="decision" className="flex flex-wrap items-center justify-end gap-2">
       <button
-        {...marked("allow")}
-        data-approval-allow=""
+        {...marked("deny")}
+        data-approval-deny=""
         type="button"
-        onClick={() => decide("allow")}
-        disabled={isSkillRequest && !reviewedSha256}
-        className={cn(allow.className, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
-        style={allow.style}
+        onClick={() => decide("deny")}
+        className={cardTertiary(CARD_BUTTON_MD)}
       >
-        {titled ? pending.message.card?.options[0] : isSkillRequest
-          ? pending.message.card?.skillRequest?.action === "update"
-            ? t("approval.action.update")
-            : t("approval.action.enable")
-          : isRoutineRequest || isProfileRequest
-            ? t("approval.action.confirm")
-            : t("approval.action.allowOnce")}
+        {isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
       </button>
-      {allowAll && <AllowAllMenu {...allowAll} />}
+      <span className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
+        <button
+          {...marked("allow")}
+          data-approval-allow=""
+          type="button"
+          onClick={() => decide("allow")}
+          disabled={isSkillRequest && !reviewedSha256}
+          className={cn(allow.className, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
+          style={allow.style}
+        >
+          {titled ? pending.message.card?.options[0] : isSkillRequest
+            ? pending.message.card?.skillRequest?.action === "update"
+              ? t("approval.action.update")
+              : t("approval.action.enable")
+            : isRoutineRequest || isProfileRequest
+              ? t("approval.action.confirm")
+              : t("approval.action.allowOnce")}
+        </button>
+        {allowAll && <AllowAllMenu {...allowAll} />}
+      </span>
     </span>,
   ].filter(Boolean) : [];
-  if (part === "primary") return <>{primary}</>;
+  if (part === "primary") return <Fragment key={pending.requestId}>{primary}</Fragment>;
   if (part === "more") return more.length ? <div className="flex flex-wrap items-center gap-2">{more}</div> : null;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div key={pending.requestId} className="flex flex-wrap items-center justify-end gap-2">
       {more}
       {primary}
     </div>
   );
 }
 
-/** A purchase's, an email's or a message's answers: Cancel or Don't send, Edit for an email or a message, and the one
- * button that goes ahead. */
 function ReviewActions({ editKey, canSaveEdits, purchase, email, message, marked, decide }: {
   editKey: string;
   canSaveEdits: boolean;
@@ -461,23 +460,25 @@ function ReviewActions({ editKey, canSaveEdits, purchase, email, message, marked
   return (
     <>
       {draft && canSaveEdits ? (
-        <button type="button" onClick={() => setDraft(null)} className={cardTertiary(CARD_BUTTON_MD)}>{t("emailReview.undoEdits")}</button>
-      ) : (
-        <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { setDraft(null); decide("deny"); }} className={cardTertiary(CARD_BUTTON_MD)}>
-          {purchase ? t("approval.action.cancel") : t("emailReview.dontSend")}
-        </button>
-      )}
-      {draft && canSaveEdits ? (
         <button type="button" disabled={!edits} onClick={() => decide("answer", false, false, edits ?? undefined)} className={cardSecondary(CARD_BUTTON_MD)}>{t("common.save")}</button>
       ) : editable && (
         <button type="button" aria-pressed={Boolean(draft)} onClick={() => setDraft(draft ? null : email ? draftOf(email) : messageDraftOf(message!))} className={cardSecondary(CARD_BUTTON_MD)}>
           {draft ? t("emailReview.undoEdits") : t("emailReview.edit")}
         </button>
       )}
-      <button type="button" {...marked("allow")} data-approval-allow="" onClick={() => { decide("allow", false, false, edits ?? undefined); setDraft(null); }}
-        disabled={Boolean(draft && !edits)} className={allow.className} style={allow.style}>
-        {purchase ? t("purchase.confirm") : message ? t(message.post ? "messageReview.post" : "messageReview.send") : t("emailReview.send")}
-      </button>
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        {draft && canSaveEdits ? (
+          <button type="button" onClick={() => setDraft(null)} className={cardTertiary(CARD_BUTTON_MD)}>{t("emailReview.undoEdits")}</button>
+        ) : (
+          <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { setDraft(null); decide("deny"); }} className={cardTertiary(CARD_BUTTON_MD)}>
+            {purchase ? t("approval.action.cancel") : t("emailReview.dontSend")}
+          </button>
+        )}
+        <button type="button" {...marked("allow")} data-approval-allow="" onClick={() => { decide("allow", false, false, edits ?? undefined); setDraft(null); }}
+          disabled={Boolean(draft && !edits)} className={allow.className} style={allow.style}>
+          {purchase ? t("purchase.confirm") : message ? t(message.post ? "messageReview.post" : "messageReview.send") : t("emailReview.send")}
+        </button>
+      </span>
     </>
   );
 }

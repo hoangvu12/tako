@@ -34,6 +34,7 @@ describe("what a typed yes may settle", () => {
     ["an email", card({ email: { app: "Gmail", to: ["sam@example.com"], subject: "Hi", body: "Hello" } })],
     ["a message shown for review", card({ messageReview: { app: "Slack", to: "#team", text: "Hello" } })],
     ["a question", card({ tool: undefined })],
+    ["a question a tool asks", card({ tool: "x_search", requestType: "question", options: ["Use my X account", "Not now"], fixedOptions: true })],
     ["an answered request", card({ answered: "deny" })],
   ])("never settles %s", (_, asked) => {
     expect(yesSettles(asked)).toBe(false);

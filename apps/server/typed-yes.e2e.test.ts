@@ -55,7 +55,7 @@ it("lets a typed yes allow the one command it names and shows the line, and noth
     expect(await second.answer).toMatchObject({ behavior: "allow" });
     const settled = await turn.asked(second.id);
     expect(settled.card.answered).toBe("allow");
-    expect((await turn.messages()).findLast((message) => message.role === "user")).toMatchObject({ text: "Yes!", replyToId: settled.id });
+    expect((await turn.messages()).findLast((message) => message.role === "user")).toMatchObject({ text: "Yes!", replyToId: settled.id, allowedRequest: true });
     expect((await turn.asked(first.id)).card.answered).toBeUndefined();
 
     await turn.allow(second.id, "yes", 409);

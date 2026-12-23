@@ -1,7 +1,8 @@
 import { basename, join } from "node:path";
 
 import type { WireBot } from "../../../packages/shared/wire.ts";
-import { linksPullRequest, pullRequestAddress, type PullRequest, type PullRequestAddress } from "../../../packages/shared/pull-request.ts";
+import { linksPullRequest, pullRequestAddress, type PullRequestAddress } from "../../../packages/shared/pull-request.ts";
+import type { Look } from "../pull-requests.ts";
 import {
   ATTACHMENTS_DIR, attachmentStorageUsage, clearAttachments, deleteAttachment, extensionForMime, FILE_MAX_BYTES, IMAGE_MAX_BYTES, imageMimeOf,
   parseAudioRange, readAttachment, saveFile, saveImageUpload, heifUploadAsPicture, refuseDamagedDocument, validateAttachmentUploadId, type SavedAttachment,
@@ -19,7 +20,7 @@ import {
   listMessageFolder, messageAttachmentName, messageFileDisposition, messageFileDownloadName, messageFolderEntryName,
   messageImageTargetAt, messageReferencesFile, openMessageFile, openMessageFolderEntry, referencedFileName,
 } from "../message-file.ts";
-import { resolveRequestAuth, type RequestAuth, type ResolveOptions } from "../request-auth.ts";
+import { ownerOrAdmin, resolveRequestAuth, type RequestAuth, type ResolveOptions } from "../request-auth.ts";
 import type { queuedSteerSnapshot } from "../steer-queue.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import type { ThreadPage } from "../thread-pages.ts";
@@ -62,7 +63,7 @@ export interface ThreadRouteDeps {
     | "activeLeaf" | "activePath" | "bot" | "botByThread" | "bots" | "messagesFor"
     | "onChange" | "sections" | "taskByThread" | "tasks" | "threadPreviews" | "withMediaSizes">;
   coordinator: Pick<Coordinator, "job">;
-  pullRequest(address: PullRequestAddress): Promise<PullRequest | null>;
+  pullRequest(address: PullRequestAddress): Promise<Look>;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
   sessions: ResolveOptions["sessions"];
@@ -245,7 +246,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       if (!address) return json(res, 400, { error: "owner, repo and number must name a pull request" });
       const message = store.botByThread(m[1]) ? readMessage(m[1], m[2]) : null;
       if (message?.role !== "bot" || !linksPullRequest(message.text ?? "", address)) return json(res, 404, { error: "no message here links that pull request" });
-      return json(res, 200, { pullRequest: await deps.pullRequest(address) });
+      // Security: gh reads with the owner's GitHub sign-in, so nobody else in the workspace gets what it says.
+      const look = ownerOrAdmin(auth) ? await deps.pullRequest(address) : { pull: null };
+      return look === "unreached" ? json(res, 504, { error: "GitHub did not answer in time" }) : json(res, 200, { pullRequest: look.pull });
     }
 
     // Only a file this exact stored message grants; deliberately not a general path reader.

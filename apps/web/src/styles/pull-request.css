@@ -27,7 +27,7 @@
 
 :is([data-chat-bubble], [data-reply-segment]):has([data-pull-request]) { width: 100%; padding: 0 !important; border-radius: 0; background: none !important; box-shadow: none; }
 
-.pull-request { container-type: inline-size; width: 100%; min-width: 280px; max-width: 420px; }
+.pull-request { container-type: inline-size; width: 100%; min-width: min(280px, 100cqi - 40px); max-width: 420px; }
 .pull-request-card { display: block; border-radius: 20px; background: var(--color-composer); box-shadow: var(--pull-shadow); color: var(--color-ink); text-align: start; text-decoration: none; transition: background-color 120ms ease; }
 a.pull-request-card:hover { background: var(--pull-hover); }
 a.pull-request-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--pull-focus); }

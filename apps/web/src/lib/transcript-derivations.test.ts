@@ -31,16 +31,18 @@ const msg = (id: string, fields: Partial<Message>): Message => ({ id, role: "bot
 describe("settledUnderYes", () => {
   const request = (id: string, answered?: string) => msg(id, { kind: "options", card: { title: "", subtitle: "", options: [], requestId: id, tool: "Bash", answered } });
   const line = (id: string, text: string, replyToId?: string) => msg(id, { role: "user", text, replyToId });
+  const yes = (id: string, replyToId: string) => msg(id, { role: "user", text: "Yes.", replyToId, allowedRequest: true });
   const order = (...branch: Message[]) => settledUnderYes(branch).map(({ id }) => id);
 
   it("puts a request allowed with a typed yes under that line", () => {
-    expect(order(request("a", "allow"), request("b"), line("yes", "Yes.", "a"), msg("reply", {}))).toEqual(["b", "yes", "a", "reply"]);
+    expect(order(request("a", "allow"), request("b"), yes("yes", "a"), msg("reply", {}))).toEqual(["b", "yes", "a", "reply"]);
   });
 
-  it("leaves a request where it was asked when it was tapped, or the line said something else", () => {
+  it("leaves a request where it was asked when it was tapped, whatever a later line that quotes it says", () => {
     expect(order(request("a", "allow"), line("later", "yes"))).toEqual(["a", "later"]);
     expect(order(request("a", "allow"), line("words", "thanks for that", "a"))).toEqual(["a", "words"]);
-    expect(order(request("a", "deny"), line("late", "yes", "a"))).toEqual(["a", "late"]);
+    expect(order(request("a", "allow"), line("quoted", "yes", "a"))).toEqual(["a", "quoted"]);
+    expect(order(request("a", "allow"), yes("yes", "a"), line("quoted", "yes", "a"))).toEqual(["yes", "a", "quoted"]);
   });
 });
 
