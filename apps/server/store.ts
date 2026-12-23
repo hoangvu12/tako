@@ -69,7 +69,7 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   lastContextModel?: string;
   /** Absent (legacy) may be a person's choice: only an "auto" pin yields to a Works on change. */
   surfaceSource?: "user" | "auto";
-  /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or a Slack relay. */
+  /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or somebody in a chat-app group. */
   askedAt?: number;
   /** The person picked this conversation's AI: the app's own moves (off the free backup) leave it. */
   modelChosen?: true;
@@ -91,7 +91,7 @@ const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow:
 const TASK_PATCH_FIELDS = [
   "title", "projectId", "modelSelection", "fallback", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
-  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "outside", "compactIdle", "cacheExpiresAt",
+  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "chatGroup", "outside", "compactIdle", "cacheExpiresAt",
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 

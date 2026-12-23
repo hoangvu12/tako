@@ -10,7 +10,7 @@ export const MESSENGER_SECRETS_FILE = "messenger-secrets.json.enc";
 
 const id = z.string().min(1).max(320);
 const allowedSchema = z.strictObject({ id, kind: z.enum(["person", "chat"]), name: z.string().max(200).optional() });
-const linkSchema = z.strictObject({
+const linkSchema = z.object({
   botId: z.string().min(1).max(128),
   platform: z.enum(MESSENGER_PLATFORMS),
   token: z.string().min(10).max(400),
@@ -19,17 +19,10 @@ const linkSchema = z.strictObject({
   pairMisses: z.number().int().min(0).optional(),
   owner: allowedSchema.optional(),
   allowed: z.array(allowedSchema).max(200),
-  /** Telegram's secret_token for this bot's webhook. */
-  webhookSecret: z.string().max(256).optional(),
-  /** Twilio Account SID (SMS only). */
-  accountSid: z.string().regex(/^AC[0-9a-fA-F]{32}$/).optional(),
-  /** Twilio number in E.164 (SMS only). */
-  phoneNumber: z.string().regex(/^\+[1-9]\d{6,14}$/).optional(),
   connectedAt: z.number(),
 });
 const fileSchema = z.strictObject({ version: z.literal(1), links: z.array(linkSchema).max(400) });
 export type MessengerLink = z.infer<typeof linkSchema>;
-export type MessengerAllowedEntry = z.infer<typeof allowedSchema>;
 type StoreFile = z.infer<typeof fileSchema>;
 const empty = (): StoreFile => ({ version: 1, links: [] });
 const withKnownPlatforms = (stored: { links?: unknown }) =>
@@ -116,6 +109,6 @@ export class MessengerSecretStore {
   }
 
   secretValues(): string[] {
-    return this.read().links.flatMap((one) => [one.token, one.webhookSecret, one.accountSid]).filter((value): value is string => typeof value === "string");
+    return this.read().links.map((one) => one.token);
   }
 }

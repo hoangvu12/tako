@@ -5,7 +5,6 @@ import type { FollowUp } from "../../packages/shared/follow-up.ts";
 export type AdmissionSurface =
   | "direct-busy" // 1:1 send to a thread whose turn is live: steer-first
   | "direct" // 1:1 send on a settled thread: start now or park
-  | "guarded" // guarded external send: refuse when anything is busy
   | "unattended" // routines/webhooks: busy means a missed run
   | "peer" // delegations and resume drains: slot-aware admission
   | "bot-opened-thread"
@@ -13,7 +12,7 @@ export type AdmissionSurface =
 
 export type AdmissionQueueReason = "capacity";
 
-export type AdmissionRefusalCode = "guarded_busy" | "busy" | "missing";
+export type AdmissionRefusalCode = "busy" | "missing";
 
 export const DRAIN_COALESCE_WINDOW_MS = 120_000;
 
@@ -55,8 +54,6 @@ export interface AdmissionMessage {
 
 export interface AdmissionState {
   botPresent?: boolean;
-  /** Broader than threadBusy: guarded sends refuse on it, ordinary sends do not. */
-  botBusy?: boolean;
   threadBusy?: boolean;
   atCapacity?: boolean;
   parksBehindCoordination?: boolean;
@@ -93,13 +90,6 @@ export function admit(
     case "direct": {
       if (state.atCapacity || state.threadBusy || state.parksBehindCoordination) {
         return { action: "queue", reason: state.atCapacity ? "capacity" : undefined };
-      }
-      return { action: "start" };
-    }
-    case "guarded": {
-      // A guarded send is an external contract: never queued, never steered, never started under stale permissions.
-      if (state.botBusy || state.threadBusy || state.atCapacity || state.parksBehindCoordination) {
-        return { action: "refuse", code: "guarded_busy" };
       }
       return { action: "start" };
     }

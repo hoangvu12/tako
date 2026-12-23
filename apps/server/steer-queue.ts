@@ -4,9 +4,9 @@ import { newId } from "./contracts.ts";
 import { chatFollowups, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
 import { drainCoalesceHead } from "./admission.ts";
 import { answeredNote } from "./host/quick-replies.ts";
-import { spokenLineFields } from "./live-call-record.ts";
+import { lineViaFields } from "./live-call-record.ts";
 import { workOriginSchema, type WorkOrigin } from "./peer-provenance.ts";
-import type { BotQueuedMessages, ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
+import type { BotQueuedMessages, LineVia, ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
 import type { BotRecord, Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
 
@@ -37,7 +37,7 @@ interface QueueEntry {
     sender?: ResolvedSender;
     trigger?: UsageTrigger;
     queuedAt: number;
-    via?: "call";
+    via?: LineVia;
     callId?: string;
     fromApp?: Message["fromApp"];
     pointed?: Message["pointed"];
@@ -45,7 +45,6 @@ interface QueueEntry {
     refs?: Message["refs"];
     reaction?: string;
     relay?: Message["relay"];
-    /** An external interface relayed it (the Slack bridge): its line is stored relayed, and it never merges with a person's own. */
     relayed?: boolean;
     /** The person's row already in the transcript, steered into a turn that was stopped before it read it: it runs as
      * it is, never as a second copy. */
@@ -81,7 +80,7 @@ export function restoreSteeredMessages(owns: (botId: string, threadId: string) =
     const origin = workOriginSchema.safeParse(storedOrigin);
     entry.items.push({
       ...payload,
-      ...spokenLineFields(via, callId),
+      ...lineViaFields(via, callId),
       ...(origin.success ? { origin: origin.data } : {}),
       messageId: row.id,
       prompt: row.payload.prompt ?? row.payload.text,
@@ -121,7 +120,7 @@ export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: "call"; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relay?: Message["relay"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
+  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relay?: Message["relay"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
@@ -142,7 +141,7 @@ export function queueSteeredMessage(
     sender: options.sender,
     trigger: options.trigger,
     queuedAt: options.queuedAt ?? Date.now(),
-    ...spokenLineFields(options.via, options.callId),
+    ...lineViaFields(options.via, options.callId),
     ...(options.fromApp ? { fromApp: options.fromApp } : {}),
     ...(options.pointed ? { pointed: options.pointed } : {}),
     ...(options.refs?.length ? { refs: options.refs } : {}),
@@ -239,7 +238,7 @@ export function drainSteeredMessages(
           peerAsk: item.peerAsk,
           ...(item.passedOn ? { passedOn: item.passedOn } : {}),
           sender: item.sender,
-          ...spokenLineFields(item.via, item.callId),
+          ...lineViaFields(item.via, item.callId),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
           ...(item.refs?.length ? { refs: item.refs } : {}),

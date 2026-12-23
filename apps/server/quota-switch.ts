@@ -6,7 +6,7 @@ import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { failedReplyReason } from "./failed-reply-reason.ts";
 import { randomUUID } from "node:crypto";
 
-import type { LimitMode, QuotaSwitchCardData } from "../../packages/shared/wire.ts";
+import type { LimitMode, LineVia, QuotaSwitchCardData } from "../../packages/shared/wire.ts";
 import { recoveryCapabilityError } from "./automatic-recovery.ts";
 import type { EngineAccess, ModelCatalog, ModelSelection, ProviderAdapter, ProviderSnapshot } from "./contracts.ts";
 import type { Coordinator } from "./coordinator.ts";
@@ -15,7 +15,7 @@ import { limitResetFromWords } from "./drivers/engine-errors.ts";
 import { providerFailure } from "./drivers/provider-failover.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { PROBE_TIMEOUT_MS } from "./engine-install.ts";
-import { spokenLineFields } from "./live-call-record.ts";
+import { lineViaFields } from "./live-call-record.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import type { TurnStops } from "./turn-outcome.ts";
@@ -67,7 +67,7 @@ export interface QuotaSwitchDeps {
   busy: (botId: string, threadId: string) => boolean;
   request: (threadId: string) => QuotaRequest | undefined;
   /** A line spoken on a Live call is resent as spoken, so its words stay out of the log. */
-  resend: (botId: string, threadId: string, message: Message, replyTo: Message | undefined, spoken: { via?: "call"; callId?: string }) => Promise<unknown>;
+  resend: (botId: string, threadId: string, message: Message, replyTo: Message | undefined, spoken: { via?: LineVia; callId?: string }) => Promise<unknown>;
   /** Carries a limited turn on with the backup it moved to, as the person's request, from where it was cut off. */
   carryOn?: (botId: string, threadId: string, note: string, request: string | undefined) => Promise<unknown>;
   enabled?: () => boolean;
@@ -251,7 +251,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       if (scope === "provider") console.log(`quota switch: ${threadId}: ${line.english}`);
       else notice(threadId, line);
       try {
-        await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, spokenLineFields(original.via, original.callId));
+        await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, lineViaFields(original.via, original.callId));
       } catch (error) {
         if (store.taskByThread(botId, threadId)) cannotContinue(threadId, `could not continue on ${name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);
       }
@@ -276,7 +276,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const failure = turnFailureRow(store.messagesTail(threadId, FAILURE_SCAN).messages, request.messageId);
     if (failure) store.patchMessage(threadId, failure.id, { tool: { ...failure.tool!, resolvedAt: Date.now() } });
     try {
-      await deps.resend(bot.id, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, spokenLineFields(original.via, original.callId));
+      await deps.resend(bot.id, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, lineViaFields(original.via, original.callId));
       return true;
     } catch {
       if (failure) store.patchMessage(threadId, failure.id, { tool: failure.tool! });
@@ -479,7 +479,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     } else {
       notice(threadId, switched(`continuing on ${chosen.name} after hitting quota`));
       try {
-        await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, spokenLineFields(original.via, original.callId));
+        await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, lineViaFields(original.via, original.callId));
       } catch (error) {
         if (store.taskByThread(botId, threadId)) {
           cannotContinue(threadId, `could not continue on ${chosen.name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);

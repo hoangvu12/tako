@@ -10,7 +10,7 @@ const SKILL = "---\nname: blog-writer\ndescription: Writes a blog post.\n---\n\n
 async function run(action: string, input: Record<string, unknown>, readOutside: boolean) {
   const actions = createDuskActions({
     refusal: (_bot, _thread, writesInstructions) => ownerControlRefusal({
-      owned: true, chatApp: false, guest: false, botApi: false, outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside, writesInstructions,
+      owned: true, guest: false, locked: false, outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside, writesInstructions,
     }),
     actingAs: () => ({ auth: { kind: "loopback", scopes: ["admin", "client"] }, person: false }),
     device: () => undefined, nameOf: () => undefined, decided: () => {},

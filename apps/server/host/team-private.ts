@@ -9,7 +9,7 @@ import { onParsedBody } from "../harness/http.ts";
 export const NO_SUCH_CONVERSATION = "no such conversation";
 
 /** The routes that act on the bot's selected conversation when the body names none (bot-messages.ts, bot-settings.ts). */
-const SELECTED_THREAD_ROUTE = /^\/api\/bots\/([\w-]+)\/(?:messages(?:\/guarded)?|messages\/[\w-]+\/edit|queue\/[\w-]+(?:\/steer)?|compact|active-branch|respond|always-allow|interrupt|read)$/;
+const SELECTED_THREAD_ROUTE = /^\/api\/bots\/([\w-]+)\/(?:messages|messages\/[\w-]+\/edit|queue\/[\w-]+(?:\/steer)?|compact|active-branch|respond|always-allow|interrupt|read)$/;
 
 /** "no such conversation" when the request names someone else's private chat in its path or query. Its JSON body is
  * checked as a route reads it: one that names such a chat, or leaves out the conversation on a route that then acts on a

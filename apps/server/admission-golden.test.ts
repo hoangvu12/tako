@@ -43,20 +43,6 @@ describe("admission golden tables", () => {
     expect(admit("direct", {}, { atCapacity: true })).toEqual({ action: "queue", reason: "capacity" });
     expect(admit("direct", {}, { threadBusy: true })).toEqual({ action: "queue" });
     expect(admit("direct", {}, { parksBehindCoordination: true })).toEqual({ action: "queue" });
-    expect(admit("direct", {}, { botBusy: true })).toEqual({ action: "start" });
-  });
-
-  it("guarded: any busy shape refuses guarded_busy; it never queues or steers", () => {
-    expect(admit("guarded", {}, {})).toEqual({ action: "start" });
-    for (const state of [
-      { botBusy: true },
-      { threadBusy: true },
-      { atCapacity: true },
-      { parksBehindCoordination: true },
-    ]) {
-      expect(admit("guarded", {}, state)).toEqual({ action: "refuse", code: "guarded_busy" });
-    }
-    expect(admit("guarded", {}, { botBusy: true })).toEqual({ action: "refuse", code: "guarded_busy" });
   });
 
   it("unattended: shares startTurn admission; busy means a missed run, never a queue", () => {
@@ -64,14 +50,12 @@ describe("admission golden tables", () => {
     expect(admit("unattended", {}, { botPresent: true, atCapacity: true })).toEqual({ action: "refuse", code: "busy" });
     expect(admit("unattended", {}, { botPresent: false })).toEqual({ action: "refuse", code: "missing" });
     expect(admit("unattended", {}, { botPresent: false, atCapacity: true })).toEqual({ action: "refuse", code: "missing" });
-    expect(admit("unattended", {}, { botPresent: true, threadBusy: true, botBusy: true })).toEqual({ action: "start" });
   });
 
   it("peer: admits on the landing thread, and a slot, never whole-bot idleness", () => {
     expect(admit("peer", {}, {})).toEqual({ action: "start" });
     expect(admit("peer", {}, { threadBusy: true })).toEqual({ action: "refuse", code: "busy" });
     expect(admit("peer", {}, { atCapacity: true })).toEqual({ action: "refuse", code: "busy" });
-    expect(admit("peer", {}, { botBusy: true })).toEqual({ action: "start" });
     expect(admit("peer", {}, { parksBehindCoordination: true })).toEqual({ action: "start" });
   });
 
@@ -86,6 +70,5 @@ describe("admission golden tables", () => {
     expect(admit("incident", {}, { threadBusy: true })).toEqual({ action: "queue" });
     expect(admit("incident", {}, { atCapacity: true })).toEqual({ action: "queue", reason: "capacity" });
     expect(admit("incident", {}, { parksBehindCoordination: true })).toEqual({ action: "start" });
-    expect(admit("incident", {}, { botBusy: true })).toEqual({ action: "start" });
   });
 });

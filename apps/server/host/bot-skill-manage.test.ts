@@ -15,7 +15,7 @@ let counter = 0;
 const id = (name: string) => `${name}-${process.pid}-${Date.now()}-${counter++}`;
 
 const OWNER_TURN: ControlTurn = {
-  owned: true, chatApp: false, guest: false, botApi: false,
+  owned: true, guest: false, locked: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -52,13 +52,13 @@ function ask(manage: ReturnType<typeof manageOn>, sender: RosterMember, body: un
 const call = (sender: RosterMember, bots: RosterMember[], body: unknown, turn?: ControlTurn) => ask(manageOn(linkedDevices("Laptop")[0]!, bots, [], turn), sender, body);
 
 describe("manage_bot_skills: which turns may change another bot's skills", () => {
-  it("shares the owner gate: webhook, API, guest, Team Cloud, chat apps and handed-off work are refused", () => {
+  it("shares the owner gate: webhook, API, guest, locked and handed-off work are refused", () => {
     expect(ownerControlRefusal(OWNER_TURN)).toBeNull();
     expect(ownerControlRefusal({ ...OWNER_TURN, personStarted: false, routineRun: { triggerSource: "schedule" } })).toBeNull();
     for (const [over, refusal] of [
       [{ personStarted: false, routineRun: { triggerSource: "webhook" as const } }, CONTROL_REFUSALS.notOwner],
-      [{ botApi: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner],
-      [{ chatApp: true }, CONTROL_REFUSALS.chatApp], [{ handedOn: true }, CONTROL_REFUSALS.handedOn],
+      [{ locked: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner],
+      [{ handedOn: true }, CONTROL_REFUSALS.handedOn],
     ] as const) expect(ownerControlRefusal({ ...OWNER_TURN, ...over })).toBe(refusal);
   });
 
