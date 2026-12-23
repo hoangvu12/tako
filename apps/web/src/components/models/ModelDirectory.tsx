@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { cachedProviders, loadProviders, placeLine, useModelSearch, type ProviderInfo, type ProvidersAnswer } from "@/lib/model-providers";
 import { Card, ItemRow, NavRow } from "../ListRows";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
+import { LoadFailedRow } from "../usage/LoadFailedRow";
 import { ModelBadges } from "./ModelBadges";
 
 const SEARCH_ROW = "group/search flex h-9 items-center gap-2 rounded-[10px] bg-ink/[0.04] pl-3 pr-1.5";
@@ -31,6 +32,7 @@ export function ModelDirectory() {
   const { state } = useStore();
   const [answer, setAnswer] = useState<ProvidersAnswer | null>(cachedProviders);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [connecting, setConnecting] = useState<{ provider: ProviderInfo; model?: string } | null>(null);
@@ -38,16 +40,19 @@ export function ModelDirectory() {
 
   useEffect(() => {
     let live = true;
+    setFailed(false);
     loadProviders().then((next) => { if (live) setAnswer(next); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [state.instances]);
+  }, [state.instances, attempt]);
 
   if (!answer) {
-    return failed ? null : (
+    return (
       <Card label={t("models.directory.title")} data-settings-block="model-directory">
-        <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.loading")}
-        </div>
+        {failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : (
+          <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.loading")}
+          </div>
+        )}
       </Card>
     );
   }

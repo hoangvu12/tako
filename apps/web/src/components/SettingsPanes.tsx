@@ -471,7 +471,8 @@ function ConnectAiCards() {
   const { open } = useSubPage();
   const toDirectory = () => {
     const search = document.querySelector<HTMLInputElement>("[data-model-directory-search]");
-    search?.scrollIntoView({ block: "center" });
+    const directory = search ?? document.querySelector('[data-settings-block="model-directory"]');
+    directory?.scrollIntoView({ block: "center" });
     search?.focus({ preventScroll: true });
   };
   return (

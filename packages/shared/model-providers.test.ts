@@ -78,6 +78,7 @@ describe("connected providers", () => {
     expect(providerOfInstance({ instanceId: "claude", driverKind: "claudeAgent" })?.id).toBe("anthropic");
     expect(providerOfInstance({ instanceId: "chatgpt", driverKind: "codex" })?.id).toBe("openai");
     expect(providerOfInstance({ instanceId: "openrouter", driverKind: "openai-compat" })?.id).toBe("openrouter");
+    expect(providerOfInstance({ instanceId: "meta", driverKind: "meta" })?.id).toBe("meta");
     expect(providerOfInstance({ instanceId: "openai-compat-1", driverKind: "openai-compat", url: "https://api.groq.com/openai/v1" })?.id).toBe("groq");
     expect(providerOfInstance({ instanceId: "openai-compat-2", driverKind: "openai-compat", url: "https://acme.openai.azure.com/openai/v1" })?.id).toBe("azure");
     expect(providerOfInstance({ instanceId: "openai-compat-3", driverKind: "openai-compat", url: "http://127.0.0.1:8317/v1" })?.id).toBe("cliproxyapi");

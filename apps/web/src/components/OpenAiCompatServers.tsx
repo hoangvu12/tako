@@ -8,6 +8,7 @@ import { KEY_FIELD } from "./keys/KeyRow";
 import { KeyCheckNote } from "./keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "./keys/key-check-view";
 import { checkKey } from "./keys/key-save";
+import { askConfirm } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -103,6 +104,11 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
       .finally(() => setBusy(null));
   };
 
+  const remove = async (server: InstanceInfo) => {
+    if (!(await askConfirm({ title: t("accounts.removeTitle", { name: server.displayName }), body: t("apiInstances.removeBody"), confirmLabel: t("accounts.remove") }))) return;
+    run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}`, { method: "DELETE" }));
+  };
+
   /** One provider call with the key and first model as typed; an address it may not send a key to is left as before. */
   const verify = async (): Promise<KeyCheckView | null> => {
     setBusy("add");
@@ -167,7 +173,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
           </button>
           <button
             type="button"
-            onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}`, { method: "DELETE" }))}
+            onClick={() => void remove(server)}
             disabled={busy !== null}
             aria-label={t("apiInstances.remove", { name: server.displayName })}
             title={t("apiInstances.remove", { name: server.displayName })}
