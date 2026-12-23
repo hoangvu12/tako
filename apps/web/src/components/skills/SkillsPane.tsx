@@ -135,7 +135,7 @@ function UsedBy({ skill, bots }: { skill: AppSkillWire; bots: readonly Bot[] }):
   const names = listOf(users.map((bot) => bot.name));
   const shown = users.length > most ? whenMore : users.length;
   return (
-    <span role="img" aria-label={names} title={names} className="relative flex items-center gap-1 py-1">
+    <span role="img" aria-label={names} title={names} className="relative flex items-center gap-1">
       {users.slice(0, shown).map((bot) => <BotFace key={bot.id} bot={bot} size={20} />)}
       {users.length > shown && <span className="ms-0.5 tabular-nums">+{users.length - shown}</span>}
     </span>
