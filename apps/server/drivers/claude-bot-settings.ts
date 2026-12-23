@@ -113,7 +113,7 @@ function holdingBackOnly({ hooks, ...matcher }: Matcher): Matcher | undefined {
  * attribution, but nothing that could widen what the bot may do or change its account or model: of its permissions only the
  * deny and ask rules, of its hooks none that answers a permission request and no approval from one before a tool call, no
  * env name of Claude's own, and no plugins, whose skills the app doesn't manage. `names` are the person's servers that a
- * turn mounts under another name. */
+ * turn mounts under another name: a rule about one holds under both, for a project's server can have the first. */
 export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, names: ReadonlyArray<readonly [string, string]> = []): Settings {
   let parsed: unknown;
   try {
@@ -122,19 +122,19 @@ export function userSettingsFor(dir: string, processEnv: Record<string, string |
     return {};
   }
   if (!isObject(parsed)) return {};
-  const mounted = (text: string) => names.reduce((said, [theirs, name]) => {
+  const bothNames = (text: string) => [...new Set([text, names.reduce((said, [theirs, name]) => {
     const prefix = `mcp__${theirs.replace(/[^\w-]/g, "_")}`;
     return said === prefix ? `mcp__${name}` : said.replaceAll(`${prefix}__`, `mcp__${name}__`);
-  }, text);
+  }, text)])];
   const { permissions, env, hooks, enabledPlugins: _plugins, extraKnownMarketplaces: _marketplaces, ...rest } = carried(parsed, processEnv);
   return definedOnly({
     ...rest,
     hooks: entriesOf(hooks, (matchers, event) => {
       if (event === "PermissionRequest") return undefined;
-      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: mounted(entry.matcher) }));
+      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: bothNames(entry.matcher).join("|") }));
       return event === "PreToolUse" ? nonEmpty(own.map(holdingBackOnly).filter((entry) => entry !== undefined)) : own;
     }),
-    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).map(mounted) : undefined),
+    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).flatMap(bothNames) : undefined),
     env: entriesOf(env, (value, name) => /^(ANTHROPIC|CLAUDE)_/.test(name) ? undefined : value),
     attribution: entriesOf(parsed.attribution, (value, key) =>
       (key === "commit" || key === "pr") && typeof value === "string" || key === "sessionUrl" && typeof value === "boolean" ? value : undefined),

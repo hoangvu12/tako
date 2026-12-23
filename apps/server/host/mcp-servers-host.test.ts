@@ -255,8 +255,10 @@ it("a guest's turn gets none of them, and a thread for another computer's bot ge
 it("tells Codex which of its own entries are off for the bot, and Claude the names its servers go by here", () => {
   const { host } = setup({ boxed: false, bots: [QUINN], own: OWN });
   expect(host.turnFields(QUINN)).toEqual({
+    ownMcpNames: ["files", "docs", "down", "keyless"],
     codexMcpEntries: [{ theirName: "docs", on: false, standsFor: "docs" }, { theirName: "notes", on: false }],
     claudeMcpNames: [["Files At Home", "files"]],
   });
   expect(host.turnFields({ ...QUINN, mcpServers: undefined, mcpServersOff: undefined }).codexMcpEntries!.map((entry) => entry.on)).toEqual([true, true]);
+  expect(host.turnFields(SAGE, { files: {} }).ownMcpNames, "the bot's computer sent its own files server").toEqual(["docs", "down", "keyless"]);
 });

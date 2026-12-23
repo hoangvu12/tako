@@ -7818,7 +7818,7 @@ async function beginTurn(
         mentionTurn: tagged.length > 0,
         integrations,
         ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}), ...(takeComputerLikely(bot.id) && integrations.localComputer ? { preloadComputerTools: true } : {}),
-        ...settingsTurnFields(cfg), ...mcpServersHost.turnFields(mcpBot),
+        ...settingsTurnFields(cfg), ...mcpServersHost.turnFields(mcpBot, carried?.mcp),
         cwd,
         botSettingsFile: botSettingsFile(bot), projectSkills: skillsHost.projectSkills(bot, threadId, instance), chatBackups: (why) => chatBackups(quotaSwitchEnabled() ? limitTakeover.backups(bot.id, { instanceId, model }, why === "limit" ? "engine" : "provider", approvalModeFor(liveBot ?? bot), threadId) : startupBackups(ownBackups(), cfg.automaticRecovery), (id) => registry.get(id), engineName, instanceId),
       });

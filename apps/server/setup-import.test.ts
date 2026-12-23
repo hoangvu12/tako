@@ -76,6 +76,7 @@ function hostFor(options: { servers?: Record<string, unknown>; saveFails?: boole
   const saves: Array<Record<string, unknown>> = [];
   const host: SetupHost = {
     mcpServers: () => servers,
+    ownEntries: () => [],
     persistMcpServers: (next) => {
       if (options.saveFails) throw new Error("config.json could not be written");
       servers = next;

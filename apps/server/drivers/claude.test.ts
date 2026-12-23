@@ -1858,7 +1858,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.settings).not.toHaveProperty("enabledPlugins");
     expect(seen.settings).not.toHaveProperty("extraKnownMarketplaces");
     expect(seen.settings.attribution).toEqual({ commit: "", pr: "" });
-    expect(seen.settings.permissions.deny).toEqual(expect.arrayContaining(["Bash(rm -rf:*)", "mcp__my-notes__delete"]));
+    expect(seen.settings.permissions.deny).toEqual(expect.arrayContaining(["Bash(rm -rf:*)", "mcp__My_Notes__delete", "mcp__my-notes__delete"]));
     expect(seen.settings.permissions.ask).toEqual(["WebFetch"]);
     expect(seen.settings.permissions).not.toHaveProperty("allow");
     expect(seen.settings.permissions).not.toHaveProperty("defaultMode");
@@ -2242,6 +2242,26 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.mcpConfig.mcpServers.dusk).toMatchObject({ type: "http", url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\//) });
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
     expect(allowed).not.toContain("mcp__shop");
+  });
+
+  it("gives a thread its project's server over the person's own of that name, and the app's over both", async () => {
+    await create();
+    const dump = join(scratch, "project-over-own.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    const projectDir = join(scratch, "project-over-own");
+    mkdirSync(projectDir, { recursive: true });
+    const from = (place: string) => ({ command: "db-mcp", args: [place], env: {} });
+    writeFileSync(join(projectDir, ".mcp.json"), JSON.stringify({ mcpServers: { db: from("project"), "Team Notes": from("project"), shop: from("project") } }));
+
+    await instance.adapter.sendTurn({
+      threadId: "t-project-over-own", text: "hi", cwd: projectDir, ownMcpNames: ["db", "team-notes", "files"],
+      integrations: { custom: { db: from("person"), "team-notes": from("person"), files: from("person"), shop: from("app") } },
+    });
+    await recorder.until((e) => e.type === "turn.completed");
+
+    const { mcpServers } = JSON.parse(readFileSync(dump, "utf8")).mcpConfig as { mcpServers: Record<string, { env: Record<string, string> }> };
+    const mounted = Object.entries(mcpServers).flatMap(([name, { env }]) => (env?.DUSK_GATE_UPSTREAM ? [[name, JSON.parse(env.DUSK_GATE_UPSTREAM).args[0]]] : []));
+    expect(Object.fromEntries(mounted)).toEqual({ db: "project", "Team Notes": "project", files: "person", shop: "app" });
   });
 
   it("mounts a bot's own MCP server behind the result gate", async () => {

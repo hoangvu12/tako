@@ -11,6 +11,7 @@ import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFr
 import { withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
 import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
 import { importedMcpServerName, isRemoteMcpServer, MAX_MCP_SERVERS, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
+import type { OwnMcpEntry } from "./own-mcp-servers.ts";
 import { parseToml } from "./toml-lite.ts";
 import { annotateFact } from "./memory-facts.ts";
 import { factIdentity } from "./memory-entries.ts";
@@ -40,6 +41,8 @@ export interface SetupMachine {
 
 export interface SetupHost {
   mcpServers(): Record<string, unknown>;
+  /** The entries of the AI apps' files that every bot already has. */
+  ownEntries(): readonly OwnMcpEntry[];
   persistMcpServers(next: Record<string, unknown>): void;
   mcpConfigBusy: { get(): boolean; set(busy: boolean): void };
 }
@@ -673,31 +676,31 @@ export function foundTool(source: SetupSource, rawName: string, raw: Record<stri
   }
 }
 
-function findTools(machine: SetupMachine, current: Record<string, unknown>, sources?: readonly SetupSource[]) {
-  const existing = Object.entries(current).flatMap(([name, raw]) => {
+function findTools(machine: SetupMachine, host: SetupHost, sources?: readonly SetupSource[]) {
+  const current = host.mcpServers();
+  const own = host.ownEntries();
+  const found = setupPaths(machine).tools.flatMap((tool) => Object.entries(toolEntries(machine, tool) ?? {}).flatMap(([theirName, raw]) => {
+    const entry = isRecord(raw) ? foundTool(tool.source, theirName, raw) : null;
+    return entry ? [{ ...entry, listed: own.some((one) => one.same && one.source === tool.source && one.theirName === theirName) }] : [];
+  }));
+  const added = Object.entries(current).flatMap(([name, raw]) => {
     const parsed = parseStoredMcpServer(name, raw);
     return parsed.ok ? [identity(parsed.server)] : [];
   });
-  const takenNames = new Set(Object.keys(current));
-  const takenIds = new Set(existing);
+  const takenNames = new Set([...Object.keys(current), ...own.map((entry) => entry.name)]);
+  const takenIds = new Set([...added, ...found.filter((entry) => entry.listed).map((entry) => entry.identity)]);
   const seenNames = new Set<string>();
   const seenIds = new Set<string>();
   const fresh: FoundTool[] = [];
   const present: FoundTool[] = [];
   const conflicts: FoundTool[] = [];
-  for (const tool of setupPaths(machine).tools) {
-    if (sources && !sources.includes(tool.source)) continue;
-    const entries = toolEntries(machine, tool);
-    for (const [rawName, raw] of Object.entries(entries ?? {})) {
-      if (!isRecord(raw)) continue;
-      const found = foundTool(tool.source, rawName, raw);
-      if (!found || seenNames.has(found.name) || seenIds.has(found.identity)) continue;
-      seenNames.add(found.name);
-      seenIds.add(found.identity);
-      if (takenIds.has(found.identity)) present.push(found);
-      else if (takenNames.has(found.name)) conflicts.push(found);
-      else fresh.push(found);
-    }
+  for (const entry of found) {
+    if ((sources && !sources.includes(entry.source)) || seenNames.has(entry.name) || seenIds.has(entry.identity)) continue;
+    seenNames.add(entry.name);
+    seenIds.add(entry.identity);
+    if (takenIds.has(entry.identity)) present.push(entry);
+    else if (takenNames.has(entry.name)) conflicts.push(entry);
+    else fresh.push(entry);
   }
   return { fresh, present, conflicts };
 }
@@ -706,12 +709,12 @@ function importTools(machine: SetupMachine, host: SetupHost, sources?: readonly 
   const skipped = (tools: FoundTool[], reason: ToolSkip) => tools.map((tool) => ({ name: tool.name, reason }));
   // Single-flight with the MCP servers routes: a read of the list must not interleave with another save.
   if (host.mcpConfigBusy.get()) {
-    return { added: [], present: [], skipped: skipped(findTools(machine, host.mcpServers(), sources).fresh, "busy") };
+    return { added: [], present: [], skipped: skipped(findTools(machine, host, sources).fresh, "busy") };
   }
   host.mcpConfigBusy.set(true);
   try {
     const current = host.mcpServers();
-    const { fresh, present, conflicts } = findTools(machine, current, sources);
+    const { fresh, present, conflicts } = findTools(machine, host, sources);
     const room = Math.max(0, MAX_MCP_SERVERS - Object.keys(current).length);
     const adding = fresh.slice(0, room);
     let saved = true;
@@ -1043,9 +1046,8 @@ function findActivity(machine: SetupMachine): Partial<Record<ActivitySource, num
 }
 
 export function detectSetup(machine: SetupMachine, host: SetupHost): SetupDetection {
-  const current = host.mcpServers();
-  const tools = Object.keys(current).length < MAX_MCP_SERVERS
-    ? findTools(machine, current).fresh.map(({ name, source }) => ({ name, source }))
+  const tools = Object.keys(host.mcpServers()).length < MAX_MCP_SERVERS
+    ? findTools(machine, host).fresh.map(({ name, source }) => ({ name, source }))
     : [];
   const instructions = findInstructions(machine).map(({ name, source }) => ({ name, source }));
   const memory = findMemory(machine).map(({ source, files, notes, topics }) => ({ source, files, notes: notes.length, topics }));
@@ -1070,7 +1072,7 @@ export function applySetupImport(machine: SetupMachine, host: SetupHost, request
     try {
       return importTools(machine, host, request.sources);
     } catch {
-      return { added: [], present: [], skipped: failed(() => findTools(machine, host.mcpServers()).fresh.map((tool) => tool.name), "failed") };
+      return { added: [], present: [], skipped: failed(() => findTools(machine, host).fresh.map((tool) => tool.name), "failed") };
     }
   };
   const instructions = () => {

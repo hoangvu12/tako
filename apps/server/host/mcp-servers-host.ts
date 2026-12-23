@@ -169,12 +169,13 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       const bot = carried ? { ...threadBot, mcpServers: [], mcpServersOff: carried.mcpServersOff } : threadBot;
       return guest || (carried && !carried.mcpServersOff) ? withoutOwn(bot) : bot;
     },
-    /** What a turn of `bot` tells Claude and Codex about the entries in their own files. */
-    turnFields(bot: Bot): Pick<SendTurnInput, "codexMcpEntries" | "claudeMcpNames"> {
+    /** What a turn of `bot` tells Claude and Codex about the person's own servers. `carried` are the ones its computer sent. */
+    turnFields(bot: Bot, carried: Readonly<Record<string, unknown>> = {}): Pick<SendTurnInput, "ownMcpNames" | "codexMcpEntries" | "claudeMcpNames"> {
       const { servers, entries } = deps.own();
       const addedToBot = added(bot);
       const on = (name: string) => (Object.hasOwn(servers, name) ? !bot.mcpServersOff?.includes(name) : Object.hasOwn(addedToBot, name));
       return {
+        ownMcpNames: Object.keys(servers).filter((name) => !Object.hasOwn(carried, name)),
         codexMcpEntries: entries.filter((entry) => entry.source === "codex")
           .map(({ theirName, name, same }): CodexEntry => ({ theirName, on: on(name), ...(same ? { standsFor: name } : {}) })),
         claudeMcpNames: entries.filter((entry) => entry.source === "claudeCode" && entry.theirName !== entry.name)

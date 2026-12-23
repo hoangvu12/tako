@@ -53,6 +53,7 @@ import type {
 import { appMountFor, customServerGate, gateServer } from "../mcp-gate-config.ts";
 import { botBox } from "../bot-box/box.ts";
 import { claudeDenyRules, engineReadScope } from "./engine-read-scope.ts";
+import { importedMcpServerName } from "../../../packages/shared/mcp-name.ts";
 import { allowsTool, canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { newEventId, newId } from "../contracts.ts";
@@ -960,10 +961,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         mcpServers[name] = { ...server };
         botOwned.add(name);
       }
-      // --strict-mcp-config makes this the CLI's only MCP source, so the bot project's servers merge last, never shadowing
-      // another mount. Never for a guest: its folder could declare a command.
+      // --strict-mcp-config makes this the CLI's only MCP source, so the bot project's servers merge last, shadowing
+      // only the person's own. Never for a guest: its folder could declare a command.
       if (isolated && !turn.guestConfined && turn.cwd) {
+        const personal = new Set(turn.ownMcpNames);
         for (const [name, server] of Object.entries(projectMcpServers(turn.cwd))) {
+          const sameName = importedMcpServerName(name);
+          if (personal.delete(sameName) && botOwned.delete(sameName)) delete mcpServers[sameName];
           if (Object.hasOwn(mcpServers, name)) continue;
           mcpServers[name] = server;
           botOwned.add(name);

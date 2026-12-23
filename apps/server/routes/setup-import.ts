@@ -4,6 +4,7 @@ import { DATA_DIR, type AppConfig } from "../config.ts";
 import { channelLinks, lookForBots } from "../bot-move-local.ts";
 import type { MessengerStatus } from "../../../packages/shared/messengers.ts";
 import { lookForGrokBot, lookForNotes, removeOldCursorSignIn } from "../grok-local.ts";
+import { ownMcpServers } from "../own-mcp-servers.ts";
 import { applySetupImport, detectSetup, thisMachine, type SetupHost, type SetupMachine } from "../setup-import.ts";
 import { SETUP_SOURCES } from "../../../packages/shared/setup-import.ts";
 import type { BusyFlag } from "./config.ts";
@@ -49,6 +50,7 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
   const machine = deps.machine ?? thisMachine;
   const host: SetupHost = {
     mcpServers: () => deps.cfg.mcpServers ?? {},
+    ownEntries: () => ownMcpServers(deps.cfg.mcpServers ?? {}, machine()).entries,
     persistMcpServers: deps.persistMcpServers,
     mcpConfigBusy: deps.mcpConfigBusy,
   };

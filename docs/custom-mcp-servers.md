@@ -214,7 +214,9 @@ dusk bot, and only for the desktop app's own window there, it reads the
 `mcpServers` of Claude Code (only the top-level key of `~/.claude.json`),
 Claude Desktop, Cursor (`~/.cursor/mcp.json`) and Gemini CLI
 (`~/.gemini/settings.json`), and the `[mcp_servers.*]` tables of Codex's
-`config.toml`. Each server goes through the import parser, switched off;
+`config.toml`. Every bot already has the servers that are on there (see
+[below](#the-mcp-servers-of-your-own-ai-apps)), so it offers only those switched
+off in their app. Each goes through the import parser, switched off;
 one already here by command or address is left alone, a different server
 under a name already taken is skipped and named in the result, a name
 dusk bot keeps for itself (`browser`, `computer`, `data`…) gets an `mcp-`
@@ -336,7 +338,9 @@ AI apps here: Claude Code (the top-level `mcpServers` of `~/.claude.json`),
 Claude Desktop, Cursor, Codex, Gemini CLI, Windsurf and VS Code. They are in the
 same list, with the app each comes from, and you change them in that app. A
 server switched off there is left out, one that is in two apps shows once, and
-one you added here comes before the same one from an app.
+one you added here comes before the same one from an app. In a project whose
+`.mcp.json` has a server of the same name, a Claude bot gets the project's instead
+of the app's; one you added here still comes first.
 
 They are on for every bot. Turn one off for a bot on the bot's own page; it
 stays off for that bot (`mcpServersOff`) when the server moves to another app.

@@ -200,6 +200,8 @@ export interface SendTurnInput {
   cwd?: string;
   /** The MCP servers in Codex's own config.toml: whether this bot has each, and the `custom` server that is the same one. */
   codexMcpEntries?: ReadonlyArray<{ theirName: string; on: boolean; standsFor?: string }>;
+  /** The servers in `custom` that come from the person's AI apps: a project's own server of the same name goes before them. */
+  ownMcpNames?: readonly string[];
   /** The person's Claude Code servers that `custom` holds under another name: theirs, then the one in `custom`. */
   claudeMcpNames?: ReadonlyArray<readonly [string, string]>;
   /** The person's own Claude Code folder (`~/.claude`): the turn also follows its CLAUDE.md, and its settings.json's hooks,
