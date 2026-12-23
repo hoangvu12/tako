@@ -428,7 +428,7 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
       )}
       {refresh?.state === "failed" && <span role="alert" className="truncate text-[12px] leading-4 text-danger" title={refresh.reason}>{refresh.reason}</span>}
       <LabelAction data-panel-action="refresh-models" disabled={running || !engines.length} onClick={() => void run()}>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5">
           <RefreshCw size={13} aria-hidden="true" className={cn(running && "animate-spin")} />
           <SteadyLabel words={[t("models.refresh.running"), t("models.refresh")]}>{running ? t("models.refresh.running") : t("models.refresh")}</SteadyLabel>
         </span>
