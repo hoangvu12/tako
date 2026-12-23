@@ -61,6 +61,7 @@ export class CodexAppServer {
   leased = false;
   /** Closes when released: it may hold a thread another process now runs. */
   retiring = false;
+  onServerMessage: ((message: any) => void) | null = null;
   private sink: AppServerSink | null = null;
   private nextId = 1;
   private buffer = "";
@@ -152,6 +153,7 @@ export class CodexAppServer {
         else own.resolve(message.result);
         continue;
       }
+      this.onServerMessage?.(message);
       const phase = this.compactionPhase(message);
       if (phase) this.compacted(this, message.params.threadId, phase);
       if (this.sink) {

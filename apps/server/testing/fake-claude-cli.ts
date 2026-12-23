@@ -54,7 +54,8 @@
 //   FAKE_CLAUDE_TOOL_CALLS  JSON [{name, input?, ok?, hold?}] each turn calls before its reply (unset: one Bash call). A call
 //     with `hold` keeps running until FAKE_CLAUDE_RELEASE exists, sending a tool_progress every FAKE_CLAUDE_TOOL_PROGRESS_MS
 //     (default 30000) as 2.1.306 does; hold "busy" | "idle" | "network" also keeps a stand-in child process that burns CPU,
-//     sleeps, or holds a loopback TCP connection, as the call's command would
+//     sleeps, or holds a loopback TCP connection, as the call's command would. A Bash call with `run` really runs its
+//     command in the foreground, with the output file and the `stop_task` of 2.1.354
 //   FAKE_CLAUDE_TOOL_CALLS_FILE  path of the same JSON, read again each turn (a warm process's turns differ); missing: none.
 //     A call with `for: "text"` runs only on a turn whose own message holds that text, one with `unless: "text"` only on one that does not
 //   FAKE_CLAUDE_TOOL_CALLS_FOR  text: only a turn whose own message holds it runs FAKE_CLAUDE_TOOL_CALLS_FILE's calls, taking the file
@@ -196,7 +197,7 @@ const scriptedReplies = (() => {
   }
 })();
 type ScriptedHold = true | "busy" | "idle" | "network";
-type ScriptedToolCall = { name: string; id?: string; input: Record<string, unknown>; ok: boolean; output?: unknown; server?: string; hold?: ScriptedHold; ms?: number; for?: string; unless?: string };
+type ScriptedToolCall = { name: string; id?: string; input: Record<string, unknown>; ok: boolean; output?: unknown; server?: string; hold?: ScriptedHold; run?: true; ms?: number; for?: string; unless?: string };
 const HOLDS = new Set<unknown>([true, "busy", "idle", "network"]);
 const parseToolCalls = (raw: string | undefined): ScriptedToolCall[] | null => {
   if (raw === undefined) return null;
@@ -204,7 +205,7 @@ const parseToolCalls = (raw: string | undefined): ScriptedToolCall[] | null => {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return null;
     return parsed
-      .filter((call): call is { name: string; id?: unknown; input?: unknown; ok?: unknown; output?: unknown; server?: unknown; hold?: unknown; ms?: unknown; for?: unknown; unless?: unknown } => typeof call?.name === "string")
+      .filter((call): call is { name: string; id?: unknown; input?: unknown; ok?: unknown; output?: unknown; server?: unknown; hold?: unknown; run?: unknown; ms?: unknown; for?: unknown; unless?: unknown } => typeof call?.name === "string")
       .map((call) => ({
         name: call.name,
         ...(typeof call.id === "string" ? { id: call.id } : {}),
@@ -213,6 +214,7 @@ const parseToolCalls = (raw: string | undefined): ScriptedToolCall[] | null => {
         output: call.output,
         ...(typeof call.server === "string" ? { server: call.server } : {}),
         ...(HOLDS.has(call.hold) ? { hold: call.hold as ScriptedHold } : {}),
+        ...(call.run === true ? { run: true as const } : {}),
         ...(Number.isSafeInteger(call.ms) && (call.ms as number) > 0 ? { ms: call.ms as number } : {}),
         ...(typeof call.for === "string" ? { for: call.for } : {}),
         ...(typeof call.unless === "string" ? { unless: call.unless } : {}),
@@ -965,6 +967,41 @@ const playTaskNotificationTurn = (usage: object) => {
   out({ type: "result", is_error: false, stop_reason: "end_turn", origin: { kind: "task-notification" }, total_cost_usd: runningCost.total, usage: { input_tokens: 10, output_tokens: 5 } });
 };
 
+const runningTasks = new Map<string, () => void>();
+
+const answerStopTask = (request: { request_id?: unknown; request?: { task_id?: unknown } }) => {
+  const stop = runningTasks.get(String(request.request?.task_id));
+  out({ type: "control_response", response: stop
+    ? { subtype: "success", request_id: request.request_id, response: {} }
+    : { subtype: "error", request_id: request.request_id, error: "No such task" } });
+  stop?.();
+};
+
+const runForeground = (toolUseId: string, command: string, done: (reply: { ok: boolean; content: string }) => void) => {
+  const taskId = `b${toolUseId}`, task = { type: "system", task_id: taskId, session_id: sessionId };
+  const project = join(process.env.CLAUDE_CODE_TMPDIR ?? "/tmp", `claude-${process.getuid!()}`, process.cwd().replace(/[^a-zA-Z0-9]/g, "-"));
+  const folder = join(project, sessionId, "tasks");
+  const file = join(folder, `${taskId}.output`);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(file, "");
+  const child = spawn("/bin/sh", ["-c", command], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => appendFileSync(file, chunk));
+  let stopped = false;
+  runningTasks.set(taskId, () => {
+    stopped = true;
+    process.kill(-child.pid!, "SIGKILL");
+  });
+  out({ ...task, subtype: "task_started", tool_use_id: toolUseId, description: "scripted command", task_type: "local_bash", is_backgrounded: false });
+  child.on("close", (code) => {
+    runningTasks.delete(taskId);
+    const printed = readFileSync(file, "utf8");
+    out({ ...task, subtype: "task_updated", patch: { status: stopped ? "killed" : code === 0 ? "completed" : "failed", end_time: Date.now() } });
+    out({ ...task, subtype: "task_notification", tool_use_id: toolUseId, status: stopped ? "stopped" : code === 0 ? "completed" : "failed", output_file: file, summary: "scripted command" });
+    rmSync(project, { recursive: true });
+    done({ ok: code === 0, content: stopped ? `Exit code 137\n${printed}\n[killed]` : printed });
+  });
+};
+
 /** The scripted calls in order, each streamed as 2.1.306 does with --include-partial-messages and each held one running
  * until FAKE_CLAUDE_RELEASE exists. A held Bash call is a foreground task (2.1.353's task_started); moved to the
  * background, its tool_result says so, the steered messages are read and the next call starts while it runs on. */
@@ -981,12 +1018,12 @@ const playHeldCalls = (calls: ScriptedToolCall[], usage: object, done: () => voi
     event({ type: "content_block_stop", index: 0 });
     out({ type: "assistant", message: { id: `msg-${id}`, content: [{ type: "tool_use", id, name: call.name, input: call.input }], usage } });
     event({ type: "message_stop" });
-    const answer = () => {
-      const reply = call.server ? mcpToolCall(call.server, call.name, call.input) : { ok: call.ok, content: call.output ?? "" };
+    const answer = (reply = call.server ? mcpToolCall(call.server, call.name, call.input) : { ok: call.ok, content: call.output ?? "" }) => {
       out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: !reply.ok, content: reply.content }] } });
       // A model takes a moment to write its next call; back-to-back frames would only test the coalescing.
       setTimeout(() => next(index + 1), 600);
     };
+    if (call.run) return runForeground(id, String(call.input.command), answer);
     if (!call.hold) return answer();
     const standIn: ChildProcess | null = call.hold === true ? null : spawn(process.execPath, ["-e", STAND_INS[call.hold]], { stdio: "ignore" });
     const startedAt = Date.now();
@@ -1465,7 +1502,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     return;
   }
   const scriptedToolCalls = turnToolCalls(prompt);
-  if (scriptedToolCalls?.some((call) => call.hold)) {
+  if (scriptedToolCalls?.some((call) => call.hold || call.run)) {
     playHeldCalls(scriptedToolCalls, usage, () => {
       for (const text of replyParts) out({ type: "assistant", message: { content: [{ type: "text", text }], usage } });
       finish();
@@ -1584,9 +1621,10 @@ process.stdin.on("data", (c) => {
       continue;
     }
     if ((prompt as { type?: unknown } | null)?.type === "control_request") {
-      const request = prompt as { request_id?: unknown; request?: { subtype?: unknown; tool_use_id?: unknown } };
+      const request = prompt as { request_id?: unknown; request?: { subtype?: unknown; tool_use_id?: unknown; task_id?: unknown } };
       if (process.env.FAKE_CLAUDE_CONTROL_LOG) appendFileSync(process.env.FAKE_CLAUDE_CONTROL_LOG, `${line}\n`);
       if (request.request?.subtype === "background_tasks") answerBackgroundTasks(request);
+      else if (request.request?.subtype === "stop_task") answerStopTask(request);
       else if (request.request?.subtype === "side_question" && process.env.FAKE_CLAUDE_SIDE_QUESTION) answerSideQuestion(request.request_id);
       else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_QUICK_REPLY) {
         const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { capabilities: ["quick_reply_v1"] } } };

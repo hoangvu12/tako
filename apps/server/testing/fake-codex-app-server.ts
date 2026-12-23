@@ -1013,7 +1013,7 @@ process.stdin.on("data", (chunk) => {
               `"Get-Content -Raw -LiteralPath 'C:\\Users\\Ada\\workspaces\\${"very-long-folder\\".repeat(8)}NOTES.md'"`,
             ].join(" ")
           : (process.env.FAKE_CODEX_COMMAND_FILE ? readFileSync(process.env.FAKE_CODEX_COMMAND_FILE, "utf8").trim() : process.env.FAKE_CODEX_COMMAND) || "ls -la";
-        notify("item/started", { item: { id: "i1", type: "commandExecution", command } });
+        notify("item/started", { item: { id: "i1", type: "commandExecution", command, processId: "4711" } });
         if (process.env.FAKE_CODEX_RUN_COMMAND === "1") {
           const ran = spawnSync("/bin/sh", ["-c", command], { encoding: "utf8", timeout: 30_000 });
           const output = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
@@ -1177,6 +1177,10 @@ process.stdin.on("data", (chunk) => {
         }
         break;
       }
+      case "thread/backgroundTerminals/terminate":
+        out({ jsonrpc: "2.0", id: msg.id, result: { terminated: msg.params.processId === "4711" } });
+        notify("item/completed", { item: { id: "i1", type: "commandExecution", status: "failed", exitCode: -1, aggregatedOutput: (JSON.parse(process.env.FAKE_CODEX_COMMAND_OUTPUT ?? "[]") as string[]).join("") } });
+        break;
       default:
         if (msg.id !== undefined) out({ jsonrpc: "2.0", id: msg.id, result: {} });
     }
