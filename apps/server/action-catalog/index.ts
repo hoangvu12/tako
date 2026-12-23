@@ -32,8 +32,7 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
     reason: "Done in the desktop app with the person at it: a folder picker, a pairing code, a sign-in, or a file saved or opened there",
     actions: [
       "Add your own server", "Reach the linked server over SSH", "Connect this app to another computer", "Add a workspace",
-      "Locate or open a shared folder", "Move the app to Applications", "Export diagnostics or open the logs folder",
-      "Export the usage log for support",
+      "Locate or open a shared folder", "Move the app to Applications", "Save the logs or open their folder",
     ],
   },
   {
@@ -74,6 +73,8 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/vault/contacts", reason: "personal contact details the person keeps in Settings → Vault; a bot reads one field through vault_contact" },
   { prefix: "/api/connectors/sign-in-page/", reason: "the page an app's sign-in opens in the person's browser" },
   { prefix: "/api/testing/", reason: "exists only in tests" },
+  { prefix: "/api/app-skills", reason: "a bot uses manage_bot_skills" },
+  { prefix: "/api/bots/([\\w-]+)/skill", reason: "a bot uses manage_bot_skills and read_skill" },
   { prefix: "/api/cloud-send/", reason: "a bot moving between devices" },
   { prefix: "/api/sync/", reason: "the desktop app syncing shared folders" },
   { route: "/api/settings-sync", reason: "the desktop app carrying settings between places" },

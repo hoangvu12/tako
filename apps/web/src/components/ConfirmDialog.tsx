@@ -9,7 +9,7 @@ import { phoneApp } from "@/lib/store-app";
 import { flushSystemControls, wakeSystemControls } from "@/lib/system-control";
 import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
 import { closesOnBack } from "@/mobile/Sheet";
-import { rowButtonCls, rowDangerCls, rowHintCls, rowPrimaryCls } from "./ui/GrokDialog";
+import { mdDangerCls, mdPrimaryCls, mdSecondaryCls, rowHintCls } from "./ui/GrokDialog";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
 import type { Bot } from "@/state/store";
 import { useOff, useOffReason } from "./OfflineDevice";
@@ -261,12 +261,12 @@ export function ConfirmDialogCard({
         {reason && <p role="status" className={`m-0 ${rowHintCls}`}>{reason}</p>}
       </div>
       <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-3">
-        <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={`${rowButtonCls} flex-1`}>
+        <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={`${mdSecondaryCls} flex-1`}>
           {cancelLabel}
         </button>
         {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending || off}
-          className={`${rowButtonCls} flex-1`}>{alternative.label}</button>}
-        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending || off} className={`${danger ? rowDangerCls : rowPrimaryCls} flex-1`}>
+          className={`${mdSecondaryCls} flex-1`}>{alternative.label}</button>}
+        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending || off} className={`${danger ? mdDangerCls : mdPrimaryCls} flex-1`}>
           {confirmLabel}
         </button>
       </div>

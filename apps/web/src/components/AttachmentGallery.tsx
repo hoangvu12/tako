@@ -505,7 +505,7 @@ function ViewerThumbnail({ image, ...rest }: Omit<ComponentProps<typeof Attachme
 function SingleImage({ image, eager }: { image: PreviewImage; eager: boolean }) {
   const [box] = useState(() => reservedAspect(image.size ?? knownImageSize(image.src)));
   return (
-    <div className="max-w-full" style={{ width: `min(100%, ${Math.round(ALBUM_TILE * box.ratio)}px)` }}>
+    <div className="max-w-full" style={{ width: Math.round(ALBUM_TILE * box.ratio) }}>
       <ViewerThumbnail image={image} eager={eager} fit="cover" className="rounded-[12px] border-0" />
     </div>
   );

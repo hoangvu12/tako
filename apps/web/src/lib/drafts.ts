@@ -416,6 +416,14 @@ export function replaceDraftAttachment(
   return true;
 }
 
+export function takeDraftAttachment(id: string, attachmentId: string): Attachment | undefined {
+  const taken = getDraftAttachments(getStore(), id).find((attachment) => attachment.id === attachmentId);
+  if (!taken) return undefined;
+  markDraftEdited(id);
+  replaceDraftAttachment(id, attachmentId, null);
+  return taken;
+}
+
 export function changeDraftAttachmentPending(id: string, pending: boolean): void {
   const previous = attachmentPendingCounts.get(id) ?? 0;
   const next = pending ? previous + 1 : Math.max(0, previous - 1);

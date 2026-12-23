@@ -13,7 +13,7 @@ surface that has to feel like Operate: short, quiet, nothing to read twice.
 ## Now: the hello, signing in, one AI choice, then Dusk speaks first
 
 About 40% of sign-ups never sent a message, 128 people went on with no Mac permission granted, and almost half of Claude
-sign-ins were cancelled. The desktop first run is now three screens before the chat (it was up to seven: welcome,
+sign-ins were cancelled. The desktop first run is now up to four screens before the chat (it was up to seven: welcome,
 account, place, AI, bring, phone, permissions; for a while it was two, with the account asked later in the chat, which
 read as a missing step: "shouldnt it be sign in after the get started??", 2026-11-26):
 
@@ -44,6 +44,12 @@ read as a missing step: "shouldnt it be sign in after the get started??", 2026-1
    is ready as soon as anything is connected; with nothing connected it goes on with the free model and a quiet line
    says "Your bots use the free model until you connect one." While the free model downloads Continue waits; with no
    free model coming, **Set up later** goes on.
+
+4. **Bring your skills** (`SkillsStep.tsx`), shown only when the AI apps on this computer have skills the app's list
+   does not. They are looked up while the hello shows, and the step before waits for that look. With 13 or more: a search,
+   "You use these most" (Claude Code's own count, up to four, ticked), then the rest per app; with fewer, one plain list.
+   What is ticked comes into the app's list, on for the bot whose chat opens next. **Not now** goes on; Settings →
+   Skills and any bot can do the same later.
 
 Then the chat: Dusk says one message and shows one question card, "What should we start with?", with three first jobs
 fitted to what is connected (`introAsks`: Summarize my inbox, What's on my calendar today?, Help me plan my week, Watch

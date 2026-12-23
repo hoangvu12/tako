@@ -9,6 +9,7 @@ import { connectProvider, listModels, placeLine, type ProviderFields, type Provi
 import { keyCheckView, type KeyCheckView } from "../keys/key-check-view";
 import { KeyCheckNote } from "../keys/KeyCheckNote";
 import { cleanKey } from "../keys/key-save";
+import { keyedInApiKeys } from "../keys/key-catalog";
 import { FormDialog, FormField } from "../ListRows";
 import { DisconnectProvider } from "../EnginesSettings";
 import { engineReady } from "../EngineLibrary";
@@ -17,7 +18,6 @@ import { aiTiles, type AiTileId } from "../onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "../onboarding/SignInPill";
 import { textFieldCls } from "../ui/GrokDialog";
 
-const FIELD = cn(textFieldCls, "bg-ink/[0.04]");
 
 const SIGN_IN_TILE: Partial<Record<string, AiTileId>> = { anthropic: "claude", openai: "chatgpt", google: "antigravity", xai: "grok" };
 
@@ -51,6 +51,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
   const [error, setError] = useState<string | null>(null);
   const needsKey = !provider.keyless;
   const connected = provider.connected.flatMap((id) => state.instances.filter((instance) => instance.instanceId === id));
+  const keyInApiKeys = needsKey && !connected.length && keyedInApiKeys(provider.id, state.config);
   const [another, setAnother] = useState(false);
   // a second key of the same provider is its own connection, so it gets a name a bot's Key row can show
   const keyed = connected.filter((instance) => instance.access === "api");
@@ -133,8 +134,8 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
     <FormDialog
       data-panel-modal="connect-provider"
       title={t("models.connect.title", { name: provider.label })}
-      description={[provider.note, placeLine(place)].filter(Boolean).join(" ")}
-      saveLabel={busy ? t("models.connect.saving") : t("models.connect.save")}
+      description={[provider.note, placeLine(place), keyInApiKeys && t("models.connect.inApiKeys", { name: provider.label })].filter(Boolean).join(" ")}
+      saveLabel={t("models.connect.save")} busyLabel={t("models.connect.saving")}
       canSave={ready}
       busy={busy}
       error={error}
@@ -158,13 +159,13 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
       {(provider.fields ?? []).map((field) => (
         <FormField key={field.id} label={field.optional ? t("models.connect.optional", { label: field.label }) : field.label}>
           <input data-connect-field={field.id} value={fields[field.id] ?? ""} onChange={(event) => set(field.id, event.target.value)}
-            placeholder={field.placeholder} spellCheck={false} autoComplete="off" className={cn(FIELD, field.id !== "model" && "font-mono text-[12px] placeholder:font-sans")} />
+            placeholder={field.placeholder} spellCheck={false} autoComplete="off" className={cn(textFieldCls, field.id !== "model" && "font-mono text-[12px] placeholder:font-sans")} />
         </FormField>
       ))}
       {needsKey && keyed.length > 0 && (
         <FormField label={t("models.connect.keyName")}>
           <input data-connect-key-name value={name} onChange={(event) => setName(event.target.value)} maxLength={80}
-            placeholder={nameHint} spellCheck={false} autoComplete="off" className={FIELD} />
+            placeholder={nameHint} spellCheck={false} autoComplete="off" className={textFieldCls} />
         </FormField>
       )}
       {needsKey && (
@@ -177,7 +178,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
               setKey(pasted);
               void verify(fields, pasted);
             }}
-            placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" className={cn(FIELD, "font-mono text-[12px] placeholder:font-sans")} />
+            placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" className={cn(textFieldCls, "font-mono text-[12px] placeholder:font-sans")} />
         </FormField>
       )}
       <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] leading-4">

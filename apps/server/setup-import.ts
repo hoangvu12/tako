@@ -1,21 +1,16 @@
-// The welcome flow's "Bring what you already use": finds the skills and MCP servers of a person's other AI tools on
-// this computer and brings them in. It opens only the paths setupPaths names, plus the text files inside each skill
-// folder; credential, session and history files are never listed, opened or copied, and nothing found is uploaded.
-// A link out of a skills folder is followed only while it stays in the home folder, out of the folders macOS guards
-// and out of the tools' own logins and history. Skills are copied once into this computer's imported skills, which every bot uses (imported-skills.ts);
-// MCP servers go through the same parser as Plugins → MCP servers → Paste config, switched off.
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, statSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
-import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSkip, SkillSource, ToolSkip } from "../../packages/shared/setup-import.ts";
+import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSource } from "../../packages/shared/setup-import.ts";
+import { SETUP_APP_NAMES } from "../../packages/shared/setup-import.ts";
 import { holdsCredential, redactSecretsInText } from "../../packages/shared/redact.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { isSkillName, parseSkillMd, scanSkillText, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue, type ParsedSkill } from "../../packages/shared/skill-md.ts";
-import { importedSkillIntact, readImportedSkills, storeImportedSkills, type ImportedSkillEntry, type ImportedSkillInput } from "./imported-skills.ts";
-import { importedMcpServerName, isRemoteMcpServer, MAX_MCP_SERVERS, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
+import { completeSkillMd, firstLineWithWords, isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue } from "../../packages/shared/skill-md.ts";
+import { revisionOf, withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
+import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
 import { parseToml } from "./toml-lite.ts";
 import { annotateFact } from "./memory-facts.ts";
 import { factIdentity } from "./memory-entries.ts";
@@ -41,15 +36,6 @@ export interface SetupMachine {
   platform: NodeJS.Platform;
   env: Record<string, string | undefined>;
   fs: SetupFs;
-}
-
-/** What finding and bringing in need from the server. Skills need nothing from it: they are kept once for every bot. */
-export interface SetupHost {
-  mcpServers(): Record<string, unknown>;
-  persistMcpServers(next: Record<string, unknown>): void;
-  mcpConfigBusy: { get(): boolean; set(busy: boolean): void };
-  /** "Also use my Claude Code MCP servers" is on: Claude bots already run Claude Code's own, so they are not offered. */
-  claudeUserMcp?(): boolean;
 }
 
 const nodeFs: SetupFs = {
@@ -110,25 +96,28 @@ export const INSTRUCTIONS_MAX_BYTES = 64 * 1024;
 const CLAUDE_JSON_MAX_BYTES = 256 * 1024 * 1024;
 
 /** Every path finding reads, and nothing else. */
-export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "env">) {
-  const { home, platform, env } = machine;
+export function setupPaths(machine: SetupMachine) {
+  const { home, platform, env, fs } = machine;
   const absolute = (value: string | undefined) => (value && isAbsolute(value) ? value : null);
   const codexHome = absolute(env.CODEX_HOME) ?? join(home, ".codex");
   const desktop = platform === "darwin" ? join(home, "Library", "Application Support", "Claude")
     : platform === "win32" ? join(absolute(env.APPDATA) ?? join(home, "AppData", "Roaming"), "Claude")
       : join(home, ".config", "Claude");
   const codexLabel = codexHome === join(home, ".codex") ? "~/.codex/skills" : "$CODEX_HOME/skills";
+  const piDir = piAgentDir(env, home);
   const vscode = platform === "darwin" ? join(home, "Library", "Application Support", "Code", "User")
     : platform === "win32" ? join(absolute(env.APPDATA) ?? join(home, "AppData", "Roaming"), "Code", "User")
       : join(home, ".config", "Code", "User");
   return {
     codexHome,
+    piDir,
     skills: [
       { source: "claudeCode", root: join(home, ".claude", "skills"), label: "~/.claude/skills" },
       { source: "codex", root: join(codexHome, "skills"), label: codexLabel },
       // Codex's newer user skills folder, which OpenHands reads too
       { source: "codex", root: join(home, ".agents", "skills"), label: "~/.agents/skills" },
       { source: "openhands", root: join(home, ".openhands", "skills"), label: "~/.openhands/skills" },
+      ...[join(piDir, "skills"), ...piSettingsSkillFolders(piDir, home, (path) => fs.read(path, CONFIG_MAX_BYTES)?.toString("utf8") ?? "")].map((root) => ({ source: "pi" as const, root, label: root.startsWith(join(home, "")) ? join("~", relative(home, root)) : root })),
     ] satisfies Array<{ source: SkillSource; root: string; label: string }>,
     /** The tools' saved commands, prompts and workflows: one file each, brought in as a skill. */
     commands: [
@@ -160,17 +149,15 @@ export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "en
     /** Looked at for when each app was last used, by their change time only: never listed or opened. */
     activity: {
       claudeCode: [join(home, ".claude", "history.jsonl"), join(home, ".claude", "projects"), join(home, ".claude", "CLAUDE.md"), join(home, ".claude", "skills"), join(home, ".claude", "agents")],
-      claudeDesktop: [join(desktop, "claude_desktop_config.json")],
       codex: [join(codexHome, "history.jsonl"), join(codexHome, "sessions"), join(codexHome, "AGENTS.md"), join(codexHome, "skills"), join(home, ".agents", "skills")],
-      cursor: [join(home, ".cursor", "mcp.json"), join(home, ".cursor", "rules")],
       gemini: [join(home, ".gemini", "tmp"), join(home, ".gemini", "history"), join(home, ".gemini", "GEMINI.md"), join(home, ".gemini", "commands")],
       windsurf: [join(home, ".codeium", "windsurf"), join(home, ".codeium", "windsurf", "memories"), join(home, ".codeium", "windsurf", "global_workflows")],
-      vscode: [join(vscode, "mcp.json")],
       openhands: [join(home, ".openhands")],
+      pi: [join(piDir, "skills")],
       openclaw: [join(home, ".openclaw"), join(home, ".openclaw", "workspace"), join(home, ".openclaw", "agents")],
       hermes: [join(home, ".hermes", "state.db"), join(home, ".hermes", "sessions"), join(home, ".hermes", "memories")],
       openmausbot: [join(home, ".openmausbot"), join(home, ".opengrokbot")],
-    } satisfies Record<ActivitySource, string[]>,
+    } satisfies Partial<Record<ActivitySource, string[]>>,
     /** Where each app keeps its conversations: listed by name and dated by change time, never opened. */
     usage: {
       claudeCode: { root: join(home, ".claude", "projects"), shape: "projectFiles" },
@@ -186,22 +173,22 @@ export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "en
   };
 }
 
-interface FoundSkill {
+export interface FoundSkill {
   name: string;
   source: SkillSource;
-  parsed: ParsedSkill;
+  description: string;
   /** The folder it is read from; null for a command made into a skill, which is one file. */
   folder: string | null;
-  /** The tool's skills folder, and the skill's own folder in it. */
-  root: string;
-  origin: string;
-  /** Where it came from, as the bot's Skills settings show it. */
+  origins: Array<{ app: SkillSource; path: string }>;
   label: string;
-  text: string;
-  sha256: string;
+  skillMd: string;
+  /** Codex (0.179.0) and Pi (1.5.2) load a skill without a name, but none without a description. */
+  describesItself: boolean;
 }
 
-const MAX_SKILL_FOLDERS = 500;
+const MAX_SKILL_FOLDERS = 2_000;
+/** As deep as Codex (0.179.0) looks. */
+const DEEPEST_SKILL_FOLDER = 6;
 
 const SECRET_WORDS = /(?:^|[^a-z])(?:o?auth|tokens?|sessions?|cookies?|passw\w*|secrets?|credentials?|api[-_]?keys?|keys?|bearer|storage[-_]?state|service[-_]?accounts?|private[-_]?keys?)(?:[^a-z]|$)/;
 const SECRET_FOLDERS = /^(?:secrets?|credentials?|sessions?|cookies?|tokens?|keys?|private[-_]?keys?|service[-_]?accounts?)$/;
@@ -223,8 +210,7 @@ const GUARDED_HOME_FOLDERS = new Set(["desktop", "documents", "downloads", "libr
 const MAX_LINK_HOPS = 16;
 
 interface Places {
-  /** The home folder as given and as it really is: nothing outside them is looked at. */
-  homes: string[];
+  allowedRoots: string[];
   darwin: boolean;
   /** Where the tools keep their logins and history. */
   toolHomes: string[];
@@ -239,17 +225,17 @@ const within = (base: string, path: string) => {
 };
 const samePath = (a: string, b: string) => relative(a, b) === "";
 
-/** Where `path` really is, each link followed one at a time while it stays in the home folder and out of the folders
+/** Where `path` really is, each link followed one at a time while it stays in an allowed root and out of the folders
  * macOS guards; null when a link leads anywhere else, or nothing is there. Nothing outside is ever looked at. */
-function locate(machine: SetupMachine, places: Pick<Places, "homes" | "darwin">, path: string): { path: string; info: Stats } | null {
+function locate(machine: SetupMachine, places: Pick<Places, "allowedRoots" | "darwin">, path: string): { path: string; info: Stats } | null {
   let current = resolve(path);
   for (let hops = 0; hops <= MAX_LINK_HOPS; hops++) {
-    const home = places.homes.find((candidate) => within(candidate, current));
-    if (!home) return null;
-    const parts = relative(home, current).split(/[\\/]/).filter(Boolean);
+    const root = places.allowedRoots.find((candidate) => within(candidate, current));
+    if (!root) return null;
+    const parts = relative(root, current).split(/[\\/]/).filter(Boolean);
     if (places.darwin && parts.length && GUARDED_HOME_FOLDERS.has(parts[0]!.toLowerCase())) return null;
-    let at = home;
-    let info = machine.fs.lstat(home);
+    let at = root;
+    let info = machine.fs.lstat(root);
     let next: string | null = null;
     for (let index = 0; index < parts.length && next === null; index++) {
       at = join(at, parts[index]!);
@@ -269,64 +255,79 @@ function locate(machine: SetupMachine, places: Pick<Places, "homes" | "darwin">,
 
 function placesFor(machine: SetupMachine): Places {
   const real = machine.fs.realpath(machine.home);
-  const homes = [...new Set([machine.home, ...(real ? [real] : [])])];
+  const spellings = [...new Set([machine.home, ...(real ? [real] : [])])], paths = setupPaths(machine);
+  const allowedRoots = [...new Set([...spellings, paths.codexHome, paths.piDir])];
   const darwin = machine.platform === "darwin";
   /** A path under the home folder in each of its spellings, and where it really is. */
   const forms = (path: string) => {
     const rel = relative(machine.home, path);
-    const spellings = rel.startsWith("..") || isAbsolute(rel) ? [path] : homes.map((home) => join(home, rel));
-    const found = locate(machine, { homes, darwin }, path);
-    return [...new Set([...spellings, ...(found ? [found.path] : [])])];
+    const spelled = rel.startsWith("..") || isAbsolute(rel) ? [path] : spellings.map((home) => join(home, rel));
+    const found = locate(machine, { allowedRoots, darwin }, path);
+    return [...new Set([...spelled, ...(found ? [found.path] : [])])];
   };
-  const paths = setupPaths(machine);
-  const toolHomes = [join(machine.home, ".claude"), paths.codexHome, join(machine.home, ".gemini"), join(machine.home, ".cursor")].flatMap(forms);
+  const toolHomes = [join(machine.home, ".claude"), paths.codexHome, paths.piDir, join(machine.home, ".gemini"), join(machine.home, ".cursor")].flatMap(forms);
   const roots = new Map<string, string>();
   for (const { root } of paths.skills) {
-    const found = locate(machine, { homes, darwin }, root);
+    const found = locate(machine, { allowedRoots, darwin }, root);
     // A skills folder that is the home folder or a tool's own folder (or holds one) would list their private files.
-    if (!found?.info.isDirectory() || homes.some((home) => within(found.path, home)) || toolHomes.some((tool) => within(found.path, tool))) continue;
+    if (!found?.info.isDirectory() || allowedRoots.some((allowed) => within(found.path, allowed)) || toolHomes.some((tool) => within(found.path, tool))) continue;
     roots.set(root, found.path);
   }
-  return { homes, darwin, toolHomes, roots, skillRoots: [...roots.keys()].flatMap(forms) };
+  return { allowedRoots, darwin, toolHomes, roots, skillRoots: [...roots.keys()].flatMap(forms) };
 }
 
 /** A skill folder must stay a skill folder wherever its link leads: never a skills folder itself, nor a place in a
- * tool's own folder (~/.claude, $CODEX_HOME, ~/.gemini, ~/.cursor) outside its skills. */
+ * tool's own folder (~/.claude, $CODEX_HOME, Pi's agent folder, ~/.gemini, ~/.cursor) outside its skills. */
 function skillFolderAllowed(places: Places, real: string): boolean {
-  if (places.homes.some((home) => within(real, home)) || places.skillRoots.some((root) => samePath(root, real))) return false;
+  if (places.allowedRoots.some((allowed) => within(real, allowed)) || places.skillRoots.some((root) => samePath(root, real))) return false;
   return !places.toolHomes.some((tool) => within(tool, real)) || places.skillRoots.some((root) => within(root, real));
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** Skill folders with a valid SKILL.md, Claude Code's first; a name found twice keeps its first folder. */
-function findSkills(machine: SetupMachine): FoundSkill[] {
-  const places = placesFor(machine);
-  const found: FoundSkill[] = [];
-  const names = new Set<string>();
-  for (const { source, root, label } of setupPaths(machine).skills) {
-    const real = places.roots.get(root);
-    if (!real) continue;
+function skillFoldersIn(machine: SetupMachine, places: Places, root: string): Array<{ path: string; folder: string }> {
+  const real = places.roots.get(root), found: Array<{ path: string; folder: string }> = [];
+  if (!real) return found;
+  const toLook = [{ path: "", folder: real, depth: 1 }], looked = new Set([real]);
+  let left = MAX_SKILL_FOLDERS;
+  for (const { path, folder, depth } of toLook) {
     // Dot folders hold the tools' own built-in skills (Codex's .system), not the person's.
-    const folders = (machine.fs.readdir(real) ?? []).filter((folder) => !folder.startsWith(".")).sort().slice(0, MAX_SKILL_FOLDERS);
-    for (const folder of folders) {
-      const dir = locate(machine, places, join(real, folder));
+    for (const name of (machine.fs.readdir(folder) ?? []).filter((one) => !one.startsWith(".") && !SKIPPED_FOLDERS.has(one.toLowerCase())).sort()) {
+      const info = machine.fs.lstat(join(folder, name));
+      if (!info?.isDirectory() && !info?.isSymbolicLink()) continue;
+      if (left-- <= 0) return found;
+      const dir = locate(machine, places, join(folder, name));
       if (!dir?.info.isDirectory() || !skillFolderAllowed(places, dir.path)) continue;
-      const bytes = machine.fs.read(join(dir.path, "SKILL.md"), SKILL_FILE_MAX_BYTES, false);
-      const text = bytes ? utf8(bytes) : null;
-      const parsed = text === null ? null : parseSkillMd(text);
-      if (!parsed || "error" in parsed || names.has(parsed.name)) continue;
-      names.add(parsed.name);
-      found.push({
-        name: parsed.name, source, parsed, folder: dir.path, root, origin: join(root, folder), label: `${label}/${folder}`, text: text!, sha256: sha256(text!),
-      });
+      const below = path ? `${path}/${name}` : name;
+      if (machine.fs.lstat(join(dir.path, "SKILL.md"))) found.push({ path: below, folder: dir.path });
+      else if (depth < DEEPEST_SKILL_FOLDER && !secretName(name) && !looked.has(dir.path)) {
+        looked.add(dir.path);
+        toLook.push({ path: below, folder: dir.path, depth: depth + 1 });
+      }
     }
   }
-  for (const command of findCommands(machine, places)) {
-    if (names.has(command.name)) continue;
-    names.add(command.name);
-    found.push(command);
+  return found;
+}
+
+export function findSkills(machine: SetupMachine): FoundSkill[] {
+  const places = placesFor(machine);
+  const found: FoundSkill[] = [];
+  const revision = (skill: FoundSkill) => revisionOf(foundSkillText(machine, skill).text);
+  const add = (skill: FoundSkill) => {
+    const same = found.find((one) => one.name === skill.name && one.skillMd === skill.skillMd && (one.folder === skill.folder || revision(one) === revision(skill)));
+    if (same) same.origins.push(...skill.origins);
+    else if (skill.folder || !found.some((one) => one.name === skill.name && one.source === skill.source)) found.push(skill);
+  };
+  for (const { source, root, label } of setupPaths(machine).skills) {
+    for (const { path, folder } of skillFoldersIn(machine, places, root)) {
+      const bytes = machine.fs.read(join(folder, "SKILL.md"), SKILL_FILE_MAX_BYTES, false);
+      const text = bytes ? utf8(bytes) : null, skillMd = text === null ? null : completeSkillMd(text, commandSkillName(basename(path)));
+      const parsed = skillMd === null ? null : parseSkillMd(skillMd);
+      if (!parsed || "error" in parsed) continue;
+      add({ name: parsed.name, source, description: parsed.description, folder, origins: [{ app: source, path: join(root, path) }], label: `${label}/${path}`, skillMd: skillMd!, describesItself: Boolean(readSkillFrontmatter(text!)?.fields.description) });
+    }
   }
+  for (const command of findCommands(machine, places)) add(command);
   return found;
 }
 
@@ -344,8 +345,7 @@ export function commandSkillName(path: string): string {
 export function commandSkillMd(input: { name: string; app: string; call: string; command: string; description: string; body: string }): string | null {
   const body = input.body.trim();
   if (!body || !isSkillName(input.name)) return null;
-  const first = body.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find(Boolean) ?? input.name;
-  const description = (input.description.trim() || first).replace(/\s+/g, " ").slice(0, 1_000);
+  const description = (input.description.trim() || firstLineWithWords(body) || input.name).replace(/\s+/g, " ").slice(0, 1_000);
   const placeholder = /\$ARGUMENTS|\$[1-9]\b|\{\{args\}\}/.test(body);
   const lead = input.call
     ? `This was the ${input.call}${input.command} command in ${input.app}.${placeholder ? " Where it says $ARGUMENTS, $1 to $9 or {{args}}, use what the person asked for." : ""}`
@@ -364,7 +364,9 @@ function findCommands(machine: SetupMachine, places: Places): FoundSkill[] {
       const info = machine.fs.lstat(join(dir.path, name));
       if (info?.isFile()) files.push(name);
       else if (info?.isDirectory() && !SKIPPED_FOLDERS.has(name.toLowerCase())) {
-        for (const inner of (machine.fs.readdir(join(dir.path, name)) ?? []).filter((one) => !one.startsWith(".")).sort()) files.push(`${name}/${inner}`);
+        const inside = (machine.fs.readdir(join(dir.path, name)) ?? []).filter((one) => !one.startsWith(".")).sort();
+        const isSkillFolder = inside.some((one) => one.toLowerCase() === "skill.md");
+        if (!isSkillFolder) files.push(...inside.map((one) => `${name}/${one}`));
       }
     }
     for (const file of files.filter((one) => (format === "toml" ? /\.toml$/i : /\.md$/i).test(one) && !secretName(one.split("/").pop()!)).slice(0, MAX_COMMANDS)) {
@@ -392,7 +394,7 @@ function findCommands(machine: SetupMachine, places: Places): FoundSkill[] {
       const text = commandSkillMd({ name, app, call, command, description, body });
       const parsed = text === null ? null : parseSkillMd(text);
       if (!parsed || "error" in parsed) continue;
-      found.push({ name, source, parsed, folder: null, root, origin: join(root, file), label: `${label}/${file}`, text: text!, sha256: sha256(text!) });
+      found.push({ name, source, description: parsed.description, folder: null, origins: [{ app: source, path: join(root, file) }], label: `${label}/${file}`, skillMd: text!, describesItself: true });
     }
   }
   return found;
@@ -414,15 +416,8 @@ export const SKILL_COPY_LIMITS = {
   fileBytes: 512 * 1024,
   skillBytes: 4 * 1024 * 1024,
   skillFiles: 200,
-  totalBytes: 48 * 1024 * 1024,
   depth: 6,
 };
-
-interface SkillFile {
-  path: string;
-  content: string;
-  executable: boolean;
-}
 
 function textFile(name: string): boolean {
   const lower = name.toLowerCase();
@@ -431,7 +426,7 @@ function textFile(name: string): boolean {
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
-function utf8(bytes: Buffer): string | null {
+export function utf8(bytes: Buffer): string | null {
   try {
     const text = decoder.decode(bytes);
     return text.includes("\u0000") ? null : text;
@@ -442,7 +437,7 @@ function utf8(bytes: Buffer): string | null {
 
 /** The text files beside SKILL.md, within the limits. Links are never followed, a file with another hard link (which
  * may be a credential elsewhere) is not read, and one holding a credential is not copied; anything left out is counted. */
-function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { files: SkillFile[]; leftOut: number } {
+function skillFiles(fs: SetupFs, dir: string): { files: SkillFile[]; leftOut: number } {
   const files: SkillFile[] = [];
   let leftOut = 0;
   let bytes = 0;
@@ -468,7 +463,7 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
         else walk(full, path, depth + 1);
       } else if (info.isFile()) {
         const fits = textFile(name) && info.size <= SKILL_COPY_LIMITS.fileBytes && files.length < SKILL_COPY_LIMITS.skillFiles &&
-          bytes + info.size <= SKILL_COPY_LIMITS.skillBytes && budget.bytes + info.size <= SKILL_COPY_LIMITS.totalBytes;
+          bytes + info.size <= SKILL_COPY_LIMITS.skillBytes;
         const raw = fits ? fs.read(full, SKILL_COPY_LIMITS.fileBytes, false, true) : null;
         const content = raw ? utf8(raw) : null;
         if (content === null || holdsCredential(content)) {
@@ -477,7 +472,6 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
         }
         files.push({ path, content, executable: (info.mode & 0o111) !== 0 });
         bytes += raw!.length;
-        budget.bytes += raw!.length;
       }
     }
   };
@@ -485,101 +479,16 @@ function skillFiles(fs: SetupFs, dir: string, budget: { bytes: number }): { file
   return { files, leftOut };
 }
 
-/** The same skill from the same folder, already here and unchanged. */
-function alreadyHere(skill: FoundSkill, held: ImportedSkillEntry | undefined): boolean {
-  return Boolean(held) && held!.origin === skill.origin && held!.sha256 === skill.sha256 && importedSkillIntact(skill.name, held!);
+export function foundSkillText(machine: SetupMachine, skill: Pick<FoundSkill, "folder" | "skillMd">): { text: SkillText; leftOut: number } {
+  const { files, leftOut } = skill.folder ? skillFiles(machine.fs, skill.folder) : { files: [], leftOut: 0 };
+  const text = withDistinctPaths({ skillMd: skill.skillMd, files });
+  return { text, leftOut: leftOut + files.length - text.files.length };
 }
 
-/** New, or changed since it was brought in; a name another folder's skill already holds is not offered. */
-function freshSkill(skill: FoundSkill, held: ImportedSkillEntry | undefined): boolean {
-  return !held || (held.origin === skill.origin && !alreadyHere(skill, held));
-}
-
-const MAX_WARNINGS = 20;
-
-/** The scan over SKILL.md and every file copied beside it, which can hold the same instructions. */
-function skillWarnings(skillMd: string, files: readonly SkillFile[]): string[] {
-  const all = [...scanSkillText(skillMd), ...files.flatMap((file) => scanSkillText(file.content).map((warning) => `${file.path}: ${warning}`))];
-  const unique = [...new Set(all)];
-  return unique.length > MAX_WARNINGS ? [...unique.slice(0, MAX_WARNINGS), `${unique.length - MAX_WARNINGS} more warnings in its files`] : unique;
-}
-
-/** A found skill as an import stores it: SKILL.md and the text files beside it, with the scan's warnings. */
-function skillInput(machine: SetupMachine, skill: FoundSkill, budget: { bytes: number }): { input: ImportedSkillInput; leftOut: number } {
-  const copy = skill.folder ? skillFiles(machine.fs, skill.folder, budget) : { files: [], leftOut: 0 };
-  return {
-    leftOut: copy.leftOut,
-    input: {
-      name: skill.name,
-      skillMd: skill.text,
-      files: copy.files,
-      entry: {
-        description: skill.parsed.description,
-        source: skill.source,
-        root: skill.root,
-        origin: skill.origin,
-        label: skill.label,
-        sha256: skill.sha256,
-        warnings: skillWarnings(skill.text, copy.files),
-        ...(skill.parsed.license ? { license: skill.parsed.license } : {}),
-        ...(skill.parsed.compatibility ? { compatibility: skill.parsed.compatibility } : {}),
-      },
-    },
-  };
-}
-
-/** The person's own Claude Code skills, read as an import reads them, for a server that cannot see this computer's
- * ~/.claude/skills: it keeps them as imported skills. */
-export function claudeCodeSkillInputs(machine: SetupMachine = thisMachine()): ImportedSkillInput[] {
-  const budget = { bytes: 0 };
-  return findSkills(machine).filter((skill) => skill.source === "claudeCode" && skill.folder).map((skill) => skillInput(machine, skill, budget).input);
-}
-
-/** One copy for every bot, made once however many bots there are or will be. One the scan flags comes in switched off:
- * a person switches it on for a bot after reading it, as with any other import. */
 const fromSources = <Item extends { source: SetupSource }>(items: Item[], sources?: readonly SetupSource[]) =>
   (sources ? items.filter((item) => sources.includes(item.source)) : items);
 
-function importSkills(machine: SetupMachine, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["skills"]> {
-  const index = readImportedSkills();
-  const budget = { bytes: 0 };
-  const result: NonNullable<SetupImportResult["skills"]> = { added: [], present: [], skipped: [], filesLeftOut: 0, review: [] };
-  const skip = (name: string, reason: SkillSkip) => result.skipped.push({ name, reason });
-  const inputs: ImportedSkillInput[] = [];
-  for (const skill of fromSources(findSkills(machine), sources)) {
-    const held = index[skill.name];
-    if (alreadyHere(skill, held)) {
-      result.present.push(skill.name);
-      continue;
-    }
-    if (held && held.origin !== skill.origin) {
-      skip(skill.name, "conflict");
-      continue;
-    }
-    const { input, leftOut } = skillInput(machine, skill, budget);
-    result.filesLeftOut += leftOut;
-    inputs.push(input);
-  }
-  const flagged = new Set(inputs.filter((one) => one.entry.warnings.length).map((one) => one.name));
-  for (const stored of storeImportedSkills(inputs)) {
-    result.filesLeftOut += stored.leftOut;
-    if (!stored.stored) skip(stored.name, "failed");
-    else {
-      result.added.push(stored.name);
-      if (flagged.has(stored.name)) result.review.push(stored.name);
-    }
-  }
-  return result;
-}
-
-interface FoundTool {
-  name: string;
-  source: SetupSource;
-  server: StoredMcpServer;
-  identity: string;
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 function skipString(text: string, start: number): number {
@@ -701,136 +610,6 @@ export function withoutTrailingCommas(text: string): string {
   return out;
 }
 
-/** Strings, numbers and booleans as text; anything else is dropped. */
-function textValues(value: unknown): Record<string, string> | undefined {
-  if (!isRecord(value)) return undefined;
-  const out: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean") out[key] = String(entry);
-  }
-  return out;
-}
-
-/** Each tool's entry in the {"mcpServers": …} shape Paste config takes. Token variables are not resolved: the person
- * adds the token as a header when they test the server. */
-function pasteEntry(source: SetupSource, raw: Record<string, unknown>): Record<string, unknown> {
-  const headers = textValues(source === "codex" ? raw.http_headers : raw.headers);
-  const remote = (type: "http" | "sse", url: unknown) => ({ type, url, ...(headers ? { headers } : {}) });
-  if (source === "gemini") {
-    if (typeof raw.httpUrl === "string") return remote("http", raw.httpUrl);
-    if (typeof raw.url === "string") return remote(raw.type === "http" ? "http" : "sse", raw.url);
-  } else if (typeof raw.url === "string" || (source === "windsurf" && typeof raw.serverUrl === "string")) {
-    return remote(typeof raw.type === "string" && /sse/i.test(raw.type) ? "sse" : "http", raw.url ?? raw.serverUrl);
-  }
-  const env = textValues(raw.env);
-  return {
-    command: raw.command,
-    ...(Array.isArray(raw.args) ? { args: raw.args.map((arg) => (typeof arg === "number" ? String(arg) : arg)) } : {}),
-    ...(env ? { env } : {}),
-  };
-}
-
-function identity(server: StoredMcpServer): string {
-  if (!isRemoteMcpServer(server)) return `command ${JSON.stringify([server.command, ...server.args])}`;
-  try {
-    return `url ${new URL(server.url).href}`;
-  } catch {
-    return `url ${server.url.trim()}`;
-  }
-}
-
-/** The raw {name: entry} map one tool keeps; null when the file is missing or cannot be read. */
-function toolEntries(machine: SetupMachine, tool: ReturnType<typeof setupPaths>["tools"][number]): Record<string, unknown> | null {
-  const bytes = machine.fs.read(tool.path, tool.max);
-  const text = bytes ? utf8(bytes) : null;
-  if (text === null) return null;
-  try {
-    if (tool.format === "claudeJson") {
-      const servers = topLevelJsonMember(text, "mcpServers");
-      return isRecord(servers) ? servers : null;
-    }
-    const parsed: unknown = tool.format === "toml" ? parseToml(text) : JSON.parse(withoutTrailingCommas(withoutJsonComments(text)));
-    const servers = isRecord(parsed) ? parsed[tool.format === "toml" ? "mcp_servers" : tool.format === "vscode" ? "servers" : "mcpServers"] : undefined;
-    return isRecord(servers) ? servers : null;
-  } catch {
-    return null;
-  }
-}
-
-/** One tool's entry as Paste config reads it; null for one it cannot, which leaves the others alone. */
-function foundTool(source: SetupSource, rawName: string, raw: Record<string, unknown>): FoundTool | null {
-  try {
-    const parsed = parseMcpServersImport(JSON.stringify({ mcpServers: { [importedMcpServerName(rawName)]: pasteEntry(source, raw) } }));
-    if (!parsed.ok) return null;
-    const [name, server] = Object.entries(parsed.servers)[0]!;
-    return { name, source, server, identity: identity(server) };
-  } catch {
-    return null;
-  }
-}
-
-function findTools(machine: SetupMachine, current: Record<string, unknown>, host: Pick<SetupHost, "claudeUserMcp">, sources?: readonly SetupSource[]) {
-  const existing = Object.entries(current).flatMap(([name, raw]) => {
-    const parsed = parseStoredMcpServer(name, raw);
-    return parsed.ok ? [identity(parsed.server)] : [];
-  });
-  const takenNames = new Set(Object.keys(current));
-  const takenIds = new Set(existing);
-  const seenNames = new Set<string>();
-  const seenIds = new Set<string>();
-  const fresh: FoundTool[] = [];
-  const present: FoundTool[] = [];
-  const conflicts: FoundTool[] = [];
-  const inPlace = host.claudeUserMcp?.() === true;
-  for (const tool of setupPaths(machine).tools) {
-    if ((inPlace && tool.source === "claudeCode") || (sources && !sources.includes(tool.source))) continue;
-    const entries = toolEntries(machine, tool);
-    for (const [rawName, raw] of Object.entries(entries ?? {})) {
-      if (!isRecord(raw)) continue;
-      const found = foundTool(tool.source, rawName, raw);
-      if (!found || seenNames.has(found.name) || seenIds.has(found.identity)) continue;
-      seenNames.add(found.name);
-      seenIds.add(found.identity);
-      if (takenIds.has(found.identity)) present.push(found);
-      else if (takenNames.has(found.name)) conflicts.push(found);
-      else fresh.push(found);
-    }
-  }
-  return { fresh, present, conflicts };
-}
-
-function importTools(machine: SetupMachine, host: SetupHost, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["tools"]> {
-  const skipped = (tools: FoundTool[], reason: ToolSkip) => tools.map((tool) => ({ name: tool.name, reason }));
-  // Single-flight with the MCP servers routes: a read of the list must not interleave with another save.
-  if (host.mcpConfigBusy.get()) {
-    return { added: [], present: [], skipped: skipped(findTools(machine, host.mcpServers(), host, sources).fresh, "busy") };
-  }
-  host.mcpConfigBusy.set(true);
-  try {
-    const current = host.mcpServers();
-    const { fresh, present, conflicts } = findTools(machine, current, host, sources);
-    const room = Math.max(0, MAX_MCP_SERVERS - Object.keys(current).length);
-    const adding = fresh.slice(0, room);
-    let saved = true;
-    if (adding.length) {
-      try {
-        host.persistMcpServers({ ...current, ...Object.fromEntries(adding.map((tool) => [tool.name, { ...tool.server, enabled: false }])) });
-      } catch {
-        saved = false;
-      }
-    }
-    return {
-      added: saved ? adding.map((tool) => tool.name) : [],
-      present: present.map((tool) => tool.name),
-      skipped: [
-        ...(saved ? [] : skipped(adding, "failed")), ...skipped(fresh.slice(room), "limit"), ...skipped(conflicts, "conflict"),
-      ],
-    };
-  } finally {
-    host.mcpConfigBusy.set(false);
-  }
-}
-
 export const MEMORY_LIMITS = {
   /** Project memory files read per tool. */
   files: 400,
@@ -841,7 +620,6 @@ export const MEMORY_LIMITS = {
   chars: 160 * 1024,
 };
 
-const APP_NAMES: Record<InstructionsSource, string> = { claudeCode: "Claude Code", codex: "Codex", gemini: "Gemini CLI", windsurf: "Windsurf" };
 const MEMORY_TOPICS: Record<InstructionsSource, string> = {
   claudeCode: "imported-claude-code.md", codex: "imported-codex.md", gemini: "imported-gemini-cli.md", windsurf: "imported-windsurf.md",
 };
@@ -920,7 +698,7 @@ function memoryKind(text: string): MemoryKind {
 function findMemory(machine: SetupMachine): FoundMemory[] {
   const index = readMemoryIndex();
   const real = machine.fs.realpath(machine.home);
-  const places = { homes: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
+  const places = { allowedRoots: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
   const paths = setupPaths(machine);
   const files = new Map<InstructionsSource, Array<{ text: string; kind: MemoryKind; project: string | null }>>();
   const add = (source: InstructionsSource, path: string, project: string | null) => {
@@ -1034,7 +812,7 @@ function findUsage(machine: SetupMachine, now = Date.now()): Partial<Record<Acti
 /** The notes as one topic of the bot's memory per tool, kept beside what an earlier import left there: recalled when a
  * message needs them, never loaded every session, and each one recorded in the fact store as imported. */
 function keepMemory(botId: string, found: FoundMemory): number {
-  const app = APP_NAMES[found.source];
+  const app = SETUP_APP_NAMES[found.source];
   const topic = MEMORY_TOPICS[found.source];
   const existing = readMemoryTopic(botId, topic);
   const held = new Set((existing ?? "").split("\n").map((line) => factIdentity(line.replace(/^- \d{4}-\d{2}-\d{2} · (?:from [^·\n]* · )?/, ""))));
@@ -1093,7 +871,7 @@ function readInstructionsIndex(): Record<string, string> {
 function findInstructions(machine: SetupMachine) {
   const index = readInstructionsIndex();
   const real = machine.fs.realpath(machine.home);
-  const places = { homes: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
+  const places = { allowedRoots: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
   return setupPaths(machine).instructions.flatMap((file) => {
     const found = locate(machine, places, file.path);
     if (!found?.info.isFile() || !/\.md$/i.test(found.path)) return [];
@@ -1109,6 +887,7 @@ function importInstructions(machine: SetupMachine, sources?: readonly SetupSourc
   const found = fromSources(findInstructions(machine), sources);
   if (!found.length) return [];
   try {
+    mkdirSync(dirname(INSTRUCTIONS_INDEX()), { recursive: true, mode: 0o700 });
     writeFileAtomic(INSTRUCTIONS_INDEX(), `${JSON.stringify({ ...readInstructionsIndex(), ...Object.fromEntries(found.map((file) => [file.path, file.hash])) }, null, 2)}\n`, { mode: 0o600 });
   } catch {
     // offered again next time: better than lost
@@ -1138,46 +917,19 @@ function findActivity(machine: SetupMachine): Partial<Record<ActivitySource, num
   return activity;
 }
 
-export function detectSetup(machine: SetupMachine, host: SetupHost): SetupDetection {
-  const index = readImportedSkills();
-  const skills = findSkills(machine).filter((skill) => freshSkill(skill, index[skill.name])).map(({ name, source }) => ({ name, source }));
-  const current = host.mcpServers();
-  const tools = Object.keys(current).length < MAX_MCP_SERVERS
-    ? findTools(machine, current, host).fresh.map(({ name, source }) => ({ name, source }))
-    : [];
+export function detectSetup(machine: SetupMachine): SetupDetection {
   const instructions = findInstructions(machine).map(({ name, source }) => ({ name, source }));
   const memory = findMemory(machine).map(({ source, files, notes, topics }) => ({ source, files, notes: notes.length, topics }));
   const activity = findActivity(machine);
   const usage = findUsage(machine);
   return {
-    skills, tools, ...(instructions.length ? { instructions } : {}), ...(memory.length ? { memory } : {}),
+    ...(instructions.length ? { instructions } : {}), ...(memory.length ? { memory } : {}),
     ...(Object.keys(activity).length ? { activity } : {}), ...(Object.keys(usage).length ? { usage } : {}),
   };
 }
 
 /** Each kind on its own: one that fails reports what it was bringing in as failed, and the other still comes in. */
-export function applySetupImport(machine: SetupMachine, host: SetupHost, request: SetupImportRequest): SetupImportResult {
-  const failed = <Reason extends string>(names: () => string[], reason: Reason) => {
-    try {
-      return names().map((name) => ({ name, reason }));
-    } catch {
-      return [];
-    }
-  };
-  const skills = (): NonNullable<SetupImportResult["skills"]> => {
-    try {
-      return importSkills(machine, request.sources);
-    } catch {
-      return { added: [], present: [], skipped: failed(() => findSkills(machine).map((skill) => skill.name), "failed"), filesLeftOut: 0, review: [] };
-    }
-  };
-  const tools = (): NonNullable<SetupImportResult["tools"]> => {
-    try {
-      return importTools(machine, host, request.sources);
-    } catch {
-      return { added: [], present: [], skipped: failed(() => findTools(machine, host.mcpServers(), host).fresh.map((tool) => tool.name), "failed") };
-    }
-  };
+export function applySetupImport(machine: SetupMachine, request: SetupImportRequest): SetupImportResult {
   const instructions = () => {
     try {
       return importInstructions(machine, request.sources);
@@ -1193,8 +945,6 @@ export function applySetupImport(machine: SetupMachine, host: SetupHost, request
     }
   };
   return {
-    ...(request.skills ? { skills: skills() } : {}),
-    ...(request.tools ? { tools: tools() } : {}),
     ...(request.instructions ? { instructions: instructions() } : {}),
     ...(request.memory ? { memory: memory() } : {}),
   };

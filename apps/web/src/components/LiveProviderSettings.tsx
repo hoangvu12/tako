@@ -84,7 +84,7 @@ export function LiveProviderSettings() {
           </form>
         )}
       </SettingsRows>
-      {error && <p role="alert" className="m-0 px-3 text-[12px] leading-4 text-danger">{error}</p>}
+      {error && <p role="alert" className="m-0 px-3.5 text-[12px] leading-4 text-danger">{error}</p>}
     </div>
   );
 }

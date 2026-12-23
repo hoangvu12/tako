@@ -9,12 +9,14 @@ import { parseBotProfilePatch } from "../bot-profile.ts";
 import { parseVisibility } from "../bot-visibility.ts";
 import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
-import { botMcpListError } from "../claude-code-mcp.ts";
+import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { resolveBotCreationDefaults } from "../new-bot-defaults.ts";
+import { appSkills, keepOnlyAppSkills } from "../app-skills/list.ts";
+import type { AppSkillsHost } from "../host/app-skills.ts";
 import { PRESET_UNAVAILABLE_MESSAGE, applyPresetToBot, type PresetStore } from "../presets.ts";
 import { adminOnlyBotSetting, clientBotPatchViolation } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
-import { installOrgSkill, installSkill, parseSkillMd, setSkillEnabled } from "../skills.ts";
+import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { memoryDate } from "../workspace.ts";
 import { importMemoryText } from "../memory-library-import.ts";
@@ -33,6 +35,7 @@ export interface BotCreateRouteDeps {
   defaultSelection(): Promise<ModelSelection>;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   wireBot(bot: BotRecord): WireBot;
+  skills: Pick<AppSkillsHost, "addForBot">;
   /** Starts writing personal answers for a new bot's setup card; never awaited. */
   personaliseSetupCard?(bot: BotRecord): void;
 }
@@ -64,7 +67,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
   const {
     store, cfg, presetStore,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
-    storedAvatarExists, defaultSelection, checkedModelSelection, wireBot,
+    storedAvatarExists, defaultSelection, checkedModelSelection, wireBot, skills,
   } = deps;
   return async ({ req, res, path, method, auth, json, readBody }) => {
     const routines = deps.routines();
@@ -110,7 +113,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (settings.browserProfile && settings.browserProfile !== "guest" && !(cfg.browserProfiles ?? []).some(profile => profile.id === settings.browserProfile)) {
         return json(res, 400, { error: "browserProfile must name an existing browser profile" });
       }
-      if (settings.mcpServers && botMcpListError(settings.mcpServers)) {
+      if (botMcpListError(settings.mcpServers ?? []) || botMcpListError(settings.mcpServersOff ?? [], MAX_MCP_SERVERS_OFF)) {
         return json(res, 400, { error: "Invalid MCP server selection" });
       }
       const checkedCwd = validateBotCwd(settings.cwd ?? null);
@@ -167,6 +170,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         // `greeting: false`: the chat starts empty, as Grok Bot's new chat is; the app's Create New Bot asks for that.
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});
       const createdRoutines: Array<{ id: string; enabled: boolean }> = [];
+      const skillsBefore = appSkills();
       try {
         const { chiefOfStaff: _chief, toolScope: _toolScope, ...ordinary } = settings;
         store.patchBot(bot.id, {
@@ -176,7 +180,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           mascotExpression: ordinary.mascotExpression ?? undefined,
           avatarUrl: ordinary.avatarUrl || undefined,
           computer: ordinary.computer ?? undefined, cwd: checkedCwd.cwd ?? undefined,
-          peers: ordinary.peers ?? undefined, mcpServers: ordinary.mcpServers ?? undefined,
+          peers: ordinary.peers ?? undefined, mcpServers: ordinary.mcpServers ?? undefined, mcpServersOff: ordinary.mcpServersOff ?? undefined,
           browserProfile: ordinary.browserProfile || undefined,
           autoApprove: ordinary.approvalMode === "auto",
         });
@@ -187,9 +191,9 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           importMemoryText(bot.id, file, text, memoryDate());
         }
         if (preset) {
-          applyPresetToBot(bot.id, preset, {
+          applyPresetToBot(bot, preset, {
             store,
-            skills: { install: installSkill, setEnabled: setSkillEnabled, installOrg: installOrgSkill },
+            skills,
             memory: { writeIndex: (botId, text) => importMemoryText(botId, "MEMORY.md", text, memoryDate()), writeTopic: (botId, name, text) => importMemoryText(botId, `memory/${name}`, text, memoryDate()) },
           });
         }
@@ -197,12 +201,8 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           if (presetSkills.has(skill.name)) continue;
           const parsed = parseSkillMd(skill.text);
           if ("error" in parsed || parsed.name !== skill.name) throw Object.assign(new Error("Skill name does not match its contents"), { status: 400 });
-          const installed = installSkill(bot.id, skill.source, [{ path: "SKILL.md", content: skill.text }]);
-          if ("error" in installed) throw Object.assign(new Error(installed.error), { status: 422 });
-          if (skill.enabled) {
-            const enabled = setSkillEnabled(bot.id, skill.name, true);
-            if ("error" in enabled) throw Object.assign(new Error(enabled.error), { status: 422 });
-          }
+          const added = skills.addForBot(bot, { text: { skillMd: skill.text, files: [] }, source: skill.source, nameSuffix: bot.name, trusted: skill.enabled }, skill.enabled);
+          if ("error" in added) throw Object.assign(new Error(added.error), { status: 422 });
         }
         for (const routine of template.routines) {
           const created = routines!.create({ ...routine, botId: bot.id, enabled: false });
@@ -211,6 +211,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);
         store.deleteBot(bot.id, { livesElsewhere: kept.id !== undefined });
+        keepOnlyAppSkills(skillsBefore);
         throw error;
       }
       // Creation is complete: activation errors must not invite a duplicate retry or delete a bot whose routine may have run.

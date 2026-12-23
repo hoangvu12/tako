@@ -6,7 +6,6 @@ import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
 
 const givesInstructions = (input: Record<string, unknown>) => input.soul !== undefined;
-const switchesOn = (input: Record<string, unknown>) => input.enabled === true || input.everyBot === true;
 const SENDING_SETTINGS = "the bot's Permissions";
 
 export const BOTS: readonly Action[] = [
@@ -14,7 +13,6 @@ export const BOTS: readonly Action[] = [
   action("bot.overview", "GET /api/bots/:id/overview", "See a bot's overview", {}, { risk: "everyday" }),
   action("bot.create", "POST /api/bots", "Create a bot", { name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional(), requireAvailableModel: z.boolean().optional(), preset: z.string().optional() }, { risk: "everyday", writesInstructions: givesInstructions }),
   action("bot-defaults.get", "GET /api/bot-defaults", "Read the new-bot defaults and a suggested name", {}, { risk: "everyday" }),
-  action("bot-defaults.preview-skills", "POST /api/bot-defaults/skills/preview", "Preview skills from a link for a new bot", { source: z.string() }, { risk: "everyday" }),
   action("bot-defaults.avatar", "POST /api/bot-defaults/avatar", "Make an AI avatar preview for a new bot", { profile: z.strictObject({ name: z.string().optional(), title: z.string().optional(), description: z.string().optional() }), prompt: z.string().optional() }, { risk: "approval" }),
   action("preset.list", "GET /api/bot-presets", "List bot presets", {}, { risk: "everyday" }),
   action("preset.delete", "DELETE /api/bot-presets/:id", "Delete a file preset", {}, { risk: "approval" }),
@@ -69,7 +67,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-connector-scopes", "PATCH /api/bots/:id", "Choose which apps a bot may use", { connectorScopes: z.unknown() }, { risk: "approval" }),
   action("bot.set-connector-tools", "PATCH /api/bots/:id", "Choose which app tools a bot may call", { connectorTools: z.unknown() }, { risk: "approval" }),
   action("bot.set-composio", "PATCH /api/bots/:id", "Turn connected apps on or off for a bot", { composio: z.boolean() }, { risk: "approval" }),
-  action("bot.set-mcp-servers", "PATCH /api/bots/:id", "Choose which MCP servers a bot uses", { mcpServers: z.array(z.string()) }, { risk: "approval" }),
+  action("bot.set-mcp-servers", "PATCH /api/bots/:id", "Choose which MCP servers a bot uses", { mcpServers: z.array(z.string()).optional(), mcpServersOff: z.array(z.string()).optional() }, { risk: "approval" }),
   action("bot.set-tool-scope", "PATCH /api/bots/:id", "Set a bot's tool selection", { toolScope: z.unknown() }, { risk: "approval" }),
   action("bot.set-always-allow", "PATCH /api/bots/:id", "Edit a bot's always-allowed tools", { alwaysAllow: z.unknown() }, { risk: "approval" }),
   action("bot.always-allow", "POST /api/bots/:id/always-allow", "Always allow a tool from an approval card", { allowKey: z.string() }, { risk: "approval", personOnly: "Approval card in the chat" }),
@@ -87,16 +85,6 @@ export const BOTS: readonly Action[] = [
   action("bot.bot-api-new-key", "POST /api/bots/:id/bot-api/new-key", "Mint a new key for a bot's API", {}, { risk: "approval" }),
   action("device-move.plan", "GET /api/device-moves/:botId/plan", "See what a bot would leave behind if it moved to another device", { deviceId: z.string() }, { risk: "everyday", otherDevice: true }),
   action("device-move.start", "POST /api/device-moves/:botId", "Move a bot to another device", { deviceId: z.string() }, { risk: "approval", otherDevice: true }),
-  action("skill.list", "GET /api/bots/:id/skills", "List a bot's skills", {}, { risk: "everyday" }),
-  action("skill.read", "GET /api/bots/:id/skills/:name", "Read one of a bot's skills", {}, { risk: "everyday" }),
-  action("skill.import", "POST /api/bots/:id/skills", "Import a skill from a link", { source: z.string() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.add-text", "POST /api/bots/:id/skill-template", "Add a skill from the text of its SKILL.md", { text: z.string() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.remove", "DELETE /api/bots/:id/skills/:name", "Remove a skill", {}, { risk: "approval" }),
-  action("library.list", "GET /api/skills-library", "Browse the skills library", {}, { risk: "everyday" }),
-  action("library.read", "GET /api/skills-library/:name", "Read a library skill", {}, { risk: "everyday" }),
-  action("library.import", "POST /api/skills-library", "Import a skill into the library from the text of its SKILL.md", { text: z.string() }, { risk: "everyday", writesInstructions: true }),
-  action("library.set", "PATCH /api/skills-library/:name", "Approve a library skill or give it to every bot", { enabled: z.boolean().optional(), everyBot: z.boolean().optional() }, { risk: "approval", writesInstructions: switchesOn }),
-  action("library.assign", "PUT /api/bots/:id/skills-library", "Assign library skills to a bot", { skills: z.array(z.string()) }, { risk: "everyday", writesInstructions: true }),
   action("memory.list", "GET /api/bots/:id/library", "View a bot's memory library and the person's shared profile", {}, { risk: "everyday" }),
   action("memory.search", "GET /api/bots/:id/library/search", "Search a bot's memory", { query: z.string().optional(), path: z.string().optional(), within: z.string().optional(), limit: z.number().optional() }, { risk: "everyday" }),
   action("memory.add", "POST /api/bots/:id/library/facts", "Save a fact in a bot's memory", { type: z.string(), fact: z.string(), meta: z.unknown().optional() }, { risk: "everyday" }),

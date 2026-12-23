@@ -1,20 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
 import { machineNameFromConfig } from "../src/machine-name.ts";
 
-describe("machine name", () => {
-  it("uses the name set in Settings over the profile name", () => {
-    expect(machineNameFromConfig({ computerName: " AdamPC ", profile: { name: "Adam" } })).toBe("AdamPC");
-  });
-
-  it("falls back to the owner's profile name", () => {
-    expect(machineNameFromConfig({ computerName: "", profile: { name: "Adam" } })).toBe("Adam's computer");
-    expect(machineNameFromConfig({ profile: { name: "Adam" } })).toBe("Adam's computer");
-  });
-
-  it("is empty when neither is set or the reply is not a config", () => {
-    expect(machineNameFromConfig({ computerName: "  ", profile: { name: "" } })).toBe("");
-    expect(machineNameFromConfig(null)).toBe("");
-    expect(machineNameFromConfig({ computerName: 7, profile: { name: ["x"] } })).toBe("");
-  });
+it("takes the computer's own name, and none from an answer that has none", () => {
+  expect(machineNameFromConfig({ computerName: " Studio PC " })).toBe("Studio PC");
+  expect(machineNameFromConfig({})).toBe("");
+  expect(machineNameFromConfig(null)).toBe("");
+  expect(machineNameFromConfig({ computerName: 7 })).toBe("");
 });

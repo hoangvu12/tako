@@ -151,7 +151,7 @@ describe("mobile link", () => {
     const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0004", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
     const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
     expect((await call(mobile, owner, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" })).status).toBe(403);
-    expect((await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789", environment: "sandbox" })).body).toEqual({ ok: true, delivering: true });
+    expect((await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789", environment: "sandbox" })).body).toEqual({ ok: true, delivering: true, finished: true });
     await mobile.notify({ id: "n1", at: 1, read: false, kind: "mention", botId: "b1", botName: "Nova", threadId: "t1", title: "Nova", body: "secret text" });
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
     expect(sent).toEqual([{ target: { service: "apns", token: "abcdef0123456789", environment: "sandbox" }, message: { id: "n1", kind: "mention", title: "Nova", botId: "b1", botName: "Nova", threadId: "t1", environmentId: "env-1" } }]);
@@ -355,6 +355,23 @@ describe("mobile link", () => {
       mobile.read(["n3"]);
       await vi.advanceTimersByTimeAsync(BADGE_SYNC_MS);
       expect(badges).toHaveLength(1);
+    });
+
+    it("leaves finished bots out for a phone that asked for that, and still sends it questions, also after a restart", async () => {
+      vi.useFakeTimers();
+      const auth = await pushPhone(link(), "attempt-0115");
+      const quiet = await call(link(), auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789", finished: false });
+      expect(quiet.body).toMatchObject({ finished: false });
+      const mobile = link();
+      const say = (id: string, kind: "done" | "question") => mobile.notify({ ...note(id), kind });
+      await say("asked", "question");
+      await say("finished", "done");
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      expect(sent.map((one) => one.message.id)).toEqual(["asked"]);
+      await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" });
+      await say("finished-later", "done");
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      expect(sent.map((one) => one.message.id)).toEqual(["asked", "finished-later"]);
     });
 
     it("never sends a read to an Android phone whose notifications the system draws", async () => {

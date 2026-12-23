@@ -146,7 +146,7 @@ function localBrowserTrust(env: NodeJS.ProcessEnv, fromSource: boolean, trust: L
   return { trusted: true, warning: `${LOCAL_BROWSER_TRUST}=1: browsers on this machine act as the owner (development only)` };
 }
 
-export const BROWSER_SIGN_IN = "unauthorized: this browser is not signed in. Open the sign-in link that tako serve or tako pair prints on this computer, or pair it with a code from Settings → Phone → Pair another computer";
+export const BROWSER_SIGN_IN = "unauthorized: this browser is not signed in. Open the sign-in link that tako serve or tako pair prints on this computer, or pair it with a code from Settings → Computer → Advanced → Connect from elsewhere";
 
 export function isAllowedOrigin(origin: string | undefined | null): boolean {
   if (!origin) return true; // non-browser clients (CLIs, curl, tests) send none
@@ -463,12 +463,12 @@ export function clientBotPatchViolation(body: unknown, ownDusk = false): string 
 }
 
 /** All a paired device or a Team Cloud move-in may give a bot it makes or brings in: who the bot is, how it looks, its
- * own playbooks, projects and library skills, and which of this place's models it runs on. Everything else (what it may
+ * own playbooks and projects, and which of this place's models it runs on. Everything else (what it may
  * do and reach, where it runs, its department, whom it answers to or directs, whether it is the Dusk or a package's
  * bot) only an admin on the host sets. */
 const BOT_PROFILE_SETTINGS: ReadonlySet<string> = new Set([
   ...CLIENT_BOT_PATCH_FIELDS, ...BOT_PROFILE_PATCH_FIELDS, "hidden",
-  "modelSelection", "requireAvailableModel", "fallback", "limitMode", "projects", "playbooks", "assignedSkills",
+  "modelSelection", "requireAvailableModel", "fallback", "limitMode", "projects", "playbooks",
 ]);
 
 /** The first field of `fields` beyond a bot's profile; null when there is none. */
@@ -480,7 +480,7 @@ export function adminOnlyBotSetting(fields: Record<string, unknown>): string | n
  * the team's connected apps and MCP servers it uses. Never what it may do on its computer, where it runs, its department
  * or whom it answers to or directs: those stay an admin's. */
 const EDITOR_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set([
-  ...BOT_PROFILE_SETTINGS, "threadId", "composio", "connectorTools", "connectorScopes", "mcpServers",
+  ...BOT_PROFILE_SETTINGS, "threadId", "composio", "connectorTools", "connectorScopes", "mcpServers", "mcpServersOff",
 ]);
 /** A member who can only view a bot marks it read, nothing else. */
 const VIEWER_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set(["unread"]);

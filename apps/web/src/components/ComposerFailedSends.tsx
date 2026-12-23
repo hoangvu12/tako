@@ -2,6 +2,7 @@
 // Edit on a failed send is an idea from Threebot (MIT).
 import type { FailedComposerSend } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
+import { changeMarkedPicture, useMarksNotSent } from "@/lib/unsent-marks";
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 
 /** Each send that failed is grok's card above the composer, like a reply that never came; never a tinted strip. */
@@ -21,6 +22,19 @@ export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
           <button type="button" data-failed-edit onClick={() => onEdit(failed)} className={CARD_ACTION}>{t("composer.failed.edit")}</button>
         </>}
       />
+    </div>
+  ));
+}
+
+export function ComposerMarksNotSent({ draftId }: { draftId: string }) {
+  return useMarksNotSent(draftId).map(({ key, name }) => (
+    <div key={key} data-failed-send="" className="mb-2">
+      <ChatErrorCard
+        title={<span className="block truncate">{t("composer.failed.notSent", { text: name })}</span>}
+        onDismiss={() => changeMarkedPicture(key, { notSent: null })}
+      >
+        <span className="mt-0.5 block text-ink-secondary">{t("attach.markUp.notSent")}</span>
+      </ChatErrorCard>
     </div>
   ));
 }

@@ -208,50 +208,6 @@ turned on when it answers, like a single one; a name already taken gets a
 number (`notes-2`), so nothing here is overwritten. An `enabled` in the paste
 is ignored.
 
-The desktop app's first-run tour does the same for you in its **Bring what you
-already use** step (`apps/server/setup-import.ts`). On the computer running
-dusk bot, and only for the desktop app's own window there, it reads the
-`mcpServers` of Claude Code (only the top-level key of `~/.claude.json`),
-Claude Desktop, Cursor (`~/.cursor/mcp.json`) and Gemini CLI
-(`~/.gemini/settings.json`), and the `[mcp_servers.*]` tables of Codex's
-`config.toml`. Each server goes through the import parser, switched off;
-one already here by command or address is left alone, a different server
-under a name already taken is skipped and named in the result, a name
-dusk bot keeps for itself (`browser`, `computer`, `data`…) gets an `mcp-`
-prefix, a trailing comma is accepted, and the list stops at its limit. One
-entry or file it cannot read drops only itself, and a kind that cannot be
-saved is reported as failed while the other still comes in. With **Also use
-my Claude Code MCP servers** on, Claude Code's own servers are not offered:
-Claude bots already run them. Token variables (Codex `bearer_token_env_var`)
-are not resolved: add the token as a header when you test the server.
-
-The step also brings in the person's own skills (`~/.claude/skills`,
-`~/.codex/skills`). Each one is copied once, read-only except on Windows, into
-`<data>/imported-skills` (`apps/server/imported-skills.ts`), and every bot uses
-that copy on every engine that works with files: the bot the tour sets up,
-and any bot made later with New bot, the API, a template, a Chief
-of Staff team or a package. Each turn lists them after the bot's own skills,
-with a budget of their own, links them into the task folder's `.claude`,
-`.agents` and `.grok` skills, and runs them as `/name`. A bot's own or library
-skill of the same name wins; **Bot Settings → Skills** shows the rest as
-coming from this computer, with a switch for that bot. A skill the scan flags
-(a download piped into a shell, invisible characters, a long encoded blob, in
-SKILL.md or any file beside it) comes in switched off for every bot: read it
-there, then switch it on for that bot; it is off again if it is brought in
-with other files. Inside a skill folder it copies text files only, never
-links, files with another hard link, credential or session files (such as
-`token.json`, `session.json`, `password.txt`, `secrets/`, `*.env`) or a file
-holding a provider key, and counts what it leaves out. A skill folder that is
-a link is followed only while it stays in the home folder, out of the folders
-macOS guards (Documents, Desktop, Downloads, Library and the media folders)
-and out of the tools' own folders outside their skills. A copy whose files
-change afterwards is left out until it is brought in again. A turn whose
-engine already loads the folder a skill came from leaves the copy out, so
-nothing is listed twice: Claude Code with **Also use my Claude Code skills**
-on, and Codex on the person's own `CODEX_HOME`. The copies travel with
-backups and Copy to My Cloud. The step never opens credential, session or
-history files, and it is skipped when there is nothing new.
-
 Open a bot’s **Tools → Access → MCP servers** to narrow the enabled global
 servers offered to it. Existing bots keep all enabled global servers until you
 choose a subset; switching them all off means none. **Use every enabled server**
@@ -311,7 +267,7 @@ on a bot's turn, like the Test button gives it; command servers keep eight.
 
 Known limits:
 
-- **Codex with a ChatGPT plan, on Approve for me, asks about every call.**
+- **Codex with a ChatGPT plan, on Decide for me, asks about every call.**
   Codex lets a server's read-only tools run without asking, but here every
   tool runs through the one tool that runs them all, which cannot carry each
   tool's own read-only hint. Each Whop call shows a card, naming the tool.
@@ -356,42 +312,53 @@ An HTTP 401 tells the bot to send the message again (a sign-in is refreshed
 when a message starts) and, if that fails, to sign in again or check the
 server's header values in Plugins → MCP servers.
 
-## What a Claude bot sees, and the "Also use my Claude Code MCP servers" switch
+## The MCP servers of your own AI apps
 
-A bot on the Claude engine gets the tools and instructions its owner gave it:
-the servers above, its integrations (computer, browser, agents, phone), and
-its own project's `<cwd>/.mcp.json`. By default it does **not** inherit this
-machine's Claude Code setup — the MCP servers and claude.ai connectors in your
-user or local Claude config, your skills and agents, your hooks, and your
-personal `~/.claude/CLAUDE.md`. Those were being mounted into every turn of
-every bot (one measured desktop added 407 tools, ~10k tokens per model call)
-and were reachable by the bot. Codex bots, by contrast, have always read the
-MCP servers in `~/.codex/config.toml`, which is why the two engines looked
-different.
+Every bot on this computer also has the MCP servers in the settings of your own
+AI apps here: Claude Code (the top-level `mcpServers` of `~/.claude.json`),
+Claude Desktop, Cursor, Codex, Gemini CLI, Windsurf and VS Code. They are in the
+same list, with the app each comes from, and you change them in that app. A
+server switched off there is left out, one that is in two apps shows once, and
+one you added here comes before the same one from an app. In a project whose
+`.mcp.json` has a server of the same name, a Claude bot gets the project's instead
+of the app's; one you added here still comes first.
 
-If you want Claude bots to see your own Claude Code MCP servers too, switch on
-**Also use my Claude Code MCP servers** at the top of Plugins → MCP servers.
-With it on, every Claude bot also loads the servers and connectors from your
-Claude Code config on every message; skills, hooks and the personal
-`CLAUDE.md` still stay out. More tools means more tokens per message, so keep
-it off unless you need those servers — the recommended way to give a bot a
-server is still this page or the bot project's `.mcp.json`.
+They are on for every bot. Turn one off for a bot on the bot's own page; it
+stays off for that bot (`mcpServersOff`) when the server moves to another app.
 
-**Also use my Claude Code skills**, just below it, gives Claude bots the skills
-in your own `~/.claude/skills` and nothing else from your setup. dusk bot
-keeps one link to that folder (in its data folder, `claude-user-skills/`) and
-passes it with `--add-dir`, so each skill loads as it is on disk, scripts and
-reference files included, and Claude Code picks up your edits within the
-session. Your hooks, MCP servers and `CLAUDE.md` stay out, so a bot with a
-tool selection keeps working. In `config.json` it is
-`"features": { "claudeUserSkills": true }`. Skills in a bot project's own
-`.claude/skills` load either way. The link folder is left out of backups and
-removed when the switch goes off; a skill brought in from `~/.claude/skills`
-is left out of a Claude turn while the switch is on, since Claude already has
-the original.
+- A bot gets one only after it has started once in the background, so no message
+  waits for it. One that doesn't start is left out, and its row says so.
+- One reached by its address that asks for a sign-in is left out until you sign
+  in to it here: another app's sign-in is never read.
+- `${NAME}` in an entry is filled in from the environment dusk bot runs in, as
+  the entry's own app does. When the value isn't there, the server is left out.
+- A thread that runs on another of your computers uses that computer's servers,
+  minus those off for the bot. Nothing from these files goes to another device.
+- A guest's turn gets none of them.
 
-The switch drops the CLI flag `--strict-mcp-config` (Claude Code 1.0.60+)
-while keeping `--setting-sources project` (1.0.122+). The environment variable
+Codex, Cursor, Gemini, Grok, Pi and the other agents with settings of their own
+also start what those settings name. For Codex, a server that is off for the bot
+is switched off for the turn; the others can't be told to leave one out. Grok is
+told not to read Claude Code's and Cursor's files as well.
+
+## What a Claude bot takes from your Claude Code setup
+
+A Claude bot follows your `~/.claude/CLAUDE.md`, in chats and in coding threads,
+and from `~/.claude/settings.json` the hooks, the attribution, the deny and ask
+rules and the env. Never what could widen what the bot may do or change its
+account or model:
+
+- not the allow rules, the default mode or the extra folders;
+- no env name that starts with `ANTHROPIC_` or `CLAUDE_`;
+- no `PermissionRequest` hook. A `PreToolUse` hook that runs a command can ask or
+  refuse, and an approval from it is dropped, so dusk bot still asks; one of any
+  other type is left out;
+- no plugins. Skills are the app's own list ([skills](skills.md)).
+
+A guest's turn takes nothing from it. claude.ai connectors stay out too.
+
+Claude Code starts with `--strict-mcp-config` (1.0.60+) and `--setting-sources
+project` (1.0.122+), so it reads none of this by itself. The environment variable
 `DUSK_CLAUDE_INHERIT_USER_CONFIG=1` on the dusk bot process remains the full
 escape hatch back to the old launch: it restores everything, for every Claude
 bot, until you remove it. The harness also picks the session's compaction
@@ -407,7 +374,7 @@ If this computer is connected to an organization (Settings → Organization)
 and its Admin turns off custom MCP servers, only servers whose name or address
 is on the organization's approved list reach bots. Other configured servers
 stay in your list, marked **Managed by** your organization, but bots do not
-get them, and the "Also use my Claude Code MCP servers" switch has no effect.
+get them.
 **Add server** accepts only approved servers.
 Nothing is written to `config.json`; disconnecting the organization restores
 the list as you configured it. With no organization connection, none of this
@@ -419,7 +386,7 @@ Address entries are HTTPS only. The host is compared label by label, where
 and the path separately, where `*` matches anything.
 
 Limits: a personal **Codex** engine also loads MCP servers from your own
-`~/.codex/config.toml`, which dusk bot does not filter. A server here that
+`~/.codex/config.toml`; one that is off for the bot is switched off for the turn. A server here that
 `config.toml` already runs, with the same command, arguments and environment
 or the same address and headers (as one brought in from there is), is not
 mounted a second time on a turn without a tool selection. An organization that
@@ -449,8 +416,7 @@ The same registry lives in `~/.duskbot/config.json`:
       "url": "https://mcp.corp.example/mcp",
       "oauth": { "clientId": "…", "clientSecret": "…", "scopes": ["api://corp-mcp/read", "offline_access"] }
     }
-  },
-  "features": { "claudeUserMcp": false }
+  }
 }
 ```
 

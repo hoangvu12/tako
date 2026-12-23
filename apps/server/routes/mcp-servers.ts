@@ -5,6 +5,7 @@ import { toolBudgetOf } from "../tool-budgets.ts";
 import { isLoopbackHost, isProxied, provesSameOrigin, requestOrigin } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import type { json } from "../harness/http.ts";
+import type { OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
 
 type ListedMcpServer = { name: string; enabled: boolean; bot?: string; offFor?: readonly string[] };
 
@@ -22,9 +23,10 @@ function botMcpServers(listed: readonly ListedMcpServer[], bot: { id: string; mc
 export interface McpServerRouteDeps extends Pick<McpConfigDeps, "cfg" | "sessions" | "mcpOAuth" | "fallbackPublicUrl" | "savedCustomDomain" | "appCatalog"> {
   config: McpConfig;
   bot(id: string): { id: string; mcpServers?: readonly string[] | null } | null;
+  ownForBot(id: string): { own: Array<OwnMcpServerRow & { on: boolean; startedByItsEngine?: true }>; startsOwnFile: boolean };
+  addedOrOwnServer(name: string): unknown;
   /** Secrets as booleans, sign-in state attached. */
   mcpServerResponse(): { servers: readonly ListedMcpServer[] };
-  readAppSettings(): Promise<unknown>;
   /** Connector sync hears what the person changed here, so the person's other places follow (connector-sync.ts). */
   synced?: { added(url: string): void; removed(url: string): void; signedOut(url: string): void; edited(url: string): void };
 }
@@ -52,7 +54,6 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
     : send(res, result.status, { error: result.error, ...(result.code ? { code: result.code } : {}) });
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (method === "GET" && path === "/api/mcp/servers") {
-      await deps.readAppSettings();
       return json(res, 200, withServerDetails(mcpServerResponse()));
     }
 
@@ -66,7 +67,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
     if (method === "GET" && ofBot) {
       const bot = deps.bot(ofBot[1]!);
       if (!bot) return json(res, 404, { error: "no such bot" });
-      return json(res, 200, { servers: botMcpServers(mcpServerResponse().servers, bot) });
+      return json(res, 200, { servers: botMcpServers(mcpServerResponse().servers, bot), ...deps.ownForBot(bot.id) });
     }
 
     const mcpTest = /^\/api\/mcp\/servers\/([a-z][a-z0-9_-]{0,31})\/test$/.exec(path);
@@ -90,7 +91,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
     const mcpSignIn = /^\/api\/mcp\/servers\/([a-z][a-z0-9_-]{0,31})\/(sign-in|sign-out)(?:\/([0-9a-f-]{36}))?$/.exec(path);
     if (mcpSignIn) {
       const [, name, action, flowId] = mcpSignIn;
-      const raw = cfg.mcpServers?.[name!];
+      const raw = deps.addedOrOwnServer(name!);
       const parsed = raw === undefined ? null : parseStoredMcpServer(name!, raw);
       if (!parsed?.ok) return json(res, 404, { error: "MCP server not found." });
       if (!isRemoteMcpServer(parsed.server)) return json(res, 400, { error: "Only servers reached by URL can be signed in to." });

@@ -13,7 +13,7 @@ import { mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { codexConfigMcp, codexConfigRunsServer, mountedMcpServerName } from "./codex-mcp-names.ts";
+import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { botBox } from "../bot-box/box.ts"; import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
@@ -24,6 +24,7 @@ import { initializeCodexAppServer, noteCodexTurnFailure, reportCodexTurn } from 
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { captureCliTree, cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli, waitForExit } from "../procs.ts";
 import { CodexAppServerPool, codexSpawnKey, codexWarmEnabled, type CodexUsageTotal } from "./codex-app-server-pool.ts";
+import { codexSkillsOff } from "./codex-skills.ts";
 import { codexCommands } from "./codex-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { codexLaunch, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, RELAUNCH_EXIT_WAIT_MS, spawnHoldingSlot, tryCodexLaunchSlot } from "./codex-process.ts";
 import { isReservedMcpEnvEntry } from "../mcp-registry.ts";
@@ -579,10 +580,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
         // "invalid configuration" that kills the turn, so such a server mounts under its own name.
         const codexConfig = codexConfigMcp(env), declaredInCodexConfig = codexConfig.names;
-        if (turn.toolScope !== undefined) {
-          for (const name of declaredInCodexConfig) appServerArgs.push("-c", `mcp_servers.${name}.enabled=false`);
-        }
-        for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => turn.toolScope !== undefined || !codexConfigRunsServer(codexConfig, name, server))) {
+        const { off, startedByCodex } = codexConfigChoices(codexConfig, turn);
+        for (const name of off) appServerArgs.push("-c", `mcp_servers.${name}.enabled=false`);
+        for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => !startedByCodex(name, server))) {
           const mountName = mountedMcpServerName(name, declaredInCodexConfig);
           if (mountName !== name) noteRenamedMcpServer(name, mountName);
           mountSelected(name, mountName, server, "prompt");
@@ -1439,9 +1439,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId, boxed: false, extraReadable: [...botBox.readOnlyFor(cwd), ...botBox.lentFor(cwd)],
           }), effectiveConfig, botBox.enabled());
         }
-        const threadConfig = () => approvalParams.config
-          ? { config: { ...selectionConfig.config, ...approvalParams.config } }
-          : selectionConfig;
+        const skillsOff = codexSkillsOff(env, turn.projectSkills);
+        const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config } });
         // Codex's `never` means "do not ask to escalate", not "grant every requested permission":
         // only Full may synthesize approvals.
         autoAcceptPermissions = approvalMode === "full";

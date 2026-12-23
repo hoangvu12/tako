@@ -7,9 +7,7 @@ import {
   currentPhonePairingTarget,
   loadPhonePairingAccess,
   pairedDestination,
-  phonePairingSettingsAction,
   resetPhonePairingAccess,
-  revealPhonePairing,
   takePhonePairingRequest,
   withoutPhonePairing,
   type PhonePairingAccess,
@@ -90,47 +88,6 @@ describe("asking the server", () => {
     expect(await loadPhonePairingAccess(fetchImpl)).toEqual({ session: { kind: "loopback" }, pairingCodes: true });
     await loadPhonePairingAccess(fetchImpl);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("opening Settings on the phone pairing", () => {
-  it("is Remote access, asking for the pairing to be revealed", () => {
-    expect(phonePairingSettingsAction()).toEqual({ type: "toggleAppSettings", open: true, section: "companion", phonePairing: true });
-  });
-
-  type Focusable = { focus: (options?: FocusOptions) => void };
-  const focusable = () => ({ focus: vi.fn<(options?: FocusOptions) => void>() });
-  const element = (action: Focusable | null) => ({
-    scrollIntoView: vi.fn<(options: ScrollIntoViewOptions) => void>(),
-    focus: vi.fn<(options?: FocusOptions) => void>(),
-    querySelector: vi.fn((_selector: string) => action),
-  });
-  const now = (callback: () => void) => callback();
-
-  it("scrolls the card into view only as far as needed and focuses the button that shows the code", () => {
-    const action = focusable();
-    const root = element(action);
-    expect(revealPhonePairing(root, now)).toBe(true);
-    expect(root.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
-    expect(root.querySelector).toHaveBeenCalledWith("[data-phone-pairing-action]:not([disabled])");
-    expect(action.focus).toHaveBeenCalledWith({ preventScroll: true });
-    expect(root.focus).not.toHaveBeenCalled();
-  });
-
-  it("focuses the card itself when there is no button to press yet", () => {
-    const root = element(null);
-    revealPhonePairing(root, now);
-    expect(root.focus).toHaveBeenCalledWith({ preventScroll: true });
-  });
-
-  it("waits a frame, and reports a card that is not drawn yet", () => {
-    const root = element(focusable());
-    const frames: Array<() => void> = [];
-    revealPhonePairing(root, (callback) => frames.push(callback));
-    expect(root.scrollIntoView).not.toHaveBeenCalled();
-    frames[0]!();
-    expect(root.scrollIntoView).toHaveBeenCalled();
-    expect(revealPhonePairing(null, now)).toBe(false);
   });
 });
 

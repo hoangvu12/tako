@@ -176,7 +176,7 @@ function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["co
         <RowText title={<span className="block truncate">{item.name}</span>} hint={<span className="block truncate">{followUpWhen(item)}</span>} />
         <BotSwitch color={color} checked={!busy} disabled={busy} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} />
       </div>
-      {error && <p role="alert" className="m-0 px-2 pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
+      {error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
     </div>
   );
 }
@@ -252,7 +252,7 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
           className="relative z-[1]"
         />
       </div>
-      {!open && actions.error && <p role="alert" className="m-0 px-2 pb-1.5 text-[12px] leading-4 text-danger">{actions.error}</p>}
+      {!open && actions.error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{actions.error}</p>}
       {!phone && (
         <>
           <AnimatePresence>{open && !(editing && automation.kind !== "schedule") && (

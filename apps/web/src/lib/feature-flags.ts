@@ -2,8 +2,8 @@ import { t } from "./i18n";
 import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from "../../../../packages/shared/advanced-features";
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean };
-  browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; installing?: boolean; installError?: string };
+  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; suggestions?: boolean };
+  browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; offered?: boolean; installing?: boolean; installError?: string };
 }
 
 /** a build made with `VITE_DUSK_PHONE_APP=0`: no phone app anywhere */
@@ -46,6 +46,10 @@ export function skillAuthoringEnabled(config: FeatureFlagConfig | null | undefin
   return config?.features?.skillAuthoring !== false;
 }
 
+export function builtInBrowserOffered(config: FeatureFlagConfig | null | undefined): boolean {
+  return config?.browserEngine?.offered === true;
+}
+
 export function builtInBrowserEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.browser === true;
 }
@@ -85,13 +89,3 @@ export function quickUpdatesEnabled(config: FeatureFlagConfig | null | undefined
 export function compactIdleChatsEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.compactIdleChats !== false;
 }
-
-export function skillsLibraryEnabled(config: FeatureFlagConfig | null | undefined): boolean {
-  return config?.features?.skillsLibrary === true;
-}
-
-export function shareLearnedSkillsMode(config: FeatureFlagConfig | null | undefined): "off" | "ask" | "auto" {
-  if (!skillsLibraryEnabled(config)) return "off";
-  return config?.features?.shareLearnedSkills ?? "ask";
-}
-

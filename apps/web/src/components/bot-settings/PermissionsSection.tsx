@@ -157,7 +157,7 @@ export function PermissionsSection({
           type="button"
           className="mt-3 text-[13px] text-accent hover:underline disabled:opacity-40"
           onClick={applyFullEverywhere}
-        >{t("permissions.approval.applyFull")}</button>}
+        >{t("botPanel.sheet.fullEverywhere")}</button>}
         {!draft && ownerOrAdmin === true && <button
           type="button"
           className="mt-3 block text-[13px] text-accent hover:underline"

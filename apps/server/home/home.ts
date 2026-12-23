@@ -49,7 +49,7 @@ export const savedHome = (dataDir: string): string | null => load(join(dataDir, 
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; tookOver?(previousHome: string): Promise<void>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean } {
+export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean } {
   const { link, docs } = deps;
   const now = deps.now ?? Date.now;
   const file = join(deps.dataDir, "home.json");
@@ -92,12 +92,11 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
         if (!sent || !own) continue;
         try {
           const merged = doc.merge(sealer.open(sent.sealed, answer!.key), own.value);
-          if (!same(merged, own.value)) doc.write(merged);
+          if (!same(merged, own.value)) doc.write(merged, true);
         } catch (error) {
           console.warn(`home: could not take ${doc.name} from the previous Home: ${(error as Error).message}`);
         }
       }
-      await deps.tookOver?.(previous);
     }
     notice();
     save();
@@ -133,7 +132,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
       if (!sent || doc.handToHome || state.pending[doc.name] || !state.joinedHome.includes(doc.name)) continue;
       try {
         const value = sealer.open(sent.sealed, answer.key);
-        doc.write(value);
+        doc.write(value, state.versions[doc.name] === undefined);
         if (doc.seen) state.seen[doc.name] = doc.seen(value);
       } catch (error) {
         console.warn(`home: could not keep Home's ${doc.name}: ${(error as Error).message}`);
@@ -215,7 +214,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
       try {
         const next = doc.merge(here.value, value, change.seen ?? undefined);
         if (!same(next, here.value)) {
-          doc.write(next);
+          doc.write(next, change.seen === null);
           state.versions[doc.name] = version + 1;
           state.agreed[doc.name] = stampOf(doc) ?? "";
         }

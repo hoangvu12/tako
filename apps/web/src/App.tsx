@@ -75,6 +75,7 @@ import { t } from "@/lib/i18n";
 import { BOOT_COVER_GRACE_MS, loadingLine, useElapsed, useLoadGaveUp, useWakingLine } from "@/lib/app-loading";
 import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { SESSION_ENDED_REASON, useSessionEnded } from "@/lib/session-ended";
+import { forgetMarkedPictures } from "@/lib/unsent-marks";
 import { PairPage } from "./pair/PairPage";
 import { useDesktopOutbox } from "./state/desktop-outbox";
 import { lazyScreen } from "@/components/lazy-screen";
@@ -83,6 +84,7 @@ const BotsElsewhere = lazyScreen("BotsElsewhere", async () => (await import("@/c
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
+  useEffect(() => forgetMarkedPictures, []);
   useDesktopOutbox();
   useTeamChats(state.config);
   const needsYou = needsYouVersion(state.bots, state.notifications);

@@ -86,6 +86,16 @@ describe("where a bot works", () => {
     expect(patch).toHaveBeenCalledWith({ computer: null });
   });
 
+  it.each([
+    ["no box while neither is so", {}, undefined],
+    ["an empty box once Cloud desktop is picked", { computer: "cloud" }, ""],
+    ["the saved server whatever place is picked", { vpsAlias: "nas-vm" }, "nas-vm"],
+  ] as const)("asks for the bot's own server only with Cloud desktop or a saved one: %s", (_, picked, shown) => {
+    headlessServer();
+    choices({ ...bot, ...picked });
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Server (SSH alias)"]')?.value).toBe(shown);
+  });
+
   it("offers This PC in the Windows desktop app", () => {
     fixture.server = { offersThisComputer: true };
     fixture.capabilities = {

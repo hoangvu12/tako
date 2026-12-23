@@ -9,7 +9,7 @@ import { api, currentTaskBot, openBotThread, useStore, visibleMessages, type Bot
 import { lastLine } from "../sidebar-preview";
 import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
 import { filterTasks } from "../TaskPicker";
-import { fieldCls } from "./rows";
+import { SearchField } from "../ui/SearchField";
 import { apartThread } from "../../../../../packages/shared/wire"; import { ChildThreads } from "../ChildThreads"; import { BotDmsCard } from "../BotDms"; import { hasChildThreads } from "@/lib/child-threads";
 
 export const CONVERSATIONS_SHOWN = 3;
@@ -151,21 +151,19 @@ export function BotConversations({ bot }: { bot: Bot }) {
         )}
       </div>
       {listed && searching && (
-        <input
+        <SearchField
           autoFocus
-          type="search"
           data-conversations-query
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={setQuery}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
             event.stopPropagation();
             stopSearching();
           }}
-          placeholder={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
-          aria-label={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
-          className={cn(fieldCls, "mb-1.5 w-full")}
+          label={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
+          className="mb-1.5"
         />
       )}
       {listed && <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("flex flex-col gap-px", PANEL_ROW_LOOK)}>

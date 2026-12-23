@@ -3133,11 +3133,10 @@ describe("harness HTTP API", () => {
       status: 200,
       body: { text: expect.stringContaining("name: source-check") },
     });
-    const exportedWithSkill = await api("POST", "/api/teams/export", {
-      format: "package",
-      name: "Signal Skill Package",
-      skillIds: ["source-check"],
-    });
+    const exportWithSkill = () => api("POST", "/api/teams/export", { format: "package", name: "Signal Skill Package", skillIds: ["source-check"] });
+    expect(await exportWithSkill()).toMatchObject({ status: 400, body: { error: 'None of these bots has the skill "source-check" on' } });
+    await api("PATCH", `/api/bots/${scout.id}/skills/source-check`, { enabled: true });
+    const exportedWithSkill = await exportWithSkill();
     expect(exportedWithSkill.status).toBe(200);
     expect(exportedWithSkill.body.markdown).toContain("name: source-check");
     const exportedWithoutSkills = await api("POST", "/api/teams/export", { format: "package" });
@@ -4997,9 +4996,9 @@ describe("harness HTTP API", () => {
     expect(reserved.status).toBe(400);
 
     const removed = await api("DELETE", "/api/mcp/servers/fixture");
-    expect(removed).toEqual({ status: 200, body: { servers: [] } });
+    expect(removed).toEqual({ status: 200, body: { servers: [], own: [] } });
     const after = await api("GET", "/api/mcp/servers");
-    expect(after).toEqual({ status: 200, body: { servers: [] } });
+    expect(after).toEqual({ status: 200, body: { servers: [], own: [] } });
   });
 
   it("lets a bot below Full access file an MCP server only as a disabled row", async () => {
@@ -5519,8 +5518,8 @@ describe("harness HTTP API", () => {
       expect(card.allowKey).toBeUndefined();
       expect(card.allowSession).toBe(true);
       expect((await messages()).some((m) => m.tool?.name.startsWith("auto-approved"))).toBe(false);
-      await expect.poll(async () => (await messages()).filter((m) => m.tool?.name.startsWith("Approve for me: Claude's automatic reviewer is not available")).length).toBe(1);
-      const notices = (await messages()).filter((m) => m.tool?.name.startsWith("Approve for me: Claude's automatic reviewer is not available"));
+      await expect.poll(async () => (await messages()).filter((m) => m.tool?.name.startsWith("Decide for me: Claude's automatic reviewer is not available")).length).toBe(1);
+      const notices = (await messages()).filter((m) => m.tool?.name.startsWith("Decide for me: Claude's automatic reviewer is not available"));
       expect(notices).toHaveLength(1);
       expect(notices[0].tool!.name).toContain("claude-haiku-4-5");
       expect(notices[0].tool!.name).toContain("asks before each action");
@@ -5530,7 +5529,7 @@ describe("harness HTTP API", () => {
 
       const second = raise("ask-ls", "ls memory");
       await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "ls memory")?.card?.title).toBe("Approval needed");
-      expect((await messages()).filter((m) => m.tool?.name.startsWith("Approve for me: Claude's automatic reviewer"))).toHaveLength(1);
+      expect((await messages()).filter((m) => m.tool?.name.startsWith("Decide for me: Claude's automatic reviewer"))).toHaveLength(1);
       const secondCard = (await messages()).find((m) => m.card?.subtitle === "ls memory")!.card!;
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: secondCard.requestId, behavior: "allow" })).status).toBe(200);
       const plain = await second;
@@ -6049,7 +6048,7 @@ describe("harness HTTP API", () => {
   it("keeps skill authoring on by default and persists an explicit opt-out", async () => {
     const before = await api("GET", "/api/config");
     expect(before.status).toBe(200);
-    expect(before.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: true, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
+    expect(before.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: true, showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
     const untouched = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
     expect(untouched.features?.skillAuthoring).toBeUndefined();
 
@@ -6057,7 +6056,7 @@ describe("harness HTTP API", () => {
       features: { skillAuthoring: false },
     });
     expect(saved.status).toBe(200);
-    expect(saved.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
+    expect(saved.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
 
     const disk = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
     // Earlier browser coverage may have persisted its own toggle: opting out must preserve sibling settings.
@@ -6065,7 +6064,7 @@ describe("harness HTTP API", () => {
 
     const tools = await api("PATCH", "/api/config", { features: { showToolCalls: true } });
     expect(tools.status).toBe(200);
-    expect(tools.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
+    expect(tools.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
 
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     try {
@@ -7603,13 +7602,16 @@ describe("harness HTTP API", () => {
       expect(card.skillRequest.references).toEqual([{ path: "references/edge-cases.md", content: "# Edge cases\n\n- one more rule\n" }]);
       expect(card.skillRequest.referencesSha256).toMatch(/^[a-f0-9]{64}$/);
       expect(card.subtitle).toContain("1 reference file");
-      const reference = join(home, ".duskbot", "workspaces", bot.id, ".agents", "skills", "expense-rules", "references", "edge-cases.md");
-      expect(readFileSync(reference, "utf8")).toContain("one more rule");
+      const kept = async () => {
+        const { id } = (await api("GET", `/api/bots/${bot.id}/skills`)).body.skills.find((skill: any) => skill.name === "expense-rules");
+        return (await api("GET", `/api/app-skills/${id}`)).body;
+      };
+      expect((await kept()).files).toEqual([{ path: "references/edge-cases.md", content: "# Edge cases\n\n- one more rule\n" }]);
 
       // Undo puts back the version without references.
       expect(await api("POST", `/api/threads/${bot.threadId}/undo`, { requestId: card.requestId }))
         .toMatchObject({ status: 200, body: { undone: true } });
-      expect(existsSync(reference)).toBe(false);
+      expect((await kept()).files).toEqual([]);
 
       expect((await post({ action: "update", skill_name: "expense-rules", skill_md: skillMd("x\n"), references: "nope" })).status).toBe(400);
     } finally {
@@ -7695,14 +7697,7 @@ describe("harness HTTP API", () => {
       expect(await skillText("reviewed-skill-one")).toBe(first.skillRequest.preview);
       expect(await undo(updated.requestId)).toMatchObject({ status: 200, body: { alreadyUndone: true } });
 
-      const edited = await stage("reviewed-skill-one", "This version is edited by hand next.\n", "update", "A version edited by hand.");
-      const skillPath = join(home, ".duskbot", "workspaces", bot.id, ".agents", "skills", "reviewed-skill-one", "SKILL.md");
-      const handEdit = edited.skillRequest.preview.replace("edited by hand next", "changed by hand");
-      writeFileSync(skillPath, handEdit);
-      expect(await undo(edited.requestId)).toMatchObject({ status: 409, body: { code: "changed-since" } });
-      expect(readFileSync(skillPath, "utf8")).toBe(handEdit);
-
-      const second = await stage("reviewed-skill-two");
+      const second = await stage("reviewed-skill-two", "", "create", "Books the meeting room for a workshop.");
       expect(await undo(second.requestId)).toMatchObject({ status: 200, body: { undone: true } });
       expect((await api("GET", `/api/bots/${bot.id}/skills/reviewed-skill-two`)).status).toBe(404);
       await expect.poll(async () => {

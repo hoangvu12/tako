@@ -16,19 +16,21 @@ function lookUp(): void {
     .then((state) => state.kind === "unreachable" ? null : isOwnerOrAdmin(state), () => null)
     .then((allowed) => {
       looking = false;
-      if (allowed !== null) known = allowed;
-      for (const listener of listeners) listener(allowed ?? false);
-      if (allowed === null && listeners.size) retry = setTimeout(lookUp, RETRY_MS);
+      if (allowed === null) {
+        if (listeners.size) retry = setTimeout(lookUp, RETRY_MS);
+        return;
+      }
+      known = allowed;
+      for (const listener of listeners) listener(allowed);
     });
 }
 
 export function useOwnerOrAdmin(): boolean | null {
-  const [allowed, setAllowed] = useState<boolean | null>(known ?? (retry ? false : null));
+  const [allowed, setAllowed] = useState<boolean | null>(known);
   useEffect(() => {
     listeners.add(setAllowed);
     if (known !== null) setAllowed(known);
-    else if (retry) setAllowed(false);
-    else lookUp();
+    else if (!retry) lookUp();
     return () => {
       listeners.delete(setAllowed);
     };

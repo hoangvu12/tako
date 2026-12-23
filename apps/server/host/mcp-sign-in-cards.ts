@@ -7,7 +7,6 @@ import type { IncomingMessage } from "node:http";
 
 import type { ConnectorCardData } from "../../../packages/shared/connector-card.ts";
 import type { WireMessage as Message } from "../../../packages/shared/wire.ts";
-import type { AppConfig } from "../config.ts";
 import { mcpSignInCardDescription, mcpSignInCardText } from "../connector-card-text.ts";
 import { cardOwner, McpOAuthError, McpSignInError, mcpCallbackOrigin, type McpOAuthManager, type McpSignInBrowser, type McpSignInPhase } from "../mcp-oauth.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredRemoteMcpServer } from "../mcp-registry.ts";
@@ -26,7 +25,7 @@ const appLabel = (slug: string): string =>
 
 export interface McpSignInCardDeps {
   store: CardStore;
-  cfg(): Pick<AppConfig, "mcpServers">;
+  addedOrOwnServer(name: string): unknown;
   /** The sign-ins every bot uses. */
   mcpOAuth: McpOAuthManager;
   /** The https addresses this home is reached at; unset ones are skipped. */
@@ -90,7 +89,7 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
   };
 
   function current(name: string): StoredRemoteMcpServer | Unreachable {
-    const raw = deps.cfg().mcpServers?.[name];
+    const raw = deps.addedOrOwnServer(name);
     const parsed = raw === undefined ? null : parseStoredMcpServer(name, raw);
     if (!parsed?.ok) return { status: 409, reason: (language) => serverLine(language, "server.mcp.card.gone", { name }) };
     const server = parsed.server;

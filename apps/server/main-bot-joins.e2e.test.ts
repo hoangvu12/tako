@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
+import { skillMd } from "./testing/app-skills.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { appendUsage } from "./usage-ledger.ts";
 
@@ -76,6 +77,8 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   await ok(serverA, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: old.id });
   await ok(serverA, "PATCH", `/api/bots/${old.id}`, { soul: "Always talk about tomatoes." });
   await ok(serverA, "POST", `/api/bots/${old.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
+  await ok(serverA, "POST", `/api/bots/${old.id}/skill-template`, { text: skillMd("prune") });
+  await ok(home, "POST", `/api/bots/${main.id}/skill-template`, { text: skillMd("bins") });
   write(serverA, old.id, "plans/beds.txt", "Bed one: basil");
   write(serverA, old.id, "empty.txt", "");
   write(serverA, old.id, "MEMORY.md", "# Garden\n\nThe gate code is on the fridge.\n");
@@ -134,6 +137,8 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   await expect.poll(() => routines(home), POLL).toEqual({ "Seeds on": { bot: main.id, on: true }, "Seeds off": { bot: main.id, on: false } });
 
   expect(await routines(serverA)).toEqual({});
+  const { skills } = await ok(home, "GET", `/api/bots/${main.id}/skills`);
+  expect((skills as any[]).filter((skill) => skill.enabled).map((skill) => skill.name)).toEqual(["bins", "prune"]);
   const folder = "From server-a";
   const prompt = ((await ok(home, "GET", "/api/routines")).routines as any[]).find((one) => one.name === "Seeds on").prompt;
   expect(prompt).toBe(`Read ${inFolder(home, main.id, `${folder}/Files/plans/beds.txt`)}`);

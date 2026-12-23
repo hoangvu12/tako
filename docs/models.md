@@ -6,7 +6,7 @@ is saved, and what a new person gets before they connect anything.
 
 ## In short
 
-- **Settings > Models > All models** searches every provider and every model in
+- **Settings > Models > More AI companies** searches every provider and every model in
   one box. Results are grouped by provider and show small badges for context
   size, price per million tokens, tools, vision and reasoning.
 - **The bot's model picker** searches the AIs you have connected. With a short

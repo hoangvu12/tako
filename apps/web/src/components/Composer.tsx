@@ -38,7 +38,7 @@ import { useOfferedComposerFiles } from "@/lib/composer-offers";
 import { MentionMenu, teammateChoices, type MentionChoice } from "./MentionMenu"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { MentionTextarea } from "./MentionTextarea";
-import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
+import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
 import { takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
 import { withoutCitationMarkers } from "@/lib/citations";
@@ -51,7 +51,6 @@ import {
   clipboardHasImages,
   clipboardImageFiles,
   composeMessage,
-  discardUnsentUpload,
   composerShouldRefocus,
   composerTakesFocusOnOpen,
   imageBytesLeft, imageSentAsFile, imageSlotsLeft,
@@ -61,14 +60,13 @@ import {
   attachedPaste, attachmentBackspaced, pasteAttachment,
   pastedTextFile,
   pendingFileAttachment,
-  releaseAttachmentImagePreview,
   type Attachment,
   type FileAttachment,
   type PasteAttachment,
 } from "@/lib/composer-attachments";
 import { attachNotice, imagesAsFilesNotice, imagesThatFit, intakeFiles, uploadFailure, type AttachNotice } from "@/lib/intake-files";
-import { retryPlacedUpload, sendPlacedUpload } from "@/lib/placed-upload";
-import { cancelUpload } from "@/lib/upload-progress";
+import { removePlacedAttachment, retryPlacedUpload, sendPlacedUpload } from "@/lib/placed-upload";
+import { takeMarkedPictures } from "@/lib/unsent-marks";
 import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMPLE_CONTROL, slotColors } from "./composer-simple"; import { ComposerSendButton, ComposerStopButton, FollowUpKeyHint } from "./ComposerSendButton"; import { Icon } from "./Icon";
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
@@ -89,7 +87,7 @@ import { voiceShortcut, voiceShortcutLabel } from "@/lib/voice-input/shortcut";
 import { openSettings } from "@/lib/open-settings";
 import { NotesWaitingLine, useNotesIntake } from "./NotesWaiting"; import { looksLikeNotes, notesInFiles } from "@/lib/assistant-notes";
 import { escapeCancelsReply } from "@/lib/replies";
-import { useKeyGate } from "./ComposerKeyWarning"; import { applyTextEdit, markdownKeyEdit, markdownKeyOf } from "@/lib/composer-markdown";
+import { useKeyGate } from "./ComposerKeyWarning"; import { withoutKey } from "@/lib/composer-secret"; import { applyTextEdit, markdownKeyEdit, markdownKeyOf } from "@/lib/composer-markdown";
 import { useStopPress } from "@/lib/stop-turn";
 import { useThreadRefs } from "./ThreadRefs";
 import {
@@ -214,16 +212,7 @@ export const Composer = memo(function Composer({
     (next: Attachment[]) => appendDraftAttachments(draftId, next),
     [draftId],
   );
-  const removeAttachment = useCallback(
-    (id: string) => {
-      const removed = attachments.find((attachment) => attachment.id === id);
-      cancelUpload(id);
-      if (removed?.kind === "image") releaseAttachmentImagePreview(removed);
-      if (removed) discardUnsentUpload(removed, draftThreadId);
-      editAttachments((prev) => prev.filter((attachment) => attachment.id !== id));
-    },
-    [attachments, editAttachments, draftThreadId],
-  );
+  const removeAttachment = useCallback((id: string) => removePlacedAttachment(draftId, id, draftThreadId), [draftId, draftThreadId]);
   const displayPasteInChatBox = useCallback(
     function displayPasteInChatBox(attachment: PasteAttachment) {
       const nextText = appendPastedText(text, attachment.text);
@@ -649,7 +638,7 @@ export const Composer = memo(function Composer({
     requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); });
   };
   const keyGate = useKeyGate({ text, clearOnChange: `${threadId}\n${effectiveText}`, messages: bot?.messages, botName: bot?.name ?? "", bots: bot ? [bot.id] : [],
-    keep: (rest) => { editText(rest); setCaret(rest.length); }, landPaste: (pasted, start, end) => landPaste(pasted, start, end, true),
+    removeFromDraft: (key) => { const rest = withoutKey(text, key); editText(rest); setCaret(rest.length); }, landPaste: (pasted, start, end) => landPaste(pasted, start, end, true),
     replaceInDraft: (key, ref) => { editText(text.replace(key, ref)); editAttachments((prev) => prev.map((one) => one.kind === "paste" && one.text.includes(key) ? { ...pasteAttachment(one.text.replace(key, ref)), id: one.id } : one)); },
     focus: () => requestAnimationFrame(() => inputRef.current?.focus()) }); const clearField = () => { editText(""); setCaret(0); };
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
@@ -688,11 +677,12 @@ export const Composer = memo(function Composer({
     const onSettled = phoneApp() || phoneOffline() ? () => {} : holdSend(sendId); // the phone turns its button with the send
     if (bot) {
       const isGoal = effectiveChannelMode === "goal", points = isGoal ? null : takePointedChips(threadId), inView = isGoal || points ? undefined : canvasInView(threadId);
+      const putMarksBack = takeMarkedPictures(attachments.flatMap((one) => attachmentUnsent(one) ? [] : [one.id]));
       noteSendLaunch(sendId);
       dispatch({
         type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, threadId, mode: effectiveChannelMode, mentions: sentDraft.mentions, refs: refsForSend(sentDraft.refs),
         ...(points ? { pointed: points.pointed } : {}), ...(inView ? { inView } : {}), ...(followUp ? { followUp } : {}),
-        onError: () => { points?.restore(); restoreDraft(sentDraft); }, onSettled,
+        onError: () => { points?.restore(); restoreDraft(sentDraft); putMarksBack(); }, onSettled,
       });
     }
     setText("");
@@ -897,6 +887,7 @@ export const Composer = memo(function Composer({
       <div className="group/dock pointer-events-auto relative w-full">
         {keyGate.warning(send)}
         <ComposerFailedSends sends={failedSends} onRetry={retryFailedSend} onEdit={editFailedSend} onDismiss={(failed) => forgetFailedComposerSend(draftId, failed.id)} />
+        <ComposerMarksNotSent draftId={draftId} />
         <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}

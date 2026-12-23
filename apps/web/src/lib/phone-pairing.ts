@@ -9,7 +9,6 @@ export const phonePairingSettingsAction = (): Extract<Action, { type: "toggleApp
   type: "toggleAppSettings",
   open: true,
   section: "companion",
-  phonePairing: true,
 });
 
 export function currentPhonePairingTarget(): PhonePairingTarget {
@@ -53,28 +52,6 @@ export function loadPhonePairingAccess(fetchImpl: typeof fetch = fetch): Promise
 
 export function resetPhonePairingAccess(): void {
   pending = null;
-}
-
-const PHONE_PAIRING_ACTION = "data-phone-pairing-action";
-
-interface PairingRoot {
-  scrollIntoView?: (options: ScrollIntoViewOptions) => void;
-  querySelector: (selector: string) => { focus: (options?: FocusOptions) => void } | null;
-  focus: (options?: FocusOptions) => void;
-}
-
-/** Deferred a frame: Settings settles its own scroll position after its sections' effects run. Only as far as needed:
- * the phone page opens with its pairing ways already in view under what the phone app is, which must stay on screen. */
-export function revealPhonePairing(
-  root: PairingRoot | null,
-  schedule: (callback: () => void) => unknown = (callback) => window.requestAnimationFrame(callback),
-): boolean {
-  if (!root) return false;
-  schedule(() => {
-    root.scrollIntoView?.({ block: "nearest" });
-    (root.querySelector(`[${PHONE_PAIRING_ACTION}]:not([disabled])`) ?? root).focus({ preventScroll: true });
-  });
-  return true;
 }
 
 /** `?desktop-settings=phone` only opens Settings on the phone pairing; it never makes a code by itself. */

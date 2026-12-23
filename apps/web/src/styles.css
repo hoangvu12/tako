@@ -1898,23 +1898,7 @@ body {
 .glass-scrim {
   background: color-mix(in srgb, black 28%, transparent);
 }
-.viewer-scrim {
-  background: color-mix(in srgb, var(--color-app) 92%, transparent);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
-}
-:root[data-scheme="dark"] .viewer-scrim {
-  background: color-mix(in srgb, color-mix(in srgb, var(--color-app) 60%, black) 88%, transparent);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .viewer-scrim, :root[data-scheme="dark"] .viewer-scrim { background: var(--color-app); }
-}
 @media (prefers-reduced-transparency: reduce) {
-  .viewer-scrim, :root[data-scheme="dark"] .viewer-scrim {
-    background: var(--color-app);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   .glass-surface {
     background: var(--color-menu);
     -webkit-backdrop-filter: none;
@@ -2224,6 +2208,48 @@ body {
 /* native checkboxes, radios, sliders, colour wells and file pickers paint no background, so their tint is a halo */
 :root[data-focus-nav] input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus-visible {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+.photo-zoom {
+  --rest: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  --knob-middle: calc(8px + (100% - 16px) * var(--filled));
+  --line: linear-gradient(to right, var(--color-ink) var(--knob-middle), var(--rest) var(--knob-middle));
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  border-radius: 9999px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+.photo-zoom::-webkit-slider-runnable-track { height: 4px; border-radius: 9999px; background: var(--line); }
+.photo-zoom::-moz-range-track { height: 4px; border-radius: 9999px; background: var(--line); }
+.photo-zoom::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  box-shadow: var(--knob-halo, 0 0 #0000), 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.photo-zoom::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  box-shadow: var(--knob-halo, 0 0 #0000), 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.photo-zoom:disabled { cursor: default; opacity: 0.4; }
+:root[data-focus-nav] input.photo-zoom:focus-visible {
+  --knob-halo: 0 0 0 4px color-mix(in srgb, var(--color-ink) 22%, transparent);
+  background-image: none;
+  box-shadow: none;
+}
+@media (pointer: coarse) {
+  .photo-zoom { height: 44px; margin-block: -10px; }
 }
 /* A menu row shows keyboard focus as its hover fill. */
 [role="menu"] :is(button, [role^="menuitem"]):focus-visible {

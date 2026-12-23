@@ -3,7 +3,7 @@
 Run against disposable homes and loopback providers:
 
 ```sh
-pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/pdf-extract.e2e.test.ts apps/server/routes/helper-tools.test.ts apps/server/library-turn-paths.e2e.test.ts apps/server/skills-library-api.test.ts apps/server/skills-library.test.ts apps/server/bot-box/box.test.ts
+pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/pdf-extract.e2e.test.ts apps/server/routes/helper-tools.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts apps/server/bot-box/box.test.ts
 pnpm exec vp test run apps/server/drivers/claude.test.ts -t 'assigned read-only skill mounts'
 pnpm exec vp test run apps/server/drivers/acp/shared-process.test.ts
 node scripts/bundle-server.mjs

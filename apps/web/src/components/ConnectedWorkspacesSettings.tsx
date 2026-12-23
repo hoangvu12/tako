@@ -67,6 +67,7 @@ export function ConnectedWorkspacesSettings() {
       {locals.map((entry) => {
         const active = entry.id === saved.activeId;
         return <ItemRow key={entry.id} title={entry.name} hint={<>{entry.dataDir}{entry.missing && <> · <span>{t("connectedWorkspaces.missing")}</span></>}</>}>
+          {!active && forgetButton(t("connectedWorkspaces.forgetName", { name: entry.name }), () => { setEnvForget(entry.id); setEnvPurge(false); })}
           {active ? current : <button type="button" className="ui-button" disabled={busy} aria-label={t("connectedWorkspaces.switchTo", { name: entry.name })}
             onClick={() => void perform(async () => {
               if (!await askConfirm({ art: <Laptop size={24} className="text-ink-secondary" />, title: t("connectedWorkspaces.switchTitle", { name: entry.name }), body: t("connectedWorkspaces.switchBody"), confirmLabel: t("connectedWorkspaces.switchAction"), tone: "neutral" })) return;
@@ -74,7 +75,6 @@ export function ConnectedWorkspacesSettings() {
               if (result && result.ok === false) throw new Error(t("connectedWorkspaces.switchError"));
               return true;
             }, setEnvError)}>{t("connectedWorkspaces.switch")}</button>}
-          {!active && forgetButton(t("connectedWorkspaces.forgetName", { name: entry.name }), () => { setEnvForget(entry.id); setEnvPurge(false); })}
         </ItemRow>;
       })}
       <NavRow data-settings-open="new-environment" title={t("connectedWorkspaces.newEnvironment")} hint={t("settings.s2.env.newHint")} onClick={() => { setEnvError(""); setCreating(true); }} />
@@ -86,9 +86,9 @@ export function ConnectedWorkspacesSettings() {
           const active = entry.id === saved.activeId;
           return <ItemRow key={entry.id} title={<span className="flex min-w-0 items-center gap-2">{cloudColor(entry.color) && <CloudTile color={entry.color} size={16} />}<span className="truncate">{entry.name}</span></span>}
             hint={entry.origin || t("settings.s2.servers.local")}>
+            {entry.id !== "local" && forgetButton(t("settings.s2.servers.forget", { name: entry.name }), () => void perform(() => bridge.forget(entry.id)))}
             {active ? current : <button type="button" className="ui-button" disabled={busy} aria-label={t("settings.s2.servers.switchTo", { name: entry.name })}
               onClick={() => void perform(async () => { await bridge.switch(entry.id); return true; })}>{t("connectedWorkspaces.switch")}</button>}
-            {entry.id !== "local" && forgetButton(t("settings.s2.servers.forget", { name: entry.name }), () => void perform(() => bridge.forget(entry.id)))}
           </ItemRow>;
         })}
       <NavRow data-settings-open="add-own-server" title={t("vpsLink.add")} hint={t("placeSetup.own.sub")} onClick={() => openPlaceSetup("server")} />

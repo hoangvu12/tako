@@ -38,8 +38,7 @@ export interface McpChatDeps {
   broadcast(payload: Record<string, unknown>): void;
   publicOrigins(): ReadonlyArray<string | null | undefined>;
   threadVisible(auth: RequestAuth, threadId: string): boolean;
-  claudeCodeServerKeys(): string[];
-  runsClaudeCode(bot: BotRecord): boolean;
+  engineKind(bot: BotRecord): string;
 }
 
 type OpenedThread = { id: string; title: string };
@@ -58,7 +57,7 @@ export function createMcpChat(deps: McpChatDeps) {
   });
 
   const mcpSignInCards = createMcpSignInCards({
-    store, cfg: () => cfg, mcpOAuth,
+    store, addedOrOwnServer: mcpServersHost.addedOrOwnServer, mcpOAuth,
     publicOrigins: deps.publicOrigins,
     language: threadLanguage,
     answer: answerCardNode,
@@ -87,8 +86,9 @@ export function createMcpChat(deps: McpChatDeps) {
       redeem: (body) => deps.secretCards().redeemMcpServer(body, sender.id, threadId),
       addToBotList: (name) => {
         if (openedThread) return addThreadMcpServer(sender.id, openedThread.id, name);
-        const listed = store.bot(sender.id)?.mcpServers;
-        if (listed) store.patchBot(sender.id, { mcpServers: [...new Set([...listed, name])] });
+        const bot = store.bot(sender.id);
+        if (bot?.mcpServersOff?.includes(name)) store.patchBot(sender.id, { mcpServersOff: bot.mcpServersOff.filter((off) => off !== name) });
+        else if (bot?.mcpServers) store.patchBot(sender.id, { mcpServers: [...new Set([...bot.mcpServers, name])] });
       },
       botAdd: (current, body, audience) => mcpServersHost.botAdd(current, body, sender.id, audience),
       botKeep: (server) => mcpServersHost.botKeep(server, sender.id),
@@ -97,7 +97,7 @@ export function createMcpChat(deps: McpChatDeps) {
       activity: (label, call) => showMcpActivity(store, { threadId, turnId: liveTurnByThread.get(threadId) }, call, label),
       language: () => threadLanguage(threadId),
       usedBy: (name) => store.bots.filter((bot) => bot.id !== sender.id && !bot.hidden && Object.hasOwn(mcpServersHost.mounted(bot), name) && canUseMcpServer(bot.toolScope, name)).map((bot) => bot.name),
-      claudeCodeServerKeys: () => (deps.runsClaudeCode(sender) ? deps.claudeCodeServerKeys() : []),
+      ownServers: () => mcpServersHost.ownForBot(sender, deps.engineKind(sender)),
       requestApproval: ({ action, name, subtitle, targetHash, fields }) => mcpRequests.propose({ action, name, botId: sender.id, threadId, targetHash, ...(openedThread ? { forThread: openedThread.id } : {}) }, subtitle, fields),
       requestSignIn: (name, server) => mcpSignInCards.request({ bot: sender, threadId }, name, server),
     };
@@ -120,8 +120,8 @@ export function createMcpChat(deps: McpChatDeps) {
       const listed = server.oauth ? { ...server, oauth: { ...server.oauth, redirectUri: mcpOAuthRedirectUri(server.url) } } : server;
       return auth === "none" ? listed : { ...listed, auth };
     }).map(mcpServersHost.listing);
-    const claudeCode = deps.claudeCodeServerKeys();
-    return { servers, ...(claudeCode.length ? { claudeCode } : {}) };
+    mcpServersHost.health.checkAll();
+    return { servers, own: mcpServersHost.ownRows() };
   }
 
   return { mcpRequests, mcpSignInCards, mcpServerDeps, resolveAndSendMcp, mcpServerResponse, askMcpServersForThread };

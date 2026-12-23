@@ -83,16 +83,14 @@ const conflict = (name: string, port: number): string | null => {
   return owner ? `${name} is set to port ${port}, which is ${owner}` : null;
 };
 
-/** DUSK_COMPANION_NAME wins; otherwise the name set in Settings or the owner's profile name, re-read every 30
- * seconds so a rename, or a harness that answered late, reaches the phone. Failures keep the last name. */
-const fixedName = process.env.DUSK_COMPANION_NAME?.trim() || "";
-let cachedName = fixedName;
+const nameFromEnv = process.env.DUSK_COMPANION_NAME?.trim() || "";
+let cachedName = nameFromEnv;
 
 const machineName = (): string => cachedName || "dusk bot";
 
 /** True when the name changed. */
 async function refreshMachineName(): Promise<boolean> {
-  if (fixedName) return false;
+  if (nameFromEnv) return false;
   try {
     const res = await fetch(`http://127.0.0.1:${HARNESS_PORT}/api/config`, {
       signal: AbortSignal.timeout(3000),

@@ -22,6 +22,7 @@ import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
+import { SKILLS_FRAME } from "../../../packages/shared/app-skills.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
@@ -35,7 +36,7 @@ import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest
 type Wire = Record<string, unknown> & { id: string };
 interface Chat { bots?: Wire[]; sections?: string[] }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME]);
+const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME, SKILLS_FRAME]);
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;

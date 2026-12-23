@@ -8,6 +8,7 @@ import { Card as RowsCard, CardLabel, FormDialog, FormField, ItemRow, NavRow, No
 import { textFieldCls } from "./ui/GrokDialog";
 import { GROK_HOVER_TINT } from "./SidebarSimpleTop";
 import { cn } from "@/lib/cn";
+import { formatBytes } from "@/lib/format-bytes";
 import { friendlyError } from "@/lib/plain-error";
 
 type BackupStatus = { busy: boolean; pendingRestore?: boolean; lastRestoreId?: string };
@@ -45,7 +46,7 @@ export function WorkspaceBackupSummaryView({ summary }: { summary: WorkspaceBack
     [t("backup.threads"), summary.threads],
     [t("backup.messages"), summary.messages],
     [t("backup.files"), summary.files],
-    [t("backup.bytes"), summary.bytes.toLocaleString()],
+    [t("backup.bytes"), formatBytes(summary.bytes)],
   ];
   return <section aria-label={t("backup.preview")} className="flex flex-col">
     <CardLabel>{t("backup.preview")}</CardLabel>
@@ -178,7 +179,7 @@ export function WorkspaceBackupSettings() {
         {error && !exportOpen && !file && <NoteRow tone="danger">{error}</NoteRow>}
       </RowsCard>
       <AnimatePresence>{exportOpen && <FormDialog key="backup-export" data-panel-modal="backup-export" title={t("backup.export")} description={t("backup.passwordHint")}
-        saveLabel={busy === "export" ? t("backup.exporting") : t("settings.w6c.backup.exportTitle")} canSave={exportReady} busy={busy !== null} error={error ?? undefined}
+        saveLabel={t("settings.w6c.backup.exportTitle")} busyLabel={t("backup.exporting")} canSave={exportReady} busy={busy !== null} error={error ?? undefined}
         onSave={exportBackup} onClose={() => { setExportOpen(false); setExportPassword(""); setConfirmPassword(""); }}>
         <FormField label={t("backup.exportPassword")}>
           <input type="password" autoFocus autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} placeholder={t("settings.w6c.backup.passwordPlaceholder")} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className={textFieldCls} />
@@ -188,16 +189,16 @@ export function WorkspaceBackupSettings() {
         </FormField>
       </FormDialog>}</AnimatePresence>
       <AnimatePresence>{file && !preview && <FormDialog key="backup-import" data-panel-modal="backup-import" title={t("backup.import")} description={file.name}
-        saveLabel={busy === "preview" ? t("backup.validating") : t("backup.validate")} canSave={Boolean(importPassword)} busy={busy !== null} error={error ?? undefined}
+        saveLabel={t("backup.validate")} busyLabel={t("backup.validating")} canSave={Boolean(importPassword)} busy={busy !== null} error={error ?? undefined}
         onSave={previewBackup} onClose={closeImport}>
         <FormField label={t("backup.importPassword")}>
           <input type="password" autoFocus autoComplete="off" maxLength={1024} required disabled={disabled} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className={textFieldCls} />
         </FormField>
       </FormDialog>}</AnimatePresence>
       <AnimatePresence>{preview && <FormDialog key="backup-restore" data-panel-modal="backup-restore" title={t("backup.preview")} description={t("backup.replaceWarning")} width={460}
-        saveLabel={busy === "restore" ? t("backup.restoring") : t("backup.replace")} canSave={confirmation === "REPLACE"} busy={busy !== null} error={error ?? undefined}
+        saveLabel={t("backup.replace")} busyLabel={t("backup.restoring")} canSave={confirmation === "REPLACE"} busy={busy !== null} error={error ?? undefined}
         onSave={restoreBackup} onClose={closeImport}>
-        <div className="-mx-2"><WorkspaceBackupSummaryView summary={preview.summary} /></div>
+        <WorkspaceBackupSummaryView summary={preview.summary} />
         <NoteRow tone="danger">{t("backup.trustWarning")}</NoteRow>
         <FormField label={t("backup.confirmReplace")}>
           <input value={confirmation} autoComplete="off" spellCheck={false} disabled={disabled} onChange={(event) => setConfirmation(event.target.value)} className={textFieldCls} />

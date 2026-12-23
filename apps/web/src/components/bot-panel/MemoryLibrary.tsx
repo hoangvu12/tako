@@ -13,7 +13,8 @@ import { useAskOnBotDevice } from "../AskConfirm";
 import { Icon } from "../Icon";
 import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls } from "../ListRows";
 import { SettingsSelect } from "../SettingsSelect";
-import { RowIconButton, smallButtonCls, textAreaCls, textFieldCls } from "../ui/GrokDialog";
+import { RowIconButton, rowButtonCls, textAreaCls, textFieldCls } from "../ui/GrokDialog";
+import { SearchField } from "../ui/SearchField";
 import { DELETE_UNDO_MS } from "../ui/Toast";
 import { ArtState } from "../ui/Art";
 import { UndoToast } from "../bot-access/ShareBotButton";
@@ -54,7 +55,7 @@ function learnedOn(at: number): string {
 
 function FactRow({ fact, writer, action }: { fact: LibraryFactView; writer?: boolean; action?: ReactNode }) {
   return (
-    <div data-memory-fact={fact.id} className={cn(rowCls, "group/row py-0.5 pr-0.5")}>
+    <div data-memory-fact={fact.id} className={cn(rowCls, "group/row py-0.5")}>
       <div className="min-w-0 flex-1 py-1">
         <div className="text-[13px] leading-[18px] tracking-[0.015em] text-pretty text-ink [overflow-wrap:anywhere]">{fact.text}</div>
         <div className="flex flex-wrap gap-x-3 text-[12px] leading-4 text-ink-secondary">
@@ -82,24 +83,13 @@ function FactList({ facts, named, writer, editable, library }: {
     <Fragment key={fact.id}>
       {named && fact.name && fact.name !== facts[index - 1]?.name && <NameLabel name={fact.name} />}
       <FactRow fact={fact} writer={writer} action={editable && (
-        <RowIconButton reveal icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
+        <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
       )} />
     </Fragment>
   ));
 }
 
 const LEGACY_TYPES = new Set(["profile", "journal"]);
-
-function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="flex h-8 items-center gap-2 rounded-[10px] bg-ink/[0.04] ps-[9px] pe-1 text-ink-secondary">
-      <Icon name="search" size={14} />
-      <input type="search" value={value} onChange={(event) => onChange(event.target.value)} aria-label={t("botPanel.memory.search")} placeholder={t("botPanel.memory.search")}
-        className="h-full min-w-0 flex-1 border-0! bg-transparent p-0 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-secondary [&::-webkit-search-cancel-button]:hidden" />
-      {value && <RowIconButton icon="close" label={t("botPanel.memory.clearSearch")} onClick={() => onChange("")} />}
-    </label>
-  );
-}
 
 function SearchResults({ bot, query, library, editable, onClear }: { bot: Bot; query: string; library: MemoryLibraryState; editable: boolean; onClear: () => void }) {
   const { facts, failed } = useLibrarySearch(bot.id, query, library.view);
@@ -110,11 +100,11 @@ function SearchResults({ bot, query, library, editable, onClear }: { bot: Bot; q
           : facts.length === 0 ? (
             <div className={rowCls}>
               <div className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink-secondary">{t("botPanel.memory.noMatch", { query: query.trim() })}</div>
-              <button type="button" className={smallButtonCls} onClick={onClear}>{t("botPanel.memory.clearSearch")}</button>
+              <button type="button" className={rowButtonCls} onClick={onClear}>{t("botPanel.memory.clearSearch")}</button>
             </div>
           ) : facts.map((fact) => (
             <FactRow key={fact.id} fact={fact} writer={fact.type === "user_profile"} action={editable && !LEGACY_TYPES.has(fact.type) && (
-              <RowIconButton reveal icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
+              <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
             )} />
           ))}
     </Card>
@@ -127,8 +117,8 @@ function ReviewCard({ bot, facts, library, editable }: { bot: Bot; facts: readon
       {facts.map((fact) => (
         <FactRow key={fact.id} fact={fact} action={editable && (
           <div className="flex shrink-0 gap-1">
-            <button type="button" data-modal-action="keep" className={smallButtonCls} disabled={library.working} aria-label={t("botPanel.memory.keepLine", { note: clipped(fact.text) })} onClick={() => void library.keep(fact)}>{t("botPanel.memory.keep")}</button>
-            <button type="button" data-modal-action="remove" className={smallButtonCls} disabled={library.working} aria-label={t("botPanel.memory.removeLine", { note: clipped(fact.text) })} onClick={() => void library.remove(fact)}>{t("botPanel.memory.remove")}</button>
+            <button type="button" data-modal-action="keep" className={rowButtonCls} disabled={library.working} aria-label={t("botPanel.memory.keepLine", { note: clipped(fact.text) })} onClick={() => void library.keep(fact)}>{t("botPanel.memory.keep")}</button>
+            <button type="button" data-modal-action="remove" className={rowButtonCls} disabled={library.working} aria-label={t("botPanel.memory.removeLine", { note: clipped(fact.text) })} onClick={() => void library.remove(fact)}>{t("botPanel.memory.remove")}</button>
           </div>
         )} />
       ))}
@@ -250,19 +240,19 @@ function AddFactDialog({ bot, library, shared, onClose }: { bot: Bot; library: M
       onClose={onClose}
     >
       <FormField label={t("botPanel.memory.addKind")}>
-        <SettingsSelect value={choice} aria-label={t("botPanel.memory.addKind")} data-settings-select="memory-add-kind"
+        <SettingsSelect value={choice} aria-label={t("botPanel.memory.addKind")} data-settings-select="memory-add-kind" className="h-8! w-full max-w-none! justify-between rounded-[10px]! bg-ink/[0.08]! px-[9px]! text-ink!"
           onChange={(event) => setChoice(event.target.value as AddChoice)}
           options={choices.map((value) => ({ value, label: t(`botPanel.memory.kind.${value}`) }))} />
       </FormField>
       {named && (
         <FormField label={t("botPanel.memory.addName")}>
-          <input data-panel-form="memory-add-name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} className={cn(textFieldCls, "bg-ink/[0.04]")} />
+          <input data-panel-form="memory-add-name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
         </FormField>
       )}
       <FormField label={t("botPanel.memory.addFact", { name: bot.name })}>
-        <textarea data-autofocus data-panel-form="memory-add" rows={3} maxLength={1_000} value={text} onChange={(event) => setText(event.target.value)} className={cn(textAreaCls, "bg-ink/[0.04]")} />
+        <textarea data-autofocus data-panel-form="memory-add" rows={3} maxLength={1_000} value={text} onChange={(event) => setText(event.target.value)} className={textAreaCls} />
       </FormField>
-      {named && <p className="m-0 px-3 text-[12px] leading-4 text-ink-secondary">{t("botPanel.memory.addNameHint")}</p>}
+      {named && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("botPanel.memory.addNameHint")}</p>}
     </FormDialog>
   );
 }
@@ -284,7 +274,7 @@ export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibra
       {readFailed && <Card><MemoryReadError readAgain={reload} /></Card>}
       {view.review.length > 0 && <ReviewCard bot={bot} facts={view.review} library={library} editable={editable} />}
       <Card data-sheet-group="memory-find">
-        <div className="p-1"><SearchField value={query} onChange={setQuery} /></div>
+        <div className="px-[var(--row-x,8px)] py-[var(--row-y,6px)]"><SearchField value={query} onChange={setQuery} label={t("botPanel.memory.search")} /></div>
         {editable && <NavRow data-sheet-row="add-note" title={t("botPanel.memory.add")} onClick={() => setAdding(true)} />}
       </Card>
       {query.trim() ? <SearchResults bot={bot} query={query} library={library} editable={editable} onClear={() => setQuery("")} />

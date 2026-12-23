@@ -16,7 +16,7 @@ class ApiError extends Error {
 }
 
 const storeState = { bots: [{ id: "b1", name: "Ada" }], rightSide: {} };
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: storeState, dispatch }), visibleMessages: () => [] }));
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: storeState, dispatch }), visibleMessages: () => [], api: vi.fn() }));
 vi.mock("@/state/api", () => ({
   ApiError,
   api: async (path: string, init?: RequestInit) => { calls.push({ path, init }); return answer(path, init); },

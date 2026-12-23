@@ -118,7 +118,7 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
       if (!bot) throw new Error("no bot");
       const skillsOff: string[] = [];
       for (const skill of plan.skills) {
-        const on = skill.on && await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(skill.folder)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).then(() => true, () => false);
+        const on = skill.on && await api(`/api/bots/${bot.id}/skills/${encodeURIComponent(added.renamedSkills?.[skill.folder] ?? skill.folder)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).then(() => true, () => false);
         if (!on) skillsOff.push(skill.name);
       }
       const from = plan.document.package.author.name;

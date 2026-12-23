@@ -1,21 +1,21 @@
 import type { ReactNode } from "react";
 
+import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
-import { useTeamName } from "../bot-access/ShareBotButton";
 import { BotApiCard } from "../bot-settings/BotApiCard";
-import { useManagedSkills } from "../bot-settings/SkillsSection";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { SoulField } from "../SoulField";
 import { LIMIT_MODES } from "../../../../../packages/shared/wire";
-import { BackupAis } from "./BackupAis";
-import { radioArrows, RadioRow } from "./rows";
+import { BackupAis, MAX_BACKUPS } from "./BackupAis";
+import { radioArrows, CheckRow } from "./rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
+import { useSkillsOnLine } from "../skills/use-skills";
 import { useConnectedChatApps } from "./use-chat-apps";
 import { useMemoryCount } from "./use-memory-library";
 import { usePlaceChoices } from "./use-place-choices";
@@ -38,18 +38,17 @@ export function SettingsPage({ bot, onOpen, more }: {
   more?: ReactNode;
 }) {
   const { state, dispatch } = useStore();
-  const skills = useManagedSkills(bot);
+  const skillsLine = useSkillsOnLine(bot, { on: "botPanel.skills.on", none: "botPanel.none" });
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
   const { currentLabel } = usePlaceChoices(bot);
   const clearThreads = useDeleteAllThreads(true);
-  const team = useTeamName();
   const chatApps = useConnectedChatApps(bot);
   const open = (page: SheetPage) => () => onOpen?.(page);
 
-  const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
-  const backups = bot.fallback?.length ?? 0;
-  const engineCoordinates = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId)?.capabilities?.agentsMcp;
+  const backupChain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
+  const backups = backupChain.length === 0 ? t("botPanel.none")
+    : bot.fallback ? t("botPanel.backups.count", { count: backupChain.length }) : t("botPanel.backupModel.automatic");
   const editable = bot.yourAccess !== "view";
 
   return (
@@ -59,7 +58,7 @@ export function SettingsPage({ bot, onOpen, more }: {
         <NavRow data-panel-page="identity" title={t("botPanel.ui.botSettingsSectionsIdentity")} value={bot.title?.trim() || undefined} onClick={open("identity")} />
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
-        <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skills.loading ? undefined : skills.loadFailed ? t("botPanel.skills.notLoaded") : skillsOn > 0 ? t("botPanel.skills.on", { count: skillsOn }) : t("botPanel.none")} onClick={open("skills")} />
+        <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">
@@ -68,21 +67,11 @@ export function SettingsPage({ bot, onOpen, more }: {
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />
           <NavRow data-panel-page="chatApps" title={t("chatApps.title")} value={chatApps} onClick={open("chatApps")} />
           <NavRow data-panel-page="folder" title={t("botPanel.page.folder")} value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")} tooltip={bot.cwd ?? undefined} onClick={open("folder")} />
-          <NavRow data-panel-page="backups" title={t("botPanel.page.backups")} value={backups > 0 ? t("botPanel.backups.count", { count: backups }) : t("botPanel.none")} onClick={open("backups")} />
+          <NavRow data-panel-page="backups" title={t("botPanel.page.backups")} value={backups} onClick={open("backups")} />
         </Card>
 
         {editable && (
           <Card label={t("botPanel.section.actions")} anchor="actions">
-            {!team && (
-              <NavRow
-                data-panel-row="chief"
-                drill={false}
-                title={bot.chiefOfStaff ? t("botPanel.ui.sidebarBotRemoveChief") : t("botPanel.ui.sidebarBotMakeChief")}
-                disabled={!bot.chiefOfStaff && engineCoordinates !== true}
-                tooltip={!bot.chiefOfStaff && engineCoordinates !== true ? t("botPanel.ui.sidebarBotChiefNeedsEngine") : undefined}
-                onClick={() => dispatch({ type: "updateBot", botId: bot.id, patch: { chiefOfStaff: !bot.chiefOfStaff } })}
-              />
-            )}
             <NavRow data-panel-row="duplicate" drill={false} title={t("botPanel.actions.duplicate")} onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })} />
             <NavRow data-panel-row="delete-all" drill={false} danger title={t("botPanel.ui.taskDeleteAllConversations")} onClick={() => clearThreads.ask(bot.id)} />
           </Card>
@@ -122,7 +111,8 @@ export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) 
     <Card label={t("botPanel.limitMode.title")} anchor="limit-mode" data-sheet-group="limit-mode" footnote={t("botPanel.limitMode.hint")}>
       <div role="radiogroup" aria-label={t("botPanel.limitMode.title")} onKeyDown={radioArrows} className="contents">
         {LIMIT_MODES.map((choice) => (
-          <RadioRow
+          <CheckRow
+            role="radio"
             key={choice}
             data-panel-choice={`limit-${choice}`}
             title={t(LIMIT_MODE_TEXT[choice].title)}

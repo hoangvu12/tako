@@ -1,6 +1,7 @@
 /** The client-visible wire model for tasks, bots and messages. A field
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
+import type { SkillSwitches } from "./app-skills.ts";
 import type { DataBroadcast } from "./data-surface.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts";
@@ -21,6 +22,7 @@ import type { PlaceRow } from "./place-view.ts";
 import type { ModelRequestCardData } from "./model-request.ts";
 import type { ConnectorCardData } from "./connector-card.ts"; import type { McpChangeRequest } from "./mcp-request.ts";
 import type { SkillRequestCardData } from "./skill-request.ts"; import type { OutsideWriteCardField } from "./outside-write.ts";
+import type { SkillsChange } from "./skills-change.ts";
 import type { QuestionRequestCardData } from "./ask-question.ts";
 import type { AutomationLine, RoutineRunCardData, RoutineStartLine } from "./routine-run.ts";
 import type { WidgetPayload } from "./widget.ts";
@@ -33,6 +35,7 @@ import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { InboxItem, InboxTask } from "./inbox.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
+import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
 /** What a team bot's main chat is called, beside each person's own chats. */
 export const SHARED_CHAT_TITLE = "Shared chat";
@@ -279,7 +282,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
-export interface WireBot extends DefaultBotFields, BotAccessFields {
+export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitches {
   waitingForTeammates?: boolean;
   id: string;
   /** The task selected in the UI; running turns keep their own thread id. */
@@ -406,13 +409,14 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   /** Memory upkeep: the harness captures facts from finished chats into MEMORY.md and topic files, adds facts about
    * the person to About me and tidies nightly. On unless explicitly false. */
   memoryUpkeep?: boolean;
-  /** Prompt-cache keep-warm for this bot's Claude threads: true or false
-   * overrides the workspace setting; absent follows it. */
+  /** Prompt-cache keep-warm for this bot's Claude threads. Off unless true. */
   cacheKeepWarm?: boolean;
   /** false: the workspace's helper model never writes this bot's background texts. Absent or true: allowed. */
   helperModel?: boolean;
   /** Which of the app-wide MCP servers this bot mounts, by name. */
   mcpServers?: string[];
+  /** The MCP servers from the person's own AI apps that are off for this bot, by name; every other one is on. */
+  mcpServersOff?: string[];
   /** Owner-selected original tool identities. An empty allowlist permits none. */
   toolScope?: ToolScope;
   /** Id of a named browser profile; absent = the bot's own private session. */
@@ -774,6 +778,8 @@ export interface OptionCardData extends WaitCardField, AccessRequestCardField, O
   mcpRequest?: McpChangeRequest;
   /** A durable learned-skill proposal. */
   skillRequest?: SkillRequestCardData;
+  /** What a bot changed in the app's skills, shown as one line with Undo. */
+  skillsChange?: SkillsChange;
   /** A provider's structured question set. */
   questionRequest?: QuestionRequestCardData;
   /** The options are the whole answer: clients offer no free-text reply. */
@@ -888,7 +894,6 @@ export type SteerQueueReason = "capacity";
  * `bot.queued` frame carries them: threadId → queued items. */
 export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; /** Never steered: it waits for a turn of its own. */ runsAlone?: true; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
 
-export type { SkillsLibrarySkillWire } from "./skills-library-wire.ts";
 
 export type ServerFrame =
   | { kind: "sections"; sections: string[] }
@@ -912,6 +917,7 @@ export type ServerFrame =
   | { kind: "lists.stale" }
   /** A tracked task of this bot was added or changed: read the list of tasks again. */
   | { kind: typeof TRACKED_TASKS_FRAME; botId: string }
+  | { kind: typeof SKILLS_FRAME }
   | { kind: "runtime"; event: RuntimeEvent }
   /** An MCP server was added, changed or removed: a list of them is stale. */
   | { kind: "mcp.changed" }

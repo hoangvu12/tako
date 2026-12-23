@@ -22,7 +22,7 @@ const items: SidebarMenuItem[] = [
     { key: "help", label: "Help center", onSelect: noop },
     { key: "keys", label: "Keyboard shortcuts", onSelect: noop },
     { key: "feedback", label: "Send feedback", onSelect: noop },
-    { key: "export", label: "Export usage log", onSelect: noop },
+    { key: "export", label: "Save logs", onSelect: noop },
     { key: "about", label: "About", onSelect: noop },
   ] },
   { key: "settings", label: "Settings", onSelect: noop },

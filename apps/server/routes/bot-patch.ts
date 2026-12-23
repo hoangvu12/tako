@@ -18,7 +18,7 @@ import { isValidSshAlias, type AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import type { createApprovalModeSupport } from "../harness-capabilities.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
-import { botMcpListError } from "../claude-code-mcp.ts";
+import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
 import { fromBrowser, madeByPerson, memberBotPatchViolation, type RequestAuth } from "../request-auth.ts"; import { defaultBotPatchRefusal, ownsDefaultBot } from "../default-bot.ts";
@@ -300,11 +300,18 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         }
         patch.mcpServers = requestedMcpServers;
       }
+      let requestedMcpServersOff = existingBot?.mcpServersOff;
+      if (body.mcpServersOff !== undefined) {
+        const listed = body.mcpServersOff === null ? [] : Array.isArray(body.mcpServersOff) ? [...new Set(body.mcpServersOff as unknown[])] : [null];
+        const refused = botMcpListError(listed, MAX_MCP_SERVERS_OFF);
+        if (refused) return json(res, 400, { error: refused });
+        requestedMcpServersOff = listed.length ? listed as string[] : undefined;
+        patch.mcpServersOff = requestedMcpServersOff;
+      }
       if (body.memoryUpkeep !== undefined) {
         if (typeof body.memoryUpkeep !== "boolean") return json(res, 400, { error: "memoryUpkeep must be true or false" });
         patch.memoryUpkeep = body.memoryUpkeep;
       }
-      // true/false overrides the workspace, null follows it.
       if (body.cacheKeepWarm !== undefined) {
         if (body.cacheKeepWarm !== null && typeof body.cacheKeepWarm !== "boolean") return json(res, 400, { error: "cacheKeepWarm must be true, false or null" });
         patch.cacheKeepWarm = body.cacheKeepWarm ?? undefined;
@@ -577,12 +584,13 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         }
       }
       // A running turn cannot unmount custom servers; rechecked after the awaits above.
-      if (body.mcpServers !== undefined) {
+      if (body.mcpServers !== undefined || body.mcpServersOff !== undefined) {
         if (auth.kind === "session" && !sessions.isLive(auth.session.id)) {
           return json(res, 401, { error: "unauthorized: this session has expired or was revoked" });
         }
+        const chosen = (on?: string[], off?: string[]) => JSON.stringify([on?.toSorted(), off?.toSorted()]);
         if (freshBrowserBot &&
-            JSON.stringify(requestedMcpServers?.toSorted()) !== JSON.stringify(freshBrowserBot.mcpServers?.toSorted()) &&
+            chosen(requestedMcpServers, requestedMcpServersOff) !== chosen(freshBrowserBot.mcpServers, freshBrowserBot.mcpServersOff) &&
             freshBrowserBot.busy) {
           return json(res, 409, { error: "Stop this bot's turns before changing its MCP servers.", code: "bot_busy" });
         }

@@ -18,7 +18,7 @@ import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { AvatarFraming, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "./avatar-editing";
 import { t } from "@/lib/i18n";
 import { MascotFaceColorPicker } from "./MascotFaceColorPicker";
-import { rowButtonCls, smallButtonCls } from "./ui/GrokDialog";
+import { rowButtonCls } from "./ui/GrokDialog";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 
 const LABEL = "mb-2 mt-5 pl-0.5 text-[12px] leading-4 tracking-[0.01em] text-ink/68";
@@ -46,7 +46,7 @@ export function BotProfileAvatarCard({
           type="button"
           disabled={busy}
           onClick={() => onPatch(RESET_MASCOT_PATCH)}
-          className={smallButtonCls}
+          className={rowButtonCls}
         >
           {t("botIdentity.resetMascot")}
         </button>

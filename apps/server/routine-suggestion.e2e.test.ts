@@ -161,10 +161,7 @@ it.skipIf(process.platform === "win32")("a scheduled run opens the skill its ins
   writeFileSync(file("codex.sh"), opens("codex"));
   writeFileSync(file("pi.sh"), opens("pi"));
   try {
-    await api("/api/config", "PATCH", { features: { skillsLibrary: true } });
-    await api("/api/skills-library", "POST", { text: "---\nname: supplier-price-check\ndescription: Checks supplier prices and flags the rises.\n---\n\n- Skip lines that say promo.\n" });
-    await api("/api/skills-library/supplier-price-check", "PATCH", { enabled: true });
-    await api("/api/skills-library/supplier-price-check", "PATCH", { everyBot: true });
+    await api("/api/app-skills", "POST", { text: "---\nname: supplier-price-check\ndescription: Checks supplier prices and flags the rises.\n---\n\n- Skip lines that say promo.\n" });
     for (const [engine, model] of [["claude", "claude-sonnet-5"], ["codex", "fake-model"], ["pi", "ollama-cloud/glm-5.2"]] as const) {
       const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: `Buyer ${engine}`, modelSelection: { instanceId: engine, model } });
       const { routine } = await api<{ routine: { id: string } }>("/api/routines", "POST", { name: "Supplier price check", botId: bot.id,

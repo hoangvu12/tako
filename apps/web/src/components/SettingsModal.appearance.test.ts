@@ -15,8 +15,6 @@ const fixture = vi.hoisted(() => ({
   setShowRunCard: vi.fn(),
   toolsLayout: "rows" as "rows" | "toolbar",
   setSidebarToolsLayout: vi.fn(),
-  notificationSounds: true,
-  setNotificationSounds: vi.fn(),
   sendKey: "enter" as SendKey,
   setSendKey: vi.fn(),
   colorUserBubbles: false,
@@ -27,7 +25,7 @@ const fixture = vi.hoisted(() => ({
   switches: [] as ComponentProps<typeof Switch>[],
 }));
 // The Cloud account card reads the host platform (what a saved sign-in still locked asks for).
-vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" } } }) }));
+vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" }, localComputer: { available: false, support: "unsupported", enabled: false, status: "unavailable" } } }) }));
 
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
@@ -43,12 +41,6 @@ vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
   useSidebarToolsLayout: () => fixture.toolsLayout,
   setSidebarToolsLayout: fixture.setSidebarToolsLayout,
 }));
-vi.mock("@/lib/notification-preferences", () => ({
-  useNotificationSounds: () => fixture.notificationSounds,
-  setNotificationSounds: fixture.setNotificationSounds,
-  useFinishedNotifications: () => true,
-  setFinishedNotifications: vi.fn(),
-}));
 vi.mock("@/lib/send-key", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/send-key")>(),
   useSendKey: () => fixture.sendKey,
@@ -58,7 +50,6 @@ vi.mock("@/lib/user-bubble-preference", () => ({
   useColorUserBubbles: () => fixture.colorUserBubbles,
   setColorUserBubbles: fixture.setColorUserBubbles,
 }));
-vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: () => null }));
 vi.mock("./SettingsPrimitives", async (importOriginal) => {
   const original = await importOriginal<typeof import("./SettingsPrimitives")>();
   return {
@@ -75,7 +66,6 @@ beforeEach(() => {
   fixture.section = "appearance";
   fixture.showRunCard = true;
   fixture.toolsLayout = "rows";
-  fixture.notificationSounds = true;
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
   fixture.advancedMode = false;
@@ -151,19 +141,6 @@ describe("Settings → General → Appearance", () => {
     expect(names.filter((name) => !html.includes(`>${name}<`))).toEqual([]);
   });
 
-  it.each([true, false])("mutes notification sounds on this computer only when the switch is %s", (enabled) => {
-    fixture.section = "general";
-    fixture.notificationSounds = enabled;
-    const html = render();
-    expect(html).toContain("Play sound for notifications");
-    const toggle = fixture.switches.find((props) => props["aria-label"] === "Play sound for notifications")!;
-    expect(toggle.checked).toBe(enabled);
-    toggle.onClick!({} as never);
-    expect(fixture.setNotificationSounds).toHaveBeenCalledWith(!enabled);
-    expect(fixture.api).not.toHaveBeenCalled();
-    expect(fixture.dispatch).not.toHaveBeenCalled();
-  });
-
   it("has no choice of sidebar density: the sidebar's edge is dragged instead", () => {
     fixture.section = "general";
     const html = render();
@@ -219,7 +196,6 @@ describe("Settings → General → Appearance", () => {
     expect(html).toContain('aria-label="Theme"');
     // the app updates itself while it is a client of another server
     expect(html).toContain('data-settings-page="updates"');
-    expect(html).not.toContain('data-settings-page="permissions"');
   });
 
   it("offers full backups in Privacy and Data", () => {
@@ -261,10 +237,10 @@ describe("Settings → General → Appearance", () => {
     vi.stubGlobal("window", { duskDesktop: { environments: {} } });
     // connect from elsewhere says what it is for; servers are added from Computer's own list
     const local = render();
-    expect(local).toContain("Use your bots from your phone or another computer.");
+    expect(local).toContain("Use your bots from another computer or a browser.");
     expect(local).not.toContain("Your servers");
     fixture.section = "computer";
-    vi.stubGlobal("window", { duskDesktop: { workspaces: {} } });
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, duskDesktop: { workspaces: {} } });
     expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');
   });
 });

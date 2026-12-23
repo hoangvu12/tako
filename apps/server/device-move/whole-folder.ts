@@ -15,7 +15,7 @@ export const wholeFolderSchema = z.object({
 });
 export type WholeFolder = z.infer<typeof wholeFolderSchema>;
 
-const OF_THE_DEVICE = /^(?:bots\/[^/]+\/data-tmp|skill-state\/[^/]+\/(?:managed-links\.json|task-links|link-removal))(?:\/|$)/u;
+const OF_THE_DEVICE = /^bots\/[^/]+\/data-tmp(?:\/|$)/u;
 const MADE_BY_THE_APP = /^[^/]+\/[^/]+\/(?:[^/]+\/)?\.(?:claude|agents|grok)\//u;
 const REAL_NAMES = "Real names";
 const MOST_AT_ONCE = 5_000;

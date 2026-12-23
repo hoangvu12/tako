@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { api, type Action, type ConfigStatus } from "@/state/store";
-import type { ActivitySource, MemoryTopics, SetupDetection, SetupSource } from "../../../../packages/shared/setup-import";
+import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection } from "../../../../packages/shared/setup-import";
 import { factsBrought, movable, planCounts, runBotMove, type AppMove, type BotMovePlan } from "./bot-move";
 import { GROK_FROM } from "../../../../packages/shared/grok-import";
 import { aboutMeSaver } from "./assistant-notes";
@@ -13,16 +13,13 @@ import { BRING_NOTICE, dismissNotice } from "./notices";
 import { setupImportApi, type SetupImportClient } from "./setup-import";
 
 export interface LocalFind {
-  /** "bots:<app key>" for another agent app's bots; "setup:<source>" for an AI tool's skills, tools and memory. */
-  id: string;
+  id: `bots:${string}` | `setup:${InstructionsSource}`;
   app: string;
   /** What it holds in plain words: "18 notes about you, 12 skills and 2 bots". */
   summary: string;
   amount: SourceAmount;
   bots?: AppMove;
-  source?: SetupSource;
-  /** What an AI tool's own setup holds; `memory`: its notes not brought in yet. */
-  setup?: { skills: number; tools: number; memory: number };
+  source?: InstructionsSource;
   /** When the app was last used (ms), from its files' change times; null when unknown. */
   lastUsed: number | null;
   /** How worth bringing it is: how much it holds, weighed by how recently it was used. */
@@ -50,15 +47,13 @@ export function memorySource(finds: readonly LocalFind[]): LocalFind | null {
 
 const list = (parts: string[]) => new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(parts);
 const count = (n: number, one: LocaleKey, many: LocaleKey) => (n === 1 ? t(one) : t(many, { count: n }));
-const SOURCE_ORDER: SetupSource[] = ["claudeCode", "claudeDesktop", "codex", "cursor", "gemini", "windsurf", "vscode", "openhands"];
 
 const DAY_MS = 86_400_000;
 /** Used within this long counts as in use. */
 export const RECENT_DAYS = 30;
-/** Below this much (a couple of skills, one config), a source is not worth leading with. */
 export const MIN_AMOUNT = 8;
 
-export interface SourceAmount { notes: number; skills: number; tools: number; bots: number; memories: number; routines: number }
+export interface SourceAmount { notes: number; skills: number; bots: number; memories: number; routines: number }
 
 /** What it knows, in a person's words: "It's learned your preferences, how you like to work and 4 of your projects." */
 export function knowsLine(find: LocalFind): string {
@@ -74,7 +69,7 @@ export function knowsLine(find: LocalFind): string {
 
 /** One number for how much a source holds: a bot or a routine is worth more than a skill, a note far less. */
 export function amountOf(amount: Partial<SourceAmount>): number {
-  return (amount.bots ?? 0) * 3 + (amount.routines ?? 0) + (amount.skills ?? 0) + (amount.tools ?? 0) * 0.5
+  return (amount.bots ?? 0) * 3 + (amount.routines ?? 0) + (amount.skills ?? 0)
     + Math.min(amount.notes ?? 0, 500) / 5 + Math.min(amount.memories ?? 0, 300) / 3;
 }
 
@@ -94,7 +89,6 @@ export function amountLine(amount: Partial<SourceAmount>, most = Infinity): stri
     ...(amount.bots ? [count(amount.bots, "botMove.botsOne", "botMove.bots")] : []),
     ...(amount.skills ? [count(amount.skills, "botMove.skillsOne", "botMove.skills")] : []),
     ...(amount.routines ? [count(amount.routines, "bring.routinesOne", "bring.routines")] : []),
-    ...(amount.tools ? [count(amount.tools, "bring.toolsOne", "bring.tools")] : []),
   ] as string[]).slice(0, most));
 }
 
@@ -125,22 +119,16 @@ export function localFinds(plan: BotMovePlan | null, detection: SetupDetection |
     // a Grok bot export was saved on purpose, just now or lately
     const lastUsed = app.from.key === GROK_FROM.key ? now : source ? activity[source] ?? null : null;
     found.push({ find: { id: `bots:${app.from.key}`, app: app.app, bots: app, lastUsed, activeDays: source ? usage[source] ?? 0 : null },
-      amount: { notes: 0, skills: counts.skills, tools: 0, bots: counts.bots, memories: counts.memories + (counts.facts ?? 0), routines: counts.routines } });
+      amount: { notes: 0, skills: counts.skills, bots: counts.bots, memories: counts.memories + (counts.facts ?? 0), routines: counts.routines } });
   }
-  for (const source of SOURCE_ORDER) {
-    const skills = detection?.skills.filter((one) => one.source === source).length ?? 0;
-    const tools = detection?.tools.filter((one) => one.source === source).length ?? 0;
-    const memory = detection?.memory?.find((one) => one.source === source)?.notes ?? 0;
-    if (!skills && !tools && !memory) continue;
+  for (const { source, notes, topics } of detection?.memory ?? []) {
     const name = t(`onboarding.import.source.${source}` as LocaleKey);
-    const setup = { skills, tools, memory };
-    const topics = detection?.memory?.find((one) => one.source === source)?.topics;
     const same = found.find((one) => one.find.bots && !one.find.source && one.find.app === name);
     if (same) {
-      Object.assign(same.find, { source, setup, lastUsed: Math.max(same.find.lastUsed ?? 0, activity[source] ?? 0) || null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) });
-      Object.assign(same.amount, { notes: memory, skills: same.amount.skills + skills, tools });
+      Object.assign(same.find, { source, lastUsed: Math.max(same.find.lastUsed ?? 0, activity[source] ?? 0) || null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) });
+      same.amount.notes = notes;
     } else {
-      found.push({ find: { id: `setup:${source}`, app: name, source, setup, lastUsed: activity[source] ?? null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) }, amount: { notes: memory, skills, tools, bots: 0, memories: 0, routines: 0 } });
+      found.push({ find: { id: `setup:${source}`, app: name, source, lastUsed: activity[source] ?? null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) }, amount: { notes, skills: 0, bots: 0, memories: 0, routines: 0 } });
     }
   }
   return found
@@ -189,14 +177,10 @@ async function markBrought(dispatch: (action: Action) => void): Promise<void> {
   } catch {}
 }
 
-/** Brings the chosen finds in: the tools' things in one request, then each app's bots. Never throws; the line says what
- * came in. Runs once at a time; the funnel goes on meanwhile. */
 export async function bringChosen(finds: readonly LocalFind[], context: {
   dispatch: (action: Action) => void; firstBotId: string | null; client?: SetupImportClient;
   /** About me as it is now, and whether it is the team's profile: facts the bots knew about the person go there. */
   aboutMe?: string; team?: boolean;
-  /** The tools' memory and instructions come too, as notes in the first bot's memory (always, unless false). */
-  memory?: boolean;
 }): Promise<void> {
   if (run.kind === "working" || !finds.length) return;
   const before = broughtIds(run);
@@ -205,19 +189,16 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
   const client = context.client ?? setupImportApi;
   const sources = finds.flatMap((find) => (find.source ? [find.source] : []));
   const apps = finds.flatMap((find) => (find.bots ? [find.bots] : []));
-  let skills = 0, tools = 0, notes = 0, bots = 0, failed = false;
+  let skills = 0, notes = 0, bots = 0, failed = false;
   const botNames: string[] = [];
   let facts = 0, memories = 0, routines = 0, reconnect = 0;
   const kept: string[] = [];
   if (sources.length) {
     try {
-      const memory = context.memory !== false && context.firstBotId !== null && finds.some((find) => (find.setup?.memory ?? 0) > 0);
-      const result = await client.apply({ skills: true, tools: true, sources, ...(memory ? { memory: true, memoryBot: context.firstBotId! } : {}) });
-      skills = result.skills?.added.length ?? 0;
-      tools = result.tools?.added.length ?? 0;
+      const result = await client.apply({ sources, memory: true, memoryBot: context.firstBotId ?? undefined });
       notes = result.memory?.added ?? 0;
       if (notes) kept.push(...(result.memory?.sources ?? []).map((source) => t(`onboarding.import.source.${source}` as LocaleKey)));
-      failed ||= Boolean(result.skills?.skipped.some((one) => one.reason === "failed") || result.tools?.skipped.some((one) => one.reason === "failed") || result.memory?.failed);
+      failed ||= Boolean(result.memory?.failed);
     } catch {
       failed = true;
     }
@@ -248,7 +229,6 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
     ...(bots ? [count(bots, "botMove.botsOne", "botMove.bots")] : []),
     ...(skills ? [count(skills, "botMove.skillsOne", "botMove.skills")] : []),
     ...(routines ? [count(routines, "bring.routinesOne", "bring.routines")] : []),
-    ...(tools ? [count(tools, "bring.toolsOne", "bring.tools")] : []),
   ];
   const said = known
     ? [count(known, "bring.knowNowOne", "bring.knowNow"), ...(also.length ? [t("bring.alsoCame", { list: list(also) })] : [])]
@@ -256,9 +236,9 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
   const line = [...said, failed ? t("bring.failed") : ""].filter(Boolean).join(" ");
   // a find that failed stays one to import again
   set({ kind: "done", line, failed, brought: failed ? [...before] : [...new Set([...before, ...ids])], known });
-  if (known || bots || skills || tools || routines) void markBrought(context.dispatch);
-  if (context.firstBotId && (bots || skills || tools || notes)) {
+  if (known || bots || skills || routines) void markBrought(context.dispatch);
+  if (context.firstBotId && (bots || skills || notes)) {
     const from = [...new Set(finds.filter((find) => find.bots || find.source).map((find) => find.app))];
-    void postImportNote(context.firstBotId, { from, bots: botNames, facts, memories: memories + notes, skills, tools, routines, instructions: kept, reconnect, failed });
+    void postImportNote(context.firstBotId, { from, bots: botNames, facts, memories: memories + notes, skills, routines, instructions: kept, reconnect, failed });
   }
 }

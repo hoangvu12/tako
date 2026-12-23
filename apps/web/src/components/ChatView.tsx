@@ -49,7 +49,7 @@ import { useTeammates } from "@/state/team-people";
 import { DeviceOfflineInstead, ViewOnlyInstead } from "./ComposerInstead"; import { OffWhileOffline } from "./OfflineDevice";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { userBubbleStyle } from "@/lib/user-bubble-tone";
-import { MessageBoundary } from "./MessageBoundary"; import { ConversationImageViewer } from "./MessageImages";
+import { MessageBoundary } from "./MessageBoundary"; import { ConversationImageViewer } from "./MessageImages"; import { PictureMarking } from "./PictureMarking";
 import { Composer } from "./Composer"; import { ComposerSignInNotice } from "./ComposerSignInNotice"; import { FailedReplyCard, FoldedNoticesContext, foldedNoticeIds, useTrailingRows } from "./FailedReplyCard";
 import { ChatErrorBanner, ChatNotice } from "./ChatErrorBanner";
 import { useGreetingPending } from "@/lib/greeting-pending"; import { personStoppedLastTurn } from "@/lib/stop-tail";
@@ -472,6 +472,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
 
   return (
     <ThreadLinkContext value={threadLink}>
+    <PictureMarking bot={bot} canWrite={canWrite && !bot.awaitingThreadSnapshot}>
     <main ref={root} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
       {!besideTheChat && (liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
@@ -726,6 +727,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
       </GlassScrollFrame>
 
     </main>
+    </PictureMarking>
     </ThreadLinkContext>
   );
 }

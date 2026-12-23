@@ -1,7 +1,6 @@
 import { pullSyncedPrefs } from "@/lib/synced-prefs";
 import { refreshInbox } from "./inbox";
 import { refreshNeedsYou } from "./team-people";
-import { aiSendAllowed } from "@/lib/ai-consent-gate";
 import { trailAction } from "@/lib/trail-actions";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
@@ -100,7 +99,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { MausColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange"> {
   title: string;
   subtitle: string;
   options: string[];
@@ -250,7 +249,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "skillsOn" | "skillsOff"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;
@@ -312,6 +311,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   cacheKeepWarm?: boolean | null;
   helperModel?: boolean;
   mcpServers?: string[] | null;
+  mcpServersOff?: string[];
   browserProfile?: string | null;
   visibility?: BotVisibility;
   installedPackage?: InstalledPackageMetadata;
@@ -399,7 +399,7 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "computerName" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -413,17 +413,17 @@ export type AppSettingsSection =
   | "appearance"
   | "experimental"
   | "connections"
+  | "companies"
+  | "ownServer"
   | "engines"
   | "companion"
   | "remote"
   | "computer"
   | "logins"
   | "usage" | "storage"
-  | "botAccess"
-  | "activity"
   | "backups"
   | "skills" | "import" | "updates"
-  | "texting" | "permissions" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "voice";
+  | "texting" | "advanced" | "apps" | "looks" | "bots" | "builder" | "about" | "voice";
 
 export type BotSettingsSection =
   | "overview"
@@ -479,7 +479,6 @@ export interface AppState {
   notifications: NotificationLogEntry[];
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
-  appSettingsPhonePairing: number;
   /** Counts requests to open Settings: Settings moves between its panes locally and still follows the next request. */
   appSettingsRequest: number;
   shortcutsOpen: boolean;
@@ -680,7 +679,7 @@ export type Action =
   | { type: "focusMessageConsumed"; nonce: number }
   | { type: "unreadDividerDone"; threadId: string }
   | { type: "chatBackInFront"; threadId: string; away: boolean }
-  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; phonePairing?: boolean }
+  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection }
   | { type: "toggleShortcuts"; open?: boolean }
   | { type: "toggleWelcome"; open?: boolean }
   | {
@@ -1343,8 +1342,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         ...state,
         // Settings is a modal over the window: whatever side panel was open stays open under it, as in Grok Bot.
         appSettingsOpen: open,
-        appSettingsSection: action.section ?? state.appSettingsSection,
-        appSettingsPhonePairing: action.phonePairing && open ? state.appSettingsPhonePairing + 1 : 0,
+        appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
         pluginsOpen: open ? false : state.pluginsOpen,
       };
@@ -1629,7 +1627,6 @@ export const initialState: AppState = {
   notifications: [],
   appSettingsOpen: false,
   appSettingsSection: "general",
-  appSettingsPhonePairing: 0,
   appSettingsRequest: 0,
   shortcutsOpen: false,
   welcomeOpen: false,
@@ -1744,7 +1741,7 @@ export async function persistBotUpdate(
         await trustedApprovals.setMode(botId, "ask", { acknowledgeLocalAuto: false, ...(applyToAllThreads ? { allThreads: true } : {}) });
       } catch (error) {
         throw new Error(
-          `The cancelled ${approvalMode === "full" ? "Full access" : "Custom approval"} grant could not be revoked: ${
+          `The cancelled ${approvalMode === "full" ? "“Just do it”" : "Custom approval"} grant could not be revoked: ${
             friendlyError(error)
           }`,
         );
@@ -2015,7 +2012,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
-      if ((action.type === "send" || action.type === "editMessage") && !aiSendAllowed(() => wrapped(action))) return;
       if (["select", "newTask", "switchTask", "showChat"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots);

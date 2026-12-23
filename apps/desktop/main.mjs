@@ -21,7 +21,6 @@ import { pasteMenuItem } from "./paste-menu-item.mjs";
 import {
   appendDesktopCrashRecord,
   buildDiagnosticsReport,
-  diagnosticsFileName,
   formatDesktopCrashRecord,
   installDesktopCrashListeners,
   readSafeLogTail,
@@ -545,7 +544,7 @@ function installationDisplayName() {
 }
 
 // Everything the bug-report bundle needs: config is booleans only and the log is redacted, since it is pasted into public issues.
-async function gatherDiagnostics() {
+async function gatherLogs(usageLog) {
   const serverStatus = await fetch(`http://127.0.0.1:${SERVER_PORT}/api/config`, {
     signal: AbortSignal.timeout(3_000),
   })
@@ -567,6 +566,7 @@ async function gatherDiagnostics() {
     configSummary: serverStatus ?? {},
     desktopLogTail: desktopLog?.tail ?? "",
     logTail: log?.tail ?? "",
+    usageLog,
   });
 }
 
@@ -1026,8 +1026,8 @@ function activeOrigin() {
 }
 
 let trailMain = null;
-function exportUsageLogFromMenu() {
-  void trailMain?.exportUsageLog(mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined).catch((error) => { dialog.showErrorBox("Export usage log", error?.message ?? String(error)); });
+function saveLogsFromMenu() {
+  void trailMain?.saveLogs(mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined).catch((error) => { dialog.showErrorBox("Save logs", error?.message ?? String(error)); });
 }
 
 function refreshApplicationMenu() {
@@ -1042,7 +1042,7 @@ function refreshApplicationMenu() {
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },
       openAtLogin: loginItem.available() ? { checked: loginItem.chosen(), onToggle: on => { loginItem.choose(on); refreshApplicationMenu(); } } : null,
       onQuit: fromKeys => desktopBots.quit(fromKeys), onStop: all => desktopBots.stop(all),
-      onExportUsageLog: exportUsageLogFromMenu,
+      onSaveLogs: saveLogsFromMenu,
     }),
   );
 }
@@ -1730,30 +1730,7 @@ ipcMain.handle("desktop:pick-folder", localOnly("desktop:pick-folder", async (ev
   return result.canceled ? null : (result.filePaths[0] ?? null);
 }));
 
-// Secrets are never read, and the report is redacted again on the way out.
-ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnostics", async (event) => {
-  const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined;
-  const report = await gatherDiagnostics();
-  const result = await dialog.showSaveDialog(owner, {
-    title: "Export diagnostics",
-    defaultPath: diagnosticsFileName(),
-    filters: [{ name: "Text", extensions: ["txt"] }],
-  });
-  if (result.canceled || !result.filePath) return null;
-  if (process.platform === "win32") {
-    fs.writeFileSync(result.filePath, report, { mode: 0o600 });
-  } else {
-    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW;
-    const handle = fs.openSync(result.filePath, flags, 0o600);
-    try {
-      fs.fchmodSync(handle, 0o600);
-      fs.writeFileSync(handle, report, "utf8");
-    } finally {
-      fs.closeSync(handle);
-    }
-  }
-  return result.filePath;
-}));
+ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnostics", (event) => trailMain.saveLogs(BrowserWindow.fromWebContents(event.sender) ?? undefined)));
 
 // The path is renderer-controlled: it must resolve inside ~/.duskbot to a regular file, never a symlink escape.
 ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event, rawPath) => {
@@ -2050,7 +2027,7 @@ const placeSync = { localRequest: localServerRequest, handoff, fetch: windowFetc
 installConnectorSyncMain(placeSync);
 const settingsSyncMain = installSettingsSyncMain({ ...placeSync, saveSecret: saveSyncedSecret });
 if (!desktopRemoteAccess) installVaultCopyMain({ ...placeSync, ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin });
-trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, BrowserWindow, logDir: LOG_DIR, writer: trailWriter,
+trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir: LOG_DIR, writer: trailWriter, report: gatherLogs,
   accept: event => senderIsLocal(event) || Boolean(activePageOrigin(event)) });
 const railList = () => railPlaces({ saved: environmentsState });
 // The accounts sheet's page over the window, and the frame's traffic lights (chrome-rail.mjs).

@@ -4,11 +4,8 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { ChevronLeft } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { MausAvatar } from "../Avatar";
-import { usePrefersReducedMotion } from "../mascot-clock";
-import { Art, type ArtName } from "../ui/Art";
-import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { MAC_TRAFFIC_LIGHT_CLEAR_X, useDesktopCapabilities } from "../DesktopCapabilities";
+import { TourTeam } from "./TourTakos";
 
 export const PRIMARY = "ui-button ui-button-pill ui-button-lg ui-button-primary w-[288px] max-w-full font-normal tracking-[0.14px]";
 /** The quiet way past a step that still reads as a button: a soft fill, no outline. */
@@ -104,16 +101,11 @@ export function StepFrame({ art, title, sub, children, footer, wide = false }: {
   );
 }
 
-export function StepArt({ art }: { art: ArtName }) {
-  return <Art name={art} size={64} className="place-mark" />;
-}
-
 export function WelcomeStep({ onStart }: { onStart: () => void }) {
-  const reduced = usePrefersReducedMotion();
   return (
     <div className="flex min-h-full w-full flex-col">
       <StepFrame
-        art={<MausAvatar color="plum" size={72} state="excited" animated={!reduced} label={DEFAULT_BOT_NAME} />}
+        art={<TourTeam />}
         title={t("funnel.welcome.title")}
         sub={t("funnel.welcome.sub")}
         footer={<button type="button" data-primary="" data-funnel-start="" autoFocus onClick={onStart} className={PRIMARY}>{t("funnel.welcome.start")}</button>}

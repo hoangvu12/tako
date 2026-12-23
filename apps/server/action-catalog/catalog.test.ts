@@ -8,7 +8,7 @@ import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts"
 
 const RAIL_PANES = [
   "settings.section.general", "settings.voice.title", "settings.grok.group.phone", "settings.simple.page.computer",
-  "settings.pane.permissions", "settings.w6.pane.vault", "settings.pane.models", "settings.pane.usage", "settings.simple.page.updates", "settings.pane.advanced",
+  "settings.w6.pane.vault", "settings.pane.models", "settings.pane.usage", "settings.simple.page.updates", "settings.pane.advanced",
 ] as const;
 
 describe("the Action catalog", () => {
@@ -27,9 +27,10 @@ describe("the Action catalog", () => {
     const isAction = (route: (typeof routes)[number]) => ACTION_CATALOG.some((action) => route.matches.test(samplePath(action.path)));
     const inBoth = NOT_ACTIONS.filter((left) => routes.filter((route) => covers(left, route.shown)).every(isAction));
     expect(inBoth, "listed as not an Action, but the catalog has an entry for every route it covers").toEqual([]);
+    const leftOut = routes.filter((route) => NOT_ACTIONS.some((left) => covers(left, route.shown)));
+    const callsOneLeftOut = (shown: string) => leftOut.some((route) => route.matches.test(shown.replace(/\$\{[^}]+\}/g, "x1")));
     const uncovered = routes
-      .filter((route) => !isAction(route))
-      .filter((route) => !NOT_ACTIONS.some((left) => covers(left, route.shown)))
+      .filter((route) => !isAction(route) && !leftOut.includes(route) && !callsOneLeftOut(route.shown))
       .map((route) => route.shown)
       .sort();
     expect(uncovered, "add an entry to the Action catalog, or list the route in NOT_ACTIONS with the reason").toEqual([]);

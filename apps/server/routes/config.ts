@@ -32,7 +32,7 @@ import type { ProviderRegistry } from "../harness/registry.ts";
 import { forgetKey } from "../key-rejections.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";
 import { PROVIDER_KEY_KINDS } from "../provider-key-check.ts";
-import { parseSkillMd } from "../skills.ts";
+import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import type { Store } from "../store.ts";
 import * as tts from "../tts/index.ts";
 import * as vps from "../vps-computer.ts";
@@ -77,6 +77,7 @@ export interface ConfigRouteDeps {
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   browserSessionSpec(binaryPath: string, session: string, profile: string | undefined): { command: string; env: Record<string, string> };
   configStatus(): ConfigStatus;
+  computerName(): string;
   configForAccess(status: ConfigStatus, auth: RequestAuth): unknown;
   revokeEngineCapabilities(engines: ReadonlySet<string>): void;
   reloadProviders(before: Record<string, unknown>): Promise<void>;
@@ -92,13 +93,13 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
     closeBrowser, browserEngineSwitched, providerConfigs,
     localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy, localVmImageBusy, localVmModeChangeBusy,
     providerConfigBusy, computerProviderConfigTransitions, managedVpsOwners, providerOperationConflict, vpsSharingChanged,
-    perBotLocalVmCountForModeChange, checkedModelSelection, browserSessionSpec, configStatus,
+    perBotLocalVmCountForModeChange, checkedModelSelection, browserSessionSpec, configStatus, computerName,
     configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, sealer,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     // API keys are never echoed back: booleans only.
     if (method === "GET" && path === "/api/config") {
-      return json(res, 200, configForAccess(configStatus(), auth));
+      return json(res, 200, configForAccess({ ...configStatus(), computerName: computerName() }, auth));
     }
     if ((method === "PUT" || method === "PATCH") && path === "/api/config") {
       const opened = await unsealConfig(await readBody(req), { auth, sealer });

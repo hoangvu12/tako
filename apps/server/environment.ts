@@ -126,10 +126,12 @@ export function serverVersion(root = SERVER_ROOT): string {
   return "unknown";
 }
 
+export const environmentLabel = (): string => process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname();
+
 export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean; ownHome?: boolean }): EnvironmentDescriptor {
   return {
     environmentId: input.environmentId,
-    label: process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname(),
+    label: environmentLabel(),
     platform: process.platform,
     version: serverVersion(),
     capabilities: {

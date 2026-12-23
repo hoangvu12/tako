@@ -1,16 +1,16 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, ChevronRight, Trash2, type GlyphIcon } from "../../icons";
+import { ChevronRight, Trash2, type GlyphIcon } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { MAUS_COLOR_NAMES, type MausColor } from "@/lib/mascot";
 import { useSystemControl } from "@/lib/system-control";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
-import { rowCls, RowText, SwitchRow as ListSwitchRow } from "../ListRows";
+import { rowCls, SwitchRow as ListSwitchRow } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
 
 export {
-  Card, CardLabel, ItemRow, LabelAction, NavRow, NoteRow, PanelEmpty, PanelSections, RowIcon, RowText, roundButtonCls, rowCls, sectionGapCls,
+  Card, CardLabel, CheckRow, ItemRow, LabelAction, NavRow, NoteRow, PanelEmpty, PanelSections, RowIcon, RowText, roundButtonCls, rowCls, sectionGapCls,
 } from "../ListRows";
 
 /** the panel's small row pill: 28px, an ink/6 wash, a hairline inset, ink/10 on hover */
@@ -188,65 +188,6 @@ export function RowIconButton({ icon: Icon, label, onClick, disabled, ...rest }:
 
 export function TrashButton(props: Omit<Parameters<typeof RowIconButton>[0], "icon">) {
   return <RowIconButton icon={Trash2} {...props} />;
-}
-
-export function RadioRow({ title, hint, leading, checked, onClick, disabled, ...rest }: {
-  title: ReactNode;
-  hint?: ReactNode;
-  leading?: ReactNode;
-  checked: boolean;
-  onClick: () => void;
-  disabled?: boolean;
-  tabIndex?: number;
-  "data-panel-choice"?: string;
-}) {
-  return (
-    <button
-      type="button"
-      {...rest}
-      role="radio"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(rowCls, "w-full cursor-pointer text-left outline-none enabled:hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50")}
-    >
-      {leading}
-      <RowText title={title} hint={hint} />
-      <span className="flex w-4 shrink-0 text-ink">{checked && <Check size={16} aria-hidden="true" />}</span>
-    </button>
-  );
-}
-
-export function TextRow({ value, placeholder, label, action, disabled, onChange, onSubmit, ...rest }: {
-  value: string;
-  placeholder: string;
-  label: string;
-  action: string;
-  disabled?: boolean;
-  onChange: (value: string) => void;
-  onSubmit: () => void;
-  "data-panel-form"?: string;
-}) {
-  return (
-    <form
-      {...rest}
-      className={rowCls}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (value.trim() && !disabled) onSubmit();
-      }}
-    >
-      <input
-        value={value}
-        placeholder={placeholder}
-        aria-label={label}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className={fieldCls}
-      />
-      <button type="submit" disabled={disabled || !value.trim()} className={buttonCls}>{action}</button>
-    </form>
-  );
 }
 
 /** One small closed disclosure under a tab's everyday rows, for what a person rarely needs. Native details: Enter and

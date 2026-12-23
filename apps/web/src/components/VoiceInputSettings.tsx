@@ -7,6 +7,7 @@ import { Check, CircleAlert, ExternalLink } from "../icons";
 import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../desktop/voice-catalog.mjs";
 import { openExternalLink } from "@/lib/app-links";
 import { activeLocale, t } from "@/lib/i18n";
+import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { friendlyError } from "@/lib/plain-error";
 import { serverListeningReady } from "@/lib/speech";
 import { dictationError } from "@/lib/use-composer-dictation";
@@ -19,10 +20,13 @@ import { isHearModel } from "@/lib/voice-input/local-hearing";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { NoteRow, SwitchRow } from "./ListRows";
+import { cn } from "@/lib/cn";
+import { fieldRowCls, SwitchRow } from "./ListRows";
+import { textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
-import { SettingsSelect } from "./SettingsSelect";
+import { SettingsSelect, type SettingsSelectOption } from "./SettingsSelect";
 import { hearModelLabel, VoiceLocalModelRow } from "./VoiceLocalModelRow";
 import { BotVoiceNotice, SpokenProgressRow } from "./VoiceServerRows";
 
@@ -43,27 +47,25 @@ export const VOICE_LANGUAGES = [
   "uk-UA", "ru-RU", "tr-TR", "ar-SA", "he-IL", "hi-IN", "id-ID", "vi-VN", "th-TH", "ja-JP", "ko-KR", "zh-CN", "zh-TW",
 ] as const;
 
+const FIRST_SERVICES: ReadonlySet<VoiceProvider> = new Set(["local", "elevenlabs", "openai", "groq"]);
+
 /** The built-in recognizer, named for this device, then every service that can run here (and the chosen one, so the
  * menu always shows what is picked). */
-export function engineOptions(device: VoiceDevice, current: Engine): Array<{ value: Engine; label: string }> {
+export function engineOptions(device: VoiceDevice, current: Engine): SettingsSelectOption[] {
   const services = VOICE_PROVIDERS.filter((provider) => providerRunsOn(provider, device) || provider === current);
   return [
     { value: "system", label: t(BUILT_IN[systemEngineWhere(device)]) },
-    ...services.map((provider) => ({ value: provider, label: VOICE_PROVIDER_INFO[provider].name })),
+    ...services.map((provider) => ({ value: provider, label: VOICE_PROVIDER_INFO[provider].name, underMore: !FIRST_SERVICES.has(provider) })),
   ];
 }
 
-/** The one line under the engine that says what is really used, when it is not what the menu shows and the person
- * cannot fix it right there. */
 export function engineNote(engine: ResolvedEngine, prefs: Pick<VoicePrefs, "engine">, device: VoiceDevice): string | null {
-  if (device.kind === "browser") return engine.kind === "none" ? t("settings.voice.noRecognizer") : t("settings.voice.browserNote");
-  if (engine.kind === "none") return t("settings.voice.noRecognizer");
+  if (engine.kind === "none") return t(device.providers ? "settings.voice.noRecognizer" : "settings.voice.noneHere");
+  if (device.kind === "browser") return t("settings.voice.browserNote");
   // a bare remote page has no speech services: say so even when the menu already shows the built-in one
   if (device.kind === "desktop" && !device.providers) return t("settings.voice.remoteNote");
   if (engine.kind !== "system" || prefs.engine === "system" || !engine.fellBack) return null;
-  // a service without its key says nothing here: the key field under the engine is what to do about it
-  if (engine.fellBack === "not-set-up") return null;
-  return t("settings.voice.notHere", { service: VOICE_PROVIDER_INFO[prefs.engine].name });
+  return t(engine.fellBack === "not-set-up" ? "settings.voice.fellBack" : "settings.voice.notHere", { service: VOICE_PROVIDER_INFO[prefs.engine].name });
 }
 
 /** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
@@ -127,16 +129,15 @@ function useMicPermission(): { state: MicState | null; refresh: () => void } {
   return { state, refresh: () => setTick((value) => value + 1) };
 }
 
-const FIELD_ROW = "flex flex-col gap-1.5 rounded-lg px-2 py-1.5";
-const TITLE = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
-const HINT = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
-/** Settings draws its fields borderless; the faint fill shows where to type where Settings' own styles do not reach. */
-const INPUT = "h-[30px] w-full min-w-0 flex-1 rounded-lg border border-transparent bg-ink/[0.07] px-2.5 hover:bg-ink/[0.09] text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-const LINK = "inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+const FIELD_ROW = cn(fieldRowCls, "gap-1.5");
+const TITLE = "px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink";
+const HINT = "m-0 px-2.5 text-[12px] leading-4 text-ink-secondary";
+const INPUT = cn(textFieldCls, "flex-1");
+const LINK = "ms-2.5 inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 function Problem({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex gap-1.5 text-[12px] leading-4 text-danger">
+    <p role="alert" className="m-0 flex gap-1.5 px-2.5 text-[12px] leading-4 text-danger">
       <CircleAlert size={13} aria-hidden="true" className="mt-px shrink-0" />
       <span>{children}</span>
     </p>
@@ -241,7 +242,7 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
           ? <label id={`${id}-title`} htmlFor={`${id}-input`} className={`${TITLE} min-w-0 flex-1`}>{title}</label>
           : <span id={`${id}-title`} className={`${TITLE} min-w-0 flex-1`}>{title}</span>}
         {saved && (
-          <span className="flex shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary">
+          <span className="flex shrink-0 items-center gap-1 pe-2.5 text-[12px] leading-5 text-ink-secondary">
             <Check size={13} aria-hidden="true" className="text-success" />
             {t("settings.voice.keySaved")}
           </span>
@@ -336,7 +337,7 @@ function ServiceFields({ provider, prefs, keys, changingKey, onKeyDone }: {
           value={prefs.whisperCpp.binary}
           mono
           onCommit={(binary) => setVoicePrefs((current) => ({ whisperCpp: { ...current.whisperCpp, binary } }))}
-          action={find && <button type="button" data-voice-find="" className="ui-button shrink-0" disabled={finding} onClick={() => void runFind()}>{finding ? t("settings.voice.finding") : t("settings.voice.find")}</button>}
+          action={find && <button type="button" data-voice-find="" className="ui-button shrink-0" disabled={finding} onClick={() => void runFind()}><SteadyLabel words={[t("settings.voice.finding"), t("settings.voice.find")]}>{finding ? t("settings.voice.finding") : t("settings.voice.find")}</SteadyLabel></button>}
         />
         <TextField
           title={t("settings.voice.whisperModel")}
@@ -344,7 +345,7 @@ function ServiceFields({ provider, prefs, keys, changingKey, onKeyDone }: {
           mono
           onCommit={(model) => setVoicePrefs((current) => ({ whisperCpp: { ...current.whisperCpp, model } }))}
         />
-        {findProblem && <div className="px-2 pb-1.5"><Problem>{findProblem}</Problem></div>}
+        {findProblem && <div className={FIELD_ROW}><Problem>{findProblem}</Problem></div>}
       </>
     );
   }
@@ -403,7 +404,7 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
   return (
     <SettingRow title={t("settings.voice.mic")} subtitle={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined}>
       <span className="flex flex-wrap items-center justify-end gap-2">
-        <span data-voice-mic={state} className="flex items-center gap-1 text-[13px] leading-[18px] text-ink-secondary">
+        <span data-voice-mic={state} data-panel-value="" className="flex items-center gap-1 text-[13px] leading-[18px] text-ink-secondary">
           {state === "denied" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
           {t(`settings.voice.mic.${state}`)}
         </span>
@@ -461,7 +462,8 @@ function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; ke
 }
 
 function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
+  const canOpenModels = modelsPageHere();
   const connections = cleanupConnections(state.instances ?? []);
   const chosen = connections.find((instance) => instance.instanceId === prefs.cleanup.instanceId);
   const models = chosen?.models.options.filter((option) => !option.orgBlocked) ?? [];
@@ -474,7 +476,11 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
         checked={prefs.cleanup.on}
         onChange={() => setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
       />
-      {prefs.cleanup.on && !connections.length && <NoteRow>{t("settings.voice.cleanupNone")}</NoteRow>}
+      {prefs.cleanup.on && !connections.length && (
+        <SettingRow title={t("settings.voice.cleanupAi")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
+          {canOpenModels && <button type="button" className="ui-button" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</button>}
+        </SettingRow>
+      )}
       {prefs.cleanup.on && connections.length > 0 && (
         <SettingRow title={t("settings.voice.cleanupAi")}>
           <SettingsSelect
@@ -537,7 +543,7 @@ export function VoiceInputSettings() {
       </SettingsGroup>
       <SettingsGroup label={t("settings.voice.group.input")} block="voice">
         <SettingsRows>
-          <SettingRow title={t("settings.voice.engine")} subtitle={engineHint}>
+          <SettingRow title={t("settings.voice.engine")} subtitle={note ?? engineHint}>
             {options.length > 1 ? (
               <span className="flex flex-wrap items-center justify-end gap-1.5">
                 <SettingsSelect
@@ -559,7 +565,6 @@ export function VoiceInputSettings() {
               </span>
             ) : <span data-panel-value="" className="text-[13px] leading-[18px] text-ink-secondary">{options[0]!.label}</span>}
           </SettingRow>
-          {note && <NoteRow>{note}</NoteRow>}
           {service && <ServiceFields provider={service} prefs={prefs} keys={keys} changingKey={changing} onKeyDone={() => setChangingKey(null)} />}
           <SettingRow title={t("settings.voice.language")} subtitle={t("settings.voice.languageHint")}>
             <SettingsSelect

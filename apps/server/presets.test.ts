@@ -18,7 +18,8 @@ async function installation() {
   vi.stubEnv("USERPROFILE", home);
   const { Store } = await import("./store.ts");
   const { RoutineManager } = await import("./routines.ts");
-  const skills = await import("./skills.ts");
+  const { createAppSkillsHost } = await import("./host/app-skills.ts");
+  const list = await import("./app-skills/list.ts");
   const workspace = await import("./workspace.ts");
   const presets = await import("./presets.ts");
   const importer = await import("./package-import.ts");
@@ -33,13 +34,14 @@ async function installation() {
     createTask: () => null,
     startTurn: async () => {},
   });
+  const skills = createAppSkillsHost({ device: "laptop", store });
   const presetFile = join(home, "presets.json");
   const presetStore = presets.createPresetStore(presetFile);
   const mcp = { servers: {} as Record<string, unknown> };
   const deps = {
     store,
     routines,
-    skills: { install: skills.installSkill, setEnabled: skills.setSkillEnabled, installOrg: skills.installOrgSkill },
+    skills,
     memory: { writeIndex: workspace.writeMemoryFile, writeTopic: workspace.writeMemoryTopic },
     mcp: { servers: () => mcp.servers, persist: (next: Record<string, unknown>) => { mcp.servers = next; } },
     images: { save: () => "/api/attachments/fixture.png" },
@@ -57,7 +59,7 @@ async function installation() {
     document.package.publisher = { organization: "acme", name: "Acme Partners" };
     return document;
   };
-  return { store, skills, workspace, presets, importer, exporter, parts, parsePackageDocument, presetStore, presetFile, deps, applyDeps, org, orgDocument };
+  return { store, list, skills, workspace, presets, importer, exporter, parts, parsePackageDocument, presetStore, presetFile, deps, applyDeps, org, orgDocument };
 }
 
 afterEach(async () => {
@@ -187,9 +189,9 @@ describe("creating a bot from a preset", () => {
     if (imported.alreadyAdded) throw new Error("unexpected");
     const resolved = app.presetStore.resolve(imported.presets![0]!.id)!;
     const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
-    expect(app.presets.applyPresetToBot(bot.id, resolved, app.applyDeps)).toEqual({ skills: ["objection-handling"], notes: 2 });
-    expect(app.skills.listSkills(bot.id)).toEqual([expect.objectContaining({ name: "objection-handling", enabled: false, source: "package:sales-desk" })]);
-    expect(app.skills.skillPackageStamps(bot.id)).toEqual([]);
+    expect(app.presets.applyPresetToBot(bot, resolved, app.applyDeps)).toEqual({ skills: ["objection-handling"], notes: 2 });
+    expect(app.skills.everySkill(bot).filter((skill) => skill.name === "objection-handling")).toEqual([expect.objectContaining({ enabled: false, source: "package:sales-desk" })]);
+    expect(app.list.appSkill("objection-handling")).not.toHaveProperty("package");
     expect(app.workspace.readMemoryFile(bot.id).text).toBe("- Greets by name.\n");
     expect(app.workspace.readMemoryTopic(bot.id, "tone.md")).toBe("Warm.\n");
     const record = app.store.bot(bot.id)!;
@@ -209,16 +211,16 @@ describe("creating a bot from a preset", () => {
     const imported = app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps);
     if (imported.alreadyAdded) throw new Error("unexpected");
     const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
-    app.presets.applyPresetToBot(bot.id, app.presetStore.resolve(imported.presets![0]!.id)!, app.applyDeps);
-    expect(app.skills.listSkills(bot.id)).toEqual([expect.objectContaining({ name: "objection-handling", enabled: true, source: "org:acme/sales-skills@2.0.1" })]);
+    app.presets.applyPresetToBot(bot, app.presetStore.resolve(imported.presets![0]!.id)!, app.applyDeps);
+    expect(app.skills.listBotSkills(bot)).toEqual([expect.objectContaining({ name: "objection-handling", enabled: true, source: "org:acme/sales-skills@2.0.1" })]);
     const stored = JSON.parse(readFileSync(app.presetFile, "utf8")).content[org.installId].skills
       .find((skill: { name: string }) => skill.name === "objection-handling").instructions as string;
     expect(stored).toBe(document.package.skills!.entries.find((skill) => skill.name === "objection-handling")!.instructions);
-    const written = app.skills.readSkillFile(bot.id, "objection-handling")!;
-    expect(app.skills.skillPackageStamps(bot.id)).toEqual([{ name: "objection-handling", enabled: true, stamp: {
+    const written = app.skills.readBotSkillFile(bot, "objection-handling")!;
+    expect(app.list.appSkill("objection-handling")?.package).toEqual({
       installId: org.installId, key: "objection-handling", release: "2.0.1", r: app.parts.partHash(stored), w: app.parts.partHash(written), via: "preset",
-    } }]);
-    expect(JSON.stringify(app.skills.listSkills(bot.id))).not.toMatch(/"via"|"package"/);
+    });
+    expect(JSON.stringify(app.skills.listBotSkills(bot))).not.toMatch(/"via"|"package"/);
     expect(app.store.bot(bot.id)!.installedPackage).toEqual({ id: "sales-skills", name: "Sales skills", release: "2.0.1", requiredApps: [],
       source: "org", installId: org.installId, presetKey: "support", publisher: org.publisher, ref: "acme/sales-skills", sha256: org.sha256 });
   });
@@ -274,8 +276,8 @@ describe("sharing my New bot defaults as a preset", () => {
     const imported = app.importer.importPackageDocument(app.parsePackageDocument(JSON.parse(JSON.stringify(first.document))), { trust: "file", mode: "add" }, app.deps);
     if (imported.alreadyAdded) throw new Error("unexpected");
     const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
-    app.presets.applyPresetToBot(bot.id, app.presetStore.resolve(imported.presets![0]!.id)!, app.applyDeps);
-    expect(app.skills.listSkills(bot.id)).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
+    app.presets.applyPresetToBot(bot, app.presetStore.resolve(imported.presets![0]!.id)!, app.applyDeps);
+    expect(app.skills.everySkill(bot)).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
     expect(app.workspace.readMemoryTopic(bot.id, "tone.md")).toBe("Warm.\n");
   });
 

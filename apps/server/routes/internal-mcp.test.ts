@@ -42,7 +42,7 @@ interface Options {
   boxed?: boolean;
   usedBy?: Record<string, string[]>;
   signInRefusal?: { status: number; error: string };
-  claudeCode?: string[];
+  own?: ReturnType<InternalMcpDeps["ownServers"]>;
   forThread?: string;
 }
 
@@ -101,7 +101,7 @@ function fixture(options: Options = {}) {
     activity: (label) => { lines.push(label); },
     language: () => undefined,
     usedBy: (name) => options.usedBy?.[name] ?? [],
-    claudeCodeServerKeys: () => options.claudeCode ?? [],
+    ownServers: () => options.own ?? [],
     ...(options.forThread ? { openedThreadTitle: options.forThread } : {}),
     requestApproval: ({ action, name, subtitle, targetHash, fields }) => cards.propose({ action, name, botId: BOT, threadId: THREAD, targetHash }, subtitle, fields),
     requestSignIn: (name, server) => {
@@ -1078,25 +1078,25 @@ describe("a server that is off for this bot", () => {
     expect(probe).not.toHaveBeenCalled();
   });
 
-  it("lists the person's Claude Code servers and asks before one turns on for this bot only; nothing else can be done to them", async () => {
-    const { call, post, card, respond, listedOn, answers } = fixture({ mcpServers: ["notes", "claude-code:sentry"], servers: { notes }, claudeCode: ["claude-code:github", "claude-code:sentry"] });
+  it("lists the servers of the person's AI apps and asks before one turns on for this bot only; nothing else can be done to them", async () => {
+    const { call, post, card, respond, listedOn, answers } = fixture({ mcpServers: ["notes"], servers: { notes }, own: [{ name: "github", source: "claudeCode", on: false }, { name: "sentry", source: "cursor", on: true }] });
     const listed = (await call("GET")).body.text!;
     expect(JSON.parse(listed.slice(listed.indexOf("\n") + 1))).toEqual([
       expect.objectContaining({ name: "notes", forThisBot: true }),
-      { name: "claude-code:github", owner: "claude-code", forThisBot: false },
-      { name: "claude-code:sentry", owner: "claude-code", forThisBot: true },
+      { name: "github", owner: "person", from: "claudeCode", forThisBot: false },
+      { name: "sentry", owner: "person", from: "cursor", forThisBot: true },
     ]);
     expect(listed.slice(0, listed.indexOf("\n"))).toContain("call mcp_server with action enable, its name and a reason");
 
-    expect(await post({ action: "enable", name: "claude-code:github", reason: "Open the failing pull request" })).toEqual({ status: 202, body: { text: PROPOSED } });
-    expect(card()?.subtitle).toBe("From your Claude Code setup.\nOnly for Kiwi: your other bots stay as they are.\nWhy: Open the failing pull request");
+    expect(await post({ action: "enable", name: "github", reason: "Open the failing pull request" })).toEqual({ status: 202, body: { text: PROPOSED } });
+    expect(card()?.subtitle).toBe("From Claude Code.\nOnly for Kiwi: your other bots stay as they are.\nWhy: Open the failing pull request");
     expect(listedOn).toEqual([]);
     await respond("allow");
-    expect(listedOn).toEqual([{ bot: BOT, name: "claude-code:github" }]);
-    expect(answers[0]).toContain("Turned on claude-code:github for you.");
+    expect(listedOn).toEqual([{ bot: BOT, name: "github" }]);
+    expect(answers[0]).toContain("Turned on github for you.");
 
-    expect((await post({ action: "remove", name: "claude-code:sentry" })).status).toBe(400);
-    expect((await post({ action: "enable", name: "claude-code:linear" })).status).toBe(404);
+    expect((await post({ action: "remove", name: "sentry" })).status).toBe(400);
+    expect((await post({ action: "enable", name: "linear" })).status).toBe(404);
   });
 
   it("for a thread the bot opens, the card names the thread and the answer says the thread gets it", async () => {

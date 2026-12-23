@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
-import { thisComputerPage } from "@/lib/place-setup";
-import { Plus, Trash2 } from "../icons";
+import { canAddOwnServer, pageIsOnThisComputer } from "@/lib/place-setup";
+import { Plus } from "../icons";
 import { askConfirm } from "./ConfirmDialog";
 import { openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { NavRow, NoteRow } from "./ListRows";
@@ -23,7 +23,7 @@ export function placeTitle(name: string, kind: string): string {
 export const KIND_ICON: Record<RailPlace["kind"], IconName> = { computer: "laptop", server: "server" };
 
 export function currentKind(current: { local?: boolean } | null): RailPlace["kind"] {
-  return !current || current.local ? "computer" : "server";
+  return (current ? current.local : pageIsOnThisComputer()) ? "computer" : "server";
 }
 
 function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onOpen: () => void; onRemove?: () => void; busy: boolean }) {
@@ -42,8 +42,8 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
     </>
   );
   const status = current
-    ? <span data-workspace-current="" className="flex h-7 shrink-0 items-center gap-1 px-2.5 text-[12px] leading-4 text-ink"><Icon name="check" size={12} />{t("connectedWorkspaces.current")}</span>
-    : <span aria-hidden="true" className="flex h-7 shrink-0 items-center rounded-full bg-ink/[0.06] px-2.5 text-[12px] leading-4 text-ink">{t("connectedWorkspaces.switch")}</span>;
+    ? <span data-workspace-current="" className="flex h-7 shrink-0 items-center gap-1 text-[13px] leading-[18px] text-ink-secondary max-sm:text-[15px] max-sm:leading-5"><Icon name="check" size={12} />{t("connectedWorkspaces.current")}</span>
+    : <span aria-hidden="true" className="flex h-7 shrink-0 items-center rounded-full bg-ink/[0.06] px-3 text-[13px] leading-[18px] text-ink max-sm:text-[15px] max-sm:leading-5">{t("connectedWorkspaces.switch")}</span>;
   return (
     <div data-workspace={place.kind} className="relative flex min-h-12 min-w-0 items-center gap-4 px-2.5 py-[9px]">
       {current
@@ -52,13 +52,12 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-start outline-none after:absolute after:inset-0 after:rounded-[12px] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default disabled:opacity-60">
             {body}
           </button>}
+      {status}
       {onRemove && !current && (
-        <button type="button" disabled={busy} onClick={onRemove} aria-label={t("settings.s2.servers.forget", { name: place.name })} title={t("settings.s2.servers.forget", { name: place.name })}
-          className="relative z-10 -my-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary outline-none hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-45">
-          <Trash2 size={13} aria-hidden="true" />
+        <button type="button" className="ui-button relative z-10 shrink-0" disabled={busy} onClick={onRemove} aria-label={t("vm.desktop.removeNamed", { name: place.name })}>
+          {t("confirm.remove")}
         </button>
       )}
-      {status}
     </div>
   );
 }
@@ -103,13 +102,13 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
   };
 
   return (
-    <SettingsGroup label={t("settings.docs.ws.title")} hint={t("settings.docs.ws.hint")} block="workspaces">
+    <SettingsGroup label={t("settings.docs.ws.title")} hint={places.length > 1 && t("settings.docs.ws.hint")} block="workspaces">
       <SettingsRows>
         {places.map((place) => (
           <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}
             onRemove={place.forget ? () => void remove(place) : undefined} />
         ))}
-        {thisComputerPage() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
+        {canAddOwnServer() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
         {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}
       </SettingsRows>
     </SettingsGroup>

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { BotEditorStore, initialState, type InstanceInfo, type useStore } from "@/state/store";
 import { EnginesSettings } from "./EnginesSettings";
+import { SubPageContext } from "./ListRows";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const NOTICE = "Another copy of OpenCode on this computer doesn't start, so OpenCode now uses the copy Takodachi installed.";
@@ -19,6 +20,7 @@ const ready: InstanceInfo = {
   ...broken, cli: "/data/tools/standalone/opencode/bin/opencode",
   snapshot: { state: "available", authenticated: true, version: "1.19.4" }, install: { ...install, appCopy: true },
 };
+const OPENCODE_PAGE = { at: "engine:opencodeGo", open: () => {}, back: () => {} };
 let host: HTMLDivElement;
 let root: Root;
 const dispatch = vi.fn();
@@ -27,7 +29,7 @@ function mount(instances: InstanceInfo[]) {
   const store = {
     state: { ...initialState, instances, bots: [] }, dispatch, refreshInstances: vi.fn(), refreshModels: vi.fn().mockResolvedValue(undefined),
   } as unknown as ReturnType<typeof useStore>;
-  act(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EnginesSettings) })));
+  act(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(SubPageContext.Provider, { value: OPENCODE_PAGE }, createElement(EnginesSettings)) })));
 }
 const button = (name: string) => Array.from(host.querySelectorAll("button")).find((node) => node.textContent?.includes(name) || node.getAttribute("aria-label") === name);
 
@@ -44,10 +46,8 @@ it("keeps saying OpenCode now runs the app's copy once the switched copy is Read
   mount([broken]);
   await act(async () => button("Install OpenCode here")!.click());
   expect(dispatch).toHaveBeenCalledWith({ type: "instances", instances: [ready] });
-  // The store takes the returned instances: OpenCode is Ready, its setup panel gone, and the notice stays on its card.
   mount([ready]);
   expect(button("Install OpenCode here")).toBeUndefined();
-  expect(host.textContent).toContain("Ready");
   expect(host.textContent).toContain(NOTICE);
   act(() => button("Dismiss")!.click());
   expect(host.textContent).not.toContain(NOTICE);

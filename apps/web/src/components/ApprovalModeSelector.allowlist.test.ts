@@ -29,37 +29,37 @@ function render(onSelect: (mode: ApprovalMode) => void, onManageCommandAllowlist
 beforeEach(() => { fixture.open = false; });
 
 describe("command allowlist menu access", () => {
-  it("places the management action after Full access and opens it without changing approval mode", () => {
+  it("places the management action after Just do it and opens it without changing approval mode", () => {
     const select = vi.fn(), manage = vi.fn();
     render(select, manage).nodes.find((node) => node.props["aria-haspopup"] === "menu")!.props.onClick!();
     const open = render(select, manage);
-    expect(open.html.indexOf("Full access")).toBeLessThan(open.html.indexOf("Command allowlist"));
-    expect(open.html.indexOf("Command allowlist")).toBeLessThan(open.html.indexOf("Custom (config.toml)"));
+    expect(open.html.indexOf("Just do it")).toBeLessThan(open.html.indexOf("Command allowlist"));
+    expect(open.html.indexOf("Command allowlist")).toBeLessThan(open.html.indexOf("Custom"));
     open.nodes.find((node) => node.props.role === "menuitem")!.props.onClick!();
     expect(manage).toHaveBeenCalledOnce();
     expect(select).not.toHaveBeenCalled();
     expect(render(select, manage).html).not.toContain('role="menu"');
   });
 
-  it("leaves Full access selection on its existing callback", () => {
+  it("leaves Just do it selection on its existing callback", () => {
     const select = vi.fn(), manage = vi.fn();
     fixture.open = true;
     const full = render(select, manage).nodes.filter((node) => node.props.role === "menuitemradio")
-      .find((node) => renderToStaticMarkup(node).includes("Full access"))!;
+      .find((node) => renderToStaticMarkup(node).includes("Just do it"))!;
     full.props.onClick!();
     expect(select).toHaveBeenCalledExactlyOnceWith("full");
     expect(manage).not.toHaveBeenCalled();
   });
 
-  it("offers Full access without the desktop bridge and sends only Custom to the desktop app", () => {
+  it("offers Just do it without the desktop bridge and sends only Custom to the desktop app", () => {
     const select = vi.fn();
     fixture.open = true;
     const open = render(select, undefined, false);
-    expect(open.html).not.toContain("Custom (config.toml)");
     expect(open.html).toContain("Custom approval must be changed in the local packaged desktop app.");
     expect(open.html).not.toContain("Full and Custom are available in the packaged desktop app.");
-    open.nodes.filter((node) => node.props.role === "menuitemradio")
-      .find((node) => renderToStaticMarkup(node).includes("Full access"))!.props.onClick!();
+    const levels = open.nodes.filter((node) => node.props.role === "menuitemradio");
+    expect(levels.some((node) => renderToStaticMarkup(node).includes("Custom"))).toBe(false);
+    levels.find((node) => renderToStaticMarkup(node).includes("Just do it"))!.props.onClick!();
     expect(select).toHaveBeenCalledExactlyOnceWith("full");
   });
 
@@ -79,7 +79,7 @@ describe("command allowlist menu access", () => {
     const modes = open.nodes.filter((node) => node.props.role === "menuitemradio");
     expect(modes.length).toBeGreaterThan(0);
     expect(modes.every((mode) => !mode.props.disabled)).toBe(true);
-    modes.find((node) => renderToStaticMarkup(node).includes("Full access"))!.props.onClick!();
+    modes.find((node) => renderToStaticMarkup(node).includes("Just do it"))!.props.onClick!();
     expect(select).toHaveBeenCalledExactlyOnceWith("full");
     fixture.open = true;
     expect(render(select).html).not.toContain("The bot is working");

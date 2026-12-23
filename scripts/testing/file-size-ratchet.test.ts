@@ -20,7 +20,6 @@ const LINES: Record<string, number> = {
   "apps/server/routines.ts": 1522,
   "apps/server/config.ts": 1221,
   "apps/server/routine-requests.ts": 1468,
-  "apps/server/skills.ts": 1357,
   // DELIBERATE EXCEPTION (2026-11-14): these files were over their limit while several agents were editing them at
   // once, so splitting them now would have caused conflicts. Their numbers were raised to the size then plus a small
   // margin to get CI green; they still may not grow past these numbers, and tighten-ratchets.mjs lowers them at the
@@ -45,7 +44,6 @@ const LINES: Record<string, number> = {
   "apps/web/src/components/Composer.tsx": 1168,
   "apps/server/browser-live.ts": 1100,
   "apps/server/browser/viewers/core.ts": 1030,
-  "apps/server/setup-import.ts": 1201,
   "apps/server/store.ts": 1936,
   "apps/web/src/components/Sidebar.tsx": 1091,
 };

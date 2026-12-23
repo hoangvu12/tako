@@ -9,12 +9,13 @@ let root: Root;
 const changes: string[] = [];
 const outer = vi.fn();
 
-function Harness() {
+function Harness({ folds = false }: { folds?: boolean }) {
   const [value, setValue] = useState("light");
   return createElement(SettingsSelect, {
     value,
     "aria-label": "Theme",
-    options: [{ value: "system", label: "Follow System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }],
+    options: [{ value: "system", label: "Follow System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" },
+      ...(folds ? [{ value: "sepia", label: "Sepia", underMore: true }, { value: "mint", label: "Mint", underMore: true }] : [])],
     onChange: (event) => { changes.push(event.target.value); setValue(event.target.value); },
   });
 }
@@ -71,6 +72,22 @@ describe("SettingsSelect", () => {
     expect(listbox()).toBeNull();
     expect(changes).toEqual([]);
     expect(outer).not.toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
+  });
+
+  it("keeps the folded options under More, which opens them in the same menu, and shows a folded one once it is chosen", async () => {
+    await act(async () => { root.render(createElement(Harness, { folds: true })); });
+    const names = () => [...listbox()!.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+    await act(async () => { trigger().click(); });
+    expect(names()).toEqual(["Follow System", "Light", "Dark", "More"]);
+    await key(listbox()!, "End");
+    await key(listbox()!, "Enter");
+    expect(changes).toEqual([]);
+    expect(names()).toEqual(["Follow System", "Light", "Dark", "Sepia", "Mint"]);
+    await key(listbox()!, "ArrowDown");
+    await key(listbox()!, "Enter");
+    expect(changes).toEqual(["mint"]);
+    await act(async () => { trigger().click(); });
+    expect(names()).toEqual(["Follow System", "Light", "Dark", "Mint", "More"]);
   });
 
   it("closes when a press lands outside it", async () => {

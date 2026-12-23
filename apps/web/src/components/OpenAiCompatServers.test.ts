@@ -54,11 +54,6 @@ describe("other OpenAI-compatible servers", () => {
     expect(html).not.toContain('aria-label="Remove OpenAI"');
   });
 
-  it("says so when none are added", () => {
-    const html = render([instance("openaiCompat", "Other (OpenAI-compatible)")]);
-    expect(html).toContain("No other servers yet.");
-  });
-
   it("reads model IDs separated by commas, CJK commas or spaces", () => {
     expect(modelIds("glm-4.6, glm-5，glm-4.6、qwen3 ")).toEqual(["glm-4.6", "glm-5", "qwen3"]);
     expect(modelIds("  ")).toEqual([]);

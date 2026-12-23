@@ -10,7 +10,8 @@ import { api, useStore, type InstanceInfo } from "@/state/store";
 import { AiCards, bringBackAi } from "./AiCards";
 import { ConnectAiDialog } from "./ConnectAi";
 import { aiTiles, autoConnects, freeModel } from "./funnel";
-import { PRIMARY, QUIET, StepArt, StepFrame } from "./FunnelSteps";
+import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
+import { TourTako } from "./TourTakos";
 import type { WelcomeAiNow } from "./welcome-ai";
 
 
@@ -41,7 +42,7 @@ export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext
   const sub = connected.length ? t("funnel.ai.connectSubFound", { ais: list(connected) }) : t("funnel.ai.connectSub");
   const goes = connected.length > 0 || free === "ready";
   return (
-    <StepFrame art={<StepArt art="plug" />} title={t("funnel.ai.connectTitle")} sub={sub} wide
+    <StepFrame art={<TourTako look="laptop" />} title={t("funnel.ai.connectTitle")} sub={sub} wide
       footer={<>
         <button type="button" data-primary="" data-funnel-ai-continue="" autoFocus={goes} disabled={!goes}
           onClick={onNext} className={PRIMARY}>{t("funnel.next")}</button>

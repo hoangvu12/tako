@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { EFFECT_LABEL, EFFECT_ORDER } from "../connect-apps/AppAbilities";
 import { Card, CheckRow, NavRow, NoteRow, SwitchRow, useSubPage } from "../ListRows";
-import { textFieldCls } from "../ui/GrokDialog";
+import { SearchField } from "../ui/SearchField";
 import { useAppGrant } from "./useAppGrant";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 
@@ -87,8 +87,8 @@ export function ConnectorGrantPage({ bot, patch, slug, slugs }: { bot: Bot; patc
         <>
           {grant.actions.length > SEARCH_FROM && (
             <Card>
-              <div className="px-1 py-0.5">
-                <input type="search" className={textFieldCls} placeholder={t("botAccess.grants.search")} aria-label={t("botAccess.grants.search")} value={grant.search} onChange={(event) => grant.setSearch(event.target.value)} />
+              <div className="px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
+                <SearchField value={grant.search} onChange={grant.setSearch} label={t("botAccess.grants.search")} />
               </div>
             </Card>
           )}

@@ -598,11 +598,6 @@ describe("configuration boundaries", () => {
     );
   });
 
-  it("accepts only off, ask and auto for sharing learned skills", () => {
-    expect(parseConfigPatch({ features: { shareLearnedSkills: "off" } })).toEqual({ features: { shareLearnedSkills: "off" } });
-    expect(() => parseConfigPatch({ features: { shareLearnedSkills: "always" } })).toThrow("features.shareLearnedSkills");
-  });
-
   it("drops the retired computer sharing switch instead of refusing the config", () => {
     expect(parseConfigPatch({ features: { sharedComputers: true, showToolCalls: true } })).toEqual({
       features: { showToolCalls: true },
@@ -1681,15 +1676,6 @@ describe("credential env preference", () => {
     expect(loadConfig()).toMatchObject({ customDomain: "", language: "en", profile: { name: "Workspace owner" } });
   });
 
-  it("saves, trims and clears the computer name a paired phone shows", () => {
-    expect(parseConfigPatch({ computerName: "  AdamPC  " })).toEqual({ computerName: "AdamPC" });
-    expect(() => parseConfigPatch({ computerName: "x".repeat(64) })).toThrow();
-    saveConfig({ profile: { name: "Workspace owner" }, computerName: "AdamPC" });
-    expect(loadConfig()).toMatchObject({ computerName: "AdamPC", profile: { name: "Workspace owner" } });
-    saveConfig({ computerName: "" });
-    expect(loadConfig()).toMatchObject({ computerName: "", profile: { name: "Workspace owner" } });
-  });
-
   it("merges onboarding progress like any other section", () => {
     saveConfig({ onboarding: { completedAt: "2026-09-09T10:00:00.000Z", version: 1 } });
     saveConfig({ onboarding: { hintsSeen: ["computer"] } });
@@ -2278,10 +2264,10 @@ describe("loadConfig with an unusable config.json", () => {
 
 describe("a value derived from config.json", () => {
   const path = join(DATA_DIR, "config.json");
-  const computerName = (config: AppConfig) => config.computerName ?? "";
+  const ownerName = (config: AppConfig) => config.profile?.name ?? "";
   /** Written a minute ago: a running server's file, not one mid-save. */
   const writeSettled = (name: string, minutesAgo = 1) => {
-    writeFileSync(path, JSON.stringify({ computerName: name }));
+    writeFileSync(path, JSON.stringify({ profile: { name } }));
     const when = new Date(Date.now() - minutesAgo * 60_000);
     utimesSync(path, when, when);
   };
@@ -2289,52 +2275,52 @@ describe("a value derived from config.json", () => {
   afterEach(() => { rmSync(path, { force: true }); rmSync(`${path}.last-good`, { force: true }); });
 
   it("reads config.json once while the file is unchanged", () => {
-    writeSettled("one-mac");
-    const derive = vi.fn(computerName);
+    writeSettled("Ada");
+    const derive = vi.fn(ownerName);
     const read = cacheUntilConfigChanges(derive);
-    for (let i = 0; i < 5; i++) expect(read()).toEqual("one-mac");
+    for (let i = 0; i < 5; i++) expect(read()).toEqual("Ada");
     expect(derive).toHaveBeenCalledTimes(1);
   });
 
   it("sees an outside edit on the next call, in place or renamed over the file", () => {
-    writeSettled("one-mac two-mac");
-    const read = cacheUntilConfigChanges(computerName);
-    expect(read()).toEqual("one-mac two-mac");
+    writeSettled("Ada Bell");
+    const read = cacheUntilConfigChanges(ownerName);
+    expect(read()).toEqual("Ada Bell");
     // In place, as a hand edit does: the size and the time change.
-    writeSettled("one-mac", 2);
-    expect(read()).toEqual("one-mac");
+    writeSettled("Ada", 2);
+    expect(read()).toEqual("Ada");
     const before = statSync(path);
-    writeFileSync(`${path}.next`, JSON.stringify({ computerName: "two-mac" }));
+    writeFileSync(`${path}.next`, JSON.stringify({ profile: { name: "Eva" } }));
     utimesSync(`${path}.next`, before.atime, before.mtime);
     renameSync(`${path}.next`, path);
     expect(statSync(path).size).toBe(before.size);
-    expect(read()).toEqual("two-mac");
+    expect(read()).toEqual("Eva");
   });
 
   it("sees this process's own save at once", () => {
-    writeSettled("one-mac");
-    const read = cacheUntilConfigChanges(computerName);
-    expect(read()).toEqual("one-mac");
-    saveConfig({ computerName: "two-mac" });
-    expect(read()).toEqual("two-mac");
+    writeSettled("Ada");
+    const read = cacheUntilConfigChanges(ownerName);
+    expect(read()).toEqual("Ada");
+    saveConfig({ profile: { name: "Eva" } });
+    expect(read()).toEqual("Eva");
   });
 
   it("reads a file saved in the last moments every time, so a second save in the same clock tick is not missed", () => {
     const tick = new Date();
-    writeFileSync(path, JSON.stringify({ computerName: "one-mac" }));
+    writeFileSync(path, JSON.stringify({ profile: { name: "Ada" } }));
     utimesSync(path, tick, tick);
-    const read = cacheUntilConfigChanges(computerName);
-    expect(read()).toEqual("one-mac");
+    const read = cacheUntilConfigChanges(ownerName);
+    expect(read()).toEqual("Ada");
     // Same size, same file, same modification time: nothing in stat changed.
-    writeFileSync(path, JSON.stringify({ computerName: "two-mac" }));
+    writeFileSync(path, JSON.stringify({ profile: { name: "Eva" } }));
     utimesSync(path, tick, tick);
-    expect(read()).toEqual("two-mac");
+    expect(read()).toEqual("Eva");
   });
 
   it("never keeps the old value once the file is gone", () => {
-    writeSettled("one-mac");
-    const read = cacheUntilConfigChanges(computerName);
-    expect(read()).toEqual("one-mac");
+    writeSettled("Ada");
+    const read = cacheUntilConfigChanges(ownerName);
+    expect(read()).toEqual("Ada");
     rmSync(path);
     expect(read()).toEqual("");
   });
@@ -2345,7 +2331,7 @@ describe("a value derived from config.json", () => {
       writeFileSync(path, "{ not json");
       const when = new Date(Date.now() - 60_000);
       utimesSync(path, when, when);
-      const derive = vi.fn(computerName);
+      const derive = vi.fn(ownerName);
       const read = cacheUntilConfigChanges(derive);
       expect(read()).toEqual("");
       expect(read()).toEqual("");
@@ -2356,8 +2342,8 @@ describe("a value derived from config.json", () => {
   });
 
   it.skipIf(process.platform === "win32")("sees a change of permissions or owner on the next call", () => {
-    writeSettled("one-mac");
-    const derive = vi.fn(computerName);
+    writeSettled("Ada");
+    const derive = vi.fn(ownerName);
     const read = cacheUntilConfigChanges(derive);
     read();
     // Linux stamps ctime from a clock that ticks every 1 to 10 ms, so a chmod in the write's own tick keeps its ctime.
@@ -2373,13 +2359,13 @@ describe("a value derived from config.json", () => {
     () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
-        writeSettled("one-mac");
+        writeSettled("Ada");
         chmodSync(path, 0o000);
-        const read = cacheUntilConfigChanges(computerName);
+        const read = cacheUntilConfigChanges(ownerName);
         expect(read()).toEqual("");
         expect(read()).toEqual("");
         chmodSync(path, 0o600);
-        expect(read()).toEqual("one-mac");
+        expect(read()).toEqual("Ada");
       } finally {
         chmodSync(path, 0o600);
         warn.mockRestore();

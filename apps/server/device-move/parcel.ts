@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { switchIsOn, withSwitch, type SkillSwitches } from "../../../packages/shared/app-skills.ts";
+import { appSkills, appSkillWire, carriedSkill, carriedSkillSchema, takeInSkill } from "../app-skills/list.ts";
 import { ACCOUNT_ID, readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
@@ -17,11 +19,11 @@ type Where = "parcel" | "cloud-send part" | "own step" | "named beforehand" | "t
 const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   access: "parcel", autoStartVps: "parcel", cloudBackend: "parcel", createdAt: "parcel", createdBy: "parcel", limitMode: "parcel", mainThreadChoice: "parcel", mascotFaceColor: "parcel",
   modelChosen: "parcel", onlyPeopleAdded: "parcel", packageBase: "parcel", peers: "parcel", readsOtherChats: "parcel", reportsTo: "parcel", suggestions: "parcel", visibility: "parcel",
-  alwaysAllow: "cloud-send part", approvalMode: "cloud-send part", approvePeerComms: "parcel", assignedSkills: "cloud-send part", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
+  alwaysAllow: "cloud-send part", approvalMode: "cloud-send part", approvePeerComms: "parcel", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
   browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "cloud-send part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "cloud-send part", description: "parcel",
-  fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", memoryEnabled: "parcel",
+  fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", mcpServersOff: "parcel", memoryEnabled: "parcel",
   memoryUpkeep: "parcel", modelSelection: "cloud-send part", name: "cloud-send part", notifications: "parcel", outbound: "parcel", emailReview: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
-  recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", title: "parcel",
+  recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", skillsOff: "parcel", skillsOn: "own step", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", title: "parcel",
   toolScope: "parcel", voice: "parcel", voiceNotes: "parcel", welcomed: "parcel", xResearch: "parcel",
   id: "own step", threadId: "own step", tasks: "own step", pinnedMessageId: "own step", rewound: "own step", unread: "own step", computer: "own step", vpsAlias: "own step", movedTo: "own step",
   browserProfile: "named beforehand", cwd: "named beforehand",
@@ -42,6 +44,7 @@ export const parcelSchema = z.object({
   heldTurns: z.array(z.unknown()),
   heldTurnsLeft: z.array(z.string()),
   ledger: z.unknown(),
+  skills: z.array(carriedSkillSchema),
   skillClocks: z.record(z.string(), z.unknown()),
   memory: memoryRowsSchema,
   notices: noticesSchema,
@@ -88,14 +91,24 @@ export function createParcels(deps: ParcelDeps) {
         heldTurns: held.filter((turn) => ready.has(turn.engine)),
         heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),
+        skills: appSkills().filter((skill) => switchIsOn(bot, appSkillWire(skill))).map(carriedSkill),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
+    addSkillsSwitchedOn(botId: string, skills: Parcel["skills"]): void {
+      const bot = deps.store.ownBot(botId)!;
+      const switches = skills.reduce((now: SkillSwitches, carried) => {
+        const skill = takeInSkill(carried, bot.name);
+        return "error" in skill || switchIsOn(now, skill) ? now : withSwitch(now, skill, true);
+      }, { skillsOn: bot.skillsOn, skillsOff: bot.skillsOff });
+      deps.store.patchBot(botId, switches);
+    },
     unpack(botId: string, raw: string): Parcel {
       const parcel = parcelSchema.parse(JSON.parse(raw));
-      deps.store.patchBot(botId, inParcel(parcel.fields) as Partial<BotRecord>);
+      deps.store.patchBot(botId, { ...inParcel(parcel.fields), skillsOn: [] });
+      this.addSkillsSwitchedOn(botId, parcel.skills);
       replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.keepCarriedCap("bot", botId, parcel.cap, deps.deviceId);

@@ -1,10 +1,10 @@
 import { request, type ClientRequest, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
 import { pipeline, type Readable } from "node:stream";
-import { hostname } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { isoSecond, lastSeen, type DeviceSettings, type DevicesView, type WireDevice } from "../../../packages/shared/device-link.ts";
+import { environmentLabel } from "../environment.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -37,6 +37,7 @@ interface Recipient { address: string; name: string; id?: string }
 type Handler = (input: unknown, caller: LinkCaller) => Promise<unknown>;
 export type RawHandler = (req: IncomingMessage, res: ServerResponse, caller: LinkCaller) => void;
 const STREAM_IDLE_MS = 30_000;
+const LINK_BODY_MAX = 8_000_000;
 
 export interface DeviceLink {
   readonly id: string;
@@ -113,7 +114,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   const listener = tailnetListener("device link", port, (req, res) => void serve(req, res));
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(saved, null, 2)}\n`);
-  const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? hostname(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
+  const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? environmentLabel(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
   const applySelf = (change: DeviceSettings) => {
     Object.assign(saved.self, change);
     save();
@@ -149,7 +150,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (typeof caller !== "string" || !caller) return json(res, 400, { error: `Send the calling device's id in ${CALLER_HEADER}.` });
     if (typeof entry === "function") return entry(req, res, { id: caller, address, ownAddress });
     try {
-      const input = entry.input.safeParse(await readBody(req));
+      const input = entry.input.safeParse(await readBody(req, LINK_BODY_MAX));
       if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
       json(res, 200, await entry.handler(input.data, { id: caller, address, ownAddress }));
     } catch (error) {

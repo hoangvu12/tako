@@ -136,6 +136,7 @@ it("carries a bot with something in every field of its record, its chats and its
     surface: "cloud", surfaceSource: "user", cwd: join(laptopC.dataDir, "workspaces", bot.id, "inside"), usage: { input: 10, output: 4, cachedInput: 2, costUsd: 0.5, turns: 3, lastTurn: { input: 3, output: 1, costUsd: 0.1 } },
     compactIdle: false, setupRequest: { at: AT, by: "person-1" },
   };
+  const { skills: [digging] } = await ok(laptopC, "POST", "app-skills", { text: "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n" });
   const record: EveryBotField = {
     name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy", mascotBody: null,
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
@@ -144,8 +145,8 @@ it("carries a bot with something in every field of its record, its chats and its
     xResearch: true, suggestions: false, memoryEnabled: true, memoryUpkeep: false, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     createdBy: "sam@example.com", reportsTo: "alex@example.com", visibility: "admins", access: { everyone: "view", people: {} } as unknown as NonNullable<BotRecord["access"]>, onlyPeopleAdded: true,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
-    mcpServers: ["garden"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
-    installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, packageBase: { name: { r: "a", w: "b" } }, assignedSkills: ["digging"],
+    mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
+    installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, packageBase: { name: { r: "a", w: "b" } }, skillsOn: [digging.id], skillsOff: ["garden-rules"],
     projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true as never, createdAt: AT, mainThreadChoice: bot.threadId,
   };
   const chats: TaskRecord[] = [
@@ -154,9 +155,6 @@ it("carries a bot with something in every field of its record, its chats and its
     { threadId: "chat-untitled", title: "", createdAt: AT + 1, updatedAt: AT + 1, unread: false, resumeCursors: {} },
   ];
 
-  await ok(laptopC, "PATCH", "config", { features: { skillsLibrary: true } });
-  await ok(laptopC, "POST", "skills-library", { text: "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n" });
-  await ok(laptopC, "PATCH", "skills-library/digging", { enabled: true });
   await laptopC.stop();
   writeFileSync(join(laptopC.dataDir, "bots.json"), JSON.stringify(botsOnDisk(laptopC).map((one) => one.id === bot.id ? { ...one, ...record, tasks: [chats[0]!, ...one.tasks!.map((task) => ({ ...task, title: "First chat" })), chats[1]!, chats[2]!] } : one)));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));

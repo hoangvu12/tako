@@ -14,8 +14,7 @@ export const CACHE_TTL_MS = 60 * 60_000;
 export const PING_AFTER_MS = 50 * 60_000;
 export const BUSY_RETRY_MS = 60_000;
 export const MIN_CONTEXT_TOKENS = 50_000;
-export const DEFAULT_WINDOW_MINUTES = 180;
-export const MAX_WINDOW_MINUTES = 24 * 60;
+export const KEEP_WARM_WINDOW_MS = 3 * 60 * 60_000;
 /** Cache Tax's stop rule: a warm ping writes only its own few tokens. */
 export const MAX_WRITE_RATIO = 0.1;
 

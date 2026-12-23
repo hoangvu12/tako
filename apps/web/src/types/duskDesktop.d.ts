@@ -419,14 +419,12 @@ const __APP_VERSION__: string;
       };
       /** Native folder picker; resolves null when the user cancels. */
       pickFolder?(current?: string): Promise<string | null>;
-      /** Writes the redacted diagnostics report to a user-chosen file;
+      /** Writes the redacted logs and the scrubbed debug trail to one user-chosen file;
        * resolves the path, or null when cancelled. */
       exportDiagnostics?(): Promise<string | null>;
-      /** The debug trail (apps/desktop/trail.mjs): events go to main's trail file, redacted again there; the export saves a
-       * scrubbed usage log where the person picks and offers to email it to support. */
+      /** The debug trail (apps/desktop/trail.mjs): events go to main's trail file, redacted again there. */
       trail?: {
         write(events: Array<{ ev: string; ts?: string } & Record<string, unknown>>): void;
-        exportUsageLog(): Promise<{ saved: boolean }>;
       };
       /** Asks where to save a bot-created file (inside ~/.duskbot), copies
        * it there and reveals it. Resolves the chosen path, or null if the

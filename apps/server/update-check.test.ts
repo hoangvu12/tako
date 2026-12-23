@@ -42,7 +42,7 @@ describe("server update check", () => {
       tag_name: "v999.0.0", html_url: "https://github.com/hoangvu12/takodachi/releases/tag/v999.0.0",
     })));
     vi.stubGlobal("fetch", fetchRelease);
-    const installs: InstallKind[] = ["managed", "docker", "podman", "git", "unknown"];
+    const installs: InstallKind[] = ["docker", "podman", "git", "unknown"];
     for (const install of installs) {
       const check = createUpdateChecker({ current: "0.1.141", install });
       expect(await check()).toEqual({ current: "0.1.141", install, available: false });
@@ -73,7 +73,7 @@ describe("server update check", () => {
       expect(await check()).toMatchObject({ available: true });
     });
 
-  it("respects image pins, custom images, and managed deployments", async () => {
+  it("respects image pins and custom images", async () => {
     const fetch = vi.fn(async () => Response.json(release));
     const pinned = "ghcr.io/duskbotai/duskbot@sha256:" + "a".repeat(64);
     const result = await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: pinned, fetch })();
@@ -81,9 +81,8 @@ describe("server update check", () => {
     expect(result).not.toHaveProperty("command");
     expect(await createUpdateChecker({ current: "0.2.22", install: "docker", releaseImage: "ghcr.io/duskbotai/duskbot", fetch })())
       .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.23" });
-    for (const [install, image] of [["managed", composeImage], ["docker", "custom/server:latest"]] as const) {
-      expect(await createUpdateChecker({ current: "0.2.22", install, composeImage: image, fetch })()).toEqual({ current: "0.2.22", install, available: false });
-    }
+    expect(await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: "custom/server:latest", fetch })())
+      .toEqual({ current: "0.2.22", install: "docker", available: false });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 

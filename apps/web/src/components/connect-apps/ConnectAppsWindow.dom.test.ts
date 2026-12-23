@@ -17,7 +17,7 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
-  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: { skillsLibrary: true } } }, dispatch: fixture.dispatch }) };
+  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
 });
 vi.mock("@/lib/logins", () => ({ listLogins: async () => ({ logins: [], onePassword: fixture.onePassword }) }));
 vi.mock("@/lib/mcp-servers", () => ({ useMcpServers: () => ({ servers: fixture.mcpServers, error: false, refresh: async () => fixture.mcpServers ?? [] }) }));
@@ -75,6 +75,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   if (init?.method && init.method !== "GET") home.sent.push({ path: `${init.method} ${path}`, body });
   const signIn = /^\/api\/connectors\/apps\/(\w+)\/sign-in$/.exec(path)?.[1];
   if (signIn) return { handle: "h1", url: `https://login.example/${signIn}`, page: "/api/connectors/sign-in-page/s1" };
+  if (path === "/api/app-skills") return { skills: [{ id: "0123456789abcdef", name: "invoice-chaser", description: "Chase unpaid invoices" }] };
   if (path === "/api/connectors/sign-ins/h1") {
     if (typeof body.address === "string" && !body.address.includes("code=")) throw new ApiError("That address has no sign-in in it.", 400, { error: "That address has no sign-in in it." });
     if (body.code || body.address) home.answer = { status: "connected", account: home.connect("asana") };
@@ -159,7 +160,6 @@ beforeEach(async () => {
   Object.assign(popup, { closed: false, at: [] });
   noteConnectedAccounts([SLACK]);
   vi.stubGlobal("open", () => popup);
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ skills: [{ name: "invoice-chaser", description: "Chase unpaid invoices" }] }) })));
   onClose = vi.fn<() => void>();
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await open({ kind: "home" });
@@ -171,7 +171,6 @@ afterEach(() => {
   act(() => root.unmount());
   delete document.documentElement.dataset.mobileApp;
   document.body.innerHTML = "";
-  vi.unstubAllGlobals();
 });
 
 describe("the Connect Apps window", () => {
@@ -306,7 +305,7 @@ describe("the Connect Apps window", () => {
 
     expect(await search()).toEqual(["Plugins", "Categories"]);
     await open({ kind: "yours" });
-    expect(dialog().textContent).not.toContain("invoice-chaser");
+    expect(dialog().textContent).not.toMatch(/invoice-chaser|skill/i);
     delete document.documentElement.dataset.mobileApp;
     await open({ kind: "yours" });
     expect(button("Open invoice-chaser"), "the computer keeps it").toBeDefined();

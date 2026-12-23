@@ -1,6 +1,7 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vite-plus/test";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Bot } from "@/state/store";
 
@@ -24,21 +25,33 @@ const waffle = (): Bot => ({
   messages: [],
 });
 
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement, root: Root;
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+
+const row = (state: { deleting: boolean; disabled: boolean }) => {
+  const onRestore = vi.fn(), onDelete = vi.fn();
+  act(() => root.render(createElement(ArchivedBotRow, { bot: waffle(), restoring: false, ...state, onRestore, onDelete })));
+  const [restore, remove] = [...host.querySelectorAll("button")];
+  return { restore: restore!, remove: remove!, onRestore, onDelete };
+};
+
 describe("ArchivedBotRow", () => {
   it("offers Restore and a permanent Delete next to each archived bot", () => {
-    const markup = renderToStaticMarkup(createElement(ArchivedBotRow, {
-      bot: waffle(),
-      restoring: false,
-      deleting: false,
-      disabled: false,
-      onRestore: vi.fn(),
-      onDelete: vi.fn(),
-    }));
-
-    expect(markup).toContain(">Restore</button>");
-    expect(markup).toContain('aria-label="Delete Waffle"');
-    expect(markup).toContain(">Delete</button>");
-    expect(markup).toContain("text-danger");
+    const { restore, remove, onRestore, onDelete } = row({ deleting: false, disabled: false });
+    expect(restore.textContent).toBe("Restore");
+    expect(remove.getAttribute("aria-label")).toBe("Delete Waffle");
+    act(() => restore.click());
+    expect(onRestore).toHaveBeenCalledOnce();
+    expect(onDelete).not.toHaveBeenCalled();
+    act(() => remove.click());
+    expect(onDelete).toHaveBeenCalledOnce();
   });
 
   it("spells out that Delete all permanently removes every archived bot", () => {
@@ -50,18 +63,8 @@ describe("ArchivedBotRow", () => {
   });
 
   it("locks restore and delete while a deletion is in flight", () => {
-    const markup = renderToStaticMarkup(createElement(ArchivedBotRow, {
-      bot: waffle(),
-      restoring: false,
-      deleting: true,
-      disabled: true,
-      onRestore: vi.fn(),
-      onDelete: vi.fn(),
-    }));
-
-    expect(markup.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(markup).toContain("animate-spin");
-    expect(markup).toContain(">Restore</button>");
-    expect(markup).toContain(">Delete</button>");
+    const { restore, remove } = row({ deleting: true, disabled: false });
+    expect(restore.disabled).toBe(true);
+    expect(remove.disabled).toBe(true);
   });
 });

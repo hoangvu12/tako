@@ -685,7 +685,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "read_skill",
-    description: "Find and read any skill you can use, on for you or not. query returns the best matches and whether each is on; name returns its SKILL.md, folder and other files (file reads one of them), or an error pointing you to query. You follow it for this job without switching it on.",
+    description: "Find and read skills. query returns the best matches and whether each is on for you; name returns its SKILL.md, folder and other files (file reads one of them), or an error pointing you to query. One that is off is only for when the person asked for that skill: follow it for this job without switching it on.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -709,7 +709,7 @@ const TOOL_DEFINITIONS = [
         action: {
           type: "string",
           enum: ["create", "update"],
-          description: "Create a uniquely named skill, or update one existing learned skill.",
+          description: "Create a uniquely named skill, or update an existing one.",
         },
         skill_name: {
           type: "string",
@@ -739,10 +739,6 @@ const TOOL_DEFINITIONS = [
           type: "string",
           description: "Optional one-line summary of the skill change, included in its applied result or pending review.",
         },
-        base_revision: {
-          type: "string",
-          description: "Required to update a skill shared with your team: the revision skills_list shows for it, listed before you read the skill. A teammate's newer change makes the update fail; list and read it again.",
-        },
         source: {
           type: "string",
           description: "Required provenance label: the URL, folder, or 'conversation' used to author the skill.",
@@ -767,7 +763,7 @@ const TOOL_DEFINITIONS = [
           type: "string",
           minLength: 1,
           maxLength: 76,
-          description: "Server name: up to 32 of a-z, 0-9, _ and -, starting with a letter; or a claude-code: name from list.",
+          description: "Server name: up to 32 of a-z, 0-9, _ and -, starting with a letter.",
         },
         reason: { type: "string", maxLength: 300, description: "With enable: why, for the person." },
         for: {

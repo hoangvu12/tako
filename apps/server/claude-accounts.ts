@@ -21,6 +21,8 @@ export const instanceSettingsSchema = z.object({
   chosen: z.boolean().optional(),
   /** null goes back to the server's default wait. */
   replyWaitMinutes: z.number().int().min(1).max(60).nullable().optional(),
+  key: z.string().trim().regex(/^(?!https?:\/\/)\S{1,4096}$/i).optional(),
+  saveKeyAnyway: z.literal(true).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "No settings supplied");
 
 function rawConfig(entry: InstanceConfig): Record<string, unknown> {

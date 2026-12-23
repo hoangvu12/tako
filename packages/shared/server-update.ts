@@ -1,5 +1,4 @@
-/** "managed" is a hosted or Cloud server that is updated for its owner. */
-export type InstallKind = "desktop" | "managed" | "docker" | "podman" | "npm" | "git" | "unknown";
+export type InstallKind = "desktop" | "docker" | "podman" | "npm" | "git" | "unknown";
 
 /** GET /api/updates/check for the current workspace. Only a signed-in owner receives host controls. */
 export interface UpdateCheck {

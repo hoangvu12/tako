@@ -88,6 +88,8 @@ export function usePlaceSeat(platform: DesktopCapabilities["host"]["platform"]):
   return { server: serverKind(platform), role: ownerOrAdmin === false ? "user" : "admin", mode: "simple" };
 }
 
+export const ACTIONS_IN_COMPUTER_SETTINGS: ReadonlySet<PlaceActionId> = new Set(["sign-in", "manage-computers", "add-vps", "open-vm-settings"]);
+
 export function openPlaceAction(
   id: PlaceActionId,
   target: { botId: string; threadId?: string; place?: Place },

@@ -100,7 +100,7 @@ describe("trust controls in the real renderer", () => {
     await clickByName(ui, "Allow a daily amount", "option");
     // the daily amount is a row that opens a small form
     await ui("eval", "--js", "document.querySelector('[data-settings-sheet] [data-sheet-row=per-day]').click(); true");
-    await type("Daily outbound limit", "7");
+    await type("Per day", "7");
     await clickByName(ui, "Save", "button");
     await expect.poll(async () => (await saved()).outbound, { timeout: 10_000 }).toEqual({ policy: "allow", dailyCap: 7 });
     await clickByName(ui, "Sending on your behalf", "combobox");

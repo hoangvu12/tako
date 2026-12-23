@@ -25,6 +25,12 @@ describe("the funnel's steps", () => {
     expect(AI_TILES.map((tile) => tile.id)).toEqual(["chatgpt", "claude", "grok", "antigravity", "cursor", "copilot", "openrouter", "local"]);
   });
 
+  it("asks about the person's skills last, and only where some were found", () => {
+    expect(funnelSteps({ skillsFound: true })).toEqual(["welcome", "ai", "skills"]);
+    expect(funnelSteps({ aiFound: true, skillsFound: true })).toEqual(["welcome", "skills"]);
+    expect(funnelSteps({ skillsFound: false })).toEqual(["welcome", "ai"]);
+  });
+
   it("skips the hello on a server opened from the desktop app, where the person already met dusk bot", () => {
     expect(funnelSteps({ hello: false })).toEqual(["ai"]);
   });

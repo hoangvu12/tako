@@ -1,5 +1,4 @@
 // Not atomic: a refused step stops the run, says what was already done, and exits 1; running it again carries on.
-import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix, resolve } from "node:path";
 
@@ -9,6 +8,7 @@ import { approvalModeFor } from "../../../packages/shared/approval-mode.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { lineDiff } from "../../../packages/shared/line-diff.ts";
 import { mask, redactSecretsInText } from "../../../packages/shared/redact.ts";
+import { withSkillName } from "../../../packages/shared/skill-md.ts";
 import { botMadeDefaults } from "../new-bot-defaults.ts";
 import { describeMs, EXIT, flag, HeadlessError, parseDuration, usageError } from "./args.ts";
 import { explain, type HeadlessClient } from "./client.ts";
@@ -240,22 +240,27 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
     const id = botId(desired.name);
     const listing: Rec[] = id ? (await client.json<Rec>(`/api/bots/${enc(id)}/skills`)).skills ?? [] : [];
     for (const skill of desired.skills) {
-      const installed = listing.find((entry) => entry.name === skill.name);
-      const sha = createHash("sha256").update(skill.text).digest("hex");
-      const same = installed && (installed.sha256 === sha || (await client.json<Rec>(`/api/bots/${enc(id!)}/skills/${enc(skill.name)}`)).text === skill.text);
-      const template = { name: skill.name, description: skill.description, warnings: [], source: `team file ${basename(file.path)}: ${skill.file}`, text: skill.text, enabled: skill.enabled };
-      if (!installed) {
-        if (!created.has(key(desired.name))) note(`skill "${skill.name}" for "${desired.name}": add`, "created");
-        if (options.apply) await write(`/api/bots/${enc(id!)}/skill-template`, { method: "POST", body: JSON.stringify(template) });
+      const source = `team file ${basename(file.path)}: ${skill.file}`, named = (text: unknown) => withSkillName(String(text ?? ""), skill.name);
+      const held = await Promise.all(listing.filter((entry) => !entry.project && (entry.name === skill.name || entry.source === source)).map(async (entry) => ({
+        name: String(entry.name), enabled: entry.enabled === true,
+        same: named((await client.json<Rec>(`/api/bots/${enc(id!)}/skills/${enc(entry.name)}`)).text) === named(skill.text),
+      })));
+      const same = held.find((one) => one.same && one.enabled) ?? held.find((one) => one.same), replaced = held.find((one) => one.enabled && !one.same);
+      const about = `skill "${skill.name}" for "${desired.name}"`, route = (name: string) => `/api/bots/${enc(id!)}/skills/${enc(name)}`;
+      const add = () => (same
+        ? write(route(same.name), { method: "PATCH", body: JSON.stringify({ enabled: skill.enabled }) })
+        : write(`/api/bots/${enc(id!)}/skill-template`, { method: "POST", body: JSON.stringify({ name: skill.name, description: skill.description, warnings: [], source, text: skill.text, enabled: skill.enabled }) }));
+      if (replaced) {
+        note(`${about}: replace with ${skill.file}`, "changed");
+        if (!options.apply) continue;
+        await write(route(replaced.name), { method: "DELETE" });
+        await add();
       } else if (!same) {
-        note(`skill "${skill.name}" for "${desired.name}": replace with ${skill.file}`, "changed");
-        if (options.apply) {
-          await write(`/api/bots/${enc(id!)}/skills/${enc(skill.name)}`, { method: "DELETE" });
-          await write(`/api/bots/${enc(id!)}/skill-template`, { method: "POST", body: JSON.stringify(template) });
-        }
-      } else if (installed.enabled !== skill.enabled) {
-        note(`skill "${skill.name}" for "${desired.name}": ${skill.enabled ? "turn on" : "turn off"}`, "changed");
-        if (options.apply) await write(`/api/bots/${enc(id!)}/skills/${enc(skill.name)}`, { method: "PATCH", body: JSON.stringify({ enabled: skill.enabled }) });
+        if (!created.has(key(desired.name))) note(`${about}: add`, "created");
+        if (options.apply) await add();
+      } else if (same.enabled !== skill.enabled) {
+        note(`${about}: ${skill.enabled ? "turn on" : "turn off"}`, "changed");
+        if (options.apply) await add();
       } else note("", "unchanged");
     }
   }
@@ -396,14 +401,14 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     if (bot.cwd) entry.cwd = bot.cwd;
     if (bot.browser === false || bot.browserProfile) entry.browser = { enabled: bot.browser !== false, ...(bot.browserProfile ? { profile: bot.browserProfile } : {}) };
     if (!everyTool(bot.toolScope)) entry.tools = bot.toolScope;
-    const listing: Rec[] = (await client.json<Rec>(`/api/bots/${enc(bot.id)}/skills`)).skills ?? [];
+    const listing = ((await client.json<Rec>(`/api/bots/${enc(bot.id)}/skills`)).skills as Rec[] ?? []).filter((skill) => skill.enabled && !skill.project);
     if (listing.length) entry.skills = [];
     for (const skill of listing) {
       const text = clean(String((await client.json<Rec>(`/api/bots/${enc(bot.id)}/skills/${enc(skill.name)}`)).text ?? ""), `bot "${bot.name}" skill ${skill.name}`);
       const relativePath = skillFilePath(skillDirs[index]!, skill.name);
       mkdirSync(dirname(join(dir, relativePath)), { recursive: true });
       writeFileSync(join(dir, relativePath), text);
-      entry.skills.push({ file: relativePath, ...(skill.enabled ? {} : { enabled: false }) });
+      entry.skills.push({ file: relativePath });
       skills += 1;
     }
     botEntries.push(entry);

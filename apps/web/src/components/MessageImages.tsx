@@ -5,6 +5,7 @@ import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 export interface ViewerImage extends PreviewImage {
   id?: string;
   messageId?: string;
+  waitingAttachmentId?: string;
 }
 
 interface Tile {
