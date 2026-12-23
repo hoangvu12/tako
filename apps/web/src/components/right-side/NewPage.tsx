@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { OFFER_GROUPS, OFFERS } from "./tab-kinds";
 
-const HEADING = { chat: "side.new.chat", devices: "side.new.devices", new: "side.new.new" } as const;
+const HEADING = { chat: "side.new.chat", bots: "side.new.bots", devices: "side.new.devices", new: "side.new.new" } as const;
 
 export function NewPage({ bot }: { bot: Bot }) {
   return (
