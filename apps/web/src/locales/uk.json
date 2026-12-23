@@ -115,6 +115,8 @@
   "server.routine.fatigue": "«{routine}» призупинено після {count} запусків з однаковою помилкою: {error}. Увімкніть її знову, коли проблему буде усунено.",
   "server.routine.recheck": "Ще ні. Наступна перевірка о {time}.",
   "server.notify.approval": "{who} чекає на схвалення",
+  "server.approval.title": "Потрібне схвалення",
+  "server.approval.charactersLeft": "{count} симв. ще",
   "server.notify.question": "У бота {who} є запитання",
   "server.notify.signIn": "{who} просить вас увійти на {site}",
   "server.notify.signInWebsite": "{who} просить вас увійти на вебсайт",

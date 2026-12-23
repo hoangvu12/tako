@@ -115,6 +115,8 @@
   "server.routine.fatigue": "“{routine}” को {count} रन में एक जैसी विफलता के बाद रोक दिया गया: {error}। समस्या ठीक होने पर इसे फिर चालू करें।",
   "server.routine.recheck": "अभी नहीं हुआ। {time} पर फिर जाँच होगी।",
   "server.notify.approval": "{who} को मंज़ूरी चाहिए",
+  "server.approval.title": "मंज़ूरी चाहिए",
+  "server.approval.charactersLeft": "{count} और अक्षर",
   "server.notify.question": "{who} का एक सवाल है",
   "server.notify.signIn": "{who} चाहता है कि आप {site} में साइन इन करें",
   "server.notify.signInWebsite": "{who} चाहता है कि आप किसी वेबसाइट में साइन इन करें",

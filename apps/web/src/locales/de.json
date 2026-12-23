@@ -331,6 +331,8 @@
   "server.routine.scriptFullAccess": "Es läuft mit vollem Zugriff auf diesem Computer, außerhalb der schreibgeschützten Sperre, und kann deine Dateien ändern.",
   "server.notify.workingFor": "{who}, arbeitet für {other}",
   "server.notify.approval": "{who} braucht eine Freigabe",
+  "server.approval.title": "Freigabe nötig",
+  "server.approval.charactersLeft": "{count} weitere Zeichen",
   "server.notify.question": "{who} hat eine Frage",
   "server.notify.signIn": "{who} braucht deine Anmeldung bei {site}",
   "server.notify.signInWebsite": "{who} braucht deine Anmeldung bei einer Website",

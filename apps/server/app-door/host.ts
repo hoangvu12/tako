@@ -58,7 +58,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
   const door = createAppDoor({
     actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, outsideDriven: deps.outsideDriven, unattended: deps.unattended,
-    hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, notify: deps.notify, decide }), decide,
+    hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), decide,
     files: {
       read(botId, threadId, paths) {
         const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), boxUploadsDir(dataDir, botId, threadId)]);

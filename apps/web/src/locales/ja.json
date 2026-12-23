@@ -152,6 +152,8 @@
   "server.routine.fatigue": "{count}回の実行が同じ原因で失敗したため、「{routine}」を一時停止しました: {error}。問題が解決したら、もう一度オンにしてください。",
   "server.routine.recheck": "まだです。{time}にもう一度確認します。",
   "server.notify.approval": "{who} が承認を求めています",
+  "server.approval.title": "承認が必要です",
+  "server.approval.charactersLeft": "残り {count} 文字",
   "server.notify.question": "{who} から質問があります",
   "server.notify.signIn": "{who} が {site} へのサインインを求めています",
   "server.notify.signInWebsite": "{who} がウェブサイトへのサインインを求めています",
