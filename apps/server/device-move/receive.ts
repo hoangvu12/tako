@@ -292,7 +292,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     const { on, computer, stayedBehind } = goes!;
     if (!deps.store.ownBot(bot)) throw new DeviceLinkError(409, "This bot is no longer here.");
     if (!stillArriving(bot)) return;
-    deps.parcels.startWaiting(bot, parcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8"))));
+    deps.parcels.startWaiting(parcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8"))));
     switchOn(bot, on);
     for (const key of deps.movedOut.get(bot)?.held ?? []) {
       const [kind, id] = key.split(":") as [string, string];

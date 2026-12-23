@@ -317,6 +317,20 @@ describe("routines with checks", () => {
     expect(h.manager.listRoutines()[0].checkedAt).toBe(h.now());
   });
 
+  it("a test run changes neither the trouble a routine shows nor when it last checked", async () => {
+    const h = harness();
+    const routine = h.watch();
+    h.answers.push({ trouble: "Couldn't read Gmail. Reconnect it in Connected apps." });
+    await past(h, CHECK_BOOT_HOLD_MS + 15 * MINUTE);
+    const shown = () => { const { checkTrouble, checkedAt, ticks } = h.manager.listRoutines()[0]; return { checkTrouble, checkedAt, ticks }; };
+    const before = shown();
+    h.manager.runNow(routine.id, undefined, true);
+    await h.settle();
+    expect(h.manager.listRuns()).toEqual([expect.objectContaining({ dryRun: true, status: "completed" })]);
+    expect(before.checkTrouble).toContain("Gmail");
+    expect(shown()).toEqual(before);
+  });
+
   it("starts at most the day's runs, then holds the rest", async () => {
     const h = harness();
     h.watch({ schedule: { type: "interval", everyMinutes: 5, anchorAt: h.now() + 5 * MINUTE } });

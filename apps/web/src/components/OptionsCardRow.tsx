@@ -7,6 +7,7 @@ import { OptionCard, shouldHideOnboardingCard } from "./OptionCard";
 import { QuestionCard } from "./QuestionCard";
 import { OpenApproval } from "./OpenApproval";
 import { openApproval } from "./PendingApproval";
+import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
 import { AskingLine } from "./TeamOwner";
 
@@ -24,7 +25,7 @@ export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
 /** A settled card the chat drops. Dusk's intro is a card only for its asks: a typed message dismisses it
  * (dismissOnboardingCard), and its bubbles and follow-up stay while only the chips go. */
 export function settledCardGoes(m: Message): boolean {
-  return Boolean(m.card && !m.helperIntro && (m.card.answered || m.card.dismissed) && !settledCardStays(m.card));
+  return Boolean(m.card && !m.helperIntro && !openSuggestion(m) && (m.card.answered || m.card.dismissed) && !settledCardStays(m.card));
 }
 
 /**
@@ -55,6 +56,8 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />
   ) : m.card?.waits && openApproval(m) ? (
     <div className="w-full max-w-[560px]"><OpenApproval message={m} threadId={threadId} bot={asker} name={botName} /></div>
+  ) : openSuggestion(m) ? (
+    <SuggestedRoutineCard threadId={threadId} botName={botName} message={m} />
   ) : m.card?.requestId && m.card.tool ? (
     <ApprovalCard bot={{ name: botName }} message={m} threadId={threadId} />
   ) : shouldHideOnboardingCard(m, transcript) ? null : (

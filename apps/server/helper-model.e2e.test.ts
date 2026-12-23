@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { SKILL_REVIEW_MARKER } from "./skill-review.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
@@ -15,13 +14,10 @@ const fake = (name: string) => join(SERVER_DIR, "testing", name);
 const FAKES = ["fake-claude-cli.ts", "fake-codex-app-server.ts", "fake-pi-cli.ts"];
 const posixOnly = describe.skipIf(process.platform === "win32");
 
-const SKILL_MD = "---\nname: weekly-report\ndescription: Writes the weekly status report.\n---\n\n# Weekly report\n\nWrites the weekly status report from the project notes.\n\n## When to Use\n- \"write the weekly report\"\n\n## Procedure\n1. Read the notes.\n2. Keep it to five bullets.\n\n## Pitfalls\n- Long reports go unread: stop at five bullets.\n\n## Verification\n- Count the bullets.\n";
-
 interface Msg {
   role: string;
   kind: string;
   text?: string;
-  card?: { title?: string; answered?: string; skillRequest?: { name: string } };
 }
 interface Row {
   botId: string;
@@ -40,10 +36,6 @@ async function boot(extraConfig: Record<string, unknown>) {
   const base = `http://127.0.0.1:${port}`;
   const home = mkdtempSync(join(tmpdir(), "dusk-helper-model-"));
   mkdirSync(join(home, ".duskbot"), { recursive: true });
-  const routes = join(home, "one-shot-routes.json");
-  writeFileSync(routes, JSON.stringify({
-    [SKILL_REVIEW_MARKER]: JSON.stringify({ changes: [{ action: "create", skill_md: SKILL_MD, gist: "Five-bullet weekly report." }] }),
-  }));
   writeFileSync(join(home, ".duskbot", "config.json"), JSON.stringify({
     instances: {
       claude: { driver: "claudeAgent", config: { cli: fake("fake-claude-cli.ts"), permissionMode: "bypassPermissions" } },
@@ -53,7 +45,7 @@ async function boot(extraConfig: Record<string, unknown>) {
     ...extraConfig,
   }));
   let stderr = "";
-  const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(port), FAKE_CLAUDE_TEXT_ROUTES: routes };
+  const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(port) };
   if (process.env.PATH) env.PATH = process.env.PATH;
   const child: ChildProcess = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "pipe", "pipe"] });
   child.stderr!.on("data", (chunk) => (stderr += chunk));
@@ -120,7 +112,6 @@ posixOnly("the helper model, through the real server", () => {
   beforeAll(async () => {
     server = await boot({
       helper: { instanceId: "claude", model: "claude-haiku-5-5" },
-      features: { skillReview: true, skillReviewSteps: 3 },
     });
   }, 90_000);
   afterAll(async () => { await server?.close(); });

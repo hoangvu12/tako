@@ -2865,5 +2865,7 @@
   "settings.simple.language.partial": "Поки що перекладено лише частину застосунку.",
   "botPanel.closePanel": "Закрити панель",
   "chat.setupCard.close": "Закрити питання",
+  "chat.suggestedRoutine.title": "Запропонована рутина",
+  "chat.suggestedRoutine.dismiss": "Відхилити",
   "tokenApps.gmail.description": "Читання, пошук і надсилання листів"
 }

@@ -601,8 +601,7 @@ function removeReviewedRevisionsNamed(botId: string, name: string): void {
   } catch {
     return;
   }
-  for (const revision of candidates) {
-    const directory = join(revisions, revision);
+  for (const directory of candidates.map((revision) => join(revisions, revision))) {
     if (directoryEntryState(directory) !== "directory") continue;
     try {
       const file = join(directory, "SKILL.md");
@@ -635,6 +634,7 @@ export function removeSkill(botId: string, name: string): { removed: true } | { 
   if (entry.storageRevision) removeReviewedRevision(botId, entry.storageRevision, entry.sha256, entry.referencesSha256);
   if (target && targetState === "directory") rmSync(target, { recursive: true, force: true });
   removeReviewedRevisionsNamed(botId, name);
+  skillCurator.forget(botId, name);
   return { removed: true };
 }
 

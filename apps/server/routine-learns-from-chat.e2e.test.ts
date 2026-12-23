@@ -55,7 +55,7 @@ it("runs a routine in the starred chat, and after it fails there the person's co
     await expect.poll(async () => Boolean((await botRow(bot.id)).busy), { timeout: 20_000 }).toBe(false);
     const personTurn = prompt();
     expect(personTurn).toContain("X promo follow-through");
-    expect(personTurn).toContain("save that into its instructions now with trigger action=update");
+    expect(personTurn).toContain("the automation's own instructions change with trigger action=update");
 
     const next = await run("completed");
     expect(next.threadId).toBe(starred);

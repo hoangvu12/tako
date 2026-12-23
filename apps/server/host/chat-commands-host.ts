@@ -22,7 +22,7 @@ export function createNewChat(deps: {
   function facts(botId: string, threadId: string): GreetingFacts | null {
     const bot = deps.store().bot(botId);
     if (!bot) return null;
-    return { botName: bot.name, ...(deps.language(threadId) ? { language: deps.language(threadId) } : {}), notes: deps.notes(botId, threadId) };
+    return { botName: bot.name, ...(deps.language(threadId) ? { language: deps.language(threadId) } : {}), notes: bot.memoryEnabled === false ? "" : deps.notes(botId, threadId) };
   }
   function greetNewChat(botId: string, threadId: string): void {
     const store = deps.store();
