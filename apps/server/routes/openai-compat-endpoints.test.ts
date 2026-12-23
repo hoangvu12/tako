@@ -196,7 +196,7 @@ describe("changing the key of a server the person added", () => {
   it("refuses an AI that has no key of its own here, and an address or spaces instead of a key", async () => {
     const { cfg, call, entry } = await withServer();
     for (const id of ["openaiCompat", "claude", "nobody"]) expect((await call("PATCH", `/api/instances/${id}`, { key: GOOD })).status, id).toBe(400);
-    for (const key of ["https://example.com/v1", "two words", ""]) expect((await call("PATCH", `/api/instances/${ID}`, { key })).status, key).toBe(400);
+    for (const key of ["https://example.com/v1", "two words", ""]) expect((await call("PATCH", `/api/instances/${ID}`, { key, saveKeyAnyway: true })).status, key).toBe(400);
     expect(cfg.instances?.[ID]).toEqual(entry);
   });
 
