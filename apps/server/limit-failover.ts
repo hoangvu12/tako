@@ -7,6 +7,7 @@ import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { InstanceConfig } from "./contracts.ts";
+import { appLine, type AppLine } from "./host/app-line.ts";
 import { serverLine } from "./server-lines.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 
@@ -45,9 +46,9 @@ export function failoverLine(from: string, to: string, resetsAt: number | undefi
     : serverLine(language, "server.limitHold.carriedOnNoTime", { engine: from, backup: to });
 }
 
-export function backLine(engine: string, why?: "signed-out"): string {
-  return why === "signed-out" ? `${engine} is signed in again, so this conversation is back on ${engine}.`
-    : `${engine}'s limit has reset, so this conversation is back on ${engine}.`;
+export function backLine(engine: string, why?: "signed-out"): AppLine {
+  return appLine({ kind: "ai", state: "switched", name: engine }, why === "signed-out" ? `${engine} is signed in again, so this conversation is back on ${engine}.`
+    : `${engine}'s limit has reset, so this conversation is back on ${engine}.`);
 }
 
 /** "Claude is signed out, so Codex took over." */
@@ -83,7 +84,7 @@ export interface LimitFailoverDeps {
   /** Switches the thread back; false when that is not allowed now (a busy thread, a permission change). */
   switchBack: (failover: LimitFailover) => boolean;
   /** One plain line in the conversation. */
-  note: (threadId: string, line: string) => void;
+  note: (threadId: string, line: AppLine) => void;
   engineName: (engine: string) => string;
 }
 

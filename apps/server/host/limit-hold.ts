@@ -13,10 +13,10 @@ import { counts, type Checklist } from "../batch-checklist.ts";
 import { quoteInNote } from "../peer-provenance.ts";
 import { RESUME_CAUSE, RESUME_OPENS } from "../limit-resume.ts";
 import { RATE_LIMIT_FIRST_WAIT_MS } from "../rate-limit-wait.ts";
-import { serverLine } from "../server-lines.ts";
 import type { RuntimeEvent, TextGenerationOptions } from "../contracts.ts";
 import { classifyError } from "../drivers/retry.ts";
 import type { LimitHoldState } from "../../../packages/shared/wire.ts";
+import { translatedLine, type AppLine } from "./app-line.ts";
 
 export const AFTER_RESET_MS = 30_000;
 export const UNKNOWN_RESET_RECHECK_MS = 15 * 60_000;
@@ -104,7 +104,7 @@ export interface LimitHoldDeps {
   checklist?(botId: string, threadId: string): Checklist | null;
   resume(turn: Readonly<HeldTurn>, note: string): Promise<unknown>;
   /** A status row the person reads: the wait ended without the turn going on. */
-  line(threadId: string, text: string): void;
+  line(threadId: string, line: AppLine): void;
   /** The turn waits: the card above the composer says until when, with Stop waiting; nothing is added to the chat. */
   paused(threadId: string, state: LimitHoldState): void;
   /** The turn stopped waiting here (it resumed, was stopped or gave up): the card says so no longer. */
@@ -181,8 +181,8 @@ export function createLimitHold(deps: LimitHoldDeps) {
   let started = false;
   let loaded = false;
 
-  const say = (threadId: string, key: Parameters<typeof serverLine>[1], params?: Record<string, string | number>) =>
-    deps.line(threadId, serverLine(deps.language?.(threadId), key, params));
+  const stillLimited = (threadId: string, engine: string) =>
+    deps.line(threadId, translatedLine({ kind: "ai", state: "still-limited", name: engine }, deps.language?.(threadId), "server.limitHold.gaveUp", { engine }));
 
   const save = (): void => {
     if (!deps.file) return;
@@ -242,7 +242,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
     if (deps.threadEngine(turn.botId, turn.threadId) !== turn.engine) { drop(turn.threadId); return; }
     if (at - turn.since > MAX_HOLD_MS || turn.resumes >= maxResumes(turn)) {
       drop(turn.threadId);
-      say(turn.threadId, "server.limitHold.gaveUp", { engine: turn.engineName });
+      stillLimited(turn.threadId, turn.engineName);
       return;
     }
     const probing = probed(turn);
@@ -289,7 +289,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
     } catch (error) {
       if (turns.get(turn.threadId) !== turn) return;
       drop(turn.threadId);
-      say(turn.threadId, "server.limitHold.couldNotResume");
+      deps.line(turn.threadId, translatedLine({ kind: "ai", state: "cannot-continue" }, deps.language?.(turn.threadId), "server.limitHold.couldNotResume"));
       console.warn(`limit hold: could not resume ${turn.threadId}: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
@@ -318,7 +318,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
         known.rate = known.rate === true || rate;
         if (known.resumes >= maxResumes(known)) {
           drop(input.threadId);
-          say(input.threadId, "server.limitHold.gaveUp", { engine: known.engineName });
+          stillLimited(input.threadId, known.engineName);
           return null;
         }
         const backoff = at + (rate ? RATE_LIMIT_FIRST_WAIT_MS : UNKNOWN_RESET_RECHECK_MS * 2 ** (known.resumes - 1));

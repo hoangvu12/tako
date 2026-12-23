@@ -348,7 +348,7 @@ describe("a new conversation once an AI is known to be at its limit", () => {
   it("says once per bot what carries on in a conversation that moved at its start, and records it to go back", () => {
     const { instance, told, record } = takeover({ chosen: () => [on("codex", "gpt-6")] });
     expect(instance.carriedOn(KAI, "t1", on("claude", "claude-opus-5-5"), on("codex", "gpt-6"), { scope: "engine", resetsAt: NOW + HOUR }))
-      .toEqual([{ name: expect.stringMatching(/^recovery: Claude hit its limit until .+, Codex is answering\.$/), ok: true }]);
+      .toEqual([{ name: expect.stringMatching(/^recovery: Claude hit its limit until .+, Codex is answering\.$/), ok: true, event: expect.objectContaining({ kind: "ai", state: "switched", name: "Codex", until: NOW + HOUR }) }]);
     expect(instance.carriedOn(KAI, "t2", on("claude", "claude-opus-5-5"), on("codex", "gpt-6"), { scope: "engine", resetsAt: NOW + HOUR })).toHaveLength(1);
     expect(told).toHaveLength(1);
     expect(record.mock.calls.map(([failover]) => failover.threadId)).toEqual(["t1", "t2"]);
@@ -374,7 +374,7 @@ describe("an AI that is signed out", () => {
     expect(instance.tell(KAI, CLAUDE_ON, { scope: "signed-out", backup: on("codex", "gpt-6") }), "once, not once a turn").toBeNull();
     signedOut(instance);
     expect(instance.carriedOn(KAI, "t2", CLAUDE_ON, on("codex", "gpt-6"), { scope: "signed-out" }))
-      .toEqual([{ name: "recovery: Claude is signed out, so Codex took over.", ok: true }]);
+      .toEqual([{ name: "recovery: Claude is signed out, so Codex took over.", ok: true, event: expect.objectContaining({ state: "switched", name: "Codex" }) }]);
     expect(told.map((entry) => entry.text)).toEqual(["Claude is signed out on the Cloud. Sign in again in Settings → Models to keep using it."]);
     expect(record.mock.calls.at(-1)![0]).toMatchObject({ threadId: "t2", why: "signed-out", resetsAt: null });
 
@@ -383,7 +383,7 @@ describe("an AI that is signed out", () => {
     expect(instance.stillSignedOut("claude")).toBe(false);
     signedOut(instance);
     expect(instance.carriedOn(KAI, "t3", CLAUDE_ON, on("codex", "gpt-6"), { scope: "signed-out" }), "a new sign-out is told again").toEqual([
-      { name: "recovery: Claude is signed out, so Codex took over.", ok: true },
+      { name: "recovery: Claude is signed out, so Codex took over.", ok: true, event: expect.objectContaining({ state: "switched", name: "Codex" }) },
       { name: "notice: Claude is signed out on the Cloud, so Kai is using Codex meanwhile. Sign in again in Settings → Models to keep using Claude.", ok: true, setup: true },
     ]);
   });

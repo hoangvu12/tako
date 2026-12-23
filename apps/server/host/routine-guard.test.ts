@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import type { AppLine } from "./app-line.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import { DRY_RUN_NOTE } from "../routine-execution.ts";
 import { RoutineManager, type RoutineManagerOptions } from "../routines.ts";
@@ -23,7 +24,7 @@ function harness(over: { cap?: CapHit | null } = {}) {
   let tasks = 0;
   let manager!: RoutineManager;
   const started: Array<{ threadId: string; prompt: string }> = [];
-  const told: Array<{ botId: string; threadId?: string; text: string; quiet?: boolean }> = [];
+  const told: Array<{ botId: string; threadId?: string; line: string | AppLine; quiet?: boolean }> = [];
   const rechecks: Array<{ id: string; at: number }> = [];
   let cap = over.cap ?? null;
   const guard = createRoutineGuard({
@@ -32,7 +33,7 @@ function harness(over: { cap?: CapHit | null } = {}) {
     runs: () => manager.listRuns(),
     pause: (id) => manager.update(id, { enabled: false }),
     recheck: (id, at) => { rechecks.push({ id, at }); manager.deferNextRun(id, at, true); },
-    tell: (botId, threadId, text, quiet) => told.push({ botId, threadId, text, quiet }),
+    tell: (botId, threadId, line, quiet) => told.push({ botId, threadId, line, quiet }),
     language: () => undefined,
     spendOver: () => cap,
   });
@@ -82,7 +83,7 @@ describe("routine guard", () => {
     expect(paused.enabled).toBe(false);
     expect(paused.pausedFor).toMatchObject({ by: "failures", error: "Gmail is not connected" });
     expect(h.told).toHaveLength(1);
-    expect(h.told[0]!.text).toContain("after 3 runs failed the same way: Gmail is not connected");
+    expect(h.told[0]!.line).toMatchObject({ event: { kind: "routine", state: "paused", why: expect.stringContaining("after 3 runs failed the same way: Gmail is not connected") } });
 
     h.manager.update(routine.id, { enabled: true });
     expect(h.manager.listRoutines().find((one) => one.id === routine.id)!.pausedFor).toBeUndefined();

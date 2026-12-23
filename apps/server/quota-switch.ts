@@ -22,6 +22,7 @@ import type { TurnStops } from "./turn-outcome.ts";
 import { signedOutStop, type LimitTakeover, type TakeoverScope } from "./host/limit-takeover.ts";
 import { aiProductName } from "./limit-resets.ts";
 import { failoverLine } from "./limit-failover.ts";
+import { appLine, type AppLine } from "./host/app-line.ts";
 import { resumeNote } from "./host/limit-hold.ts";
 import { toolReplayLine } from "./context-rebuild.ts";
 import { TAKEOVER_CAUSE } from "./limit-resume.ts";
@@ -150,10 +151,12 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
   /** Messages already sent once more on the same AI after it quit or failed unreadably. */
   const retried = new Set<string>();
 
-  const notice = (threadId: string, text: string, ok: boolean, setup = false): void => {
-    // `notice:` makes it a status row every client shows, never a folded tool step; `setup`: signing in fixes it.
-    store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${text}`, ok, ...(setup ? { setup: true } : {}) } });
+  const notice = (threadId: string, { english, event }: AppLine, ok = true): void => {
+    store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${english}`, ok }, event });
   };
+  const cannotContinue = (threadId: string, why: string) => notice(threadId, appLine({ kind: "ai", state: "cannot-continue" }, why), false);
+  const failedOver = (threadId: string, from: string, to: string, resetsAt: number | undefined): AppLine =>
+    appLine({ kind: "ai", state: "switched", name: to, ...(resetsAt ? { until: resetsAt } : {}) }, failoverLine(from, to, resetsAt), failoverLine(from, to, resetsAt, deps.language?.(threadId)));
 
   const openCard = (threadId: string): Message | undefined => store.messagesFor(threadId)
     .find((message) => message.card?.quotaSwitch && !message.card.answered && !message.card.dismissed);
@@ -197,12 +200,12 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     .sort((a, b) => a.createdAt - b.createdAt).at(-1)?.id;
 
   /** The backup picks the limited turn up where it was cut off: the conversation and the steps it ran stay its context. */
-  const carryOnWith = async (botId: string, threadId: string, limited: QuotaSwitchEngine, name: string, line: string, asked: string | undefined, messageId: string | undefined): Promise<void> => {
-    notice(threadId, line, true);
+  const carryOnWith = async (botId: string, threadId: string, limited: QuotaSwitchEngine, name: string, line: AppLine, asked: string | undefined, messageId: string | undefined): Promise<void> => {
+    notice(threadId, line);
     try {
       await deps.carryOn!(botId, threadId, resumeNote({ engineName: aiProductName(limited, limited.instanceId), ...(asked ? { request: asked } : {}) }, null, TAKEOVER_CAUSE) + stepsRan(store, threadId, messageId), asked);
     } catch (error) {
-      if (store.taskByThread(botId, threadId)) notice(threadId, `could not continue on ${name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, false);
+      if (store.taskByThread(botId, threadId)) cannotContinue(threadId, `could not continue on ${name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);
     }
   };
 
@@ -230,26 +233,27 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const name = engine.instanceId === current.instanceId ? `${nameOf(engine)} ${checked.selection.model}` : nameOf(engine);
     const limitedName = scope === "model" || scope === "credits" ? `${nameOf(current)} ${before.modelSelection.model}` : nameOf(current);
     const why = scope === "signed-out" ? `while ${nameOf(current)} is signed out` : `because ${nameOf(current)} did not answer`;
-    const line = LIMITS.has(scope) ? failoverLine(limitedName, name, resetsAt, deps.language?.(threadId)) : `continuing on ${name} ${why}`;
+    const switched = (text: string) => appLine({ kind: "ai", state: "switched", name }, text);
+    const line = LIMITS.has(scope) ? failedOver(threadId, limitedName, name, resetsAt) : switched(`continuing on ${name} ${why}`);
     const held = heldBy(botId, threadId, rootOf(threadId, request));
     const original = held ? undefined : resendable(store, threadId, request.messageId);
     if (!held && acted && LIMITS.has(scope) && deps.carryOn) {
       await carryOnWith(botId, threadId, current, name, line, request.origin?.kind === "user" ? request.origin.request : original?.text, request.messageId);
-    } else if (held === "card") notice(threadId, `switched to ${name}. Your request waits on a card above and continues on ${name} once you act on it.`, true);
-    else if (held === "runtime") notice(threadId, `switched to ${name}. Your request is still under way here and continues on ${name}.`, true);
-    else if (held === "busy") notice(threadId, `switched to ${name}. This conversation is working, so your message was not sent again.`, true);
+    } else if (held === "card") notice(threadId, switched(`switched to ${name}. Your request waits on a card above and continues on ${name} once you act on it.`));
+    else if (held === "runtime") notice(threadId, switched(`switched to ${name}. Your request is still under way here and continues on ${name}.`));
+    else if (held === "busy") notice(threadId, switched(`switched to ${name}. This conversation is working, so your message was not sent again.`));
     else if (held === "question") {
-      notice(threadId, `switched to ${name}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again. Answer it, then send your message again.`, false);
+      cannotContinue(threadId, `switched to ${name}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again. Answer it, then send your message again.`);
     } else if (!original) {
-      notice(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`, false);
+      cannotContinue(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`);
     } else {
       // a provider's failure moves one reply to the backup without a word in the chat: the model picker shows who answers
-      if (scope === "provider") console.log(`quota switch: ${threadId}: ${line}`);
-      else notice(threadId, line, true);
+      if (scope === "provider") console.log(`quota switch: ${threadId}: ${line.english}`);
+      else notice(threadId, line);
       try {
         await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, spokenLineFields(original.via, original.callId));
       } catch (error) {
-        if (store.taskByThread(botId, threadId)) notice(threadId, `could not continue on ${name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, false);
+        if (store.taskByThread(botId, threadId)) cannotContinue(threadId, `could not continue on ${name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);
       }
     }
     return true;
@@ -312,7 +316,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       const resetsAt = scope === "signed-out" ? undefined : scope === "provider" ? undefined : flags?.limitResetsAt ?? (RESETS.has(scope) ? limitResetFromWords(cause ?? "") : undefined);
       // A sign-out is told once, first and without a backup's name: what the person must do is sign in again.
       const told = scope === "signed-out" ? deps.takeover?.tell(thread, from, { scope }) : undefined;
-      if (told) notice(threadId, told, true, true);
+      if (told) store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${told}`, ok: true, setup: true } });
       const tell = (backup?: ModelSelection) => {
         if (scope !== "signed-out") deps.takeover?.tell(thread, from, { ...(resetsAt ? { resetsAt } : {}), scope, ...(backup ? { backup } : {}) });
       };
@@ -421,7 +425,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const refuse = (why: string, left: (card: NonNullable<Message["card"]>) => Partial<NonNullable<Message["card"]>> = () => ({})): false => {
       const card = offer();
       if (!card) return false;
-      notice(threadId, why, false);
+      cannotContinue(threadId, why);
       store.patchMessage(threadId, cardId, { card: { ...card, ...left(card) } });
       return false;
     };
@@ -459,25 +463,26 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
     store.patchMessage(threadId, cardId, { card: { ...card, answered: "answer", answeredText: chosen.name } });
     const now = `${already ? "already on" : "switched to"} ${chosen.name}`;
+    const switched = (text: string) => appLine({ kind: "ai", state: "switched", name: chosen.name }, text);
     const held = heldBy(botId, threadId, card.quotaSwitch!.rootId);
     const original = held ? undefined : resendable(store, threadId, card.quotaSwitch!.messageId);
-    if (held === "card") notice(threadId, `${now}. Your request waits on a card above and continues on ${chosen.name} once you act on it.`, true);
-    else if (held === "runtime") notice(threadId, `${now}. Your request is still under way here and continues on ${chosen.name}.`, true);
-    else if (held === "busy") notice(threadId, `${now}. This conversation is working, so your message was not sent again.`, true);
+    if (held === "card") notice(threadId, switched(`${now}. Your request waits on a card above and continues on ${chosen.name} once you act on it.`));
+    else if (held === "runtime") notice(threadId, switched(`${now}. Your request is still under way here and continues on ${chosen.name}.`));
+    else if (held === "busy") notice(threadId, switched(`${now}. This conversation is working, so your message was not sent again.`));
     else if (held === "question") {
-      notice(threadId, `${now}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again: answer it, then send your message again.`, false);
+      cannotContinue(threadId, `${now}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again: answer it, then send your message again.`);
     } else if (card.quotaSwitch!.wait && deps.carryOn) {
       const origin = deps.request(threadId)?.origin;
-      await carryOnWith(botId, threadId, current, chosen.name, failoverLine(nameOf(current), chosen.name, card.quotaSwitch!.wait.resetsAt, deps.language?.(threadId)), original?.text ?? (origin?.kind === "user" ? origin.request : undefined), card.quotaSwitch!.messageId);
+      await carryOnWith(botId, threadId, current, chosen.name, failedOver(threadId, nameOf(current), chosen.name, card.quotaSwitch!.wait.resetsAt), original?.text ?? (origin?.kind === "user" ? origin.request : undefined), card.quotaSwitch!.messageId);
     } else if (!original) {
-      notice(threadId, `${now}, but the message that hit quota could not be found to resend: send it again.`, false);
+      cannotContinue(threadId, `${now}, but the message that hit quota could not be found to resend: send it again.`);
     } else {
-      notice(threadId, `continuing on ${chosen.name} after hitting quota`, true);
+      notice(threadId, switched(`continuing on ${chosen.name} after hitting quota`));
       try {
         await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, spokenLineFields(original.via, original.callId));
       } catch (error) {
         if (store.taskByThread(botId, threadId)) {
-          notice(threadId, `could not continue on ${chosen.name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, false);
+          cannotContinue(threadId, `could not continue on ${chosen.name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);
         }
       }
     }

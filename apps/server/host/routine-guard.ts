@@ -12,6 +12,7 @@ import type { Routine, RoutineRun } from "../routines.ts";
 import { serverLine } from "../server-lines.ts";
 import type { CapHit, SpikeHit } from "../spend.ts";
 import { hostTimeZone } from "../turn-clock.ts";
+import { lineWithoutWhy, translatedLine, type AppLine } from "./app-line.ts";
 
 export const FATIGUE_RUNS = 3;
 /** Minutes before each recheck of a run whose input has not arrived; after the last, the regular schedule takes over. */
@@ -30,7 +31,7 @@ export interface RoutineGuardDeps {
   /** Moves a routine's next run earlier; a time after its next scheduled one changes nothing. */
   recheck(id: string, at: number): void;
   /** One notice the person sees: a line in the chat (the bot's main one by default) and, unless quiet, a notification. */
-  tell(botId: string, threadId: string | undefined, text: string, quiet?: boolean): void;
+  tell(botId: string, threadId: string | undefined, line: string | AppLine, quiet?: boolean): void;
   language(threadId: string | undefined): string | undefined;
   spendOver(botId: string, routineId: string): CapHit | null;
   /** Why no run may start while the account's weekly allowance is used up (apps/server/allowance.ts), or null. */
@@ -121,7 +122,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
     if (!routine?.enabled || !endsOnReport(routine)) return;
     deps.pause(routine.id);
     const thread = resultsThread(routine);
-    deps.tell(routine.botId, thread, serverLine(deps.language(thread), "server.routine.watchDone", { routine: routine.name }), true);
+    deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "done", name: routine.name }, deps.language(thread), "server.routine.watchDone", { routine: routine.name }), true);
   }
 
   return {
@@ -135,7 +136,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       if (watch?.enabled && watchExpired(watch, now())) {
         deps.pause(watch.id);
         const thread = resultsThread(watch);
-        deps.tell(watch.botId, thread, serverLine(deps.language(thread), "server.routine.watchExpired", { routine: watch.name, days: WATCH_MAX_DAYS }));
+        deps.tell(watch.botId, thread, translatedLine({ kind: "routine", state: "done", name: watch.name }, deps.language(thread), "server.routine.watchExpired", { routine: watch.name, days: WATCH_MAX_DAYS }));
         return `Not started: this watch ended after ${WATCH_MAX_DAYS} days`;
       }
       const hit = deps.spendOver(run.botId, run.routineId);
@@ -151,7 +152,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
         if (!routine) return;
         const thread = resultsThread(routine);
         pause(routine, { by: "cap", capUsd: hit.capUsd, at: now() });
-        deps.tell(routine.botId, thread, serverLine(deps.language(thread), "server.spend.routineCap", { routine: routine.name }));
+        deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "paused", name: routine.name }, deps.language(thread), "server.spend.routineCap", { routine: routine.name }));
         return;
       }
       deps.tell(hit.botId, undefined, serverLine(deps.language(undefined), "server.spend.botCap", { bot: hit.name }));
@@ -175,7 +176,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       if (!routine || !error) return;
       pause(routine, { by: "failures", error: error.slice(0, 300), at: now() });
       const thread = resultsThread(routine);
-      deps.tell(routine.botId, thread, serverLine(deps.language(thread), "server.routine.fatigue", { routine: routine.name, count: FATIGUE_RUNS, error: error.slice(0, 300) }));
+      deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "paused", name: routine.name }, deps.language(thread), "server.routine.fatigue", { routine: routine.name, count: FATIGUE_RUNS, error: error.slice(0, 300) }));
     },
 
     /** A finished run whose input had not arrived is checked again before its next scheduled time, with backoff. */
@@ -202,7 +203,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       rechecks.set(routine.id, tries + 1);
       deps.recheck(routine.id, at);
       const language = deps.language(run.threadId);
-      deps.tell(routine.botId, run.threadId, serverLine(language, "server.routine.recheck", { time: clock(at, language) }), true);
+      deps.tell(routine.botId, run.threadId, lineWithoutWhy({ kind: "routine", state: "checking-again", name: routine.name, at }, language, "server.routine.recheck", { time: clock(at, language) }), true);
     },
 
     /** Why dusk bot paused it, on the routine a client reads; nothing once it is back on. */

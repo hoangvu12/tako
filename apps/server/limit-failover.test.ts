@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import type { AppLine } from "./host/app-line.ts";
 import { failoverLine, LimitFailovers, limitBackupAllowed, type LimitFailover } from "./limit-failover.ts";
 
 const claude = { instanceId: "claude", driverKind: "claudeAgent" };
@@ -39,13 +40,13 @@ describe("LimitFailovers", () => {
     dirs.push(dir);
     let now = NOW;
     const state = { blocked: options.blocked ?? null, current: options.current === undefined ? to : options.current };
-    const notes: string[] = [];
+    const notes: AppLine[] = [];
     const switched: LimitFailover[] = [];
     const deps = {
       file: join(dir, "limit-failovers.json"), now: () => now,
       blockedUntil: () => state.blocked, threadModel: () => state.current, signedOut: options.signedOut,
       switchBack: (failover: LimitFailover) => { if (options.allowed === false) return false; switched.push(failover); state.current = failover.from; return true; },
-      note: (_threadId: string, line: string) => notes.push(line), engineName: (engine: string) => engine === "claude" ? "Claude" : engine,
+      note: (_threadId: string, line: AppLine) => notes.push(line), engineName: (engine: string) => engine === "claude" ? "Claude" : engine,
     };
     const failovers = new LimitFailovers(deps);
     return { failovers, deps, notes, switched, state, at: (next: number) => { now = next; } };
@@ -58,7 +59,7 @@ describe("LimitFailovers", () => {
     f.at(NOW + HOUR + 1);
     expect(f.failovers.restore("scout", "t")).toBe(true);
     expect(f.switched).toEqual([expect.objectContaining({ from, to })]);
-    expect(f.notes).toEqual(["Claude's limit has reset, so this conversation is back on Claude."]);
+    expect(f.notes).toEqual([expect.objectContaining({ event: { kind: "ai", state: "switched", name: "Claude", why: "Claude's limit has reset, so this conversation is back on Claude." } })]);
     expect(f.failovers.restore("scout", "t")).toBe(false);
     expect(f.notes).toHaveLength(1);
   });
@@ -132,7 +133,7 @@ describe("LimitFailovers", () => {
     expect(f.failovers.restore("scout", "t")).toBe(false);
     out = false;
     expect(f.failovers.restore("scout", "t")).toBe(true);
-    expect(f.notes).toEqual(["Claude is signed in again, so this conversation is back on Claude."]);
+    expect(f.notes.map((note) => note.english)).toEqual(["Claude is signed in again, so this conversation is back on Claude."]);
     expect(new LimitFailovers(f.deps).list()).toEqual([]);
   });
 

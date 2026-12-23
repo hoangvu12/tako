@@ -1,6 +1,7 @@
 import { PERSON_TAG, personNameClash, personTagNames } from "../../../packages/shared/person-mention.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store, StoreChange } from "../store.ts";
+import { translatedLine } from "./app-line.ts";
 
 export interface BotNameClashDeps {
   store: Pick<Store, "bots" | "bot" | "appendMessage" | "onChange">;
@@ -19,13 +20,11 @@ export function createBotNameClash(deps: BotNameClashDeps) {
     return own && tags.length ? [{ name: own, tags }] : [];
   }
 
-  const line = (person: string, name: string, language?: string) => serverLine(language, "server.bots.nameClash", { person, name });
-
   /** The warning a bot named `name` gets in create_bot's result (English, for the model), or null when no person here
    * goes by it. */
   function warning(name: string): string | null {
     const person = personNameClash(name, people());
-    return person ? line(person, name) : null;
+    return person ? serverLine(undefined, "server.bots.nameClash", { person, name }) : null;
   }
 
   const unsubscribe = store.onChange((change: StoreChange) => {
@@ -35,7 +34,9 @@ export function createBotNameClash(deps: BotNameClashDeps) {
     if (!bot || seen.get(bot.id) === bot.name) return;
     seen.set(bot.id, bot.name);
     const person = bot.hidden ? null : personNameClash(bot.name, people());
-    if (person) store.appendMessage(bot.threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${line(person, bot.name, conversationLanguage(bot.threadId))}`, ok: true } });
+    if (!person) return;
+    const { english, event } = translatedLine({ kind: "same-name", name: person }, conversationLanguage(bot.threadId), "server.bots.nameClash", { person, name: bot.name });
+    store.appendMessage(bot.threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${english}`, ok: true }, event });
   });
 
   return { warning, stop: unsubscribe };
