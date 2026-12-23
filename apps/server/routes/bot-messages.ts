@@ -27,6 +27,7 @@ import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { spokenLineFields } from "../live-call-record.ts";
 import { messageTextRefusal } from "../message-text.ts";
+import { passedOnLead } from "../passed-on.ts";
 import { stopReachesLiveTurn } from "../person-stops.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import type { ReplyTarget } from "../replies.ts";
@@ -383,7 +384,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const currentAtStart = store.projectBotForTask(bot.id, bot.threadId);
       const instance = currentAtStart?.busy ? runningTurnInstance(currentAtStart, bot.threadId) : undefined;
       const engineCanSteer = Boolean(currentAtStart?.busy && instance?.adapter.capabilities.queueing && instance.adapter.steer);
-      const steerInput = extractSteerImages(held.items.map((item) => item.prompt));
+      const prompts = held.items.map((item) => passedOnLead(item.passedOn, item.prompt) + item.prompt);
+      const steerInput = extractSteerImages(prompts);
       const steerAdmission = admit("direct-busy", {
         carriesImages: !steerInput || steerInput.images.length > 0,
         engineCanSteerImages: Boolean(steerInput) && engineSteersImages(instance),
@@ -394,7 +396,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         restoreHeldSteeredQueue(held);
         return json(res, 200, { ok: true, queued: true, threadId: bot.threadId, blockedBy: steerAdmission.blockedBy });
       }
-      const prompt = deps.designPicks.note(bot.id, held.items) + (steerInput?.texts ?? held.items.map((item) => item.prompt)).join("\n\n");
+      const prompt = deps.designPicks.note(bot.id, held.items) + (steerInput?.texts ?? prompts).join("\n\n");
       const images = steerInput?.images ?? [];
       const steerTarget = handoffs.current(bot.threadId);
       let steered: SteerOutcome = "refused";
@@ -422,6 +424,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(item.dataContext ? { dataContext: item.dataContext } : {}),
           queueId: item.messageId,
           peerAsk: item.peerAsk,
+          ...(item.passedOn ? { passedOn: item.passedOn } : {}),
           steered: true,
           sender: item.sender,
           ...spokenLineFields(item.via, item.callId),

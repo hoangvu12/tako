@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
-import { newSinceLastHandOver, passedOnSchema, passOnToFollowUp } from "../passed-on.ts";
+import { newSinceLastHandOver, passedOnFrom, passedOnSchema, passOnToFollowUp, type PersonWords } from "../passed-on.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { queueSteeredMessage } from "../steer-queue.ts";
@@ -57,7 +57,7 @@ export function createThreadMessages({ link, store, families, threadBusy, drainQ
     queueSteeredMessage(botId, threadId, text, {
       peerAsk: { botId: from.botId, name: from.botName },
       origin: input.origin,
-      ...(relation !== "child" && input.passedOn ? { passedOn: newSinceLastHandOver(store.activePath(threadId), input.passedOn) } : {}),
+      ...(relation !== "child" && input.passedOn ? { passedOn: newSinceLastHandOver(store.activePath(threadId), passedOnFrom(input.origin, input.passedOn)) } : {}),
       prompt: `${text}\n\n(This comes from another thread of the same work, not the person's words. To answer it, call message_thread with thread id ${from.threadId}.)`,
     });
     drainQueue();
@@ -75,7 +75,7 @@ export function createThreadMessages({ link, store, families, threadBusy, drainQ
     throw new DeviceLinkError(403, notFamily(input.toThreadId));
   });
 
-  async function send(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function send(from: BotRecord, fromThreadId: string, origin: WorkOrigin, personWords: PersonWords, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
     const toThreadId = typeof body.thread_id === "string" ? body.thread_id.trim() : "";
     const text = typeof body.message === "string" ? body.message.trim() : "";
     if (!toThreadId || !text) return { status: 400, body: { error: "thread_id and message are required" } };
@@ -86,7 +86,7 @@ export function createThreadMessages({ link, store, families, threadBusy, drainQ
     try {
       sent = await link.call(deviceId, threadMessage, {
         from: { botId: from.id, botName: from.name, threadId: fromThreadId, label: label(from.id, fromThreadId), device: link.name },
-        toThreadId, text, passedOn: passOnToFollowUp(origin, store.activePath(fromThreadId), fromThreadId), origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin,
+        toThreadId, text, passedOn: personWords(passOnToFollowUp), origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin,
       });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;

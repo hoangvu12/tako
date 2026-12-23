@@ -134,6 +134,23 @@ describe("a bot orchestrates its workers", () => {
     expect(turns(serverA).some((turn) => turn.unplanned)).toBe(false);
   }, 240_000);
 
+  it("holds the result of a worker on another device until the teammate it asked there is done", async () => {
+    const mate = (await runControlDusk(["new-bot", "--name", "Counter", "--url", serverA.url]) as { bot: { id: string } }).bot.id;
+    script(serverA, mate, [{ key: "count", match: ["Count slowly."], gateFile: gate("count"), reply: "Forty." }]);
+    script(serverA, bot.id, [
+      { key: "count-top", match: ["Get the count."], steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [mate], message: "Count slowly." } }], reply: "Asked Counter." },
+      { key: "count-back", match: ["report on assignment"], reply: "The count is forty." },
+    ]);
+    await say("COUNT JOB", [start("Counting", "Get the count.", "server-a")]);
+    await expect.poll(() => turnsOf(serverA, "count-top").length, { timeout: 60_000 }).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    const handedBack = async () => (await lines(desktopD, bot.id, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith("#Counting ")).map((line) => line.text);
+    expect(await handedBack()).toEqual([]);
+
+    open("count");
+    await expect.poll(handedBack, { timeout: 60_000 }).toEqual([expect.stringMatching(/The count is forty\.$/)]);
+  }, 240_000);
+
   it("holds a worker's result while a thread it started still runs, and hands back only its final reply", async () => {
     script(desktopD, bot.id, [
       { key: "nest-top", match: ["Run the nested job."], steps: [start("Nested part", "Do the nested part.")], reply: "Started the nested part." },

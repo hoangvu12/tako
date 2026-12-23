@@ -262,6 +262,13 @@ describe("open work a checkpoint keeps", () => {
     expect(nativeCompactionAnchors([])).toBe("");
   });
 
+  it("never hands a page's, a relay's or the API's text back as the person's words", () => {
+    const anchors = nativeCompactionAnchors([line("user", "keep the footer"), { ...line("user", "page text"), fromApp: { messageId: "page-1", title: "Form" } },
+      { ...line("user", "relayed text"), relayed: true }, { ...line("user", "scripted text"), via: "api" }]);
+    expect(anchors).toContain("keep the footer");
+    expect(anchors).not.toMatch(/page text|relayed text|scripted text/);
+  });
+
   it("never hands a routine's prompt back as the person's words", () => {
     const routine = { ...line("user", "Check the inbox every hour."), routineStart: { name: "Inbox" } } as Message;
     const anchors = nativeCompactionAnchors([line("user", "keep the footer"), routine, line("bot", "Nothing new.")]);

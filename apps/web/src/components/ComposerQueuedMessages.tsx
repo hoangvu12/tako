@@ -49,7 +49,7 @@ export function QueuedComposerMessages({
   onCancel,
   onEdit,
 }: {
-  items: Array<{ queueId: string; text: string; reason?: SteerQueueReason }>;
+  items: Array<{ queueId: string; text: string; runsAlone?: true; reason?: SteerQueueReason }>;
   onSteer?: () => void;
   steering?: boolean;
   steerInterrupts?: boolean;
@@ -58,7 +58,8 @@ export function QueuedComposerMessages({
 }) {
   if (!items.length) return null;
 
-  const multiple = items.length > 1;
+  const steerable = items.filter((item) => !item.runsAlone);
+  const multiple = steerable.length > 1;
   const steerLabel = steering
     ? t("composer.queued.steering")
     : multiple
@@ -66,10 +67,10 @@ export function QueuedComposerMessages({
       : t("composer.queued.steer");
   const steerDescription = steerInterrupts
     ? multiple
-      ? t("composer.queued.steerAllInterruptHint", { count: items.length })
+      ? t("composer.queued.steerAllInterruptHint", { count: steerable.length })
       : t("composer.queued.steerInterruptHint")
     : multiple
-      ? t("composer.queued.steerAllHint", { count: items.length })
+      ? t("composer.queued.steerAllHint", { count: steerable.length })
       : t("composer.queued.steerHint");
 
   return (
@@ -98,7 +99,7 @@ export function QueuedComposerMessages({
               aria-hidden="true"
             />
             <QueuedLabel label={label} />
-            {index === 0 && onSteer && (
+            {item === steerable[0] && onSteer && (
               <button
                 type="button"
                 onClick={onSteer}
