@@ -48,7 +48,6 @@ import { PhoneHero } from "./SidebarPhoneHero";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
-import { SidebarPlaceButton } from "./SidebarPlaceButton";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SectionRows } from "./SidebarSectionRows";
 import { Icon } from "./Icon";
@@ -59,7 +58,6 @@ import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
 import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SIMPLE_TOP_TOGGLE, SidebarSearchPill, SidebarSearchToggle } from "./SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
-import { SidebarScreensButton } from "./SidebarScreensButton";
 import { SidebarRailSeparator, SimpleRailFooter } from "./SidebarSimpleRail";
 import { SidebarArchivedSection } from "./SidebarArchived";
 import { useBotUnread } from "./unread-notice";
@@ -812,8 +810,6 @@ export function Sidebar({ open, onClose }: {
           className={cn("relative flex shrink-0 items-center", corner ? "pointer-events-auto" : simpleDesk ? "gap-2" : "gap-1 pl-0.5")}
           style={windowNoDragStyle}
         >
-          {!corner && !phone && <SidebarPlaceButton />}
-          {simpleDesk && <SidebarScreensButton corner={corner} />}
           {simpleDesk && <SidebarSearchToggle ref={searchToggleRef} corner={corner} open={searchShown} onToggle={() => (corner ? searchShown ? closeSearch() : setSearchOpen(true) : openCommandPalette())} />}
           {plusControl}
         </div>}

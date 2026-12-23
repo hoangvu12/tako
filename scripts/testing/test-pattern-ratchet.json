@@ -344,7 +344,6 @@
   "apps/web/src/components/SidebarConnectApps.dom.test.ts": {"fake": 3},
   "apps/web/src/components/SidebarConnectApps.test.ts": {"markup": 5, "fake": 1},
   "apps/web/src/components/SidebarOfflineBot.test.ts": {"markup": 1, "fake": 2},
-  "apps/web/src/components/SidebarPlaceButton.test.ts": {"markup": 5, "fake": 2},
   "apps/web/src/components/SidebarPopoverMenu.anchored.test.ts": {"markup": 2},
   "apps/web/src/components/SidebarPopoverMenu.test.ts": {"markup": 6, "fake": 2},
   "apps/web/src/components/SidebarProfileMenu.server-update.test.ts": {"fake": 2},

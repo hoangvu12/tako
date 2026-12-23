@@ -38,6 +38,7 @@ afterEach(async () => {
   flushSync(() => root.unmount());
   host.remove();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
   await loadLocale("en");
 });
 
@@ -67,6 +68,17 @@ describe("Command palette and the words people bring from Grok Bot", () => {
     expect(row?.textContent).toContain("Ada");
     flushSync(() => row!.click());
     expect(fixture.openPage).toHaveBeenCalledWith(fixture.dispatch, "ada", page);
+  });
+
+  it("switch place, also found as workspace, opens the desktop app's own list of places", () => {
+    const menu = vi.fn(async () => {});
+    vi.stubGlobal("duskDesktop", { workspaces: { menu } });
+    flushSync(() => named(search("workspace"), "Switch place")!.click());
+    expect(menu).toHaveBeenCalledTimes(1);
+  });
+
+  it("a browser has no places to switch", () => {
+    expect(named(search("workspace"), "Switch place")).toBeUndefined();
   });
 
   it("auto-review finds Settings: Permissions", () => {

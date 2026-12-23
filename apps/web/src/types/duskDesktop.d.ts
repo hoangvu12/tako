@@ -1,17 +1,6 @@
 // The narrow bridge the Electron preload exposes. Absent in the browser.
 
 declare global {
-  /** One row of the list of places as main serves it: a separator, a choice (`radio`, `checked` on the place on screen)
-   * or an action; `enabled: false` is a line to read, not to pick. */
-  interface WorkspaceMenuRow {
-    id?: string;
-    type?: "radio" | "separator";
-    label?: string;
-    sublabel?: string;
-    checked?: boolean;
-    enabled?: boolean;
-    kind?: "computer" | "server";
-  }
 /** The package.json version, inlined by Vite's define at build time. */
 const __APP_VERSION__: string;
 
@@ -207,10 +196,6 @@ const __APP_VERSION__: string;
         state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string; localPath?: string }>;
         /** The native server menu; resolves when it closes. `from: "howto"`: the Show me how tip opened it. */
         menu: (options?: { from?: "howto" }) => Promise<void>;
-        /** The same list as rows for this app's own page to draw as its own menu (absent on any other page): words and
-         * the kind of place only. `menuPick` runs a row of the list last served; nothing else. */
-        menuRows?: (options?: { from?: "howto" }) => Promise<WorkspaceMenuRow[]>;
-        menuPick?: (id: string) => Promise<void>;
         /** On the clean workspace's page: the person's bots went to their own server, `place` by name. */
         line?: () => Promise<{ place: string } | null>;
         /** The list of places, for this app's page only (empty elsewhere, and with fewer than two

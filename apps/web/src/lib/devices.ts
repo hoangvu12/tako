@@ -13,13 +13,13 @@ export function noteDevices(view: DevicesView): void {
   for (const listener of listeners) listener();
 }
 
-export function useDevices(askEveryMs = 3_000): DevicesView | null {
+export function useDevices(): DevicesView | null {
   useEffect(() => {
     const ask = () => void api<DevicesView>("/api/devices", { background: true }).then(noteDevices, () => {});
     ask();
-    const timer = setInterval(ask, askEveryMs);
+    const timer = setInterval(ask, 3_000);
     return () => clearInterval(timer);
-  }, [askEveryMs]);
+  }, []);
   return useSyncExternalStore(subscribe, read, read);
 }
 
