@@ -81,9 +81,10 @@ describe("the MCP servers of the person's AI apps", () => {
   });
 
   it("follows a change in the app's file, and a broken file hides only its own servers", () => {
-    const { servers, write } = computer({ ...claude({ notes: { command: "notes-mcp" } }), ".cursor/mcp.json": "{ not json" });
-    expect(Object.keys(servers())).toEqual(["notes"]);
+    const { read, write } = computer({ ...claude({ notes: { command: "notes-mcp" } }), ".cursor/mcp.json": "{ not json" });
+    const added = {};
+    expect(Object.keys(read(added).servers)).toEqual(["notes"]);
     write(".claude.json", { mcpServers: { notes: { command: "notes-mcp" }, added: { command: "added-mcp" } } });
-    expect(Object.keys(servers())).toEqual(["notes", "added"]);
+    expect(Object.keys(read(added).servers)).toEqual(["notes", "added"]);
   });
 });
