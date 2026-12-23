@@ -60,13 +60,15 @@ it("restore all keeps the bots it did restore when another one fails, and names 
 
 it("a restored last bot stays in the window as restored until the person closes it", async () => {
   const waffle = bot("waffle", "Waffle");
-  fixture.api.mockResolvedValue({ bot: { ...waffle, hidden: false } });
+  const answer = Promise.withResolvers<{ bot: Bot }>();
+  fixture.api.mockReturnValue(answer.promise);
   const onClose = vi.fn();
   const show = (bots: Bot[]) => act(async () => { root.render(createElement(ArchivedBotsPanel, { bots, onClose, onDone: vi.fn() })); });
   await show([waffle]);
   const restore = [...document.querySelectorAll("button")].find((button) => button.textContent === "Restore")!;
   await act(async () => { restore.click(); });
   await show([]);
+  await act(async () => { answer.resolve({ bot: { ...waffle, hidden: false } }); });
 
   const dialog = document.querySelector("[role=dialog]")!;
   expect(dialog.textContent).toContain("Waffle");

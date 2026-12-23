@@ -147,7 +147,7 @@ export function ArchivedBotsPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [restoringAll, setRestoringAll] = useState(false);
   const [restoredIds, setRestoredIds] = useState<ReadonlySet<string>>(new Set());
-  const rows = useSteadyRows(bots, (bot) => bot.id, restoredIds);
+  const rows = useSteadyRows(bots, (bot) => bot.id, busyId ? new Set([...restoredIds, busyId]) : restoredIds);
   const [pendingDelete, setPendingDelete] = useState<Bot | "all" | null>(null);
   const [error, setError] = useState("");
   const deleting = bots.some((bot) => Boolean(state.deletingBots[bot.id]));
