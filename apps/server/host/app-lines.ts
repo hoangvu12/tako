@@ -1,4 +1,3 @@
-// What the app itself says in a chat, not a bot: a wait, another AI taking over, an app that didn't connect.
 import { mcpReconnectLine } from "../bot-box/broker-mcp.ts";
 import { computerEngineMoveText } from "../computer-engine-removal.ts";
 import { computerFreeAfterText, computerParkedText, computerStoppedWaitingText, computerWaitingText, type ComputerHolder, type WaitQueueFact } from "../computer-wait.ts";

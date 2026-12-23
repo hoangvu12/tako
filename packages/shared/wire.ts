@@ -85,8 +85,6 @@ export interface TaskOpenedBy {
   botId: string;
   name: string;
   delegationId?: string;
-  /** Set on a conversation between two bots: "pair" is this bot's half, which takes the opener's new requests; "work" is
-   * an older one between the two. */
   kind?: "pair" | "work";
   /** The opener's own conversation this "work" thread was opened from.
    * Everything that conversation later sends this bot continues here. */
@@ -649,7 +647,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
     botId: string; threadId: string; title: string; /** The thread runs on this other Device. */ device?: string;
     /** The thread is this bot's own engine subagent at work, not a message to a teammate. */ subagent?: true;
   };
-  /** One line for a job between bots, for a subagent this chat opened, or for what the app itself has to say. */
   botJob?: WireBotJob; opened?: WireOpenedThread; event?: WireEvent;
   jobPart?: WireJobPart;
   /** Only the model reads this row; no client draws it. */
@@ -691,8 +688,6 @@ export const isSnoozed = (task: Pick<WireTask, "snoozedUntil">, now = Date.now()
 
 export const betweenBots = (task: { openedBy?: { kind?: unknown } }): boolean => task.openedBy?.kind !== undefined;
 
-/** A thread no list of conversations shows (sidebar, panel, switcher, search): a run's own, one the bot works in apart,
- * a conversation with another bot, or a subagent's view, which shows only under the conversation that started it. */
 export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown; openedBy?: { kind?: unknown } }): boolean =>
   Boolean(task.routineRunId || task.background || task.subagent || betweenBots(task));
 type OpenThreadCandidate = Pick<WireTask, "routineRunId" | "background" | "archivedAt" | "closedBy" | "openedBy" | "snoozedUntil" | "pinned" | "lastThreadOrderAt" | "createdAt">;

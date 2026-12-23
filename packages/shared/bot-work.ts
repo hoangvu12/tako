@@ -1,5 +1,3 @@
-/** What bots do for each other and for themselves, as a client shows it. Every state is set by the server; the words are
- * the client's own. */
 export interface BotRef { botId: string; name: string }
 
 export type StoppedBy = { kind: "person" } | ({ kind: "bot" } & BotRef);
@@ -17,15 +15,13 @@ export interface WireBotJob {
   stoppedBy?: StoppedBy;
   /** Where the open question or permission is, while the state is needs-answer or needs-ok. */
   at?: { botId: string; threadId: string; messageId: string };
-  /** The ended job this one does again. */
   redoOf?: string;
   why?: string;
 }
 
-/** WireMessage.jobPart: what a message in the conversation between two bots is to a job. */
+/** What a message in the conversation between two bots is to the job with this `id`. */
 export interface WireJobPart { id: string; part: "request" | "change" | "question" | "answer" }
 
-/** WireTask.botJobs: the open jobs this chat asked other bots for. */
 export interface WireOpenBotJob {
   id: string;
   peer: BotRef;
@@ -45,7 +41,6 @@ export interface WireOpenedThread {
   device?: string;
 }
 
-/** WireTask.commands, for the owner only. */
 export interface WireCommand {
   id: string;
   label: string;
@@ -56,9 +51,9 @@ export interface WireCommand {
   canStop: boolean;
 }
 
-/** WireMessage.event: what the app itself has to say, not a bot. */
 export type WireEvent =
-  | { kind: "wait"; for: "computer" | "browser" | "cloud"; state: "waiting" | "done" | "stopped"; ms?: number; why?: string }
+  | { kind: "wait"; for: "computer" | "browser"; state: "waiting" | "done" | "stopped"; ms?: number; why?: string }
+  | { kind: "wait"; for: "cloud"; state: "waiting"; why?: string }
   | { kind: "ai"; state: "switched" | "answered-instead" | "still-limited" | "cannot-continue" | "retrying" | "reconnected"; name?: string; until?: number; pickModel?: true; why?: string }
   | { kind: "batch"; done: number; total: number; until?: number; why?: string }
   | { kind: "app"; state: "not-connected" | "added" | "updated" | "removed"; name: string; why?: string }
