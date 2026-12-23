@@ -168,7 +168,7 @@ it("confirms before switching to a local environment, and a failed switch says o
   rowButton("Switch to Old")!.props.onClick!();
   await flush();
   expect(environments.switch).toHaveBeenCalledWith("env-2");
-  expect(render().html).toContain("Couldn't switch environments. Try again.");
+  expect(render().html).toContain("Couldn't switch. Try again.");
 });
 
 it("a failed forget keeps the panel honest: one generic error, no crash", async () => {
