@@ -20,7 +20,7 @@ import { JOB_TOOL } from "../drivers/agents-job-tools.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { createJobLauncher, envNameRefusal, JOB_NOTIFY_PATH, nodeScriptCommand, TELEGRAM_WATCH_SCRIPT, type LaunchDeps } from "./launch.ts";
 import { DEFAULT_ON_NOTIFY, jobBlock, jobRunPrompt, TELEGRAM_NOTE } from "./prompt.ts";
-import { JOB_TOKEN_PREFIX, JobRefusal, JobSupervisor, threadJobs, type JobLimits, type JobNote, type JobRecord, type JobSpec, type JobUsage } from "./supervisor.ts";
+import { JOB_TOKEN_PREFIX, JobRefusal, JobSupervisor, type JobLimits, type JobNote, type JobRecord, type JobSpec, type JobUsage } from "./supervisor.ts";
 import { newId } from "../contracts.ts";
 
 export const JOBS_PATH = "/api/internal/jobs";
@@ -377,7 +377,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     busy: () => supervisor.running() > 0,
     tellsWaiting: (botId: string) => pendingTells.some(({ job }) => job.botId === botId),
     removeForBot: (botId: string) => supervisor.removeForBot(botId),
-    forThread: (threadId: string) => threadJobs(supervisor.list(), threadId),
     stop: () => { stopTellTimer(); supervisor.shutdown(); },
   };
 }
