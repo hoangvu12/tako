@@ -7,6 +7,7 @@ import { Check, CircleAlert, ExternalLink } from "../icons";
 import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../desktop/voice-catalog.mjs";
 import { openExternalLink } from "@/lib/app-links";
 import { activeLocale, t } from "@/lib/i18n";
+import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { friendlyError } from "@/lib/plain-error";
 import { serverListeningReady } from "@/lib/speech";
 import { dictationError } from "@/lib/use-composer-dictation";
@@ -19,7 +20,7 @@ import { isHearModel } from "@/lib/voice-input/local-hearing";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { NoteRow, SwitchRow } from "./ListRows";
+import { SwitchRow } from "./ListRows";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
@@ -53,17 +54,13 @@ export function engineOptions(device: VoiceDevice, current: Engine): Array<{ val
   ];
 }
 
-/** The one line under the engine that says what is really used, when it is not what the menu shows and the person
- * cannot fix it right there. */
 export function engineNote(engine: ResolvedEngine, prefs: Pick<VoicePrefs, "engine">, device: VoiceDevice): string | null {
-  if (device.kind === "browser") return engine.kind === "none" ? t("settings.voice.noRecognizer") : t("settings.voice.browserNote");
-  if (engine.kind === "none") return t("settings.voice.noRecognizer");
+  if (engine.kind === "none") return t(device.providers ? "settings.voice.noRecognizer" : "settings.voice.noneHere");
+  if (device.kind === "browser") return t("settings.voice.browserNote");
   // a bare remote page has no speech services: say so even when the menu already shows the built-in one
   if (device.kind === "desktop" && !device.providers) return t("settings.voice.remoteNote");
   if (engine.kind !== "system" || prefs.engine === "system" || !engine.fellBack) return null;
-  // a service without its key says nothing here: the key field under the engine is what to do about it
-  if (engine.fellBack === "not-set-up") return null;
-  return t("settings.voice.notHere", { service: VOICE_PROVIDER_INFO[prefs.engine].name });
+  return t(engine.fellBack === "not-set-up" ? "settings.voice.fellBack" : "settings.voice.notHere", { service: VOICE_PROVIDER_INFO[prefs.engine].name });
 }
 
 /** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
@@ -461,7 +458,8 @@ function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; ke
 }
 
 function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
+  const canOpenModels = modelsPageHere();
   const connections = cleanupConnections(state.instances ?? []);
   const chosen = connections.find((instance) => instance.instanceId === prefs.cleanup.instanceId);
   const models = chosen?.models.options.filter((option) => !option.orgBlocked) ?? [];
@@ -474,7 +472,11 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
         checked={prefs.cleanup.on}
         onChange={() => setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
       />
-      {prefs.cleanup.on && !connections.length && <NoteRow>{t("settings.voice.cleanupNone")}</NoteRow>}
+      {prefs.cleanup.on && !connections.length && (
+        <SettingRow title={t("settings.voice.cleanupAi")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
+          {canOpenModels && <button type="button" className="ui-button" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</button>}
+        </SettingRow>
+      )}
       {prefs.cleanup.on && connections.length > 0 && (
         <SettingRow title={t("settings.voice.cleanupAi")}>
           <SettingsSelect
@@ -537,7 +539,7 @@ export function VoiceInputSettings() {
       </SettingsGroup>
       <SettingsGroup label={t("settings.voice.group.input")} block="voice">
         <SettingsRows>
-          <SettingRow title={t("settings.voice.engine")} subtitle={engineHint}>
+          <SettingRow title={t("settings.voice.engine")} subtitle={note ?? engineHint}>
             {options.length > 1 ? (
               <span className="flex flex-wrap items-center justify-end gap-1.5">
                 <SettingsSelect
@@ -559,7 +561,6 @@ export function VoiceInputSettings() {
               </span>
             ) : <span data-panel-value="" className="text-[13px] leading-[18px] text-ink-secondary">{options[0]!.label}</span>}
           </SettingRow>
-          {note && <NoteRow>{note}</NoteRow>}
           {service && <ServiceFields provider={service} prefs={prefs} keys={keys} changingKey={changing} onKeyDone={() => setChangingKey(null)} />}
           <SettingRow title={t("settings.voice.language")} subtitle={t("settings.voice.languageHint")}>
             <SettingsSelect

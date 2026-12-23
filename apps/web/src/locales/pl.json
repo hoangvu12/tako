@@ -4851,5 +4851,21 @@
   "chat.setupCard.close": "Zamknij pytanie",
   "chat.suggestedRoutine.title": "Proponowana rutyna",
   "chat.suggestedRoutine.dismiss": "Odrzuć",
-  "tokenApps.gmail.description": "Czytaj, wyszukuj i wysyłaj pocztę"
+  "tokenApps.gmail.description": "Czytaj, wyszukuj i wysyłaj pocztę",
+  "settings.import.rowTitle": "Przenieś z innych aplikacji",
+  "settings.voice.fellBack": "Usługa {service} nie jest jeszcze skonfigurowana, więc na razie działa wbudowana.",
+  "settings.voice.noRecognizer": "Na tym urządzeniu nic jeszcze nie zamienia mowy na tekst. Wybierz usługę i ją skonfiguruj.",
+  "settings.voice.noneHere": "Tutaj nic jeszcze nie zamienia mowy na tekst. Na komputerze, na którym działają twoje boty, dodaj klucz OpenAI lub Groq w ustawieniach, w sekcji Models.",
+  "settings.voice.cleanupNone": "Połącz AI w sekcji Models, aby używać wygładzania.",
+  "settings.voice.cleanupNoneElsewhere": "Połącz AI na komputerze, na którym działają twoje boty, aby używać wygładzania.",
+  "settings.voice.cleanupOpenModels": "Otwórz Models",
+  "settings.voice.botVoice.title": "Twoje boty nie mogą jeszcze mówić",
+  "settings.voice.botVoice.body": "Aby mówić w rozmowach, potrzebują klucza głosowego.",
+  "settings.voice.botVoice.fix": "Dodaj klucz głosowy",
+  "voice.keyOnBotsComputer": "Dodaj swój klucz {service} na komputerze, na którym działają twoje boty, w ustawieniach, w sekcji Models.",
+  "server.importNote.failed": "Kilku rzeczy nie udało się przenieść. Spróbuj ponownie w Ustawienia → Ogólne → Przenieś z innych aplikacji.",
+  "bring.lookFailed": "Nie udało się sprawdzić wszystkich aplikacji na tym komputerze.",
+  "bring.failed": "Części nie udało się przenieść. Spróbuj ponownie w Ustawienia → Ogólne → Przenieś z innych aplikacji.",
+  "settings.ambient.display.dock": "Dotyczy Docka botów.",
+  "settings.docs.sendKey.hint": "Klawisz, który wysyła. {key} też zawsze wysyła."
 }

@@ -2629,5 +2629,22 @@
   "chat.setupCard.close": "Fermer la question",
   "chat.suggestedRoutine.title": "Routine suggérée",
   "chat.suggestedRoutine.dismiss": "Ignorer",
-  "tokenApps.gmail.description": "Lire, rechercher et envoyer des e-mails"
+  "tokenApps.gmail.description": "Lire, rechercher et envoyer des e-mails",
+  "settings.import.rowTitle": "Importer depuis d'autres apps",
+  "common.tryAgain": "Réessayer",
+  "settings.voice.fellBack": "{service} n'est pas encore configuré, le service intégré est donc utilisé pour l'instant.",
+  "settings.voice.noRecognizer": "Rien sur cet appareil ne peut encore transformer la voix en texte. Choisis un service et configure-le.",
+  "settings.voice.noneHere": "Rien ici ne peut encore transformer la voix en texte. Sur l'ordinateur où tournent tes bots, ajoute une clé OpenAI ou Groq dans les paramètres, sous Models.",
+  "settings.voice.cleanupNone": "Connecte une AI dans Models pour utiliser le nettoyage.",
+  "settings.voice.cleanupNoneElsewhere": "Connecte une AI sur l'ordinateur où tournent tes bots pour utiliser le nettoyage.",
+  "settings.voice.cleanupOpenModels": "Ouvrir Models",
+  "settings.voice.botVoice.title": "Tes bots ne peuvent pas encore parler",
+  "settings.voice.botVoice.body": "Il leur faut une clé vocale pour parler dans les appels.",
+  "settings.voice.botVoice.fix": "Ajouter une clé vocale",
+  "voice.keyOnBotsComputer": "Ajoute ta clé {service} sur l'ordinateur où tournent tes bots, dans les paramètres, sous Models.",
+  "server.importNote.failed": "Certaines choses n'ont pas pu être importées. Réessaie depuis Paramètres → Général → Importer depuis d'autres apps.",
+  "bring.lookFailed": "Impossible d'examiner toutes les apps de cet ordinateur.",
+  "bring.failed": "Une partie n'a pas pu être importée. Réessaie depuis Paramètres → Général → Importer depuis d'autres apps.",
+  "settings.ambient.display.dock": "Pour le dock des bots.",
+  "settings.docs.sendKey.hint": "La touche qui envoie. {key} envoie toujours aussi."
 }

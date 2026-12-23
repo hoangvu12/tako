@@ -101,6 +101,21 @@ describe("VoiceSettings", () => {
     expect(host.textContent).not.toContain("belongs to this agent");
   });
 
+  it.each([["openai", "OpenAI"], ["xai", "xAI"]])("sends a phone to the bots' computer for a missing %s key instead of a page it lacks", async (chosen, service) => {
+    fixture.config = { tts: { configured: false, provider: chosen, voice: "" } };
+    const openKeys = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Open API keys");
+    await render(bot("pepper"), vi.fn());
+    expect(openKeys()).toBeDefined();
+    document.documentElement.dataset.mobileApp = "true";
+    try {
+      await render(bot("salt"), vi.fn());
+      expect(openKeys()).toBeUndefined();
+      expect(host.textContent).toContain(`Add your ${service} key on the computer your bots run on, in settings under models.`);
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
+  });
+
   it("keeps a saved provider chosen and shows its key field only then", async () => {
     fixture.config = { tts: { configured: false, provider: "elevenlabs", voice: "" } };
     fixture.api.mockResolvedValue({ voices: [] });

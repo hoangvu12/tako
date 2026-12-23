@@ -4748,5 +4748,21 @@
   "botPanel.closePanel": "Fechar painel",
   "chat.suggestedRoutine.title": "Rotina sugerida",
   "chat.suggestedRoutine.dismiss": "Dispensar",
-  "tokenApps.gmail.description": "Leia, pesquise e envie e-mails"
+  "tokenApps.gmail.description": "Leia, pesquise e envie e-mails",
+  "settings.import.rowTitle": "Trazer de outros apps",
+  "settings.voice.fellBack": "{service} ainda não está configurado, então o integrado é usado por enquanto.",
+  "settings.voice.noRecognizer": "Nada neste dispositivo consegue transformar fala em texto ainda. Escolha um serviço e configure-o.",
+  "settings.voice.noneHere": "Nada aqui consegue transformar fala em texto ainda. No computador onde seus bots rodam, adicione uma chave da OpenAI ou da Groq nas configurações, em Models.",
+  "settings.voice.cleanupNone": "Conecte uma AI em Models para usar a limpeza.",
+  "settings.voice.cleanupNoneElsewhere": "Conecte uma AI no computador onde seus bots rodam para usar a limpeza.",
+  "settings.voice.cleanupOpenModels": "Abrir Models",
+  "settings.voice.botVoice.title": "Seus bots ainda não podem falar",
+  "settings.voice.botVoice.body": "Eles precisam de uma chave de voz para falar em chamadas.",
+  "settings.voice.botVoice.fix": "Adicionar chave de voz",
+  "voice.keyOnBotsComputer": "Adicione sua chave da {service} no computador onde seus bots rodam, nas configurações, em Models.",
+  "server.importNote.failed": "Algumas coisas não puderam ser trazidas. Tente novamente em Configurações → Geral → Trazer de outros apps.",
+  "bring.lookFailed": "Não foi possível verificar todos os apps deste computador.",
+  "bring.failed": "Uma parte não pôde ser trazida. Tente novamente em Configurações → Geral → Trazer de outros apps.",
+  "settings.ambient.display.dock": "Para o Dock de bots.",
+  "settings.docs.sendKey.hint": "A tecla que envia. {key} também sempre envia."
 }

@@ -26,13 +26,16 @@ describe("Settings > Voice", () => {
     expect(engineOptions(iphone, "whisper-cpp").map((option) => option.value)).toContain("whisper-cpp");
   });
 
-  it("says when the chosen service cannot run here or the browser needs the app, and leaves a missing key to its field", () => {
-    expect(engineNote({ kind: "system", engine: "apple-speech", fellBack: "not-set-up" }, { engine: "openai" }, mac)).toBeNull();
+  it("says when the chosen service cannot run here or isn't set up, and when the browser needs the app", () => {
+    expect(engineNote({ kind: "system", engine: "apple-speech", fellBack: "not-set-up" }, { engine: "openai" }, mac)).toBe("OpenAI isn't set up yet, so the built-in one is used for now.");
     expect(engineNote({ kind: "system", engine: "phone-native", fellBack: "not-here" }, { engine: "whisper-cpp" }, iphone)).toContain("can't run on this device");
     expect(engineNote({ kind: "system", engine: "apple-speech", fellBack: "not-here" }, { engine: "openai" }, remoteMac)).toContain("shows another computer");
     expect(engineNote({ kind: "system", engine: "apple-speech" }, { engine: "system" }, remoteMac)).toContain("shows another computer");
     expect(engineNote({ kind: "system", engine: "web-speech" }, { engine: "system" }, browser)).toContain("need the Takodachi desktop or phone app");
-    expect(engineNote({ kind: "none", reason: "no-recognizer" }, { engine: "system" }, mac)).toContain("Nothing on this computer can turn speech into text");
+    expect(engineNote({ kind: "none", reason: "no-recognizer" }, { engine: "system" }, mac)).toContain("Choose a service and set it up");
+    for (const noMenu of [browser, remoteMac]) {
+      expect(engineNote({ kind: "none", reason: "no-recognizer" }, { engine: "system" }, noMenu)).toContain("On the computer your bots run on");
+    }
     expect(engineNote({ kind: "provider", provider: "openai" }, { engine: "openai" }, mac)).toBeNull();
     expect(engineNote({ kind: "system", engine: "apple-speech" }, { engine: "system" }, mac)).toBeNull();
   });

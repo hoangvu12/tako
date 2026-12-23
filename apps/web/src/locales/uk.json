@@ -2895,5 +2895,22 @@
   "chat.setupCard.close": "Закрити питання",
   "chat.suggestedRoutine.title": "Запропонована рутина",
   "chat.suggestedRoutine.dismiss": "Відхилити",
-  "tokenApps.gmail.description": "Читання, пошук і надсилання листів"
+  "tokenApps.gmail.description": "Читання, пошук і надсилання листів",
+  "settings.import.rowTitle": "Перенести з інших застосунків",
+  "common.tryAgain": "Спробувати ще раз",
+  "settings.voice.fellBack": "{service} ще не налаштовано, тому поки використовується вбудований варіант.",
+  "settings.voice.noRecognizer": "На цьому пристрої ще ніщо не вміє перетворювати мовлення на текст. Виберіть сервіс і налаштуйте його.",
+  "settings.voice.noneHere": "Тут ще ніщо не вміє перетворювати мовлення на текст. На комп’ютері, де працюють ваші боти, додайте ключ OpenAI або Groq у налаштуваннях, у розділі Models.",
+  "settings.voice.cleanupNone": "Підключіть AI у розділі Models, щоб упорядковувати сказане.",
+  "settings.voice.cleanupNoneElsewhere": "Підключіть AI на комп’ютері, де працюють ваші боти, щоб упорядковувати сказане.",
+  "settings.voice.cleanupOpenModels": "Відкрити Models",
+  "settings.voice.botVoice.title": "Ваші боти ще не можуть говорити",
+  "settings.voice.botVoice.body": "Щоб говорити у дзвінках, їм потрібен голосовий ключ.",
+  "settings.voice.botVoice.fix": "Додати голосовий ключ",
+  "voice.keyOnBotsComputer": "Додайте свій ключ {service} на комп’ютері, де працюють ваші боти, у налаштуваннях, у розділі Models.",
+  "server.importNote.failed": "Дещо не вдалося перенести. Спробуйте ще раз: Налаштування → Загальні → Перенести з інших застосунків.",
+  "bring.lookFailed": "Не вдалося перевірити всі застосунки на цьому комп’ютері.",
+  "bring.failed": "Частину не вдалося перенести. Спробуйте ще раз: Налаштування → Загальні → Перенести з інших застосунків.",
+  "settings.ambient.display.dock": "Для дока ботів.",
+  "settings.docs.sendKey.hint": "Клавіша надсилання. {key} теж завжди надсилає."
 }

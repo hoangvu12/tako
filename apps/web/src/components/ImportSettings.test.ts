@@ -125,6 +125,30 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
   });
 
+  it("says when it couldn't look, keeps what it did find, and looks again when asked", async () => {
+    vi.stubGlobal("duskDesktop", { remoteClient: { active: false } });
+    const setup = client(SETUP);
+    setup.detect.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => root.render(createElement(ImportSettings, { client: setup })));
+    await settle();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't look at all the apps on this computer.");
+    expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
+    await act(async () => { button("Try again")!.click(); });
+    await settle();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
+  });
+
+  it("says when the look for other apps' bots failed", async () => {
+    const answer = f.api.getMockImplementation()!;
+    f.api.mockImplementation(async (path: string, init?: { body?: string; method?: string }) => {
+      if (path === "/api/setup-import/bots") throw new Error("offline");
+      return answer(path, init);
+    });
+    await show();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't look at all the apps on this computer.");
+  });
+
   it("away from this computer's own desktop app, reads nothing here and offers the prompt straight away", async () => {
     await show({ local: false });
     expect(f.api.mock.calls.filter(([path]) => String(path).startsWith("/api/setup-import"))).toEqual([]);

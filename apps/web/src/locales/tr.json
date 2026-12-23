@@ -4100,5 +4100,22 @@
   "chat.setupCard.close": "Soruyu kapat",
   "chat.suggestedRoutine.title": "Önerilen rutin",
   "chat.suggestedRoutine.dismiss": "Yoksay",
-  "tokenApps.gmail.description": "E-postaları oku, ara ve gönder"
+  "tokenApps.gmail.description": "E-postaları oku, ara ve gönder",
+  "settings.import.rowTitle": "Diğer uygulamalardan getir",
+  "common.tryAgain": "Tekrar dene",
+  "settings.voice.fellBack": "{service} henüz ayarlanmadı, bu yüzden şimdilik yerleşik olan kullanılıyor.",
+  "settings.voice.noRecognizer": "Bu cihazda henüz konuşmayı yazıya çevirebilecek bir şey yok. Bir hizmet seçip ayarla.",
+  "settings.voice.noneHere": "Burada henüz konuşmayı yazıya çevirebilecek bir şey yok. Botlarının çalıştığı bilgisayarda, ayarlardaki Models bölümüne bir OpenAI veya Groq anahtarı ekle.",
+  "settings.voice.cleanupNone": "Düzeltmeyi kullanmak için Models bölümünde bir AI bağla.",
+  "settings.voice.cleanupNoneElsewhere": "Düzeltmeyi kullanmak için botlarının çalıştığı bilgisayarda bir AI bağla.",
+  "settings.voice.cleanupOpenModels": "Models bölümünü aç",
+  "settings.voice.botVoice.title": "Botların henüz konuşamıyor",
+  "settings.voice.botVoice.body": "Aramalarda konuşmak için bir ses anahtarına ihtiyaçları var.",
+  "settings.voice.botVoice.fix": "Ses anahtarı ekle",
+  "voice.keyOnBotsComputer": "{service} anahtarını, botlarının çalıştığı bilgisayarda ayarlardaki Models bölümüne ekle.",
+  "server.importNote.failed": "Birkaç şey getirilemedi. Ayarlar → Genel → Diğer uygulamalardan getir bölümünden tekrar dene.",
+  "bring.lookFailed": "Bu bilgisayardaki uygulamaların hepsine bakılamadı.",
+  "bring.failed": "Bir kısmı getirilemedi. Ayarlar → Genel → Diğer uygulamalardan getir bölümünden tekrar dene.",
+  "settings.ambient.display.dock": "Bot Dock’u için.",
+  "settings.docs.sendKey.hint": "Gönderen tuş. {key} da her zaman gönderir."
 }

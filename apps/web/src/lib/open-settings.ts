@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
+import { phoneApp } from "./store-app";
 
 export type AdvancedPage = "apps" | "data";
 
@@ -52,6 +53,10 @@ export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof 
   const page = ADVANCED_PAGES.find((entry) => entry.id === target);
   const section = pane ? pane.sections[0]! : page ? page.sections[0]! : (target as AppSettingsSection);
   return { type: "toggleAppSettings", open: true, section };
+}
+
+export function modelsPageHere(): boolean {
+  return !phoneApp() && globalThis.window?.duskDesktop?.remoteClient?.active !== true;
 }
 
 /** A row of a bot's settings on the Bots pane, each opening its page there. */

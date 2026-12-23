@@ -4875,5 +4875,21 @@
   "chat.setupCard.close": "質問を閉じる",
   "chat.suggestedRoutine.title": "おすすめのルーティン",
   "chat.suggestedRoutine.dismiss": "今回は不要",
-  "tokenApps.gmail.description": "メールの閲覧、検索、送信"
+  "tokenApps.gmail.description": "メールの閲覧、検索、送信",
+  "settings.import.rowTitle": "ほかのアプリから取り込む",
+  "settings.voice.fellBack": "{service}はまだ設定されていないため、今は内蔵のものを使います。",
+  "settings.voice.noRecognizer": "このデバイスには、音声を文字にできるものがまだありません。サービスを選んで設定してください。",
+  "settings.voice.noneHere": "ここには、音声を文字にできるものがまだありません。ボットが動いているコンピューターの設定の「Models」で、OpenAIかGroqのキーを追加してください。",
+  "settings.voice.cleanupNone": "整える機能を使うには、「Models」でAIを接続してください。",
+  "settings.voice.cleanupNoneElsewhere": "整える機能を使うには、ボットが動いているコンピューターでAIを接続してください。",
+  "settings.voice.cleanupOpenModels": "Modelsを開く",
+  "settings.voice.botVoice.title": "ボットはまだ話せません",
+  "settings.voice.botVoice.body": "通話で話すには音声キーが必要です。",
+  "settings.voice.botVoice.fix": "音声キーを追加",
+  "voice.keyOnBotsComputer": "ボットが動いているコンピューターの設定の「Models」で、{service}のキーを追加してください。",
+  "server.importNote.failed": "いくつか取り込めませんでした。「設定 → 一般 → ほかのアプリから取り込む」からもう一度お試しください。",
+  "bring.lookFailed": "このコンピューターのアプリをすべては確認できませんでした。",
+  "bring.failed": "一部を取り込めませんでした。「設定 → 一般 → ほかのアプリから取り込む」からもう一度お試しください。",
+  "settings.ambient.display.dock": "ボットDockの表示先です。",
+  "settings.docs.sendKey.hint": "送信に使うキーです。{key}でもいつでも送信できます。"
 }

@@ -4858,5 +4858,21 @@
   "chat.setupCard.close": "Закрыть вопрос",
   "chat.suggestedRoutine.title": "Предложенная процедура",
   "chat.suggestedRoutine.dismiss": "Отклонить",
-  "tokenApps.gmail.description": "Чтение, поиск и отправка писем"
+  "tokenApps.gmail.description": "Чтение, поиск и отправка писем",
+  "settings.import.rowTitle": "Перенести из других приложений",
+  "settings.voice.fellBack": "{service} ещё не настроен, поэтому пока используется встроенный вариант.",
+  "settings.voice.noRecognizer": "На этом устройстве пока ничто не умеет превращать речь в текст. Выберите сервис и настройте его.",
+  "settings.voice.noneHere": "Здесь пока ничто не умеет превращать речь в текст. На компьютере, где работают ваши боты, добавьте ключ OpenAI или Groq в настройках, в разделе Models.",
+  "settings.voice.cleanupNone": "Подключите AI в разделе Models, чтобы приводить речь в порядок.",
+  "settings.voice.cleanupNoneElsewhere": "Подключите AI на компьютере, где работают ваши боты, чтобы приводить речь в порядок.",
+  "settings.voice.cleanupOpenModels": "Открыть Models",
+  "settings.voice.botVoice.title": "Ваши боты пока не могут говорить",
+  "settings.voice.botVoice.body": "Чтобы говорить в звонках, им нужен голосовой ключ.",
+  "settings.voice.botVoice.fix": "Добавить голосовой ключ",
+  "voice.keyOnBotsComputer": "Добавьте свой ключ {service} на компьютере, где работают ваши боты, в настройках, в разделе Models.",
+  "server.importNote.failed": "Кое-что не удалось перенести. Попробуйте ещё раз: Настройки → Общие → Перенести из других приложений.",
+  "bring.lookFailed": "Не удалось проверить все приложения на этом компьютере.",
+  "bring.failed": "Часть не удалось перенести. Попробуйте ещё раз: Настройки → Общие → Перенести из других приложений.",
+  "settings.ambient.display.dock": "Для дока ботов.",
+  "settings.docs.sendKey.hint": "Клавиша отправки. {key} тоже всегда отправляет."
 }

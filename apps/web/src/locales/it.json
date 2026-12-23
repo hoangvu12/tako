@@ -4725,5 +4725,21 @@
   "chat.setupCard.close": "Chiudi domanda",
   "chat.suggestedRoutine.title": "Routine suggerita",
   "chat.suggestedRoutine.dismiss": "Ignora",
-  "tokenApps.gmail.description": "Leggi, cerca e invia email"
+  "tokenApps.gmail.description": "Leggi, cerca e invia email",
+  "settings.import.rowTitle": "Porta da altre app",
+  "settings.voice.fellBack": "{service} non è ancora configurato, quindi per ora si usa quello integrato.",
+  "settings.voice.noRecognizer": "Su questo dispositivo niente può ancora trasformare la voce in testo. Scegli un servizio e configuralo.",
+  "settings.voice.noneHere": "Qui niente può ancora trasformare la voce in testo. Sul computer su cui girano i tuoi bot, aggiungi una chiave OpenAI o Groq nelle impostazioni, in Models.",
+  "settings.voice.cleanupNone": "Collega un'AI in Models per usare la pulizia.",
+  "settings.voice.cleanupNoneElsewhere": "Collega un'AI sul computer su cui girano i tuoi bot per usare la pulizia.",
+  "settings.voice.cleanupOpenModels": "Apri Models",
+  "settings.voice.botVoice.title": "I tuoi bot non possono ancora parlare",
+  "settings.voice.botVoice.body": "Serve una chiave vocale per parlare nelle chiamate.",
+  "settings.voice.botVoice.fix": "Aggiungi chiave vocale",
+  "voice.keyOnBotsComputer": "Aggiungi la tua chiave {service} sul computer su cui girano i tuoi bot, nelle impostazioni, in Models.",
+  "server.importNote.failed": "Alcune cose non sono arrivate. Riprova da Impostazioni → Generale → Porta da altre app.",
+  "bring.lookFailed": "Non è stato possibile controllare tutte le app su questo computer.",
+  "bring.failed": "Una parte non è arrivata. Riprova da Impostazioni → Generale → Porta da altre app.",
+  "settings.ambient.display.dock": "Per il dock dei bot.",
+  "settings.docs.sendKey.hint": "Il tasto che invia. Anche {key} invia sempre."
 }

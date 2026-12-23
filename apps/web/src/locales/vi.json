@@ -4100,5 +4100,22 @@
   "chat.setupCard.close": "Đóng câu hỏi",
   "chat.suggestedRoutine.title": "Tác vụ định kỳ được gợi ý",
   "chat.suggestedRoutine.dismiss": "Bỏ qua",
-  "tokenApps.gmail.description": "Đọc, tìm và gửi email"
+  "tokenApps.gmail.description": "Đọc, tìm và gửi email",
+  "settings.import.rowTitle": "Mang vào từ ứng dụng khác",
+  "common.tryAgain": "Thử lại",
+  "settings.voice.fellBack": "{service} chưa được thiết lập nên tạm thời dùng bản tích hợp sẵn.",
+  "settings.voice.noRecognizer": "Trên thiết bị này chưa có gì chuyển được giọng nói thành chữ. Hãy chọn một dịch vụ và thiết lập.",
+  "settings.voice.noneHere": "Ở đây chưa có gì chuyển được giọng nói thành chữ. Trên máy tính chạy bot của bạn, hãy thêm khóa OpenAI hoặc Groq trong cài đặt, ở mục Models.",
+  "settings.voice.cleanupNone": "Kết nối một AI trong Models để dùng tính năng chỉnh câu chữ.",
+  "settings.voice.cleanupNoneElsewhere": "Kết nối một AI trên máy tính chạy bot của bạn để dùng tính năng chỉnh câu chữ.",
+  "settings.voice.cleanupOpenModels": "Mở Models",
+  "settings.voice.botVoice.title": "Bot của bạn chưa nói được",
+  "settings.voice.botVoice.body": "Bot cần khóa giọng nói để nói trong cuộc gọi.",
+  "settings.voice.botVoice.fix": "Thêm khóa giọng nói",
+  "voice.keyOnBotsComputer": "Thêm khóa {service} của bạn trên máy tính chạy bot, trong cài đặt, ở mục Models.",
+  "server.importNote.failed": "Một vài thứ chưa mang vào được. Thử lại từ cài đặt → chung → mang vào từ ứng dụng khác.",
+  "bring.lookFailed": "Không xem được hết các ứng dụng trên máy tính này.",
+  "bring.failed": "Một phần chưa mang vào được. Thử lại từ cài đặt → chung → mang vào từ ứng dụng khác.",
+  "settings.ambient.display.dock": "Áp dụng cho Dock bot.",
+  "settings.docs.sendKey.hint": "Phím dùng để gửi. {key} cũng luôn gửi."
 }
