@@ -41,7 +41,7 @@ import type {
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../../packages/shared/wire.ts";
 import { mainThread } from "./main-thread.ts";
-import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
+import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, onBotRow, type BotMovedTo } from "../../packages/shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -172,8 +172,8 @@ const messagesFile = (threadId: string) => join(DATA_DIR, `messages-${threadId}.
 
 export const sectionKey = (section?: string | null): string => section?.trim() || "";
 
-export function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true }): boolean {
-  return Boolean(task.unread) && !apartThread(task);
+export function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true; chatGroup?: unknown }): boolean {
+  return Boolean(task.unread) && onBotRow(task);
 }
 
 export class Store {

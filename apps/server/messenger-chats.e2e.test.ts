@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import type { MessengerStatus } from "../../packages/shared/messengers.ts";
+import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import { startFakeDiscord } from "./testing/fake-discord.ts";
 import { startFakeTelegram, type FakeTelegram } from "./testing/fake-telegram.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
@@ -143,6 +144,12 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
   const group = (await bots.tasks(bot)).find((task) => task.chatGroup);
   expect(group).toMatchObject({ title: "Book club", chatGroup: { app: "telegram", chatId: String(TEAM.id) } });
   expect(group).not.toHaveProperty("askedAt");
+  const row = async () => ((await bots.api(bot.server, "GET", `bots?messages=20&selected=${bot.id}`)).body.bots as Array<WireBot & { previewMessages?: WireMessage[] }>).find((one) => one.id === bot.id)!;
+  await bots.api(bot.server, "POST", `bots/${bot.id}/read`, { threadId: bot.threadId });
+  expect(await row()).toMatchObject({ unread: false, tasks: expect.arrayContaining([expect.objectContaining({ threadId: group!.threadId, unread: true })]) });
+  await bots.api(bot.server, "POST", `bots/${bot.id}/tasks/${group!.threadId}`, {});
+  expect((await row()).previewMessages!.at(-1)).toMatchObject({ text: "Yes." });
+  await bots.api(bot.server, "POST", `bots/${bot.id}/tasks/${bot.threadId}`, {});
   bots.script(bot, { key: "long", match: ["count the chairs"], readyFile: bots.gate("counting"), gateFile: bots.gate("counted"), reply: "Forty." });
   write("count the chairs");
   await bots.reached("counting");
