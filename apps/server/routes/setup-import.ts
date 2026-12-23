@@ -35,10 +35,10 @@ export const NOTES_LOOK_PATH = "/api/setup-import/notes";
 /** POST { ref, botId }: the moved bot answers again on the chat apps its old app answered on. */
 export const CHANNELS_CARRY_PATH = "/api/setup-import/channels";
 const carrySchema = z.strictObject({ ref: z.string().min(3).max(4096), botId: z.string().regex(/^[\w-]{1,128}$/) });
-const LOCAL_ONLY = "Only the desktop app on the computer running Takodachi can bring in that computer's skills and tools.";
+const LOCAL_ONLY = "Only the desktop app on the computer running Takodachi can bring in that computer's tools and notes.";
 const SOURCES = SETUP_SOURCES;
 const requestSchema = z.object({
-  skills: z.boolean().optional(), tools: z.boolean().optional(), instructions: z.boolean().optional(), memory: z.boolean().optional(),
+  tools: z.boolean().optional(), instructions: z.boolean().optional(), memory: z.boolean().optional(),
   memoryBot: z.string().min(1).max(200).optional(),
   sources: z.array(z.enum(SOURCES)).max(SOURCES.length).optional(),
 }).strict();
@@ -100,8 +100,8 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
       return json(res, 415, { error: "content-type must be application/json" });
     }
     const parsed = requestSchema.safeParse(await readBody(req, 4_096));
-    if (!parsed.success || (!parsed.data.skills && !parsed.data.tools && !parsed.data.instructions && !parsed.data.memory)) {
-      return json(res, 400, { error: "Choose skills, tools, instructions or memory." });
+    if (!parsed.success || (!parsed.data.tools && !parsed.data.instructions && !parsed.data.memory)) {
+      return json(res, 400, { error: "Choose tools, instructions or memory." });
     }
     if (parsed.data.memory && (!parsed.data.memoryBot || !deps.botExists?.(parsed.data.memoryBot))) {
       return json(res, 400, { error: "Memory goes to one of your bots: memoryBot must name one." });

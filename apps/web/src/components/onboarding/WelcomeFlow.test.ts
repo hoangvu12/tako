@@ -7,8 +7,9 @@ import { setLocale } from "@/lib/i18n";
 import { EMPTY_ONBOARDING, MET_CHIEF_HINT, WELCOME_VERSION } from "@/lib/onboarding";
 import type { InstanceInfo } from "@/state/store";
 import { stopWaiting } from "@/lib/assistant-notes";
+import type { ImportableSkill } from "../../../../../packages/shared/app-skills";
 
-const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn(), onDone: vi.fn() }));
+const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn(), onDone: vi.fn(), skills: [] as unknown[] }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch, refreshInstances: vi.fn(async () => {}), refreshModels: vi.fn() }), api: f.api }));
 vi.mock("@/state/api", () => ({ api: f.api }));
 // the directory has its own tests; here only that More providers opens it
@@ -80,9 +81,11 @@ beforeEach(() => {
   f.onDone.mockReset();
   f.api.mockReset();
   stopWaiting();
+  f.skills = [];
   f.api.mockImplementation(async (path: string, init?: { body?: string; method?: string }) => {
     if (path.endsWith("/check")) return { ok: true };
     if (path === "/api/mobile/devices") return { devices: [] };
+    if (path === "/api/app-skills/import") return init?.method === "POST" ? { skills: [], failed: [], filesLeftOut: 0 } : { skills: f.skills };
     if (path === "/api/setup-import/bots") return { apps: [] };
     if (path === "/api/setup-import/grok") return { files: [], bots: [] };
     return path === "/api/instances" ? { instances: f.state.instances } : JSON.parse(init?.body ?? "{}");
@@ -231,11 +234,80 @@ describe("connecting an AI", () => {
   });
 
   it("an AI still being checked holds nothing up: it's connected and Continue is ready", async () => {
-    f.api.mockImplementation(async (path: string) => (path.endsWith("/check") ? new Promise(() => {}) : {}));
+    const base = f.api.getMockImplementation()!;
+    f.api.mockImplementation(async (path: string, init?: object) => (path.endsWith("/check") ? new Promise(() => {}) : base(path, init)));
     f.state = { ...f.state, instances: [claude(true, "testing")] };
     await show({ initialBeat: "ai" });
     expect(document.body.querySelector("[data-funnel-ai=claude][data-connected]")).not.toBeNull();
     expect(button("Continue")?.disabled).toBe(false);
+  });
+});
+
+describe("bringing skills", () => {
+  const skill = (name: string, more: Partial<ImportableSkill> = {}): ImportableSkill => ({ id: `id-${name}`, name, description: `Does ${name}`, app: "claudeCode", ...more });
+  const lots = () => [...Array.from({ length: 14 }, (_, at) => skill(`claude-${at + 1}`, at < 6 ? { uses: at + 1 } : {})), skill("sql-check", { app: "codex" }), skill("release-notes", { app: "codex" })];
+  const rows = () => [...document.body.querySelectorAll<HTMLElement>("[role=checkbox]")];
+  const ticked = () => rows().filter((row) => row.getAttribute("aria-checked") === "true").map((row) => row.textContent);
+  const brought = () => f.api.mock.calls.filter(([path, init]) => path === "/api/app-skills/import" && init?.method === "POST").map(([, init]) => JSON.parse(init.body));
+  const toSkills = async () => {
+    await show();
+    await press("Get started");
+    await goesOn();
+    expect(step()).toBe("skills");
+  };
+
+  it("with many, ticks the ones used most and brings what is ticked to the first bot, then opens its chat", async () => {
+    f.skills = lots();
+    await toSkills();
+    expect(title()).toBe("Bring your skills");
+    expect(f.onDone).not.toHaveBeenCalled();
+    expect(ticked()).toEqual([6, 5, 4, 3].map((at) => `claude-${at}Does claude-${at}`));
+    expect(text()).toContain("You use these most");
+    expect(text(), "the rest of Claude Code's, and all of Codex's").toMatch(/Claude Code10 more.*Codex2sql-check/);
+    await act(async () => { rows().find((row) => row.textContent?.startsWith("claude-4"))!.click(); });
+    await act(async () => { rows().find((row) => row.textContent?.startsWith("sql-check"))!.click(); });
+    await press("Import 4 skills");
+    expect(brought()).toEqual([{ ids: ["id-claude-6", "id-claude-5", "id-claude-3", "id-sql-check"], botId: "maus" }]);
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+  });
+
+  it("with a few, is one list without a search, and Not now brings nothing", async () => {
+    f.skills = [skill("travel"), skill("pdf", { app: "codex" }), skill("email", { uses: 3 })];
+    await toSkills();
+    expect(document.body.querySelector("input[type=search]")).toBeNull();
+    expect(rows().map((row) => row.textContent)).toEqual(["emailDoes email", "travelDoes travel", "pdfDoes pdf"]);
+    expect(ticked()).toEqual(["emailDoes email"]);
+    await press("Not now");
+    expect(brought()).toEqual([]);
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+  });
+
+  it("stays when one can't come in and says which, so it can be tried again or left", async () => {
+    f.skills = [skill("travel", { uses: 2 })];
+    const base = f.api.getMockImplementation()!;
+    let failed = ["travel"];
+    f.api.mockImplementation(async (path: string, init?: { method?: string }) => (path === "/api/app-skills/import" && init?.method === "POST" ? { skills: [], failed, filesLeftOut: 0 } : base(path, init)));
+    await toSkills();
+    await press("Import 1 skill");
+    expect(document.body.querySelector("[role=alert]")?.textContent).toBe("Couldn't import travel.");
+    expect(f.onDone).not.toHaveBeenCalled();
+    failed = [];
+    await press("Import 1 skill");
+    expect(f.onDone).toHaveBeenCalledOnce();
+  });
+
+  it("comes up even when the person is quicker than the look for skills", async () => {
+    let found: (answer: unknown) => void = () => {};
+    const base = f.api.getMockImplementation()!;
+    f.api.mockImplementation((path: string, init?: object) => (path === "/api/app-skills/import" ? new Promise((resolve) => { found = resolve; }) : base(path, init)));
+    f.state = { ...f.state, instances: [{ ...claude(true, "passed"), found: true }] };
+    await show();
+    await press("Get started");
+    expect(f.onDone).not.toHaveBeenCalled();
+    await act(async () => found({ skills: [skill("travel")] }));
+    await settle();
+    expect(step()).toBe("skills");
+    expect(document.body.querySelector("[data-funnel-progress]")?.getAttribute("data-funnel-progress")).toBe("2/2");
   });
 });
 

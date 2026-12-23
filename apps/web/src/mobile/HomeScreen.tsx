@@ -13,7 +13,7 @@ import { useYou } from "@/components/use-you";
 import { UserFace } from "@/components/UserAvatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { SidebarWorkingWord } from "@/components/SidebarWorkingStep";
-import { OfflineAvatarMark } from "@/components/SidebarRowMarkers";
+import { FadedWhenOffline } from "@/components/SidebarRowMarkers";
 import { BOTS_SECTION_ID, partitionSidebarBots, userSectionId, withPrimaryTile } from "@/lib/sidebar-layout";
 import { botRowDropClass, useSidebarBotDrag } from "@/components/SidebarBotDrag";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "@/components/bot-sections";
@@ -405,9 +405,8 @@ function PinnedTileFace({ bot }: { bot: Bot }) {
   const unread = botShowsUnread(bot);
   return (
     <span className="flex w-[84px] flex-col items-center gap-1.5 py-1">
-      <span className="relative [--row:var(--color-app)]">
-        <BotAvatar bot={bot} size={76} state={bot.busy ? "working" : "idle"} animated={bot.busy} label="" />
-        {bot.deviceOffline && <OfflineAvatarMark device={bot.device} />}
+      <span className="relative">
+        <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={76} state={bot.busy ? "working" : "idle"} animated={bot.busy} label="" /></FadedWhenOffline>
         {bot.chiefOfStaff && (
           <span aria-hidden className="absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full bg-[var(--identity-orange)] text-white ring-[3px] ring-app">
             <Star size={12} fill="currentColor" strokeWidth={0} />
@@ -457,7 +456,7 @@ function RowFace({ entry }: { entry: Entry }) {
   const working = Boolean(bot.busy);
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
-      <span className="relative shrink-0 [--row:var(--color-app)]"><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" />{offline && <OfflineAvatarMark device={device} />}</span>
+      <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>

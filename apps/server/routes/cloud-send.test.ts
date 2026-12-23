@@ -5,7 +5,6 @@ const handler = (messages: Array<{ role: string; text?: string }>, hasMore = fal
   appVersion: "0.1.117",
   bots: () => [{ id: "bot-00000001", threadId: "thread-0001", name: "Yuki", title: "", description: "", soul: "", tasks: [{ threadId: "thread-0001" }] } as never],
   messagesTail: () => ({ messages, hasMore }),
-  skills: () => [],
 });
 async function bots(route: ReturnType<typeof createCloudSendRoutes>): Promise<string[]> {
   let body: { items: Array<{ kind: string; label: string }> } | undefined;
@@ -33,10 +32,10 @@ describe("what a move asks of a server", () => {
   const twoBots = () => createCloudSendRoutes({
     appVersion: "0.1.120",
     bots: () => [{ id: "bot-00000001", threadId: "thread-0001", name: "Yuki", soul: "Be brief." } as never, { id: "bot-00000002", threadId: "thread-0002", name: "Kit", soul: "Plan." } as never],
-    messagesTail: () => ({ messages: [], hasMore: false }), skills: () => [],
+    messagesTail: () => ({ messages: [], hasMore: false }),
   });
 
-  it("one item's comparison, with its skills, to record it as soon as it went", async () => {
+  it("one item's comparison, to record it as soon as it went", async () => {
     const one = await ask(twoBots(), "/api/cloud-send?item=bot%3Abot-00000002");
     expect(one.body.items.map((item: { key: string }) => item.key)).toEqual(["bot:bot-00000002"]);
     expect((await ask(twoBots(), "/api/cloud-send")).body.items.filter((item: { kind: string }) => item.kind === "bot")).toHaveLength(2);
@@ -46,9 +45,9 @@ describe("what a move asks of a server", () => {
     const routine = { id: "r1", name: "Morning", prompt: "Report.", target: "bot", botId: "bot-00000001", runOn: "maus", enabled: true, schedule: { type: "daily", time: "09:00", weekdays: [1] },
       durationMinutes: 15, nextRunAt: null, createdAt: 1, updatedAt: 1 };
     const route = createCloudSendRoutes({ appVersion: "0.1.120", bots: () => [{ id: "bot-00000001", threadId: "thread-0001", name: "Yuki", soul: "Be brief.", pinned: true } as never],
-      messagesTail: () => ({ messages: [], hasMore: false }), skills: () => [],
+      messagesTail: () => ({ messages: [], hasMore: false }),
       move: { dataDir: "/data", profileScope: () => null, store: { bots: [], bot: () => undefined } as never, routines: () => ({ listRoutines: () => [routine], listRuns: () => [], adopt() {} }) as never,
-        webhooks: () => null, claudeCodeSkills: () => [], instanceExists: () => true, owner: () => null,
+        webhooks: () => null, instanceExists: () => true, owner: () => null,
         aboutMe: () => "", saveAboutMe() {} } });
     const sent = (await ask(route, "/api/cloud-send")).body.items;
     expect(sent.map((item: { key: string }) => item.key)).not.toContain("routine:r1");

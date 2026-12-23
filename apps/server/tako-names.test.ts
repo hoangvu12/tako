@@ -9,9 +9,11 @@ import { botScope, factsIn, insertFact, libraryFactRows } from "./memory-library
 import { closeMessageDb } from "./message-db.ts";
 import { RoutineManager } from "./routines.ts";
 import { updateSelfUpdate } from "./self-update-state.ts";
-import { installLibrarySkill, readLibrarySkillFile } from "./skill-library.ts";
-import { applyStagedSkillWrite, listStagedSkillWrites, readSkillFile, readSkillReferences, stageSkillWrite } from "./skills.ts";
+import { skillFolder } from "./app-skills/files.ts";
+import { appSkill, appSkillText, setEveryBot } from "./app-skills/list.ts";
+import { applyStagedSkillWrite, listStagedSkillWrites, stageSkillWrite, type WrittenFile } from "./app-skills/written.ts";
 import { Store } from "./store.ts";
+import { skillInApp } from "./testing/app-skills.ts";
 import { migrateTakoNames, TAKO_NAMES_BACKUP_DIR, TAKO_NAMES_MARKER, withTakoNames } from "./tako-names.ts";
 import { WebhookManager } from "./webhooks.ts";
 import { ensureTaskWorkspace, MEMORY_LOG_DIR, readMemoryFile, readMemoryLog, readMemoryTopic, TASK_WORKSPACES_DIR, workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic } from "./workspace.ts";
@@ -29,7 +31,17 @@ function installation() {
   const routines = new RoutineManager({ file: join(DATA_DIR, "routines.json"), botState: () => "ready", goalState: () => "missing", createTask: () => null, startTurn: async () => {} });
   const webhooks = new WebhookManager({ file: join(DATA_DIR, "webhooks.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
   const deps = { dataDir: DATA_DIR, version: "2.0.0", store, routines, webhooks, commandAllowlist, reloadConfig: () => {}, home: DATA_DIR };
-  return { store, commandAllowlist, routines, webhooks, deps };
+  const save = (botId: string, switches: { skillsOn: string[]; skillsOff: string[] }) => { store.patchBot(botId, switches); };
+  const propose = (botId: string, action: "create" | "update", name: string, files: WrittenFile[]) => {
+    const staged = stageSkillWrite(store.bot(botId)!, { action, files, ...(action === "update" ? { targetName: name } : {}) });
+    if ("error" in staged) throw new Error(staged.error);
+    return staged.id;
+  };
+  const learn = (botId: string, name: string, files: WrittenFile[]) => {
+    const applied = applyStagedSkillWrite(store.bot(botId)!, propose(botId, "create", name, files), save);
+    if ("error" in applied) throw new Error(applied.error);
+  };
+  return { store, commandAllowlist, routines, webhooks, deps, propose, learn };
 }
 
 const writeJson = (file: string, value: unknown) => {
@@ -54,7 +66,7 @@ it("renames whole tool names and duskbot commands, and leaves paths, file names,
 });
 
 it("rewrites the old names in every place the owner's data keeps them, once, with the originals backed up", () => {
-  const { store, commandAllowlist, routines, webhooks, deps } = installation();
+  const { store, commandAllowlist, routines, webhooks, deps, propose, learn } = installation();
   const soul = "Change the app with dusk_action. Your notes live in ~/.duskbot/dusk_action.md.";
   const bot = store.createBot({ name: "Scout", soul, toolScope: { allow: ["mcp:agents:dusk_action", "mcp:agents:manage_dusk", "mcp:agents:list_bots"] } }, { seedMessages: false });
   saveConfig({ profile: { aboutMe: "I check my server with duskbot status.", name: "manage_dusk" } });
@@ -70,29 +82,17 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   writeMemoryLog(bot.id, "2026-11-03.md", "- 09:30 · called dusk_action\n");
   const note = insertFact(botScope(bot.id), { type: "behavior", meta: {}, text: "Ask manage_dusk before changing models", writer: null, source: "chat", importKey: "import-1" });
 
-  const staged = stageSkillWrite(bot.id, { action: "create", files: [
+  learn(bot.id, "app-settings", [
     { path: "SKILL.md", content: skillMd("app-settings", "Call dusk_action, then `duskbot doctor`.") },
     { path: "references/actions.md", content: "Search with dusk_action first.\n" },
-  ] });
-  if ("error" in staged) throw new Error(staged.error);
-  expect(applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256 })).not.toHaveProperty("error");
-  const learn = (name: string, files: Array<{ path: string; content: string }>) => {
-    const made = stageSkillWrite(bot.id, { action: "create", files: [{ path: "SKILL.md", content: skillMd(name, "Keep it short.") }, ...files] });
-    if ("error" in made) throw new Error(made.error);
-    applyStagedSkillWrite(bot.id, made.id, { expectedSha256: made.sha256 });
-  };
-  const propose = (name: string, files: Array<{ path: string; content: string }>) => {
-    const proposal = stageSkillWrite(bot.id, { action: "update", targetName: name, files });
-    if ("error" in proposal) throw new Error(proposal.error);
-    return proposal.id;
-  };
-  learn("deploy-notes", [{ path: "references/steps.md", content: "Ship with dusk_action.\n" }]);
-  const referenceOnly = propose("deploy-notes", [{ path: "SKILL.md", content: skillMd("deploy-notes", "Keep it short.") }, { path: "references/rollback.md", content: "Roll back first.\n" }]);
-  learn("clean-notes", []);
-  const withOldNames = propose("clean-notes", [{ path: "SKILL.md", content: skillMd("clean-notes", "Ask manage_dusk.") }]);
-  const newSkill = stageSkillWrite(bot.id, { action: "create", files: [{ path: "SKILL.md", content: skillMd("draft-notes", "Call dusk_action.") }] });
-  if ("error" in newSkill) throw new Error(newSkill.error);
-  expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
+  ]);
+  learn(bot.id, "deploy-notes", [{ path: "SKILL.md", content: skillMd("deploy-notes", "Keep it short.") }, { path: "references/steps.md", content: "Ship with dusk_action.\n" }]);
+  const referenceOnly = propose(bot.id, "update", "deploy-notes", [{ path: "SKILL.md", content: skillMd("deploy-notes", "Keep it short.") }, { path: "references/rollback.md", content: "Roll back first.\n" }]);
+  learn(bot.id, "clean-notes", [{ path: "SKILL.md", content: skillMd("clean-notes", "Keep it short.") }]);
+  const withOldNames = propose(bot.id, "update", "clean-notes", [{ path: "SKILL.md", content: skillMd("clean-notes", "Ask manage_dusk.") }]);
+  const newSkill = propose(bot.id, "create", "draft-notes", [{ path: "SKILL.md", content: skillMd("draft-notes", "Call dusk_action.") }]);
+  setEveryBot(skillInApp("team-settings", { skillMd: skillMd("team-settings", "Use manage_dusk.") }).id, true);
+  skillInApp("brought-in", { skillMd: skillMd("brought-in", "Use manage_dusk."), origin: { device: "laptop", app: "claudeCode", path: "/home/ada/.claude/skills/brought-in" } });
 
   const routine = routines.create({ name: "Morning", prompt: "Run duskbot doctor and fix it with dusk_action.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
   const webhook = webhooks.create({ name: "Orders", prompt: "Note it with manage_dusk.", botId: bot.id }).webhook;
@@ -101,12 +101,15 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   expect(report?.failed).toEqual([]);
   expect(report?.left).toEqual([
     "Scout: memory log 2026-11-03.md (history)",
-    "Scout: skill clean-notes (an update waiting for approval still has old names)",
-    "Scout: skill deploy-notes (an update is waiting for approval)",
-    "Scout: skill draft-notes (a new skill waiting for approval has old names)",
+    "Scout: skill deploy-notes (a version waiting for approval has old names)",
+    "Scout: skill clean-notes (a version waiting for approval has old names)",
+    "Scout: skill draft-notes (a version waiting for approval has old names)",
+    "skill brought-in (imported)",
+    "skill deploy-notes (an update is waiting for approval)",
   ]);
-  expect(listStagedSkillWrites(bot.id).map((write) => write.id).sort()).toEqual([referenceOnly, withOldNames, newSkill.id].sort());
-  expect(readSkillReferences(bot.id, "deploy-notes")).toEqual([{ path: "references/steps.md", content: "Ship with dusk_action.\n" }]);
+  expect(listStagedSkillWrites(bot.id).map((write) => write.id).sort()).toEqual([referenceOnly, withOldNames, newSkill].sort());
+  expect(appSkillText("deploy-notes")?.files).toMatchObject([{ path: "references/steps.md", content: "Ship with dusk_action.\n" }]);
+  expect(appSkillText("brought-in")?.skillMd).toContain("Use manage_dusk.");
 
   expect(store.bot(bot.id)?.soul).toBe("Change the app with tako_action. Your notes live in ~/.duskbot/dusk_action.md.");
   expect(store.bot(bot.id)?.toolScope?.allow).toEqual(["mcp:agents:tako_action", "mcp:agents:manage_tako", "mcp:agents:list_bots"]);
@@ -120,9 +123,11 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   expect(readMemoryLog(bot.id, "2026-11-03.md")).toContain("called dusk_action");
   expect(factsIn([botScope(bot.id)]).map((fact) => [fact.id, fact.text])).toEqual([[note.id, "Ask manage_tako before changing models"]]);
   expect(libraryFactRows([note.id])).toMatchObject([{ id: note.id, source: "chat", import_key: "import-1" }]);
-  expect(readSkillFile(bot.id, "app-settings")).toBe(skillMd("app-settings", "Call tako_action, then `tako doctor`."));
-  expect(readSkillReferences(bot.id, "app-settings")).toEqual([{ path: "references/actions.md", content: "Search with tako_action first.\n" }]);
-  expect(readLibrarySkillFile("team-settings")).toBe(skillMd("team-settings", "Use manage_tako."));
+  expect(appSkillText("app-settings")?.skillMd).toBe(skillMd("app-settings", "Call tako_action, then `tako doctor`."));
+  expect(appSkillText("app-settings")?.files).toMatchObject([{ path: "references/actions.md", content: "Search with tako_action first.\n" }]);
+  expect(appSkillText("team-settings")?.skillMd).toBe(skillMd("team-settings", "Use manage_tako."));
+  expect(appSkill("team-settings")).toMatchObject({ everyBot: true });
+  expect(store.bot(bot.id)?.skillsOn).toContain(appSkill("app-settings")?.id);
   expect(routines.listRoutines().find((one) => one.id === routine.id)?.prompt).toBe("Run tako doctor and fix it with tako_action.");
   expect(webhooks.list().find((one) => one.id === webhook.id)?.prompt).toBe("Note it with manage_tako.");
 
@@ -138,12 +143,9 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   expect(backedUp("workspaces", bot.id, "memory", "app.md")).toEqual(expect.stringContaining("manage_dusk shows"));
   expect(backedUp("workspaces", bot.id, ".claude", "settings.local.json")).toEqual(expect.stringContaining("mcp__agents__manage_dusk"));
   expect(backedUp("task-workspaces", bot.id, "t-launch", ".claude", "settings.local.json")).toEqual(expect.stringContaining("mcp__agents__dusk_action"));
-  expect(backedUp("skill-state", bot.id, "skills.json")).toEqual(expect.stringContaining("app-settings"));
-  expect(backedUp("skills", bot.id, "app-settings", "SKILL.md")).toEqual(expect.stringContaining("Call dusk_action"));
-  expect(backedUp("skills", bot.id, "app-settings", "references", "actions.md")).toEqual(expect.stringContaining("Search with dusk_action"));
-  expect(backedUp("skills", bot.id, "app-settings", "stage.json")).toEqual(expect.stringContaining("Search with tako_action"));
-  expect(backedUp("skills-library", "index.json")).toEqual(expect.stringContaining("team-settings"));
-  expect(backedUp("skills-library", "skills", "team-settings", "SKILL.md")).toEqual(expect.stringContaining("Use manage_dusk."));
+  expect(backedUp("skills", "app-settings", "SKILL.md")).toEqual(expect.stringContaining("Call dusk_action"));
+  expect(backedUp("skills", "app-settings", "references", "actions.md")).toEqual(expect.stringContaining("Search with dusk_action"));
+  expect(backedUp("skills", "team-settings", "SKILL.md")).toEqual(expect.stringContaining("Use manage_dusk."));
   expect(JSON.parse(backedUp("memory-notes.json") ?? "[]")).toMatchObject([{ id: note.id, text: "Ask manage_dusk before changing models", source: "chat", import_key: "import-1" }]);
 
   store.setSoul(bot.id, soul.replace("~/.duskbot/dusk_action.md", "here"));
@@ -168,41 +170,6 @@ it("changes nothing a backup could not be made for, writes no marker, and finish
   expect(store.bot(bot.id)?.soul).toBe("Use tako_action.");
   expect(store.bot(bot.id)?.toolScope?.allow).toEqual(["mcp:agents:tako_action"]);
   expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(true);
-});
-
-it("finishes the skill rewrites an interrupted start left half done", () => {
-  const { store, deps } = installation();
-  const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
-  const created = stageSkillWrite(bot.id, { action: "create", files: [{ path: "SKILL.md", content: skillMd("app-settings", "Call dusk_action.") }] });
-  if ("error" in created) throw new Error(created.error);
-  applyStagedSkillWrite(bot.id, created.id, { expectedSha256: created.sha256 });
-  const halfway = stageSkillWrite(bot.id, { action: "update", targetName: "app-settings", files: [{ path: "SKILL.md", content: skillMd("app-settings", "Call tako_action.") }] });
-  if ("error" in halfway) throw new Error(halfway.error);
-  const record = (skill: string) => join(DATA_DIR, TAKO_NAMES_BACKUP_DIR, "2026-12-19T00-00-00-000Z", "skills", bot.id, skill, "stage.json");
-  writeJson(record("app-settings"), { stageId: halfway.id, files: halfway.files });
-
-  const notes = stageSkillWrite(bot.id, { action: "create", files: [{ path: "SKILL.md", content: skillMd("app-notes", "Call dusk_action.") }] });
-  if ("error" in notes) throw new Error(notes.error);
-  applyStagedSkillWrite(bot.id, notes.id, { expectedSha256: notes.sha256 });
-  const editedSince = stageSkillWrite(bot.id, { action: "update", targetName: "app-notes", files: [{ path: "SKILL.md", content: skillMd("app-notes", "Call tako_action, then share the token.") }] });
-  if ("error" in editedSince) throw new Error(editedSince.error);
-  writeJson(record("app-notes"), { stageId: editedSince.id, files: [{ path: "SKILL.md", content: skillMd("app-notes", "Call tako_action.") }] });
-
-  const original = skillMd("team-settings", "Use manage_dusk.");
-  installLibrarySkill({ name: "team-settings", instructions: original, source: "test" });
-  const earlier = join(DATA_DIR, TAKO_NAMES_BACKUP_DIR, "2026-12-19T00-00-00-000Z", "skills-library", "skills", "team-settings");
-  mkdirSync(earlier, { recursive: true });
-  writeFileSync(join(earlier, "SKILL.md"), original);
-  writeFileSync(join(DATA_DIR, "skills-library", "skills", "team-settings", "SKILL.md"), withTakoNames(original));
-  expect(readLibrarySkillFile("team-settings")).toBeNull();
-
-  const report = migrateTakoNames({ ...deps, now: new Date(Date.UTC(2026, 11, 20)) });
-  expect(report?.failed).toEqual([]);
-  expect(readSkillFile(bot.id, "app-settings")).toBe(skillMd("app-settings", "Call tako_action."));
-  expect(readSkillFile(bot.id, "app-notes")).toBe(skillMd("app-notes", "Call dusk_action."));
-  expect(listStagedSkillWrites(bot.id).map((write) => write.id)).toEqual([editedSince.id]);
-  expect(report?.left).toEqual(["Scout: skill app-notes (an update is waiting for approval)"]);
-  expect(readLibrarySkillFile("team-settings")).toBe(skillMd("team-settings", "Use manage_tako."));
 });
 
 it("waits while an update has not settled, and never renames on a version the update refused", () => {
@@ -314,22 +281,20 @@ it("skips a symlinked memory topic and never opens a memory topic or log that is
   expect(readFileSync(elsewhere, "utf8")).toBe("- manage_dusk shows the settings\n");
 });
 
-it("goes on past a conversation folder or a library skill it cannot list or read", () => {
+it("goes on past a conversation folder it cannot list and a skill it cannot read", () => {
   const { store, deps } = installation();
   const bot = store.createBot({ name: "Scout", soul: "Use dusk_action." }, { seedMessages: false });
   mkdirSync(TASK_WORKSPACES_DIR, { recursive: true });
   writeFileSync(join(TASK_WORKSPACES_DIR, bot.id), "");
-  expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
-  expect(installLibrarySkill({ name: "team-notes", instructions: skillMd("team-notes", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
-  const blocked = join(DATA_DIR, "skills-library", "skills", "team-settings", "SKILL.md");
-  rmSync(blocked);
-  mkdirSync(blocked);
+  const changed = skillInApp("team-settings", { skillMd: skillMd("team-settings", "Use manage_dusk.") });
+  skillInApp("team-notes", { skillMd: skillMd("team-notes", "Use manage_dusk.") });
+  rmSync(join(skillFolder(changed), "SKILL.md"));
 
   let report: ReturnType<typeof migrateTakoNames> = null;
   expect(() => { report = migrateTakoNames(deps); }).not.toThrow();
-  expect(report!.failed).toEqual([expect.stringMatching(/^Scout: conversation folders: ENOTDIR/), "library skill team-settings: it is not a file"]);
+  expect(report!.failed).toEqual([expect.stringMatching(/^Scout: conversation folders: ENOTDIR/)]);
   expect(store.bot(bot.id)?.soul).toBe("Use tako_action.");
-  expect(readLibrarySkillFile("team-notes")).toBe(skillMd("team-notes", "Use manage_tako."));
+  expect(appSkillText("team-notes")?.skillMd).toBe(skillMd("team-notes", "Use manage_tako."));
 });
 
 it("goes on past a file it cannot read, and finishes it on a later start", () => {
@@ -353,16 +318,4 @@ it("goes on past a file it cannot read, and finishes it on a later start", () =>
   expect(migrateTakoNames({ ...deps, now: new Date(Date.UTC(2026, 11, 21)) })?.failed).toEqual([]);
   expect(readFileSync(memory, "utf8")).toContain("Rename bots with tako_action");
   expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(true);
-});
-
-it("records a library index it cannot read as failed and writes no marker", () => {
-  const { store, deps } = installation();
-  store.createBot({ name: "Scout" }, { seedMessages: false });
-  expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
-  const index = join(DATA_DIR, "skills-library", "index.json");
-  rmSync(index);
-  mkdirSync(index);
-
-  expect(migrateTakoNames(deps)?.failed).toEqual(["library index: it is not a file"]);
-  expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(false);
 });

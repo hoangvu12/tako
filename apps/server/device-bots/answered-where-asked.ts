@@ -71,7 +71,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's settings for new bots",
     routes: [
-      "GET /api/bot-defaults", "POST /api/bot-defaults/avatar", "POST /api/bot-defaults/skills/preview",
+      "GET /api/bot-defaults", "POST /api/bot-defaults/avatar",
     ],
   },
   {
@@ -321,12 +321,14 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/setup-import", "POST /api/setup-import", "GET /api/setup-import/bots", "POST /api/setup-import/bots", "POST /api/setup-import/channels",
       "GET /api/setup-import/channels", "GET /api/setup-import/grok", "POST /api/setup-import/grok", "GET /api/setup-import/notes", "POST /api/setup-import/notes",
+      "GET /api/app-skills/import", "POST /api/app-skills/import",
     ],
   },
   {
-    because: "this device's skill files",
+    because: "this device's list of skills",
     routes: [
-      "GET /api/skills-library", "POST /api/skills-library", "GET /api/skills-library/([a-z0-9-]+)", "PATCH /api/skills-library/([a-z0-9-]+)",
+      "GET /api/app-skills", "POST /api/app-skills", "GET /api/app-skills/([a-f0-9]{16})", "PATCH /api/app-skills/([a-f0-9]{16})", "DELETE /api/app-skills/([a-f0-9]{16})",
+      "POST /api/app-skills/([a-f0-9]{16})/update",
     ],
   },
   {

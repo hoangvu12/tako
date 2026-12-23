@@ -10,7 +10,6 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { ServiceIcon } from "../ServiceIcon";
 import { ArtState } from "../ui/Art";
 import { useWorkingFolder } from "../bot-settings/AccessSection";
-import { SkillReviewSheet } from "../bot-settings/SkillsSection";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { BotRoutines } from "../routines/BotRoutines";
@@ -21,10 +20,8 @@ import { FilesPage } from "../documents/FilesSection";
 import { useOpenDocument } from "../documents/document-data";
 import { DocumentPage } from "../documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
-import { BotSwitch, buttonCls, Card, fieldCls, LinkRow, NoteRow, CheckRow, rowCls, SwitchRow, TextRow, TrashButton } from "./rows";
+import { BotSwitch, buttonCls, Card, fieldCls, LinkRow, NoteRow, CheckRow, rowCls } from "./rows";
 import { MemoryLibrary } from "./MemoryLibrary";
-import { useSkillActions } from "./modals/use-skill-actions";
-import { skillRowHint } from "./skill-row-hint";
 import { useMemoryLibrary } from "./use-memory-library";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
@@ -96,56 +93,6 @@ export function MemoryPage({ bot }: PageContext) {
   const library = useMemoryLibrary(bot);
   if (!library.memoryOn) return <Card><NoteRow>{t("botPanel.library.memoryOff", { name: bot.name })}</NoteRow></Card>;
   return <MemoryLibrary bot={bot} library={library} />;
-}
-
-export function SkillsPage({ bot }: PageContext) {
-  const { skills, source, setSource, importing, remove, importSkill, browse } = useSkillActions(bot);
-
-  return (
-    <>
-      <Card>
-        {skills.loading ? (
-          <NoteRow>{t("botPanel.ui.skillsLoading")}</NoteRow>
-        ) : skills.skills.length === 0 ? (
-          <ArtState data-art-state="skills" art="cap" title={t("empty.skills.title")} className="py-6">{t("empty.skills.hint", { name: bot.name })}</ArtState>
-        ) : skills.skills.map((skill) => (
-          <SwitchRow
-            key={skill.name}
-            data-panel-row={`skill:${skill.name}`}
-            title={skill.name}
-            hint={skillRowHint(skill)}
-            label={t("botPanel.ui.botSettingsSimpleSkillToggle", { name: skill.name })}
-            color={bot.color}
-            checked={skill.enabled}
-            disabled={Boolean(skills.working)}
-            onChange={() => void skills.toggle(skill)}
-            extra={<TrashButton data-panel-action={`remove-skill:${skill.name}`} label={t("botPanel.skills.remove", { name: skill.name })} disabled={Boolean(skills.working)} onClick={() => void remove(skill)} />}
-          />
-        ))}
-        {skills.error && !skills.reviewing && <NoteRow tone="warn">{skills.error}</NoteRow>}
-      </Card>
-      <Card>
-        <TextRow
-          data-panel-form="skill-import"
-          value={source}
-          placeholder={t("botPanel.skills.importPlaceholder")}
-          label={t("botPanel.ui.skillsImportLabel")}
-          action={importing ? t("botPanel.ui.skillsImportImporting") : t("botPanel.ui.commonAdd")}
-          disabled={importing}
-          onChange={setSource}
-          onSubmit={() => void importSkill()}
-        />
-        <LinkRow data-panel-link="browse-skills" onClick={browse}>{t("botPanel.skills.browse")}</LinkRow>
-      </Card>
-      <SkillReviewSheet
-        reviewing={skills.reviewing}
-        error={skills.error}
-        working={Boolean(skills.reviewing && skills.working === skills.reviewing.skill.name)}
-        onCancel={() => skills.setReviewing(null)}
-        onEnable={() => void skills.enableReviewed()}
-      />
-    </>
-  );
 }
 
 export function FolderPage({ bot }: PageContext) {
@@ -247,8 +194,6 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
       return <RoutinesPage {...context} />;
     case "memory":
       return <MemoryPage {...context} />;
-    case "skills":
-      return <SkillsPage {...context} />;
     case "folder":
       return <FolderPage {...context} />;
     case "browser":

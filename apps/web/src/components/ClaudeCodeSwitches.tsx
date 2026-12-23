@@ -12,7 +12,7 @@ function ClaudeConfigSwitch({ feature, view, saved, prefix, rows }: {
   feature: keyof AppSettings;
   view: AppSettingsView | null;
   saved(view: AppSettingsView): void;
-  prefix: "mcp.claude" | "mcp.claudeSkills" | "mcp.claudeSetup";
+  prefix: "mcp.claude" | "mcp.claudeSetup";
   rows: boolean;
 }) {
   const [saving, setSaving] = useState(false);
@@ -79,7 +79,6 @@ export function ClaudeCodeSwitches({ rows = false }: { rows?: boolean }) {
   return (
     <>
       <ClaudeConfigSwitch feature="claudeUserMcp" view={view} saved={setView} prefix="mcp.claude" rows={rows} />
-      <ClaudeConfigSwitch feature="claudeUserSkills" view={view} saved={setView} prefix="mcp.claudeSkills" rows={rows} />
       <ClaudeConfigSwitch feature="claudeUserSetup" view={view} saved={setView} prefix="mcp.claudeSetup" rows={rows} />
     </>
   );

@@ -2,8 +2,6 @@
 export interface AppSettings {
   /** This Device's Claude Code MCP servers join the pool: a Claude bot uses the ones switched on for it. */
   claudeUserMcp: boolean;
-  /** Claude bots also load the skills in this Device's `~/.claude/skills`, in place. */
-  claudeUserSkills: boolean;
   /** Claude bots also follow this Device's `~/.claude/CLAUDE.md` and its settings.json hooks, attribution, deny rules and env. */
   claudeUserSetup: boolean;
 }

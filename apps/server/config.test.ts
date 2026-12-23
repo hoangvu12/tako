@@ -598,11 +598,6 @@ describe("configuration boundaries", () => {
     );
   });
 
-  it("accepts only off, ask and auto for sharing learned skills", () => {
-    expect(parseConfigPatch({ features: { shareLearnedSkills: "off" } })).toEqual({ features: { shareLearnedSkills: "off" } });
-    expect(() => parseConfigPatch({ features: { shareLearnedSkills: "always" } })).toThrow("features.shareLearnedSkills");
-  });
-
   it("drops the retired computer sharing switch instead of refusing the config", () => {
     expect(parseConfigPatch({ features: { sharedComputers: true, showToolCalls: true } })).toEqual({
       features: { showToolCalls: true },

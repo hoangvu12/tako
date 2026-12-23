@@ -1,0 +1,84 @@
+# Skills
+
+The app keeps one list of skills (`<data>/app-skills`), and every bot has a
+switch for each of them. There are no copies per bot. **Settings > Skills** is
+that list, for all bots or for one; a bot's Skills row opens it on that bot.
+
+- **A new skill is off**, except one a bot wrote (on for that bot) or was asked
+  to add (on for the bot meant). **Every bot** turns one on for all of them,
+  later bots too; a bot can still be switched off.
+- **Same name:** the same text is one skill. Another text under a taken name
+  comes in with where it came from in its name (`code-review-codex`).
+- **The scan** looks for a download piped into a shell, invisible characters and
+  long encoded blobs, in SKILL.md and the files beside it. A flagged skill is in
+  the list and reaches no bot until a person has read it.
+- **Person-only** skills (`disable-model-invocation: true`) start with `/name`
+  and are never listed to a bot, on any engine.
+- **Files:** a skill keeps the text files of its folder. Links, files with
+  another hard link, credential or session files (`token.json`, `secrets/`,
+  `*.env`) and files holding a provider key stay out.
+- **Changed on disk:** the app's copies are read-only; one whose files changed
+  outside the app reaches no bot.
+
+A turn lists the skills that are on in about 4,000 bytes of descriptions, the
+least used cut first, and links them into the conversation folder's `.claude`,
+`.agents` and `.grok` skills. A bot finds one that is off with `read_skill`
+and a query.
+
+## The AI tools' own folders
+
+Bots do not load the person's own skill folders:
+
+| Engine | How it is kept out |
+|---|---|
+| Claude Code | `--setting-sources project` leaves `~/.claude` out |
+| Codex | `skills.config` with each path and `enabled: false`, for that thread only |
+| Pi | `--no-skills` |
+
+Skills in a project's own folder still load for work there, and a bot's switch
+turns one of those off too.
+
+## A bot's workspace folder
+
+A folder with a `SKILL.md` put into `<data>/workspaces/<bot>/skills/` joins the
+list, off: anything with a shell there could have written it.
+
+## Import and update
+
+The app finds the skills in the folders of Claude Code, Codex, Gemini CLI,
+Windsurf, OpenHands and Pi on the device it runs on. An imported skill
+remembers its folder, its device and the text it came with. **Update** shows
+when that folder holds another text and that device is online; it replaces the
+text and keeps every switch. One changed in the app since asks first. When the
+original is gone the skill stays.
+
+How often a skill was used comes from `skillUsage` in `~/.claude.json`; the
+other apps count nothing.
+
+## Asking a bot
+
+Every bot does all of this with `manage_bot_skills`: list, import, add from a
+link, update, switch on or off, remove; for itself, for any bot it may manage,
+on any device, or for "everyone". It is done at once, with one line and Undo in
+the chat.
+
+- It asks first when a skill it removes is on for other bots, and when an update
+  would replace changes made in the app. Only a later message is a yes.
+- It acts on the person's own message. After reading a page, a mail or another
+  bot's text in that turn it imports, updates, adds, switches on and removes
+  nothing. A `git pull` or `git fetch` alone still lets it import and update.
+- A link the person did not type comes in off, until the person says yes.
+- `skill_manage` changes a skill's text: one a bot wrote, or any the person names.
+
+## Several devices
+
+The list is on the home device, with a copy on every other one; the files
+follow by their hash. Switches belong to the bot, so they stay where the bot is.
+Without a home, each device has its own list. When one is picked the lists are
+joined, and each bot keeps exactly the skills it had on, "Every bot" ones too.
+
+## Skills from before the one list
+
+The library, the imported copies and each bot's own skills move into the list
+once, at the first start. Each bot keeps exactly the skills it had. The old
+files stay in `<data>/app-skills/before`.

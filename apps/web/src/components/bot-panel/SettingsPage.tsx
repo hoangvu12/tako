@@ -5,7 +5,6 @@ import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
 import { BotApiCard } from "../bot-settings/BotApiCard";
-import { useManagedSkills } from "../bot-settings/SkillsSection";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
@@ -16,6 +15,7 @@ import { radioArrows, CheckRow } from "./rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
+import { useSkillsOnLine } from "../skills/use-skills";
 import { useMemoryCount } from "./use-memory-library";
 import { usePlaceChoices } from "./use-place-choices";
 
@@ -37,14 +37,13 @@ export function SettingsPage({ bot, onOpen, more }: {
   more?: ReactNode;
 }) {
   const { state, dispatch } = useStore();
-  const skills = useManagedSkills(bot);
+  const skillsLine = useSkillsOnLine(bot, { on: "botPanel.skills.on", none: "botPanel.none" });
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
   const { currentLabel } = usePlaceChoices(bot);
   const clearThreads = useDeleteAllThreads(true);
   const open = (page: SheetPage) => () => onOpen?.(page);
 
-  const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
   const backupChain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
   const backups = backupChain.length === 0 ? t("botPanel.none")
     : bot.fallback ? t("botPanel.backups.count", { count: backupChain.length }) : t("botPanel.backupModel.automatic");
@@ -57,7 +56,7 @@ export function SettingsPage({ bot, onOpen, more }: {
         <NavRow data-panel-page="identity" title={t("botPanel.ui.botSettingsSectionsIdentity")} value={bot.title?.trim() || undefined} onClick={open("identity")} />
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
-        <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skills.loading ? undefined : skills.loadFailed ? t("botPanel.skills.notLoaded") : skillsOn > 0 ? t("botPanel.skills.on", { count: skillsOn }) : t("botPanel.none")} onClick={open("skills")} />
+        <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">

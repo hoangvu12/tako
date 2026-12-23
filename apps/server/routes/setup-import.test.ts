@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { DATA_DIR, type AppConfig } from "../config.ts";
+import type { AppConfig } from "../config.ts";
 import { json, readBody } from "../harness/http.ts";
-import { IMPORTED_SKILLS_DIR, importedSkillsFor } from "../imported-skills.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { thisMachine } from "../setup-import.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
@@ -20,8 +19,6 @@ const homes: string[] = [];
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
   await Promise.all(homes.splice(0).map((home) => removeTempDir(home)));
-  rmSync(IMPORTED_SKILLS_DIR, { recursive: true, force: true });
-  rmSync(join(DATA_DIR, "skill-state", "imported-skills.json"), { force: true });
 });
 
 const AUTH: Record<string, RequestAuth> = {
@@ -30,7 +27,6 @@ const AUTH: Record<string, RequestAuth> = {
   paired: { kind: "session", via: "bearer", scopes: ["admin", "client"], session: { id: "s1" } } as unknown as RequestAuth,
 };
 
-/** A fixture home with one skill and one MCP server; never the real one. */
 function fixtureHome() {
   const home = mkdtempSync(join(tmpdir(), "dusk-setup-route-home-"));
   homes.push(home);
@@ -38,7 +34,6 @@ function fixtureHome() {
     mkdirSync(dirname(join(home, path)), { recursive: true });
     writeFileSync(join(home, path), text);
   };
-  put(".claude/skills/pdf/SKILL.md", "---\nname: pdf\ndescription: Works with PDF files.\n---\n\nRead the PDF.\n");
   put(".cursor/mcp.json", JSON.stringify({ mcpServers: { notion: { url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer notion_secret" } } } }));
   return home;
 }
@@ -125,53 +120,47 @@ describe("the setup import routes", () => {
     const local = await serve();
     for (const auth of ["paired", "service"]) {
       for (const method of ["GET", "POST"]) {
-        const response = await local.call(method, "/api/setup-import", { auth, ...(method === "POST" ? { body: { skills: true, tools: true } } : {}) });
+        const response = await local.call(method, "/api/setup-import", { auth, ...(method === "POST" ? { body: { tools: true } } : {}) });
         expect(response.status, `${auth} ${method}`).toBe(403);
       }
     }
     const hosted = await serve({ local: false });
     expect((await hosted.call("GET", "/api/setup-import")).status).toBe(403);
-    expect((await hosted.call("POST", "/api/setup-import", { body: { skills: true, tools: true } })).status).toBe(403);
-    expect(importedSkillsFor(local.bot.id, new Set())).toEqual([]);
+    expect((await hosted.call("POST", "/api/setup-import", { body: { tools: true } })).status).toBe(403);
     expect(local.cfg.mcpServers).toEqual({});
   });
 
   it("finds by name, brings in on POST, and leaves other paths to the next handler", async () => {
-    const { call, cfg, bot } = await serve();
+    const { call, cfg } = await serve();
     const found = await call("GET", "/api/setup-import");
     expect(found.status).toBe(200);
     expect(found.headers.get("cache-control")).toBe("no-store");
-    expect(await found.json()).toMatchObject({ skills: [{ name: "pdf", source: "claudeCode" }], tools: [{ name: "notion", source: "cursor" }] });
+    expect(await found.json()).toMatchObject({ tools: [{ name: "notion", source: "cursor" }] });
 
-    const brought = await call("POST", "/api/setup-import", { body: { skills: true, tools: true } });
+    const brought = await call("POST", "/api/setup-import", { body: { tools: true } });
     expect(brought.status).toBe(200);
     const text = await brought.text();
-    expect(JSON.parse(text)).toEqual({
-      skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] },
-      tools: { added: ["notion"], present: [], skipped: [] },
-    });
+    expect(JSON.parse(text)).toEqual({ tools: { added: ["notion"], present: [], skipped: [] } });
     expect(text).not.toContain("notion_secret");
-    expect(importedSkillsFor(bot.id, new Set()).map((skill) => skill.name)).toEqual(["pdf"]);
     expect(cfg.mcpServers).toEqual({ notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer notion_secret" }, enabled: false } });
-    expect(await (await call("GET", "/api/setup-import")).json()).toMatchObject({ skills: [], tools: [] });
+    expect(await (await call("GET", "/api/setup-import")).json()).toMatchObject({ tools: [] });
 
     expect(await (await call("GET", "/api/setup-import/other")).json()).toEqual({ from: "next handler" });
     expect((await call("DELETE", "/api/setup-import")).status).toBe(405);
   });
 
   it("brings in only the kinds asked for, and refuses a body it does not understand", async () => {
-    const { call, cfg, bot } = await serve();
+    const { call, cfg } = await serve();
     const tools = await call("POST", "/api/setup-import", { body: { tools: true } });
     expect(await tools.json()).toEqual({ tools: { added: ["notion"], present: [], skipped: [] } });
-    expect(importedSkillsFor(bot.id, new Set())).toEqual([]);
     expect(Object.keys(cfg.mcpServers ?? {})).toEqual(["notion"]);
 
     expect((await call("POST", "/api/setup-import", { body: {} })).status).toBe(400);
-    expect((await call("POST", "/api/setup-import", { body: { skills: false, tools: false } })).status).toBe(400);
+    expect((await call("POST", "/api/setup-import", { body: { instructions: false, tools: false } })).status).toBe(400);
     // instructions is a kind of its own since the first run brings them (0a1f45872); a key it does not know is refused
-    expect((await call("POST", "/api/setup-import", { body: { skills: true, everything: true } })).status).toBe(400);
-    expect((await call("POST", "/api/setup-import", { body: { skills: "yes" } })).status).toBe(400);
-    expect((await call("POST", "/api/setup-import", { body: "skills=true", type: "text/plain" })).status).toBe(415);
+    expect((await call("POST", "/api/setup-import", { body: { tools: true, everything: true } })).status).toBe(400);
+    expect((await call("POST", "/api/setup-import", { body: { tools: "yes" } })).status).toBe(400);
+    expect((await call("POST", "/api/setup-import", { body: "tools=true", type: "text/plain" })).status).toBe(415);
   });
 });
 

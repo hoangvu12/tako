@@ -190,38 +190,6 @@ export function TrashButton(props: Omit<Parameters<typeof RowIconButton>[0], "ic
   return <RowIconButton icon={Trash2} {...props} />;
 }
 
-export function TextRow({ value, placeholder, label, action, disabled, onChange, onSubmit, ...rest }: {
-  value: string;
-  placeholder: string;
-  label: string;
-  action: string;
-  disabled?: boolean;
-  onChange: (value: string) => void;
-  onSubmit: () => void;
-  "data-panel-form"?: string;
-}) {
-  return (
-    <form
-      {...rest}
-      className={rowCls}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (value.trim() && !disabled) onSubmit();
-      }}
-    >
-      <input
-        value={value}
-        placeholder={placeholder}
-        aria-label={label}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className={fieldCls}
-      />
-      <button type="submit" disabled={disabled || !value.trim()} className={buttonCls}>{action}</button>
-    </form>
-  );
-}
-
 /** One small closed disclosure under a tab's everyday rows, for what a person rarely needs. Native details: Enter and
  * Space open it, and it stays put (no motion). */
 export function Disclosure({ label, children, ...rest }: { label: string; children: ReactNode; "data-panel-advanced"?: string }) {

@@ -37,6 +37,7 @@ interface Recipient { address: string; name: string; id?: string }
 type Handler = (input: unknown, caller: LinkCaller) => Promise<unknown>;
 export type RawHandler = (req: IncomingMessage, res: ServerResponse, caller: LinkCaller) => void;
 const STREAM_IDLE_MS = 30_000;
+const LINK_BODY_MAX = 8_000_000;
 
 export interface DeviceLink {
   readonly id: string;
@@ -149,7 +150,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (typeof caller !== "string" || !caller) return json(res, 400, { error: `Send the calling device's id in ${CALLER_HEADER}.` });
     if (typeof entry === "function") return entry(req, res, { id: caller, address, ownAddress });
     try {
-      const input = entry.input.safeParse(await readBody(req));
+      const input = entry.input.safeParse(await readBody(req, LINK_BODY_MAX));
       if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
       json(res, 200, await entry.handler(input.data, { id: caller, address, ownAddress }));
     } catch (error) {

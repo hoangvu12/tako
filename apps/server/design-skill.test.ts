@@ -4,13 +4,9 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ToolScope } from "../../packages/shared/tool-scope.ts";
-import type { AppConfig } from "./config.ts";
-import { createSkillsLibraryHost } from "./host/skills-library.ts";
 import { loadBundledSkills, type BundledSkill } from "./skill-library.ts";
-import { installSkill } from "./skills.ts";
-import type { BotRecord, Store } from "./store.ts";
+import { botsWithSkills, skillInApp } from "./testing/app-skills.ts";
 import { SPILL_BYTES } from "./tool-output-file.ts";
-import { workspaceDir } from "./workspace.ts";
 
 const SKILLS = join(import.meta.dirname, "..", "..", "skills");
 const shipped = loadBundledSkills(SKILLS);
@@ -24,19 +20,7 @@ afterEach(() => {
   for (const path of cleanup.splice(0)) rmSync(path, { recursive: true, force: true });
 });
 
-function newBot(toolScope?: ToolScope): BotRecord {
-  const id = `design-skill-${Math.random().toString(36).slice(2, 10)}`;
-  cleanup.push(workspaceDir(id));
-  return { id, threadId: `${id}-thread`, name: "Ledger", modelSelection: { instanceId: "claudeAgent" }, toolScope } as unknown as BotRecord;
-}
-
-const host = (bundled: readonly BundledSkill[] = shipped) => createSkillsLibraryHost({
-  store: { bot: () => undefined, messagesFor: () => [], taskByThread: () => undefined } as unknown as Store,
-  cfg: {} as AppConfig,
-  claudeUserSkills: () => false,
-  appendSkillRequestCard: () => ({ requestId: "", summary: "" }),
-  bundled: () => bundled,
-});
+const withBundled = (bundled: readonly BundledSkill[] = shipped) => botsWithSkills({ bundled: () => bundled });
 
 const lines = (text: string) => text.split("\n").filter(Boolean);
 
@@ -54,20 +38,24 @@ function builtIn(id: string, manifest: object, files: Record<string, string>): B
 
 describe("the design skill", () => {
   it("adds one line to a bot's skills index on every engine, whether or not it has skills of its own", () => {
+    skillInApp("weekly-report");
+    const { skills, newBot } = withBundled();
     const bare = newBot();
-    const skilled = newBot();
-    installSkill(skilled.id, "test", [{ path: "SKILL.md", content: "---\nname: weekly-report\ndescription: Writes the weekly report.\n---\n\nSteps.\n" }]);
+    const skilled = newBot({}, ["weekly-report"]);
+    const without = withBundled(withoutDesign).skills;
     for (const engine of ENGINES) {
-      expect(host(withoutDesign).skillsIndex(bare, bare.threadId, engine), engine.driverKind).toBe("");
-      expect(lines(host().skillsIndex(bare, bare.threadId, engine)), engine.driverKind).toEqual([LINE]);
-      expect(lines(host().skillsIndex(skilled, skilled.threadId, engine)), engine.driverKind)
-        .toEqual([LINE, ...lines(host(withoutDesign).skillsIndex(skilled, skilled.threadId, engine))]);
+      expect(without.skillsIndex(bare, bare.threadId, engine), engine.driverKind).toBe("");
+      expect(lines(skills.skillsIndex(bare, bare.threadId, engine)), engine.driverKind).toEqual([LINE]);
+      const own = lines(without.skillsIndex(skilled, skilled.threadId, engine));
+      expect(own.join("\n"), engine.driverKind).toContain("weekly-report");
+      expect(lines(skills.skillsIndex(skilled, skilled.threadId, engine)), engine.driverKind).toEqual([LINE, ...own]);
     }
   });
 
   it("opens its main page and every file that page links, each short enough to arrive whole, and nothing outside its folder", async () => {
+    const { skills, newBot } = withBundled();
     const bot = newBot();
-    const open = (file?: string) => host().readSkillTool(bot, bot.threadId, { name: "design", ...(file ? { file } : {}) });
+    const open = (file?: string) => skills.readSkillTool(bot, bot.threadId, { name: "design", ...(file ? { file } : {}) });
     const main = await open();
     expect(main.text).toContain(design.instructions);
     expect(Buffer.byteLength(main.text)).toBeLessThan(SPILL_BYTES);
@@ -85,9 +73,10 @@ describe("the design skill", () => {
   });
 
   it("has a line for a bot whose tool selection can open it, and none for a bot whose selection can't", () => {
-    const index = (scope: ToolScope) => {
-      const bot = newBot(scope);
-      return host().skillsIndex(bot, bot.threadId, ENGINES[0]);
+    const { skills, newBot } = withBundled();
+    const index = (toolScope: ToolScope) => {
+      const bot = newBot({ toolScope });
+      return skills.skillsIndex(bot, bot.threadId, ENGINES[0]);
     };
     expect(lines(index({ allow: ["native:*", "mcp:agents:read_skill", "mcp:agents:draw_design"] }))).toEqual([LINE]);
     expect(index({ allow: ["native:*"] })).toBe("");
@@ -97,7 +86,7 @@ describe("the design skill", () => {
 
 it("a built-in skill gets a line and opens its files only when its manifest asks for that", async () => {
   const pages = { "looks/quiet.md": "Quiet look.\n" };
-  const skills = host([builtIn("asks", { readOnDemand: true }, pages), builtIn("plain", {}, pages)]);
+  const { skills, newBot } = withBundled([builtIn("asks", { readOnDemand: true }, pages), builtIn("plain", {}, pages)]);
   const bot = newBot();
   expect(lines(skills.skillsIndex(bot, bot.threadId, ENGINES[0]))).toEqual(["Built-in skill asks (open it with read_skill, name asks): Does asks."]);
   expect((await skills.readSkillTool(bot, bot.threadId, { name: "asks" })).text).toContain("looks/quiet.md");

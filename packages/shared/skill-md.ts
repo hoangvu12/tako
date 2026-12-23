@@ -107,6 +107,8 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
   };
 }
 
+export const withSkillName = (skillMd: string, name: string): string => skillMd.replace(/^(\uFEFF?---\r?\n[\s\S]*?^name:[ \t]*)[^\r\n]*/im, `$1${name}`);
+
 /** The single-line `key: value` fields of a SKILL.md's frontmatter, keys lowercased; null without a frontmatter block. */
 export function readSkillFrontmatter(raw: string): { fields: Record<string, string>; body: string } | null {
   // A byte order mark (Notepad, PowerShell) would hide the opening ---.
@@ -137,21 +139,28 @@ export function readSkillFrontmatter(raw: string): { fields: Record<string, stri
   return { fields, body: match[2] ?? "" };
 }
 
+export const SKILL_WARNINGS = {
+  blob: "contains a long base64-looking blob: a common wrapper for hidden instructions or payloads",
+  shell: "pipes a download straight into a shell (curl|sh); never enable without understanding why",
+  invisible: "contains invisible Unicode characters (zero-width or bidi controls): text you cannot see",
+  changed: "Its files were changed outside the app, so no bot uses it. Import it again, or remove it.",
+} as const;
+
 /** Static red flags before a human review. Presence is a warning shown in
  * the review screen, never a silent rejection, the reviewer decides. These
  * are the three patterns the public registry audits actually caught. */
 export function scanSkillText(raw: string): string[] {
   const warnings: string[] = [];
   if (/[A-Za-z0-9+/]{120,}={0,2}/.test(raw)) {
-    warnings.push("contains a long base64-looking blob: a common wrapper for hidden instructions or payloads");
+    warnings.push(SKILL_WARNINGS.blob);
   }
   if (/\b(curl|wget)\b[^\n]{0,200}\|\s*(ba|z|da)?sh\b/.test(raw)) {
-    warnings.push("pipes a download straight into a shell (curl|sh); never enable without understanding why");
+    warnings.push(SKILL_WARNINGS.shell);
   }
   // zero-width and bidi-control characters hide text from the reviewer while
   // the model still reads it, the invisible-instruction trick
   if (/[​-‏‪-‮⁠-⁤﻿]/.test(raw)) {
-    warnings.push("contains invisible Unicode characters (zero-width or bidi controls): text you cannot see");
+    warnings.push(SKILL_WARNINGS.invisible);
   }
   return warnings;
 }

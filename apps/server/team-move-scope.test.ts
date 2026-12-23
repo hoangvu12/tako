@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { moveItems, type MoveKindsDeps } from "./cloud-send-kinds.ts";
 import { cloudSendSummary, type CloudSendSources } from "./cloud-send.ts";
-import { installLibrarySkill } from "./skill-library.ts";
 import type { BotRecord } from "./store.ts";
 
 const bot = (id: string, extra: Partial<BotRecord> = {}): BotRecord => ({
@@ -17,27 +16,25 @@ function kinds(): MoveKindsDeps {
     dataDir: "/omb", store: { bots: [], bot: () => undefined, group: () => undefined } as never,
     routines: () => ({ listRoutines: () => [routine("r-scout", "scout"), routine("r-goal", "scout", "room-goal"), routine("r-pip", "pip")], listRuns: () => [] }) as never,
     webhooks: () => list([{ id: "w1", name: "Hook", botId: "scout" }]) as never,
-    claudeCodeSkills: () => [{ name: "my-own-skill", entry: { description: "", source: "claudeCode", root: "/r", origin: "/o", label: "x", sha256: "a".repeat(64), warnings: [] }, skillMd: "---\nname: my-own-skill\n---\n", files: [] }] as never,
     instanceExists: () => true, owner: () => null,
   };
 }
 
 describe("a move of one bot into a team", () => {
-  it("compares only that bot, its skills and its own routines and the library skills it uses: nothing of the person's", () => {
-    for (const name of ["trip-plan", "unused-one"]) expect(installLibrarySkill({ name, instructions: `---\nname: ${name}\ndescription: ${name}.\n---\n\n${name}.\n`, source: "test" })).not.toHaveProperty("error");
+  it("compares only that bot and its own routines: nothing of the person's", () => {
     const deps = kinds();
-    const scout = bot("scout", { assignedSkills: ["trip-plan"], soul: "Plans trips.", chiefOfStaff: true });
+    const scout = bot("scout", { soul: "Plans trips.", chiefOfStaff: true });
     const sources: CloudSendSources = {
       appVersion: "0.1.121", bots: () => [scout, bot("pip", { soul: "Pip." })], greetingOnly: () => true,
-      skills: (owner) => (owner.id === "scout" ? [{ name: "packing", sha256: "b".repeat(64), enabled: true }] : []), picture: () => null,
-      move: { items: (bots, only) => moveItems(deps, bots, only), botParts: () => ({ chief: "c", library: "l", projects: "p" }) },
+      picture: () => null,
+      move: { items: (bots, only) => moveItems(deps, bots, only), botParts: () => ({ chief: "c", projects: "p" }) },
     };
     const items = cloudSendSummary(sources, { move: true, bot: "scout" }).items;
-    expect(items.map((item) => item.key)).toEqual(["bot:scout", "skill:scout:packing", "routine:r-scout", "library-skill:trip-plan"]);
+    expect(items.map((item) => item.key)).toEqual(["bot:scout", "routine:r-scout"]);
     expect(Object.keys(items[0]!.parts), "never someone's Chief of Staff in the team").not.toContain("chief");
-    expect(Object.keys(items[0]!.parts)).toEqual(expect.arrayContaining(["library", "projects", "soul"]));
+    expect(Object.keys(items[0]!.parts)).toEqual(expect.arrayContaining(["projects", "soul"]));
     const whole = cloudSendSummary(sources, { move: true }).items.map((item) => item.key);
-    expect(whole).toEqual(expect.arrayContaining(["webhook:w1", "imported-skill:my-own-skill"]));
+    expect(whole).toEqual(expect.arrayContaining(["webhook:w1"]));
     expect(cloudSendSummary({ ...sources, bots: () => [bot("quiet")] }, { move: true, bot: "quiet" }).items.map((item) => item.key), "a bot chosen to move goes even if never used").toEqual(["bot:quiet"]);
     expect(cloudSendSummary(sources, { move: true, bot: "nobody" }).items).toEqual([]);
   });

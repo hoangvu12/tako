@@ -9,10 +9,12 @@ export interface FunnelFacts {
   /** the hello screen; false for a server opened from the desktop app, whose person has already met dusk bot there */
   hello?: boolean;
   aiFound?: boolean;
+  skillsFound?: boolean;
 }
 
 export function funnelSteps(facts: FunnelFacts): FunnelStep[] {
-  return FUNNEL_STEPS.filter((step) => (step === "welcome" ? facts.hello !== false : !facts.aiFound));
+  const shown: Record<FunnelStep, boolean> = { welcome: facts.hello !== false, ai: !facts.aiFound, skills: facts.skillsFound === true };
+  return FUNNEL_STEPS.filter((step) => shown[step]);
 }
 
 /** Where Next goes from `at`; null is the chat. */

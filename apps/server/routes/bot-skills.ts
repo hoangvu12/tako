@@ -1,41 +1,27 @@
 import { z } from "zod";
 
-import type { SkillsLibrarySkillWire } from "../../../packages/shared/wire.ts";
-import type { AppConfig } from "../config.ts";
-import { readImportedSkills, setImportedSkillEnabled } from "../imported-skills.ts";
+import type { AppSkillList } from "../../../packages/shared/app-skills.ts";
+import { parseSkillMd, scanSkillText } from "../../../packages/shared/skill-md.ts";
+import type { SkillImport } from "../app-skills/import.ts";
+import { addSkillsFromLink } from "../app-skills/from-link.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, markSkillRead, removeAppSkill, setEveryBot } from "../app-skills/list.ts";
+import { listStagedSkillWrites, type StagedSkillWrite } from "../app-skills/written.ts";
+import type { AppSkillsHost } from "../host/app-skills.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
-import { choiceOff, readSkillChoices } from "../skill-choices.ts";
-import { fetchSkillFromSource } from "../skill-fetch.ts";
-import { installLibrarySkill, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, setLibrarySkillEveryBot, setLibrarySkillReviewState, skillsLibraryEnabled } from "../skill-library.ts";
-import {
-  installSkill, listBotSkillsWithOrigin, listStagedSkillWrites, parseSkillMd, removeSkill, scanSkillText, setSkillEnabled,
-  type SkillListing, type StagedSkillWrite,
-} from "../skills.ts";
-import type { BotRecord, Store } from "../store.ts";
+import type { Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BotSkillsRouteDeps {
   store: Store;
-  cfg: AppConfig;
-  listBotSkills(bot: BotRecord, threadId?: string): SkillListing[];
-  setBotSkillEnabled(bot: BotRecord, name: string, enabled: boolean): SkillListing | { error: string };
-  readBotSkillFile(bot: BotRecord, name: string): string | null;
-  stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseSha256" | "baseAppliedStageId">;
-  readAppSettings(): Promise<unknown>;
+  skills: AppSkillsHost;
+  imports: SkillImport;
+  shared(): boolean;
+  stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseRevision">;
 }
 
-/** Removes a bot's own skill. One of the same name brought in from this computer then shows in its place: it is
- * switched off for this bot, so removing the skill takes it out of the bot's turns as the person meant. */
-export function removeOwnSkill(botId: string, name: string): ReturnType<typeof removeSkill> {
-  const result = removeSkill(botId, name);
-  if ("error" in result) return result;
-  try {
-    if (readImportedSkills()[name]) setImportedSkillEnabled(botId, name, false);
-  } catch (error) {
-    console.warn(`skills: removed ${name} from ${botId}, but could not switch off the copy from this computer: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  return result;
-}
+const newSkillSchema = z.union([z.strictObject({ source: z.string().min(1).max(2000) }), z.strictObject({ text: z.string().min(1) })]);
+const importSchema = z.strictObject({ ids: z.array(z.string()).min(1).max(1_000), botId: z.string().optional() });
+const appSkillPatchSchema = z.union([z.strictObject({ everyBot: z.boolean() }), z.strictObject({ read: z.literal(true) })]);
 
 function templateFromSkillMd(text: string) {
   const parsed = parseSkillMd(text);
@@ -43,14 +29,66 @@ function templateFromSkillMd(text: string) {
   return { name: parsed.name, description: parsed.description, source: "written:app action", text, enabled: scanSkillText(text).length === 0 };
 }
 
-export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
-  const { store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing } = deps;
+export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSkillListing }: BotSkillsRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, json, readBody }) => {
-    let m: RegExpMatchArray | null = null;
-    // Imports land DISABLED: a person enables one after reading SKILL.md and its scan warnings.
+    if (path === "/api/app-skills" && method === "GET") {
+      skills.takeInFolderSkills();
+      const updates = await imports.updates();
+      return json(res, 200, {
+        skills: appSkills().map((skill) => ({ ...appSkillWire(skill), ...(updates.has(skill.id) ? { update: updates.get(skill.id) } : {}) })),
+        shared: shared(),
+      } satisfies AppSkillList);
+    }
+    if (path === "/api/app-skills" && method === "POST") {
+      const body = newSkillSchema.safeParse(await readBody(req));
+      if (!body.success) return json(res, 400, { error: "send source, a GitHub or skills.sh link, or text, a SKILL.md" });
+      if ("source" in body.data) {
+        const fetched = await addSkillsFromLink(body.data.source);
+        return "error" in fetched ? json(res, 422, fetched) : json(res, 201, { ...fetched, skills: fetched.skills.map(appSkillWire) });
+      }
+      const added = addAppSkill({ text: { skillMd: body.data.text, files: [] }, source: "written:app", nameSuffix: "2" });
+      return "error" in added ? json(res, 422, added) : json(res, 201, { skills: [appSkillWire(added.skill)], errors: [] });
+    }
+    if (path === "/api/app-skills/import" && method === "GET") return json(res, 200, { skills: await imports.importable() });
+    if (path === "/api/app-skills/import" && method === "POST") {
+      const body = importSchema.safeParse(await readBody(req)), bot = body.success && body.data.botId !== undefined ? store.bot(body.data.botId) : undefined;
+      if (!body.success) return json(res, 400, { error: "send ids of skills to import, and botId for the bot they are on for" });
+      if (body.data.botId !== undefined && !bot) return json(res, 404, { error: "no such bot" });
+      const { skills: added, ...rest } = await imports.bringIn(body.data.ids);
+      if (bot) for (const skill of added) skills.setBotSkillEnabled(bot, skill.id, true);
+      return json(res, 200, { skills: added.map(appSkillWire), ...rest });
+    }
+    let m = path.match(/^\/api\/app-skills\/([a-f0-9]{16})\/update$/);
+    if (m && method === "POST") {
+      const body = z.strictObject({ evenIfChanged: z.boolean().optional() }).safeParse(await readBody(req));
+      if (!body.success) return json(res, 400, { error: "evenIfChanged must be true or false" });
+      const updated = await imports.update(m[1]!, body.data.evenIfChanged);
+      return "error" in updated ? json(res, 409, updated) : json(res, 200, { skill: appSkillWire(updated) });
+    }
+    m = path.match(/^\/api\/app-skills\/([a-f0-9]{16})$/);
+    if (m) {
+      const skill = appSkill(m[1]!);
+      if (!skill) return json(res, 404, { error: "no such skill" });
+      if (method === "GET") {
+        const text = appSkillText(skill.id);
+        return json(res, 200, { skill: appSkillWire(skill), text: text?.skillMd ?? null, files: text?.files.map((file) => ({ path: file.path, content: file.content })) ?? [] });
+      }
+      if (method === "PATCH") {
+        const body = appSkillPatchSchema.safeParse(await readBody(req));
+        if (!body.success) return json(res, 400, { error: "send everyBot as true or false, or read as true" });
+        const changed = "read" in body.data ? markSkillRead(skill.id) : setEveryBot(skill.id, body.data.everyBot);
+        return "error" in changed ? json(res, 409, changed) : json(res, 200, { skill: appSkillWire(changed) });
+      }
+      if (method === "DELETE") {
+        const removed = removeAppSkill(skill.id);
+        return "error" in removed ? json(res, 409, removed) : json(res, 200, { ok: true });
+      }
+    }
+
     m = path.match(/^\/api\/bots\/([\w-]+)\/skill-template$/);
     if (m && method === "POST") {
-      if (!store.bot(m[1])) return json(res, 404, { error: "no such bot" });
+      const bot = store.bot(m[1]!);
+      if (!bot) return json(res, 404, { error: "no such bot" });
       const body = await readBody(req);
       const written = z.strictObject({ text: z.string() }).safeParse(body);
       const template = written.success ? templateFromSkillMd(written.data.text) : null;
@@ -60,146 +98,39 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const input = checked.data;
       const parsed = parseSkillMd(input.text);
       if ("error" in parsed || parsed.name !== input.name) return json(res, 400, { error: "Skill name does not match its contents" });
-      const installed = installSkill(m[1], input.source, [{ path: "SKILL.md", content: input.text }]);
-      if ("error" in installed) return json(res, 422, { error: installed.error });
-      if (!input.enabled) return json(res, 201, { installed });
-      const enabled = setSkillEnabled(m[1], input.name, true);
-      if ("error" in enabled) return json(res, 422, { error: enabled.error });
-      return json(res, 201, { installed: enabled });
+      const installed = skills.addForBot(bot, { text: { skillMd: input.text, files: [] }, source: input.source, nameSuffix: bot.name, trusted: input.enabled }, input.enabled);
+      return "error" in installed ? json(res, 422, installed) : json(res, 201, { installed });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills$/);
     if (m && method === "GET") {
-      const bot = store.bot(m[1]);
+      const bot = store.bot(m[1]!);
       if (!bot) return json(res, 404, { error: "no such bot" });
-      await deps.readAppSettings();
+      skills.takeInFolderSkills();
       // The thread names a folder on disk: only one of this bot's own threads may pick it.
       const asked = url.searchParams.get("threadId");
-      const threadId = asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId;
-      if (skillsLibraryEnabled(cfg)) {
-        const { skills, library } = listBotSkillsWithOrigin(m[1]!, store.bot(m[1])!.assignedSkills);
-        const names = new Set(skills.map((skill) => skill.name));
-        return json(res, 200, {
-          skills: [...skills, ...listBotSkills(bot, threadId).filter((skill) => !names.has(skill.name))],
-          library,
-          assignedSkills: store.bot(m[1])!.assignedSkills,
-          staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),
-        });
-      }
       return json(res, 200, {
-        skills: listBotSkills(bot, threadId),
-        staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),
+        skills: skills.everySkill(bot, asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId),
+        staged: listStagedSkillWrites(bot.id).map(stagedSkillListing),
       });
-    }
-    if (m && method === "POST") {
-      if (!store.bot(m[1])) return json(res, 404, { error: "no such bot" });
-      const parsed = z.object({ source: z.string().min(1).max(2000) }).safeParse(await readBody(req));
-      if (!parsed.success) return json(res, 400, { error: "source must be a GitHub or skills.sh URL, or owner/repo" });
-      const fetched = await fetchSkillFromSource(parsed.data.source);
-      if ("error" in fetched) return json(res, 422, { error: fetched.error });
-      const results = fetched.skills.map((skill) => installSkill(m![1]!, skill.source, skill.files));
-      const installed = results.filter((entry): entry is Exclude<typeof entry, { error: string }> => !("error" in entry));
-      const errors = results.flatMap((entry) => ("error" in entry ? [entry.error] : []));
-      if (!installed.length) return json(res, 422, { error: errors.join("; ") || "nothing importable found" });
-      return json(res, 201, { installed, errors });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills\/([a-z0-9-]+)$/);
-    if (m && method === "GET") {
-      const bot = store.bot(m[1]);
-      const text = bot ? readBotSkillFile(bot, m[2]!) : null;
-      if (text === null) return json(res, 404, { error: "no such skill" });
-      return json(res, 200, { text });
-    }
-    if (m && method === "PATCH") {
-      const parsed = z.object({ enabled: z.boolean() }).safeParse(await readBody(req));
-      if (!parsed.success) return json(res, 400, { error: "enabled must be true or false" });
-      const bot = store.bot(m[1]);
+    if (m) {
+      const bot = store.bot(m[1]!), name = m[2]!;
       if (!bot) return json(res, 404, { error: "no such bot" });
-      const result = deps.setBotSkillEnabled(bot, m[2]!, parsed.data.enabled);
-      if ("error" in result) return json(res, 409, { error: result.error });
-      return json(res, 200, { skill: result });
-    }
-    if (m && method === "DELETE") {
-      const result = removeOwnSkill(m[1]!, m[2]!);
-      if ("error" in result) return json(res, 404, { error: result.error });
-      return json(res, 200, { ok: true });
-    }
-
-    m = path.match(/^\/api\/skills-library$/);
-    if (m && method === "GET") {
-      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
-      const index = readSkillLibraryIndex();
-      const skills: SkillsLibrarySkillWire[] = listLibrarySkills()
-        .map((listing): SkillsLibrarySkillWire => ({
-          name: listing.name,
-          description: listing.description,
-          source: listing.source,
-          enabled: listing.enabled,
-          everyBot: index[listing.name]?.everyBot === true,
-          tags: listing.tags ?? [],
-          version: index[listing.name]?.package?.release ?? null,
-          importedAt: listing.importedAt,
-          ...(listing.license ? { license: listing.license } : {}),
-          ...(listing.compatibility ? { compatibility: listing.compatibility } : {}),
-          warnings: listing.warnings,
-          assignedBots: store.bots
-            .filter((bot) => {
-              const assigned = bot.assignedSkills?.includes(listing.name) === true;
-              return (index[listing.name]?.everyBot === true || assigned) && !choiceOff(readSkillChoices(bot.id), listing.name, assigned);
-            })
-            .map((bot) => ({ id: bot.id, name: bot.name })),
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      return json(res, 200, { skills });
-    }
-    if (m && method === "POST") {
-      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
-      const parsed = z.object({ text: z.string().min(1) }).safeParse(await readBody(req));
-      if (!parsed.success) return json(res, 400, { error: "text must be the SKILL.md contents to import" });
-      const skill = parseSkillMd(parsed.data.text);
-      if ("error" in skill) return json(res, 400, { error: skill.error });
-      const installed = installLibrarySkill({
-        name: skill.name,
-        instructions: parsed.data.text,
-        source: "local-import",
-        license: skill.license,
-        compatibility: skill.compatibility,
-        tags: skill.tags,
-        warnings: scanSkillText(parsed.data.text),
-        reviewState: "disabled",
-      });
-      if ("error" in installed) return json(res, 422, { error: installed.error });
-      return json(res, 201, { skill: installed });
-    }
-    m = path.match(/^\/api\/skills-library\/([a-z0-9-]+)$/);
-    if (m && method === "GET") {
-      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
-      const text = readLibrarySkillFile(m[1]!);
-      if (text === null) return json(res, 404, { error: "no such skill" });
-      return json(res, 200, { text });
-    }
-    if (m && method === "PATCH") {
-      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
-      const parsed = z.object({ enabled: z.boolean().optional(), everyBot: z.boolean().optional() })
-        .refine((body) => (body.enabled !== undefined) !== (body.everyBot !== undefined)).safeParse(await readBody(req));
-      if (!parsed.success) return json(res, 400, { error: "enabled or everyBot must be true or false" });
-      const result = parsed.data.enabled !== undefined
-        ? setLibrarySkillReviewState(m[1]!, parsed.data.enabled ? "approved" : "disabled")
-        : setLibrarySkillEveryBot(m[1]!, parsed.data.everyBot!);
-      if ("error" in result) return json(res, 404, { error: result.error });
-      return json(res, 200, { skill: result });
-    }
-    m = path.match(/^\/api\/bots\/([\w-]+)\/skills-library$/);
-    if (m && method === "PUT") {
-      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
-      if (!store.bot(m[1])) return json(res, 404, { error: "no such bot" });
-      const parsed = z.object({ skills: z.array(z.string().min(1).max(64)).max(200) }).safeParse(await readBody(req));
-      if (!parsed.success) return json(res, 400, { error: "skills must be a list of skill names" });
-      const index = readSkillLibraryIndex();
-      const names = [...new Set(parsed.data.skills)];
-      const unknown = names.filter((name) => !index[name]);
-      if (unknown.length) return json(res, 422, { error: "not in the library: " + unknown.join(", ") });
-      store.patchBot(m[1]!, { assignedSkills: names });
-      return json(res, 200, { assignedSkills: names });
+      if (method === "GET") {
+        const text = skills.readBotSkillFile(bot, name);
+        return text === null ? json(res, 404, { error: "no such skill" }) : json(res, 200, { text });
+      }
+      if (method === "PATCH") {
+        const body = z.object({ enabled: z.boolean() }).safeParse(await readBody(req));
+        if (!body.success) return json(res, 400, { error: "enabled must be true or false" });
+        const skill = skills.setBotSkillEnabled(bot, name, body.data.enabled);
+        return "error" in skill ? json(res, 409, skill) : json(res, 200, { skill });
+      }
+      if (method === "DELETE") {
+        const left = skills.switchOffOrRemove(bot, name);
+        return left ? json(res, 404, left) : json(res, 200, { ok: true });
+      }
     }
     return PASS;
   };

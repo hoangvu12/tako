@@ -709,7 +709,7 @@ const TOOL_DEFINITIONS = [
         action: {
           type: "string",
           enum: ["create", "update"],
-          description: "Create a uniquely named skill, or update one existing learned skill.",
+          description: "Create a uniquely named skill, or update an existing one.",
         },
         skill_name: {
           type: "string",
@@ -738,10 +738,6 @@ const TOOL_DEFINITIONS = [
         gist: {
           type: "string",
           description: "Optional one-line summary of the skill change, included in its applied result or pending review.",
-        },
-        base_revision: {
-          type: "string",
-          description: "Required to update a skill shared with your team: the revision skills_list shows for it, listed before you read the skill. A teammate's newer change makes the update fail; list and read it again.",
         },
         source: {
           type: "string",

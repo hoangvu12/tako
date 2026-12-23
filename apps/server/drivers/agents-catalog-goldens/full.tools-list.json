@@ -2102,7 +2102,7 @@
     },
     {
       "name": "manage_bot_skills",
-      "description": "On the person's ask: list, install (a SKILL.md as skill_md, or copy own_skill) or enable/disable a skill of any of their bots; omit for_bot_id for your own.",
+      "description": "The app's one list of skills, on the person's ask: list (all with who has them on; named ones with their text), import from their AI apps (source: only that app), add (source: a link, or skill_md), update imported ones from their originals, enable, disable, remove from the app. Without skills, import and update take all. bots: names or ids, or \"everyone\"; left out, you. To change a skill's text use skill_manage.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2111,21 +2111,30 @@
             "type": "string",
             "enum": [
               "list",
-              "install",
+              "import",
+              "add",
+              "update",
               "enable",
-              "disable"
+              "disable",
+              "remove"
             ]
           },
-          "for_bot_id": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
             "type": "string"
           },
           "skill_md": {
-            "type": "string"
-          },
-          "own_skill": {
-            "type": "string"
-          },
-          "name": {
             "type": "string"
           }
         },
@@ -3280,7 +3289,7 @@
               "create",
               "update"
             ],
-            "description": "Create a uniquely named skill, or update one existing learned skill."
+            "description": "Create a uniquely named skill, or update an existing one."
           },
           "skill_name": {
             "type": "string",
@@ -3316,10 +3325,6 @@
           "gist": {
             "type": "string",
             "description": "Optional one-line summary of the skill change, included in its applied result or pending review."
-          },
-          "base_revision": {
-            "type": "string",
-            "description": "Required to update a skill shared with your team: the revision skills_list shows for it, listed before you read the skill. A teammate's newer change makes the update fail; list and read it again."
           },
           "source": {
             "type": "string",

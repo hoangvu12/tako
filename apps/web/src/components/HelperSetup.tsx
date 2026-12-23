@@ -14,7 +14,7 @@ const CHIP = "inline-flex h-8 items-center gap-2 rounded-full border-[0.5px] bor
 const CHIPS: Record<IntroChip, { label: LocaleKey; icon: GlyphIcon }> = {
   ai: { label: "helperIntro.chip.ai", icon: Sparkles },
   apps: { label: "helperIntro.chip.mail", icon: Mail },
-  import: { label: "helperIntro.chip.skills", icon: Download },
+  import: { label: "settings.import.rowTitle", icon: Download },
   phone: { label: "helperIntro.chip.phone", icon: Smartphone },
 };
 

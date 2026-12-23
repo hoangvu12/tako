@@ -2,7 +2,7 @@ import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE
 import { createMoveKinds, mergeRoutines } from "./cloud-send-kinds.mjs";
 import { checkChats, checkPassed, manifestGaps, missingAttachments, rowIdChunks } from "./cloud-send-check.mjs";
 
-const LOCAL_ROUTE = /^\/api\/(?:cloud-send|cloud-send\?move=1|cloud-send\/manifest|cloud-send\/chats|cloud-send\/chats\?attachments=1|cloud-send\/kind\?key=[\w%.-]{1,300}|cloud-send\/memory|cloud-send\/memory\?bot=[\w-]{1,128}|cloud-send\/files|cloud-send\/files\?path=[\w%.()~!*'-]{1,12000}&offset=\d{1,16}&length=\d{1,9}|cloud-send\/chats\/rows\?thread=[\w-]{1,200}&after=\d{1,16}&id=[\w%.-]{0,600}|cloud-send\/chats\/ids\?thread=[\w-]{1,200}&from=\d{1,9}|cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}|bots\?messages=0|bots\/[\w-]{1,128}\/(?:skills|skills\/[a-z0-9-]{1,64}|memory|memory\/file\?path=[\w%.-]{1,200})|attachments\/[A-Za-z0-9-]{1,80}\.(?:png|jpg|gif|webp))$/u;
+const LOCAL_ROUTE = /^\/api\/(?:cloud-send|cloud-send\?move=1|cloud-send\/manifest|cloud-send\/chats|cloud-send\/chats\?attachments=1|cloud-send\/kind\?key=[\w%.-]{1,300}|cloud-send\/memory|cloud-send\/memory\?bot=[\w-]{1,128}|cloud-send\/files|cloud-send\/files\?path=[\w%.()~!*'-]{1,12000}&offset=\d{1,16}&length=\d{1,9}|cloud-send\/chats\/rows\?thread=[\w-]{1,200}&after=\d{1,16}&id=[\w%.-]{0,600}|cloud-send\/chats\/ids\?thread=[\w-]{1,200}&from=\d{1,9}|cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}|bots\?messages=0|bots\/[\w-]{1,128}\/(?:memory|memory\/file\?path=[\w%.-]{1,200})|attachments\/[A-Za-z0-9-]{1,80}\.(?:png|jpg|gif|webp))$/u;
 const CHATS_BATCH_BYTES = 4 * 1024 * 1024;
 const CHATS_BATCH_PAGES = 40;
 const ATTACHMENT_NAMES = 2000;
@@ -70,7 +70,7 @@ export function parseSendState(value) {
 }
 
 function emptyResult() {
-  return { bots: [], updatedBots: [], skills: 0, chats: null, failed: [], notes: [], moved: 0, memory: 0, files: { sent: 0, kept: 0 }, conversationSettings: 0 };
+  return { bots: [], updatedBots: [], chats: null, failed: [], notes: [], moved: 0, memory: 0, files: { sent: 0, kept: 0 }, conversationSettings: 0 };
 }
 
 export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
@@ -158,9 +158,9 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       const cloudBots = new Set(theirs.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id));
       const localItems = new Map(mine.items.map((item) => [item.key, item]));
       const cloudItems = new Map(theirs.items.map((item) => [item.key, item]));
-      const ctx = { origin, session, result, cloudBots, localItems, cloudItems, planned: new Map(planned.rows.map((row) => [row.key, row])), bots: null, skillLists: new Map(),
+      const ctx = { origin, session, result, cloudBots, localItems, cloudItems, planned: new Map(planned.rows.map((row) => [row.key, row])), bots: null,
         sentKeys: new Set(), sentParts: {}, recorded: new Set() };
-      const order = { "library-skill": 0, "imported-skill": 0, bot: 1, skill: 2, "tracked-tasks": 2 };
+      const order = { bot: 0, "tracked-tasks": 1 };
       const automations = new Set(AUTOMATION_KINDS);
       const goRow = async (row) => {
         try { await sendRow(ctx, row); }
@@ -353,18 +353,9 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
     }
     return ctx.bots;
   }
-  async function localSkills(ctx, botId) {
-    if (!ctx.skillLists.has(botId)) {
-      const listed = await localJson(`/api/bots/${botId}/skills`);
-      ctx.skillLists.set(botId, new Map((Array.isArray(listed?.skills) ? listed.skills : []).filter((skill) => record(skill) && typeof skill.name === "string").map((skill) => [skill.name, skill])));
-    }
-    return ctx.skillLists.get(botId);
-  }
-
   async function sendRow(ctx, row) {
     if (MOVE_KINDS.includes(row.kind)) { await kinds.sendKind(ctx, row); ctx.result.moved++; return done(ctx, row.key); }
-    if (row.kind === "bot") return row.state === "only-here" ? addBot(ctx, row) : updateBot(ctx, row);
-    if (row.kind === "skill") return sendSkill(ctx, row);
+    return row.state === "only-here" ? addBot(ctx, row) : updateBot(ctx, row);
   }
 
   async function patchBot(ctx, bot, parts) {
@@ -417,11 +408,6 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
     ctx.result.bots.push(bot.name);
     if ((!modelKept && model) || refused.model) ctx.result.notes.push({ kind: "model", bot: bot.name });
     if (Object.keys(refused).some((part) => part !== "model")) ctx.result.notes.push({ kind: "settings", bot: bot.name });
-    for (const [key, item] of ctx.localItems) {
-      if (item.kind !== "skill" || item.bot !== bot.id || ctx.planned.get(key)?.state !== "only-here") continue;
-      try { await putSkill(ctx, bot.id, item.id, false); done(ctx, key); ctx.result.skills++; }
-      catch (error) { ctx.result.failed.push({ key, kind: "skill", label: item.label, error: sentence(error?.message) ?? "It could not be sent." }); }
-    }
   }
 
   async function updateBot(ctx, row) {
@@ -440,47 +426,6 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
     if (Object.keys(refused).length < parts.length) ctx.result.updatedBots.push(bot.name);
     if (refused.model) ctx.result.notes.push({ kind: "model", bot: bot.name });
     if (Object.keys(refused).some((part) => part !== "model")) ctx.result.notes.push({ kind: "settings", bot: bot.name });
-  }
-
-  async function putSkill(ctx, botId, name, replace) {
-    const skill = (await localSkills(ctx, botId)).get(name);
-    if (!skill) throw new CloudSendError("gone", "This skill is no longer on this computer.");
-    const text = await localJson(`/api/bots/${botId}/skills/${name}`);
-    if (typeof text?.text !== "string") throw new CloudSendError("local", "The skill could not be read on this computer.");
-    const install = (from, body) => ctx.session.call("POST", `/api/bots/${botId}/skill-template`, {
-      name, description: typeof from.description === "string" ? from.description.slice(0, 1024) : "", warnings: [],
-      source: typeof from.source === "string" && from.source.trim() ? from.source.slice(0, 2000) : "this computer",
-      text: body, enabled: from.enabled === true,
-    });
-    let previous = null;
-    if (replace) {
-      const listed = await ctx.session.call("GET", `/api/bots/${botId}/skills`);
-      const own = await ctx.session.call("GET", `/api/bots/${botId}/skills/${name}`);
-      const entry = Array.isArray(listed.body?.skills) ? listed.body.skills.find((candidate) => candidate?.name === name) : null;
-      if (!own.ok || typeof own.body?.text !== "string" || !entry) throw new CloudSendError("refused", refusal(own, "The other computer's copy of this skill could not be read, so it was left as it is."));
-      previous = { entry, text: own.body.text };
-      const removed = await ctx.session.call("DELETE", `/api/bots/${botId}/skills/${name}`);
-      if (!removed.ok) throw new CloudSendError("refused", refusal(removed, "The other computer could not replace this skill."));
-    }
-    const added = await install(skill, text.text);
-    if (added.ok) return;
-    if (previous) await install(previous.entry, previous.text).catch(() => null);
-    throw new CloudSendError("refused", refusal(added, "The other computer could not add this skill."));
-  }
-
-  async function sendSkill(ctx, row) {
-    const there = ctx.cloudItems.get(row.key);
-    const parts = row.parts ?? [];
-    if (there && parts.length === 1 && parts[0] === "on") {
-      const skill = (await localSkills(ctx, row.bot)).get(row.id);
-      const set = await ctx.session.call("PATCH", `/api/bots/${row.bot}/skills/${row.id}`, { enabled: skill?.enabled === true });
-      if (!set.ok) throw new CloudSendError("refused", refusal(set, "The other computer could not switch this skill."));
-    } else {
-      if (!ctx.cloudBots.has(row.bot)) throw new CloudSendError("no_bot", "Its bot is not on the other computer.");
-      await putSkill(ctx, row.bot, row.id, Boolean(there));
-    }
-    done(ctx, row.key, there && parts.length === 1 && parts[0] === "on" ? parts : null);
-    ctx.result.skills++;
   }
 
   async function check() {

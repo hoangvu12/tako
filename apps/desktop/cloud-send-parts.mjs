@@ -22,26 +22,23 @@ export const MOVE_BOT_PARTS = Object.freeze({
   projects: ["projects"],
   playbooks: ["playbooks"],
   package: ["installedPackage"],
-  library: ["assignedSkills"],
 });
 /** Each server stores a picture under its own name, so the picture is compared by its bytes. */
 export const PICTURE_PART = "picture";
 /** What only a move carries, each by its own id: automations go last, after the chats, and arrive switched off. */
 export const AUTOMATION_KINDS = Object.freeze(["routine", "call", "webhook", "app-event"]);
-export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "imported-skill", "library-skill", "tracked-tasks"]);
-export const KINDS = Object.freeze(["bot", "skill", ...MOVE_KINDS]);
+export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "tracked-tasks"]);
+export const KINDS = Object.freeze(["bot", ...MOVE_KINDS]);
 /** A part a server has no value for. */
 export const EMPTY = "-";
 
 export const itemKey = Object.freeze({
   bot: (id) => `bot:${id}`,
-  skill: (botId, name) => `skill:${botId}:${name}`,
-  /** A move's kinds: `routine`, `call`, `webhook`, `app-event` by id, `imported-skill` and `library-skill` by name, `tracked-tasks` by bot. */
   moved: (kind, id) => `${kind}:${id}`,
 });
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const KEY = /^(?:bot:[\w-]{1,128}|skill:[\w-]{1,128}:[a-z0-9-]{1,64}|(?:routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}|(?:imported|library)-skill:[a-z0-9-]{1,64})$/u;
+const KEY = /^(?:bot|routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}$/u;
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;
 
@@ -104,8 +101,8 @@ export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
   return { rows, baseline, removed };
 }
 
-/** What waits to go: rows a send would carry. A skill of a bot that goes whole goes with it. */
 export function pendingRows(plan) {
   const adding = new Set(plan.rows.filter((row) => row.kind === "bot" && row.state === "only-here").map((row) => row.key));
-  return plan.rows.filter((row) => (row.state === "only-here" || row.state === "to-update") && !(row.bot && adding.has(itemKey.bot(row.bot))));
+  const goesWithItsBot = (row) => Boolean(row.bot && adding.has(itemKey.bot(row.bot)));
+  return plan.rows.filter((row) => (row.state === "only-here" || row.state === "to-update") && !goesWithItsBot(row));
 }

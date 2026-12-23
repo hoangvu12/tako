@@ -195,9 +195,9 @@ describe("in the chat (Simple mode)", () => {
     expect(chips()[0]).toBe("ai");
   });
 
-  it("offers to bring in skills this computer has, looking only from its own window", async () => {
+  it("offers to bring in what this computer has, looking only from its own window", async () => {
     f.local = true;
-    f.found = { skills: [{ name: "pdf", source: "claudeCode" }], tools: [] };
+    f.found = { tools: [{ name: "github", source: "claudeCode" }] };
     await show();
     expect(chips()).toEqual(["apps", "import", "phone"]);
     expect(chipAction("import")).toEqual({ type: "toggleAppSettings", open: true, section: "import" });
@@ -224,7 +224,7 @@ describe("in the chat (Simple mode)", () => {
     expect(asks()).toEqual(["Summarize my inbox", "What's on my calendar today?", "Help me plan my week"]);
   });
 
-  it("drops the card and chips once the person has written, and no longer looks for skills", async () => {
+  it("drops the card and chips once the person has written, and no longer looks for what to bring in", async () => {
     f.local = true;
     await show(true);
     expect(lines()).toHaveLength(1);

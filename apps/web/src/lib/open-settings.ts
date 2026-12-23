@@ -9,11 +9,11 @@ import { phoneApp } from "./store-app";
 export type AdvancedPage = "apps" | "backups";
 
 export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; sections: AppSettingsSection[] }> = [
-  { id: "apps", icon: "plug", sections: ["apps", "skills", "builder", "experimental"] },
+  { id: "apps", icon: "plug", sections: ["apps", "builder", "experimental"] },
   { id: "backups", icon: "database", sections: ["backups"] },
 ];
 
-export type SettingsPane = "general" | "voice" | "texting" | "computer" | "vault" | "models" | "bots" | "usage" | "storage" | "updates" | "advanced";
+export type SettingsPane = "general" | "voice" | "texting" | "computer" | "vault" | "models" | "skills" | "bots" | "usage" | "storage" | "updates" | "advanced";
 
 /** Grok's panes, with Phone, Models and Advanced features for what Grok has no pane for. Bots is not on the rail: a bot
  * is set up in its own panel, and Bots only hosts the page one of the panel's rows opens. */
@@ -26,6 +26,7 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "companies", "ownServer", "connections"] },
+  { id: "skills", labelKey: "settings.section.skills", icon: "book", sections: ["skills"] },
   { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },
   { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage"] },
   { id: "storage", labelKey: "settings.pane.storage", icon: "hard-drive", sections: ["storage"] },
@@ -71,7 +72,7 @@ const subscribe = (watch: () => void) => { watchers.add(watch); return () => { w
 export function openBotSettings(target: { id: string; row: BotSettingsRow }): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();
-  return { type: "toggleAppSettings", open: true, section: "bots" };
+  return { type: "toggleAppSettings", open: true, section: target.row === "skills" ? "skills" : "bots" };
 }
 
 /** The bot asked for, until Settings has acted on it. */

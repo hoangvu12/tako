@@ -10,8 +10,8 @@ import type { NewBotDefaults } from "./new-bot-defaults.ts";
 import type { ExportablePackageSkill, TeamExportSkip } from "./package-export.ts";
 import type { OrgImportContext } from "./package-import.ts";
 import { pair } from "./package-parts.ts";
-import type { SkillListing, SkillPackageStamp } from "./skills.ts";
-import type { InstalledPackageMetadata, Store } from "./store.ts";
+import type { AppSkillsHost } from "./host/app-skills.ts";
+import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import {
   AGENT_MAX_SKILLS,
   canonicalJson,
@@ -328,11 +328,7 @@ export function listBotPresets(store: Pick<PresetStore, "list" | "resolve">): Wi
 
 export interface PresetApplyDeps {
   store: Pick<Store, "patchBot">;
-  skills: {
-    install(botId: string, source: string, files: Array<{ path: string; content: string }>): SkillListing | { error: string };
-    setEnabled(botId: string, name: string, enabled: boolean): SkillListing | { error: string };
-    installOrg(botId: string, source: string, skillMd: string, stamp: SkillPackageStamp): SkillListing | { error: string };
-  };
+  skills: Pick<AppSkillsHost, "addForBot">;
   memory: {
     writeIndex(botId: string, text: string): void;
     writeTopic(botId: string, name: string, text: string): void;
@@ -341,7 +337,7 @@ export interface PresetApplyDeps {
 
 const ORG_INSTALL_ID = /^[a-f0-9]{32}$/;
 
-export function applyPresetToBot(botId: string, resolved: ResolvedPreset, deps: PresetApplyDeps): { skills: string[]; notes: number } {
+export function applyPresetToBot(bot: BotRecord, resolved: ResolvedPreset, deps: PresetApplyDeps): { skills: string[]; notes: number } {
   const { row, preset } = resolved;
   const org = row.source === "org";
   const stamped = org && Boolean(row.ref) && ORG_INSTALL_ID.test(row.installId);
@@ -361,31 +357,24 @@ export function applyPresetToBot(botId: string, resolved: ResolvedPreset, deps: 
     ...(org && row.ref ? { ref: row.ref } : {}),
     ...(org && row.sha256 ? { sha256: row.sha256 } : {}),
   };
-  deps.store.patchBot(botId, { installedPackage: installed, ...(playbooks.length ? { playbooks } : {}) });
+  deps.store.patchBot(bot.id, { installedPackage: installed, ...(playbooks.length ? { playbooks } : {}) });
   const skills: string[] = [];
   for (const name of preset.skills ?? []) {
     const skill = resolved.skills.find((candidate) => candidate.name === name);
     if (!skill) throw new Error(`The preset's skill "${name}" is unavailable`);
     // The organization channel names its own source; a file's is display only.
     const source = org && row.ref ? `org:${row.ref}@${row.release}` : skill.source ?? `package:${row.packageId}`;
-    if (stamped) {
-      const stamp: SkillPackageStamp = { installId: row.installId, key: skill.name, release: row.release, ...pair(skill.instructions, skill.instructions), via: "preset" };
-      const added = deps.skills.installOrg(botId, source, skill.instructions, stamp);
-      if ("error" in added) throw new Error(`The preset's skill "${name}" could not be added: ${added.error}`);
-    } else {
-      const added = deps.skills.install(botId, source, [{ path: "SKILL.md", content: skill.instructions }]);
-      if ("error" in added) throw new Error(`The preset's skill "${name}" could not be added: ${added.error}`);
-      if (org) {
-        const enabled = deps.skills.setEnabled(botId, name, true);
-        if ("error" in enabled) throw new Error(`The preset's skill "${name}" could not be switched on: ${enabled.error}`);
-      }
-    }
+    const added = deps.skills.addForBot(bot, {
+      text: { skillMd: skill.instructions, files: [] }, source, nameSuffix: row.packageId, trusted: org,
+      ...(stamped ? { package: { installId: row.installId, key: skill.name, release: row.release, ...pair(skill.instructions, skill.instructions), via: "preset" as const } } : {}),
+    }, org);
+    if ("error" in added) throw new Error(`The preset's skill "${name}" could not be added: ${added.error}`);
     skills.push(name);
   }
   let notes = 0;
   for (const [path, value] of Object.entries(preset.seed?.memory ?? {})) {
-    if (path === "MEMORY.md") deps.memory.writeIndex(botId, value);
-    else deps.memory.writeTopic(botId, path.slice("memory/".length), value);
+    if (path === "MEMORY.md") deps.memory.writeIndex(bot.id, value);
+    else deps.memory.writeTopic(bot.id, path.slice("memory/".length), value);
     notes += 1;
   }
   return { skills, notes };

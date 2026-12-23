@@ -14,7 +14,6 @@ import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import type { Routine } from "@/lib/routines";
 import { IdentitySection } from "./bot-settings/IdentitySection";
 import { SoulSection } from "./bot-settings/SoulSection";
-import { SkillsSection } from "./bot-settings/SkillsSection";
 import { AccessSection } from "./bot-settings/AccessSection";
 import { PermissionsSection } from "./bot-settings/PermissionsSection";
 import { VoiceSection } from "./bot-settings/VoiceSection";
@@ -31,10 +30,10 @@ import { compactBackdropStyle } from "./compact-settings-sheet";
 import "../styles/settings.css";
 import { friendlyError } from "@/lib/plain-error";
 
-const SECTIONS = ["Identity", "Soul", "Skills", "Memory", "Routines", "Access", "Permissions", "Voice & alerts"] as const;
+const SECTIONS = ["Identity", "Soul", "Memory", "Routines", "Access", "Permissions", "Voice & alerts"] as const;
 type Section = typeof SECTIONS[number];
 const SECTION_KEYS: Record<Section, LocaleKey> = {
-  Identity: "botSettings.sections.identity", Soul: "botSettings.sections.soul", Skills: "botSettings.sections.skills",
+  Identity: "botSettings.sections.identity", Soul: "botSettings.sections.soul",
   Memory: "botSettings.sections.memory", Routines: "botSettings.sections.routines", Access: "botSettings.sections.access",
   Permissions: "botSettings.sections.permissions", "Voice & alerts": "botSettings.sections.voice",
 };
@@ -160,7 +159,6 @@ function DraftSection({ active, draft }: { active: Section; draft: BotCreationDr
     <IdentitySection bot={bot} patch={derived.patch} activeState={derived.activeState} mascotMotion={null} namePlaceholder={t("newBot.randomName")} />
   </div>;
   if (active === "Soul") return <SoulSection bot={bot} patch={derived.patch} />;
-  if (active === "Skills") return <SkillsSection bot={bot} />;
   if (active === "Memory") return <DraftMemory draft={draft} />;
   if (active === "Routines") return <DraftRoutines draft={draft} />;
   if (active === "Access") return <AccessSection bot={bot} derived={derived} />;

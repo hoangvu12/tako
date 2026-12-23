@@ -5,7 +5,6 @@ import { localeChoices } from "@/locales";
 import { activeLocale, t, tOptional, tPreferred } from "@/lib/i18n";
 import { SIMPLE_CARD, SettingRow, Switch } from "./SettingsPrimitives";
 import { cn } from "@/lib/cn";
-import { ShareLearnedSkillsSettings } from "./ShareLearnedSkillsSettings";
 import { effortLabel } from "./ModelPicker";
 import { EFFORT_LEVELS, isEffortLevel } from "../../../../packages/shared/wire";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
@@ -325,7 +324,6 @@ export function ExperimentalFeaturesRow({ lead }: { lead?: ReactNode }) {
           onClick={() => void toggle(!skillAuthoring)}
         />
       </SettingRow>
-      <ShareLearnedSkillsSettings />
     </div>
   );
 }

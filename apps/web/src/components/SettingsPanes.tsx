@@ -9,7 +9,7 @@ import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
-import { builtInBrowserOffered, phoneAppEnabled, skillsLibraryEnabled } from "@/lib/feature-flags";
+import { builtInBrowserOffered, phoneAppEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { resolveSkin } from "@/lib/skins";
 import { setDressUp, useDressUp } from "@/lib/halloween-dress";
@@ -51,7 +51,6 @@ import { SettingRow, SettingsFold, SettingsGroup, SettingsRows } from "./Setting
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsSelect } from "./SettingsSelect";
 import { personFace, ProfileFace, profileInitials, useServerUpdateItem } from "./SidebarProfileMenu";
-import { SkillsSection } from "./SkillsSection";
 import { TalkShortcutRow } from "./TalkShortcutRow";
 import { ThemeRow, useSkinChoice } from "./ThemeRow";
 import { UsageSection } from "./UsageSection";
@@ -74,7 +73,6 @@ export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; tit
   connections: { id: "keys", title: "settings.section.connections" },
   companies: { id: "companies", title: "models.directory.title" },
   ownServer: { id: "own-server", title: "settings.simple.ai.custom" },
-  skills: { id: "skills", title: "settings.section.skills" },
 };
 
 /** A row that opens one of its pane's pages. */
@@ -360,18 +358,15 @@ export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly
   );
 }
 
-function AppsPage({ has }: { has: Has }) {
-  const { state, dispatch } = useStore();
+function AppsPage() {
+  const { dispatch } = useStore();
   const { at } = useSubPage();
-  const skills = has("skills") && skillsLibraryEnabled(state.config);
   if (at === "mcp") return <div data-settings-block="mcp" className="contents"><AdminOnly><McpServersPanel embedded rows /></AdminOnly></div>;
-  if (at === "skills") return <div data-settings-block="skills" className="contents"><SkillsSection /></div>;
   return (
     <>
       <RowsCard label={tPreferred("settings.docs.appsTools", "settings.w6.apps.title")} data-settings-block="apps">
         <NavRow data-settings-open="apps" title={t("settings.advanced.apps.connected.title")} hint={t("settings.hint.apps")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} />
         <PageRow page="mcp" title={t("settings.advanced.apps.mcp")} hint={t("settings.hint.mcp")} />
-        {skills && <PageRow page="skills" title={t("settings.section.skills")} hint={t("settings.hint.skills")} />}
       </RowsCard>
       <SettingsGroup label={t("settings.apps.learning")} block="builder">
         <div data-settings-block="experimental" className="contents">
@@ -435,7 +430,7 @@ export function ModelsPane({ has, connections }: { has: Has; connections: ReactN
 
 export function AdvancedPageView({ page, has }: { page: AdvancedPage; has: Has }) {
   switch (page) {
-    case "apps": return <AppsPage has={has} />;
+    case "apps": return <AppsPage />;
     case "backups": return <BackupsPage />;
   }
 }

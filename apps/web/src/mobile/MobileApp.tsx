@@ -186,8 +186,8 @@ function Shell() {
   useEffect(() => {
     if (!state.appSettingsOpen) return;
     dispatch({ type: "toggleAppSettings", open: false });
-    // voice input is set up on the phone itself: its own settings sheet has the page
-    if (state.appSettingsSection === "voice") openSheet({ kind: "settings", page: "voice" });
+    const section = state.appSettingsSection;
+    if (section === "voice" || section === "skills") openSheet({ kind: "settings", page: section });
     else {
       const dialogs = systemDialogs();
       if (dialogs) {

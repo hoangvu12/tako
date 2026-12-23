@@ -30,7 +30,6 @@ vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }))
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
-vi.mock("./SkillsSection", () => ({ SkillsSection: marker("skills") }));
 vi.mock("./LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));
 vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
 vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));
@@ -63,7 +62,7 @@ const title = (html: string) => html.match(/<h2 id="[^"]*" class="settings-pane-
 describe("Settings, drawn as Grok Bot's", () => {
   it("rails Grok's panes with Models, then Advanced features last, and no Bots pane beside the bot panel", () => {
     const html = open("general");
-    expect(panes(html)).toEqual(["general", "voice", "computer", "texting", "vault", "models", "usage", "storage", "updates", "advanced"]);
+    expect(panes(html)).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
     expect(current(html)).toBe("general");
     expect(title(html)).toBe("General");
   });
@@ -158,7 +157,7 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(open("texting"))).toBe("general");
     // a build that offers the phone app keeps Phone
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-    expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "usage", "storage", "updates", "advanced"]);
+    expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
     expect(current(open("companion"))).toBe("texting");
     const groups = [...open("general").matchAll(/data-settings-rail-group="([^"]+)" class="settings-nav-group"><p aria-hidden="true" class="settings-nav-label">([^<]+)</g)].map((match) => `${match[1]}:${match[2]}`);
     expect(groups).toEqual(["you:You", "bots:Your bots", "app:This app"]);
