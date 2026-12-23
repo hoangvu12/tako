@@ -11,15 +11,15 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { RECONNECTING_AFTER_MS } from "./LiveConnectionStrip";
 import { SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 
-export type PlaceKind = "computer" | "cloud" | "server";
+export type PlaceKind = "computer" | "server";
 export type PlaceStatus = "online" | "asleep" | "offline";
 
-export function placeKind(current: { local: boolean; home?: boolean; role?: string } | null, { cloudHome = false, team = false } = {}): PlaceKind {
-  if (current?.local !== false) return cloudHome && !current ? "cloud" : "computer";
-  return cloudHome || team || current.home || current.role ? "cloud" : "server";
+export function placeKind(current: { local: boolean } | null): PlaceKind {
+  if (current?.local !== false) return "computer";
+  return "server";
 }
 
-const ICON = { computer: "laptop", cloud: "cloud", server: "server" } as const;
+const ICON = { computer: "laptop", server: "server" } as const;
 const DOT = { online: "bg-success", asleep: "bg-ink-tertiary", offline: "bg-danger" } as const;
 const WORD = { online: "slack.state.online", asleep: "runsOn.status.asleep", offline: "runsOn.status.offline" } as const;
 
@@ -64,16 +64,14 @@ export function switchPlaceCommand(): (() => void) | null {
 /** Security: on a page a server connected by hand may have written, the list of places is main's native menu and the page
  * learns only the place it is on (cloud-rail.mjs); only this app's own page draws the list itself (PlaceMenu). */
 export function SidebarPlaceButton() {
-  const { state } = useStore();
-  const cloudHome = state.config?.cloudHome === true;
-  const place = useWorkspacePlace({ cloudHome });
+  const place = useWorkspacePlace();
   const status = usePlaceStatus();
   const [seen, setSeen] = useState(placeDotSeen);
   if (!place.bridge) return null;
   const openMenu = () => { if (!seen) { markPlaceDotSeen(); setSeen(true); } place.openMenu(); };
   const dot = status !== "online" || !seen;
-  const kind = placeKind(place.current, { cloudHome, team: Boolean(state.config?.team) });
-  const name = place.current?.name ?? (cloudHome ? state.config?.team?.name || t("cloudSetup.myCloud") : t("rail.thisComputer"));
+  const kind = placeKind(place.current);
+  const name = place.current?.name ?? t("rail.thisComputer");
   const said = `${name} · ${t(WORD[status])}`;
   const title = place.current?.origin ? `${said} · ${place.current.origin}` : said;
   const face = <>
@@ -99,7 +97,6 @@ export function SidebarPlaceButton() {
 
 /** Glyphs for main's action rows, so every row's label starts on one edge beside the places' own icons. */
 const ACTION_ICON: Record<string, IconName> = {
-  "workspace-places": "info", "workspace-copy-to-cloud": "copy", "workspace-cloud-move": "cloud", "workspace-add-cloud": "cloud",
   "workspace-connect": "plus", "workspace-forget": "trash",
 };
 

@@ -7,7 +7,6 @@ import { failedTurnTool } from "../../../../packages/shared/failed-turn";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true }));
 
 const { Sidebar } = await import("./Sidebar");
 const { BotOrderRow, NeedsYouTopRow } = await import("./AppSettingsRows");

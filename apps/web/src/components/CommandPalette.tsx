@@ -118,10 +118,12 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   useEffect(() => {
     if (!open) return;
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setQuery("");
-    setMessageHits([]);
-    setCursor(0);
-    return () => { if (openerRef.current?.isConnected) openerRef.current.focus(); };
+    return () => {
+      setQuery("");
+      setMessageHits([]);
+      setCursor(0);
+      if (openerRef.current?.isConnected) openerRef.current.focus();
+    };
   }, [open]);
 
   useEffect(() => {

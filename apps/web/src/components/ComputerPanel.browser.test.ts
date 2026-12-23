@@ -10,7 +10,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("document", { visibilityState: "visible" });
   const view = { current: "browser" };
   vi.stubGlobal("localStorage", { getItem: () => view.current });
-  return { config: {} as FeatureFlagConfig & { cloudHome?: boolean }, view };
+  return { config: {} as FeatureFlagConfig, view };
 });
 // These cover the Advanced panel; ComputerPanel.simple.test.ts covers Simple.
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -25,7 +25,7 @@ import { ComputerPanel } from "./ComputerPanel";
 
 afterAll(() => vi.unstubAllGlobals());
 const bot = { id: "browser-fixture", name: "Browser fixture", modelSelection: { instanceId: "fixture" } } as Bot;
-const render = (config: FeatureFlagConfig & { cloudHome?: boolean }, browser?: boolean) => {
+const render = (config: FeatureFlagConfig, browser?: boolean) => {
   fixture.config = config;
   return renderToStaticMarkup(createElement(ComputerPanel, { bot: { ...bot, browser } }));
 };

@@ -4,7 +4,7 @@ import { cloudRefusal, PLACE_ACTIONS, PLACE_EN, PLACE_STATES, PLACE_WORDS, place
 
 const params = { bot: "Scout", engine: "Claude", model: "Claude Fable 5", computer: "Team desk", reason: "Enable screen access.", cause: "The desktop did not answer." };
 const facts = (patch: Partial<PlaceFacts> = {}): PlaceFacts => ({
-  place: "cloud", server: "my-cloud", bot: "Scout", role: "admin", toolsAllowComputer: true, browserOn: true,
+  place: "cloud", server: "linux", bot: "Scout", role: "admin", toolsAllowComputer: true, browserOn: true,
   engine: { name: "Claude", model: "Claude Fable 5", computer: true, browser: true, signedIn: true },
   ...patch,
 });
@@ -12,7 +12,7 @@ const facts = (patch: Partial<PlaceFacts> = {}): PlaceFacts => ({
 describe("one line and at most one action for every place", () => {
   it("words every current and stored legacy state without unresolved placeholders", () => {
     for (const state of PLACE_STATES) for (const role of ["admin", "user"] as const) {
-      const view = placeViewOf(state, params, { role, server: "my-cloud" });
+      const view = placeViewOf(state, params, { role, server: "linux" });
       expect(view.short.trim(), state).not.toBe("");
       expect(view.line.trim(), state).not.toBe("");
       expect(`${view.short} ${view.line} ${view.action?.label ?? ""}`, state).not.toMatch(/\n|\{\w+\}|\x42oat|credits|hours left/i);
@@ -23,8 +23,8 @@ describe("one line and at most one action for every place", () => {
 
   it("gives a user no action that changes a setting and says who can change it", () => {
     for (const state of PLACE_STATES) {
-      const admin = placeViewOf(state, params, { role: "admin", server: "my-cloud" });
-      const user = placeViewOf(state, params, { role: "user", server: "my-cloud" });
+      const admin = placeViewOf(state, params, { role: "admin", server: "linux" });
+      const user = placeViewOf(state, params, { role: "user", server: "linux" });
       if (!admin.action || ["try-again", "watch", "clear-pin", "open-computer-panel"].includes(admin.action.id)) expect(user, state).toEqual(admin);
       else if (["start", "wake"].includes(admin.action.id)) expect(user, state).toEqual({ ...admin, action: null });
       else {
@@ -64,7 +64,7 @@ describe("VPS place facts", () => {
       expect(placeState(facts({ computer })).state).toBe(state);
     }
     expect(placeState(facts()).state).toBe("vps");
-    expect(placeState(facts({ backend: "box", plan: true })).state).toBe("vps");
+    expect(placeState(facts({ backend: "box" })).state).toBe("vps");
     expect(placeState(facts({ refusal: { state: "cc-no-start", params: {} } })).state).toBe("cc-no-start");
   });
 
@@ -80,7 +80,6 @@ describe("VPS place facts", () => {
   });
 
   it("describes the available computers on the server where Auto runs", () => {
-    expect(placeView(facts({ place: "auto" })).line).toContain("private desktop on your own machine");
     expect(placeView(facts({ place: "auto", server: "pc" })).line).toContain("private desktop on this computer");
     expect(placeView(facts({ place: "auto", server: "linux" })).line).toContain("running private desktop");
   });

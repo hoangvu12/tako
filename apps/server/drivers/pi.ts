@@ -945,7 +945,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           takoCli: true,
           computerMcp: true,
           composioMcp: true,
-          phoneMcp: true,
           customMcp: true,
           browserMcp: true,
           dataMcp: true, emailMcp: true, deviceMcp: true,

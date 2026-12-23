@@ -116,7 +116,7 @@ export function LiveCallSettings({ onClose }: { onClose: () => void }) {
         </SettingRow>
       </SettingsRows>
       {changingKey && <LiveKeySetup compact onSaved={() => setChangingKey(false)} />}
-      <p className="m-0 px-3 text-[12px] leading-4 text-ink-tertiary">{liveDisclosure({ cloudHome: state.config?.cloudHome === true, azure })} {t(azure ? "call.live.azureCost" : "call.live.cost")}</p>
+      <p className="m-0 px-3 text-[12px] leading-4 text-ink-tertiary">{liveDisclosure({ azure })} {t(azure ? "call.live.azureCost" : "call.live.cost")}</p>
       {error && <p role="alert" className="m-0 px-3 text-[12px] leading-4 text-danger">{error}</p>}
     </div>
   );

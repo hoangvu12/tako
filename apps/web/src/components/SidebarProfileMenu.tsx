@@ -258,8 +258,8 @@ export function useServerUpdateItem(enabled: boolean): UpdateEntry | null {
   };
 }
 
-function useConnectPhoneEntry(cloudHome: boolean): ConnectPhoneEntry | null {
-  const target = currentPhonePairingTarget(cloudHome);
+function useConnectPhoneEntry(): ConnectPhoneEntry | null {
+  const target = currentPhonePairingTarget();
   const offered = phoneAppEnabled();
   const [access, setAccess] = useState<PhonePairingAccess | null>(null);
   useEffect(() => {
@@ -311,12 +311,12 @@ export function accountDot({ automationsNeedYou, update }: { automationsNeedYou:
   return update ? "accent" : null;
 }
 
-export function placeMenuItems(place: Pick<WorkspacePlace, "current" | "cloudHome" | "openMenu" | "switchable">): SidebarMenuItem[] {
+export function placeMenuItems(place: Pick<WorkspacePlace, "current" | "openMenu" | "switchable">): SidebarMenuItem[] {
   if (!place.switchable) return [];
   const here = <Check size={15} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
   const current = place.current;
   const icon = cloudColor(current?.color) ? <CloudTile color={current?.color} size={16} />
-    : current?.local === false || (place.cloudHome && !current) ? <Cloud size={16} /> : <Laptop size={16} />;
+    : current?.local === false ? <Cloud size={16} /> : <Laptop size={16} />;
   return current ? [{ key: "place", label: current.name, icon, trailing: here, onSelect: place.openMenu }] : [];
 }
 
@@ -473,16 +473,15 @@ export interface ArchivedBots {
 
 export interface SimpleAccount {
   place: WorkspacePlace;
-  owner: string | null;
   automationsNeedYou: boolean;
   /** the automation the dot is raised for, which the menu's first row opens */
   needsYou?: AutomationNeedingYou | null;
   archived?: ArchivedBots;
 }
 
-export function useSimpleAccount(place: WorkspacePlace, owner: string | null, archived?: ArchivedBots): SimpleAccount {
+export function useSimpleAccount(place: WorkspacePlace, archived?: ArchivedBots): SimpleAccount {
   const needsYou = useAutomationNeedingYou();
-  return { place, owner, automationsNeedYou: needsYou !== null, needsYou, archived };
+  return { place, automationsNeedYou: needsYou !== null, needsYou, archived };
 }
 
 /** `circle` is the phone's round avatar button at the top of the bot list. */
@@ -498,7 +497,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const usageDisplay = useUsageDisplay();
   const engineUsage = usePlanUsageSummary(simple && menuOpen && window.duskDesktop?.remoteClient?.active !== true, usageDisplay);
   const phone = useSidebarPhoneStatus();
-  const connectPhone = useConnectPhoneEntry(state.config?.cloudHome === true);
+  const connectPhone = useConnectPhoneEntry();
   const update = useServerUpdateItem(true);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [phoneAppOpen, setPhoneAppOpen] = useState(false);
@@ -637,7 +636,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         open
         onClose={() => setPhoneAppOpen(false)}
         remote={remote}
-        cloudHome={state.config?.cloudHome === true}
       />}</AnimatePresence>
     </>
   );

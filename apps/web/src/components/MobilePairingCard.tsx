@@ -66,9 +66,8 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const retryable = (cause: unknown) => !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500);
 
-export function MobilePairingCard({ remote, cloudHome = false, direct, children }: {
+export function MobilePairingCard({ remote, direct, children }: {
   remote: boolean;
-  cloudHome?: boolean;
   /** lays the pieces out; null when this workspace may not link phones */
   children?: (phone: PhoneParts | null) => ReactNode;
   /** the code at once, for either phone, with no linked phones or phone picker around it; Done after a link calls onDone */
@@ -275,7 +274,7 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
     }
   }
 
-  if (hidden || cloudHome) return children ? <>{children(null)}</> : null;
+  if (hidden) return children ? <>{children(null)}</> : null;
   const expired = offer !== null && offer.expiresAt <= now;
   const linked = pairedName !== null;
   const hasPhones = (devices?.length ?? 0) > 0;

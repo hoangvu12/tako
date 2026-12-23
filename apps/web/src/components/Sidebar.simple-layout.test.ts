@@ -91,7 +91,7 @@ beforeEach(() => {
     sections: ["Work"],
   };
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 800, duskDesktop: undefined, setTimeout, clearTimeout }));
-  vi.stubGlobal("document", { body: {} });
+  vi.stubGlobal("document", { body: {}, documentElement: { dataset: { reducedMotion: "true" } } });
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => fixture.storage.get(key) ?? null,
     setItem: (key: string, value: string) => { fixture.storage.set(key, value); },

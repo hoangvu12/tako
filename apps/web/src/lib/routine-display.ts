@@ -45,15 +45,15 @@ export function routineNextLabel(routine: Routine): string {
   return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: routineDateTime(routine.nextRunAt) });
 }
 
-export function routineRunsOn({ roomGoal, runOn, computer, cloudHome }: {
-  roomGoal: boolean; runOn?: string; computer?: string | null; cloudHome: boolean;
+export function routineRunsOn({ roomGoal, runOn, computer }: {
+  roomGoal: boolean; runOn?: string; computer?: string | null;
 }): { label: string; hint: string } {
-  const hint = t(cloudHome ? "routines.runsOn.cloudHomeHint" : "routines.runsOn.localHint");
-  if (roomGoal) return { label: t(cloudHome ? "routines.runsOn.teamCloudHome" : "routines.runsOn.team"), hint };
-  if (runOn === "cloud") return { label: t("routines.runsOn.cloudDesktop"), hint: t(cloudHome ? "routines.runsOn.cloudDesktopHintCloudHome" : "routines.runsOn.cloudDesktopHint") };
+  const hint = t("routines.runsOn.localHint");
+  if (roomGoal) return { label: t("routines.runsOn.team"), hint };
+  if (runOn === "cloud") return { label: t("routines.runsOn.cloudDesktop"), hint: t("routines.runsOn.cloudDesktopHint") };
   if (computer === "cloud") return { label: t("routines.runsOn.botCloud"), hint };
-  if (computer === "vm" && !cloudHome) return { label: t("routines.runsOn.botVm"), hint };
-  return { label: t(cloudHome ? "routines.runsOn.cloudHome" : "routines.runsOn.local"), hint };
+  if (computer === "vm") return { label: t("routines.runsOn.botVm"), hint };
+  return { label: t("routines.runsOn.local"), hint };
 }
 
 const clockText = (time: string) => {

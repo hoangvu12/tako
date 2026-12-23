@@ -13,6 +13,7 @@ import { launchVerificationServer, runControlDusk, type VerificationServer } fro
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { encodePng } from "./png.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
+import { tripsPictureRoute } from "./chat-gallery/design-picture-route.ts";
 import { GALLERY_IMAGE, GALLERY_WIDE_IMAGE, SCENARIOS } from "./chat-gallery/fixtures.ts";
 import type { LayoutIssue } from "./chat-gallery/layout-audit.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
@@ -69,7 +70,7 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
         if (name !== GALLERY_IMAGE && name !== GALLERY_WIDE_IMAGE) { res.statusCode = 404; res.end(); return; }
         res.setHeader("content-type", "image/png");
         res.end(name === GALLERY_IMAGE ? photo : wide);
-      } }],
+      } }, await tripsPictureRoute()],
     });
     const { previewUrl } = preview;
     const lanes = await Promise.all(Array.from({ length: Math.min(uiLanes(), shots.length) }, async (_, n) => {

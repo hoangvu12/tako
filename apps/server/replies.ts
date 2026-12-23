@@ -1,7 +1,7 @@
 import { reactionAnswer } from "../../packages/shared/reactions.ts";
 import type { UiCardAction } from "../../packages/shared/ui-card.ts";
 import type { WidgetAction } from "../../packages/shared/widget.ts";
-import { contextText } from "./delta-context.ts";
+import { contextText, saysText } from "./delta-context.ts";
 import { cardRecords } from "./records-block.ts";
 import { quotedAttachmentLines } from "./reply-attachments.ts";
 import type { Message } from "./store.ts";
@@ -75,7 +75,7 @@ export function replyTargetIn(messages: readonly Message[], value: unknown): Mes
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw Object.assign(new Error("replyToId must be a message id"), { status: 400 });
   const target = messages.find((message) => message.id === value);
-  if (!target || (target.kind !== "text" && target.kind !== "widget" && target.kind !== "app" && target.kind !== "ui") || (!target.text?.trim() && !shownAttachment(target))) {
+  if (!target || !saysText(target) || (!target.text?.trim() && !shownAttachment(target))) {
     throw Object.assign(new Error("the message being replied to is no longer available"), { status: 404 });
   }
   return target;

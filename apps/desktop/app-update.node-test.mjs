@@ -618,16 +618,16 @@ test("the app is held out of App Nap while it downloads and installs, and let go
   }
 });
 
-test("My Cloud's page, once it is home, hears this app's own update and may restart into it, as this computer's page does", () => {
+test("the chosen server's page hears this app's own update and may restart into it, as this computer's page does", () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
   const preload = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
-  assert.match(/const HOME_PAGE = \[([^\]]*)\]/.exec(preload)?.[1] ?? "", /"appUpdate"/, "the home page's bridge has appUpdate");
+  assert.match(/const PLACE_PAGE = \[([^\]]*)\]/.exec(preload)?.[1] ?? "", /"appUpdate"/, "that page's bridge has appUpdate");
   for (const channel of ["state", "restart", "download", "open", "move", "seen"]) {
     assert.match(main, new RegExp(`ipcMain\\.handle\\("app-update:${channel}", localOrAppPage\\("app-update:${channel}",`), channel);
   }
   const tell = /const tellAppUpdate = (.*)$/m.exec(main)?.[1] ?? "";
-  assert.match(tell, /senderIsLocal\(page\) \|\| appUpdatePage\(page\)/, "a ready update is pushed to the home page too");
-  assert.match(main, /const appUpdatePage = event => homeWindow\.homePage\(event\) \|\|/, "My Cloud's home is one of the pages that may");
+  assert.match(tell, /senderIsLocal\(page\) \|\| appUpdatePage\(page\)/, "a ready update is pushed to that page too");
+  assert.match(main, /const appUpdatePage = event => Boolean\(activePageOrigin\(event\)\)/, "besides this computer's page, only the chosen server's may");
 });
 
 test("a release with a block map is fetched as a delta from the update this app installed, which is then removed", async () => {

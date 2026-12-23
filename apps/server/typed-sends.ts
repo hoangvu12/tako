@@ -5,14 +5,16 @@
 // falls back to the start-of-message rule.
 import { createHash } from "node:crypto";
 
-import { createPhoneSends } from "./phones/sends.ts";
-
-const sends = createPhoneSends();
+const KEPT = 500;
+const sends = new Set<string>();
 const proof = (threadId: string, sendId: string, text: string): string =>
   createHash("sha256").update(JSON.stringify([threadId, sendId, text])).digest("base64");
 
 export function noteTypedSend(threadId: string, sendId: string, text: string): void {
-  sends.note(proof(threadId, sendId, text));
+  const typed = proof(threadId, sendId, text);
+  sends.delete(typed);
+  sends.add(typed);
+  if (sends.size > KEPT) sends.delete(sends.values().next().value!);
 }
 
 /** What the person typed themselves among a turn's own lines; empty when they typed none of them. */

@@ -14,6 +14,7 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "box-uploads/<bot>": "goes along as it is",
   "skill-state/<bot>": "goes along as it is",
   "mcp-state/<bot>": "goes along as it is",
+  "designs/<bot>": "goes along as it is",
   "memory-journal/<bot>": "goes along as single files",
 
   "messages.db messages": "goes along with its chats",
@@ -121,6 +122,7 @@ export const singleFilesOf = (bot: string): string[] => [`memory-journal/${bot}.
 export const savedDataFolder = (bot: string): string => `bots/${bot}`;
 export const PAGES_FOLDER = "app-docs";
 export const documentsFolder = (bot: string): string => `bot-documents/${bot}`;
+export const designsFolder = (bot: string): string => `designs/${bot}`;
 
 export const hasSavedData = (root: string, bot: string): boolean => existsSync(join(root, savedDataFolder(bot), "data.duckdb"));
 export const hasRecordedSteps = (dataDir: string, threadId: string): boolean => existsSync(join(dataDir, "evidence", threadId));

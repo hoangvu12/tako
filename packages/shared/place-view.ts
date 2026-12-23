@@ -26,8 +26,8 @@ export type PlaceSource = "works-on" | "pin" | "auto-pin" | "routine" | "room";
 /** The next actions a place offers. Each is one button in the app and, on a
  * stored row, one sentence a phone can read. */
 export const PLACE_ACTIONS = [
-  "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "see-plan", "manage-computers",
-  "try-again", "open-my-cloud", "add-vps", "turn-on-browser", "open-team-map", "open-vm-settings",
+  "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "manage-computers",
+  "try-again", "add-vps", "turn-on-browser", "open-team-map", "open-vm-settings",
   "clear-pin", "change-routine", "open-computer-panel",
 ] as const;
 export type PlaceActionId = (typeof PLACE_ACTIONS)[number];
@@ -71,7 +71,7 @@ export interface PlaceView {
 }
 
 /** Where this server runs, as the Auto line describes it. */
-export type ServerKind = "my-cloud" | "mac" | "pc" | "linux";
+export type ServerKind = "mac" | "pc" | "linux";
 
 /** The facts a place's state is read from. */
 export interface PlaceFacts {
@@ -79,8 +79,6 @@ export interface PlaceFacts {
   place: Place | "auto" | "off";
   server: ServerKind;
   bot: string;
-  /** Desktop only: signed in to a paid dusk bot Cloud plan (the desktop bridge). */
-  plan?: boolean;
   /** Legacy inputs are accepted when reading older workspace records. */
   backend?: "box" | "vps";
   /** Whether this workspace can reach the user's own VPS. */
@@ -114,7 +112,6 @@ export interface PlaceFacts {
 /** The English catalog, mirrored by en.json. */
 export const PLACE_EN = {
   "place.view.auto.short": "Chooses for you",
-  "place.view.auto.lineMyCloud": "Uses its private desktop on your own machine when a task needs a computer.",
   "place.view.auto.lineDesktop": "Uses the built-in browser, a private desktop on this computer, or this computer's screen, whichever the task needs.",
   "place.view.auto.lineLinux": "Uses the built-in browser, or a running private desktop when a task needs one.",
   "place.view.autoTeam.short": "Shared",
@@ -125,7 +122,6 @@ export const PLACE_EN = {
   "place.view.ccToolsOff.line": "What {bot} can use doesn't include a desktop.",
   "place.view.ccSignIn.short": "Sign in first",
   "place.view.ccSignIn.line": "Sign in to {engine} first. {bot} uses it on its cloud desktop too.",
-  "place.view.ccSignIn.lineMyCloud": "Sign in to {engine} in the cloud first. {bot} uses it on its cloud desktop too.",
   "place.view.ccNew.short": "Ready",
   "place.view.ccNew.line": "{bot} gets its own private desktop on your own machine when a task needs one.",
   "place.view.ccStarting.short": "Starting…",
@@ -170,10 +166,8 @@ export const PLACE_EN = {
   "place.action.start": "Start it now",
   "place.action.wake": "Wake it now",
   "place.action.watch": "Watch",
-  "place.action.seePlan": "See your plan",
   "place.action.manageComputers": "Manage cloud desktops",
   "place.action.tryAgain": "Try again",
-  "place.action.openMyCloud": "Open the cloud",
   "place.action.addVps": "Add your own machine",
   "place.action.turnOnBrowser": "Turn on the browser",
   "place.action.openTeamMap": "Open team map",
@@ -197,10 +191,8 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   start: "Start it from the Screen panel.",
   wake: "Wake it from the Screen panel.",
   watch: "Watch it from the Screen panel.",
-  "see-plan": "See your plan on the Plan page.",
   "manage-computers": "Manage your cloud desktops in Settings → Computer.",
   "try-again": "Try again.",
-  "open-my-cloud": "Open My Cloud from the menu at the top of the sidebar.",
   "add-vps": "Add your own machine in Settings → Computer.",
   "turn-on-browser": "Turn on the built-in browser in the Screen panel.",
   "open-team-map": "Open Team map to manage it.",
@@ -257,10 +249,8 @@ const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> =
  * way on (sourceAction). Every other state's action removes its cause. */
 const PASSING: ReadonlySet<PlaceState> = new Set(["cc-unavailable", "cc-no-start", "cc-clearing", "cc-provider", "place-failed"]);
 
-/** Actions that change a setting, a sign-in or the plan: a User can't take
- * them, so the line ends "Ask an Admin to change it." instead. */
 const ADMIN_ONLY: ReadonlySet<PlaceActionId> = new Set([
-  "choose-model", "open-tools", "sign-in", "see-plan", "manage-computers", "open-my-cloud",
+  "choose-model", "open-tools", "sign-in", "manage-computers",
   "add-vps", "turn-on-browser", "open-team-map", "open-vm-settings", "change-routine",
 ]);
 /** Starting or waking a computer early: a User's own message does it, so
@@ -274,10 +264,8 @@ const ACTION_KEY: Record<PlaceActionId, PlaceKey> = {
   start: "place.action.start",
   wake: "place.action.wake",
   watch: "place.action.watch",
-  "see-plan": "place.action.seePlan",
   "manage-computers": "place.action.manageComputers",
   "try-again": "place.action.tryAgain",
-  "open-my-cloud": "place.action.openMyCloud",
   "add-vps": "place.action.addVps",
   "turn-on-browser": "place.action.turnOnBrowser",
   "open-team-map": "place.action.openTeamMap",
@@ -339,9 +327,8 @@ function sourceAction(source: PlaceSource, state: PlaceState): PlaceActionId | n
 function lineKey(state: PlaceState, server?: ServerKind): PlaceKey {
   const segment = STATE[state].key;
   if (state === "auto") {
-    return server === "my-cloud" ? "place.view.auto.lineMyCloud" : server === "linux" ? "place.view.auto.lineLinux" : "place.view.auto.lineDesktop";
+    return server === "linux" ? "place.view.auto.lineLinux" : "place.view.auto.lineDesktop";
   }
-  if (state === "cc-sign-in" && server === "my-cloud") return "place.view.ccSignIn.lineMyCloud";
   return `place.view.${segment}.line` as PlaceKey;
 }
 

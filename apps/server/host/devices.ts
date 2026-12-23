@@ -1,19 +1,14 @@
-// The person's own devices behind the one device MCP server: their paired phones (apps/server/host/phones.ts) and their Mac
-// (apps/server/mac-control/host.ts). Same shape as the phones alone, so a turn mounts, prompts and answers both through it.
-import type { PhoneBot, PhonePlace } from "../phones/access.ts";
-import { PHONE_INSTRUCTIONS } from "../phones/instructions.ts";
 import { botFile, computerFile } from "../mac-control/files.ts";
-import { createMacControl, type MacControl, type MacControlDeps } from "../mac-control/host.ts";
+import { createMacControl, type MacControlDeps } from "../mac-control/host.ts";
+import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
+import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import type { BotRecord } from "../store.ts";
-import { PASS } from "../routes/table.ts";
 import type { PromptPart } from "../system-prompt.ts";
-import type { Phones } from "./phones.ts";
 
 type Turn = { botId: string; threadId: string; generation: string };
 
-export interface DevicesDeps extends Pick<MacControlDeps, "dataDir" | "offered" | "enabled" | "setEnabled" | "ownerOrAdmin" | "active" | "log"> {
-  phones: Phones;
+export interface DevicesDeps extends Pick<MacControlDeps, "dataDir" | "offered" | "enabled" | "setEnabled" | "ownerOrAdmin" | "active" | "log" | "ownsTurn"> {
   sessions: Pick<SessionRegistry, "isLive">;
   bot(id: string): BotRecord | null | undefined;
   fileRoots(botId: string, threadId: string): string[];
@@ -22,12 +17,13 @@ export interface DevicesDeps extends Pick<MacControlDeps, "dataDir" | "offered" 
   /** Where the bot's cloud computer runs: the docker arguments that reach it and its container. */
   computer(bot: BotRecord): { dockerArgs(args: string[]): string[]; container: string } | null;
   run(args: string[], timeoutMs: number): Promise<{ stdout: string }>;
+  mint(botId: string, turn: { threadId: string; generation: string }): string;
+  harnessUrl: string;
 }
 
-/** The phones with the owner's Mac beside them, wired from apps/server/index.ts. */
-export function createDevices(deps: DevicesDeps): Devices {
+export function createDevices(deps: DevicesDeps) {
   const mac = createMacControl({
-    ...deps, bot: deps.bot, turnOwner: deps.phones.turnOwner,
+    ...deps,
     live: (auth) => auth.kind !== "session" || deps.sessions.isLive(auth.session.id),
     openFile: (turn, source) => botFile({ roots: deps.fileRoots(turn.botId, turn.threadId), attachmentsDir: deps.attachmentsDir, attachmentInThread: (path) => deps.attachmentInThread(turn.threadId, path) }, source),
     computerFile: (botId, source) => {
@@ -37,44 +33,25 @@ export function createDevices(deps: DevicesDeps): Devices {
       return computerFile((args) => deps.run(place.dockerArgs(args), 90_000), place.container, source);
     },
   });
-  return withMacControl(deps.phones, mac, deps.bot);
-}
-
-export type Devices = Omit<Phones, "handle"> & { handle(body: unknown, capability: Turn, assertActive: () => void): Promise<unknown> };
-
-export function withMacControl(phones: Phones, mac: MacControl, botById: (id: string) => BotRecord | null | undefined): Devices {
   return {
-    ...phones,
     integration(bot: BotRecord, turn: { threadId: string; generation: string }) {
-      return phones.integration(bot, turn) ?? (mac.mounts(bot, { botId: bot.id, ...turn }) ? phones.deviceMount(bot, turn) : null);
+      return mac.mounts(bot, { botId: bot.id, ...turn }) ? {
+        command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "device"],
+        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("device")]: deps.mint(bot.id, turn), DUSK_HARNESS_URL: deps.harnessUrl },
+      } : null;
     },
-    promptParts(bot: PhoneBot & { macControl?: boolean }, input: { mounted: boolean; offered: boolean; turn: Turn; place: PhonePlace }): PromptPart[] {
-      const phoneParts = phones.promptParts(bot, { ...input, mounted: input.mounted && phones.mounts(bot, input.turn) });
-      return [...phoneParts, input.mounted ? mac.promptPart(bot, input.turn) : { id: "mac", label: "Your Mac", text: "" }];
-    },
-    previewParts(bot: PhoneBot & { macControl?: boolean }, offered: boolean): PromptPart[] {
-      return [...phones.previewParts(bot, offered), ...(offered ? [mac.previewPart(bot)] : [])];
-    },
+    promptPart: (bot: BotRecord, mounted: boolean, turn: Turn): PromptPart => (mounted ? mac.promptPart(bot, turn) : { id: "mac", label: "Your Mac", text: "" }),
+    previewParts: (bot: BotRecord, offered: boolean): PromptPart[] => (offered ? [mac.previewPart(bot)] : []),
     async handle(body: unknown, capability: Turn, assertActive: () => void) {
       const request = (body ?? {}) as { method?: unknown; params?: unknown };
       if (request.method === "tools/list") {
         assertActive();
-        const live = botById(capability.botId);
-        const phone = live && phones.mounts(live, capability) ? await phones.handle(body, capability, assertActive) as { tools: unknown[] } : { tools: [] };
-        const macTools = mac.tools(capability);
-        return { tools: [...phone.tools, ...macTools], instructions: [phone.tools.length ? PHONE_INSTRUCTIONS : "", macTools.length ? mac.instructions() : ""].filter(Boolean).join(" ") };
+        return { tools: mac.tools(capability), instructions: mac.instructions() };
       }
-      if (request.method === "tools/call" && mac.handles((request.params as { name?: unknown } | undefined)?.name)) {
-        return mac.call(request.params, capability, assertActive);
-      }
-      return phones.handle(body, capability, assertActive);
+      if (request.method !== "tools/call") throw Object.assign(new Error("unsupported device method"), { status: 400 });
+      return mac.call(request.params, capability, assertActive);
     },
-    routes: async (ctx) => {
-      return await mac.routes(ctx) === PASS ? phones.routes(ctx) : undefined;
-    },
-    close() {
-      mac.close();
-      phones.close();
-    },
+    routes: mac.routes,
+    close: mac.close,
   };
 }

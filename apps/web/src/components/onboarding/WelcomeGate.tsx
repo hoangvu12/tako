@@ -6,7 +6,7 @@ import { LOCAL_VIEWER, useWelcomeOnScreen, welcomeDue, welcomeViewer, type Welco
 import { PHONE_LAYOUT } from "@/lib/use-media-query";
 import { api, useStore } from "@/state/store";
 import { focusComposerWhenShown } from "../AskCard";
-import { PANEL_DOCKS_AT } from "../PanelSlot";
+import { PANEL_DOCKS_AT } from "../SideColumn";
 import { lazyScreen } from "../lazy-screen";
 
 export const WelcomeFlowScreen = lazyScreen("WelcomeFlow", async () => (await import("./WelcomeFlow")).WelcomeFlow);

@@ -5,39 +5,21 @@ import { automationStatus, runLine } from "./automations";
 import { isLimitSkip, routineRunLabel, routineRunTone, routineRunsOn } from "./routine-display";
 
 describe("where a routine runs", () => {
-  it("on the Cloud, every routine runs on schedule even when the person's computer is off", () => {
-    expect(routineRunsOn({ roomGoal: false, cloudHome: true })).toEqual({
-      label: "The cloud", hint: "Runs on schedule, even when your computer is off.",
-    });
-    expect(routineRunsOn({ roomGoal: false, runOn: "cloud", cloudHome: true })).toEqual({
-      label: "Cloud desktop", hint: "Runs the whole job on the bot's cloud desktop, even when your computer is off.",
-    });
-    expect(routineRunsOn({ roomGoal: false, computer: "cloud", cloudHome: true })).toEqual({
-      label: "The bot's cloud desktop", hint: "Runs on schedule, even when your computer is off.",
-    });
-    expect(routineRunsOn({ roomGoal: true, cloudHome: true })).toEqual({
-      label: "The cloud, with the whole group", hint: "Runs on schedule, even when your computer is off.",
-    });
-    expect(routineRunsOn({ roomGoal: false, computer: "vm", cloudHome: true }).label).toBe("The cloud");
-  });
-
   it("on a desktop, a routine starts while dusk bot is open there", () => {
-    expect(routineRunsOn({ roomGoal: false, cloudHome: false })).toEqual({
+    expect(routineRunsOn({ roomGoal: false })).toEqual({
       label: "This computer", hint: "Starts while Takodachi is open here.",
     });
-    expect(routineRunsOn({ roomGoal: false, runOn: "cloud", cloudHome: false })).toEqual({
+    expect(routineRunsOn({ roomGoal: false, runOn: "cloud" })).toEqual({
       label: "Cloud desktop", hint: "Runs the whole job on the bot's cloud desktop while Takodachi is open.",
     });
-    expect(routineRunsOn({ roomGoal: false, computer: "vm", cloudHome: false }).label).toBe("The bot's private desktop");
-    expect(routineRunsOn({ roomGoal: true, cloudHome: false }).label).toBe("This computer, with the whole group");
+    expect(routineRunsOn({ roomGoal: false, computer: "vm" }).label).toBe("The bot's private desktop");
+    expect(routineRunsOn({ roomGoal: true }).label).toBe("This computer, with the whole group");
   });
 
   it("never names retired desktop provider or a cloud runner", () => {
-    for (const cloudHome of [true, false]) {
-      for (const input of [{ runOn: "cloud" }, { computer: "cloud" }, {}]) {
-        const { label, hint } = routineRunsOn({ roomGoal: false, cloudHome, ...input });
-        expect(`${label} ${hint}`).not.toMatch(/\x62oat|runner|VM\b/i);
-      }
+    for (const input of [{ runOn: "cloud" }, { computer: "cloud" }, {}]) {
+      const { label, hint } = routineRunsOn({ roomGoal: false, ...input });
+      expect(`${label} ${hint}`).not.toMatch(/\x62oat|runner|VM\b/i);
     }
   });
 });

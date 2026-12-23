@@ -9,19 +9,26 @@ const AskInScreen = createContext<Ask | null>(null);
 
 export const useAskOnBotDevice = (): Ask => useContext(AskInScreen) ?? askConfirm;
 
-export function AsksOnDevice({ of, children }: { of: Pick<Bot | Group, "id" | "device" | "deviceOffline">; children: ReactNode }) {
+type Owner = Pick<Bot | Group, "id" | "device" | "deviceOffline">;
+
+export function useAskDialog(of: Owner | undefined): [ask: Ask, dialog: ReactNode] {
   const [asked, setAsked] = useState<{ request: ConfirmRequest; settle: (confirmed: boolean) => void; open: boolean } | null>(null);
   const ask = useCallback<Ask>((request) => new Promise((settle) => setAsked({ request, settle, open: true })), []);
-  useEffect(() => () => setAsked(null), [of.id]);
+  useEffect(() => () => setAsked(null), [of?.id]);
   useEffect(() => () => asked?.settle(false), [asked]);
   const answer = (confirmed: boolean) => {
     asked?.settle(confirmed);
     setAsked(asked && { ...asked, open: false });
   };
+  return [ask, asked && <ConfirmDialog {...asked.request} offWithDeviceOf={of} open={asked.open} onCancel={() => answer(false)} onConfirm={() => answer(true)} onClosed={() => setAsked(null)} />];
+}
+
+export function AsksOnDevice({ of, children }: { of: Owner; children: ReactNode }) {
+  const [ask, dialog] = useAskDialog(of);
   return (
     <AskInScreen value={ask}>
       {children}
-      {asked && <ConfirmDialog {...asked.request} offWithDeviceOf={of} open={asked.open} onCancel={() => answer(false)} onConfirm={() => answer(true)} onClosed={() => setAsked(null)} />}
+      {dialog}
     </AskInScreen>
   );
 }

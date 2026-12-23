@@ -138,14 +138,11 @@ export function ComputerPanel({
   fullscreen,
   inline = false,
   visible = true,
-  addComputer = true,
   onReport,
 }: {
   bot: Bot;
   inline?: boolean;
   visible?: boolean;
-  /** Inline, with no computer to show: offer to add one (dusk cloud). Off, it draws nothing and reports `noComputer`. */
-  addComputer?: boolean;
   /** Inline: the screen's stage and the server's own words for a problem, for the tab's status and its Advanced. */
   onReport?: (report: InlineReport) => void;
   /** Grok's full view of the screen over the whole window, opened from the bot panel; `wake` wakes a sleeping desktop. */
@@ -177,7 +174,7 @@ export function ComputerPanel({
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
   const localSelectable = placeOffered("local", state.config) && localComputerSelectable({ capabilities, providerSupportsLocal });
   const localDisabledReason = localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse, device });
-  const placeSeat = usePlaceSeat(state.config, capabilities.host.platform);
+  const placeSeat = usePlaceSeat(capabilities.host.platform);
   const canManageCloud = placeSeat.role === "admin" && (livePlace === "cloud" || livePlace === "auto");
   const canManageVm = placeSeat.role === "admin" && profileBot.computer === "vm" && livePlace === "vm";
   const [phase, setPhase] = useState<Phase>("checking");
@@ -1244,10 +1241,9 @@ export function ComputerPanel({
       else if (wakeVm) void runVmAction("vm-start");
       else { setError(null); setRetry(value => value + 1); }
     };
-    // no computer to show: the bot gets its own (from the browser it was set to), or one is added where that is offered
     const noComputer = phase === "browser" || phase === "auto-unavailable" || (phase === "off" && profileBot.computer !== "off");
     const ownComputer = noComputer && profileBot.computer === "browser" && Boolean(state.config?.vps?.configured);
-    if (noComputer && !ownComputer && !addComputer && !remoteFrame) {
+    if (noComputer && !ownComputer && !remoteFrame) {
       return onReport ? <InlineReporter stage="asleep" detail={null} noComputer onReport={onReport} /> : null;
     }
     const needsAdmin = placeSeat.role !== "admin" && (noComputer || phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "vps-incompatible");
@@ -1257,11 +1253,11 @@ export function ComputerPanel({
       else if (wakeVm) void runVmAction("vm-start");
       else if (ownComputer) { updateComputerSelection({ computer: null }); setQueuedWake(wakeKey); }
       else if (phase === "vps-incompatible" && problem) fix(problem.fix, problem.keepsFiles);
-      else if (noComputer || phase === "vps-unconfigured") openConnectionSettings();
+      else if (phase === "vps-unconfigured") openConnectionSettings();
       else setRetry(value => value + 1);
     };
     const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud || wakeVm || ownComputer ? t("botPanel.screen.wake")
-      : needsAdmin ? t("place.askAdmin") : noComputer ? t("computer.simple.addCloud")
+      : needsAdmin ? t("place.askAdmin")
       : phase === "vps-incompatible" && problem ? t(problem.line, { name: bot.name }) : screenLine;
     const frame = remoteFrame ?? (localPicture && liveLocal.stream
       ? <LiveScreenVideo stream={liveLocal.stream} playing={pageVisible} className="absolute inset-0 size-full object-contain" />
@@ -1284,7 +1280,7 @@ export function ComputerPanel({
               aria-label={frameActionLabel}
               className={COMPUTER_WAKE_BUTTON_CLASS}>
               <AsleepMascot bot={bot} />
-              <span className="max-w-[80%] font-medium text-ink">{needsAdmin || noComputer && !ownComputer ? frameActionLabel : checking || ownComputer || phase === "vps-stopped" ? t("botPanel.screen.resting") : frameActionLabel}</span>
+              <span className="max-w-[80%] font-medium text-ink">{needsAdmin ? frameActionLabel : checking || ownComputer || phase === "vps-stopped" ? t("botPanel.screen.resting") : frameActionLabel}</span>
             </button>
           )}
           {wakingShown ? wakingView() : null}
@@ -1665,7 +1661,6 @@ export function ComputerPanel({
   );
 }
 
-/** `noComputer`: nothing drawn, as the bot has no computer here and none is offered (`addComputer` off). */
 export interface InlineReport { stage: "screen" | "loading" | "asleep" | "off"; detail: string | null; noComputer: boolean }
 
 function InlineReporter({ stage, detail, noComputer, onReport }: InlineReport & { onReport: (report: InlineReport) => void }) {

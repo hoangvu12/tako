@@ -33,6 +33,7 @@ import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
 import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
 import { callReactTool, REACT_TOOL } from "./agents-react-tool.ts";
 import { callPurchaseTool, PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
+import { callDesignTool, DESIGN_TOOL_NAMES } from "./agents-design-tools.ts";
 import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { callJobTool, JOB_TOOL } from "./agents-job-tools.ts";
@@ -66,9 +67,11 @@ export interface ToolCallContext {
 export interface ToolCallResult {
   text: string;
   isError?: boolean;
-  passthrough?: Json;
+  images?: McpImage[];
   structured?: Json;
 }
+
+export interface McpImage { type: "image"; mimeType: string; data: string }
 
 export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal): ToolCallContext {
   const profile = catalogProfileFromEnv(env);
@@ -296,6 +299,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === REACT_TOOL) return callReactTool(args, context);
   if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(name, args, context);
   if (DOCUMENT_TOOL_NAMES.has(name)) return callDocumentTool(name, args, context);
+  if (DESIGN_TOOL_NAMES.has(name)) return callDesignTool(name, args, context);
   if (name === STATUS_TOOL) return callStatusTool();
   if (name === SEND_MESSAGE_TOOL) return callSendMessageTool(args, context.client);
   if (name === MESSAGE_THREAD_TOOL) return callMessageThread(args, context);
@@ -318,7 +322,10 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const call = coordinateCall(args);
     if ("text" in call) return call;
     const { canonical, ids, brief, expecting } = call;
-    if (typeof canonical.device === "string" && canonical.device.trim()) return coordinateRemoteBots(canonical.device, ids, canonical, brief, context);
+    if (typeof canonical.device === "string" && canonical.device.trim()) {
+      const remote = await coordinateRemoteBots(canonical.device, ids, canonical, brief, context);
+      if (!("here" in remote)) return remote;
+    }
     const r = await api("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify({
       groupId: canonical.group_id, botIds: ids, message: brief, expecting: expecting || undefined,
       reason: typeof canonical.reason === "string" && canonical.reason.trim() ? canonical.reason.trim() : undefined,
@@ -661,7 +668,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       return { text: `${r.label ?? CREDENTIAL_TARGETS[credentialId].label} is already configured. Continue the task.` };
     }
     if (credentialId === "onePasswordToken") {
-      return { text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is ready: the person pastes it into its card in Takodachi, on their computer or in My Cloud, and Takodachi checks it with 1Password before keeping it. End this turn; Takodachi will resume the task after they save or decline. Never ask them to paste the token into chat, and never pass it to a command line.` };
+      return { text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is ready: the person pastes it into its card in Takodachi, and Takodachi checks it with 1Password before keeping it. End this turn; Takodachi will resume the task after they save or decline. Never ask them to paste the token into chat, and never pass it to a command line.` };
     }
     return {
       text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is now in this conversation, and the person was notified. The desktop app and a freshly QR-paired mobile app show its secure entry card; older mobile pairings explain how to pair again or finish on the computer. End this turn; Takodachi will resume the task after the user saves or declines. Never ask them to paste the key into chat.`,

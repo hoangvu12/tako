@@ -7,6 +7,7 @@ import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../pac
 import { uiCardAction, type UiCardPayload } from "../../../packages/shared/ui-card";
 import { UI_DUSK_CATALOG } from "../../../packages/shared/ui-card-functions";
 import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
+import { tripsCard } from "./design-samples";
 import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow } from "./ui-card-samples";
 
 export const GALLERY_IMAGE = "gallery-photo.png";
@@ -381,6 +382,21 @@ const RAW_SCENARIOS: GalleryScenario[] = [
         { kind: "file", path: "report.pdf", mime: "application/pdf", name: "report.pdf" },
         { kind: "file", path: "data.csv", mime: "text/csv", name: `${"quarterly-numbers-".repeat(5)}.csv` },
       ] }),
+      user("Thanks"),
+    ],
+  },
+  {
+    id: "designs",
+    title: "The Design card: before its first picture, while it is worked on, done, stopped, a long name and a picture that is gone",
+    messages: (botId) => [
+      user("Can you design an app for planning weekend trips?"),
+      row("design", { design: tripsCard(botId, "working", { picture: undefined }) }),
+      row("design", { design: tripsCard(botId, "working") }),
+      bot("Here are three Screens: today, a trip and its packing list."),
+      row("design", { design: tripsCard(botId, "done") }),
+      user("Make the trip Screen lighter"),
+      row("design", { design: tripsCard(botId, "stopped", { name: LONG_SENTENCE }) }),
+      row("design", { design: tripsCard(botId, "done", { picture: { file: "gone.png", w: 1200, h: 750 } }) }),
       user("Thanks"),
     ],
   },

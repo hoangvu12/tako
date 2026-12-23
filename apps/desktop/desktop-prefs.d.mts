@@ -4,10 +4,8 @@ export interface DesktopNoticesState {
   /** Notices this desktop has shown and someone closed, on whichever page of its window; This computer's own workspace
    * record counts too (an earlier close of the What's new popup). */
   seen: string[];
-  /** This desktop sells dusk cloud: the installed app, not a branded build, not connected to another computer. */
-  cloud: boolean;
 }
-/** On every page this desktop's window shows: this computer's, My Cloud's or another saved server's. */
+/** On every page this desktop's window shows: this computer's or a saved server's. */
 export interface DesktopNoticesBridge {
   state(): Promise<DesktopNoticesState>;
   seen(id: string): Promise<void>;
@@ -55,8 +53,7 @@ export declare function registerDesktopPrefs(options: {
   ipcMain: { handle(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown): void; on(channel: string, listener: (event: { returnValue?: unknown }) => void): void };
   read(): unknown;
   write(value: unknown): void;
-  page(event: unknown): "local" | "cloud" | "server" | null;
-  cloudOffered(): Promise<boolean>;
+  page(event: unknown): "local" | "server" | null;
   localConfig?(): unknown;
   languageChanged?(language: string, sender: unknown): void;
   /** The window's frame: `made()`, the frame the window was made with (null before it is); `restarts`, a change waits for

@@ -52,7 +52,7 @@ test("the box's words and timings are fixed", () => {
     serverDown: "Open Takodachi to talk",
     starting: "The app is still starting. Try again in a moment.",
     noDusk: "Set up your helper first, then try again.",
-    moved: "Your bots live on dusk cloud now: talk to them there",
+    moved: "Your bots moved to your server: talk to them there",
     permission: "Talking needs Microphone + Speech Recognition access in System Settings → Privacy & Security.",
     micOff: "Turn on the microphone for Takodachi in System Settings → Privacy & Security.",
     dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
@@ -185,7 +185,7 @@ test("a server that can't take asks says why and stops listening: down, still st
     ["server-down", "Open Takodachi to talk"],
     ["starting", TALK_TEXT.starting],
     ["no-dusk", TALK_TEXT.noDusk],
-    ["moved", "Your bots live on dusk cloud now: talk to them there"],
+    ["moved", "Your bots moved to your server: talk to them there"],
   ];
   for (const [code, text] of notices) {
     const h = harness({ prepare: async () => { throw new TalkServerError(code); } });

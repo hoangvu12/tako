@@ -66,26 +66,23 @@ const stubBot = {
 describe("opensBrowserTakeoverDirectly", () => {
   it("opens directly for local Mac/PC bots using auto (undefined), local, or browser computer modes", () => {
     expect(opensBrowserTakeoverDirectly({ id: "b1" }, {})).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: undefined }, { config: { cloudHome: false } })).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "local" }, { config: { cloudHome: false } })).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "browser" }, { config: { cloudHome: false } })).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: undefined }, {})).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "local" }, {})).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "browser" }, {})).toBe(true);
   });
 
   it("falls back to the computer sheet for disabled, off, VM, or cloud desktop bots unless browser help is active", () => {
     expect(opensBrowserTakeoverDirectly({ id: "b1", browser: false }, {})).toBe(false);
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "off" }, {})).toBe(false);
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "vm" }, {})).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, { config: { cloudHome: true } })).toBe(false);
     // a ready NAS desktop picked on a Mac or PC host opens that desktop, not the browser
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, { config: { cloudHome: false, vps: { configured: true } } })).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud", vpsAlias: "nas" }, { config: { cloudHome: false } })).toBe(false);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, { config: { vps: { configured: true } } })).toBe(false);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud", vpsAlias: "nas" }, {})).toBe(false);
     // with no desktop of its own yet, "cloud" on this computer still opens the browser
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, { config: { cloudHome: false } })).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: undefined }, { config: { cloudHome: true } })).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "browser" }, { config: { cloudHome: true } })).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, {})).toBe(true);
     expect(opensBrowserTakeoverDirectly(
       { id: "b1", computer: "cloud" },
-      { config: { cloudHome: true }, computerControl: { b1: { help: { place: "browser" } } } },
+      { config: { vps: { configured: true } }, computerControl: { b1: { help: { place: "browser" } } } },
     )).toBe(true);
   });
 });

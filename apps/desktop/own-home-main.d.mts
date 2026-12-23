@@ -3,7 +3,7 @@ import type { OneHomeView } from "./one-home.mjs";
 /** A server of the person's own as their bots' home, chosen once. */
 export interface OwnHomeChoice { v: 1; id: string; origin: string; environmentId: string; name: string; at: number }
 /** A saved place, as main keeps it (environments.cjs). */
-export interface SavedPlace { id: string; kind: string; name: string; origin?: string; home?: true; team?: unknown; cloud?: unknown }
+export interface SavedPlace { id: string; kind: string; name: string; origin?: string }
 type Answer = { ok: boolean; status: number; body: any };
 
 export declare const OWNER_KNOWN_MS: number;
@@ -11,6 +11,7 @@ export declare const OWNER_RETRY_MS: number;
 export declare const REACH_MS: number;
 export declare const OWN_COPY_RETRY_MS: readonly number[];
 export declare const LAUNCH_GRACE_MS: number;
+export function freezeAnswer(got: Answer): { frozen: true } | { busy: string; what?: string };
 export function parseChoice(value: unknown): OwnHomeChoice | null;
 export function handSaved(entry: unknown): entry is SavedPlace & { kind: "remote"; origin: string };
 export function serverRequests(place: { origin: string }, fetchImpl: typeof fetch): {
@@ -37,11 +38,8 @@ export function installOwnHome(deps: {
   journal: { read(): unknown; write(value: unknown): void };
   choice: { read(): unknown; write(value: unknown): void };
   sendState: { read(): unknown; write(value: unknown): void };
-  /** The move to My Cloud's journal. */
-  cloudJournal(): unknown;
   /** The clean workspace: while it runs, `localRequest` answers only what this computer's own frozen copy says. */
   clean?: import("./clean-workspace.mjs").CleanWorkspace | null;
-  lend?(projects: string[], place: SavedPlace | null): Promise<unknown>;
   phone?: { paired(): boolean; stop(): Promise<void>; start(): Promise<void> };
   openHome?(place: SavedPlace): void;
   lastInput?(): number;

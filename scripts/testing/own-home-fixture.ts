@@ -44,8 +44,7 @@ export interface OwnHomeFixture {
   /** Its journal, and a look at each write before it lands: throwing there is the app killed. */
   journalFile: string;
   beforeJournalWrite: ((value: any) => void) | null;
-  /** What main asked for besides: the project folders lent with the place, the phone link, and the place opened. */
-  spies: { lent: Array<{ projects: string[]; place: string | null }>; phoneStops: number; opened: string[] };
+  spies: { phoneStops: number; opened: string[] };
   /** The app quits or is killed: its main wiring stops, this computer's server is killed, and both start again. */
   relaunch(options?: { kill?: boolean }): Promise<void>;
   /** The fetch main's requests go through: the saved places' sign-ins, as the window's session carries them. */
@@ -157,7 +156,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     write: (value: unknown) => { if (name === "own-home.json") fixture.beforeJournalWrite?.(value); writeFileSync(join(root, `${name}.tmp`), JSON.stringify(value ?? null)); renameSync(join(root, `${name}.tmp`), join(root, name)); },
   });
   const fixture = { beforeJournalWrite: null as OwnHomeFixture["beforeJournalWrite"] };
-  const spies: OwnHomeFixture["spies"] = { lent: [], phoneStops: 0, opened: [] };
+  const spies: OwnHomeFixture["spies"] = { phoneStops: 0, opened: [] };
   const asks = createLoginHandoffClient();
   // like a closed utility process's port, a desktop that already exited refuses at once, never with an unhandled error later
   const port = { postMessage: (message: unknown) => {
@@ -172,8 +171,6 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     journal: file("own-home.json"),
     choice: file("own-home-choice.json"),
     sendState: file("own-home-send.json"),
-    cloudJournal: () => null,
-    lend: async (projects, place) => { spies.lent.push({ projects, place: place?.origin ?? null }); },
     phone: { paired: () => true, stop: async () => { spies.phoneStops++; }, start: async () => {} },
     openHome: (place) => { spies.opened.push(place.origin ?? ""); },
     lastInput: () => 0,

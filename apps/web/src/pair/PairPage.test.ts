@@ -6,8 +6,7 @@ const f = vi.hoisted(() => ({ effects: [] as EffectCallback[], pair: vi.fn() }))
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useEffect: (effect: EffectCallback) => { f.effects.push(effect); } }));
 vi.mock("../lib/session", async original => ({ ...await original<typeof import("../lib/session")>(), pairWithCode: f.pair, readSessionState: vi.fn().mockResolvedValue({ kind: "unauthenticated", error: "" }) }));
 vi.mock("../components/DesktopWorkspaceSwitcher", () => ({ DesktopWorkspaceSwitcher: () => null }));
-import { IPHONE_HOME_SCREEN_HINT, inIphoneTab, PAIRING_CODE_NEEDED, PairPage, pairingCodeComplete, pairIntro, pairsAutomatically, pairTitle } from "./PairPage";
-import en from "../locales/en.json";
+import { IPHONE_HOME_SCREEN_HINT, inIphoneTab, PAIRING_CODE_NEEDED, PairPage, pairingCodeComplete, pairsAutomatically, pairTitle } from "./PairPage";
 
 const code = "ABCD-EFGH-JK23";
 const render = (initialCode: string | null) => { f.effects = []; return renderToStaticMarkup(createElement(PairPage, { initialCode })); };
@@ -51,20 +50,9 @@ it("a browser keeps the code in the form for the person to confirm", () => {
   f.effects[0]?.(); expect(f.pair).not.toHaveBeenCalled();
 });
 
-it("My Cloud says where its connection starts, never 'the code shown on the server'", () => {
-  const cloud = pairIntro({ cloudHome: true });
-  expect(cloud).toContain(`choose ${en["cloudHome.connect"]} in the Takodachi app`);
-  expect(cloud).toContain(`Settings → ${en["settings.section.cloudAccount"]}`);
-  expect(cloud).toContain("on your plan page");
-  expect(cloud).not.toContain("shown on the server");
-  expect(pairIntro({ cloudHome: false })).toContain("shown on the server");
-});
-
-it("a team's Cloud is called by the team's name, a person's own Cloud My Cloud", () => {
-  const descriptor = (capabilities: Record<string, unknown>) => ({ environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: { remoteSessions: true as const, selfUpdate: "operator" as const, ...capabilities } });
-  expect(pairTitle(descriptor({ cloudHome: true, cloudTeam: true }))).toBe("Acme Labs");
-  expect(pairTitle(descriptor({ cloudHome: true }))).toBe("My cloud");
-  expect(pairTitle(descriptor({}))).toBe("Connect to Acme Labs");
+it("is titled with the server's own name once it answered", () => {
+  const environment = { environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: { remoteSessions: true as const, selfUpdate: "operator" as const } };
+  expect(pairTitle(environment)).toBe("Connect to Acme Labs");
   expect(pairTitle(null)).toBe("Connect to this Takodachi");
 });
 

@@ -79,9 +79,8 @@ describe("J11: a failed place's row", () => {
   it("asks for your own machine wherever the bot is", () => {
     const needsKey: PlaceRow = { state: "cc-needs-key", params: { bot: "Scout" }, source: "works-on" };
     expect(show(stored(needsKey)).html).toContain(en["place.view.ccNeedsKey.line"]);
-    const seat = { server: "mac", plan: true, role: "admin", mode: "simple" } as const;
+    const seat = { server: "mac", role: "admin", mode: "simple" } as const;
     expect(placeRowViewFor(needsKey, seat)).toMatchObject({ state: "cc-needs-key", action: { id: "add-vps" } });
-    expect(placeRowViewFor(needsKey, { ...seat, server: "my-cloud" }).state).toBe("cc-needs-key");
   });
 });
 

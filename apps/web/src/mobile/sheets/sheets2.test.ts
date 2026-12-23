@@ -50,18 +50,16 @@ describe("routine results navigation", () => {
 });
 
 const place = (id: string, origin: string) => ({ id, origin, environmentId: id, label: id, transport: "https" as const, sessionRef: `token.${id}`, capabilities: {} as never, addedAt: 1, lastUsedAt: 1 });
-const records = [place("cloud", "https://d0123456789abcdef0123.dusk.bot"), place("box", "https://box.example.org")];
+const records = [place("attic", "https://attic.example.org"), place("box", "https://box.example.org")];
 
 describe("settings places", () => {
-  it("offers Remove this computer only for a computer on screen, never for a dusk cloud", () => {
+  it("offers Remove this computer only for the computer on screen", () => {
     expect(shownComputer(records, "box")?.id).toBe("box");
-    expect(shownComputer(records, "cloud")).toBeNull();
     expect(shownComputer(records, null)).toBeNull();
   });
 
-  it("names a linked dusk cloud first, else the place on screen, else nothing", () => {
-    expect(phoneIdentity(records, "box")).toEqual({ kind: "cloud", name: "cloud" });
-    expect(phoneIdentity([records[1]!], "box")).toEqual({ kind: "computer", name: "box" });
+  it("names the place on screen, else nothing", () => {
+    expect(phoneIdentity(records, "box")).toEqual({ kind: "computer", name: "box" });
     expect(phoneIdentity([], null)).toEqual({ kind: "none" });
   });
 });

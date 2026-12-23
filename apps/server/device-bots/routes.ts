@@ -29,12 +29,12 @@ import { createRemoteAutomations, type AutomationsHere } from "./automations.ts"
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
 import { createPlaces, type Holders } from "./places.ts";
 import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
-import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
+import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
 interface Chat { bots?: Wire[]; groups?: Wire[]; sections?: string[] }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "group", "group.deleted", "computer-control", "notifications.read"]);
+const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "group", "group.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted"]);
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;
@@ -42,7 +42,7 @@ const REWRITE_MS = 30_000;
 const KNOWN_NOTIFICATIONS = 2_000;
 const KEPT_NEW = 500;
 const MOVING_ASK_MS = 3_000;
-const movingNow = linkRoute("moving-now", z.object({ ids: z.array(z.string().max(200)).max(500) }), z.object({ refusal: z.string().nullable() }));
+const movingNow = linkRoute("moving-now", z.object({ ids: z.array(z.string().max(200)).max(500) }), z.object({ refusal: z.string().nullable(), livesOn: z.string().optional() }));
 const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "bot.left", "group", "group.deleted", "thread.deleted"]);
 const GONE_FROM_A_LIST = new Set(["routine.deleted", "webhook.deleted", "waits"]);
 const IN_AN_ATTACHMENTS_FOLDER = /[\\/]attachments[\\/]([A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10})$/;
@@ -60,7 +60,7 @@ export interface HostedHere {
 }
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
-  store: Pick<Store, "bots" | "group" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
+  store: Pick<Store, "bots" | "group" | "botByThread" | "groupByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
   { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
@@ -401,6 +401,16 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const body = sent ? Readable.from(sent) : hasBody ? req : undefined;
       const answer = await sendStream(deviceId, method, `${url.pathname}${url.search}`, sent ? { ...req.headers, "content-length": String(sent.length) } : req.headers, body, deps.person(auth));
       if (hasBody) reads.changedThere(deviceId);
+      const older = answer.statusCode === 404 && policy?.to === "owner" && policy.whenNotFound ? await whyNotThere(deviceId, policy.whenNotFound) : null;
+      if (older) {
+        answer.resume();
+        return ctx.json(res, older.status, { error: older.error });
+      }
+      const livesOn = message && answer.statusCode === 409 && link.devices().find((device) => !device.self && device.id === answer.headers[LIVES_ON_HEADER]);
+      if (livesOn) {
+        answer.resume();
+        return forward(livesOn.id, ctx);
+      }
       if (answer.statusCode === 502) {
         const bytes = await buffer(answer);
         const lost = String(answer.headers["content-type"]).startsWith("application/json") && bytes.includes(APP_DID_NOT_ANSWER);
@@ -612,18 +622,22 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return holder === link.id ? answerHere(ctx, `${ctx.path}${ctx.url.search}`, body) : forward(holder, ctx);
   }
 
-  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids) }));
-  async function movingRefusal(ids: readonly string[]): Promise<string | null> {
+  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids), livesOn: ids.map(movedAway).find((entry) => entry)?.to }));
+  async function askMoved(ids: readonly string[]): Promise<{ refusal?: string; livesOn?: string }> {
     const said = await Promise.all([...onlineOthers()].map((device) => link.call(device, movingNow, { ids: [...ids] }, { timeoutMs: MOVING_ASK_MS }).catch(() => null)));
-    return said.find((answer) => answer?.refusal)?.refusal ?? null;
+    return { refusal: said.find((answer) => answer?.refusal)?.refusal ?? undefined, livesOn: said.find((answer) => answer?.livesOn)?.livesOn };
   }
 
   const places = createPlaces({
-    movingRefusal,
+    askMoved,
     selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);
-      if (subject === "thread") return hostedHere.botOf(id) || here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id);
+      if (subject === "thread") {
+        const bot = store.botByThread(id);
+        if (hostedHere.botOf(id) || (bot && here(bot.id)) || store.groupByThread(id)) return link.id;
+        return owners.threads.get(id) ?? (bot ? link.id : undefined);
+      }
       return here(id) ? link.id : owners.bots.get(id) ?? movedAway(id)?.to ?? (store.bots.some((bot) => bot.id === id) ? link.id : undefined);
     },
   });
@@ -716,6 +730,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const botId = /^\/api\/bots\/([^/]+)/.exec(path)?.[1];
     const entry = botId ? movedAway(decodeURIComponent(botId)) : null;
     if (!entry) return PASS;
+    res.setHeader(LIVES_ON_HEADER, entry.to);
     return json(res, 409, { error: livesOn(entry, link.devices().find((device) => device.id === entry.to)?.name ?? "a device that is no longer linked") });
   }
 

@@ -11,7 +11,7 @@ import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { MovingBot } from "../device-bots/moving-bots.ts";
-import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
+import { deviceSupports, KEEPS_DESIGNS } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -28,7 +28,7 @@ import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
 import { savedById } from "./saved-by-id.ts";
 import { asideFolder, asideName, asideNotNeeded, removeOldAsides, setFoldersAside, writeAside } from "./set-aside.ts";
 import { bytesOf, wholeFolder } from "./whole-folder.ts";
-import { documentsFolder, foldersBesideChats, foldersOf, hasSavedData, savedDataFolder, singleFilesOf } from "./places.ts";
+import { designsFolder, documentsFolder, foldersBesideChats, foldersOf, hasSavedData, savedDataFolder, singleFilesOf } from "./places.ts";
 
 export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
@@ -240,7 +240,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
 
   type Team = { id: string; name: string };
   async function refuseOlder(team: Team): Promise<void> {
-    if (!await deviceSupports(deps.link, team.id, MOVES_WHOLE_BOTS, VERSION_MS)) throw new Error(updateFirst(team.name));
+    if (!await deviceSupports(deps.link, team.id, KEEPS_DESIGNS, VERSION_MS)) throw new Error(updateFirst(team.name));
   }
 
   type MoveSession = ReturnType<typeof failFastSession>;
@@ -288,8 +288,6 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       local: (route, init) => self.fetch(init?.method ?? "GET", route),
       cloud: {
         origin: () => `http://${team.id}`,
-        asleep: () => false,
-        read: async (route) => { const answer = await link.call("GET", route); return Response.json(answer.body, { status: answer.status }); },
         open: async () => link,
       },
       handoff: async () => { throw new Error("A bot moving between devices carries no secrets."); },
@@ -323,7 +321,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     await hold(bot, team);
     await refuseNews(bot, team, told, true);
     const routines = (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot && routine.target === "bot");
-    const folder = await sendFolder(bot, team, link, [`workspaces/${bot}`, documentsFolder(bot)]);
+    const folder = await sendFolder(bot, team, link, [`workspaces/${bot}`, documentsFolder(bot), designsFolder(bot)]);
     const parcel = await stageMainBot({ bot: deps.store.bot(bot)!, to: team.id, dataDir: deps.dataDir, routines, parcels: deps.parcels, self, stage: link.stage });
     return { parcel, folder };
   }

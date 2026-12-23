@@ -34,9 +34,6 @@ export function coordinateCall(args: Json): CoordinateCall | ToolCallResult {
       isError: true,
     };
   }
-  if (typeof canonical.device === "string" && canonical.device.trim() && canonical.isolation === "worktree") {
-    return { text: 'Isolation "worktree" works only for teammates on this computer. Use isolation "shared".', isError: true };
-  }
   const fresh = canonical.answers === undefined;
   const brief = fresh ? peerBrief(canonical.message as string, canonical) : canonical.message as string;
   const oversized = oversizedBrief(brief);

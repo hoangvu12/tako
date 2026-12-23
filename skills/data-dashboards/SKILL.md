@@ -1,6 +1,6 @@
 ---
 name: data-dashboards
-description: "Build a fast, good-looking page: a data dashboard, or any page made with show_html (a landing page, a pricing page, a tool), in this chat. Use when the person asks for a dashboard, charts or KPIs on a page, a page or mock-up to look at, or a data page to keep up to date."
+description: "Build a fast, good-looking page: a data dashboard, or any page to use, made with show_html, in this chat. Use when the person asks for a dashboard, charts or KPIs on a page, a tool or page to use, or a data page to keep up to date."
 ---
 
 # Data dashboards and pages
@@ -9,6 +9,9 @@ A page made with `show_html` shows in the chat as one card. The person watches i
 its versions, opens it full screen, and points at a part to change: their next
 message then says what they pointed at (a tag, its text, a CSS selector and a bit of its HTML). Change exactly
 that with `show_html` and the page's `app_id`; the same card refreshes.
+
+When the person wants to see how a page, site or app could look, not one to use, a Design fits better: open the `design`
+skill with `read_skill`.
 
 ## Pick the right home
 
@@ -95,7 +98,7 @@ Cut cards rather than adding a fifth chart.
 
 **Pick the format**
 - `jsx` for anything with state, several sections or repeated parts: a landing or pricing page, a form-like
-  tool, a mock-up to iterate on. One file, a default export of the page component.
+  tool. One file, a default export of the page component.
 - `html` for a quick static page, or when you start from `dashboard.html`.
 
 **Building blocks a `jsx` file can import**, nothing else (pinned, loaded from cdn.jsdelivr.net):

@@ -1,0 +1,10 @@
+{
+  "id": "design",
+  "name": "Design",
+  "version": "1.0.0",
+  "description": "Draw a design live on a canvas. Open it first whenever the person wants to see how something could look (app screens, a website, a mock-up) or wants slides, a poster, a banner or the like, in whatever words or language. Writing or fixing code and CSS, and making a page, chart or dashboard to use, stay ordinary work.",
+  "defaultEnabled": true,
+  "triggerTerms": [],
+  "requiredCapabilities": [],
+  "readOnDemand": true
+}

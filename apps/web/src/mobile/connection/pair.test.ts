@@ -55,7 +55,7 @@ describe("pairing exchange", () => {
     [400, {}, "invalid"], [400, { error: "pairing expired" }, "expired"], [410, {}, "expired"],
     [409, {}, "used"], [401, {}, "refused"], [403, {}, "refused"], [503, {}, "unreachable"],
     [401, { error: "pairing code is wrong or has expired; create a new one on the server" }, "expired"],
-    [403, { error: "Phones sign in to this workspace through its own sign-in.", code: "sign_in_instead" }, "sign-in"], [429, {}, "limited"],
+    [429, {}, "limited"],
   ])("maps HTTP %s to %s", async (status, body, code) => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response(body, status)));
     await expect(redeemPairing(payload, fakePlatform().platform)).rejects.toMatchObject({ name: "PairError", code, message: `mobile.pair.${code}` });

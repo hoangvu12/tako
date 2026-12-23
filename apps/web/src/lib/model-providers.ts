@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 
 export type ProviderInfo = Omit<ModelProviderDef, "hosts" | "instances" | "driverKinds" | "words"> & {
   offered: boolean;
-  reason?: "cloud" | "not-running";
+  reason?: "not-running";
   modelCount: number;
   connected: string[];
 };
@@ -82,9 +82,8 @@ function cleanFields(fields: ProviderFields): ProviderFields {
   return Object.fromEntries(Object.entries(fields).map(([id, value]) => [id, value?.trim() ?? ""]).filter(([, value]) => value));
 }
 
-/** "Saved on this computer", "Saved on your dusk cloud", "Saved on this server". */
 export function placeLine(place: Place): string {
-  return t(place === "cloud" ? "models.place.cloud" : place === "server" ? "models.place.server" : "models.place.computer");
+  return t(place === "server" ? "models.place.server" : "models.place.computer");
 }
 
 /** The search's hits for `query`, after a short pause in typing; null while a search is on its way. */

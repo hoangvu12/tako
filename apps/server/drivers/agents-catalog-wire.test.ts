@@ -73,23 +73,23 @@ const FULL = "skills+voice+x+team";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 90763,
-  "voice": 91559,
-  "skills": 93730,
-  "skills+voice": 94526,
-  "non-chief": 83281,
-  "voice+non-chief": 84077,
-  "skills+non-chief": 86248,
-  "skills+voice+non-chief": 87044,
-  "skills+voice+x": 99968,
-  "skills+voice+x+team": 99968,
-  "default+legacy-switches": 90763,
-  "default+dusk": 91414,
-  "skills+voice+dusk": 95177,
-  "default+no-computer-pick": 89141,
-  "default+room": 62478,
-  "non-chief+room": 54996,
-  "default+opened": 68940,
+  "default": 92176,
+  "voice": 92972,
+  "skills": 95143,
+  "skills+voice": 95939,
+  "non-chief": 84694,
+  "voice+non-chief": 85490,
+  "skills+non-chief": 87661,
+  "skills+voice+non-chief": 88457,
+  "skills+voice+x": 101381,
+  "skills+voice+x+team": 101381,
+  "default+legacy-switches": 92176,
+  "default+dusk": 92827,
+  "skills+voice+dusk": 96590,
+  "default+no-computer-pick": 90554,
+  "default+room": 62587,
+  "non-chief+room": 55105,
+  "default+opened": 70766,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
@@ -271,7 +271,7 @@ describe("agents proxy tools/list golden", () => {
     expect(names("default+no-computer-pick")).toEqual(names("default").filter((tool) => tool !== "select_computer"));
     for (const name of ["default", "non-chief"]) {
       const groupTools = ["list_group_bots", "read_group_chat"];
-      expect(names(`${name}+room`).filter((tool) => !groupTools.includes(tool)), name).toEqual(names(name).filter((tool) => !["select_computer", "connect_ai_key", "manage_tako", "get_bot", "tako_action", "manage_bot_skills", "show_widget", "show_html", "show_products", "show_ui", "react", "wait_until", "list_waits", "cancel_wait", "background_job", "request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", ...TRACKED_TASK_TOOLS].includes(tool)));
+      expect(names(`${name}+room`).filter((tool) => !groupTools.includes(tool)), name).toEqual(names(name).filter((tool) => !["select_computer", "connect_ai_key", "manage_tako", "get_bot", "tako_action", "manage_bot_skills", "show_widget", "show_html", "show_products", "show_ui", "draw_design", "delete_design", "react", "wait_until", "list_waits", "cancel_wait", "background_job", "request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", ...TRACKED_TASK_TOOLS].includes(tool)));
       expect(names(`${name}+room`), name).toEqual(expect.arrayContaining(groupTools));
       expect(names(name), name).not.toEqual(expect.arrayContaining(groupTools));
       expect(names(`${name}+room`), name).toContain("start_thread");

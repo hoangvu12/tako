@@ -57,18 +57,18 @@ test("a destination's refusal stays in the log; the page gets one plain sentence
   const lines = [];
   const result = await copyVaultItems({
     source: { key: "local", kind: "local", label: "This computer" },
-    dest: { key: "local-2", kind: "local", label: "My Cloud" },
+    dest: { key: "local-2", kind: "local", label: "VPS" },
     items: { logins: ["login-1"] },
     handoff: async () => ({ ok: true, login: { site: "ex.test", exactHost: false, username: "u", password: "fake-p", totp: null, bots: "all" } }),
     localRequest: async (route) => route.startsWith("/api/bots") ? reply({ bots: [] }) : reply({ error: "send a password of at most 4096 characters" }, 400),
     log: (line) => lines.push(line),
   });
-  assert.deepEqual(result.failed, [{ kind: "login", label: "ex.test", error: "My Cloud could not keep this login." }]);
+  assert.deepEqual(result.failed, [{ kind: "login", label: "ex.test", error: "VPS could not keep this login." }]);
   assert.match(lines.join("\n"), /400: send a password/);
   assert.doesNotMatch(lines.join("\n"), /fake-p/);
 });
 
-function wired({ environments = [], cloudOrigin = "https://cloud.example.test" } = {}) {
+function wired() {
   const handlers = new Map();
   const copied = [];
   installVaultCopyMain({
@@ -78,24 +78,22 @@ function wired({ environments = [], cloudOrigin = "https://cloud.example.test" }
     localRequest: async (route) => { copied.push(route); return reply({ bots: [] }); },
     handoff: async () => ({ ok: true, login: { site: "ex.test", exactHost: false, username: "u", password: "fake-p", totp: null, bots: "all" } }),
     fetch: async (url, init) => { copied.push(`${init.method} ${url}`); return reply({ bots: [] }); },
-    environments: () => environments,
-    cloud: () => ({ origin: cloudOrigin, asleep: false }),
-    ownHome: { owns: () => false },
+    environments: () => [{ kind: "remote", origin: "https://mine.example.test", id: "s1", name: "VPS" }, { kind: "remote", origin: "https://team.example.test", id: "s2", name: "Studio" }],
+    ownHome: { owns: (place) => place.id === "s1" },
   });
   return { places: (event) => handlers.get("vault-copy:places")(event), run: (event, items) => handlers.get("vault-copy:run")(event, items), copied };
 }
 
 test("only this computer's page and the person's own place's page may copy, and only to the person's own places", async () => {
   const main = wired();
-  assert.deepEqual(await main.places({ page: "local" }), { here: "local", places: [{ key: "cloud:https://cloud.example.test", kind: "cloud", label: "My Cloud" }] });
-  assert.deepEqual(await main.places({ origin: "https://cloud.example.test" }), { here: "cloud:https://cloud.example.test", places: [{ key: "local", kind: "local", label: "This computer" }] });
-  // a team's Cloud or anyone else's server open in this window is no place of the person's own
+  assert.deepEqual(await main.places({ page: "local" }), { here: "local", places: [{ key: "server:https://mine.example.test", kind: "server", label: "VPS" }] });
+  assert.deepEqual(await main.places({ origin: "https://mine.example.test" }), { here: "server:https://mine.example.test", places: [{ key: "local", kind: "local", label: "This computer" }] });
   assert.deepEqual(await main.places({ origin: "https://team.example.test" }), { here: null, places: [] });
   assert.deepEqual(await main.places({}), { here: null, places: [] });
-  await assert.rejects(main.run({ origin: "https://team.example.test" }, { dest: "cloud:https://cloud.example.test", logins: ["l1"] }), /place of your own/);
+  await assert.rejects(main.run({ origin: "https://team.example.test" }, { dest: "server:https://mine.example.test", logins: ["l1"] }), /place of your own/);
   await assert.rejects(main.run({ page: "local" }, { dest: "server:https://attacker.example.test", logins: ["l1"] }), /isn't available/);
   await assert.rejects(main.run({ page: "local" }, { dest: "local", logins: ["l1"] }), /different place/);
-  await assert.rejects(main.run({ page: "local" }, { dest: "cloud:https://cloud.example.test", logins: ["../x"] }), /at least one/);
+  await assert.rejects(main.run({ page: "local" }, { dest: "server:https://mine.example.test", logins: ["../x"] }), /at least one/);
   assert.equal(main.copied.some((line) => line.includes("attacker")), false);
 });
 
@@ -110,7 +108,6 @@ test("a Device linked to this computer's Home is no place to copy to, while a se
     handoff: async () => { throw new Error("unused"); },
     fetch: async (url) => reply(new URL(url).pathname === "/api/home" ? { home: homeAt[new URL(url).origin] } : { bots: [] }),
     environments: () => Object.keys(homeAt).map((origin, index) => ({ kind: "remote", origin, id: `s${index}`, name: origin.includes("linked") ? "Laptop C" : "VPS" })),
-    cloud: () => ({ origin: null, asleep: false }),
     ownHome: { owns: () => true },
   });
   assert.deepEqual(await handlers.get("vault-copy:places")({ page: "local" }), { here: "local", places: [{ key: "server:https://other.example.test", kind: "server", label: "VPS" }] });

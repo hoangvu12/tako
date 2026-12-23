@@ -53,8 +53,7 @@ it("a bot asking for a teammate on the person's other place hears where it lives
   const main = installTwoPlacesMain({
     ipcMain: { handle: () => {} }, guard: (_channel: string, handler: (...args: unknown[]) => unknown) => handler,
     localRequest: (route: string, init: RequestInit = {}) => fetch(`${fx.desktopBase}${route}`, { ...init, headers: { ...init.headers as Record<string, string>, "x-dusk-desktop-owner": fx.ownerCapability } }),
-    fetch: fx.windowFetch, environments: () => [garage.place], cloud: () => ({ origin: null, asleep: false }),
-    oneHome: { journal: () => null, keep: { state: () => ({ shown: false, on: false, moved: false }), set: async () => {} } },
+    fetch: fx.windowFetch, environments: () => [garage.place],
     ownHome: fx.main, tell: () => {},
     dismissed: { read: () => JSON.parse(readFileSync(file, "utf8")), write: (value: unknown) => { writeFileSync(`${file}.tmp`, JSON.stringify(value)); renameSync(`${file}.tmp`, file); } },
   });
@@ -68,10 +67,10 @@ it("a bot asking for a teammate on the person's other place hears where it lives
 
   const onGarage = await coordinate(garage.base, ledger, "scout");
   expect(onGarage).toEqual({ status: 403, error: "Scout lives on Work laptop, the person's computer, not here. Bots work together only within one place, so it can't be reached from here. "
-    + "Tell the person plainly. Offer to bring their bots together on Garage server: in the app, right-click Garage server's icon on the left of the app and choose \"Make Garage server my home\"." });
+    + "Tell the person plainly. Offer to bring their bots together on Garage server: in the app on their computer, choose \"Bring them together\"." });
   const onComputer = await coordinate(fx.desktopBase, scout, "Ledger");
   expect(onComputer.status).toBe(403);
-  expect(onComputer.error).toMatch(/^Ledger lives on Garage server, not here\. .* choose "Make Garage server my home"\.$/u);
+  expect(onComputer.error).toMatch(/^Ledger lives on Garage server, not here\. .* choose "Bring them together"\.$/u);
   const typo = await coordinate(fx.desktopBase, scout, "Ledgr");
   expect(typo.error, "told, and nowhere: no such bot, as before").toMatch(/^No bot with id or name "Ledgr": call list_bots/u);
   expect(typo.error).not.toContain("Bots work together");
@@ -89,6 +88,6 @@ it("a bot asking for a teammate on the person's other place hears where it lives
   const said = async () => ((await garage.as("GET", `/api/threads/${room.threadId}/messages?limit=200`)).body?.messages ?? [])
     .filter((row: { kind?: string; tool?: { name?: string } }) => row.kind === "activity" && row.tool?.name?.startsWith("Scout lives on"));
   await expect.poll(async () => (await said()).map((row: { tool: { name: string } }) => row.tool.name), { timeout: 30_000, interval: 200 }).toEqual([
-    "Scout lives on Work laptop, so that mention didn't reach it: bots work together only within one place. To bring your bots together on Garage server, in the app, right-click Garage server's icon on the left of the app and choose \"Make Garage server my home\".",
+    "Scout lives on Work laptop, so that mention didn't reach it: bots work together only within one place. To bring your bots together on Garage server, in the app on your computer, choose \"Bring them together\".",
   ]);
 }, hostTimeout(180_000));

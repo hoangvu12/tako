@@ -1,13 +1,12 @@
 import { declinedSendRefusal, type SendRow } from "../../../packages/shared/declined-sends.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
-import { PHONE_INTERNAL_MCP_PATH } from "../phones/rpc.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 /** The tool and arguments an internal request runs, when it is one of the built-in send routes. */
 export function internalSend(path: string, body: unknown): { tool: string; args: unknown } | null {
   if (!isRecord(body)) return null;
-  if (path === EMAIL_INTERNAL_MCP_PATH || path === PHONE_INTERNAL_MCP_PATH) {
+  if (path === EMAIL_INTERNAL_MCP_PATH) {
     const params = body.method === "tools/call" && isRecord(body.params) ? body.params : null;
     return params && typeof params.name === "string" ? { tool: params.name, args: params.arguments ?? {} } : null;
   }

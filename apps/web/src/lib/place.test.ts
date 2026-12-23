@@ -12,13 +12,11 @@ describe("where a conversation works", () => {
     expect(effectivePlace({ computer: undefined }, undefined)).toBe("auto");
   });
 
-  it("never offers a Private desktop, offers the browser only while it is on, and no this computer on a dusk bot Cloud home", () => {
-    for (const config of [null, undefined, {}, { cloudHome: false }]) {
+  it("never offers a Private desktop, offers the browser only while it is on", () => {
+    for (const config of [null, undefined, {}]) {
       expect(PLACES.filter((place) => placeOffered(place, config))).toEqual(["cloud", "local"]);
     }
     expect(PLACES.filter((place) => placeOffered(place, { features: { browser: true } }))).toEqual(["cloud", "local", "browser"]);
-    expect(PLACES.filter((place) => placeOffered(place, { cloudHome: true }))).toEqual(["cloud"]);
-    expect(PLACES.filter((place) => placeOffered(place, { cloudHome: true, features: { browser: true } }))).toEqual(["cloud", "browser"]);
   });
 
   it("names places with one label key each", () => {

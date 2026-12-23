@@ -23,8 +23,7 @@ export function movedFrom(dataDir: string): MovedFrom | null {
   } catch { return null; }
 }
 
-/** `place`: the server of the person's own the bot moved to, by the name they know it by; My Cloud without one. */
-export const webhookMovedLine = (name: string, place = "My Cloud", language?: string) =>
+export const webhookMovedLine = (name: string, place = "The other computer", language?: string) =>
   serverLine(language, "server.moves.webhookMoved", { name, place });
 
 export const webhookHomeLine = (name: string) =>
@@ -47,7 +46,7 @@ export async function arrivedRoute(deps: ArrivedDeps, { req, res, path, method, 
   const refuse = (status: number, error: string) => { json(res, status, { error }); return true; };
   if (method !== "POST") return refuse(405, "method not allowed");
   const owner = deps.owner(auth);
-  if (!owner) return refuse(403, "Only My Cloud's owner can finish a move into it.");
+  if (!owner) return refuse(403, "Only the other computer's owner can finish a move into it.");
   const body = arrivedBody.safeParse(await readBody(req, 64 * 1024));
   if (!body.success) return refuse(400, "send { v: 1, computer, webhooks }");
   const kept = movedFrom(deps.dataDir);
@@ -69,10 +68,6 @@ export async function arrivedRoute(deps: ArrivedDeps, { req, res, path, method, 
 const webhookIds = z.array(z.string().regex(/^[\w-]{1,128}$/u)).max(500);
 const homeBody = z.object({ v: z.literal(1), webhooks: webhookIds.optional() });
 
-/** POST /api/cloud-send/home, on this computer once the bots came home with what they did on My Cloud: each bot that said
- * on My Cloud that its webhook had a new address says once that it has an address here again; `webhooks`: only these, the
- * ones this computer brought, when My Cloud goes on with other computers' bots. The record of where the bots came from
- * came home with them and goes now. False when the path is not this route. */
 export async function homeRoute(deps: Omit<ArrivedDeps, "owner">, { req, res, path, method, json, readBody }: RouteContext): Promise<boolean> {
   if (path !== "/api/cloud-send/home") return false;
   if (method !== "POST") { req.resume(); json(res, 405, { error: "method not allowed" }); return true; }

@@ -29,18 +29,17 @@ function servers(answers) {
   return { fetch, asked };
 }
 
-function install({ answers, cloudJournal = null, journal = null, choice = null, now = () => 1_000 }) {
+function install({ answers, journal = null, choice = null, now = () => 1_000 }) {
   const { fetch, asked } = servers(answers);
   const changes = [];
   const own = installOwnHome({
     localRequest: async () => new Response("", { status: 503 }),
     fetch,
-    environments: () => [garage, family, { id: "home", kind: "remote", name: "My Cloud", origin: "https://dusk-u-1.fly.dev", home: true }],
+    environments: () => [garage, family],
     handoff: async () => null,
     journal: memory(journal),
     choice: memory(choice),
     sendState: memory(),
-    cloudJournal: () => cloudJournal,
     onChange: () => changes.push(1),
     now,
   });
@@ -55,11 +54,9 @@ test("a choice is kept only whole: the server's address, identity and name", () 
   }
 });
 
-test("only a server connected by hand can be made home: never This computer, My Cloud or a team's Cloud", () => {
+test("only a server connected by hand can be made home: never This computer", () => {
   assert.equal(handSaved(garage), true);
-  for (const place of [{ id: "local", kind: "local", name: "This computer" }, { ...garage, home: true }, { ...garage, cloud: { id: "c" } }, { ...garage, team: { id: "t" } }]) {
-    assert.equal(handSaved(place), false);
-  }
+  assert.equal(handSaved({ id: "local", kind: "local", name: "This computer" }), false);
 });
 
 test("a server's circle offers Make my home only once it said it is this person's alone, while that word is fresh and nothing moves", async () => {
@@ -74,12 +71,6 @@ test("a server's circle offers Make my home only once it said it is this person'
   at += OWNER_KNOWN_MS;
   assert.equal(own.offers(garage), false, "an old word is asked again first");
   own.close();
-
-  const moving = install({ answers: { [garage.origin]: { own: true } }, cloudJournal: { v: 1, phase: "copy", cloud: { origin: "https://dusk-u-1.fly.dev", account: "acct" } } });
-  moving.own.refresh();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(moving.own.offers(garage), false, "this computer's bots are on their way to My Cloud");
-  moving.own.close();
 });
 
 test("starting asks the server once more, and keeps this computer's bots here when it isn't theirs alone, isn't signed in or is too old", async () => {
@@ -94,31 +85,28 @@ test("starting asks the server once more, and keeps this computer's bots here wh
     assert.equal(own.chosen(), null);
     own.close();
   }
-  const cloud = install({ answers: { [garage.origin]: { own: true } }, cloudJournal: { v: 1, phase: "done", cloud: { origin: "https://dusk-u-1.fly.dev", account: "acct" } } });
-  await assert.rejects(cloud.own.start("g"), /moving to My Cloud/u);
-  cloud.own.close();
   const unknown = install({ answers: {} });
-  await assert.rejects(unknown.own.start("home"), /isn't in this app/u, "My Cloud is never made home this way");
+  await assert.rejects(unknown.own.start("home"), /isn't in this app/u);
   unknown.own.close();
 
   const { own, asked } = install({ answers: { [garage.origin]: { own: true } } });
   assert.deepEqual(await own.start("g"), { started: true });
   assert.deepEqual({ ...own.chosen(), at: 0 }, { v: 1, id: "g", origin: garage.origin, environmentId: ID, name: "Garage server", at: 0 });
   assert.ok(asked.every((ask) => ask.origin === garage.origin && ask.headers.origin === garage.origin), "only that server, same-origin, with the window's sign-in");
-  assert.equal(own.active(), true, "no move to My Cloud starts now");
+  assert.equal(own.active(), true, "the move is under way");
   assert.deepEqual(await own.start("g"), { started: true, continued: true }, "asked again, the same move goes on");
   own.close();
 });
 
-test("Try again goes on with a move to the same server, starts clean for a new install there or a move that ended, and never lets go of one past copying", async () => {
+test("Try again goes on with a move to the same server, starts clean for a new install there, and never lets go of one past copying", async () => {
   const NEW = "0d9e8f7a-6b5c-4d3e-9f8a-7b6c5d4e3f2a";
   const choice = { v: 1, id: "g", origin: garage.origin, environmentId: ID, name: "Garage server", at: 1 };
-  const cloud = { origin: garage.origin, account: `own:${ID}`, machine: garage.origin, name: "Garage server" };
+  const cloud = { origin: garage.origin, account: `own:${ID}`, name: "Garage server" };
   const sent = { v: 1, clouds: { [garage.origin]: { sent: { "bot:a": { files: ["x", "y"] } } } } };
   const make = (answer, journal, sendState = null) => {
     const journalStore = memory(journal), choiceStore = memory(choice), sendStore = memory(sendState);
     const own = installOwnHome({ localRequest: async () => new Response("", { status: 503 }), fetch: servers({ [garage.origin]: answer, [family.origin]: { own: true } }).fetch,
-      environments: () => [garage, family], handoff: async () => null, journal: journalStore, choice: choiceStore, sendState: sendStore, cloudJournal: () => null, now: () => 1_000 });
+      environments: () => [garage, family], handoff: async () => null, journal: journalStore, choice: choiceStore, sendState: sendStore, now: () => 1_000 });
     return { own, journal: journalStore, choice: choiceStore, send: sendStore };
   };
 
@@ -135,17 +123,12 @@ test("Try again goes on with a move to the same server, starts clean for a new i
   assert.deepEqual(fresh.send.read()?.clouds?.[garage.origin]?.sent ?? {}, {}, "nothing counts as sent to the new install");
   fresh.own.close();
 
-  const ended = make({ own: true }, { v: 1, phase: "back", cloud, startedAt: 1, endedAt: 2 });
-  assert.deepEqual(await ended.own.start("g"), { started: true });
-  assert.notEqual(ended.journal.read()?.phase, "back");
-  ended.own.close();
-
   const other = make({ own: true }, { v: 1, phase: "copy", cloud, startedAt: 1 });
   await assert.rejects(other.own.start("f"), /already moving to Garage server/u, "a move under way to another server is not dropped");
   assert.equal(other.choice.read().id, "g");
   other.own.close();
 
-  for (const phase of ["freeze", "final", "check", "switch", "done", "keeping", "home-again"]) {
+  for (const phase of ["freeze", "final", "check", "switch", "done"]) {
     const past = make({ own: true, environmentId: NEW }, { v: 1, phase, cloud, startedAt: 1 });
     await assert.rejects(past.own.start("g"), /already moving/u, phase);
     assert.equal(past.journal.read().phase, phase);
@@ -171,7 +154,7 @@ test("each pass goes over the window's sign-in only to the server chosen, while 
 
 test("while the move goes, this computer's screen names the server; once home is there, This computer is no place of its own", () => {
   const choice = { v: 1, id: "g", origin: garage.origin, environmentId: ID, name: "Garage server", at: 1 };
-  const cloud = { origin: garage.origin, account: `own:${ID}`, machine: garage.origin, name: "Garage server" };
+  const cloud = { origin: garage.origin, account: `own:${ID}`, name: "Garage server" };
   const moving = install({ answers: {}, choice, journal: { v: 1, phase: "final", cloud } });
   assert.deepEqual(moving.own.underWay(), { phase: "final", name: "Garage server" });
   assert.equal(moving.own.origin(), null);
@@ -217,7 +200,7 @@ function unanswered({ journal = null, start = 1_000_000 } = {}) {
   const own = installOwnHome({
     localRequest: async (route, init) => { local.push(`${init?.method ?? "GET"} ${route}`); return Response.json(route === "/api/move/freeze" && (init?.method ?? "GET") === "GET" ? { frozen: journal ? FROZEN_PHASES.has(journal.phase) : false } : {}); },
     fetch, environments: () => [garage], handoff: async () => null, journal: store, choice: memory({ v: 1, id: "g", origin: garage.origin, environmentId: ID, name: "Garage server", at: 1 }),
-    sendState: memory(), cloudJournal: () => null, now: () => at, sleep: async (ms) => { at += ms; },
+    sendState: memory(), now: () => at, sleep: async (ms) => { at += ms; },
   });
   return { own, asked, local, journal: () => store.read(), now: () => at, move: (ms) => { at += ms; } };
 }
@@ -246,7 +229,7 @@ test("a pass waits for the chosen server to answer first, then fails plainly and
 });
 
 test("after a relaunch a move that only hadn't reached its server goes again at once, not at its hour, and a frozen pass isn't held an hour", async () => {
-  const hourLater = { v: 1, phase: "copy", cloud: { origin: garage.origin, account: `own:${ID}`, machine: garage.origin, name: "Garage server" }, startedAt: 1,
+  const hourLater = { v: 1, phase: "copy", cloud: { origin: garage.origin, account: `own:${ID}`, name: "Garage server" }, startedAt: 1,
     tries: 6, error: "fetch failed", failingSince: 1, failure: { phase: "copy", code: "unanswered", count: 6, since: 1, at: 1 }, retryAt: 1_000_000 + 60 * 60_000, hourly: true };
   const move = unanswered({ journal: hourLater });
   await move.own.kick();

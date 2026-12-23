@@ -23,10 +23,7 @@ export function pairsAutomatically(initialCode: string | null, desktop = typeof 
   return Boolean(initialCode) && desktop;
 }
 
-export function pairIntro({ cloudHome }: { cloudHome: boolean }): string {
-  if (cloudHome) return `To open the cloud, choose Open the cloud in the ${productName()} app on your computer (Settings → dusk cloud), or use in your browser on your plan page. Have a pairing code? Enter it below.`;
-  return "Enter the pairing code shown on the server. Codes work once and expire after five minutes.";
-}
+const PAIR_INTRO = "Enter the pairing code shown on the server. Codes work once and expire after five minutes.";
 
 /** An iPhone tab, not the Home Screen copy: that copy keeps its own sign-in, so a code used here does not carry over. */
 export function inIphoneTab(nav: { userAgent: string; standalone?: boolean } | undefined = typeof navigator === "undefined" ? undefined : navigator as Navigator & { standalone?: boolean }): boolean {
@@ -36,8 +33,6 @@ export function inIphoneTab(nav: { userAgent: string; standalone?: boolean } | u
 export const IPHONE_HOME_SCREEN_HINT = `On iPhone, the ${productName()} app from the App Store is the easy way. To use this page from your Home Screen instead, add it first (Share, then Add to Home Screen), open it from there and enter the code. The Home Screen copy keeps its own sign-in, so a code used in this tab won't carry over.`;
 
 export function pairTitle(environment: EnvironmentDescriptor | null): string {
-  if (environment?.capabilities.cloudTeam) return environment.label;
-  if (environment?.capabilities.cloudHome) return "My cloud";
   return `Connect to ${environment?.label ?? `this ${productName()}`}`;
 }
 
@@ -79,7 +74,6 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
   }, []);
 
   const connected = isConnected(session);
-  const cloudHome = environment?.capabilities.cloudHome === true;
 
   async function submitCode(e: React.FormEvent) {
     e.preventDefault();
@@ -103,16 +97,15 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
       <div className="absolute left-3 top-12 max-w-[280px]"><DesktopWorkspaceSwitcher /></div>
       <div className="w-full max-w-[420px]">
         {opening ? (
-          <p role="status" className="text-[20px] font-semibold">{cloudHome ? "Opening the cloud…" : `Connecting to ${environment?.label ?? `this ${productName()}`}…`}</p>
+          <p role="status" className="text-[20px] font-semibold">{`Connecting to ${environment?.label ?? `this ${productName()}`}…`}</p>
         ) : <>
         <h1 className="text-[20px] font-semibold">{pairTitle(environment)}</h1>
         <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
-          {environment && !cloudHome ? `Version ${environment.version} on ${environment.platform}. ` : ""}
-          {pairIntro({ cloudHome })}
+          {environment ? `Version ${environment.version} on ${environment.platform}. ` : ""}
+          {PAIR_INTRO}
         </p>
         {inIphoneTab() && !connected ? <p data-pair-home-screen="" className="mt-3 text-[13px] leading-relaxed text-ink-secondary">{IPHONE_HOME_SCREEN_HINT}</p> : null}
         {reasonWorthShowing(reason) && !connected ? <p className="mt-3 text-[13px] text-ink-secondary">{reasonWorthShowing(reason)}</p> : null}
-        {error && cloudHome && initialCode ? <p className="mt-3 text-[13px] text-ink-secondary">This link has expired or was already used. In the {productName()} app on your computer, open Settings → dusk cloud and choose Open the cloud.</p> : null}
         </>}
         {opening ? null : connected ? (
           <p className="mt-4 text-[14px]">

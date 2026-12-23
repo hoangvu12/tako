@@ -23,11 +23,10 @@ import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage } from "./pair/PairPage";
 import { DesktopRefused } from "./pair/DesktopRefused";
 import { recoverDesktopOwner } from "./lib/desktop-owner";
-import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
+import { HomeScreen } from "./components/HomeScreen";
 import { ReconnectScreen } from "./components/ReconnectScreen";
 import { PageBoundary } from "./components/PageBoundary";
 import { startBootReads } from "./state/boot-reads";
-import { onCloudGone } from "./lib/cloud-power";
 import { endedBeforeReload, forgetEndedSession, SESSION_ENDED_REASON } from "./lib/session-ended";
 import "./font-faces.css";
 import "./styles.css";
@@ -36,8 +35,6 @@ import "./styles/motion.css";
 import "./styles/desktop-motion.css";
 
 watchStaleChunks();
-// a deleted dusk cloud: loading the page again gets the edge's 410, which the desktop window answers with its own screen
-onCloudGone(() => location.reload());
 
 // Before first paint.
 applySkinChoice(readSkinChoice());
@@ -74,8 +71,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
     if (recovered !== "pair") session = recovered;
   }
   if (session.kind === "unauthenticated") {
-    const pair = <PairPage initialCode={null} reason={endedBeforeReload() ? SESSION_ENDED_REASON : session.error} />;
-    return home ? <SignedOutAtHome bridge={home} fallback={pair} /> : pair;
+    return <PairPage initialCode={null} reason={endedBeforeReload() ? SESSION_ENDED_REASON : session.error} />;
   }
   forgetEndedSession();
   if (session.kind === "loopback" && session.trust === "service") return <PairPage initialCode={null} reason={SERVICE_TRUST_REASON} />;

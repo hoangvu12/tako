@@ -1,18 +1,13 @@
-// This computer's page with no bots of its own while the person's live somewhere else: a short list of every place they
-// have, how many bots each holds and whether it is up, the one with their bots marked, and a click on a row opens it
-// (apps/web/src/lib/bots-elsewhere.ts). Kept apart from the first run (onboarding/*), which it covers while it shows.
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { RailPlace } from "../../../desktop/cloud-rail.mjs";
 import { WindowDragStrip } from "@/components/DesktopCapabilities";
-import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
 import { openPlaceSetup } from "@/lib/place-setup";
 import {
   choosePlacesHere, dismissKey, dismissedPlaces, dismissPlace, elsewhereCovered, elsewhereScreen, emptyHere, macEmptyFrom, parseBotCounts,
-  parseElsewhereView, setMacEmpty, setSimulatedFreshInstall, SIMULATED_FRESH_INSTALL, useSimulatedFreshInstall, type ElsewherePlace, type ElsewhereScreen,
-  type ElsewhereView,
+  parseElsewhereView, setMacEmpty, type ElsewherePlace, type ElsewhereView,
 } from "@/lib/bots-elsewhere";
 import { useStore } from "@/state/store";
 import { useAmbientAway } from "@/ambient/away";
@@ -20,7 +15,7 @@ import { ChevronRight, Plus } from "../icons";
 import { Icon } from "./Icon";
 import { NavRow } from "./ListRows";
 import { SIMPLE_CARD } from "./SettingsPrimitives";
-import { DOT, HEALTH_WORD, KIND_ICON, kindWord, placeHealth } from "./WorkspacesSettings";
+import { KIND_ICON, kindWord } from "./WorkspacesSettings";
 
 /** Settings' rows on this screen: 48px tall, 12px corners and the soft hover the settings sheet gives them, on the card's
  * own tonal fill; the place holding the bots keeps a deeper fill. A row's note (data-row-note) sits under it unstyled. */
@@ -30,8 +25,6 @@ const ROWS = cn(
   "[&_[data-settings-rows]>*:not(:disabled,[data-lit],[data-row-note]):hover]:bg-ink/[0.035]",
 );
 
-const KIND_OF_WHY = { moved: "server", server: "server", cloud: "cloud", team: "team" } as const;
-
 /** One way to say how many bots: none, one, or a number. */
 function botWord(count: number): string {
   return count === 0 ? t("settings.logins.noBots") : count === 1 ? t("cloudSend.list.botOne") : t("cloudSend.list.bots", { count });
@@ -39,18 +32,15 @@ function botWord(count: number): string {
 
 /** The places to list: main's own list when it has one, else this computer and the places main named. */
 function listed(rail: RailPlace[], here: ElsewherePlace[]): RailPlace[] {
-  const mine = rail[0]?.group;
-  const places = rail.filter((place) => place.kind !== "account" && place.group === mine);
-  if (places.length) return places;
-  return [{ id: "local", name: kindWord("computer"), color: null, kind: "computer", opens: true, active: true },
-    ...here.map((place): RailPlace => ({ id: place.id, name: place.name, color: null, kind: KIND_OF_WHY[place.why], opens: true }))];
+  if (rail.length) return rail;
+  return [{ id: "local", name: kindWord("computer"), color: null, kind: "computer", active: true },
+    ...here.map((place): RailPlace => ({ id: place.id, name: place.name, color: null, kind: "server" }))];
 }
 
 export function BotsElsewhere() {
   const { state } = useStore();
   const bridge = typeof window === "undefined" ? undefined : window.duskDesktop?.elsewhere;
   const rail = usePlaces();
-  const simulated = useSimulatedFreshInstall();
   const [view, setView] = useState<ElsewhereView | null>(null);
   // null while main is asked, so the screen never shows a place before it is known to hold bots
   const [counts, setCounts] = useState<Record<string, number> | null>(bridge?.counts ? null : {});
@@ -77,10 +67,8 @@ export function BotsElsewhere() {
     return () => window.removeEventListener("focus", load);
   }, [empty, load]);
 
-  const screen = simulated
-    ? elsewhereScreen({ view: SIMULATED_FRESH_INSTALL, empty: true, dismissed: [] })
-    : stayed ? null : elsewhereScreen({ view, empty, dismissed, counts: bridge?.counts ? counts : undefined });
-  const from = simulated ? null : macEmptyFrom({ view, empty, screen, counts });
+  const screen = stayed ? null : elsewhereScreen({ view, empty, dismissed, counts: bridge?.counts ? counts : undefined });
+  const from = macEmptyFrom({ view, empty, screen, counts });
   useEffect(() => { setMacEmpty(from); }, [from]);
   useEffect(() => () => setMacEmpty(null), []);
   useAmbientAway("places-hub", Boolean(screen));
@@ -88,7 +76,6 @@ export function BotsElsewhere() {
 
   // this computer, chosen: the normal app here, and the places are not offered by themselves again
   const stay = () => {
-    if (simulated) return setSimulatedFreshInstall(false);
     dismissPlace(dismissKey(screen));
     setDismissed(dismissedPlaces());
     choosePlacesHere();
@@ -105,14 +92,6 @@ export function BotsElsewhere() {
     setFailed(null);
     void Promise.resolve(go).then((said) => { if (said === false) setFailed(id); }, () => setFailed(id)).finally(() => setOpening(null));
   };
-  const connect = () => {
-    if (simulated) { setSimulatedFreshInstall(false); openPlaceSetup("server"); return; }
-    if (opening || !bridge) return;
-    setOpening("connect");
-    void bridge.connect().then((kind) => { if (kind === "server") openPlaceSetup("server"); }).finally(() => setOpening(null));
-  };
-  if (screen.kind === "set-up-on") return <SetUpOnCard screen={screen} simulated={simulated} opening={opening} onConnect={connect} onStay={stay} />;
-
   const places = listed(rail.places, [screen.place, ...screen.others]);
   const ownHere = state.bots.filter((bot) => !bot.defaultBot && !bot.hidden).length;
   return (
@@ -122,15 +101,14 @@ export function BotsElsewhere() {
       lit={screen.place.id}
       opening={opening}
       failed={failed}
-      simulated={simulated}
       onOpen={(id) => (places.find((place) => place.id === id)?.active ? stay() : open(id))}
       onAdd={() => openPlaceSetup()}
     />
   );
 }
 
-export function PlacesHub({ places, counts, lit, opening = null, failed = null, simulated = false, onOpen, onAdd }: {
-  places: RailPlace[]; counts: Record<string, number>; lit: string; opening?: string | null; failed?: string | null; simulated?: boolean;
+export function PlacesHub({ places, counts, lit, opening = null, failed = null, onOpen, onAdd }: {
+  places: RailPlace[]; counts: Record<string, number>; lit: string; opening?: string | null; failed?: string | null;
   onOpen: (id: string) => void; onAdd: () => void;
 }) {
   const busy = opening !== null;
@@ -141,7 +119,6 @@ export function PlacesHub({ places, counts, lit, opening = null, failed = null, 
       className="fixed inset-0 z-[60] flex overflow-y-auto bg-app">
       <WindowDragStrip />
       <div className="m-auto w-full max-w-[480px] px-6 py-12">
-        {simulated && <SimulatedNote />}
         <h1 id="elsewhere-title" className="px-3 text-[22px] font-semibold leading-snug text-ink">{t("elsewhere.pick.title")}</h1>
         <div className={cn("mt-6", ROWS)}>
           <div data-settings-rows="" className={cn(SIMPLE_CARD, "p-1.5")}>
@@ -164,28 +141,24 @@ export function PlacesHub({ places, counts, lit, opening = null, failed = null, 
   );
 }
 
-/** One place, the whole row a button: its icon with a status dot, its name, its bots and whether it is up. This computer's
- * row opens this computer's own app. */
 function PlaceRow({ place, count, lit, opening, busy, onOpen }: {
   place: RailPlace; count: number | undefined; lit: boolean; opening: boolean; busy: boolean; onOpen: () => void;
 }) {
-  const health = placeHealth(place);
-  const hint = [count === undefined ? (place.kind === "server" ? kindWord("server") : null) : botWord(count), t(HEALTH_WORD[health])].filter(Boolean).join(" · ");
+  const hint = count === undefined ? (place.kind === "server" ? kindWord("server") : null) : botWord(count);
   const body = (
     <>
-      <span aria-hidden="true" className="relative flex size-6 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
         <Icon name={KIND_ICON[place.kind]} size={15} className="text-ink-secondary" />
-        <span data-workspace-dot={health} className={cn("absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-composer", DOT[health])} />
       </span>
       <span className="min-w-0 flex-1">
         <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{place.name}</span>
-        <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{hint}</span>
+        {hint && <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{hint}</span>}
       </span>
     </>
   );
   return (
-    <button type="button" data-place-row={place.kind} data-lit={lit || undefined} disabled={busy || (!place.opens && !place.active)} aria-busy={opening || undefined}
-      aria-label={`${t("settings.s2.servers.switchTo", { name: place.name })} · ${hint}`} onClick={onOpen}
+    <button type="button" data-place-row={place.kind} data-lit={lit || undefined} disabled={busy} aria-busy={opening || undefined}
+      aria-label={[t("settings.s2.servers.switchTo", { name: place.name }), hint].filter(Boolean).join(" · ")} onClick={onOpen}
       className={cn("flex min-w-0 cursor-pointer items-center text-start outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default",
         lit ? "bg-ink/[0.05] hover:bg-ink/[0.075]" : "", !opening && "disabled:opacity-60")}>
       {body}
@@ -193,58 +166,5 @@ function PlaceRow({ place, count, lit, opening, busy, onOpen }: {
         ? <span className="shrink-0 text-[12px] leading-4 text-ink-secondary">{t("reconnect.opening")}</span>
         : <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />}
     </button>
-  );
-}
-
-/** A fresh install whose account set up dusk bot elsewhere: connect there, or set this computer up instead. */
-export function SetUpOnCard({ screen, simulated = false, opening = null, onConnect, onStay }: {
-  screen: Extract<ElsewhereScreen, { kind: "set-up-on" }>; simulated?: boolean; opening?: string | null; onConnect: () => void; onStay: () => void;
-}) {
-  const app = productName();
-  const name = screen.setup.name;
-  const busy = opening !== null;
-  return (
-    <div role="dialog" aria-modal="true" aria-labelledby="elsewhere-title" aria-busy={busy || undefined} data-elsewhere="set-up-on"
-      className="fixed inset-0 z-[60] flex overflow-y-auto bg-app">
-      <WindowDragStrip />
-      <div className="m-auto w-full max-w-[480px] px-6 py-12">
-        {simulated && <SimulatedNote />}
-        <h1 id="elsewhere-title" className="text-[22px] font-semibold leading-snug text-ink">{t("elsewhere.setUpOn.title", { app, name })}</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{t("elsewhere.setUpOn.why", { app, name })}</p>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            autoFocus
-            disabled={busy}
-            aria-busy={busy || undefined}
-            onClick={onConnect}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-app hover:bg-ink/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
-          >
-            {busy ? t("reconnect.opening") : t("elsewhere.connect", { name })}
-          </button>
-          <button
-            type="button"
-            onClick={onStay}
-            disabled={busy}
-            className="rounded-full px-4 py-2.5 text-[14px] text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
-          >
-            {t("elsewhere.setUpHere")}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The simulated fresh-install screen says so, with the way back (it starts from Support in the profile menu). */
-function SimulatedNote() {
-  return (
-    <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-raised py-1 pe-1 ps-2.5 text-[12px] text-ink-secondary">
-      {t("elsewhere.dev.simulated")}
-      <button type="button" onClick={() => setSimulatedFreshInstall(false)}
-        className="rounded-full px-2 py-0.5 text-ink hover:bg-ink/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
-        {t("elsewhere.dev.stop")}
-      </button>
-    </p>
   );
 }

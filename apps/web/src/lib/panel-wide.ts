@@ -77,7 +77,7 @@ function sharedRoom(): number {
   // a server render (and its tests) has no page to measure: the panel may take its widest
   if (typeof document === "undefined" || typeof document.querySelector !== "function") return WIDE_MAX + CHAT_KEEPS;
   const slot = document.querySelector<HTMLElement>("[data-panel-slot]");
-  const chat = slot?.parentElement?.querySelector<HTMLElement>(":scope > main");
+  const chat = slot?.parentElement?.querySelector<HTMLElement>("main");
   if (slot && chat) return slot.getBoundingClientRect().right - chat.getBoundingClientRect().left;
   return window.innerWidth - 48;
 }

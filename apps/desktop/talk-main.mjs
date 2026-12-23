@@ -17,7 +17,6 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
   const nativeSpeech = appleSpeech || platform === "win32";
   const callPresence = createCallPresence();
   let shortcut = null, session = null, panel = null, theme = null;
-  // a place the person chose (home, or the server this window shows): its calls listen here, whichever server runs the bot
   const localOrPlace = (channel, handler) => (event, ...args) => (placePage(event) ? handler : localOnly(channel, handler))(event, ...args);
   ipcMain.on("place:page", (event) => { try { event.returnValue = placePage(event) === true; } catch { event.returnValue = false; } });
 
@@ -53,10 +52,7 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
 
   return {
     setShortcut,
-    /** `remote()`: this desktop is a remote client of another computer. `away()`: this computer's bots moved to My Cloud,
-     * so its own copy is frozen. `starting()`: this computer's server is on its way up. `dataDir()`: the data folder
-     * this process runs. */
-    start({ globalShortcut, screen, prefs, remote, away, starting, localRequest, dataDir }) {
+    start({ globalShortcut, screen, prefs, remote, starting, localRequest, dataDir }) {
       const request = (route, init) => (packaged ? localRequest(route, init) : fetch(new URL(route, devUrl), init));
       try {
         panel = createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, theme, onOpen: logged("open", () => session.open()), onDismiss: logged("dismiss", () => session.dismiss()) });
@@ -68,14 +64,12 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
           release: () => shortcut.releaseModifiers(),
           openChat: chat => (chat ? openLink(`duskbot://thread/${encodeURIComponent(chat.threadId)}?bot=${encodeURIComponent(chat.botId)}`) : reveal()),
         });
-        shortcut = createTalkShortcut({ globalShortcut, prefs, available: () => appleSpeech && !remote() && !away(), onPress: logged("press", () => session.press()) });
+        shortcut = createTalkShortcut({ globalShortcut, prefs, available: () => appleSpeech && !remote(), onPress: logged("press", () => session.press()) });
       } catch (error) {
         session = null;
         log(`talk shortcut unavailable: ${error?.message ?? error}`);
       }
     },
-    /** Home changed (My Cloud, or this computer again): the key is let go or taken again to match. */
-    homeChanged: logged("home change", () => shortcut?.refresh()),
     /** A page painted the app's skin (its id, resolved from the Theme setting): the box takes its light or dark. */
     skin(id) {
       if (!skins.isKnownSkin(id)) return;

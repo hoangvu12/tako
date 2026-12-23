@@ -5,7 +5,7 @@ import { resolveAgentsCall } from "../../../packages/shared/agents-tool-names.ts
 import { BRIDGE_HOT_TOOL_NAMES, TOOL_BRIDGE_ENV, createToolBridge } from "./agents-bridge.ts";
 import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
-import { callTool, capResult, toolCallContextFromEnv } from "./agents-call.ts";
+import { callTool, capResult, toolCallContextFromEnv, type McpImage } from "./agents-call.ts";
 import { DEVICE_INSTRUCTIONS } from "./agents-device-tools.ts";
 import { sendToolReceipt } from "./agents-timing.ts";
 import type { Json } from "./agents-client.ts";
@@ -36,8 +36,8 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
   const context = toolCallContextFromEnv(env, stop);
   const ok = (id: unknown, result: unknown): Json => ({ jsonrpc: "2.0", id, result } as Json);
   const rpcErr = (id: unknown, code: number, message: string): Json => ({ jsonrpc: "2.0", id, error: { code, message } } as Json);
-  const textResult = (id: unknown, text: string, isError = false, structuredContent?: Json) =>
-    ok(id, { content: [{ type: "text", text }], isError, ...(structuredContent ? { structuredContent } : {}) });
+  const textResult = (id: unknown, text: string, isError = false, structuredContent?: Json, images: McpImage[] = []) =>
+    ok(id, { content: [{ type: "text", text }, ...images], isError, ...(structuredContent ? { structuredContent } : {}) });
   const structuredCommands = catalogProfileFromEnv(env).takoCli === "commands";
   return async (msg) => {
     const id = msg.id;
@@ -74,11 +74,10 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
         }
         const startedAt = Date.now();
         try {
-          const { text, isError, passthrough, structured } = await callTool(name, args, context);
+          const { text, isError, images, structured } = await callTool(name, args, context);
           await sendToolReceipt(context, name, args, startedAt, { ok: !isError, error: text });
-          if (passthrough) return ok(id, passthrough);
           const shown = await capResult(text, context, !isError && bridged?.writeToFile === true);
-          return textResult(id, isError ? withNextStep(shown) : shown, isError, structuredCommands && !isError ? structured : undefined);
+          return textResult(id, isError ? withNextStep(shown) : shown, isError, structuredCommands && !isError ? structured : undefined, images);
         } catch (e) {
           await sendToolReceipt(context, name, args, startedAt, { ok: false, error: (e as Error).message });
           return textResult(id, withNextStep(await capResult((e as Error).message, context)), true);

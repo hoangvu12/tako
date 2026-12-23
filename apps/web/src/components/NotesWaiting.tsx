@@ -45,7 +45,7 @@ export function useNotesFromDownloads() {
   const firstBotId = myDefaultBot(state.bots, useViewerEmail())?.id ?? null;
   const context = useRef({ bots: state.bots, aboutMe: "", team: false, firstBotId, dispatch });
   context.current = { bots: state.bots, aboutMe: state.config?.profile?.aboutMe ?? "", team: Boolean(state.config?.team), firstBotId, dispatch };
-  const local = Boolean(state.config) && localSetupImport(state.config?.cloudHome === true);
+  const local = Boolean(state.config) && localSetupImport();
   useEffect(() => {
     if (!local) return;
     let busy = false;

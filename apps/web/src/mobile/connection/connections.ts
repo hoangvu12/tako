@@ -15,7 +15,7 @@ export type WorkspaceTransport = PhoneTransport & { asleep?: true };
 /** The place's edge says its dusk cloud was deleted: no route will ever reach it again. */
 export class PlaceGoneError extends Error {
   constructor() {
-    super("this dusk cloud was deleted");
+    super("this server was deleted");
     this.name = "PlaceGoneError";
   }
 }

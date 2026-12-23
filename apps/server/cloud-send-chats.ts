@@ -1,8 +1,3 @@
-// Send to My Cloud's chats, by row, never as a copy. This computer lists each bot conversation's newest stored
-// row (GET /api/cloud-send/chats) and hands main the rows stored after the last one My Cloud took (GET
-// /api/cloud-send/chats/rows); My Cloud adds them as Bring newer chats adds a copy's (cloud-chat-merge.ts): only what it
-// lacks, never replacing or deleting anything. A conversation's history therefore goes once, and then only what is new.
-// Admin scope (request-auth's default) on both sides.
 import { createReadStream } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
@@ -55,9 +50,6 @@ export function chatHeads(bots: readonly BotRecord[], rooms: readonly Room[] = [
   return out;
 }
 
-/** The rooms none of whose conversations has a stored row yet (a team setup's or a package's, say), with their members:
- * chatHeads lists none of them, and My Cloud makes a room only from a conversation of it, so each goes as its active
- * thread with no rows. */
 export function emptyRooms(rooms: readonly Room[], heads: readonly ChatHead[]): Array<{ room: string; threadId: string; members: string[] }> {
   const listed = new Set(heads.map((head) => head.threadId));
   return rooms.filter((room) => !room.dm && roomThreads(room).every((threadId) => !listed.has(threadId)))
@@ -118,17 +110,13 @@ export function threadRowsAfter(threadId: string, after: number, afterId: string
 }
 
 const taskOf = (bot: BotRecord, threadId: string): TaskRecord | null => (bot.tasks ?? []).find((task) => task.threadId === threadId) ?? null;
-/** What a task carries to My Cloud: never this computer's turn state. */
 function sentTask(task: TaskRecord): TaskRecord {
   const { busy: _busy, activity: _activity, turnStartedAt: _started, resumeCursors: _cursors, ...kept } = task as TaskRecord & Record<string, unknown>;
   return kept as unknown as TaskRecord;
 }
 const pick = <T extends object>(source: T, keys: readonly string[]) => Object.fromEntries(keys.filter((key) => (source as Record<string, unknown>)[key] !== undefined)
   .map((key) => [key, (source as Record<string, unknown>)[key]]));
-/** What a room's thread carries to My Cloud: never this computer's folders. */
 const sentRoomTask = (task: GroupTaskRecord) => pick(task, ["threadId", "title", "createdAt", "titleFromFirstMessage", "pinned", "pinnedMessageId", "turnTimeoutMinutes"]) as unknown as GroupTaskRecord;
-/** As My Cloud takes a room (sentSchema): a calendar call's room keeps the call's name, which may be longer, and one room it
- * refuses refuses every conversation sent beside it. */
 const sentRoom = (room: GroupRecord) => ({ ...pick(room, ["section", "setupCompletedAt", "setupSkippedAt", "audienceFloor"]),
   name: room.name.slice(0, ROOM_NAME_MAX) || "Room", memberIds: room.memberIds.slice(0, ROOM_MEMBERS_MAX), bulletin: (room.bulletin ?? "").slice(0, ROOM_BULLETIN_MAX) }) as unknown as SentRoom;
 
@@ -173,8 +161,6 @@ const settingsSchema = z.object({
   }) })).max(500),
 });
 
-/** A setting My Cloud's copy of a conversation lacks takes this computer's; one it has stays its own. The audience floor
- * only ever narrows. How many conversations changed. */
 export function adoptConversationSettings(store: CloudSendChatsDeps["store"], conversations: z.infer<typeof settingsSchema>["conversations"],
   allowed: { instance(id: string): boolean; approval(selection: ModelSelection, mode: ApprovalMode): boolean }): number {
   let changed = 0;
@@ -227,7 +213,6 @@ const sentSchema = z.object({
 export interface CloudSendChatsDeps {
   store: ChatStore & Pick<Store, "patchMessage" | "taskByThread" | "patchTask" | "patchGroupTask"> & { bots: BotRecord[] };
   dataDir: string;
-  /** My Cloud's owner, when the request is the owner's own session on a Cloud home; null otherwise. */
   owner?(auth: RequestAuth): CloudOwner | null;
   /** Lines of a conversation it held became its owner's: whatever remembers who wrote in it looks again. */
   stamped?(threadId: string): void;
@@ -259,8 +244,6 @@ export function chatPage({ store, dataDir }: CloudSendChatsDeps, threadId: strin
     attachments: [...new Set(page.rows.flatMap((row) => attachmentNames(row as Message, dataDir)))] };
 }
 
-/** A conversation's stored row ids and the ids of its visible path, root first, each from `from` on, VERIFY_IDS at a
- * time; null when no bot or room here has it. Ids only: what a move checks My Cloud has. */
 export function chatIds({ store }: CloudSendChatsDeps, threadId: string, from: number) {
   const { bot, room } = ownerOf(store, threadId);
   if ((!bot && !room) || !Number.isSafeInteger(from) || from < 0) return null;
@@ -290,9 +273,6 @@ const idsSchema = z.object({
   conversations: z.array(z.object({ threadId: z.string().regex(/^[\w-]{1,200}$/u), ids: z.array(z.string().max(200)).max(VERIFY_IDS) })).max(200),
 }).refine((body) => body.conversations.reduce((sum, entry) => sum + entry.ids.length, 0) <= 2 * VERIFY_IDS);
 
-/** My Cloud's side of the move's own lines: of these rows it holds of a bot conversation or a room, each its owner wrote
- * or answered in the window they came from, which an earlier send or a Bring left naming nobody, becomes the owner's as
- * an arriving one does. Ids only. */
 export function stampHeld(store: CloudSendChatsDeps["store"], conversations: ReadonlyArray<{ threadId: string; ids: readonly string[] }>, owner: CloudOwner): { stamped: number; threads: string[] } {
   let stamped = 0;
   const threads = new Set<string>();
@@ -319,10 +299,6 @@ const verifySchema = z.object({
   })).max(200),
 }).refine((body) => body.conversations.reduce((sum, entry) => sum + (entry.ids?.length ?? 0) + (entry.path?.ids.length ?? 0), 0) <= 2 * VERIFY_IDS);
 
-/** My Cloud's side of checking a move's chats: which of the sent ids it lacks, how many of them are a bot conversation's
- * lines of its owner's that do not carry the owner yet, and whether the sender's visible path holds on its own, in order
- * (a conversation both sides added to weaves the two together). The last chunk of a path also gets My Cloud's leaf and
- * path length, so the sender can tell an equal path from one that holds inside a longer one. Ids only, never a row. */
 export function verifyChats(store: ChatStore, conversations: z.infer<typeof verifySchema>["conversations"]) {
   return conversations.map(({ threadId, ids, path }) => {
     const rows = store.messagesFor(threadId);
@@ -349,7 +325,7 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
     return true;
   }
   if (path === `${PREFIX}/settings` && method === "POST") {
-    if (!deps.owner?.(auth)) { json(res, 403, { error: "Only My Cloud's owner can set its conversations as they were." }); return true; }
+    if (!deps.owner?.(auth)) { json(res, 403, { error: "Only the other computer's owner can set its conversations as they were." }); return true; }
     const parsed = settingsSchema.safeParse(await readBody(req, 1024 * 1024));
     if (!parsed.success) { json(res, 400, { error: "send { v: 1, conversations: [{ threadId, settings }] }" }); return true; }
     json(res, 200, { v: 1, changed: adoptConversationSettings(store, parsed.data.conversations,
@@ -370,7 +346,7 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
   }
   if (path === `${PREFIX}/owner` && method === "POST") {
     const owner = deps.owner?.(auth) ?? null;
-    if (!owner) { json(res, 403, { error: "Only My Cloud's owner can say which of its lines are theirs." }); return true; }
+    if (!owner) { json(res, 403, { error: "Only the other computer's owner can say which of its lines are theirs." }); return true; }
     const parsed = idsSchema.safeParse(await readBody(req, 2 * 1024 * 1024));
     if (!parsed.success) { json(res, 400, { error: `send { v: 1, conversations: [{ threadId, ids }] }, at most ${VERIFY_IDS} ids of each` }); return true; }
     const { stamped, threads } = stampHeld(store, parsed.data.conversations, owner);
@@ -395,7 +371,6 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
       createReadStream(file).on("error", () => res.destroy()).pipe(res);
       return true;
     }
-    // My Cloud's side: an attachment a sent row names, kept under its own name; one already here is the same upload.
     if (method === "POST") {
       const declared = Number(req.headers["content-length"]);
       try {

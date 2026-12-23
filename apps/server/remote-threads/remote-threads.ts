@@ -259,6 +259,11 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (changed) save();
   }
 
+  function owesResult(threadId: string): boolean {
+    settle();
+    return unsettled.has(threadId) || saved.hosted.some((record) => record.threadId === threadId && record.reported?.delivered === false);
+  }
+
   let settling = false;
   function settleSoon(): void {
     if (settling || !saved.hosted.length) return;
@@ -366,6 +371,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const device = onlineDevice(link, wanted);
     if (device instanceof DeviceLinkError) return { status: device.status, body: { error: device.message } };
     if (device.self) return { status: 200, body: { here: true, device: device.name } };
+    if (body.mode === "wait") return { status: 400, body: { error: 'mode "wait" does not reach another device. Send it again without mode; its result resumes you here.' } };
+    if (body.isolation === "worktree") return { status: 400, body: { error: 'isolation "worktree" works only for teammates on this computer. Use isolation "shared".' } };
     const worker = body.teammate === undefined ? from : store.bots.find((bot) => bot.id === body.teammate && canReach(from, bot));
     if (!worker) return { status: 403, body: { error: "That teammate is not available to you." } };
     const asked = await ask?.({ tool: DEVICE_THREAD_CARD, subject: device.name, change: `${worker === from ? "" : `@${worker.name}: `}#${title}\n\n${message}` });
@@ -498,5 +505,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon };
+  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult };
 }

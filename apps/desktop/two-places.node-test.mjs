@@ -11,12 +11,12 @@ function memory(initial = null) {
   return { read: () => value, write: (next) => { value = next; } };
 }
 
-function world({ here = ["Scout"], cloud = null, garage = ["Ledger"], settled = true } = {}) {
-  const w = { here, cloud, garage, settled, at: 1_000, brought: [], reads: 0, changes: 0, dismissed: memory() };
-  const place = (key, name, kind, bots) => ({ key, name, kind, read: async () => { w.reads++; return w[bots] ? summary(...w[bots]) : null; }, bring: async () => { w.brought.push(key); } });
+function world({ here = ["Scout"], attic = null, garage = ["Ledger"], settled = true } = {}) {
+  const w = { here, attic, garage, settled, at: 1_000, brought: [], reads: 0, changes: 0, dismissed: memory() };
+  const place = (key, name, kind, bots) => ({ key, name, kind, read: async () => { w.reads++; return w[bots] ? summary(...w[bots]) : null; }, bring: async () => { w.brought.push(key); }, tell: async () => {} });
   w.two = createTwoPlaces({
     local: async () => summary(...w.here),
-    places: () => [...(w.cloud ? [place("cloud:https://dusk-u-1.fly.dev", "My Cloud", "cloud", "cloud")] : []), place("server:https://garage.example.test", "Garage server", "server", "garage")],
+    places: () => [...(w.attic ? [place("server:https://attic.example.test", "Attic server", "server", "attic")] : []), place("server:https://garage.example.test", "Garage server", "server", "garage")],
     settled: () => w.settled, dismissed: w.dismissed, onChange: () => { w.changes++; }, now: () => w.at,
   });
   return w;
@@ -29,16 +29,16 @@ test("a bot counts only as a move would carry it: by name, never a place's untou
   assert.deepEqual([...parseDismissed({ v: 1, keys: ["server:https://garage.example.test", "nonsense", 3] })], ["server:https://garage.example.test"]);
 });
 
-test("bots here and bots on a server of the person's own: one suggestion to bring them together there, My Cloud first when both", async () => {
+test("bots here and bots on a server of the person's own: one suggestion to bring them together there, the first one when both", async () => {
   const w = world();
   assert.deepEqual(w.two.state(), { suggest: null }, "nothing is known before the first look");
   await w.two.refresh();
   assert.deepEqual(w.two.state(), { suggest: { key: "server:https://garage.example.test", name: "Garage server", kind: "server" } });
   assert.equal(w.changes, 1, "this computer's page hears of it once");
   assert.deepEqual(w.two.bots(), { here: ["Scout"], places: { "server:https://garage.example.test": ["Ledger"] } });
-  const both = world({ cloud: ["Chief"] });
+  const both = world({ attic: ["Chief"] });
   await both.two.refresh();
-  assert.equal(both.two.state().suggest?.name, "My Cloud");
+  assert.equal(both.two.state().suggest?.name, "Attic server");
 });
 
 test("no suggestion when only one place has bots, while a move is under way, or for a place that couldn't say", async () => {
@@ -59,10 +59,10 @@ test("no suggestion when only one place has bots, while a move is under way, or 
 });
 
 test("Not now is remembered for that place, after the app opens again too; another place may still be suggested", async () => {
-  const w = world({ cloud: ["Chief"] });
+  const w = world({ attic: ["Chief"] });
   await w.two.refresh();
-  assert.equal(w.two.state().suggest?.key, "cloud:https://dusk-u-1.fly.dev");
-  assert.deepEqual(w.two.dismiss("cloud:https://dusk-u-1.fly.dev"), { suggest: { key: "server:https://garage.example.test", name: "Garage server", kind: "server" } });
+  assert.equal(w.two.state().suggest?.key, "server:https://attic.example.test");
+  assert.deepEqual(w.two.dismiss("server:https://attic.example.test"), { suggest: { key: "server:https://garage.example.test", name: "Garage server", kind: "server" } });
   w.two.dismiss("server:https://garage.example.test");
   assert.deepEqual(w.two.state(), { suggest: null });
   const reopened = createTwoPlaces({ local: async () => summary("Scout"), settled: () => true, dismissed: w.dismissed, now: () => w.at,
@@ -73,13 +73,13 @@ test("Not now is remembered for that place, after the app opens again too; anoth
 });
 
 test("the one tap starts the move to the place suggested, and only to it", async () => {
-  const both = world({ cloud: ["Chief"] });
+  const both = world({ attic: ["Chief"] });
   await both.two.refresh();
-  await assert.rejects(both.two.accept("server:https://garage.example.test"), /can't be brought together there/u, "My Cloud is the one suggested");
+  await assert.rejects(both.two.accept("server:https://garage.example.test"), /can't be brought together there/u, "Attic server is the one suggested");
   assert.deepEqual(both.brought, []);
   const w = world();
   await w.two.refresh();
-  await assert.rejects(w.two.accept("cloud:https://dusk-u-1.fly.dev"), /can't be brought together there/u);
+  await assert.rejects(w.two.accept("server:https://attic.example.test"), /can't be brought together there/u);
   assert.deepEqual(await w.two.accept("server:https://garage.example.test"), { suggest: null });
   assert.deepEqual(w.brought, ["server:https://garage.example.test"]);
 });
@@ -96,64 +96,60 @@ test("each place is read again at most every ten minutes, unless something about
   assert.equal(w.reads, 3);
 });
 
-test("main's places: My Cloud only while the person keeps this computer's bots here, a server only when it says it is theirs alone; never a team's Cloud", async () => {
+test("main's places: a server only when it says it is this person's alone, and none while a move is under way", async () => {
   const handlers = new Map(), asked = [];
-  let keep = { shown: true, on: true, moved: false }, offered = new Set(["garage"]), journal = null, active = false;
+  let offered = new Set(["garage"]), active = false;
   const environments = [
     { id: "garage", kind: "remote", name: "Garage server", origin: "https://garage.example.test" },
     { id: "family", kind: "remote", name: "Family server", origin: "https://family.example.test" },
-    { id: "acme", kind: "remote", name: "Acme", origin: "https://dusk-t-acme.fly.dev", team: { id: "t-acme", role: "owner" } },
   ];
   const main = installTwoPlacesMain({
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, guard: (_channel, handler) => handler,
     localRequest: async () => Response.json(summary("Scout")),
     fetch: async (url) => { asked.push(new URL(url).origin); return Response.json(summary("Chief")); },
-    environments: () => environments, cloud: () => ({ origin: "https://dusk-u-1.fly.dev", asleep: false }),
-    oneHome: { journal: () => journal, keep: { state: () => keep, set: async (on) => { keep = { ...keep, on }; } } },
+    environments: () => environments,
     ownHome: { owns: (place) => offered.has(place.id), offers: (place) => offered.has(place.id), start: async (id) => { active = true; asked.push(`start:${id}`); }, active: () => active,
       away: () => false, refresh: () => {} },
     dismissed: memory(), tell: () => {},
   });
   try {
     await main.refresh({ force: true });
-    assert.deepEqual(await handlers.get("two-places:state")({}), { suggest: { key: "cloud:https://dusk-u-1.fly.dev", name: "My Cloud", kind: "cloud" } });
-    assert.deepEqual([...new Set(asked)].sort(), ["https://dusk-u-1.fly.dev", "https://garage.example.test"], "never the team's Cloud or a server others use");
-    await handlers.get("two-places:accept")({}, "cloud:https://dusk-u-1.fly.dev");
-    assert.equal(keep.on, false, "the one tap lets this computer's bots move to My Cloud, as anyone's first move");
-    await main.refresh({ force: true });
-    assert.equal(main.state().suggest?.key, "server:https://garage.example.test");
-    journal = { v: 1, phase: "copy", cloud: { origin: "https://dusk-u-1.fly.dev", account: "acct" } };
-    assert.deepEqual(main.state(), { suggest: null }, "nothing while a move is under way");
-    journal = null;
+    const suggested = { suggest: { key: "server:https://garage.example.test", name: "Garage server", kind: "server" } };
+    assert.deepEqual(await handlers.get("two-places:state")({}), suggested);
+    assert.deepEqual([...new Set(asked)], ["https://garage.example.test"], "never a server others use");
     offered = new Set();
     assert.deepEqual(main.state(), { suggest: null }, "a server that stopped saying it is theirs alone is never suggested");
+    offered = new Set(["garage"]);
+    await handlers.get("two-places:accept")({}, "server:https://garage.example.test");
+    assert.equal(asked.at(-1), "start:garage");
+    assert.deepEqual(main.state(), { suggest: null }, "nothing while a move is under way");
   } finally { main.close(); }
 });
 
 test("each place of the person's own hears which bots their other places have, names only, and again only once that changed", async () => {
-  const told = { here: [], cloud: [], garage: [] };
+  const told = { here: [], attic: [], garage: [] };
   let mine = ["Scout"], ledger = ["Ledger"], moving = false, failing = false;
   const place = (key, name, kind, bots, to) => ({ key, name, kind, read: async () => summary(...bots()),
     tell: async (payload) => { if (failing && to === "garage") throw new Error("Garage server did not answer"); told[to].push(payload); } });
   const two = createTwoPlaces({
     local: async () => (mine === null ? null : summary(...mine)),
     here: { name: async () => "Work laptop", tell: async (payload) => { told.here.push(payload); } },
-    places: () => [place("cloud:https://dusk-u-1.fly.dev", "My Cloud", "cloud", () => ["Chief"], "cloud"), place("server:https://garage.example.test", "Garage server", "server", () => ledger, "garage")],
+    places: () => [place("server:https://attic.example.test", "Attic server", "server", () => ["Chief"], "attic"), place("server:https://garage.example.test", "Garage server", "server", () => ledger, "garage")],
     settled: () => true, quiet: () => moving, dismissed: memory(),
   });
   await two.refresh();
   assert.deepEqual(told.garage, [{ v: 1, self: { name: "Garage server", kind: "server" },
-    places: [{ name: "Work laptop", kind: "computer", bots: ["Scout"] }, { name: "My Cloud", kind: "cloud", bots: ["Chief"] }] }]);
+    places: [{ name: "Work laptop", kind: "computer", bots: ["Scout"] }, { name: "Attic server", kind: "server", bots: ["Chief"] }] }]);
   assert.deepEqual(told.here, [{ v: 1, self: { name: "this computer", kind: "computer" },
-    places: [{ name: "My Cloud", kind: "cloud", bots: ["Chief"] }, { name: "Garage server", kind: "server", bots: ["Ledger"] }] }]);
-  assert.equal(told.cloud.length, 1);
+    places: [{ name: "Attic server", kind: "server", bots: ["Chief"] }, { name: "Garage server", kind: "server", bots: ["Ledger"] }] }]);
+  assert.equal(told.attic.length, 1);
   assert.ok(!/https?:|bot:/u.test(JSON.stringify(told)), "never an address or an id");
   await two.refresh({ force: true });
-  assert.deepEqual([told.here.length, told.cloud.length, told.garage.length], [1, 1, 1], "nothing changed: nobody is told again");
+  assert.deepEqual([told.here.length, told.attic.length, told.garage.length], [1, 1, 1], "nothing changed: nobody is told again");
 
   ledger = ["Ledger", "Quill"];
   await two.refresh({ force: true });
-  assert.deepEqual([told.here.length, told.cloud.length, told.garage.length], [2, 2, 1], "Garage server's own bots changed: only the others hear of it");
+  assert.deepEqual([told.here.length, told.attic.length, told.garage.length], [2, 2, 1], "Garage server's own bots changed: only the others hear of it");
 
   failing = true;
   mine = ["Scout", "Ember"];
@@ -166,13 +162,13 @@ test("each place of the person's own hears which bots their other places have, n
   moving = true;
   mine = ["Scout", "Ember", "Echo"];
   await two.refresh({ force: true });
-  assert.deepEqual([told.here.length, told.cloud.length, told.garage.length], [2, 3, 2], "nothing is read or told while a move is under way");
+  assert.deepEqual([told.here.length, told.attic.length, told.garage.length], [2, 3, 2], "nothing is read or told while a move is under way");
   moving = false;
   mine = null;
   ledger = ["Ledger", "Quill", "Ink"];
   await two.refresh({ force: true });
   assert.equal(told.here.length, 2, "this computer's bots moved: it is told nothing more, whatever changed elsewhere");
-  assert.deepEqual(told.garage.at(-1).places.map((entry) => entry.name), ["My Cloud"], "and the others no longer hear of bots on it");
+  assert.deepEqual(told.garage.at(-1).places.map((entry) => entry.name), ["Attic server"], "and the others no longer hear of bots on it");
 });
 
 test("this computer's server not answering (the app starting or quitting) is neither told nor reported to the others as having no bots", async () => {
@@ -203,14 +199,14 @@ test("a place this computer cannot reach (offline) is logged once until it answe
   let clock = 1_000, offline = true;
   const two = createTwoPlaces({
     local: async () => summary("Scout"),
-    places: () => [{ key: "cloud:https://dusk-u-1.fly.dev", name: "My Cloud", kind: "cloud", read: async () => { if (offline) throw new Error("net::ERR_INTERNET_DISCONNECTED"); return summary("Chief"); } }],
+    places: () => [{ key: "server:https://attic.example.test", name: "Attic server", kind: "server", read: async () => { if (offline) throw new Error("net::ERR_INTERNET_DISCONNECTED"); return summary("Chief"); }, tell: async () => {} }],
     settled: () => true, dismissed: memory(), log: (line) => lines.push(line), now: () => clock,
   });
   for (let look = 0; look < 30; look += 1) { await two.refresh(); clock += LOOK_EVERY_MS; }
-  assert.deepEqual(lines, ["two places: My Cloud did not say which bots it has (net::ERR_INTERNET_DISCONNECTED)"]);
+  assert.deepEqual(lines, ["two places: Attic server did not say which bots it has (net::ERR_INTERNET_DISCONNECTED)"]);
   offline = false;
   await two.refresh();
-  assert.deepEqual(two.bots().places, { "cloud:https://dusk-u-1.fly.dev": ["Chief"] });
+  assert.deepEqual(two.bots().places, { "server:https://attic.example.test": ["Chief"] });
   offline = true;
   clock += LOOK_EVERY_MS;
   await two.refresh();

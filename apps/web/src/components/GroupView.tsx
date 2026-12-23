@@ -359,7 +359,7 @@ export const Transcript = memo(function Transcript({
   const showToolCalls = showToolCallsEnabled(state.config);
   const openedAt = useThreadOpenedAt(group.threadId);
   const today = localDay(Date.now());
-  const canReact = useCanReact(group.threadId);
+  const canReact = useCanReact();
   const memberOf = (id?: string) => members.find((b) => b.id === id);
   // a turn's progress lines stay bubbles, as a 1:1 chat's do
   const items = useMemo(() => groupActivityRuns(messages.filter(message =>

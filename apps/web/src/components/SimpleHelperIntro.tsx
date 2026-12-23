@@ -5,7 +5,7 @@ import { phoneAppPrompted } from "@/lib/feature-flags";
 import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, useWelcomingBot, type IntroAsk } from "@/lib/default-bot";
 import { activeLocale, t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
-import { api, useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
+import { useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import { useTeamPeople, type TeamPeople } from "@/state/team-people";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
@@ -73,13 +73,10 @@ interface Look {
   apps: string[] | null;
   /** The connected apps' slugs, for fitting the first jobs (introAsks). */
   slugs?: string[];
-  phonePaired?: boolean;
   importFound?: boolean;
   settled: boolean;
 }
 
-/** A real look around, without asking an AI: the apps connected here, a paired phone, skills to bring in. Settles within
- * LOOK_MS; anything not known by then is left out. `deep` also looks for skills on this computer. */
 function useLookAround(deep: boolean): Look {
   const [found, setFound] = useState<Look>({ apps: null, settled: false });
   useEffect(() => {
@@ -88,11 +85,10 @@ function useLookAround(deep: boolean): Look {
       .then(([inventory, cards]) => Object.entries(inventory.services).filter(([, status]) => status.connected)
         .map(([slug]) => ({ slug, label: cards.get(slug)?.label ?? slug })))
       .catch(() => null);
-    const phones = api<{ phones?: unknown[] }>("/api/phones").then((response) => (response.phones?.length ?? 0) > 0).catch(() => undefined);
-    const look = deep && localSetupImport(false) ? detectSetupWithin(setupImportApi) : null;
+    const look = deep && localSetupImport() ? detectSetupWithin(setupImportApi) : null;
     const timer = setTimeout(() => { if (active) setFound((now) => ({ ...now, settled: true })); }, LOOK_MS);
-    void Promise.all([apps, phones, look?.found ?? null]).then(([connected, phonePaired, detection]) => {
-      if (active) setFound({ apps: connected?.map((app) => app.label) ?? null, slugs: connected?.map((app) => app.slug), phonePaired, importFound: Boolean(detection), settled: true });
+    void Promise.all([apps, look?.found ?? null]).then(([connected, detection]) => {
+      if (active) setFound({ apps: connected?.map((app) => app.label) ?? null, slugs: connected?.map((app) => app.slug), importFound: Boolean(detection), settled: true });
     });
     return () => {
       active = false;
@@ -176,7 +172,6 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
     team: Boolean(state.config?.team),
     appsConnected: Boolean(look.apps?.length),
-    phonePaired: look.phonePaired,
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,
   });

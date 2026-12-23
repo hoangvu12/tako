@@ -1,84 +1,27 @@
-// The rail of places at the left of the window (the renderer's PlacesRail, drawn by the window's own chrome rail page,
-// chrome-rail.mjs) and its ＋: main builds the list, says who may read it, and does what a circle or ＋ asks through
-// main's own switch and dialogs.
-//
-// Security: the list carries names, colours and states, never an address, and goes only to the rail's own page, this
-// app's. No place's page reads it, not even this computer's or a Cloud's: a server the person connected by hand runs a
-// page anyone may have written, and would learn the names of the person's other places. A circle names a saved place by its id; main opens or removes only an id it listed itself, and
-// the Cloud it acts on is main's own word for that circle (`cloudId`, which the page never sees).
+// Security: the list carries names, colours and states, never an address, and goes only to this app's own pages. No
+// server's page reads it: a server the person connected by hand runs a page anyone may have written, and would learn the
+// names of the person's other places. A circle names a saved place by its id; main opens or removes only an id it listed itself.
 import environments from "./environments.cjs";
-import { cloudSetupProgress, cloudState, olderRelease, otherOwnClouds, ownCloud, signedInServers, stepProgress, swatchColor } from "./cloud-list.mjs";
-import { machineSetup } from "./cloud-home.mjs";
-import { listedLook, placeLook, railPaint, SIGNED_IN } from "./place-look.mjs";
+import { placeLook } from "./place-look.mjs";
 
 export const RAIL_MIN_PLACES = 2;
-const PENDING = "pending:";
 
-/** A server or computer of the person's own that signed in with their account, as its circle says it: online while the
- * Admin heard from it in the last few minutes, else offline since when it was last seen; and an older release than the
- * newest one, while the Admin names that (`latest`; none while it doesn't follow releases). */
-const serverState = (listed, latest = null) => ({ server: true, ...(listed.status !== "ready" ? { offline: true } : {}), ...(listed.lastSeenAt ? { lastSeenAt: listed.lastSeenAt } : {}),
-  ...(listed.version && latest && olderRelease(listed.version, latest) ? { update: { version: listed.version, latest } } : {}) });
-
-const machineProgress = machine => {
-  const setup = machineSetup(machine);
-  return setup ? stepProgress(setup.step) : null;
-};
-
-/** One saved place as a circle: what it is, its colour (and who may change it from the rail) and how it is doing, from
- * the session's word for it. */
-function circle(entry, { activeId, mine, state, offers }) {
-  const connected = state?.status === "connected" ? state : null;
-  const listed = connected?.clouds?.find(cloud => cloud.origin === entry.origin) ?? null;
-  const kind = entry.origin === mine || entry.home || entry.cloud ? "cloud" : entry.team ? "team" : "server";
-  const team = entry.team ? connected?.teams?.find(candidate => candidate?.id === entry.team.id) ?? null : null;
-  const machine = entry.origin === mine ? connected?.machine ?? null : team?.machine ?? null;
-  const progress = listed ? cloudSetupProgress(listed) : machineProgress(machine);
-  const problem = listed ? listed.status === "payment_problem" && listed.role === "owner" : entry.origin === mine && machine?.status === "payment-problem";
-  const color = environments.ENTRY_COLORS.includes(entry.color) ? entry.color : listed ? swatchColor(listed.color) : null;
-  const paint = railPaint(placeLook(entry, { clouds: connected?.clouds ?? null, homeOrigin: mine }), color);
-  return { id: entry.id, name: entry.name, color, kind, opens: true, ...(paint ? { paint } : {}), ...(entry.id === activeId ? { active: true } : {}),
-    ...(progress !== null ? { progress } : {}), ...(problem ? { attention: true } : {}), ...(listed?.managed === false ? serverState(listed, connected?.latestVersion ?? null) : {}),
-    ...(kind === "cloud" && cloudState(listed) === "ended" ? { ended: true } : {}), ...(listed?.removable && kind === "cloud" ? { removable: true, cloudId: listed.id } : {}), ...(kind === "server" ? { removable: true, forget: true } : {}),
-    ...(kind === "server" && offers(entry) ? { makeHome: true } : {}) };
+function circle(entry, kind, activeId) {
+  const { name, color, swatch } = placeLook(entry);
+  return { id: entry.id, name, color, kind, paint: { swatch }, ...(entry.id === activeId ? { active: true } : {}) };
 }
 
-/** My Cloud's saved place that the verified session's list no longer has (its owner removed it from their list, or the Admin
- * lists nothing at its address any more): no circle, unless it is home. An Admin without the list leaves it as it was. */
-const unlisted = (entry, { clouds, home, mine }) => Array.isArray(clouds) && (entry.home === true || entry.origin === mine) && entry.origin !== home
-  && !clouds.some(cloud => cloud.origin === entry.origin);
-
-/**
- * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean }} input
- */
-export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false }) {
-  const connected = state?.status === "connected" ? state : null;
-  const clouds = Array.isArray(connected?.clouds) ? connected.clouds : [];
-  const order = entry => { const at = clouds.findIndex(cloud => cloud.origin === entry.origin); return at === -1 ? clouds.length : at; };
-  const rank = entry => (entry.origin === mine || entry.home ? 0 : environments.listedPlace(entry) ? 1 : 2);
-  const remote = saved.environments.filter(entry => entry.kind !== "local" && entry.origin && !(connected && unlisted(entry, { clouds: connected.clouds, home, mine })))
-    .map((entry, index) => ({ entry, index }))
-    .sort((a, b) => rank(a.entry) - rank(b.entry) || order(a.entry) - order(b.entry) || a.index - b.index)
-    .map(({ entry }) => circle(entry, { activeId: saved.activeId, mine, state: connected, offers }));
-  const making = otherOwnClouds(clouds).filter(cloud => !cloud.origin && ["checkout", "setting_up"].includes(cloud.status))
-    .map(cloud => ({ id: `${PENDING}${cloud.id}`, name: cloud.name, color: swatchColor(cloud.color), kind: "cloud", opens: true, progress: cloudSetupProgress(cloud) ?? 0,
-      ...(cloud.status === "checkout" ? { waiting: true } : {}), cloudId: cloud.id }));
-  const savedOrigins = new Set(saved.environments.map(entry => entry.origin).filter(Boolean));
-  const servers = signedInServers(clouds).filter(cloud => !cloud.origin || !savedOrigins.has(cloud.origin))
-    .map(cloud => ({ id: `${SIGNED_IN}${cloud.id}`, name: cloud.name, color: swatchColor(cloud.color), kind: "server", opens: false, paint: railPaint(listedLook(cloud), swatchColor(cloud.color)),
-      ...(cloud.origin ? { pairs: true } : { ownNetwork: true }), ...serverState(cloud, connected?.latestVersion ?? null) }));
-  const places = [...remote, ...servers, ...making];
-  const computer = environments.savedPlace(saved, environments.LOCAL_ID), color = computer.color ?? null;
-  const all = home ? places : [{ id: computer.id, name: computer.name, color, kind: "computer", opens: true, paint: railPaint(placeLook(computer), color),
-    ...(saved.activeId === environments.LOCAL_ID ? { active: true } : {}) }, ...places];
-  return all.length < (clouds.some(ownCloud) ? 1 : RAIL_MIN_PLACES) ? [] : all;
+export function railPlaces({ saved, home = null, offers = () => false }) {
+  const servers = saved.environments.filter(entry => entry.kind !== "local" && entry.origin)
+    .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true, ...(offers(entry) ? { makeHome: true } : {}) }));
+  const all = home ? servers : [circle(environments.savedPlace(saved, environments.LOCAL_ID), "computer", saved.activeId), ...servers];
+  return all.length < RAIL_MIN_PLACES ? [] : all;
 }
 
 const plain = value => (typeof value === "string" ? value : "");
-const seen = ({ cloudId: _cloudId, ...place }) => place;
 const CHOICES = Object.freeze(["link", "address"]);
 
-export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, account, openCloud, targets, makeHome = null, forget = null }) {
+export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, targets, makeHome, forget }) {
   let sent = "";
   const allowed = (channel, handler) => guard((event, ...args) => {
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
@@ -89,36 +32,28 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     if (!lists(event)) throw new Error(`${channel} is only available in this app's window`);
     return handler(event, ...args);
   }));
-  ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places().map(seen), add: add.choices() }
+  ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places(), add: add.choices() }
     : { places: [], add: { link: false, address: false } })));
-  // A Cloud the Admin is still making has no saved place: its own screen opens, by main's word for which Cloud it is.
-  const opening = place => (place.id.startsWith(PENDING) ? openCloud(place.cloudId) : open(place.id));
-  // This computer is the one place every page of the window may ask for, the rail's list or not: a server's or a Cloud's
-  // page has no list (above), so without this its Settings had no way back here. It names nothing and reads nothing.
   const openPlace = id => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
-    const place = places().find(entry => entry.id === plain(id) && entry.opens);
+    const place = places().find(entry => entry.id === plain(id));
     if (!place) throw new Error("That place isn't here any more.");
-    return opening(place);
+    return open(place.id);
   };
   ipcMain.handle("workspaces:open", guard((event, id) => {
     if (plain(id) !== environments.LOCAL_ID && !lists(event)) throw new Error("workspaces:open is only available in this app's window");
     return openPlace(id);
   }));
-  // Remove from list, from a circle's menu (the page asked the person first): only a Cloud or a server saved by hand that
-  // main listed as removable. A server is forgotten here; a Cloud is taken off the person's list at the Admin.
   const removePlace = async id => {
-    const place = places().find(entry => entry.id === plain(id) && entry.removable && (entry.cloudId || entry.forget));
+    const place = places().find(entry => entry.id === plain(id) && entry.forget);
     if (!place) throw new Error("That place isn't here any more.");
-    if (place.forget) return { outcome: forget ? ((await forget(place.id)) === false ? "failed" : "removed") : "unsupported" };
-    const client = account();
-    return { outcome: client?.hideCloud ? (await client.hideCloud(place.cloudId)).outcome : "unsupported" };
+    return { outcome: (await forget(place.id)) === false ? "failed" : "removed" };
   };
   listed("workspaces:remove", (_event, id) => removePlace(id));
   // Make … my home, from a circle's menu: only a server main listed with it, by main's own word for it.
   listed("workspaces:make-home", (_event, id) => {
     const place = places().find(entry => entry.id === plain(id) && entry.makeHome);
-    if (!place || !makeHome) throw new Error("That server can't be your bots' home now.");
+    if (!place) throw new Error("That server can't be your bots' home now.");
     return makeHome(place.id);
   });
   // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
@@ -131,8 +66,6 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
   return {
     openPlace,
     removePlace,
-    /** The places or the sign-in changed: the rail's page and the window's page read them again (a signal only, never
-     * the list). */
     changed() {
       const key = JSON.stringify([places(), add.choices()]);
       if (key === sent) return;

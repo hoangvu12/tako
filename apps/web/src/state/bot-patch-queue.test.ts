@@ -164,7 +164,6 @@ describe("bot patch queue", () => {
           connectorTools: patch.connectorTools ?? undefined,
           connectorScopes: patch.connectorScopes ?? undefined,
           fallback: patch.fallback ?? undefined,
-          phoneApps: patch.phoneApps ?? undefined,
           peers: patch.peers ?? undefined,
         });
       },

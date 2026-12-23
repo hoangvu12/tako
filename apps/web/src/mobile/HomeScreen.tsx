@@ -86,7 +86,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const wakingLine = useWakingLine(state.loadWaking === true);
   const live = useLiveConnection();
   const compat = usePlaceCompat(connection);
-  const failedCard = loadFailedCard(compat, live.place.kind, offline);
+  const failedCard = loadFailedCard(compat, offline);
   const liveNotice = useSteadyNotice(live.notice);
   const you = useGroupYou();
   const face = you?.face ?? null;

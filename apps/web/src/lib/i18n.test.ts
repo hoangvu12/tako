@@ -32,7 +32,7 @@ describe("resolveLocale", () => {
 
 describe("t", () => {
   it("returns the English catalog value by default", () => {
-    expect(t("engines.cloud")).toBe("Cloud");
+    expect(t("engines.local")).toBe("Local");
   });
 
   it("fills {app} with the product's name or the name a caller passes", () => {
@@ -104,10 +104,10 @@ describe("t", () => {
   });
 
   it("overlays a partial pack and falls back to English for missing keys", () => {
-    locales["zz"] = { "engines.cloud": "Wolke" };
+    locales["zz"] = { "vm.cloud.sleep": "Schlafen" };
     try {
       expect(setLocale("zz")).toBe("zz");
-      expect(t("engines.cloud")).toBe("Wolke");
+      expect(t("vm.cloud.sleep")).toBe("Schlafen");
       expect(t("engines.local")).toBe("Local");
     } finally {
       delete locales["zz"];

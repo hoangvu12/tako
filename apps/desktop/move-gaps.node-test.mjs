@@ -35,20 +35,20 @@ test("the Admin hears kinds and counts only: never a name, an id, a path or a cr
 
 test("what stayed behind is said in the person's words, one line for each thing they know, by its bot or room", () => {
   assert.deepEqual(stayedBehind(report()), [
-    { label: "Archie", error: "It didn't reach My Cloud." },
-    { label: "Scout", error: "2 of its memory notes didn't reach My Cloud." },
-    { label: "Scout", error: "One of its files didn't reach My Cloud." },
-    { label: "Scout", error: "Parts of 2 chats didn't reach My Cloud." },
-    { label: "Launch room", error: "Part of one chat didn't reach My Cloud." },
-    { label: "linear", error: "It didn't reach My Cloud. Add it there again if a bot needs it." },
-    { label: "An attachment", error: "It didn't reach My Cloud." },
-    { label: "A sign-in or key", error: "It didn't reach My Cloud. Add it there again if a bot needs it." },
+    { label: "Archie", error: "It didn't reach the other computer." },
+    { label: "Scout", error: "2 of its memory notes didn't reach the other computer." },
+    { label: "Scout", error: "One of its files didn't reach the other computer." },
+    { label: "Scout", error: "Parts of 2 chats didn't reach the other computer." },
+    { label: "Launch room", error: "Part of one chat didn't reach the other computer." },
+    { label: "linear", error: "It didn't reach the other computer. Add it there again if a bot needs it." },
+    { label: "An attachment", error: "It didn't reach the other computer." },
+    { label: "A sign-in or key", error: "It didn't reach the other computer. Add it there again if a bot needs it." },
   ]);
   const said = JSON.stringify(stayedBehind(report()));
   assert.doesNotMatch(said, /report\.docx|memory\/|alice|example\.test|0b6c9f2e|"t1"|"b1"/u, "never a path, a file name, an id or an account");
   assert.deepEqual(stayedBehind(report({ names: {}, owners: {} })).slice(1, 3), [
-    { label: "A bot", error: "2 of its memory notes didn't reach My Cloud." },
-    { label: "A bot", error: "One of its files didn't reach My Cloud." },
+    { label: "A bot", error: "2 of its memory notes didn't reach the other computer." },
+    { label: "A bot", error: "One of its files didn't reach the other computer." },
   ], "a bot it can't name is still said");
   assert.deepEqual(stayedBehind({ ok: false }), [], "nothing named, nothing left behind");
 });
@@ -57,5 +57,5 @@ test("at most a handful of lines, the rest counted", () => {
   const items = Array.from({ length: 20 }, (_, at) => ({ key: `bot:b${at}`, kind: "bot", label: `Bot ${at}` }));
   const said = stayedBehind({ ok: false, gaps: { items } });
   assert.equal(said.length, STAYED_MAX);
-  assert.deepEqual(said.at(-1), { label: "13 more", error: "They didn't reach My Cloud." });
+  assert.deepEqual(said.at(-1), { label: "13 more", error: "They didn't reach the other computer." });
 });

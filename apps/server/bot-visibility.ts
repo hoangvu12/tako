@@ -574,6 +574,13 @@ export function frameForMember(payload: Record<string, unknown>, ctx: FrameConte
       return visible.bot(str(payload.botId)) && visible.thread(str(payload.threadId)) ? payload : undefined;
     case "computer":
       return visible.bot(str(payload.botId)) ? payload : undefined;
+    case "design.changed": {
+      if (!visible.bot(str(payload.botId))) return undefined;
+      const by = field("by");
+      if (typeof by.threadId !== "string" || !visible.hides(by.threadId)) return payload;
+      const { by: _by, ...rest } = payload;
+      return rest;
+    }
     case "computer-control": {
       if (!visible.bot(str(payload.botId))) return undefined;
       // A plea for a hand from someone else's private chat names its site and reason: held is all that is shared.

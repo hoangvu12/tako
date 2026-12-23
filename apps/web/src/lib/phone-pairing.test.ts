@@ -8,7 +8,6 @@ import {
   loadPhonePairingAccess,
   pairedDestination,
   phonePairingSettingsAction,
-  phonePairingTarget,
   resetPhonePairingAccess,
   revealPhonePairing,
   takePhonePairingRequest,
@@ -30,26 +29,12 @@ afterEach(() => {
 
 describe("where Connect your phone pairs", () => {
   it("pairs with this computer only in the desktop app's own window", () => {
-    expect(phonePairingTarget({ companion: true, remoteClient: false, cloudHome: false })).toBe("computer");
-    expect(phonePairingTarget({ companion: false, remoteClient: false, cloudHome: false })).toBe("server");
-    expect(phonePairingTarget({ companion: true, remoteClient: true, cloudHome: false })).toBe("server");
-  });
-
-  it("pairs with the Cloud wherever the window shows the person's own Cloud", () => {
-    expect(phonePairingTarget({ companion: false, remoteClient: false, cloudHome: true })).toBe("cloud");
-    expect(phonePairingTarget({ companion: true, remoteClient: true, cloudHome: true })).toBe("cloud");
-    expect(phonePairingTarget({ companion: true, remoteClient: false, cloudHome: true })).toBe("cloud");
-  });
-
-  it("reads the window's bridges", () => {
     vi.stubGlobal("window", { duskDesktop: { companion: {} } });
-    expect(currentPhonePairingTarget(false)).toBe("computer");
+    expect(currentPhonePairingTarget()).toBe("computer");
     vi.stubGlobal("window", { duskDesktop: { companion: {}, remoteClient: { active: true } } });
-    expect(currentPhonePairingTarget(false)).toBe("server");
-    vi.stubGlobal("window", { duskDesktop: { cloudPlan: {} } });
-    expect(currentPhonePairingTarget(true)).toBe("cloud");
+    expect(currentPhonePairingTarget()).toBe("server");
     vi.stubGlobal("window", {});
-    expect(currentPhonePairingTarget(false)).toBe("server");
+    expect(currentPhonePairingTarget()).toBe("server");
   });
 });
 
@@ -59,15 +44,10 @@ describe("connect your phone in the account menu", () => {
     expect(connectPhoneEntry("computer", access(chatOnly, false))?.target).toBe("computer");
   });
 
-  it("on the person's own Cloud: to the Cloud, for the owner's session", () => {
-    expect(subtitle(connectPhoneEntry("cloud", access(admin)))).toBe("To the cloud");
-    expect(connectPhoneEntry("cloud", access(chatOnly))).toBeNull();
-  });
-
   it("on a Team Cloud: to the team, for every member, whatever their role", () => {
     const member = { kind: "session" as const, id: "s", label: "Desktop", scopes: ["client"], expiresAt: 1, team: { id: "team-acme-1", name: "Acme", role: "member" } };
-    const entry = connectPhoneEntry("cloud", access(member, false));
-    expect(entry).toMatchObject({ target: "cloud", team: "Acme" });
+    const entry = connectPhoneEntry("server", access(member, false));
+    expect(entry).toMatchObject({ target: "server", team: "Acme" });
     expect(t("sidebar.menu.connectPhone.team", { team: entry!.team! })).toBe("To Acme");
   });
 
@@ -82,8 +62,7 @@ describe("connect your phone in the account menu", () => {
 
   it("offers nothing while it does not know yet", () => {
     expect(connectPhoneEntry("server", null)).toBeNull();
-    expect(connectPhoneEntry("cloud", null)).toBeNull();
-    expect(connectPhoneEntry("cloud", access(null))).toBeNull();
+    expect(connectPhoneEntry("server", access(null))).toBeNull();
   });
 });
 

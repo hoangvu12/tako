@@ -3,19 +3,17 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 
 import { createMoveKinds, fileArrived, keptBoth, planFiles } from "./cloud-send-kinds.mjs";
-import { growToFit, moveFit } from "./cloud-space.mjs";
 
-const GB = 1024 ** 3;
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 const file = (path, text) => ({ path, size: Buffer.byteLength(text), sha256: sha(text) });
 
-test("a file arriving beside My Cloud's own different one keeps its name with this computer's after it", () => {
+test("a file arriving beside the other computer's own different one keeps its name with this computer's after it", () => {
   assert.equal(keptBoth("workspaces/b1/notes.md", "Amit's MacBook Air"), "workspaces/b1/notes (Amit's MacBook Air).md");
   assert.equal(keptBoth("task-workspaces/b1/t1/Makefile", "Mac/../x"), "task-workspaces/b1/t1/Makefile (Mac .. x)");
   assert.equal(keptBoth("workspaces/b1/.env.local", ""), "workspaces/b1/.env (this computer).local");
 });
 
-test("a file has arrived when My Cloud holds its bytes at its path, or beside a file of its own under its name", () => {
+test("a file has arrived when the other computer holds its bytes at its path, or beside a file of its own under its name", () => {
   const notes = file("workspaces/b1/notes.md", "mine");
   const there = (entries) => new Map(entries.map((entry) => [entry.path, entry]));
   assert.equal(fileArrived(notes, there([file("workspaces/b1/notes.md", "mine")])), true);
@@ -24,7 +22,7 @@ test("a file has arrived when My Cloud holds its bytes at its path, or beside a 
   assert.equal(fileArrived(notes, there([file("workspaces/b1/notes (Mac).md", "theirs")])), false);
 });
 
-test("each file goes new, replaces the one the move put there and only it, or goes beside My Cloud's own: never over it", () => {
+test("each file goes new, replaces the one the move put there and only it, or goes beside the other computer's own: never over it", () => {
   const here = [file("workspaces/b1/new.md", "n"), file("workspaces/b1/same.md", "s"), file("workspaces/b1/edited.md", "e2"), file("workspaces/b1/theirs.md", "mine")];
   const there = new Map([file("workspaces/b1/same.md", "s"), file("workspaces/b1/edited.md", "e1"), file("workspaces/b1/theirs.md", "their own")].map((entry) => [entry.path, entry]));
   const plan = planFiles(here, there, { "workspaces/b1/edited.md": sha("e1"), "workspaces/b1/theirs.md": sha("older") }, "Mac");
@@ -35,30 +33,13 @@ test("each file goes new, replaces the one the move put there and only it, or go
   ]);
 });
 
-test("room on My Cloud: a move's files need their size once, a whole-workspace copy three times; a volume grows in the Admin's steps", async () => {
-  assert.equal(moveFit({ localBytes: GB, freeBytes: 2 * GB, copies: 1 }).fit, "now");
-  assert.equal(moveFit({ localBytes: GB, freeBytes: 2 * GB }).fit, "never");
-  assert.deepEqual(moveFit({ localBytes: 15 * GB, freeBytes: 2 * GB, volumeBytes: 10 * GB, disk: { maxBytes: 50 * GB }, copies: 1 }), { fit: "grow", neededBytes: 15 * GB + 256 * 1024 ** 2,
-    freeBytes: 2 * GB, maxBytes: 50 * GB, sizeGb: 30 });
-  assert.equal(moveFit({ localBytes: 60 * GB, freeBytes: 2 * GB, volumeBytes: 10 * GB, disk: { maxBytes: 50 * GB }, copies: 1 }).fit, "never");
-  const fit = { neededBytes: 100, sizeGb: 20 };
-  let free = 10;
-  assert.equal(await growToFit(fit, { grow: async () => { free = 200; return { supported: true }; }, free: async () => free, sleep: async () => {} }), "grown");
-  assert.equal(await growToFit(fit, { grow: async () => ({ supported: false }), free: async () => 0 }), "unsupported");
-  assert.equal(await growToFit(fit, { grow: async () => ({ supported: true, refused: true }), free: async () => 0 }), "full");
-  assert.equal(await growToFit(fit, { grow: async () => { throw new Error("down"); }, free: async () => 0 }), "unavailable");
-  let clock = 0;
-  assert.equal(await growToFit(fit, { grow: async () => ({ supported: true }), free: async () => 10, sleep: async (ms) => { clock += ms; }, now: () => clock, timeoutMs: 10_000 }), "unavailable");
-});
-
-/** This computer's files and My Cloud, which keeps what it takes; `free`: its free bytes. */
-function filesSides({ here, there = [], free = 1e12, volume = 1e12, disk = null, grow = null, conflictAt = [] }) {
+function filesSides({ here, there = [], free = 1e12, conflictAt = [] }) {
   const stored = new Map(there.map((entry) => [entry.path, { ...entry }]));
   const uploads = [], failed = [];
   const parts = new Map();
   const session = {
     call: async (method, route, body) => {
-      if (method === "GET" && route === "/api/cloud-send/files") return { ok: true, status: 200, body: { files: [...stored.values()], space: { freeBytes: typeof free === "function" ? free() : free, volumeBytes: volume } } };
+      if (method === "GET" && route === "/api/cloud-send/files") return { ok: true, status: 200, body: { files: [...stored.values()], space: { freeBytes: free, volumeBytes: 1e12 } } };
       if (method === "POST" && route === "/api/cloud-send/chats/attachments") return { ok: true, status: 200, body: { missing: body.names } };
       throw new Error(`unexpected ${method} ${route}`);
     },
@@ -91,24 +72,23 @@ function filesSides({ here, there = [], free = 1e12, volume = 1e12, disk = null,
     },
     localSend: async () => ({ ok: true, status: 200 }), entry: () => state, persist() {}, progress() {},
     refusal: (answer, fallback) => answer.body?.error ?? fallback,
-    ...(disk || grow ? { space: { disk: () => disk, grow } } : {}),
   });
   const ctx = { origin: "https://dusk-u-1.fly.dev", session, result: { failed } };
   return { kinds, ctx, stored, uploads, failed, state };
 }
 
-test("the bots' files go once My Cloud has room for them and the attachments still to go; on a conflict, beside My Cloud's own", async () => {
+test("the bots' files go once the other computer has room for them and the attachments still to go; on a conflict, beside the other computer's own", async () => {
   const notes = { ...file("workspaces/b1/notes.md", "mine"), text: "mine" };
   const sides = filesSides({ here: [notes, { ...file("workspaces/other/x.md", "x"), text: "x" }], there: [file("workspaces/b1/notes.md", "their own")] });
   await sides.kinds.moveFiles(sides.ctx, [{ id: "b1", name: "Nova" }], "Mac");
   assert.deepEqual(sides.failed, []);
   assert.deepEqual([...sides.stored.keys()].sort(), ["workspaces/b1/notes (Mac).md", "workspaces/b1/notes.md"]);
-  assert.equal(sides.stored.get("workspaces/b1/notes.md").sha256, sha("their own"), "My Cloud's own file is never written over");
+  assert.equal(sides.stored.get("workspaces/b1/notes.md").sha256, sha("their own"), "The other computer's own file is never written over");
   assert.deepEqual(sides.ctx.result.files, { sent: 1, kept: 1 });
   assert.deepEqual(sides.state.files, { "workspaces/b1/notes (Mac).md": sha("mine") });
 });
 
-test("a file the move put there that conflicts only when it lands goes beside, and a part My Cloud holds already is not sent again", async () => {
+test("a file the move put there that conflicts only when it lands goes beside, and a part the other computer holds already is not sent again", async () => {
   const report = { ...file("workspaces/b1/report.md", "x".repeat(10)), text: "x".repeat(10) };
   const sides = filesSides({ here: [report], conflictAt: ["workspaces/b1/report.md"] });
   await sides.kinds.moveFiles(sides.ctx, [{ id: "b1", name: "Nova" }], "Mac");
@@ -116,30 +96,16 @@ test("a file the move put there that conflicts only when it lands goes beside, a
   assert.ok(sides.stored.has("workspaces/b1/report (Mac).md"));
 });
 
-test("files My Cloud has no room for are said plainly and none of them goes; a volume that can grow grows first", async () => {
-  const big = { ...file("workspaces/b1/big.bin", "b"), size: 40 * GB, text: "b" };
-  const full = filesSides({ here: [big], free: GB, volume: 10 * GB, disk: { maxBytes: 20 * GB }, grow: async () => ({ supported: true }) });
+test("files the other computer has no room for, its own margin and the attachments still to go included, are said plainly and none of them goes", async () => {
+  const small = { ...file("workspaces/b1/small.bin", "s"), text: "s" };
+  const needed = small.size + 1000 + 256 * 1024 ** 2;
+  const full = filesSides({ here: [small], free: needed - 1 });
   await full.kinds.moveFiles(full.ctx, [{ id: "b1", name: "Nova" }], "Mac");
-  assert.deepEqual(full.failed.map((entry) => [entry.key, entry.error]), [["files", "My Cloud does not have enough space for this computer's files. Delete some there, or choose a bigger plan."]]);
+  assert.deepEqual(full.failed.map((entry) => [entry.key, entry.error]), [["files", "The other computer does not have enough space for this computer's files. Delete some there, then try again."]]);
   assert.deepEqual(full.uploads, []);
 
-  const small = { ...file("workspaces/b1/small.bin", "s"), text: "s" };
-  const grown = [];
-  let freeNow = 0;
-  const growing = filesSides({ here: [small], free: () => freeNow, volume: 10 * GB, disk: { maxBytes: 50 * GB }, grow: async (sizeGb) => { grown.push(sizeGb); freeNow = GB; return { supported: true }; } });
-  await growing.kinds.moveFiles(growing.ctx, [{ id: "b1", name: "Nova" }], "Mac");
-  assert.deepEqual(grown, [20], "the volume grows one of the Admin's steps, for the file and the attachment still to go");
-  assert.deepEqual(growing.failed, []);
-  assert.ok(growing.stored.has("workspaces/b1/small.bin"));
-});
-
-test("a volume that could not grow is said, and none of the files goes", async () => {
-  const small = { ...file("workspaces/b1/small.bin", "s"), text: "s" };
-  for (const [answer, error] of [[{ supported: true, refused: true }, "My Cloud does not have enough space for this computer's files."],
-    [{ supported: false }, "My Cloud could not make room for this computer's files just now. It tries again next time."]]) {
-    const sides = filesSides({ here: [small], free: 0, volume: 10 * GB, disk: { maxBytes: 50 * GB }, grow: async () => answer });
-    await sides.kinds.moveFiles(sides.ctx, [{ id: "b1", name: "Nova" }], "Mac");
-    assert.deepEqual(sides.failed.map((entry) => [entry.key, entry.error]), [["files", error]]);
-    assert.deepEqual(sides.uploads, []);
-  }
+  const fits = filesSides({ here: [small], free: needed });
+  await fits.kinds.moveFiles(fits.ctx, [{ id: "b1", name: "Nova" }], "Mac");
+  assert.deepEqual(fits.failed, []);
+  assert.ok(fits.stored.has("workspaces/b1/small.bin"));
 });

@@ -11,36 +11,36 @@ import { loadBundledSkills, loadUserSkills, mergeSkills, parseSkillManifest, ren
 const instructionsFor = (text: string, capabilities: string[], skills: BundledSkill[], options?: { includeRoot?: boolean }) =>
   renderSkillInstructions(selectBundledSkills(text, capabilities, skills), options);
 
-const phone: BundledSkill = {
-  directory: "/skills/phone-harness",
-  instructions: "---\nname: phone-harness\ndescription: test\n---\nUse phone tools.",
+const notes: BundledSkill = {
+  directory: "/skills/meeting-notes",
+  instructions: "---\nname: meeting-notes\ndescription: test\n---\nUse notes tools.",
   manifest: {
-    id: "phone-harness",
-    name: "Phone Harness",
+    id: "meeting-notes",
+    name: "Meeting notes",
     version: "0.1.0",
-    description: "Control a phone",
+    description: "Write up a meeting",
     defaultEnabled: true,
-    triggerTerms: ["android", "phone"],
-    requiredCapabilities: ["phoneMcp"],
+    triggerTerms: ["minutes", "meeting"],
+    requiredCapabilities: ["notesMcp"],
   },
 };
 
 describe("bundled skill library", () => {
   it("selects a skill only when both its trigger and capability are present", () => {
-    const rendered = instructionsFor("Open Uber on my Android", ["phoneMcp"], [phone]);
-    expect(rendered).toContain("Use phone tools");
-    expect(rendered).not.toContain('root="/skills/phone-harness"');
-    expect(instructionsFor("Open Uber on my Android", ["phoneMcp"], [phone], { includeRoot: true }))
-      .toContain('root="/skills/phone-harness"');
-    expect(instructionsFor("Open Uber on my Android", [], [phone])).toBe("");
-    expect(instructionsFor("Write a poem", ["phoneMcp"], [phone])).toBe("");
+    const rendered = instructionsFor("Write up the meeting", ["notesMcp"], [notes]);
+    expect(rendered).toContain("Use notes tools");
+    expect(rendered).not.toContain('root="/skills/meeting-notes"');
+    expect(instructionsFor("Write up the meeting", ["notesMcp"], [notes], { includeRoot: true }))
+      .toContain('root="/skills/meeting-notes"');
+    expect(instructionsFor("Write up the meeting", [], [notes])).toBe("");
+    expect(instructionsFor("Write a poem", ["notesMcp"], [notes])).toBe("");
   });
 
   it("requires the manifest id to match its isolated folder", () => {
     expect(() => parseSkillManifest({
-      ...phone.manifest,
+      ...notes.manifest,
       id: "other-skill",
-    }, "/skills/phone-harness")).toThrow(/invalid id/);
+    }, "/skills/meeting-notes")).toThrow(/invalid id/);
   });
 
   it("loads a user skill without letting a broken sibling disable it", () => {
@@ -61,7 +61,7 @@ describe("bundled skill library", () => {
   });
 
   it("does not let a user skill shadow a bundled skill id", () => {
-    expect(mergeSkills([phone], [{ ...phone, instructions: "user replacement" }])).toEqual([phone]);
+    expect(mergeSkills([notes], [{ ...notes, instructions: "user replacement" }])).toEqual([notes]);
   });
 
   it("treats a non-directory user skill root as empty", () => {
@@ -124,9 +124,12 @@ describe("bundled data-dashboards skill", () => {
     }
   });
 
-  it("mounts for a page to look at, and its page guide names the shell's own building blocks and versions", () => {
-    for (const text of ["Make me a pricing page", "build a landing page for the bake sale", "Can you mock-up a signup form as a page?", "a quick prototype of the settings screen"]) {
+  it("mounts for a page to use, not for a request to see a design, and its page guide names the shell's own building blocks and versions", () => {
+    for (const text of ["Make me a page that splits a bill", "a web page to convert units", "Put the signup numbers on a webpage"]) {
       expect(ids(text), text).toContain("data-dashboards");
+    }
+    for (const text of ["Make a mockup of our sign-up screen", "Can you mock-up the settings?", "I need a landing page for the bake sale", "How should our pricing page look?", "a quick prototype of the settings screen"]) {
+      expect(ids(text), text).toEqual([]);
     }
     for (const module of JSX_PAGE_MODULES.filter((name) => !name.includes("/"))) expect(guide, module).toContain(`\`${module}\``);
     const minor = (version: string) => version.split(".").slice(0, 2).join(".");

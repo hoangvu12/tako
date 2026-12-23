@@ -4,7 +4,7 @@ import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
 
 export type TypedPairing = MobilePairingPayload;
-type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "sign-in" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
+type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
 
 // the desktop's clock stamps a grant's end; a phone a little ahead of it still tries, and the desktop decides
 const CLOCK_SKEW_MS = 10 * 60_000;
@@ -145,7 +145,6 @@ async function answerOf(response: Response): Promise<PairAnswer> {
 function responseError(status: number, answer: PairAnswer): PairError {
   const said = `${answer.code ?? ""} ${answer.error ?? ""}`;
   if (status === 410 || (status === 400 || status === 401) && /expired/i.test(said)) return new PairError("expired");
-  if (status === 403 && /sign_in_instead/.test(said)) return new PairError("sign-in");
   if (status === 409) return new PairError("used");
   if (status === 429) return new PairError("limited");
   if (status === 401 || status === 403) return new PairError("refused");

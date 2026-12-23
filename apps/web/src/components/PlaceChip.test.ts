@@ -152,11 +152,6 @@ describe("the places a conversation can be pinned to", () => {
   it("reaches this computer but never a Local VM, nor the browser while it is off, on a desktop or self-hosted server", () => {
     expect(availability()).toEqual({ cloud: true, vm: false, local: true, browser: false });
   });
-
-  it("never reaches them on a dusk bot Cloud home", () => {
-    fixture.config = { cloudHome: true };
-    expect(availability()).toMatchObject({ cloud: true, vm: false, local: false });
-  });
 });
 
 describe("J11: the chip names a place's problem in the panel's words", () => {

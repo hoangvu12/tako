@@ -21,9 +21,9 @@ import { onWorkspaceAnswer, workspaceAnsweredAt } from "./reachability";
 
 /** the live stream is asked to reconnect at most this often when the place answers while it is down */
 export const ANSWER_RETRY_GAP_MS = 5_000;
-import { placeKind, useConnectionNotice, type ConnectionNotice, type PlaceKind } from "./connection-notice";
+import { useConnectionNotice, type ConnectionNotice } from "./connection-notice";
 
-export type LivePlace = { name: string; kind: PlaceKind };
+export type LivePlace = { name: string };
 
 /** The phone's live connection as one thing to say, the place it is about, and the one action that helps. */
 export function useLiveConnection(): { notice: ConnectionNotice; place: LivePlace; retry(): void; trying: boolean } {
@@ -46,8 +46,7 @@ export function useLiveConnection(): { notice: ConnectionNotice; place: LivePlac
   const activeId = useContext(ActiveConnection);
   const { connections } = useConnections();
   const record = connections.find((connection) => connection.id === activeId);
-  const kind = placeKind(record);
-  const place = { name: record?.label?.trim() || t(kind === "cloud" ? "mobile.connection.yourCloud" : "mobile.connection.yourComputer"), kind };
+  const place = { name: record?.label?.trim() || t("mobile.connection.yourComputer") };
   const [trying, setTrying] = useState(false);
   const retry = useCallback(() => {
     restart();
@@ -68,7 +67,7 @@ export function problemCopy(notice: ConnectionNotice, place: LivePlace): { title
   if (notice === "wake-slow") return { title: sentence(t("mobile.connection.wakeSlowTitle", { name: place.name })), body: t("mobile.connection.wakeSlowBody") };
   return {
     title: t("mobile.unreachable.title", { name: place.name }),
-    body: t(place.kind === "cloud" ? "mobile.connection.stuckCloud" : "mobile.connection.stuckComputer"),
+    body: t("mobile.connection.stuckComputer"),
   };
 }
 
@@ -170,7 +169,7 @@ export function ConnectionProblemCard({ notice, place, trying, onRetry }: { noti
           className="overflow-hidden"
         >
           <div className="mx-3 mb-3 flex items-start gap-3 rounded-[20px] bg-ink/[0.05] px-4 py-4">
-            <Art name={place.kind === "cloud" ? "server" : "computer"} size={44} className="mt-0.5 shrink-0" />
+            <Art name="computer" size={44} className="mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-[16px] font-semibold leading-[22px] text-ink">{copy.title}</p>
               <p className="mt-0.5 text-[14px] leading-[20px] text-ink-secondary">{copy.body}</p>

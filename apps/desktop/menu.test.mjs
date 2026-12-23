@@ -99,23 +99,6 @@ describe("buildApplicationMenu", () => {
     }
   });
 
-  it("once My Cloud is home, lists only the other saved servers with Back to My Cloud, and has no Server menu without any", () => {
-    const home = { origin: "https://dusk-t-1.fly.dev", onBack: vi.fn() };
-    const cloud = { id: "c", name: "My Cloud", origin: home.origin };
-    const office = { id: "o", name: "Office", origin: "https://office.example.test" };
-    const alone = build("darwin", { environments: [cloud], activeId: "c", home });
-    expect(alone.find((entry) => entry.label === "Server")).toBeUndefined();
-    const onSwitch = vi.fn();
-    const both = build("darwin", { environments: [cloud, office], activeId: "o", home, onSwitch });
-    const items = both.find((entry) => entry.label === "Server").submenu.filter((entry) => entry.label);
-    expect(items.map((entry) => entry.label)).toEqual(["Back to My Cloud", "Office · office.example.test", "Add server from copied pairing link…", "Forget “Office”"]);
-    items[0].click();
-    expect(home.onBack).toHaveBeenCalledOnce();
-    expect(items.some((entry) => /This computer|organization|Add a Cloud|Connect to a server/.test(entry.label))).toBe(false);
-    const onCloud = build("darwin", { environments: [cloud, office], activeId: "c", home }).find((entry) => entry.label === "Server").submenu;
-    expect(onCloud.find((entry) => entry.id === "back-to-my-cloud").enabled).toBe(false);
-  });
-
   it.each(["darwin", "linux", "win32"])("has a Help menu with what's new on %s", async platform => {
     const { shell } = await import("electron");
     const help = build(platform).find((entry) => entry.role === "help");

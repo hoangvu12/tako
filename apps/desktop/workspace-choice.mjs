@@ -1,10 +1,5 @@
-// Which workspace the window shows is the person's choice. Only three things move it: their own choice (a click in the
-// rail, the Server menu, a dialog they answered), a join they confirmed (a server added, a Cloud bought or moved to),
-// or the chosen entry leaving the list. A server that stops answering, a restart, a sign-in screen or a link never do.
 import environments from "./environments.cjs";
 
-/** Why a write may change the active workspace. `gone`: the place the window showed ended or left the person's list
- * by the Admin's word, though its entry may still be listed; `unusable`: a local data folder this launch could not start on. */
 export const CHOSEN = "chosen";
 export const JOINED = "joined";
 export const GONE = "gone";
@@ -19,10 +14,6 @@ export function settledActive(before, next, why = null) {
   return kept ? { ...next, activeId: before.activeId } : next;
 }
 
-/** What showing this computer's page does to the window. `stay`: it isn't `leaving` a place. `open`: a window with no
- * page yet (re-created after it was closed) while a server is chosen, which opens that server and never moves the
- * choice. `switch`: back to this computer's page, which becomes the chosen workspace. */
-export function localPageStep({ leaving, url, serverChosen }) {
-  if (!leaving) return "stay";
-  return !url && serverChosen ? "open" : "switch";
+export function leavesPlace({ leaving, url, serverChosen }) {
+  return leaving && (Boolean(url) || !serverChosen);
 }

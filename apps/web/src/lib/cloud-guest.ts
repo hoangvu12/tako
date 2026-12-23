@@ -1,41 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
-import { readSessionState, type SessionState } from "./session";
-
-let session: Promise<SessionState | null> | null = null;
-const read = (fresh = false) => {
-  if (fresh || !session) session = readSessionState().catch(() => null);
-  return session;
-};
-
-export function canWriteIn(state: SessionState | null, threadId: string): boolean {
-  if (state?.kind !== "session" || !state.cloudGuest) return true;
-  return state.openedThreads?.includes(threadId) === true;
-}
-
-/** False too for a team bot this person can only view. */
-export function useCanWriteIn(threadId: string, level?: string): boolean | null {
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setAllowed(null);
-    void read().then(async (state) => {
-      const known = canWriteIn(state, threadId) ? state : await read(true);
-      if (alive) setAllowed(canWriteIn(known, threadId));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [threadId]);
-  return level === "view" ? false : allowed;
-}
+import { readSessionState } from "./session";
 
 let reactor = "user";
 let reactorRead: Promise<void> | null = null;
 const reactorListeners = new Set<() => void>();
 function subscribeReactor(listener: () => void): () => void {
   reactorListeners.add(listener);
-  reactorRead ??= read().then((state) => {
+  reactorRead ??= readSessionState().catch(() => null).then((state) => {
     if (state?.kind !== "session" || !state.reactor) return;
     reactor = state.reactor;
     for (const notify of reactorListeners) notify();

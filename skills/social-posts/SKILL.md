@@ -8,6 +8,9 @@ description: "Show how a social post will look on each platform, with show_html:
 Whenever you write a social post, show it as it will look. Don't ask first, and don't wait for an answer: show the preview and
 carry on with the work. It's for social posts only, so skip it for a blog post or an article.
 
+When the person wants the graphic itself designed (a cover, carousel slides, an ad), not how the post will look, a Design
+fits better: open the `design` skill with `read_skill`.
+
 ## Fill the template
 
 `posts.html` sits next to this guide, in the folder named by this skill's `root`. Copy it to your working folder and replace

@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { createDesktopPrefs, DESKTOP_NOTICES, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
-import { ONBOARDING_CLOUD_HINT, onboardingHints, WELCOME_VERSION } from "./onboarding-record.mjs";
+import { onboardingHints, WELCOME_VERSION } from "./onboarding-record.mjs";
 
 const require = createRequire(import.meta.url);
 const environments = require("./environments.cjs");
@@ -78,8 +78,8 @@ test("a write that fails leaves the last whole record on disk", () => {
     assert.deepEqual(next.seen(), [GROK], "the last whole record survives");
     assert.deepEqual(createDesktopPrefs(jsonFile(path.join(dir, "missing.json"))).seen(), [], "no file yet");
     const notepad = path.join(dir, "config.json");
-    fs.writeFileSync(notepad, `\uFEFF${JSON.stringify({ onboarding: { hintsSeen: [ONBOARDING_CLOUD_HINT] } })}`);
-    assert.deepEqual(onboardingHints(jsonFile(notepad).read()), [ONBOARDING_CLOUD_HINT], "a byte-order mark, as Notepad saves on Windows");
+    fs.writeFileSync(notepad, `\uFEFF${JSON.stringify({ onboarding: { hintsSeen: [POPUP] } })}`);
+    assert.deepEqual(onboardingHints(jsonFile(notepad).read()), [POPUP], "a byte-order mark, as Notepad saves on Windows");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -104,7 +104,7 @@ function desktopMain({ page = event => event.page, config = () => WELCOMED, reco
 test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
   const main = desktopMain();
   assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-profile:login-name", "desktop-language:set", "window-frame:state", "window-frame:set"]);
-  for (const page of ["local", "cloud", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [] });
+  for (const page of ["local", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [] });
   await main.ask("desktop-notices:seen", "server", POPUP);
   assert.deepEqual(await main.ask("desktop-notices:state", "local"), { seen: [POPUP] });
   for (const channel of main.channels) assert.throws(() => main.ask(channel, null, POPUP), /only available in this app's window/, channel);
@@ -113,17 +113,16 @@ test("every page of this desktop's window reads and records the same notices; no
 test("a first run's default name for the profile goes to this computer's own page only", async () => {
   const main = desktopMain();
   assert.equal(await main.ask("desktop-profile:system-name", "local"), "Ada Lovelace");
-  for (const page of ["cloud", "server"]) assert.throws(() => main.ask("desktop-profile:system-name", page), /only available in this app's window/, page);
+  for (const page of ["server"]) assert.throws(() => main.ask("desktop-profile:system-name", page), /only available in this app's window/, page);
   assert.equal(await main.ask("desktop-profile:login-name", "local"), "ada");
-  for (const page of ["cloud", "server"]) assert.throws(() => main.ask("desktop-profile:login-name", page), /only available in this app's window/, page);
+  for (const page of ["server"]) assert.throws(() => main.ask("desktop-profile:login-name", page), /only available in this app's window/, page);
 });
 
-test("This computer's own record counts on every page before its page loads on this build: an earlier close; the welcome's Cloud beat does not", async () => {
-  assert.equal(ONBOARDING_CLOUD_HINT, "onboarding-cloud-v1");
+test("This computer's own record counts on every page before its page loads on this build: an earlier close; any other hint does not", async () => {
   const record = (onboarding) => () => ({ composio: { apiKey: "" }, onboarding });
-  for (const [hint, seen] of [[POPUP, [POPUP]], [ONBOARDING_CLOUD_HINT, []]]) {
+  for (const [hint, seen] of [[POPUP, [POPUP]], ["onboarding-cloud-v1", []]]) {
     const main = desktopMain({ config: record({ completedAt: "2026-10-01", version: 1, hintsSeen: ["tour-finished", hint] }) });
-    for (const page of ["local", "cloud", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen }, `${hint} ${page}`);
+    for (const page of ["local", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen }, `${hint} ${page}`);
     assert.equal(main.saved(), null, "read, never written into this desktop's record");
   }
   assert.deepEqual(onboardingHints({ onboarding: { completedAt: "x", version: 2, hintsSeen: ["a", 1, null, "b"] } }), ["a", "b"]);
@@ -134,7 +133,7 @@ test("every desktop has What's new still to show, whatever This computer's welco
   const records = [() => ({ onboarding: { completedAt: "", version: 0, hintsSeen: [] } }), () => ({ composio: {} }), () => null, () => "nonsense",
     () => { throw new Error("ENOENT"); }, () => { throw new SyntaxError("Unexpected token"); }, () => ({ onboarding: { hintsSeen: POPUP } }), () => ({ onboarding: { hintsSeen: [{ id: POPUP }] } })];
   for (const config of records) {
-    for (const page of ["local", "cloud", "server"]) {
+    for (const page of ["local", "server"]) {
       const main = desktopMain({ config }), name = `${String(config)} ${page}`;
       assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [] }, name);
     }
@@ -143,15 +142,15 @@ test("every desktop has What's new still to show, whatever This computer's welco
 
 test("the app language picked on any page of the window is the one every page reads, and it outlives a restart", async () => {
   const main = desktopMain();
-  for (const page of ["local", "cloud", "server", null]) assert.equal(main.language(page), null, `System until a pick: ${page}`);
+  for (const page of ["local", "server", null]) assert.equal(main.language(page), null, `System until a pick: ${page}`);
   assert.equal(await main.ask("desktop-language:set", "local", "en"), true);
-  for (const page of ["local", "cloud", "server"]) assert.equal(main.language(page), "en", page);
+  for (const page of ["local", "server"]) assert.equal(main.language(page), "en", page);
   assert.deepEqual(main.told, [["en", "local-page"]], "the other pages hear it");
   assert.equal(await main.ask("desktop-language:set", "server", "de"), true, "a team's or a saved server's page picks for this computer too");
-  assert.equal(await main.ask("desktop-language:set", "cloud", "de"), true);
+  assert.equal(await main.ask("desktop-language:set", "server", "de"), true);
   assert.equal(main.language("local"), "de");
   assert.deepEqual(main.told, [["en", "local-page"], ["de", "server-page"]], "told once per change");
-  assert.equal(await main.ask("desktop-language:set", "cloud", ""), true, "System is a pick too");
+  assert.equal(await main.ask("desktop-language:set", "server", ""), true, "System is a pick too");
   assert.equal(main.language("server"), "");
   assert.equal(main.language(null), null, "a page outside this desktop's window is told nothing");
   for (const bad of ["../../etc", "<b>", "x".repeat(40), 42, null, undefined, { toString: () => "en" }]) {
@@ -162,7 +161,7 @@ test("the app language picked on any page of the window is the one every page re
   assert.equal(main.told.length, 3);
 
   const restarted = desktopMain({ record: main.saved() });
-  assert.equal(restarted.language("cloud"), "");
+  assert.equal(restarted.language("server"), "");
   await restarted.ask("desktop-language:set", "local", "pt-br");
   assert.equal(desktopMain({ record: restarted.saved() }).language("server"), "pt-br");
   for (const record of [{ language: "<script>" }, { language: 7 }, { language: "x".repeat(40) }]) {
@@ -191,7 +190,6 @@ test("the preload gives every page of the window the notices", async () => {
   for (const origin of [CLOUD, VPS]) {
     const page = preload(origin);
     assert.equal(typeof page.bridge.desktopNotices.state, "function", origin);
-    assert.equal(page.bridge.cloudAccount, undefined, origin);
     await page.bridge.desktopNotices.state(); await page.bridge.desktopNotices.seen({ toString: () => POPUP });
     assert.deepEqual(page.invoked, [["desktop-notices:state"], ["desktop-notices:seen", POPUP]]);
     assert.deepEqual(Object.keys(page.bridge.desktopNotices), ["state", "seen", "shown"], "no page moves the window to this computer");
@@ -230,7 +228,7 @@ test("the preload gives every page of the window the app language this computer 
   assert.ok(safe.includes('"desktopLanguage"'));
 });
 
-test("production wiring: main answers this computer's page, My Cloud's own page and the active saved server's own page, and no other", async () => {
+test("production wiring: main answers this computer's page and the active saved server's own page, and no other", async () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(main, /pickServerPort\(DESKTOP_PORTS\.filter\(/, "main tries the ports this module names, in order");
   assert.deepEqual([...DESKTOP_PORTS], [8799, 18799, 28799]);
@@ -245,14 +243,13 @@ test("production wiring: main answers this computer's page, My Cloud's own page 
   const windows = [window("team"), window("home"), window("closed")];
   let switched = async id => { calls.push(["switch", id]); }, loads = true, broadcasts = 0;
   const context = vm.createContext({
-    registerDesktopPrefs: value => { options = value; }, createDesktopPrefs: store => ({ store }), jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {}, cloudAccount: "the client",
+    registerDesktopPrefs: value => { options = value; }, createDesktopPrefs: store => ({ store }), jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {},
     path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.duskbot",
     navigateMainWindow: async url => { calls.push(["navigate", url]); return loads; },
-    senderIsLocal: localOrigin.isLocalSender, workspaceSenderAllowed: environments.workspaceSenderAllowed,
-    mainWindow: { webContents: contents }, environmentsState: { environments: [{ id: "vps", name: "VPS", origin: VPS }], activeId: "vps" },
+    senderIsLocal: localOrigin.isLocalSender,
+    activePageOrigin: event => (environments.workspaceSenderAllowed(event, contents, { environments: [{ id: "vps", name: "VPS", origin: VPS }], activeId: "vps" }, LOCAL) ? VPS : null),
     appWindows: () => windows, BrowserWindow: { getAllWindows: () => windows }, chromeRail: { send: (...told) => sent.push(["rail", ...told]) },
     rendererOrigin: () => LOCAL,
-    cloudPageAsking: event => event.verifiedCloud ? "cloud" : null,
     serverReady: true, LOCAL_ID: "local", switchEnvironment: id => switched(id),
     process: { platform: "win32" }, FRAME_BY_DEFAULT: true, windowFrameMade: false, broadcastDesktopCapabilities: async () => { broadcasts++; },
     // main's own: a failed switch shows its dialog and resolves.
@@ -266,7 +263,6 @@ test("production wiring: main answers this computer's page, My Cloud's own page 
   assert.equal(broadcasts, 1, "the pages hear the frame change");
   assert.equal(options.page({ sender: { mainFrame: localFrame }, senderFrame: localFrame }), "local");
   assert.equal(options.page({ sender: contents, senderFrame: serverFrame }), "server");
-  assert.equal(options.page({ sender: contents, senderFrame: serverFrame, verifiedCloud: true }), "cloud", "My Cloud's page as main verifies it");
   assert.equal(options.page({ sender: contents, senderFrame: { url: `${VPS}/` } }), null, "a frame inside the server's page");
   assert.equal(options.page({ sender: {}, senderFrame: serverFrame }), null, "another window");
   const evil = { url: "https://evil.example.test/" };

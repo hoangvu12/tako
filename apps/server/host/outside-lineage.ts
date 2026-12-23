@@ -12,7 +12,7 @@ export const OUTSIDE_STAYS_HERE = "This work came in from outside, so it stays i
 
 const ROUTINE_FROM_BEFORE = "This routine was made before this update. Open it and save it once to run it with full access.";
 const ROUTINE_FROM_OUTSIDE = "A webhook's run made or changed this routine, so it runs without full access. Open it and save it once to run it with full access.";
-const CONVERSATION_FROM_BEFORE = "This conversation is from before My Cloud was only yours, so this bot works in it without a shell. Start a new conversation to use it fully.";
+const CONVERSATION_FROM_BEFORE = "This conversation is from before this server was only yours, so this bot works in it without a shell. Start a new conversation to use it fully.";
 
 const MAX_HOPS = 32;
 

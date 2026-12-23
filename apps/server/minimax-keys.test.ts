@@ -65,7 +65,7 @@ async function serve(fetchImpl: typeof fetch) {
   const saved: InstanceConfigMap = {};
   const catalog = new ModelCatalogStore({ dataDir: "/nonexistent", fetchDisabled: true, openCodeCachePath: null, log: () => {} });
   const providerRoutes = createModelProviderRoutes({
-    catalog, place: "cloud", sealer: createCardSealer(),
+    catalog, place: "server", sealer: createCardSealer(),
     describeInstances: async () => Object.entries(saved).map(([instanceId, entry]) => ({
       instanceId, driverKind: entry.driver, displayName: entry.displayName, access: entry.access, ...instanceIcon(entry), snapshot: { state: "available", authenticated: true },
     })),

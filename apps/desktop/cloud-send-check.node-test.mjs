@@ -19,25 +19,25 @@ const manifest = (extra = {}) => ({
   ...extra,
 });
 
-test("a move's check finds nothing missing when My Cloud holds all this computer sent, its own way of holding a part included", () => {
+test("a move's check finds nothing missing when the other computer holds all this computer sent, its own way of holding a part included", () => {
   const here = manifest();
   const there = manifest({ items: here.items.map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s1", team: "t9" } }
     : item.kind === "login" ? { ...item, parts: { saved: "7" } } : item) });
   const sent = { "bot:ember": { team: ["t1", "t9"] } };
-  assert.equal(noGaps(manifestGaps(here, there, { sent })), true, "My Cloud's own hash for what it took is in step");
+  assert.equal(noGaps(manifestGaps(here, there, { sent })), true, "The other computer's own hash for what it took is in step");
   assert.deepEqual(manifestGaps(here, there).parts, [{ key: "bot:ember", label: "Ember", parts: ["team"] }], "the same part never recorded as taken is not");
 });
 
-test("a part changed on both sides since it last went keeps My Cloud's, and so does one only My Cloud changed; one only this computer changed is missing", () => {
+test("a part changed on both sides since it last went keeps the other computer's, and so does one only the other computer changed; one only this computer changed is missing", () => {
   const here = manifest({ items: manifest().items.map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s1", team: "t-here" } } : item) });
   const there = manifest({ items: manifest().items.map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s1", team: "t-there" } } : item) });
-  assert.equal(noGaps(manifestGaps(here, there, { sent: { "bot:ember": { team: ["t-sent", "t-sent"] } } })), true, "changed on both: My Cloud's is kept");
-  assert.equal(noGaps(manifestGaps(here, there, { sent: { "bot:ember": { team: ["t-here", "t-sent"] } } })), true, "changed only on My Cloud");
+  assert.equal(noGaps(manifestGaps(here, there, { sent: { "bot:ember": { team: ["t-sent", "t-sent"] } } })), true, "changed on both: The other computer's is kept");
+  assert.equal(noGaps(manifestGaps(here, there, { sent: { "bot:ember": { team: ["t-here", "t-sent"] } } })), true, "changed only on the other computer");
   assert.deepEqual(manifestGaps(here, there, { sent: { "bot:ember": { team: ["t-sent", "t-there"] } } }).parts, [{ key: "bot:ember", label: "Ember", parts: ["team"] }],
-    "changed only here, and not on My Cloud: it should have gone");
+    "changed only here, and not on the other computer: it should have gone");
 });
 
-test("a move's check names what My Cloud lacks: items, parts, memory, rooms, connections and conversations, leaving out what was removed there", () => {
+test("a move's check names what the other computer lacks: items, parts, memory, rooms, connections and conversations, leaving out what was removed there", () => {
   const here = manifest();
   const there = manifest({ items: here.items.filter((item) => item.key !== "skill:ember:notes" && item.key !== "bot:juno").map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s2", team: "t1" } } : item),
     memory: [], rooms: [], connections: ["key:openrouter"], conversations: [] });
@@ -56,7 +56,7 @@ test("a move's check names what My Cloud lacks: items, parts, memory, rooms, con
   assert.equal(manifestGaps(null, there), null);
 });
 
-test("a room none of whose bots goes is left out of the check with its conversations, as My Cloud never makes it; one with a bot that goes is not", () => {
+test("a room none of whose bots goes is left out of the check with its conversations, as the other computer never makes it; one with a bot that goes is not", () => {
   const here = manifest({ rooms: [
     { id: "r1", name: "Launch", members: ["ember"], threads: ["t-room"] },
     { id: "r-orphan", name: "Orphan", members: [], threads: ["t-orphan"] },
@@ -64,12 +64,12 @@ test("a room none of whose bots goes is left out of the check with its conversat
   ], conversations: [...manifest().conversations, { threadId: "t-orphan", room: "r-orphan", rows: 1, newest: "o1" }, { threadId: "t-juno-room", room: "r-juno", rows: 1, newest: "j9" }] });
   const there = manifest({ rooms: [], conversations: manifest().conversations.filter((head) => !head.room) });
   const gaps = manifestGaps(here, there, { removed: new Set(["bot:juno"]) });
-  assert.deepEqual(gaps.rooms, [{ id: "r1", name: "Launch" }], "the bots of Orphan were deleted here, and Juno was removed on My Cloud");
+  assert.deepEqual(gaps.rooms, [{ id: "r1", name: "Launch" }], "the bots of Orphan were deleted here, and Juno was removed on the other computer");
   assert.deepEqual(gaps.conversations, ["t-room"]);
   assert.deepEqual([...roomsThatGo(here, new Set(["ember", "juno"]))], ["r1", "r-juno"]);
 });
 
-test("a room My Cloud had once and lacks now counts as removed there, once nothing here would make it again", () => {
+test("a room the other computer had once and lacks now counts as removed there, once nothing here would make it again", () => {
   const rooms = [
     { id: "r-gone", name: "Gone", members: ["ember"], threads: ["t-gone", "t-gone-2"] },
     { id: "r-quiet", name: "Quiet", members: ["ember"], threads: ["t-quiet"] },
@@ -89,8 +89,6 @@ test("a room My Cloud had once and lacks now counts as removed there, once nothi
   assert.deepEqual(gaps.conversations, ["t-new-1", "t-new-2", "t-never"], "a room removed there takes its conversations with it");
 });
 
-/** This computer's rows and path for `thread`, and a My Cloud that checks them against its own `cloudPath`/`cloudRows`;
- * `unstamped`: the rows it holds of the owner's that do not carry the owner yet. */
 function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped = [] }) {
   const asked = [];
   const localJson = async (route) => {
@@ -110,7 +108,7 @@ function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped 
   return { localJson, session, asked };
 }
 
-test("each conversation's check says the rows My Cloud lacks and whether its path is equal, inside a longer one, or broken", async () => {
+test("each conversation's check says the rows the other computer lacks and whether its path is equal, inside a longer one, or broken", async () => {
   const ids = (count, prefix = "r") => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
   const long = ids(12_001);
   const equal = chatsSides({ rows: long, path: long });
@@ -121,12 +119,10 @@ test("each conversation's check says the rows My Cloud lacks and whether its pat
   const woven = chatsSides({ rows: ids(4), path: ids(4), cloudRows: [...ids(4), "c1"], cloudPath: ["r0", "r1", "c1", "r2", "r3"] });
   assert.deepEqual(await checkChats({ localJson: woven.localJson, session: woven.session, threads: ["t-b"] }), [{ threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }]);
 
-  // As the hidden-chat bug left one: every row there, the first turns off the path My Cloud shows.
   const hidden = chatsSides({ rows: ids(6), path: ids(6), cloudPath: ["r3", "r4", "r5"] });
   assert.deepEqual(await checkChats({ localJson: hidden.localJson, session: hidden.session, threads: ["t-c"] }), [{ threadId: "t-c", missing: 0, unstamped: 0, path: "broken" }]);
   const short = chatsSides({ rows: ids(3), path: ids(3), cloudRows: ["r0"], cloudPath: ["r0"] });
   assert.deepEqual(await checkChats({ localJson: short.localJson, session: short.session, threads: ["t-d"] }), [{ threadId: "t-d", missing: 2, unstamped: 0, path: "broken" }]);
-  // Rows My Cloud held before it kept its owner's lines as theirs, counted across chunks.
   const held = chatsSides({ rows: long, path: long, unstamped: ["r3", "r7000"] });
   assert.deepEqual(await checkChats({ localJson: held.localJson, session: held.session, threads: ["t-e"] }), [{ threadId: "t-e", missing: 0, unstamped: 2, path: "equal" }]);
 });
@@ -147,7 +143,7 @@ test("a move's check passes only when nothing is missing, every path holds, and 
   ]) assert.equal(checkPassed(failing), false, why);
 });
 
-test("the attachments and credentials My Cloud lacks or holds otherwise are named, by name and id only", async () => {
+test("the attachments and credentials the other computer lacks or holds otherwise are named, by name and id only", async () => {
   const names = Array.from({ length: 2_500 }, (_, i) => `${String(i).padStart(8, "0")}.png`);
   const checked = [];
   const session = {
@@ -195,5 +191,5 @@ test("a move's check finds what only a move carries: memory pieces, journal rows
     runs: ["run-1"], settings: ["t-ember"],
   });
   const full = { bot: "ember", ids: Array.from({ length: 500 }, (_, i) => `mine-${i}`) };
-  assert.deepEqual(manifestGaps(here, { ...there, journal: [full] }, { removed }).journal, [], "a journal showing its latest 500 rows of My Cloud's own may no longer show older ones");
+  assert.deepEqual(manifestGaps(here, { ...there, journal: [full] }, { removed }).journal, [], "a journal showing its latest 500 rows of the other computer's own may no longer show older ones");
 });

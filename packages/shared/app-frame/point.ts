@@ -35,6 +35,7 @@ export interface PointedPart {
 export interface PointedElement extends PointedPart {
   appId: string;
   rev: number;
+  number?: number;
 }
 
 export type PointEvent = { kind: "pointed"; part: PointedPart } | { kind: "ended" };
@@ -49,7 +50,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const isControl = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
 
-function clipped(value: unknown, limit: number): string {
+export function clipped(value: unknown, limit: number): string {
   if (typeof value !== "string") return "";
   const flat = Array.from(value, (char) => (isControl(char.codePointAt(0)!) ? " " : char)).join("").replace(/\s+/g, " ").trim();
   const points = Array.from(flat);
@@ -78,6 +79,10 @@ export function readPointEvent(event: { source: unknown; data: unknown }, frame:
     part: { tag, role, text: clipped(params.text, POINT_LIMITS.text), selector, html: clipped(params.html, POINT_LIMITS.html) },
   };
 }
+
+export const numbersOf = (pointed: ReadonlyArray<{ number?: number }>): Array<number | null> => pointed
+  .map(({ number }, index) => number ?? index + 1)
+  .map((number) => (pointed.length > 1 || number > 1 ? number : null));
 
 /** The chip's words: the part's own text, quoted; null when it has none, so the caller says "a part of the page". */
 export function pointedLabel(part: Pick<PointedPart, "text">): string | null {

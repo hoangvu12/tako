@@ -5,6 +5,7 @@
 import { shouldOpenKeyboardShortcuts } from "./keyboard-shortcuts";
 
 export const COMPOSER_FIELD = '[data-tour="composer"] textarea';
+export const leaveCaretInComposer = (press: { preventDefault(): void }) => press.preventDefault();
 /** What counts as something open on top of the chat: closing one of these hands focus back to the chat box. */
 export const OVERLAY = '[role=dialog], [role=alertdialog], [aria-modal=true], [role=menu], [role=listbox], [data-panel-slot=open]';
 /** Places that own their own typing (menus type-ahead, lists move by letter). */

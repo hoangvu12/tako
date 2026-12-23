@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { isErrorDump } from "../../packages/shared/failed-turn.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
-import { BOT_API_UPGRADE, botApiEndpoint, type BotApiReply } from "../../packages/shared/bot-api.ts";
+import { botApiEndpoint, type BotApiReply } from "../../packages/shared/bot-api.ts";
 import type { AdminActionRow } from "./admin-activity.ts";
 import { BOT_API_MAX_MESSAGE_CHARS, BOT_API_MAX_PENDING, BotApiManager, botApiPrompt, withoutAttachedImages, type BotApiAttempt, type BotApiStatus } from "./bot-api.ts";
 import { personKey } from "./person-key.ts";
@@ -53,8 +53,6 @@ export interface BotApiHostDeps {
   canConfine(botId: string): boolean;
   /** A thread the API opened whose turn never started. */
   discard?(botId: string, threadId: string): void;
-  /** False on a plan that doesn't include the Bot API; asked on every call, so an upgrade counts at once. Absent: included. */
-  included?(): boolean;
   /** A thread the API just opened: whose it is on a Cloud. */
   opened?(threadId: string): void;
   /** The webhook receiver's public base, as the app advertises it for webhooks. */
@@ -113,7 +111,6 @@ export function createBotApiHost(deps: BotApiHostDeps) {
   const running = new Map<string, Set<string>>();
   deps.store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") manager.removeForBot(change.botId); });
 
-  const included = () => deps.included?.() !== false;
   const pendingFor = (botId: string) => {
     const set = running.get(botId);
     for (const threadId of set ?? []) if (!deps.threadBusy(botId, threadId)) set!.delete(threadId);
@@ -216,11 +213,6 @@ export function createBotApiHost(deps: BotApiHostDeps) {
         json(res, 401, { error: "Invalid key" });
         return true;
       }
-      if (!included()) {
-        manager.recordRefused(botId, 403, BOT_API_UPGRADE);
-        json(res, 403, { error: BOT_API_UPGRADE });
-        return true;
-      }
       if (!deps.canConfine(botId)) {
         manager.recordRefused(botId, 403, CANNOT_CONFINE);
         json(res, 403, { error: CANNOT_CONFINE });
@@ -275,9 +267,9 @@ export function createBotApiHost(deps: BotApiHostDeps) {
   };
 
   /** What callers sent is for the people who manage the key, not everyone who can see the bot. */
-  const view = (botId: string, auth: RequestAuth): BotApiStatus & { included: boolean; canTakeCalls: boolean; url: string; canManage: boolean; calls: BotApiAttempt[] } => {
+  const view = (botId: string, auth: RequestAuth): BotApiStatus & { canTakeCalls: boolean; url: string; canManage: boolean; calls: BotApiAttempt[] } => {
     const canManage = deps.manageRefusal(auth, botId) === null;
-    return { included: included(), canTakeCalls: deps.canConfine(botId), ...manager.status(botId), url: botApiEndpoint(deps.hooksBaseUrl(), botId), canManage, calls: canManage ? manager.callsSinceOn(botId).slice(-10).reverse() : [] };
+    return { canTakeCalls: deps.canConfine(botId), ...manager.status(botId), url: botApiEndpoint(deps.hooksBaseUrl(), botId), canManage, calls: canManage ? manager.callsSinceOn(botId).slice(-10).reverse() : [] };
   };
 
   const routes: RouteHandler = async ({ req, res, path, method, auth, json: answer, readBody }) => {
@@ -293,7 +285,6 @@ export function createBotApiHost(deps: BotApiHostDeps) {
     const target = { kind: "bot", id: bot.id, name: bot.name };
     try {
       if (match[2] === "new-key") {
-        if (!included()) return answer(res, 403, { error: BOT_API_UPGRADE, upgrade: true });
         if (!manager.enabled(botId)) return answer(res, 409, { error: "The Bot API is off for this bot" });
         const minted = manager.enable(botId, minter(auth));
         deps.record?.(auth, { category: "bot-api", action: "bot-api.new-key", target });
@@ -303,7 +294,6 @@ export function createBotApiHost(deps: BotApiHostDeps) {
       if (!parsed.success) return answer(res, 400, { error: schemaIssue(parsed.error, "Send {\"enabled\": true | false}") });
       if (parsed.data.enabled) {
         // Already on keeps its key: only New key replaces one an app may be using.
-        if (!included()) return answer(res, 403, { error: BOT_API_UPGRADE, upgrade: true });
         if (manager.enabled(botId)) return answer(res, 200, view(botId, auth));
         const minted = manager.enable(botId, minter(auth));
         deps.record?.(auth, { category: "bot-api", action: "bot-api.on", target });

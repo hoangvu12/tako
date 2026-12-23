@@ -26,7 +26,7 @@ type Config = ReturnType<typeof useStore>["state"]["config"];
 
 async function nameFromComputer(config: Config, done: (config: NonNullable<Config>) => void): Promise<void> {
   const bridge = window.duskDesktop;
-  if (!config || config.onboarding?.completedAt || config.profile?.name?.trim() || config.cloudHome || config.team) return;
+  if (!config || config.onboarding?.completedAt || config.profile?.name?.trim() || config.team) return;
   if (!localDesktopPage() || bridge?.remoteClient?.active) return;
   const name = await bridge?.desktopProfile?.systemName().catch(() => null);
   if (!name) return;

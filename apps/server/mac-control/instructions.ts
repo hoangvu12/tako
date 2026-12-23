@@ -1,6 +1,5 @@
 // No imports: harness-mcp-proxy bundles this file into the agent process.
 
-/** Added to the device server's instructions: the person's Mac sits beside their phone there. */
 export const MAC_INSTRUCTIONS =
   "The mac_ tools reach the person's own Mac through the Takodachi app on it, beside your own cloud computer: mac_exec runs a shell command in their home folder, " +
   "mac_read_file, mac_write_file and mac_list work with its files, mac_open opens an app, a file or a link there, mac_screenshot shows its screen, and " +
@@ -16,6 +15,8 @@ export const MAC_PROMPT =
   "by default into ~/Downloads/<your name>/), open an app, a file or a link, run a terminal command or a CLI such as claude, or read and change their files. " +
   "When a site blocks your cloud computer, the same request from the Mac (mac_exec with curl to the site's API) leaves through their home connection; use that before asking them for anything. " +
   "Everything you do on the Mac shows in the chat. If it is offline the tool says so; tell the person to open Takodachi on the Mac.";
+
+export const MAC_RECOVERY = " The Mac may or may not have done it; check there before repeating it.";
 
 export const MAC_OFFLINE_TEXT = "The person's Mac is offline: the Takodachi app on it is closed or not linked to this server right now. Ask them to open it.";
 

@@ -31,7 +31,6 @@
     & .settings-pane-swap { animation: dm-swap-in var(--dm-swap-ms) var(--motion-ease-out, ease-out) backwards; }
 
     & [data-sidebar] { transition-duration: var(--dm-sidebar-ms); transition-timing-function: var(--dm-sidebar-ease); }
-    & [data-panel-slot] { transition-duration: var(--dm-panel-ms); transition-timing-function: var(--dm-panel-ease); }
 
     & .dusk-press {
       transition-duration: 120ms, 120ms, 120ms, 120ms, 120ms, var(--dm-press-up-ms);

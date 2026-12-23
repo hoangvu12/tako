@@ -1,5 +1,4 @@
-// "Also use on My Cloud": the desktop app's main process asks this server for one login's secrets, to send them to the
-// person's own Cloud. The ask and the answer travel only over Electron's private utility-process port, which no page,
+// The ask and the answer travel only over Electron's private utility-process port, which no page,
 // bot, browser or other local process can reach (a plain Node server has no such port, so this never answers there).
 // Nothing here is an HTTP answer, a log line or a chat message, and nothing is kept.
 import type { LoginBots } from "../../packages/shared/logins.ts";
@@ -88,13 +87,12 @@ type HandoffStore = Pick<LoginStore, "changes" | "get" | "onePasswordToken" | "o
 /** This computer's own 1Password problem, from its last read of the vaults (OnePasswordLogins.status().error). */
 type OnePasswordProblem = () => string | undefined;
 
-export const ONE_PASSWORD_DEAD_HERE = "1Password did not accept this computer's token, so it was not sent to My Cloud. Connect 1Password again in Settings → Vault with a new service account token, and it goes to My Cloud by itself.";
+export const ONE_PASSWORD_DEAD_HERE = "1Password did not accept this computer's token, so it did not move. Connect 1Password again in Settings → Vault with a new service account token, and it moves by itself.";
 
 export function answerLoginHandoff(store: HandoffStore, what: Exclude<LoginHandoffWhat, { kind: "verify-secrets" }>, onePasswordProblem: OnePasswordProblem = () => undefined): LoginHandoffAnswer {
   if (what.kind === "1password") {
     const token = store.onePasswordToken();
     if (!token) return { ok: false, error: "1Password is not connected on this computer." };
-    // 1Password itself refused this token here: My Cloud would only refuse it too, in words meant for its own page.
     const problem = onePasswordProblem();
     if (problem === ONE_PASSWORD_REFUSED || problem === ONE_PASSWORD_MALFORMED) return { ok: false, error: ONE_PASSWORD_DEAD_HERE };
     return { ok: true, onePassword: { token, grants: store.onePasswordGrants() } };

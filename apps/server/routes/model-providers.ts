@@ -154,9 +154,9 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
    *  it already is, never a second copy. */
   async function connect(def: ModelProviderDef, body: ConnectBody): Promise<Connected> {
     // a local server that answers only on ::1 is saved at that address
-    const here = def.local && !body.fields?.baseUrl?.trim() ? await localBaseUrl(def, deps.place, deps.fetch) : null;
+    const here = def.local && !body.fields?.baseUrl?.trim() ? await localBaseUrl(def, deps.fetch) : null;
     if (here && here !== def.baseUrl) body = { ...body, fields: { ...body.fields, baseUrl: here } };
-    const precheck = buildConnection(def, body, deps.place);
+    const precheck = buildConnection(def, body);
     if ("error" in precheck) return { ok: false, status: 400, body: { error: precheck.error } };
     const key = body.key?.trim();
     const same = key ? Object.entries(deps.instances()).find(([, entry]) => {
@@ -176,7 +176,7 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
       const instances = deps.instances();
       const displayName = keyName(def, body.displayName, instances);
       const built = buildConnection(def, { ...body, displayName, ...(checked?.region ? { fields: { ...body.fields, baseUrl: checked.region } } : {}),
-        ...(checked?.proven ? { proven: checked.proven } : {}) }, deps.place);
+        ...(checked?.proven ? { proven: checked.proven } : {}) });
       if ("error" in built) return { ok: false, status: 400, body: { error: built.error } };
       instances[built.instanceId] = built.entry;
       await deps.persistProviderInstance(built.instanceId, instances);
@@ -193,7 +193,7 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
   let probe: { at: number; running: Promise<Set<string>> } | undefined;
   const running = () => {
     if (!probe || now() - probe.at > (deps.probeTtlMs ?? 30_000)) {
-      probe = { at: now(), running: probeLocalProviders(deps.place, deps.fetch) };
+      probe = { at: now(), running: probeLocalProviders(deps.fetch) };
     }
     return probe.running;
   };
