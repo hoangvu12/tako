@@ -1211,6 +1211,7 @@
   "sidebar.archived.deleteAll": "Delete all",
   "sidebar.archived.deleteAllTitle": "Delete all archived bots?",
   "sidebar.archived.deleteAllBody": "This permanently deletes every archived bot listed here, conversations and bot folders included. This cannot be undone.",
+  "sidebar.archived.restoredHere": "Restored",
   "sidebar.archived.restored": "{name} restored",
   "sidebar.archived.restoredOne": "1 bot restored",
   "sidebar.archived.restoredMany": "{count} bots restored",

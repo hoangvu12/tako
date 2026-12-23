@@ -123,7 +123,8 @@ function AddSkillDialog({ actions, onClose }: { actions: ReturnType<typeof useSk
     <FormDialog
       data-panel-modal="skill-import"
       title={t("botPanel.ui.sheetRowsAddSkill")}
-      saveLabel={importing ? t("botPanel.ui.skillsImportImporting") : t("botPanel.ui.commonAdd")}
+      saveLabel={t("botPanel.ui.commonAdd")}
+      busyLabel={t("botPanel.ui.skillsImportImporting")}
       canSave={Boolean(source.trim())}
       busy={importing}
       error={sent && skills.error ? skills.error : null}

@@ -12,7 +12,10 @@ import { useLocalVoiceCall } from "@/lib/voice-call/availability";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { keyEntry, type KeyId } from "./keys/key-catalog";
 import { saveKey } from "./keys/key-save";
+import { cn } from "@/lib/cn";
+import { fieldRowCls } from "./ListRows";
 import { SettingRow } from "./SettingsPrimitives";
+import { textFieldCls } from "./ui/GrokDialog";
 import { SettingsSelect } from "./SettingsSelect";
 
 type VoiceStatus = NonNullable<ConfigStatus["tts"]>;
@@ -65,8 +68,8 @@ export function SpokenProgressRow() {
   );
 }
 
-const INPUT = "h-[30px] min-w-[min(100%,12rem)] flex-1 rounded-lg border border-transparent bg-ink/[0.07] px-2.5 font-mono text-[12px] leading-[18px] text-ink outline-none placeholder:font-sans placeholder:text-ink-tertiary hover:bg-ink/[0.09] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-const LINK = "inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+const INPUT = cn(textFieldCls, "min-w-[min(100%,12rem)] flex-1 font-mono text-[12px] placeholder:font-sans");
+const LINK = "ms-2.5 inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 function useCallsSpeakWithoutKey(): boolean {
   const builtInVoice = useLocalVoiceCall();
@@ -107,13 +110,13 @@ export function BotVoiceNotice() {
   };
 
   return (
-    <div data-bot-voice-missing="" role="alert" className="flex flex-col gap-1.5">
+    <div data-bot-voice-missing="" role="alert" className="contents">
       <SettingRow title={t("settings.voice.botVoice.title")} subtitle={t("settings.voice.botVoice.body")}>
         {!open && <button type="button" data-bot-voice-fix="" className="ui-button ui-button-primary" onClick={() => setOpen(true)}>{t("settings.voice.botVoice.fix")}</button>}
       </SettingRow>
       {open && (
-        <div className="flex flex-col gap-1.5 rounded-lg px-2 py-1.5">
-          <label htmlFor={`${id}-key`} className="text-[13px] leading-[18px] tracking-[0.015em] text-ink">{t("settings.voice.botVoice.key", { service: entry.name })}</label>
+        <div className={fieldRowCls}>
+          <label htmlFor={`${id}-key`} className="px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink">{t("settings.voice.botVoice.key", { service: entry.name })}</label>
           <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void commit(); }}>
             <input
               id={`${id}-key`}
@@ -148,7 +151,7 @@ export function BotVoiceNotice() {
               <ExternalLink size={11} aria-hidden="true" />
             </button>
           )}
-          {problem && <p role="alert" className="text-[12px] leading-4 text-danger">{problem}</p>}
+          {problem && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{problem}</p>}
         </div>
       )}
     </div>

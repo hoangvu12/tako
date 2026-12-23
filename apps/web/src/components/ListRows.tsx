@@ -9,6 +9,7 @@ import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/c
 import { useNativeTrail } from "@/mobile/native-push";
 import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "./Icon";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
@@ -21,6 +22,8 @@ import { useOffReason } from "./OfflineDevice";
 
 /** The card a row sits in sets its measures (`--row-*`); the values here are the docked panel's. */
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
+/** A row that holds fields: they start 10px before the row's text, so the words in them stand under the rows' names. */
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
@@ -113,6 +116,11 @@ export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNo
   );
 }
 
+/** What stands in front of a row's name, in the box every icon has, so the names line up. */
+export function RowMark({ children }: { children: ReactNode }) {
+  return <span className="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">{children}</span>;
+}
+
 export function RowIcon({ icon: Icon }: { icon: GlyphIcon }) {
   return (
     <span className="flex size-6 shrink-0 items-center justify-center rounded-md text-ink-secondary" aria-hidden="true">
@@ -127,11 +135,12 @@ function RowValue({ value, id }: { value?: ReactNode; id?: string }) {
 }
 
 /** A row that goes somewhere or does one thing: the name, its value, a chevron (or an out arrow for a web page). */
-export function NavRow({ title, hint, value, icon, onClick, drill = true, external = false, danger = false, disabled, tooltip, ...rest }: {
+export function NavRow({ title, hint, value, icon, leading, onClick, drill = true, external = false, danger = false, disabled, tooltip, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   value?: ReactNode;
   icon?: GlyphIcon;
+  leading?: ReactNode;
   onClick: () => void;
   drill?: boolean;
   external?: boolean;
@@ -163,6 +172,7 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, extern
       className={cn(rowCls, focusCls, "w-full cursor-pointer text-left enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
     >
       {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} tone={danger ? "danger" : undefined} titleId={`${id}-title`} hintId={`${id}-hint`} />
       <RowValue value={value} id={`${id}-value`} />
       {external
@@ -173,11 +183,12 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, extern
 }
 
 /** A row that only shows something: the name and its value, or a control of its own on the right. */
-export function ItemRow({ title, hint, value, icon, tone, children, ...rest }: {
+export function ItemRow({ title, hint, value, icon, leading, tone, children, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   value?: ReactNode;
   icon?: GlyphIcon;
+  leading?: ReactNode;
   tone?: "danger" | "warn";
   children?: ReactNode;
   onClick?: MouseEventHandler<HTMLDivElement>;
@@ -187,6 +198,7 @@ export function ItemRow({ title, hint, value, icon, tone, children, ...rest }: {
   return (
     <div {...rest} className={rowCls}>
       {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} tone={tone} />
       <RowValue value={value} />
       {children}
@@ -563,10 +575,11 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
 
 /** Grok's compact form dialog for typing something in (a name, a key, a login): fields, then a quiet Cancel and an ink
  * Save on the right. Always its own sheet, even when opened from inside a railed sheet's pane. */
-export function FormDialog({ title, description, saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
+export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
   saveLabel?: string;
+  busyLabel?: string;
   cancelLabel?: string;
   canSave?: boolean;
   busy?: boolean;
@@ -616,7 +629,7 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
         width={width}
         onClose={onClose}
         nativeAction={{
-          label: onSave ? saveLabel ?? t("common.save") : t("common.done"),
+          label: onSave ? busy ? busyLabel : saveLabel : t("common.done"),
           role: onSave ? "confirm" : "done",
           disabled: Boolean(onSave) && (!canSave || busy),
           onPress: runSave,
@@ -624,7 +637,9 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
         alwaysOnFooter={onSave
           ? <button type="button" className={mdSecondaryCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
           : <button type="submit" form={formId} className={mdPrimaryCls}>{t("common.done")}</button>}
-        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={mdPrimaryCls}>{saveLabel ?? t("common.save")}</button>}
+        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={mdPrimaryCls}>
+          {busyLabel === saveLabel ? saveLabel : <SteadyLabel words={[saveLabel, busyLabel]}>{busy ? busyLabel : saveLabel}</SteadyLabel>}
+        </button>}
       >
         <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
           {children}

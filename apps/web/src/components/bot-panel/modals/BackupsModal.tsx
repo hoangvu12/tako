@@ -10,7 +10,7 @@ import { useStore, type Bot } from "@/state/store";
 import { Icon } from "../../Icon";
 import { InstanceProviderMark } from "../../ProviderIcons";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
-import { Card, NavRow, NoteRow, rowCls, SheetPane } from "../../ListRows";
+import { Card, NavRow, NoteRow, rowCls, RowMark, SheetPane } from "../../ListRows";
 import { RowIconButton } from "../../ui/GrokDialog";
 import { BackupChooser, MAX_BACKUPS, modelKey, type Backup } from "../BackupAis";
 import { LimitModeCard } from "../SettingsPage";
@@ -48,9 +48,9 @@ export function BackupsModal({ bot, derived }: {
   };
   const main = describe(bot.modelSelection);
 
-  const mark = (instance: ReturnType<typeof describe>["instance"]) => instance
-    ? <InstanceProviderMark instance={instance} size={16} />
-    : <span className="size-4 shrink-0 rounded-full bg-ink/8" aria-hidden="true" />;
+  const mark = (instance: ReturnType<typeof describe>["instance"]) => (
+    <RowMark>{instance ? <InstanceProviderMark instance={instance} size={16} /> : <span className="size-4 shrink-0 rounded-full bg-ink/8" />}</RowMark>
+  );
 
   return (
     <SheetPane data-panel-modal="backups" title={t("botPanel.backups.title")}>
@@ -110,7 +110,7 @@ export function BackupsModal({ bot, derived }: {
                       />
                     </span>
                   )}
-                  <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
+                  <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                 </li>
               );
             })}
@@ -128,7 +128,7 @@ export function BackupsModal({ bot, derived }: {
             className={addRowCls}
           >
             <span data-row-title="" className={nameCls}>{t("botPanel.ui.modelFallbackAdd")}</span>
-            <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
+            <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
           </BackupChooser>
         )}
         {editable && !automatic && (

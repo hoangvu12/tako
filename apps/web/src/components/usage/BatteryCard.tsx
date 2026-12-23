@@ -36,9 +36,9 @@ export function BatteryCard({ version }: { version: number }) {
     return (
       <li key={key}>
         <button type="button" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)} data-battery-row={key}
-          className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_1fr_auto_auto] gap-3 text-start text-[13px] leading-[18px] transition-colors duration-100 ease-out hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", !nested && "min-h-[36px]")}>
-          <span className={cn("flex min-w-0 items-center gap-2.5 text-ink", nested && "ps-7")}>
-            {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
+          className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_1fr_auto_auto] gap-3 text-start text-[13px] leading-[18px] transition-colors duration-100 ease-out hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+          <span className={cn("flex min-w-0 items-center text-ink", nested ? "gap-2 ps-[calc(24px+var(--row-gap,8px))]" : "gap-[var(--row-gap,8px)]")}>
+            {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
             <span className="min-w-0">
               <span className="flex items-baseline gap-1.5"><span className="truncate">{row.name}</span></span>
               {row.capUsd !== undefined && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("usage.cap.amount", { amount: formatCost(row.capUsd) })}</span>}
@@ -51,10 +51,10 @@ export function BatteryCard({ version }: { version: number }) {
             <span className={nested ? "text-ink-secondary" : "text-ink"}>{amount(row)}</span>
             <span className="ms-1.5 inline-block min-w-[2.5rem] text-[12px] text-ink-tertiary">{sharePercent(row.share)}</span>
           </span>
-          <Chevron size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
+          <Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" />
         </button>
         {open === key && (
-          <div className={cn("px-2 pb-2", nested ? "ps-8" : "ps-9")}>
+          <div className="px-[var(--row-x,8px)] pb-2 ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]">
             <OffWhen off={state.bots.find((one) => one.id === (row.kind === "bot" ? row.id : row.botId))?.deviceOffline}>
               <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} onSaved={() => setSaved((n) => n + 1)} />
             </OffWhen>

@@ -13,7 +13,7 @@ import { EngineCard, engineReady, providerName, type EngineCardSummary } from ".
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
 import { MENU_SHEET } from "./menu-recipe";
 import { useMenuMotion } from "./MenuMotion";
-import { Card as RowsCard, FormDialog, FormField, NavRow, rowCls } from "./ListRows";
+import { Card as RowsCard, FormDialog, FormField, NavRow, RowMark, rowCls } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -217,8 +217,8 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
 
   return (
     <li data-account={instance.instanceId} data-account-state={state} className={cn(rowCls, "flex-col items-stretch gap-1.5")}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", state === "signedIn" ? "bg-success" : state === "signedOut" ? "bg-warning" : "bg-ink-tertiary")} />
+      <div className="flex min-w-0 items-center gap-[var(--row-gap,8px)]">
+        <RowMark><span className={cn("size-1.5 rounded-full", state === "signedIn" ? "bg-success" : state === "signedOut" ? "bg-warning" : "bg-ink-tertiary")} /></RowMark>
         <div className="min-w-0 flex-1">
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink" title={instance.displayName}>{instance.displayName}</div>
           <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary" title={detail}>{detail}</div>
@@ -232,7 +232,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
       </div>
       <AnimatePresence>{renaming && <RenameForm key="rename-form" instance={instance} onDone={() => setRenaming(false)} />}</AnimatePresence>
       {signingIn && (
-        <div className="ps-4">
+        <div className="ps-[calc(24px+var(--row-gap,8px))]">
           {group === "claude"
             ? <>
               <ClaudeSignIn instanceId={instance.instanceId} autoStart onDone={onSignInDone} />
@@ -243,7 +243,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
         </div>
       )}
       {group === "chatgpt" && state === "signedIn" && instance.snapshot.chatgptPlan && (
-        <div className="ps-4"><ChatGptPlanStatus instanceId={instance.instanceId} welcome={false} /></div>
+        <div className="ps-[calc(24px+var(--row-gap,8px))]"><ChatGptPlanStatus instanceId={instance.instanceId} welcome={false} /></div>
       )}
     </li>
   );

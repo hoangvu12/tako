@@ -19,6 +19,7 @@ import { ItemRow, NavRow, NoteRow, rowCls, RowText, SwitchRow } from "./ListRows
 import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
 import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
 import { SearchField } from "./ui/SearchField";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { Select } from "./Select";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
@@ -82,7 +83,7 @@ function CheckRemove({ label, confirming, disabled, onPress }: { label: string; 
       aria-label={confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.removeFor", { label })}
       className={cn("relative inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default",
         confirming && "bg-danger text-danger-ink hover:bg-danger hover:text-danger-ink")}>
-      {confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.remove")}
+      <SteadyLabel words={[t("settings.secrets.removeConfirm"), t("settings.secrets.remove")]}>{confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.remove")}</SteadyLabel>
     </button>
   );
 }

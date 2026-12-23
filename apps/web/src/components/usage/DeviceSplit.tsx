@@ -12,7 +12,7 @@ export function DeviceSplit({ total, devices }: { total: string; devices: Readon
         <span className="tabular-nums">{total}</span>
       </li>
       {devices.map((device) => (
-        <li key={device.id} data-usage-device={device.id} className={cn(rowCls, "justify-between ps-5 text-[13px] leading-[18px] text-ink-secondary")}>
+        <li key={device.id} data-usage-device={device.id} className={cn(rowCls, "justify-between ps-[calc(var(--row-x,8px)+12px)] text-[13px] leading-[18px] text-ink-secondary")}>
           <span className="min-w-0 truncate" title={device.name}>{device.name}</span>
           <span className="shrink-0 tabular-nums">{device.amount}</span>
         </li>

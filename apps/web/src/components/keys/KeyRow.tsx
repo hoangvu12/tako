@@ -11,14 +11,15 @@ import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedSta
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 import { keyCheckView, keyWorks, type KeyCheckAnswer } from "./key-check-view";
 import { KeyCheckNote } from "./KeyCheckNote";
-import { FormDialog } from "../ListRows";
-import { fieldLabelCls, rowButtonCls } from "../ui/GrokDialog";
+import { FormDialog, rowCls } from "../ListRows";
+import { fieldLabelCls, rowButtonCls, textFieldCls } from "../ui/GrokDialog";
+import { SteadyLabel } from "../ui/SteadyLabel";
 import { friendlyError } from "@/lib/plain-error";
 import { useAskOnBotDevice } from "../AskConfirm";
 
-/** A key field: the panel's quiet hairline box, no fill, unchanged on hover and focus (the caret marks it). */
-export const KEY_FIELD = "h-7 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2.5 font-mono text-[12px] leading-7 text-ink placeholder:font-sans placeholder:text-ink-tertiary outline-none disabled:opacity-60";
-export const KEY_ROW = "group flex scroll-mt-24 flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-[background-color] duration-500 data-[key-highlight]:bg-ink/[0.06] motion-reduce:transition-none";
+export const KEY_FIELD = cn(textFieldCls, "font-mono text-[12px] placeholder:font-sans");
+export const KEY_TEXT = "min-w-0 flex-1 truncate px-2.5 font-mono text-[12px] leading-8";
+const KEY_ROW = "group flex scroll-mt-24 flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-[background-color] duration-500 data-[key-highlight]:bg-ink/[0.06] motion-reduce:transition-none";
 const MASK = "••••••••";
 
 export function KeyMarkIcon({ entry }: { entry: KeyEntry }) {
@@ -45,7 +46,7 @@ export function KeyStatusChip({ status }: { status: KeyStatus }) {
 
 export function MaskedKey({ saved, label }: { saved: SavedState; label: string }) {
   return (
-    <span data-key-masked className={cn(KEY_FIELD, "block min-w-[min(100%,12rem)] flex-1 select-none truncate text-ink-secondary")}>
+    <span data-key-masked className={cn(KEY_TEXT, "min-w-[min(100%,12rem)] select-none text-ink-secondary")}>
       <span aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
       <span className="sr-only">{saved.last4 ? t("keys.row.endsIn", { label, last4: saved.last4 }) : t("keys.row.savedKey", { label })}</span>
     </span>
@@ -82,6 +83,11 @@ export function RowHeading({ entry, status, titleId, purpose = true, hint }: { e
   );
 }
 
+/** What a key row's button does, as wide in every row. */
+export function KeyActionLabel({ children }: { children: ReactNode }) {
+  return <SteadyLabel words={[t("keys.row.add"), t("keys.row.setUp"), t("keys.row.change"), t("keys.row.open")]}>{children}</SteadyLabel>;
+}
+
 /** Settings' plain key row: a mark, the name over one quiet line, an optional value and small pills; anything more opens a dialog. */
 export function KeyPlainRow({ mark, title, hint, value, actions, titleId, className, children, ...rest }: {
   mark: ReactNode;
@@ -97,15 +103,15 @@ export function KeyPlainRow({ mark, title, hint, value, actions, titleId, classN
   [data: `data-${string}`]: string | undefined;
 }) {
   return (
-    <div role="group" aria-labelledby={titleId} {...rest} className={cn(KEY_ROW, "gap-0", className)}>
-      <div className="flex min-h-[36px] items-center gap-2.5">
-        <span className="flex size-5 shrink-0 items-center justify-center">{mark}</span>
+    <div role="group" aria-labelledby={titleId} {...rest} className={cn(rowCls, "group flex-col items-stretch justify-center gap-0 scroll-mt-24 data-[key-highlight]:bg-ink/[0.06]!", className)}>
+      <div className="flex items-center gap-[var(--row-gap,8px)]">
+        <span className="flex size-6 shrink-0 items-center justify-center">{mark}</span>
         <div className="min-w-0 flex-1">
           <div id={titleId} data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{title}</div>
           {hint && <div data-row-hint="" className="truncate text-[13px] leading-[18px] text-ink-secondary">{hint}</div>}
         </div>
         {value && <span data-panel-value="" className="min-w-0 max-w-[40%] truncate text-[13px] leading-[18px] text-ink-secondary">{value}</span>}
-        {actions && <span className="flex shrink-0 items-center gap-1.5">{actions}</span>}
+        {actions && <span className="flex shrink-0 items-center gap-2">{actions}</span>}
       </div>
       {children}
     </div>
@@ -401,7 +407,7 @@ export function KeyRow({
           id={compact ? `${titleId}-field` : undefined}
           autoComplete="off"
           spellCheck={false}
-          className={cn(KEY_FIELD, "pr-9", compact && "h-8 rounded-[10px] text-[13px] leading-8")}
+          className={cn(KEY_FIELD, "pr-9")}
         />
         <button
           type="button"
@@ -449,7 +455,7 @@ export function KeyRow({
   const messages = (
     <>
         {(notice || failure || checkNote || other || warning || installCommand || note || verdict || (fieldShown && target.href && !linkInHeading) || (!fieldShown && saved.configured && target.test)) && (
-        <div className="flex flex-col gap-1.5 text-[12px] leading-4">
+        <div className={cn("flex flex-col gap-1.5 text-[12px] leading-4", !compact && "px-2.5")}>
           {notice && <p role="alert" className="text-danger">{notice}</p>}
           {failure && (
             <p role="alert" className="flex gap-1.5 text-danger">
@@ -545,14 +551,14 @@ export function KeyRow({
       <KeyPlainRow {...attributes} titleId={titleId} className={className} mark={<KeyMarkIcon entry={row} />} title={name}
         hint={<span aria-live="polite">{purposeLine ?? stateLine}</span>} value={purposeLine ? stateLine : undefined}
         actions={<>
-          <button ref={replaceRef} type="button" {...(saved.configured ? { "data-key-replace": "" } : { "data-key-add": "" })} className={rowButtonCls}
-            disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}>{action}</button>
           {saved.configured && !pointer && (
             <button type="button" data-key-remove className={rowButtonCls} disabled={busy !== null} onClick={() => void remove()} aria-label={`${t("keys.row.remove")}: ${name}`}>{t("keys.row.remove")}</button>
           )}
+          <button ref={replaceRef} type="button" {...(saved.configured ? { "data-key-replace": "" } : { "data-key-add": "" })} className={rowButtonCls}
+            disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}><KeyActionLabel>{action}</KeyActionLabel></button>
         </>}
       >
-        {rowMessages && <div className="flex flex-col gap-1.5 ps-[30px] pt-1">{rowMessages}</div>}
+        {rowMessages && <div className="flex flex-col gap-1.5 ps-[calc(24px+var(--row-gap,8px))] pt-1">{rowMessages}</div>}
         <AnimatePresence>{dialog && (
           <FormDialog key="key"
             data-panel-modal="key"
@@ -566,7 +572,7 @@ export function KeyRow({
           >
             <div data-key-dialog={row.id} className="flex flex-col gap-3">
               {saved.configured && (
-                <div className="flex min-w-0 items-center gap-2 text-[13px] leading-[18px] text-ink-secondary">
+                <div className="flex min-w-0 items-center gap-2 px-2.5 text-[13px] leading-[18px] text-ink-secondary">
                   <span className="shrink-0">{t("keys.row.current")}</span>
                   <span className="min-w-0 truncate font-mono text-[12px]" aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
                   {target.test && (
@@ -581,7 +587,7 @@ export function KeyRow({
                 {field}
               </div>
               {(notice || failure || checkNote || other || note || verdict || target.href) && (
-                <div className="flex flex-col gap-1.5 text-[12px] leading-4">
+                <div className="flex flex-col gap-1.5 px-2.5 text-[12px] leading-4">
                   {notice && <p role="alert" className="m-0 text-danger">{notice}</p>}
                   {failure && (
                     <p role="alert" className="m-0 flex gap-1.5 text-danger">
