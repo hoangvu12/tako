@@ -43,7 +43,7 @@ export interface AppDoorDeps {
   choices(): AccountChoices;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
-  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean };
+  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
   hold: Pick<OutboundHold, "hold" | "reserve">;
   askForChange: AskForChange;
   decide(row: Omit<DecisionRow, "at">): void;
@@ -275,6 +275,21 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
+  /** What a field of an action can be set to, read from the bot's account. */
+  async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
+    const bot = deps.bot(turn.botId), app = listingOf(request.app), action = actionOf(request.app, request.action);
+    if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId)) return "This bot may not look that up.";
+    try {
+      const account = await accountFor(bot, app, request.account);
+      if ("ok" in account) return account.text;
+      const { access } = await accounts.access(app.id, account.id);
+      return await actions.choices({ app: app.id, action: action.name, access, input: request.input ?? {}, field, ...(search ? { search } : {}),
+        beforeStart: () => { if (!turn.active()) throw new Refused("the turn that asked for this has ended."); } });
+    } catch (error) {
+      return `${app.label} did not answer: ${(error as Error).message}`;
+    }
+  }
+
   /** The actions this bot may run, for finding and reading about them. */
   function open(bot: DoorBot, app: AppListing): (action: AppActionListing) => boolean {
     if (appRefusal(bot, app)) return () => false;
@@ -284,7 +299,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     };
   }
 
-  return { run, runAppMail, runRead, open, listingOf, actionOf, accountFor };
+  return { run, runAppMail, runRead, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;
