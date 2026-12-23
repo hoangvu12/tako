@@ -37,7 +37,7 @@ export function permissionHolder(reason: string): string {
 }
 
 export function isThisComputerNotReady(line: string): boolean {
-  return line.startsWith(THIS_COMPUTER_NOT_READY) || line.toLowerCase().startsWith("dusk bot can't use this computer yet");
+  return /^(?:Tako|Takodachi|dusk bot) can't use this computer yet/i.test(line);
 }
 
 /** A failed turn's line when the server it ran on was not started by the desktop app, so it was never handed this computer. */

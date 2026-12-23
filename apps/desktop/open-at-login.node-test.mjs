@@ -190,7 +190,7 @@ function renamedWindowsApp(exe, entries) {
 
 test("Windows: an update that renamed the exe points the person's login entry at the new exe, unless they turned it off", async t => {
   const dir = await temp(t);
-  const OLD = "C:\\Users\\a\\AppData\\Local\\Programs\\duskbot\\Dusk Bot.exe", NEW = "C:\\Users\\a\\AppData\\Local\\Programs\\duskbot\\Takodachi.exe";
+  const OLD = "C:\\Users\\a\\AppData\\Local\\Programs\\duskbot\\Takodachi.exe", NEW = "C:\\Users\\a\\AppData\\Local\\Programs\\duskbot\\Tako.exe";
   const kept = path.join(dir, "kept.json");
   await writeFile(kept, JSON.stringify({ defaulted: true, declined: false }));
   const app = renamedWindowsApp(NEW, [{ name: "dusk bot at login", path: OLD, args: ["--dusk-hidden"] }]);

@@ -28,21 +28,25 @@ function policyDoc(policy) {
   return JSON.stringify({ body, signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` });
 }
 
-test("a newer release is told once, and clicking opens the download page", async () => {
-  const { notice, notes, opened } = setup({ current: "0.1.141", install: "desktop", available: true, latest: "0.1.150", releaseUrl: "https://github.com/hoangvu12/takodachi/releases" });
-  assert.equal(await notice.check(), "0.1.150");
-  assert.equal(await notice.check(), null);
-  assert.equal(notes.length, 1);
-  assert.equal(notes[0].title, "Takodachi 0.1.150 is available");
-  notes[0].click();
-  assert.deepEqual(opened, ["https://github.com/hoangvu12/takodachi/releases"]);
-});
+for (const repo of ["tako", "takodachi"]) {
+  test(`a newer release is told once, and clicking opens the download page of hoangvu12/${repo}`, async () => {
+    const releaseUrl = `https://github.com/hoangvu12/${repo}/releases`;
+    const { notice, notes, opened } = setup({ current: "0.1.141", install: "desktop", available: true, latest: "0.1.150", releaseUrl });
+    assert.equal(await notice.check(), "0.1.150");
+    assert.equal(await notice.check(), null);
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].title, "Takodachi 0.1.150 is available");
+    notes[0].click();
+    assert.deepEqual(opened, [releaseUrl]);
+  });
+}
 
 test("nothing is told for an up-to-date app, another install kind or a link off the fork's releases", async () => {
   for (const answer of [
     { install: "desktop", available: false },
     { install: "docker", available: true, latest: "0.1.150", releaseUrl: "https://github.com/hoangvu12/takodachi/releases" },
     { install: "desktop", available: true, latest: "0.1.150", releaseUrl: "https://evil.example/download" },
+    { install: "desktop", available: true, latest: "0.1.150", releaseUrl: "https://github.com/hoangvu12/takoyaki/releases" },
   ]) {
     const { notice, notes } = setup(answer);
     assert.equal(await notice.check(), null);

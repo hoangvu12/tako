@@ -16,8 +16,8 @@ Test-Path release\win-unpacked\resources\server\index.js
 Test-Path release\win-unpacked\resources\ui\index.html
 ```
 
-The output contains `Takodachi-<version>-setup.exe` and
-`Takodachi-<version>-win-x64.zip`. Confirm the installed app launches, renders the
+The output contains `Tako-<version>-setup.exe` and
+`Tako-<version>-win-x64.zip`. Confirm the installed app launches, renders the
 chat window, and lists a provider in the model picker. Logs live in
 `%APPDATA%\dusk bot\logs\server.log`.
 

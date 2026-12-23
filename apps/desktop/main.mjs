@@ -83,7 +83,7 @@ import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, 
 import { colorDotIcons, placeKindIcons } from "./menu-icons.mjs";
 import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 import { installMacPermissions } from "./mac-permissions.mjs";
-import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs";
+import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs"; import { repointDeadTaskbarPins, taskbarPinsFolder } from "./taskbar-pins.mjs";
 import { createOwnServers, handSaved, watchSessions } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; import { installUserPresence } from "./user-presence.mjs";
 import { settledActive } from "./workspace-choice.mjs"; import { createWorkspaceReconnect, installWorkspaceReconnectIpc, proxyAnswersForDownServer, RECONNECT_PATH } from "./workspace-reconnect.mjs";
@@ -2506,7 +2506,7 @@ app.whenReady().then(async () => {
     void autoStartCompanion({ start:() => startDesktopCompanion({ remember: false }), wanted, log: slog });
   }
   ownOriginSettled();
-  if (loginItem.settle()) refreshApplicationMenu();
+  if (loginItem.settle()) refreshApplicationMenu(); if (app.isPackaged && process.platform === "win32") repointDeadTaskbarPins({ shell, folder: taskbarPinsFolder(app.getPath("appData")), execPath: process.execPath });
   if (!hiddenStart) createWindow();
   void mainWindowShown(10_000).then(() => cuaWanted.resolve(true));
   refreshApplicationMenu();
