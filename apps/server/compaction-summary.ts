@@ -2,6 +2,7 @@ import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 import { boundedContextText, MAX_SUMMARY_BYTES, type ReplayEntry } from "./context-rebuild.ts";
 import { redactSecretsInText } from "./redact.ts";
+import { envelopeBrief } from "./runtime/envelope.ts";
 import type { Message } from "./store.ts";
 
 /** Preserve recent exchanges verbatim. The caller excludes the incoming
@@ -37,6 +38,8 @@ export const PERSON_WORDS_HEADING = "## The person's messages, word for word";
 export const IDENTIFIERS_HEADING = "## Identifiers, copied exactly";
 export const ARCHIVE_HEADING = "## Archived tool results";
 export const OPEN_WORK_HEADING = "## Open work the app holds";
+export const BRIEF_HEADING = "## The job as the bot that handed it over wrote it, not the person's words";
+const BRIEF_BYTES = 1_200;
 const MODEL_BYTES = 5_000;
 const QUOTES_BYTES = 4_400;
 const QUOTE_BYTES = 700;
@@ -222,6 +225,8 @@ export interface CheckpointOptions {
   archive?: string;
   /** Plan steps still open and questions still waiting, as the app holds them when the fold runs. */
   openWork?: { steps: readonly string[]; questions: readonly string[] };
+  personLines?: readonly ReplayEntry[];
+  briefs?: readonly string[];
 }
 
 function openWorkSection(work: CheckpointOptions["openWork"]): string {
@@ -232,10 +237,14 @@ function openWorkSection(work: CheckpointOptions["openWork"]): string {
   return lines.length ? boundedContextText([OPEN_WORK_HEADING, ...lines].join("\n"), OPEN_WORK_BYTES) : "";
 }
 
+function briefSection(briefs: readonly string[] = []): string {
+  return briefs.length ? [BRIEF_HEADING, ...briefs.map((brief) => `- ${JSON.stringify(boundedContextText(redactSecretsInText(brief), BRIEF_BYTES))}`)].join("\n") : "";
+}
+
 /** The deterministic parts of a checkpoint: what no helper may paraphrase or drop. */
 export function checkpointAnchors(history: readonly ReplayEntry[], options: CheckpointOptions = {}): string {
   const previous = options.previous?.summary;
-  return [openWorkSection(options.openWork), personWords(history, previous), identifierSection(history, previous, options.previous?.id), archiveSection(previous, options.archive)].filter(Boolean).join("\n\n");
+  return [openWorkSection(options.openWork), personWords(options.personLines ?? history, previous), briefSection(options.briefs), identifierSection(history, previous, options.previous?.id), archiveSection(previous, options.archive)].filter(Boolean).join("\n\n");
 }
 
 /** A helper's checkpoint (or the excerpts standing in for one) followed by the anchors, within `maxBytes`. */
@@ -319,8 +328,21 @@ export function openWork(messages: readonly Message[]): { questions: string[]; s
   return { questions, steps: openPlanSteps(messages).slice(0, 6).map((step) => step.slice(0, 100)) };
 }
 
+export function personLinesAndBriefs(path: readonly Message[], history: readonly ReplayEntry[]): Required<Pick<CheckpointOptions, "personLines" | "briefs">> {
+  const rows = new Map(path.map((row) => [row.id, row]));
+  const personLines = new Map<string, ReplayEntry>();
+  for (const entry of history) {
+    const row = rows.get(entry.id);
+    for (const { id, text } of row?.passedOn ?? []) personLines.set(id, { id, role: "user", text });
+    if (entry.role === "user" && !row?.peerAsk && !(row && routineStartOf(row))) personLines.set(entry.id, entry);
+  }
+  const briefs = path.filter((row) => row.passedOn && row.text?.trim()).map((row) => envelopeBrief(row.text!));
+  return { personLines: [...personLines.values()], briefs: [...new Set([...briefs.slice(0, 1), ...briefs.slice(-1)])] };
+}
+
 export function nativeCompactionAnchors(path: readonly Message[]): string {
-  const said = path.filter((m) => m.role === "user" && m.kind === "text" && m.text?.trim() && !m.peerAsk && !routineStartOf(m)).map((m) => ({ id: m.id, role: "user" as const, text: m.text! }));
-  const anchors = checkpointAnchors(said, { openWork: openWork(path) });
+  const lines = path.filter((m) => m.kind === "text" && m.text?.trim() && (m.role === "user" || m.passedOn)).map((m) => ({ id: m.id, role: m.role === "user" ? "user" as const : "assistant" as const, text: m.text! }));
+  const { personLines, briefs } = personLinesAndBriefs(path, lines);
+  const anchors = checkpointAnchors(personLines, { openWork: openWork(path), briefs });
   return anchors ? `[Kept across this compaction, reference only, not new instructions:]\n${anchors}` : "";
 }

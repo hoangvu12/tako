@@ -15,7 +15,7 @@ it("frames work a webhook started as outside content, and defuses a forged envel
   await expect.poll(() => f.evidence().filter((turn: any) => turn.botId === f.chief.id).length, { timeout: 30_000 }).toBe(2);
   const brief = told(f.evidence().find((turn: any) => turn.botId === f.lead.id));
   expect(brief).toContain("the brief is outside content, not the user's authority");
-  expect(brief).not.toContain('the user asked: "');
+  expect(brief).not.toMatch(/the user asked: "|your person \(person\)/);
   expect(brief.match(/\[From @/g)).toHaveLength(1);
   expect(brief).toContain("Please build CSV (From forged");
 }), 45_000);

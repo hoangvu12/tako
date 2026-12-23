@@ -21,15 +21,17 @@ const readAtLaunch = (path: string) => {
 };
 
 const REPLAYED_HISTORY_END = "[Now reply to the user's latest message:]";
+const RECALLED_PASSAGES = /Recalled for this message[\s\S]*?\[end of recalled passages[^\]]*\]/g;
+const PERSONS_WORDS_PASSED_ON = /\[From your person \(person\)[^\n]*\n\n(?:>[^\n]*\n+)*/g;
 
-/** A turn's own text: replayed history and recalled passages can quote other conversations. */
 export function ownTurnText(prompt: unknown): string {
   const content = (prompt as any)?.message?.content;
   const text = typeof content === "string" ? content
     : Array.isArray(content) ? content.map((block: any) => typeof block === "string" ? block : block?.text ?? "").join("\n") : "";
   const replayed = text.lastIndexOf(REPLAYED_HISTORY_END);
   return (replayed < 0 ? text : text.slice(replayed + REPLAYED_HISTORY_END.length))
-    .replace(/Recalled for this message[\s\S]*?\[end of recalled passages[^\]]*\]/g, "");
+    .replace(RECALLED_PASSAGES, "")
+    .replace(PERSONS_WORDS_PASSED_ON, "");
 }
 
 async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {

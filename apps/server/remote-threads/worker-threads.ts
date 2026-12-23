@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isoSecond } from "../../../packages/shared/device-link.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { newSinceLastHandOver, passedOnLead, passedOnSchema, passOnToFollowUp } from "../passed-on.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { personOnly } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
@@ -29,6 +30,7 @@ export const workerThread = linkRoute("worker-thread",
     since: z.string().min(1).optional(),
     offset: z.number().int().min(0).optional(),
     origin: workOriginSchema.optional(),
+    passedOn: passedOnSchema.optional(),
     tree: z.boolean().optional(),
   }),
   z.object({ text: z.string(), label: z.string(), device: z.string(), stopped: z.boolean().optional(),
@@ -46,7 +48,7 @@ export interface WorkerThreadsDeps {
   answerableQuestion(threadId: string): { requestId: string; question: string } | undefined;
   answer(botId: string, threadId: string, requestId: string, text: string, by: { name: string }): Promise<boolean>;
   steer(threadId: string, prompt: string): Promise<boolean>;
-  queue(botId: string, threadId: string, text: string, options: { peerAsk: { botId: string; name: string }; origin?: WorkOrigin; prompt: string }): void;
+  queue(botId: string, threadId: string, text: string, options: { peerAsk: { botId: string; name: string }; origin?: WorkOrigin; passedOn: Message["passedOn"]; prompt: string }): void;
   stop(botId: string, threadId: string): Promise<void>;
   openedOn(botId: string, threadId: string): string | undefined;
   messaged(threadId: string): void;
@@ -191,13 +193,14 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     const line = `From ${direct ? "your parent thread" : "thread"} ${from.label} on ${from.device} [thread id: ${from.threadId}]:\n\n${text}`;
     const prompt = `${line}\n\n(This comes from a thread above yours in the same work, not the person's words. Your result reaches it when your turn ends.)`;
     const peerAsk = { botId: from.botId, name: from.name };
+    const passedOn = newSinceLastHandOver(store.activePath(input.threadId), input.passedOn ?? []);
     const state = deps.state(bot.id, input.threadId);
     const waits = state === "waiting-on-you" ? " It waits on the person to answer a card there first." : "";
-    if (state === "running" && await deps.steer(input.threadId, prompt)) {
-      store.appendMessage(input.threadId, { role: "user", kind: "text", text: line, peerAsk, steered: true });
+    if (state === "running" && await deps.steer(input.threadId, `${passedOnLead(passedOn, prompt)}${prompt}`)) {
+      store.appendMessage(input.threadId, { role: "user", kind: "text", text: line, peerAsk, passedOn, steered: true });
       return `Sent to ${where}. It is running, so it reads this at its next step.`;
     }
-    deps.queue(bot.id, input.threadId, line, { peerAsk, ...(input.origin ? { origin: input.origin } : {}), prompt });
+    deps.queue(bot.id, input.threadId, line, { peerAsk, passedOn, ...(input.origin ? { origin: input.origin } : {}), prompt });
     if (state === "idle") return `Sent to ${where}. It was not running, so this starts a new turn there.`;
     return `Sent to ${where}. It reads this when its current turn ends.${waits}`;
   }
@@ -225,7 +228,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     }
     if (threadId === fromThreadId) return { status: 400, body: { error: "That is the conversation you are in." } };
     const input: Request = {
-      botId: from.id, threadId, action, ...(action === "message" ? { text, origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin } : {}),
+      botId: from.id, threadId, action, ...(action === "message" ? { text, passedOn: passOnToFollowUp(origin, store.activePath(fromThreadId), fromThreadId), origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin } : {}),
       ...(typeof body.since === "string" && body.since.trim() ? { since: body.since.trim() } : {}),
       ...(Number.isSafeInteger(body.offset) && (body.offset as number) > 0 ? { offset: body.offset as number } : {}),
       from: { botId: from.id, name: from.name, threadId: fromThreadId, label, device: link.name },

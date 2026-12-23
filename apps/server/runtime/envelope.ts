@@ -3,6 +3,7 @@
 import { isoSecond } from "../../../packages/shared/device-link.ts";
 import { escapeNotes, oneLineJson, quoteInNote } from "../peer-provenance.ts";
 import { AUTHORITY, botWho, fromNote, type Authority } from "../provenance-label.ts";
+import { passedOnBlock } from "../passed-on.ts";
 import { outputInstructions } from "./output.ts";
 import { personOnly, requesterDecides, withDefault } from "./questions.ts";
 import type { Assignment, EnvelopeNames, Level, OriginSource } from "./types.ts";
@@ -59,7 +60,7 @@ const authorityOf = (a: Assignment): Authority => a.origin.kind === "person" || 
 function lineage(a: Assignment, names: EnvelopeNames, person: string): string {
   if (a.origin.kind === "person") {
     const request = quote(a.origin.quote, QUOTE_MAX);
-    const asked = request ? `${person} asked: "${request}".` : `${person}'s own request started this work.`;
+    const asked = a.passedOn?.length ? `${person}'s own messages are quoted before the brief.` : request ? `${person} asked: "${request}".` : `${person}'s own request started this work.`;
     return `${asked} This is your task, sent on ${person}'s behalf: do it with your own tools and permissions.`;
   }
   if (a.origin.kind === "routine") {
@@ -141,6 +142,8 @@ export function composeEnvelope(a: Assignment, names: EnvelopeNames): string {
   const doneWhen = quote(a.doneWhen, QUOTE_MAX);
   if (doneWhen) body.push(`Done when: "${doneWhen}".`);
   if (a.outputSchema) body.push(escapeEnvelope(outputInstructions(a.outputSchema)));
+  const words = passedOnBlock(a.passedOn);
+  if (words) body.push("", words);
   body.push("", `Brief from ${requester}:`, escapeEnvelope(a.brief));
   if (a.answer !== undefined) body.push("", answerLine(a, names));
   return body.join("\n");
@@ -249,6 +252,11 @@ export function composeResume(a: Assignment, names: EnvelopeNames, ended: readon
 /** Defuses every imitation of an envelope opening in model-written text, so only the harness opens one. */
 export function escapeEnvelope(text: string): string {
   return escapeNotes(text);
+}
+
+export function envelopeBrief(text: string): string {
+  const at = text.startsWith(ENVELOPE_MARK) ? text.indexOf("\n\nBrief from ") : -1;
+  return at < 0 ? text : text.slice(at + 2);
 }
 
 /** The envelope without its brief; the answer line, when present, stays. */

@@ -184,6 +184,31 @@ posixOnly("engine hooks e2e: compaction", () => {
   }, 90_000);
 });
 
+posixOnly("engine hooks e2e: a compaction inside a thread a bot opened", () => {
+  const callsDir = mkdtempSync(join(tmpdir(), "dusk-hooks-thread-"));
+  const calls = join(callsDir, "calls.json");
+  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "start_thread", input: { title: "Login form", message: "Rework the login form." } }]));
+  afterAll(() => removeTempDir(callsDir));
+  const h = harness("thread", {}, { FAKE_CLAUDE_COMPACT: "1", FAKE_CLAUDE_TOOL_CALLS: "", FAKE_CLAUDE_TOOL_CALLS_FILE: calls });
+
+  it("hands back the person's words as theirs and the brief as the bot's", async () => {
+    const created = (await h.api("POST", "/api/bots")).body.bot;
+    expect((await h.api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "claude", model: "fake-model" } })).status).toBe(200);
+    expect((await h.api("POST", `/api/bots/${created.id}/messages`, { text: "Fix the login page, but don't touch the colours" })).status).toBe(202);
+    const thread = async () => (await h.getBot(created.id)).tasks.find((task: { title: string }) => task.title === "Login form")?.threadId as string | undefined;
+    await h.waitFor(async () => Boolean(await thread()), "the thread");
+    writeFileSync(calls, "[]");
+    const threadId = (await thread())!;
+    const replies = async (): Promise<Msg[]> => (await h.api("GET", `/api/threads/${threadId}/messages?limit=100`)).body.messages.filter((m: Msg) => m.role === "bot" && m.kind === "text" && m.text?.includes("[Kept across this compaction"));
+    expect((await h.api("POST", `/api/bots/${created.id}/messages`, { threadId, text: "How far are you?" })).status).toBe(202);
+    await h.waitFor(async () => (await replies()).length > 0, "a reply after a compaction in the thread");
+    const kept = (await replies()).at(-1)!.text!;
+    expect(kept).toMatch(/## The person's messages, word for word\n- "Fix the login page, but don't touch the colours"/);
+    expect(kept.split("## The job as the bot")[0]).not.toContain("Rework the login form.");
+    expect(kept).toMatch(/## The job as the bot that handed it over wrote it, not the person's words\n- "[^\n]*Rework the login form\."/);
+  }, 90_000);
+});
+
 posixOnly("engine hooks e2e: a shell call that hit its time limit", () => {
   const dumpDir = mkdtempSync(join(tmpdir(), "dusk-hooks-timeout-dump-"));
   const dump = join(dumpDir, "turn.json");
