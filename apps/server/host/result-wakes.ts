@@ -16,8 +16,8 @@ export interface ThreadResult {
 }
 
 export interface ResultWakesDeps {
-  /** True when the result was for a job: its own turns read it, and nothing else is started for it. */
-  takenByJob(parentThreadId: string, result: ThreadResult): boolean;
+  /** The chat to wake with a result of a thread this one opened. Undefined: none, a turn of a job reads it. */
+  reader(parentThreadId: string, result: ThreadResult): string | undefined;
   busy(botId: string, threadId: string): boolean;
   steer(threadId: string, prompt: string): Promise<boolean>;
   steered(threadId: string, result: ThreadResult): void;
@@ -40,15 +40,16 @@ export function createResultWakes(deps: ResultWakesDeps) {
   return {
     waiting: (threadId: string) => gathering.has(threadId),
     deliver(botId: string, parentThreadId: string, result: ThreadResult): void {
-      if (deps.takenByJob(parentThreadId, result)) return;
-      const gathered = gathering.get(parentThreadId);
+      const threadId = deps.reader(parentThreadId, result);
+      if (!threadId) return;
+      const gathered = gathering.get(threadId);
       if (gathered) return void gathered.push(result);
-      if (deps.busy(botId, parentThreadId)) return void hand(botId, parentThreadId, [result]);
+      if (deps.busy(botId, threadId)) return void hand(botId, threadId, [result]);
       const results = [result];
-      gathering.set(parentThreadId, results);
+      gathering.set(threadId, results);
       setTimeout(() => {
-        gathering.delete(parentThreadId);
-        void hand(botId, parentThreadId, results);
+        gathering.delete(threadId);
+        void hand(botId, threadId, results);
       }, GATHER_MS).unref?.();
     },
   };

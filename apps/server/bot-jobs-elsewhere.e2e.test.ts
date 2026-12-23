@@ -104,6 +104,18 @@ it.concurrent("keeps a job from each side apart when both bots ask each other at
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
+it.concurrent("keeps both bots on their devices while a job between them is open", async () => {
+  const [desk, press] = await pair("Stay");
+  bots.script(desk, { key: "stay-go", match: ["STAY-GO"], steps: [ask(press, "Banner", "STAY-BANNER: which size?")], reply: "Asked." }, { key: "stay-question", match: ["is blocked on a question"], reply: "They'll say." });
+  bots.script(press, { key: "stay-banner", match: ["STAY-BANNER"], reply: "NEEDS INPUT: Which size?" });
+  await bots.say(desk, "STAY-GO");
+  await soon(() => bots.ran("stay-question")).toEqual(1);
+  const move = (bot: ScriptedBot, to: LinkedServer) => bots.api(bot.server, "POST", `device-moves/${bot.id}`, { deviceId: to.id });
+  expect(await Promise.all([move(desk, there), move(press, here)])).toEqual([
+    { status: 409, body: { error: 'Stay Desk has an open job with Stay Press, "Banner". It can move once that is done or stopped.' } },
+    { status: 409, body: { error: 'Stay Press has an open job with Stay Desk, "Banner". It can move once that is done or stopped.' } }]);
+}, 120_000);
+
 it.concurrent("stops a job on the other device with its subagent, and doesn't start the bot that asked", async () => {
   const [desk, press] = await pair("Halt");
   bots.script(desk, { key: "halt-go", match: ["HALT-GO"], steps: [ask(press, "Globe", "HALT-GLOBE: build the globe")], reply: "Asked." }, { key: "halt-read", ...ended });

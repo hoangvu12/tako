@@ -8,6 +8,8 @@ export interface JobHelpersDeps {
   coordinator: Pick<Coordinator, "node" | "helperOpened" | "helperNotStarted" | "helperResult" | "worksIn">;
   dataDir: string;
   betweenBots(threadId: string): boolean;
+  /** The chat of the same bot that last wrote to this thread. */
+  lastSender(threadId: string): string | undefined;
   /** Stops threads this bot opened, with what they opened. */
   stop(botId: string, threadIds: readonly string[]): Promise<void>;
 }
@@ -41,12 +43,13 @@ export function createJobHelpers(deps: JobHelpersDeps) {
       return outcome;
     },
 
-    /** The jobs that wait for this thread keep its result, and only a turn of one of them reads it. A chat between two
-     * bots is nobody's to wake once the job is over. */
-    take(parentThreadId: string, result: ThreadResult): boolean {
-      if (!coordinator.helperResult(result.threadId, { id: result.id, text: result.text }) && !deps.betweenBots(parentThreadId)) return false;
-      result.accepted();
-      return true;
+    /** The chat to wake with a thread's result, if any. The jobs that wait for the thread keep it, and only a turn of one
+     * of them reads it. A chat between two bots isn't woken once the job is over: the chat that wrote to the thread since is. */
+    reader(parentThreadId: string, result: ThreadResult): string | undefined {
+      const kept = coordinator.helperResult(result.threadId, { id: result.id, text: result.text });
+      const reader = kept ? undefined : [parentThreadId, deps.lastSender(result.threadId)].find((threadId) => threadId !== undefined && !deps.betweenBots(threadId));
+      if (!reader) result.accepted();
+      return reader;
     },
   };
 }

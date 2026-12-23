@@ -200,6 +200,27 @@ it.concurrent("gives the asking bot its own copy of every file, and overwrites n
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
+it.concurrent("finds the subagent of a job from the working bot's own chat, and brings what it then makes back there once the job is done", async () => {
+  const [desk, press] = await pair("That");
+  bots.script(desk, { key: "that-go", match: ["THAT-GO"], steps: [ask(press, "Banner", "THAT-BANNER: make it")], reply: "Asked." }, { key: "that-read", ...ended });
+  bots.script(press,
+    { key: "that-banner", match: ["THAT-BANNER"], steps: [{ tool: "start_thread", arguments: { title: "Banner work", message: "THAT-WORK: draw it" } }], reply: "I've started a subagent." },
+    { key: "that-work", match: ["THAT-WORK"], reply: "A blue banner." },
+    { key: "that-done", match: ["#Banner work finished"], reply: "The banner is blue." });
+  await bots.say(desk, "THAT-GO");
+  await soon(() => bots.answers(desk)).toEqual(["The banner is blue."]);
+  const work = (await bots.tasks(press)).find((task) => task.title === "Banner work")!;
+  bots.script(press,
+    { key: "that-one", match: ["THAT-ONE"], steps: [{ tool: "list_threads" }, { tool: "message_thread", arguments: { thread_id: work.threadId, message: "THAT-RED: make it red" } }], reply: "On it." },
+    { key: "that-red", match: ["THAT-RED"], reply: "A red banner." },
+    { key: "that-red-done", match: ["A red banner."], reply: "It is red now." });
+  await bots.say(press, "THAT-ONE: make that one red");
+
+  await soon(async () => (await bots.messages(server, press.threadId)).filter((row) => row.role === "bot" && row.kind === "text").map((row) => row.text).slice(1)).toEqual(["On it.", "It is red now."]);
+  expect(bots.answers(desk)).toEqual(["The banner is blue."]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
 it.concurrent("lets the person read a chat between two bots, but not write in it", async () => {
   const [desk, press] = await pair("Read");
   bots.script(desk, { key: "read-go", match: ["READ-GO"], steps: [ask(press, "Note", "READ-NOTE: say hello")], reply: "Asked." }, { key: "read-read", ...ended });
