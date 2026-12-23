@@ -418,7 +418,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const trimmed = query.trim();
   const appHits = useMemo(() => trimmed ? searchApps(entries, trimmed) : [], [entries, trimmed]);
   const nearMatch = (text: string) => (matchRank(text, trimmed) ?? 3) < 3;
-  const skillHits = trimmed ? (skills ?? []).filter((skill) => nearMatch(skill.name) || nearMatch(skill.description)).slice(0, 4) : [];
+  const skillHits = trimmed && !phoneApp() ? (skills ?? []).filter((skill) => nearMatch(skill.name) || nearMatch(skill.description)).slice(0, 4) : [];
   const categoryHits = trimmed ? categories.filter((category) => nearMatch(label(category))) : [];
   const options: Array<{ key: string; pick: () => void }> = [
     ...appHits.map((entry) => ({ key: `app:${entry.id}`, pick: () => { setQuery(""); go({ kind: "detail", id: entry.id }); } })),
@@ -604,14 +604,14 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                   subtitle={t("connectApps.customMcp.description")} action={{ kind: "none" }} onOpen={() => go({ kind: "detail", id: CUSTOM_MCP })} />
               </div>
             </Group>
-            <Group title={t("connectApps.skills")}>
+            {!phoneApp() && <Group title={t("connectApps.skills")}>
               {skills?.length
                 ? <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 @xl:grid-cols-2">{skills.map((skill) => (
                   <AppRow key={skill.name} entry={{ id: `skill:${skill.name}`, kind: "native", label: skill.name, description: skill.description, categories: [], icon: { glyph: "file-list" } }}
                     subtitle={skill.description || t("connectApps.skill.subtitle")} action={{ kind: "none" }} onOpen={() => leaveFor(SETTINGS("skills"))} />
                 ))}</div>
                 : <p className="ca-note">{t("connectApps.noSkills")}</p>}
-            </Group>
+            </Group>}
         </div>
       );
     }

@@ -4,12 +4,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppActionListing, AppListing, AppSignIn, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
+import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
 
 const fixture = vi.hoisted(() => ({
   api: vi.fn(),
   dispatch: vi.fn(),
   bots: [] as Array<Record<string, unknown>>,
   accounts: [] as unknown[],
+  onePassword: { connected: false } as OnePasswordStatus,
   mcpServers: [] as Array<{ name: string; enabled: boolean; type?: string; url?: string; headerKeys?: string[] }> | null,
 }));
 
@@ -17,7 +19,7 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: { skillsLibrary: true } } }, dispatch: fixture.dispatch }) };
 });
-vi.mock("@/lib/logins", () => ({ listLogins: async () => ({ logins: [], onePassword: { connected: false } }) }));
+vi.mock("@/lib/logins", () => ({ listLogins: async () => ({ logins: [], onePassword: fixture.onePassword }) }));
 vi.mock("@/lib/mcp-servers", () => ({ useMcpServers: () => ({ servers: fixture.mcpServers, error: false, refresh: async () => fixture.mcpServers ?? [] }) }));
 vi.mock("../McpServersPanel", () => ({ McpServersPanel: () => null }));
 vi.mock("../XCard", () => ({ XCard: () => null }));
@@ -152,6 +154,7 @@ beforeEach(async () => {
   fixture.api.mockImplementation(serve);
   fixture.accounts = [SLACK];
   fixture.bots = [];
+  fixture.onePassword = { connected: false };
   Object.assign(home, { answer: { status: "waiting" }, offline: false, choices: { defaults: {}, bots: {} }, sent: [] });
   Object.assign(popup, { closed: false, at: [] });
   noteConnectedAccounts([SLACK]);
@@ -166,6 +169,7 @@ afterEach(() => {
   act(() => cancelAppSignIn());
   fixture.mcpServers = [];
   act(() => root.unmount());
+  delete document.documentElement.dataset.mobileApp;
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
@@ -278,6 +282,34 @@ describe("the Connect Apps window", () => {
     expect(dialog().querySelector(".ca-pane"), "the pane is the same element").toBe(pane);
     expect(button("Design"), "a chip is the same element").toBe(design);
     expect(pane.hasAttribute("data-nav"), "no slide or page fade between tabs").toBe(false);
+  });
+
+  it("offers nothing on the phone that only opens the computer's settings: 1Password's vault choices, its token, and skills", async () => {
+    const manage = "Choose which bots use each vault in settings";
+    const search = async () => {
+      await open({ kind: "home" });
+      await type(dialog().querySelector<HTMLInputElement>('[role="combobox"]')!, "in");
+      return [...dialog().querySelectorAll('[role="listbox"] [role="group"]')].map((group) => group.getAttribute("aria-label"));
+    };
+    const onePassword = async (status: OnePasswordStatus) => { fixture.onePassword = status; await open({ kind: "detail", id: "1password" }); };
+    const vaults: OnePasswordStatus = { connected: true, vaults: [{ id: "v1", title: "Shared", items: 3, bots: "all" }], items: 3 };
+
+    await onePassword(vaults);
+    expect(button(manage), "the computer keeps it").toBeDefined();
+    document.documentElement.dataset.mobileApp = "ios";
+    await onePassword(vaults);
+    expect(button(manage)).toBeUndefined();
+    expect(button("Disconnect")).toBeDefined();
+    await onePassword({ connected: false });
+    expect(dialog().textContent).toContain("Connect 1Password on your computer. Then your bots can use it here too.");
+    expect(dialog().querySelector('input[type="password"]')).toBeNull();
+
+    expect(await search()).toEqual(["Plugins", "Categories"]);
+    await open({ kind: "yours" });
+    expect(dialog().textContent).not.toContain("invoice-chaser");
+    delete document.documentElement.dataset.mobileApp;
+    await open({ kind: "yours" });
+    expect(button("Open invoice-chaser"), "the computer keeps it").toBeDefined();
   });
 
   it("finds apps, skills and categories as you type, and opens the one Enter picks", async () => {
