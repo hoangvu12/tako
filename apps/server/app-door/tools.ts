@@ -124,7 +124,7 @@ export function createAppTools(deps: AppToolsDeps) {
     if (deps.unattended.refusesConnecting(bot, turn.threadId)) return refused(READ_AND_DRAFT_REFUSAL);
     const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name) } : { id: word(item), name: "" });
     if (!asked.length || asked.length > CARDS_MAX) return refused(`Give apps: one to ${CARDS_MAX} of {"app": "<id>"}.`);
-    const accounts = await deps.accounts.list();
+    let accounts: ConnectedAccount[] | undefined;
     const requests: ConnectRequest[] = [], already: AppListing[] = [], ready: AppListing[] = [];
     for (const { id, name } of asked) {
       const app = door.listingOf(id);
@@ -136,6 +136,7 @@ export function createAppTools(deps: AppToolsDeps) {
       }
       if (needsNoAccount(app)) { ready.push(app); continue; }
       if (name.length > NAME_MAX) return refused(`An account's name has at most ${NAME_MAX} characters.`);
+      accounts ??= await deps.accounts.list();
       const own = accounts.filter((account) => account.app === id);
       if (name) requests.push({ app, name });
       else if (own.some((account) => !account.needsReconnect)) already.push(app);

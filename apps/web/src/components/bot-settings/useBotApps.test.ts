@@ -44,7 +44,7 @@ describe("the connected apps as one bot sees them", () => {
   });
 
   it("counts an app that needs no sign-in as ready, marked as included, with the bot's own limit on it", () => {
-    const { apps, connectedSlugs } = botAppsFrom({ connectorScopes: { apps: { rss: "read" } } }, inventory({ gmail: true }), cards, null, ["rss"]);
+    const { apps, connectedSlugs } = botAppsFrom({ connectorScopes: { apps: { rss: "read" } } }, inventory({ gmail: true }), new Map([...cards, ["rss", { ...card("rss", "RSS Feed"), included: true as const }]]));
     expect(connectedSlugs).toEqual(["gmail", "rss"]);
     expect(apps.map((app) => [app.slug, app.scope, app.included])).toEqual([["gmail", null, undefined], ["rss", "read", true]]);
   });

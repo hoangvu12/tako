@@ -8,6 +8,7 @@ export interface AppCard {
   blurb: string;
   logo: string | null;
   domain: string | null;
+  included?: true;
 }
 
 /** An app's logo, then its site's own icon, then its initial. */
