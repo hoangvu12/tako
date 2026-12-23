@@ -1902,6 +1902,7 @@
   "connectApps.homeOffline.short": "Home ऑफ़लाइन है",
   "connectApps.needsNothing": "{name} को साइन-इन की ज़रूरत नहीं। आपके बॉट इसे अभी इस्तेमाल कर सकते हैं।",
   "connectApps.key.onComputer": "{name} को अपने कंप्यूटर पर कनेक्ट करें। फिर आपके बॉट इसे यहाँ भी इस्तेमाल कर सकेंगे।",
+  "tokenApps.gmail.work": "ऑफ़िस और स्कूल वाले खाते ऐप पासवर्ड नहीं बना सकते। इसके बजाय Google से साइन इन करें।",
   "connectApps.signIn.blocked": "साइन-इन पेज ब्लॉक हो गया। उसे फिर से खोलें।",
   "connectApps.signIn.expired": "साइन-इन का समय खत्म हो गया। फिर से कोशिश करें।",
   "connectApps.signIn.finish": "जो पेज खुला है उस पर {name} में साइन-इन पूरा करें।",

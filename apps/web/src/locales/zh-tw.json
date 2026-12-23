@@ -3840,6 +3840,7 @@
   "connectApps.homeOffline.short": "Home 已離線",
   "connectApps.needsNothing": "{name} 不需要登入，你的機器人可以直接使用。",
   "connectApps.key.onComputer": "請在電腦上連接 {name}，之後你的機器人在這裡也能使用。",
+  "tokenApps.gmail.work": "公司和學校帳號無法建立應用程式密碼，請改用 Google 登入。",
   "connectApps.signIn.blocked": "登入頁面被封鎖。請重新開啟。",
   "connectApps.signIn.expired": "登入已逾時。請再試一次。",
   "connectApps.signIn.finish": "請在開啟的頁面上完成 {name} 登入。",
