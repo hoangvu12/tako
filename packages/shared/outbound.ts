@@ -4,6 +4,7 @@
 // unless the bot has a rule of its own. A read-and-draft routine run never
 // reaches them: the relay refuses every send there. Shared by the harness (which
 // enforces it) and the app.
+import type { AppCallTarget } from "./connected-apps.ts";
 import { isConnectedAppsServer } from "./own-apps.ts";
 import { isPurchaseTool } from "./purchase.ts";
 
@@ -126,12 +127,21 @@ export function effectiveOutboundPolicy(rule: OutboundPolicy | undefined, fullAc
   return rule ?? (fullAccess ? { policy: "allow", dailyCap: OUTBOUND_DEFAULT_CAP } : DEFAULT_OUTBOUND_POLICY);
 }
 
+export function reviewsEmail(bot: { emailReview?: boolean; outbound?: OutboundPolicy }): boolean {
+  return bot.emailReview ?? bot.outbound?.policy !== "allow";
+}
+
 /** One app tool a connector request would run, with its arguments when the
  * request carries them. */
 export interface ConnectorCall {
   slug: string;
   arguments?: unknown;
+  /** Set for an action of a connected app, from the list of apps: never from what the bot sent. */
+  app?: AppCallTarget;
 }
+
+/** What became of a send the person approved. `unknown`: it may have gone out, and only the app or mailbox can tell. */
+export type SendResult = { state: "sending" | "failed" | "unknown" } | { state: "sent"; refused?: string[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);

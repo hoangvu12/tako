@@ -6,7 +6,7 @@ import { basename, sep } from "node:path";
 export const ATTACHMENTS_MAX = 5;
 const ATTACHMENT_BYTES_MAX = 20 * 1024 * 1024;
 
-export type Attachment = { filename: string; path: string };
+export type Attachment = { filename: string; path: string; size: number };
 
 /** The files to attach, or what is wrong with the list in the bot's words. */
 export function emailAttachments(paths: unknown, roots: readonly string[]): { ok: true; files: Attachment[] } | { ok: false; error: string } {
@@ -26,7 +26,7 @@ export function emailAttachments(paths: unknown, roots: readonly string[]): { ok
     if (!stat.isFile()) return { ok: false, error: `${basename(path)} is a folder, not a file.` };
     total += stat.size;
     if (total > ATTACHMENT_BYTES_MAX) return { ok: false, error: "Attachments go up to 20 MB in all." };
-    files.push({ filename: basename(resolved), path: resolved });
+    files.push({ filename: basename(resolved), path: resolved, size: stat.size });
   }
   return { ok: true, files };
 }

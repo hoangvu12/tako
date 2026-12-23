@@ -31,6 +31,7 @@ export type BotPatch = Partial<
     | "autoApprove"
     | "approvalMode"
     | "outbound"
+    | "emailReview"
     | "limitMode"
     | "speakReplies"
     | "replyStyle"
