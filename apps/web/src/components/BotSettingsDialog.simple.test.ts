@@ -933,11 +933,11 @@ describe("the Where it works sheet", () => {
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "scout", patch: { computer: "local", acknowledgeLocalAuto: true } });
   });
 
-  it("on Windows offers the bot's own server field even when no default server is set up", () => {
+  it("on Windows offers the bot's own server field for Cloud desktop even when no default server is set up", () => {
     fixture.capabilities = { host: { platform: "win32" } };
     fixture.storeState = { ...fixture.storeState, config: { vps: { configured: false, sshAlias: "" } } };
     try {
-      const rendered = where(makeBot({ computer: "local" }));
+      const rendered = where(makeBot({ computer: "cloud" }));
       expect(rendered.html).toContain('aria-label="Server (SSH alias)"');
       expect(rendered.html).toContain('placeholder="My-vps"');
       expect(rendered.html).toContain("Type an SSH alias from your SSH config. Only this bot uses it.");
