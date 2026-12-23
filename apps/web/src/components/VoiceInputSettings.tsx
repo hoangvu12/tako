@@ -7,7 +7,7 @@ import { Check, CircleAlert, ExternalLink } from "../icons";
 import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../desktop/voice-catalog.mjs";
 import { openExternalLink } from "@/lib/app-links";
 import { activeLocale, t } from "@/lib/i18n";
-import { openSettings } from "@/lib/open-settings";
+import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { friendlyError } from "@/lib/plain-error";
 import { serverListeningReady } from "@/lib/speech";
 import { dictationError } from "@/lib/use-composer-dictation";
@@ -20,7 +20,7 @@ import { isHearModel } from "@/lib/voice-input/local-hearing";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { NoteRow, SwitchRow } from "./ListRows";
+import { SwitchRow } from "./ListRows";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
@@ -130,7 +130,6 @@ const HINT = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 /** Settings draws its fields borderless; the faint fill shows where to type where Settings' own styles do not reach. */
 const INPUT = "h-[30px] w-full min-w-0 flex-1 rounded-lg border border-transparent bg-ink/[0.07] px-2.5 hover:bg-ink/[0.09] text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
 const LINK = "inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
-const INLINE_LINK = "cursor-pointer rounded text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 function Problem({ children }: { children: ReactNode }) {
   return (
@@ -458,9 +457,9 @@ function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; ke
   );
 }
 
-function CleanupRows({ prefs, device }: { prefs: VoicePrefs; device: VoiceDevice }) {
+function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
   const { state, dispatch } = useStore();
-  const modelsPageHere = device.kind !== "phone" && window.duskDesktop?.remoteClient?.active !== true;
+  const canOpenModels = modelsPageHere();
   const connections = cleanupConnections(state.instances ?? []);
   const chosen = connections.find((instance) => instance.instanceId === prefs.cleanup.instanceId);
   const models = chosen?.models.options.filter((option) => !option.orgBlocked) ?? [];
@@ -474,10 +473,9 @@ function CleanupRows({ prefs, device }: { prefs: VoicePrefs; device: VoiceDevice
         onChange={() => setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
       />
       {prefs.cleanup.on && !connections.length && (
-        <NoteRow>
-          {t("settings.voice.cleanupNone")}
-          {modelsPageHere && <>{" "}<button type="button" className={INLINE_LINK} onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</button></>}
-        </NoteRow>
+        <SettingRow title={t("settings.voice.cleanupAi")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
+          {canOpenModels && <button type="button" className="ui-button" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</button>}
+        </SettingRow>
       )}
       {prefs.cleanup.on && connections.length > 0 && (
         <SettingRow title={t("settings.voice.cleanupAi")}>
@@ -525,7 +523,7 @@ export function VoiceInputSettings() {
     ? (
       <>
         {t("settings.voice.keyReady", { service: info.name })}{" "}
-        <button type="button" data-voice-key-change="" className={INLINE_LINK} onClick={() => setChangingKey(service)}>
+        <button type="button" data-voice-key-change="" className="cursor-pointer rounded text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus" onClick={() => setChangingKey(service)}>
           {t("settings.voice.keyChange")}
         </button>
       </>
@@ -541,7 +539,7 @@ export function VoiceInputSettings() {
       </SettingsGroup>
       <SettingsGroup label={t("settings.voice.group.input")} block="voice">
         <SettingsRows>
-          <SettingRow title={t("settings.voice.engine")} subtitle={engineHint}>
+          <SettingRow title={t("settings.voice.engine")} subtitle={note ?? engineHint}>
             {options.length > 1 ? (
               <span className="flex flex-wrap items-center justify-end gap-1.5">
                 <SettingsSelect
@@ -563,7 +561,6 @@ export function VoiceInputSettings() {
               </span>
             ) : <span data-panel-value="" className="text-[13px] leading-[18px] text-ink-secondary">{options[0]!.label}</span>}
           </SettingRow>
-          {note && <NoteRow>{note}</NoteRow>}
           {service && <ServiceFields provider={service} prefs={prefs} keys={keys} changingKey={changing} onKeyDone={() => setChangingKey(null)} />}
           <SettingRow title={t("settings.voice.language")} subtitle={t("settings.voice.languageHint")}>
             <SettingsSelect
@@ -580,7 +577,7 @@ export function VoiceInputSettings() {
       </SettingsGroup>
       <SettingsGroup label={t("settings.voice.group.cleanup")} block="voice-cleanup">
         <SettingsRows>
-          <CleanupRows prefs={prefs} device={device} />
+          <CleanupRows prefs={prefs} />
         </SettingsRows>
       </SettingsGroup>
       <SettingsGroup label={t("settings.voice.group.calls")} block="voice-calls">

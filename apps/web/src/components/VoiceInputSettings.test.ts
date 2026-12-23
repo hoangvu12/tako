@@ -32,7 +32,7 @@ describe("Settings > Voice", () => {
     expect(engineNote({ kind: "system", engine: "apple-speech", fellBack: "not-here" }, { engine: "openai" }, remoteMac)).toContain("shows another computer");
     expect(engineNote({ kind: "system", engine: "apple-speech" }, { engine: "system" }, remoteMac)).toContain("shows another computer");
     expect(engineNote({ kind: "system", engine: "web-speech" }, { engine: "system" }, browser)).toContain("need the Takodachi desktop or phone app");
-    expect(engineNote({ kind: "none", reason: "no-recognizer" }, { engine: "system" }, mac)).toContain("Choose a service above");
+    expect(engineNote({ kind: "none", reason: "no-recognizer" }, { engine: "system" }, mac)).toContain("Choose a service and set it up");
     for (const noMenu of [browser, remoteMac]) {
       expect(engineNote({ kind: "none", reason: "no-recognizer" }, { engine: "system" }, noMenu)).toContain("On the computer your bots run on");
     }

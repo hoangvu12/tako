@@ -16,6 +16,7 @@ import {
   type RemoteVoiceProvider,
 } from "@/lib/local-voice";
 import { t } from "@/lib/i18n";
+import { modelsPageHere } from "@/lib/open-settings";
 import { useOwnConfigSaver } from "@/lib/config-saver";
 import { useOtherDevice } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
@@ -367,14 +368,14 @@ export function VoiceSettings({
           {provider === "xai" && (
             <SettingRow
               title={t("voice.providerKey", { provider: "Grok" })}
-              subtitle={hostConfigured ? t("voice.grok.ready") : <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></>}
+              subtitle={hostConfigured ? t("voice.grok.ready") : modelsPageHere() ? <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></> : t("voice.keyOnBotsComputer", { service: "xAI" })}
             >{null}</SettingRow>
           )}
 
           {provider === "openai" && (
             <SettingRow
               title={t("voice.providerKey", { provider: "OpenAI" })}
-              subtitle={hostConfigured ? t("voice.openai.ready") : <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></>}
+              subtitle={hostConfigured ? t("voice.openai.ready") : modelsPageHere() ? <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></> : t("voice.keyOnBotsComputer", { service: "OpenAI" })}
             >{null}</SettingRow>
           )}
 
