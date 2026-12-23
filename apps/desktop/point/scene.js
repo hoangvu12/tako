@@ -156,3 +156,4 @@ addEventListener("mouseup", (event) => {
   else if (!box) send("click", { ...from, adds });
 });
 addEventListener("contextmenu", (event) => event.preventDefault());
+send("ready");

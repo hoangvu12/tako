@@ -71,6 +71,10 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       });
       for (const [channel, take] of Object.entries(FROM_BAR)) win.webContents.ipc.on(channel, (_event, payload) => take(payload));
     }
+    openScenes();
+  }
+
+  function openScenes() {
     const displays = screen.getAllDisplays();
     for (const [id, scene] of scenes) {
       if (scene.win.isDestroyed() || !displays.some((each) => each.id === id)) { if (!scene.win.isDestroyed()) scene.win.destroy(); scenes.delete(id); }
@@ -82,6 +86,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       scenes.set(each.id, scene);
       const toScreen = ({ x, y }) => ({ x: x + scene.display.bounds.x, y: y + scene.display.bounds.y });
       const { ipc } = scene.win.webContents;
+      ipc.on("ready", () => { if (isPointing) greet(); });
       ipc.on("move", (_event, at) => { if (isPointing) picking.pointerAt(screen.dipToScreenPoint(toScreen(at))); });
       ipc.on("leave", picking.pointerLeft);
       ipc.on("click", (_event, { adds, ...at }) => { if (isPointing) picking.click(screen.dipToScreenPoint(toScreen(at)), adds); });
@@ -156,14 +161,18 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   function startPointing() {
     isPointing = true;
     held = { adds: false, away: false };
-    const cursor = screen.getCursorScreenPoint();
     for (const { win } of sceneWindows()) win.showInactive();
     helper.open([bar, ...sceneWindows().map(({ win }) => win)].map(handleOf));
+    greet();
+    endName();
+    nameTimer = setTimeout(hint, NAME_STAYS_MS);
+  }
+
+  function greet() {
+    const cursor = screen.getCursorScreenPoint();
     tellScenes();
     for (const { win, display: { bounds } } of sceneWindows()) win.webContents.send("pointer", { x: cursor.x - bounds.x, y: cursor.y - bounds.y });
     say(bot().name);
-    endName();
-    nameTimer = setTimeout(hint, NAME_STAYS_MS);
   }
 
   function stopPointing() {
@@ -172,7 +181,9 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     endName();
     picking.stop();
     helper.closeWhenAnswered();
-    for (const { win } of sceneWindows()) win.hide();
+    // Electron 43 on Windows: an unfocusable window that is shown a second time swallows every mouse press.
+    for (const { win } of sceneWindows()) win.destroy();
+    openScenes();
   }
 
   function open(wanted) {
@@ -305,6 +316,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     },
     close() {
       shortcut?.close();
+      opening = 0;
       picking.stop();
       helper.closeWhenAnswered();
       for (const { win } of sceneWindows()) win.destroy();

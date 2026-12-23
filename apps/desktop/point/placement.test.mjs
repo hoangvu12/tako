@@ -34,6 +34,7 @@ describe("where the bar stands", () => {
           expect(Math.min(bar.y, chatTop) - SHADOW_ROOM, where).toBeGreaterThanOrEqual(window.y);
           expect(Math.max(bar.y + barHeight, chatTop + chat.height) + SHADOW_ROOM, where).toBeLessThanOrEqual(window.y + window.height);
         }
+        expect(chat.height, where).toBeGreaterThanOrEqual(300);
         expect(chat.x).toBeGreaterThanOrEqual(SHADOW_ROOM);
         expect(window.x + chat.x + 625).toBeLessThanOrEqual(work.x + work.width);
       }
