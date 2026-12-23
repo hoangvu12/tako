@@ -17,7 +17,7 @@ import { apartThread } from "../../../../packages/shared/wire";
  * opened: null anywhere but a team's Cloud. */
 export type TeamChats = { teamId: string; member: boolean; opened?: readonly string[] };
 
-type TaskLike = { threadId: string; createdAt?: number; updatedAt?: number; private?: unknown; inbox?: unknown; routineRunId?: unknown; background?: unknown; openedBy?: unknown; archivedAt?: unknown; closedBy?: unknown };
+type TaskLike = { threadId: string; createdAt?: number; updatedAt?: number; private?: unknown; inbox?: unknown; routineRunId?: unknown; background?: unknown; openedBy?: { kind?: unknown }; archivedAt?: unknown; closedBy?: unknown };
 type BotLike = { id: string; tasks?: TaskLike[]; yourAccess?: string };
 
 let current: TeamChats | null = null;

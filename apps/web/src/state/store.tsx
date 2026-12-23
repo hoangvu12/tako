@@ -139,7 +139,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "opened" | "event" | "forModel"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
@@ -190,7 +190,7 @@ export interface ModelSelection {
   variant?: string;
 }
 
-export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "jobs" | "compactIdle" | "cacheExpiresAt"> {
+export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt"> {
   waitingForTeammates?: boolean; waitingOnStarted?: true; sharedChat?: true;
   threadId: string;
   routineRunId?: string;

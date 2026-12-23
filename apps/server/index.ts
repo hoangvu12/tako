@@ -2558,7 +2558,7 @@ try {
 // Replay only after the secondary write above is durable.
 if (browserCleanupReferencesReconciled) browserCleanup.startPending();
 
-let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>(); let jobsOfThread = (_threadId: string): NonNullable<WireTask["jobs"]> => [];
+let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>(); let jobsOfThread = (_threadId: string): NonNullable<WireTask["commands"]> => [];
 let cacheKeepWarmStatus = (_threadId: string): KeepWarmStatus | undefined => undefined;
 /** The thread's live takeover (limitFailovers, set once it exists): what it left and when it goes back. */
 let threadBackup: (task: TaskRecord, model: ModelSelection) => WireTask["backup"] | undefined = () => undefined;
@@ -2567,7 +2567,7 @@ const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threads
   const { snoozedUntil, ...base } = toWireTask(task, botModel);
   const keepWarm = cacheKeepWarmStatus(task.threadId);
   const backup = threadBackup(task, base.modelSelection ?? botModel), threadJobs = jobsOfThread(task.threadId);
-  const coordinated = { ...base, waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(threadJobs.length ? { jobs: threadJobs } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(backup ? { backup } : {}) };
+  const coordinated = { ...base, waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(threadJobs.length ? { commands: threadJobs } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(backup ? { backup } : {}) };
   const asleep = snoozedUntil === 0 || (snoozedUntil !== undefined && snoozedUntil > Date.now());
   return asleep ? { ...coordinated, snoozedUntil } : coordinated;
 };
