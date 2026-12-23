@@ -140,8 +140,8 @@ function paintBadge(pen: CanvasRenderingContext2D, mark: NotedMark, number: numb
   pen.fillStyle = "#ffffff";
   pen.font = `600 ${12 * ink}px system-ui, sans-serif`;
   pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillText(String(number), corner.x + size / 2, corner.y + size / 2 + ink / 2);
+  const { actualBoundingBoxAscent: height } = pen.measureText("1");
+  pen.fillText(String(number), corner.x + size / 2, corner.y + (size + height) / 2);
 }
 
 const encoded = (canvas: HTMLCanvasElement, type: string): Promise<Blob> => new Promise((resolve, reject) =>

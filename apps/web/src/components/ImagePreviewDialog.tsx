@@ -568,10 +568,10 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
           <PictureMarkLayer marks={marks} placement={{ natural, stage, view, fit: fitted.scale, picture: placed, transition, reduced }} onContextMenu={openMenu} />
         )}
       </SheetMotion>
-      <span dir="auto" title={current.name}
-        className="absolute left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+10px)] z-[1] h-10 max-w-[min(40%,calc(100%-480px))] -translate-x-1/2 truncate rounded-full bg-composer px-3.5 py-2.5 text-[14px] font-medium leading-5 text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] [unicode-bidi:isolate] max-sm:hidden">
-        {current.name}
-      </span>
+      <div title={current.name}
+        className="absolute left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+10px)] z-[1] flex h-10 max-w-[min(40%,calc(100%-480px))] -translate-x-1/2 items-center rounded-full bg-composer px-3.5 text-[14px] font-medium text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] max-sm:hidden">
+        <span dir="auto" className="truncate py-2 [text-box:trim-both_ex_alphabetic] [unicode-bidi:isolate]">{current.name}</span>
+      </div>
       <div role="toolbar" aria-label={t("attach.image")} className="absolute end-3 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[2] flex gap-2">
         {marks && <PictureMarkActions marks={marks} ready={loaded && !failed} />}
         {current.downloadUrl && (

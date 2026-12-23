@@ -7,6 +7,7 @@ import { MENU_SHEET } from "./menu-recipe";
 import type { PictureMarks } from "./PictureMarking";
 
 export const VIEWER_ROUND = "flex size-9 shrink-0 items-center justify-center rounded-full bg-composer text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] transition-colors duration-[120ms] ease-out hover:bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_8%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:text-ink/35";
+export const CENTRED_LABEL = "[text-box:trim-both_cap_alphabetic]";
 const SEND_PART = "flex items-center bg-accent transition-[filter] duration-[120ms] ease-out enabled:hover:brightness-110 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent-ink";
 
 function EditList({ marks }: { marks: PictureMarks }) {
@@ -22,12 +23,12 @@ function EditList({ marks }: { marks: PictureMarks }) {
           {edit.kind === "drawing" ? (
             <span className="flex min-w-0 flex-1 items-center gap-[9px] px-1.5">
               <span className="flex size-[18px] shrink-0 items-center justify-center" style={{ color: edit.colour }}><Pencil size={12} /></span>
-              <span className="truncate">{t("attach.markUp.drawing")}</span>
+              <span className={cn("truncate py-2", CENTRED_LABEL)}>{t("attach.markUp.drawing")}</span>
             </span>
           ) : (
             <button type="button" onClick={() => marks.openNote(edit.mark)} className="flex min-h-8 min-w-0 flex-1 items-center gap-[9px] rounded-[10px] px-1.5 text-start focus-visible:outline-none">
-              <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-[12px] font-semibold tabular-nums text-white" style={{ backgroundColor: edit.mark.colour }}>{edit.number}</span>
-              <span dir="auto" className="truncate">{edit.mark.note}</span>
+              <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-[12px] font-semibold tabular-nums text-white" style={{ backgroundColor: edit.mark.colour }}><span className={CENTRED_LABEL}>{edit.number}</span></span>
+              <span dir="auto" className={cn("truncate py-2", CENTRED_LABEL)}>{edit.mark.note}</span>
             </button>
           )}
           <button type="button" onClick={() => marks.remove(edit.ids)} aria-label={t("attach.markUp.remove")} title={t("attach.markUp.remove")}
@@ -67,8 +68,8 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
         <button type="button" onClick={marks.send} disabled={sending} aria-busy={sending} className={cn(SEND_PART, "gap-1.5 rounded-s-full px-2")}>
           {sending
             ? <LoaderCircle size={20} className="animate-spin" />
-            : <span className="h-5 min-w-5 rounded-full bg-accent-ink/24 px-1.5 text-center text-[12px] font-semibold leading-5 tabular-nums">{edits.length}</span>}
-          {t("chat.send")}
+            : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-ink/24 px-1.5 text-[12px] font-semibold tabular-nums"><span className={CENTRED_LABEL}>{edits.length}</span></span>}
+          <span className={CENTRED_LABEL}>{t("chat.send")}</span>
         </button>
         <button type="button" onClick={() => setListed(!listed)} disabled={sending} aria-expanded={listed} aria-label={t("attach.markUp.edits")} title={t("attach.markUp.edits")}
           className={cn(SEND_PART, "w-[26px] justify-center rounded-e-full border-s-[0.5px] border-black/15 pe-0.5")}>
