@@ -169,7 +169,11 @@ describe("messages between threads on different devices", () => {
     await runControlDusk(["new-bot", "--name", "Other", "--url", servers.desktopD.url]);
     const other = (await bots("desktopD")).find((bot) => bot.name === "Other")!;
     const stranger = threadIdIn((await desktopDTurn(other, [startOn("server-a", "Stranger")]))[0]!);
-    await expect.poll(async () => (await userLines("desktopD", other.id, other.threadId)).some((text) => text.startsWith("#Stranger on server-a finished")), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => {
+      const lines = await history("desktopD", other.id, other.threadId);
+      const finished = lines.findIndex((one) => one.role === "user" && one.text?.startsWith("#Stranger on server-a finished"));
+      return finished >= 0 && lines.slice(finished + 1).some((one) => one.role === "bot" && one.kind === "text");
+    }, { timeout: 30_000 }).toBe(true);
     const left = (await hostedTasks("serverA")).find((task) => task.title === "Left")!.threadId;
     const refusal = (threadId: string) => `Couldn't send that message: Thread ${threadId} is not one of yours: message_thread reaches only the threads you started with start_thread and the threads those started, and from a thread started on another device, the thread that started it and its siblings.`;
 

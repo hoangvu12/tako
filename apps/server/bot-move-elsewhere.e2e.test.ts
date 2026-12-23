@@ -133,10 +133,14 @@ it("does not bring back a bot deleted on its new device when the old device tell
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Dipper" });
   const atHome = async (id: string) => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === id)?.device?.id;
   await expect.poll(() => atHome(bot.id), POLL).toBe(laptopC.id);
-  const laptopTellsHome = linked.wires[0]!.hold(({ route, from }) => route === "index-write" && from === laptopC.address);
+  const toHome = linked.wires[0]!;
+  const byLaptop = ({ route, from }: { route: string; from?: string }) => route === "index-write" && from === laptopC.address;
+  const laptopTellsHome = toHome.hold(byLaptop);
   try {
     expect(await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).toMatchObject({ status: 202 });
     await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+    const sentBeforeItLeft = toHome.passed.length;
+    await expect.poll(() => toHome.passed.slice(sentBeforeItLeft).some(byLaptop), POLL).toBe(true);
     await expect.poll(() => atHome(bot.id), POLL).toBe(desktopF.id);
     await ok(desktopF, "DELETE", `bots/${bot.id}`);
     await expect.poll(() => atHome(bot.id), POLL).toBeUndefined();
