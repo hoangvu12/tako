@@ -8,7 +8,7 @@ const HALVES = [250, 500, 1000, 2000];
 let isAway: boolean, asked: number, arrived: string[];
 function shown() {
   const held = new Map<string, number>();
-  const files = { isSharpAt: (file: string, width: number) => (held.get(file) ?? 0) >= width, hold: (file: string, width: number) => { held.set(file, width); } };
+  const files = { has: (file: string) => held.has(file), isRightAt: (file: string, width: number) => (held.get(file) ?? 0) >= width, hold: (file: string, width: number) => { held.set(file, width); } };
   const { bringImages, close } = bringFiles(files, async (_, __, width) => {
     asked += 1;
     if (isAway) throw new Error("no connection");
