@@ -58,8 +58,10 @@ function agentSchedule(schedule: Routine["schedule"]) {
 }
 
 const STARTS: Record<RoutineStarts, string> = {
+  now: "right away: the app calls Tako's own address",
   minute: "within about a minute: Tako asks the app every minute",
-  script: "within about 5 minutes: the app can't be asked for this, so your script reads it",
+  "minute-or-now": "within about a minute: your script reads the app. Right away once instant events is on (tako_action events.set-instant)",
+  waits: "not yet: the app only calls an address, and instant events is off (tako_action events.set-instant)",
 };
 
 const agentEvent = ({ app, name, account, input, filter, says }: RoutineAppEvent, starts: RoutineStarts = "minute") =>

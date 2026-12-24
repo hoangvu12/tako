@@ -153,6 +153,14 @@ describe("running an app's event", () => {
     expect(app.hooks).toEqual([]);
   });
 
+  it("lets an event reach what the package itself names, and nothing the event names", async () => {
+    const reads = (body: unknown) => event("note_added", "read", { input: { list: "Groceries" }, sent: { method: "POST", headers: {}, queryParams: {}, body, rawBody: JSON.stringify(body) } });
+    const refused = { ok: false, message: expect.stringContaining("isn't an address the app uses") };
+    expect(await reads({ file: "a.json" })).not.toMatchObject(refused);
+    expect(await reads({ fetch: "https://elsewhere.invalid/a.json" })).toMatchObject(refused);
+    expect(await reads({ fetch: "https://files.stand-in.invalid:8443/a.json" })).toMatchObject(refused);
+  });
+
   it("looks up what an event's setting can be", async () => {
     expect(await actions.choices({ app: "stand-in", action: "note_added", of: "event", access: access(), input: {}, field: "list" })).toEqual([{ label: "Groceries", value: { id: "l1" } }]);
   });

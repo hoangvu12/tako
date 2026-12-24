@@ -242,7 +242,12 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
     recordsText("the routine's own script", code),
   ].join("\n");
 
-  const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void } = {
+  const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void; startOver(routineId: string): void } = {
+    startOver(routineId) {
+      if (!state[routineId]) return;
+      delete state[routineId];
+      save();
+    },
     keepBaseline(routine, output) {
       const { kind } = routine.probe!, url = probeSource(routine.probe!), before = state[routine.id];
       const reading = { at: now(), value: sha(output), last: output };

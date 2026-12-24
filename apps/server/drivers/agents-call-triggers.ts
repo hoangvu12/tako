@@ -324,7 +324,6 @@ function routineChain(args: Json): { chain?: Json | null; error?: string } {
   return { chain: { ...(readFrom?.length ? { readFrom } : {}), ...(after?.length ? { after } : {}), ...(handTo ? { handTo } : {}) } };
 }
 
-/** event as the routine keeps it: its probe, with the script a check beside it brings. */
 function routineEvent(raw: unknown, script: Json | null | undefined): { probe?: Json; error?: string } {
   const event = typeof raw === "string" ? parsedJson(raw) : raw;
   if (!jsonRecord(event)) return { error: 'event must be an object: {"app":"gmail","name":"...","input":{...},"says":"When Rosa writes"}. find_app_actions with events true gives the names.' };

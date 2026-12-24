@@ -24,7 +24,6 @@ export interface Automation {
   instructions: string;
   enabled: boolean;
   schedule?: RoutineSchedule;
-  /** The app event that starts it: "When a pull request opens". */
   startsWhen?: string;
   eventTypes?: string[];
   nextRunAt: number | null;

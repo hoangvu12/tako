@@ -5,10 +5,8 @@ export interface WireFile { ref: string; name: string; base64: string }
 
 interface InAction { action: string; access: Record<string, unknown>; input: Record<string, unknown> }
 
-/** What an event's package keeps between two calls, as Activepieces' `store` does for a flow. */
 export type EventMemory = Record<string, unknown>;
 
-/** One request an app sent to an event's address. */
 export interface EventRequest {
   method: string;
   headers: Record<string, string>;

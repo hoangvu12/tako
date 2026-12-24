@@ -154,7 +154,8 @@ export interface RoutineStripEntry {
 
 export interface RoutineCheckTick { at: number; outcome: "quiet" | "failed" }
 
-export type RoutineStarts = "minute" | "script";
+/** `minute-or-now` would be right away with instant events on; `waits` can't start at all without it. */
+export type RoutineStarts = "now" | "minute" | "minute-or-now" | "waits";
 
 /** The fields a routine carries for quiet checks and flexible timing. */
 export interface RoutineQuietFields {

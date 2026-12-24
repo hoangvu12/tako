@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import type { LocaleKey } from "@/locales";
@@ -8,10 +9,13 @@ import type { RoutineAppEvent, RoutineStarts } from "../../../../../packages/sha
 import { appLogo } from "../connect-apps/logos";
 import { ServiceTile } from "../ServiceIcon";
 import { SelectPill } from "../ui/SelectPill";
-import { Row, selectCls } from "./RoutineRows";
+import { setInstantEvents } from "../InstantEventsRows";
+import { pillCls, Row, selectCls } from "./RoutineRows";
 import type { RowSaves } from "./routine-saves";
 
-const STARTS: Record<RoutineStarts, LocaleKey> = { minute: "routines.event.starts.minute", script: "routines.event.starts.script" };
+const STARTS: Record<RoutineStarts, LocaleKey> = {
+  now: "routines.event.starts.now", minute: "routines.event.starts.minute", "minute-or-now": "routines.event.starts.minute", waits: "routines.event.starts.waits",
+};
 
 export function EventLabel({ event }: { event: RoutineAppEvent }) {
   const logo = appLogo(event.app);
@@ -28,8 +32,25 @@ export function EventRows({ routine, event, saves }: { routine: Routine; event: 
     <>
       {event.shown?.map((setting) => <Setting key={setting.label} routine={routine} event={event} setting={setting} saves={saves} />)}
       {event.filter && <Row name="event-filter" label={t("routines.event.filter")}><span className="min-w-0 wrap-anywhere text-end">{event.filter}</span></Row>}
-      {routine.starts && <Row name="starts" label={t("routines.event.starts")}>{t(STARTS[routine.starts])}</Row>}
+      {routine.starts && <Starts starts={routine.starts} saves={saves} />}
     </>
+  );
+}
+
+function Starts({ starts, saves }: { starts: RoutineStarts; saves: RowSaves }) {
+  const [allowAt, setAllowAt] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const makeInstant = async () => {
+    setBusy(true);
+    await saves.run("starts", async () => setAllowAt((await setInstantEvents(true)).allowAt));
+    setBusy(false);
+  };
+  return (
+    <Row name="starts" label={t("routines.event.starts")} error={saves.errors.starts} hint={allowAt && starts !== "now" ? t("settings.instant.allow") : undefined}>
+      {t(STARTS[starts])}
+      {starts !== "now" && allowAt ? <button type="button" className={pillCls} onClick={() => void openExternalLink(allowAt)}>{t("settings.instant.openTailscale")}</button>
+        : (starts === "minute-or-now" || starts === "waits") && <button type="button" className={pillCls} disabled={busy} onClick={() => void makeInstant()}>{t("routines.event.makeInstant")}</button>}
+    </Row>
   );
 }
 

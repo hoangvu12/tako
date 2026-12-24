@@ -7,6 +7,8 @@ import { createAppActions } from "../app-actions/service.ts";
 import { createAppDoor, type DoorBot } from "../app-door/door.ts";
 import { prepareEvent } from "../routine-event-request.ts";
 import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../routine-events.ts";
+import type { InstantEventsHost } from "../instant-events/instant-events.ts";
+import type { InstantEvents } from "../../../packages/shared/instant-events.ts";
 import { runAppScript } from "../routine-app-script.ts";
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { RoutineManager, type RoutineChecks } from "../routines.ts";
@@ -16,8 +18,10 @@ import type { StandInApp } from "./stand-in-app.ts";
 const START = new Date(2026, 10, 20, 9, 0, 0).getTime();
 export const MINUTE = 60_000;
 
-/** Routines that start on the stand-in app's events: its real package runs, only the clock and the AI are made up. */
-export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}) {
+const OFF: InstantEvents = { on: false, address: null, allowAt: null, trouble: null, backAt: 0 };
+const NOT_INSTANT: Pick<InstantEventsHost, "view" | "known" | "path"> = { view: async () => OFF, known: () => OFF, path: async () => ({}) };
+
+export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, instant: () => typeof NOT_INSTANT = () => NOT_INSTANT) {
   const dataDir = mkdtempSync(join(tmpdir(), "event-world-"));
   const actions = createAppActions({ dataDir, catalog: app.catalog, offLimits: () => [] });
   const home = accountsForTests([account("s1", "stand-in")]);
@@ -34,11 +38,14 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}) {
   const appName = (id: string) => actions.apps().find((one) => one.id === id)?.label ?? id;
 
   function boot() {
-    const events = createRoutineEvents({ dataDir, now: () => now, runEvent: door.runEvent, wayOf, appName, stuck: (_routine, name, reason) => stuck.push(`${name}: ${reason}`) });
     const probes = createRoutineProbes({ dataDir, now: () => now, pause: async () => {}, apps: (botId, code) => runAppScript(botId, code, door.readChosen) });
-    const checks = withEvents(withProbes(undefined, probes), events.checks, wayOf);
+    const events = createRoutineEvents({
+      dataDir, now: () => now, runEvent: door.runEvent, wayOf, appName, instant, scriptStartsOver: probes.startOver, stuck: (_routine, name, reason) => stuck.push(`${name}: ${reason}`),
+      routine: (id) => manager.listRoutines().find((one) => one.id === id), wake: (id) => { manager.deferNextRun(id, now, true); },
+    });
+    const checks = withEvents(withProbes(undefined, probes), events, wayOf);
     const waited: RoutineChecks = { ...checks, check: (...asked) => { const checked = checks.check(...asked); running.push(checked); return checked; } };
-    const manager = new RoutineManager({
+    const manager: RoutineManager = new RoutineManager({
       file: join(dataDir, "routines.json"), now: () => now, botState: () => "ready",
       createTask: () => ({ threadId: `thread-${++thread}` }),
       startTurn: async (_bot, _thread, text) => { prompts.push(String(text)); },
@@ -49,40 +56,46 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}) {
   }
 
   let { events, manager } = boot();
-  const prepare = (event: Omit<RoutineAppEvent, "says">, code?: string) => prepareEvent({ actions, appName, choices: door.eventChoices, events }, { botId: "b", outside: false,
+  const prepare = (event: Omit<RoutineAppEvent, "says">, code?: string) => prepareEvent({ actions, appName, choices: door.eventChoices, events, instant: () => instant().view() }, { botId: "b", outside: false,
     proposal: { action: "create", routine: { name: "Notes", instructions: "Tell me about it.", probe: { kind: "event", url: "", event: { says: "When a note is added", ...event }, ...(code ? { code } : {}) } } } });
+
+  async function pass(time: number, fails = false): Promise<string | null> {
+    const before = prompts.length;
+    now += time;
+    await manager.tick();
+    await Promise.all(running.splice(0));
+    for (let tries = 0; tries < 100 && manager.listRuns().some((run) => run.status === "queued"); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await manager.tick();
+    }
+    for (const run of manager.listRuns().filter((one) => one.status === "running")) {
+      if (fails) manager.failThread(run.threadId!, "the AI stopped");
+      else manager.handleRuntimeEvent({ eventId: `done-${run.id}`, provider: "fake", threadId: run.threadId!, createdAt: new Date(now).toISOString(), type: "turn.completed", ok: true } as never);
+    }
+    return prompts.slice(before).join("\n") || null;
+  }
 
   return {
     dataDir, actions, door, prompts, stuck, prepare,
     get manager() { return manager; },
     get events() { return events; },
     addNote: (text: string) => { app.notes.push({ id: String(app.notes.length + 1), text }); },
-    async save(event: Omit<RoutineAppEvent, "says">): Promise<string> {
-      const asked = await prepare(event);
+    look: () => pass(0),
+    async save(event: Omit<RoutineAppEvent, "says">, code?: string): Promise<string> {
+      const asked = await prepare(event, code);
       if ("error" in asked) throw new Error(asked.error);
       const { probe, schedule } = asked.proposal.routine as never;
       const routine = manager.create({ name: "Notes", prompt: "Tell me about it.", botId: "b", schedule, probe });
-      if (asked.prepared?.started) events.keepStart(routine.id, asked.prepared.event, asked.prepared.started);
+      if (asked.prepared?.started) await events.keepStart(routine.id, asked.prepared.event, asked.prepared.started);
+      if (asked.prepared?.hooksBase) await events.signUp(routine.id, "b", asked.prepared.event, asked.prepared.hooksBase);
       manager.deferNextRun(routine.id, now + MINUTE, true);
       return routine.id;
     },
     restart() { ({ events, manager } = boot()); },
     async afterMinutes(minutes: number, { fails = false } = {}): Promise<string | null> {
-      const before = prompts.length;
-      for (let minute = 0; minute < minutes; minute++) {
-        now += MINUTE;
-        await manager.tick();
-        await Promise.all(running.splice(0));
-        for (let tries = 0; tries < 100 && manager.listRuns().some((run) => run.status === "queued"); tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 10));
-          await manager.tick();
-        }
-        for (const run of manager.listRuns().filter((one) => one.status === "running")) {
-          if (fails) manager.failThread(run.threadId!, "the AI stopped");
-          else manager.handleRuntimeEvent({ eventId: `done-${run.id}`, provider: "fake", threadId: run.threadId!, createdAt: new Date(now).toISOString(), type: "turn.completed", ok: true } as never);
-        }
-      }
-      return prompts.slice(before).join("\n") || null;
+      const asked: string[] = [];
+      for (let minute = 0; minute < minutes; minute++) asked.push(await pass(MINUTE, fails) ?? "");
+      return asked.filter(Boolean).join("\n") || null;
     },
     remove: () => rmSync(dataDir, { recursive: true, force: true }),
   };

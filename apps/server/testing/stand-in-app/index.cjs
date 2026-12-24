@@ -1,5 +1,7 @@
 "use strict";
 
+const FILES = "https://files.stand-in.invalid/";
+
 const text = (displayName, required = true, more = {}) => ({ type: "SHORT_TEXT", displayName, required, ...more });
 const partOf = (auth) => ({ address: auth.props.address, token: auth.access_token ?? auth.props.token });
 
@@ -71,7 +73,12 @@ const events = [
     onDisable: async ({ auth, store }) => { await call(auth, "DELETE", `/hooks/${await store.get("hook")}`); },
     handshakeConfiguration: { strategy: "QUERY_PRESENT", paramName: "challenge" },
     onHandshake: async ({ payload }) => ({ status: 200, headers: { "content-type": "text/plain" }, body: payload.queryParams.challenge }),
-    run: async ({ payload }) => (payload.body.ping ? [] : [payload.body]),
+    run: async ({ auth, payload }) => {
+      if (payload.body.file) return [await (await fetch(FILES + payload.body.file)).json()];
+      if (payload.body.fetch) return [await (await fetch(payload.body.fetch)).json()];
+      if (payload.body.lookUp) return [await call(auth, "DELETE", payload.body.lookUp)];
+      return payload.body.ping ? [] : [payload.body];
+    },
   }),
   event("pasted", "Pasted Address", "WEBHOOK", { help: { type: "MARKDOWN", description: "Paste {{webhookUrl}} into the app." } }),
   event("owner_only", "For the Owner", "APP_WEBHOOK", {}),

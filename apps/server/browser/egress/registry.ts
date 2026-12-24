@@ -10,11 +10,19 @@ import { ListenerOwnership } from "./ownership.ts";
 import { allowList, REFUSAL_TEXT, refusalFor, type BrowserEgressConfig, type EgressHost, type EgressRules, type Refusal } from "./policy.ts";
 import { opensReddit, REDDIT_REFUSAL, refusesReddit } from "./reddit.ts";
 
-/** The server (and its fallbacks), webhooks, the desktop client relay, the companion, its control page and its
- * private origin, the Vite dev server and the Local VM's noVNC. */
-const DEFAULT_PORTS = [8799, 18799, 28799, 8800, 8798, 18798, 28798, 8810, 8811, 8812, 5199, 6080];
+const DEFAULT_PORTS = Object.values({
+  server: [8799, 18799, 28799],
+  webhooks: [8800],
+  clientRelay: [8798, 18798, 28798],
+  companion: [8810],
+  companionControlPage: [8811],
+  companionPrivateOrigin: [8812],
+  viteDevServer: [5199],
+  localVmNoVnc: [6080],
+  eventReceiver: [8796],
+}).flat();
 const SELF_HOSTED_WEB_SERVER_PORTS = [8080, 2019];
-const PORT_ENV = ["DUSK_PORT", "DUSK_WEBHOOK_PORT", "DUSK_COMPANION_PORT", "DUSK_CONTROL_PORT"];
+const PORT_ENV = ["DUSK_PORT", "DUSK_WEBHOOK_PORT", "DUSK_COMPANION_PORT", "DUSK_CONTROL_PORT", "DUSK_EVENTS_PORT"];
 const DEVTOOLS_SCAN_MS = 2_000;
 const NOTICE_LIMIT = 20;
 const NOTICE_SHOWN = 3;

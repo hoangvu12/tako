@@ -6,6 +6,7 @@ import { api } from "@/state/store";
 import type { HomeView } from "../../../../packages/shared/home";
 import type { HomePlan } from "../../../../packages/shared/device-move";
 import { changeHome } from "./BotDeviceMove";
+import { InstantEventsRows } from "./InstantEventsRows";
 import { NavRow, NoteRow, SelectRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 
@@ -31,9 +32,14 @@ export function HomeGroup() {
     void api<HomePlan>(`/api/home/plan?home=${chosen}`, { background: true }).then((plan) => { if (live) setWaits(Boolean(plan.confirm)); }, () => {});
     return () => { live = false; };
   }, [chosen, saving]);
-  if (!view || view.devices.length < 2) return null;
+  if (!view) return null;
 
   const { home: currentHome, devices } = view;
+  if (devices.length < 2) return (
+    <SettingsGroup label={t("settings.instant.group")} block="instant-events">
+      <SettingsRows><InstantEventsRows homeName={devices[0]!.name} /></SettingsRows>
+    </SettingsGroup>
+  );
   const homeName = devices.find((device) => device.id === currentHome)?.name;
   async function pick(home: string) {
     if (home === NONE || saving) return;
@@ -60,6 +66,7 @@ export function HomeGroup() {
         {view.home && waits && <NavRow data-panel-row="home-waits" title={t("settings.home.waits")} value={t("settings.home.review")} disabled={saving} onClick={() => void pick(view.home!)} />}
         {view.home && !view.reachable && <NoteRow tone="warn">{t("settings.home.unreachable", { name: homeName ?? t("settings.home.unknown") })}</NoteRow>}
         {error && <NoteRow tone="danger">{error}</NoteRow>}
+        <InstantEventsRows homeName={homeName ?? t("settings.home.unknown")} />
       </SettingsRows>
     </SettingsGroup>
   );

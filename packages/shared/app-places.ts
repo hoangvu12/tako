@@ -70,6 +70,7 @@ export const SETTINGS_SPOTS = {
   workspaces: spot("computer", "settings.docs.ws.title"),
   devices: spot("computer", "settings.devices.title"),
   "home-device": spot("computer", "settings.home.device"),
+  "instant-events": spot("computer", "settings.instant.title"),
   "add-computer": spot("computer", "settings.computers.add"),
   "add-e2b": spot("computer", "settings.computers.addE2b"),
   "keep-awake": spot("computer", "settings.docs.advanced", "settings.awake.title"),

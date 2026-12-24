@@ -195,6 +195,15 @@ it("says on the card when an approval level goes to every chat, and what an undo
   await undoing;
 }, 60_000);
 
+it("asks before instant events opens a public address, and passes on why it couldn't", async () => {
+  const opening = act({ action: "events.set-instant", input: { on: true } });
+  const card = await asked();
+  expect(rowsOf(card)).toEqual([["instant-events.on", false, true]]);
+  await answer(card, "allow");
+  expect(await opening).toContain("Apps reach Tako through Tailscale");
+  expect(await api("GET", "/api/instant-events")).toMatchObject({ on: false, address: null });
+}, 60_000);
+
 it("does not undo over a later change", async () => {
   await act({ action: "bot.set-title", input: { id: bot.id, title: "Writer" } });
   const titled = (await cards()).at(-1)!;

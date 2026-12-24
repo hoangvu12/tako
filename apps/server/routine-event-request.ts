@@ -4,6 +4,7 @@ import type { AppEventListing } from "../../packages/shared/connected-apps.ts";
 import type { Routine, RoutineAppEvent, RoutineProbe } from "../../packages/shared/routines.ts";
 import type { AppDoor } from "./app-door/door.ts";
 import type { AppActions } from "./app-actions/contract.ts";
+import type { InstantEvents } from "../../packages/shared/instant-events.ts";
 import type { EventBaseline, RoutineEvents } from "./routine-events.ts";
 import { cleanProbe } from "./routine-quiet.ts";
 
@@ -14,24 +15,31 @@ export interface EventRequestDeps {
   appName(app: string): string;
   choices: AppDoor["eventChoices"];
   events: Pick<RoutineEvents, "start">;
+  instant(): Promise<InstantEvents>;
 }
 
 interface Proposal { action: string; routine?: unknown; changes?: unknown }
 type Fields = { probe?: RoutineProbe | null; schedule?: unknown };
-export interface PreparedEvent { event: RoutineAppEvent; started?: EventBaseline; starts: string }
+export interface PreparedEvent { event: RoutineAppEvent; started?: EventBaseline; hooksBase?: string; starts: string }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const sameWords = (one: string, other: unknown): boolean => typeof other === "string" && one.trim().toLowerCase() === other.trim().toLowerCase();
 const inWords = (value: unknown): string => typeof value === "string" ? value : JSON.stringify(value);
 
-export function eventRefusal({ label, way }: AppEventListing, app: string, script: boolean): string | null {
+const TURN_ON = 'tako_action with action "events.set-instant" and input {"on":true} turns on instant events; the person is asked where their settings say so.';
+
+function whyUnreachable({ on, address, allowAt, trouble }: InstantEvents): string | null {
+  if (address) return null;
+  if (!on) return `Instant events is off. ${TURN_ON}`;
+  return allowAt ? `Instant events is on, but Tailscale has to allow it once: the person opens ${allowAt} and allows it. Give them that link.` : `Instant events is on, but apps can't reach Tako: ${trouble}`;
+}
+
+export function eventRefusal({ label, way }: AppEventListing, app: string): string | null {
   if (way === "owner") return `${app} sends "${label}" only to whoever made its app, so Tako can't start on it. Use a schedule with a check of kind apps instead.`;
   if (way === "by-hand") return `${app} tells of "${label}" only at an address set in its own settings. Use when=webhook, and put its address there yourself.`;
-  if (way === "push" && !script) return `${app} can't be asked for "${label}": it only calls an address, which Tako doesn't have. Send check {"kind":"apps","code":"..."} along, a script that reads what is new there, as the automations skill shows.`;
   return null;
 }
 
-/** What the bot asked for with an app event in it, checked with the app itself before anything is saved. */
 export async function prepareEvent<P extends Proposal>(deps: EventRequestDeps, { botId, proposal, existing, outside }: { botId: string; proposal: P; existing?: Routine; outside: boolean }): Promise<{ error: string } | { proposal: P; prepared?: PreparedEvent }> {
   const key = proposal.action === "create" ? "routine" : "changes";
   const fields = proposal[key] as Fields | undefined;
@@ -47,15 +55,27 @@ export async function prepareEvent<P extends Proposal>(deps: EventRequestDeps, {
     const { event: asked, code } = cleanProbe(probe) as RoutineProbe & { event: RoutineAppEvent };
     const app = deps.appName(asked.app), listing = deps.actions.events(asked.app).find((one) => one.name === asked.name);
     if (!listing) return { error: `Tako has no event "${asked.name}" in "${asked.app}". Look for it with find_app_actions and events true; names are exact.` };
-    const refused = eventRefusal(listing, app, code !== undefined);
+    const refused = eventRefusal(listing, app);
     if (refused) return { error: refused };
+    const { hooksBase, missing } = listing.way === "push" ? await reachable(deps) : { hooksBase: undefined, missing: null };
+    if (missing && code === undefined) return { error: `${app} can't be asked for "${listing.label}", it only calls an address. ${missing} Then create this again. Or send check {"kind":"apps","code":"..."} along, a script that reads what is new there, as the automations skill shows: then it starts within about a minute without instant events.` };
     const event = await withSettings(deps, botId, asked);
     const started = listing.way === "check" ? await deps.events.start(botId, event) : undefined;
-    const starts = started ? `Tako asks ${app} about once a minute and starts it for each new one, so within about a minute, while this computer is on. What is there now doesn't count.`
-      : `${app} can't be asked for this one, so your script reads it every 5 minutes, while this computer is on.`;
-    return { proposal: { ...proposal, [key]: { ...fields, schedule: SCHEDULE, probe: { kind: "event", url: "", event, ...(code ? { code } : {}) } } }, prepared: { event, started, starts } };
+    const starts = started ? `Tako asks ${app} about once a minute and starts it for each new one, so within about a minute, while this computer is on. What is there now doesn't count. ${app} can't tell Tako of this by itself, so nothing makes it faster.`
+      : hooksBase ? `right away: ${app} tells Tako the moment it happens. ${code === undefined ? "What happens while Tako is off may be lost, since not every app sends it again. A script beside the event (check of kind apps) would catch it up." : "What happens while Tako is off your script finds once it is back."}`
+      : `your script reads ${app} about once a minute, so within about a minute, while this computer is on. It could start right away: ${missing}`;
+    return { proposal: { ...proposal, [key]: { ...fields, schedule: SCHEDULE, probe: { kind: "event", url: "", event, ...(code ? { code } : {}) } } }, prepared: { event, started, hooksBase, starts } };
   } catch (error) {
     return { error: `Nothing was saved: ${(error as Error).message}` };
+  }
+}
+
+async function reachable(deps: EventRequestDeps): Promise<{ hooksBase?: string; missing: string | null }> {
+  try {
+    const instant = await deps.instant();
+    return { ...(instant.address ? { hooksBase: instant.address } : {}), missing: whyUnreachable(instant) };
+  } catch (error) {
+    return { missing: `Whether instant events is on couldn't be asked: ${(error as Error).message}` };
   }
 }
 

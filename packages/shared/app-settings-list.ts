@@ -264,6 +264,7 @@ export const DESKTOP_SETTINGS = {
 } as const satisfies Record<string, Record<string, ListedSetting>>;
 
 export const HOME_SETTING = { label: "settings.home.device", settingsPage: COMPUTER, shows: "named" } as const satisfies AppSetting;
+export const INSTANT_EVENTS_SETTING = { label: "settings.instant.title", settingsPage: COMPUTER, shows: "switch" } as const satisfies AppSetting;
 export const BOT_DEVICE_SETTING = { label: "deviceMenu.device", shows: "named" } as const satisfies AppSetting;
 
 type Labels<T> = T extends { label: infer Label extends string; shows: infer Shows }
@@ -272,7 +273,7 @@ type Labels<T> = T extends { label: infer Label extends string; shows: infer Sho
     : T extends object ? { [Key in keyof T]: Labels<T[Key]> }[keyof T] : never;
 
 type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
-  | typeof HOME_SETTING | typeof BOT_DEVICE_SETTING;
+  | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING;
 export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "settingsCard.everyChat";
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
@@ -286,7 +287,7 @@ export function flat(prefix: string, list: object): Array<[string, ListedSetting
 
 const EVERY = new Map<string, ListedSetting>([
   ...flat("bot", BOT_SETTINGS), ...flat("config", CONFIG_SETTINGS), ...flat("screen", SCREEN_SETTINGS), ...flat("device", DEVICE_SETTINGS), ...flat("desktop", DESKTOP_SETTINGS),
-  ["home.home", HOME_SETTING], ["bot-device.deviceId", BOT_DEVICE_SETTING],
+  ["home.home", HOME_SETTING], ["instant-events.on", INSTANT_EVENTS_SETTING], ["bot-device.deviceId", BOT_DEVICE_SETTING],
 ]);
 
 export function appSetting(id: string): AppSetting | undefined {

@@ -18,7 +18,6 @@ import { createRoutineSelfCap } from "../routine-self-cap.ts";
 import { shapeNewRoutine, useWakingWindow } from "../routine-shape.ts";
 import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
 import type { PreparedEvent } from "../routine-event-request.ts";
-import type { RoutineStarts } from "../../../packages/shared/routines.ts";
 import type { Spend } from "../spend.ts";
 import { fetchPublicPage } from "../wait-probes.ts";
 import { createWakingHours } from "../waking-hours.ts";
@@ -50,7 +49,7 @@ export interface RoutineHostDeps {
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
   readApp: ReadApp;
-  appEvents: Pick<RoutineEventsDeps, "runEvent" | "wayOf" | "appName">;
+  appEvents: Pick<RoutineEventsDeps, "runEvent" | "wayOf" | "appName" | "instant">;
   /** Only a verification fixture sets this (control-dusk): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
 }
@@ -109,6 +108,9 @@ export function createRoutineHost(deps: RoutineHostDeps) {
 
   const events = createRoutineEvents({
     dataDir: deps.dataDir, ...deps.appEvents,
+    routine: (id) => list().find((one) => one.id === id),
+    wake: (id) => { deps.routines()?.deferNextRun(id, Date.now(), true); },
+    scriptStartsOver: probes.startOver,
     stuck: (routine, app, reason, count) => {
       const thread = resultsThread(routine);
       deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "could-not-check", name: routine.name }, deps.language(thread), "server.routine.eventStuck", { routine: routine.name, app, count, reason }));
@@ -138,13 +140,21 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     allowance,
     selfCap,
     wakingHours,
-    checks: (inner: RoutineChecks | undefined): RoutineChecks => withEvents(withProbes(inner, probes), events.checks, deps.appEvents.wayOf),
+    checks: (inner: RoutineChecks | undefined): RoutineChecks => withEvents(withProbes(inner, probes), events, deps.appEvents.wayOf),
     events,
-    startsOf: ({ probe }: Routine): { starts?: RoutineStarts } => probe?.event ? { starts: deps.appEvents.wayOf(probe.event.app, probe.event.name) === "check" ? "minute" : "script" } : {},
-    keepEvent(routineId: string, { event, started }: PreparedEvent): void {
-      if (!started) return;
-      events.keepStart(routineId, event, started);
-      deps.routines()?.deferNextRun(routineId, Date.now() + 60_000, true);
+    recheckPushedRoutines(): void {
+      for (const { id, probe } of list()) if (probe?.event && deps.appEvents.wayOf(probe.event.app, probe.event.name) === "push") deps.routines()?.deferNextRun(id, Date.now(), true);
+    },
+    async listenForEvent(botId: string, routineId: string, { event, started, starts, hooksBase }: PreparedEvent): Promise<string> {
+      try {
+        if (started) await events.keepStart(routineId, event, started);
+        if (hooksBase) await events.signUp(routineId, botId, event, hooksBase);
+        return starts;
+      } catch (error) {
+        return `${deps.appEvents.appName(event.app)} didn't take Tako's address: ${(error as Error).message} The automation is saved, and Tako tries again every few minutes. ${list().find((one) => one.id === routineId)?.probe?.code ? "Until then your script reads it about once a minute." : "Until then it can't start."}`;
+      } finally {
+        deps.routines()?.deferNextRun(routineId, Date.now() + 60_000, true);
+      }
     },
     tryAppScript: (botId: string, code: string) => runAppScript(botId, code, deps.readApp),
     keepTrialAsBaseline(routineId: string, output: string): void {

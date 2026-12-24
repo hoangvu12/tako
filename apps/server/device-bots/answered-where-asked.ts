@@ -207,6 +207,12 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "asks Home itself",
+    routes: [
+      "GET /api/instant-events", "PUT /api/instant-events",
+    ],
+  },
+  {
     because: "tries a key from here",
     routes: [
       "POST /api/keys/test",

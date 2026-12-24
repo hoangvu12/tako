@@ -28,11 +28,16 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 - A watch for something that happens once ("tell me when the new model ships") ends after it reports, and Tako
   ends it after 30 days if it never happens. A watch for something that can happen again (a price, a feed, "every
   time") keeps running after it reports, unless they asked for one alert.
-- Something that happens in a connected app (a new email, a pull request, a failed payment) is `when=app_event`. Find it with
-  `find_app_actions` and `events` true, then read its settings with `read_app_action` and `event`. Put who or what it is
-  about in `filter`, and the judgement ("only if it is about an order") in the instructions. The answer says how soon it
-  starts; tell the person that, never something faster. An app that only calls an address needs a script beside the event
-  (`check` with kind `apps`).
+- Something that happens in a connected app (a new email, a pull request, a failed payment) is `when=app_event`. Find
+  it with `find_app_actions` and `events` true, then read its settings with `read_app_action` and `event`. Put who or
+  what it is about in `filter`, and the judgement ("only if it is about an order") in the instructions. An event that
+  covers more than they asked is narrowed the same way: GitHub's New Pull Request also comes for edits and closings,
+  so `filter` "opened" keeps the new ones. The answer says how soon it starts; tell the person that, never something
+  faster. Some apps can't be asked and only call an address: those start right away with instant events on, and
+  otherwise need a script beside the event (`check` with kind `apps`), about once a minute. With instant events on the
+  script still helps: it catches up on what happened while Tako was off. When the person wants it
+  right away, turn instant events on with `tako_action` `events.set-instant`. If Tailscale has to allow it first, or
+  isn't there, say so in plain words and give them the link.
 
 ## A script that reads apps first
 When a routine watches connected apps for something new, `check` with kind `apps` and `code` reads them before the AI

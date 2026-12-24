@@ -58,7 +58,6 @@ export type AppRunResult =
 export interface AppEventRun extends EventStep {
   app: string;
   signal?: AbortSignal;
-  /** Called once the package is there and the event starts next. When it throws, nothing is started. */
   beforeStart?: () => void;
 }
 
@@ -78,10 +77,8 @@ export interface AppActions {
   findEvents(words: string, apps?: readonly string[]): { app: string; event: AppEventListing }[];
   /** The action's input as a JSON schema. */
   describe(app: string, action: string): Promise<Record<string, unknown>>;
-  /** The event's settings as a JSON schema. */
   describeEvent(app: string, event: string): Promise<Record<string, unknown>>;
   runEvent(run: AppEventRun): Promise<AppEventResult>;
-  /** With `of: "event"`, `action` is an event's name. */
   choices(run: Omit<AppRun, "files"> & { field: string; search?: string; of?: "event" }): Promise<{ label: string; value: unknown }[]>;
   check(app: string, access: AppAccess, signal?: AbortSignal): Promise<{ ok: true; identity?: string } | { ok: false; message: string }>;
   run(run: AppRun): Promise<AppRunResult>;

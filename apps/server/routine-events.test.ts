@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
 import { createEventWorld } from "./testing/event-world.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
 import { nextDueOf, wakeHoldOf } from "./routine-due.ts";
@@ -75,14 +76,39 @@ describe("a routine that starts on an app's event", () => {
   });
 });
 
+describe("the trigger tool", () => {
+  const create = async (args: Record<string, unknown>) => {
+    const sent: unknown[] = [];
+    const client = { api: async () => ({}), apiResponse: async (_path: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return { ok: true, status: 201, body: { resultId: "r-1", summary: "Saved", starts: "right away: Stand-in tells Tako the moment it happens." } };
+    } };
+    const { text } = await callTool("create_trigger", { name: "Notes", instructions: "Tell me.", ...args }, { botId: "b", threadId: "t", depth: 0, externalRuntime: false, client } as unknown as ToolCallContext);
+    return { text, sent };
+  };
+
+  it("sends the event with its script, and tells the bot how soon it starts", async () => {
+    const event = { app: "stand-in", name: "note_added", says: "When a note is added" };
+    const { text, sent } = await create({ when: "app_event", event, check: { kind: "apps", code: "return 1;" } });
+    expect(sent[0]).toMatchObject({ action: "create", kind: "schedule", routine: { probe: { kind: "event", event, code: "return 1;" } } });
+    expect(text).toContain("right away: Stand-in tells Tako the moment it happens.");
+  });
+
+  it("refuses an event that also runs at a time, and one without its event, before anything is sent", async () => {
+    const event = { app: "stand-in", name: "new_note", says: "When a note is added" };
+    expect(await create({ when: "app_event", event, schedule: { type: "daily", time: "09:00" } })).toEqual({ text: expect.stringContaining("takes no schedule"), sent: [] });
+    expect(await create({ when: "app_event" })).toEqual({ text: expect.stringContaining("needs event"), sent: [] });
+  });
+});
+
 describe("setting one up", () => {
   it("keeps a setting by the name the person sees, and shows it that way", async () => {
     const asked = await world.prepare({ app: "stand-in", name: "note_added", input: { list: "groceries" } }, `return await app("stand-in", "list_notes", {});`);
-    expect(asked).toMatchObject({ proposal: { routine: { probe: { event: { input: { list: { id: "l1" } }, shown: [{ label: "List", value: "Groceries" }] } } } }, prepared: { starts: expect.stringContaining("every 5 minutes") } });
+    expect(asked).toMatchObject({ proposal: { routine: { probe: { event: { input: { list: { id: "l1" } }, shown: [{ label: "List", value: "Groceries" }] } } } }, prepared: { starts: expect.stringContaining("within about a minute") } });
   });
 
   it.each([
-    ["an app that only calls an address, without a script", { name: "note_added", input: { list: "Groceries" } }, "can't be asked"],
+    ["an app that only calls an address, without a script", { name: "note_added", input: { list: "Groceries" } }, "Instant events is off"],
     ["an address set by hand", { name: "pasted" }, "when=webhook"],
     ["an event only the app's owner gets", { name: "owner_only" }, "can't start on it"],
     ["an event there is none of", { name: "note_eaten" }, "no event"],

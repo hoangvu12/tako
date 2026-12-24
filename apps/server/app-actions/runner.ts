@@ -1,7 +1,9 @@
 import diagnostics from "node:diagnostics_channel";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { lookup, type LookupAddress } from "node:dns";
 import { BlockList, isIP, Socket, type LookupFunction } from "node:net";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import tls from "node:tls";
 import { isDeepStrictEqual } from "node:util";
@@ -105,7 +107,7 @@ function closeProcess(): void {
   }
 }
 
-const traffic = { tried: false, reached: false, refused: undefined as Refusal | undefined, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
+const traffic = { sites: new Set<string>(), mayVisit: null as ((site: string) => boolean) | null, tried: false, reached: false, refused: undefined as Refusal | undefined, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
 
 interface Destination { host?: string; port?: number | string; lookup?: LookupFunction }
 
@@ -153,6 +155,9 @@ function watchTraffic(secrets: string[], offLimits: OffLimits[]): void {
     const { only } = traffic;
     if (only && (to.host !== only.host || Number(to.port) !== only.port || this instanceof tls.TLSSocket !== only.tls)) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
     refuseTako(to);
+    const site = `${this instanceof tls.TLSSocket ? "https" : "http"}://${(to.host || "localhost").toLowerCase()}:${to.port}`;
+    if (traffic.mayVisit?.(site) === false) throw traffic.refused = new Refusal("wrong-input", `The event leads to ${site}, which isn't an address the app uses.`);
+    traffic.sites.add(site);
     this.once(this instanceof tls.TLSSocket ? "secureConnect" : "connect", () => { traffic.reached = true; });
     return connect.apply(this, args as never[]);
   } as typeof Socket.prototype.connect;
@@ -453,6 +458,23 @@ const fittedEvent = (item: unknown): unknown => {
   return text.length <= MAX_EVENT ? item : { truncated: true, start: text.slice(0, MAX_EVENT) };
 };
 
+const SITES = "tako:sites";
+
+function* sitesIn(access: unknown): Generator<string> {
+  if (access && typeof access === "object") for (const inner of Object.values(access)) yield* sitesIn(inner);
+  else if (typeof access === "string" && /^https?:/iu.test(access) && URL.canParse(access)) {
+    const { protocol, hostname, port } = new URL(access);
+    yield `${protocol}//${hostname.replace(/^\[|\]$/gu, "")}:${port || (protocol === "https:" ? 443 : 80)}`;
+  }
+}
+
+function sitesInPackage(): Set<string> {
+  const folder = dirname(process.argv[2]!);
+  const code = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => /\.[cm]?js$/u.test(name) && !name.includes("node_modules")).map((name) => readFileSync(join(folder, name), "utf8"));
+  const hosts = code.flatMap((text) => [...text.matchAll(/https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?=[/"'`?$])/giu)].map(([, host]) => host!.toLowerCase()));
+  return new Set(hosts.filter((host) => !isIP(host)).map((host) => `https://${host}:443`));
+}
+
 async function runEvent(event: Trigger, auth: unknown, { step, input, memory: before, address = "", sent }: EventStep): Promise<RunnerAnswer> {
   const memory = structuredClone(before), kept: WireFile[] = [];
   const context: Json = {
@@ -460,11 +482,17 @@ async function runEvent(event: Trigger, auth: unknown, { step, input, memory: be
     store: storeOver(memory), webhookUrl: address, payload: sent ?? { body: {}, headers: {}, queryParams: {} },
     setSchedule: () => {}, app: { createListeners: () => {} },
   };
+  if (sent) {
+    const known = new Set([...(memory[SITES] as string[] | undefined ?? []), ...sitesIn(auth)]);
+    let written: Set<string> | undefined;
+    traffic.mayVisit = (site) => known.has(site) || (written ??= sitesInPackage()).has(site);
+  }
   if (step === "read" && sent && event.onHandshake && isHandshake(event, sent as unknown as Json)) {
     return { do: "event", items: [], memory, reply: await event.onHandshake(context) };
   }
   if (step !== "read") {
     await { start: event.onEnable, renew: event.onRenew, stop: event.onDisable }[step]?.call(event, context);
+    if (step === "start") memory[SITES] = [...traffic.sites];
     return { do: "event", items: [], memory };
   }
   const found = await event.run(context);
