@@ -1,7 +1,7 @@
 const HOST = "com.tako.browser_relay";
 const BUILD = "";
 const TAKEN_OUT = "Specified native messaging host not found.";
-const ENDED = "Native host has exited.";
+const NOT_ALLOWED = "Access to the specified native messaging host is forbidden.";
 const QUICK_RECONNECT_AFTER_MS = 5000;
 const RECONNECT_MIN = 0.1;
 const RECONNECT_AT_MOST_MIN = 1;
@@ -88,7 +88,7 @@ async function connect() {
     relayGone(why ?? "Tako's program ended.");
     const worked = Date.now() - since > QUICK_RECONNECT_AFTER_MS;
     if (worked) setTimeout(connect, 1000);
-    reconnectLater(why === ENDED && !worked);
+    reconnectLater(why !== NOT_ALLOWED && !worked);
   });
   mine.postMessage({ hello: { browser: browserName(), instance, build: BUILD, userAgent: navigator.userAgent } });
   pingsSent = lastPong = 0;
@@ -201,12 +201,12 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
   if (sessionId) return pageCall(own, sessionId, method, params);
   switch (method) {
     case "Target.getTargets":
+      await loadUnloadedTabs(bot);
       return { targetInfos: await tabsOf(bot) };
     case "Target.createTarget":
       return { targetId: await createTab(params, bot) };
     case "Target.attachToTarget":
       own.targets.add(params.targetId);
-      await loadIfUnloaded(owners.get(params.targetId).tabId);
       await attach(params.targetId);
       await keepLoaded(params.targetId);
       return { sessionId: params.targetId };
@@ -271,11 +271,29 @@ async function closeTab(tabId) {
   await chrome.tabs.remove(tabId);
 }
 
-async function loadIfUnloaded(tabId) {
-  if (!(await chrome.tabs.get(tabId)).discarded) return;
-  await chrome.tabs.reload(tabId);
+// Chrome 158 gives a tab another id when it unloads it, and another DevTools target when it loads again.
+chrome.tabs.onReplaced.addListener(async (tabId, before) => {
+  await restored;
+  const own = ownerOf(before);
+  if (!own) return;
+  own.tabId = tabId;
+  save();
+  await blockTakoInBotsTabs();
+});
+
+async function loadUnloadedTabs(bot) {
+  const targets = (await chrome.debugger.getTargets()).map(({ id }) => id);
+  const unloaded = [...owners].filter(([targetId, own]) => own.bot === bot && !targets.includes(targetId));
+  if (unloaded.length === 0) return;
   const until = Date.now() + LOADED_AGAIN_WITHIN_MS;
-  while (Date.now() < until && (await chrome.tabs.get(tabId)).status !== "complete") await sleep(100);
+  await Promise.all(unloaded.map(async ([before, own]) => {
+    if ((await chrome.tabs.get(own.tabId)).discarded) await chrome.tabs.reload(own.tabId);
+    const targetId = await targetOfTab(own.tabId);
+    owners.delete(before);
+    owners.set(targetId, own);
+    while (Date.now() < until && (await chrome.tabs.get(own.tabId)).status !== "complete") await sleep(100);
+  }));
+  save();
 }
 
 async function keepLoaded(targetId) {

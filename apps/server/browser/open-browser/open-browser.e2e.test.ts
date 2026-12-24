@@ -65,7 +65,7 @@ async function answerSite(): Promise<void> {
     const to = searchParams.get("to");
     if (pathname === "/tick") return void res.end(String(++ticks));
     if (pathname === "/redirect") return void res.writeHead(302, { location: to! }).end();
-    const page = pathname === "/frame" ? `<title>Frame</title><iframe src="${to}"></iframe>` : pathname === "/opener" ? `<title>Opener</title><button onclick="open('${to}')">Open</button>` : PAGES[pathname];
+    const page = pathname === "/frame" ? `<title>Frame</title><iframe src="${to}"></iframe>` : pathname === "/opener" ? `<title>Opener</title><button onclick="window.open('${to}')">Open</button>` : PAGES[pathname];
     res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(page);
   });
   await new Promise<void>((listening) => site.listen(0, "127.0.0.1", listening));
