@@ -143,8 +143,9 @@ describe.skipIf(!enabled).each([
     it("is there at every zoom when it came after zooming in", async () => {
       const letCome = holdFiles();
       await call("zoomLargeLogo", 0.16);
-      await call("zoomLargeLogo", 1);
+      const zoomedIn = call("zoomLargeLogo", 1);
       letCome();
+      await zoomedIn;
       await call("settled");
       await call("zoomLargeLogo", 0.7);
       await call("settled");
@@ -152,9 +153,17 @@ describe.skipIf(!enabled).each([
     });
 
     it("comes by itself after its worker could not be loaded", async () => {
+      const picture = async () => (await chrome.capture({ x: 0, y: 0, width: 1200, height: 900 })).toString("base64");
+      await call("zoomLargeLogo", 1);
+      await call("settled");
+      const whole = await picture();
+      await call("close");
+      await call("open");
       await call("loseNextWorker");
       await call("zoomLargeLogo", 1);
-      await expect.poll(() => call("differenceFromLargeLogoOpenedAt", 1), { timeout: 10_000, interval: 500 }).toBeLessThan(0.0005);
+      await call("settled");
+      expect(await call("difference", await picture(), whole)).toBeGreaterThan(0.1);
+      await expect.poll(async () => call("difference", await picture(), whole), { timeout: 10_000, interval: 500 }).toBeLessThan(0.0005);
     });
 
     it("leaves no worker running when the Design is closed before it came", async () => {
