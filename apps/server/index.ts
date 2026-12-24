@@ -304,7 +304,6 @@ import {
   botSettingsFile,
 } from "./workspace.ts";
 import { memoryDate } from "./workspace.ts";
-import { landingSite, siteNotes, withSiteNotes } from "./browser-site-notes.ts";
 import {
   beginMemoryTurn,
   endMemoryTurn,
@@ -377,8 +376,7 @@ import * as vps from "./vps-computer.ts";
 import { BoxDiskNotes, clearBoxScratch, clearDesktops, type BoxScratchMode } from "./box-scratch.ts";
 import { vpsConfigForBot, vpsSshAliasForBot } from "./vps-hosts.ts";
 import { withHeldTurn } from "./routine-due.ts"; import { ROUTINE_RESTARTED, RoutineManager, WAKE_HORIZON_MS, type RoutineRun, type RoutineRunOn, type RoutineRunTrigger } from "./routines.ts"; import { routineRunsFor } from "./routine-run-window.ts"; import { runNowOnce } from "./routine-run-now.ts"; import { batchSaves, flushDeferredSaves } from "./save-batch.ts";
-import { BROWSER_UPLOAD_TOOL, browserRuntimeEnv } from "./browser-runtime.ts"; import { BATCH_TOOL } from "./browser/tools.ts";
-import { BrowserUploadRefusal, uploadableFiles } from "./browser-upload.ts";
+import { browserRuntimeEnv } from "./browser-runtime.ts";
 import { listSignedInSites, signOutOfSites } from "./browser-sites.ts";
 import { HeldSecrets, LoginStore } from "./login-store.ts";
 import { OnePasswordLogins, onePasswordUnavailable, sdkOnePasswordClient, type OnePasswordSdk } from "./onepassword.ts";
@@ -399,7 +397,7 @@ import { parseLoginFields, parseTotpField, createLoginRoutes } from "./routes/lo
 import { loginSite } from "../../packages/shared/logins.ts";
 import { browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts";
-import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
+import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserCall } from "./host/browser-call.ts"; import { createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
 import { screenFrameHash, screenSurfaceForTool, screenTouchingTool, settledFrameIsNews } from "./screen-frame-gate.ts";
 import { RoutineRequestService } from "./routine-requests.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
 import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { automationContextText, createAutomationReports, newestAutomationLines } from "./automation-reports.ts"; import { hideBotMadeChats } from "./background-threads.ts"; import { createAutomationDestinations } from "./automation-destinations.ts"; import { readableRoutineChat, routineChatNote, type RoutineChatGate } from "./routine-chat-since.ts"; import { chainRefusal, requestedChain, routineChainHost } from "./routine-chain.ts"; import { localMinute, routineNewsHeld } from "./host/proactive-prefs.ts"; import { createProactive } from "./host/proactive.ts"; import { READ_AND_DRAFT_PARTS, READ_AND_DRAFT_REFUSAL, READ_AND_DRAFT_TOOLS } from "./read-and-draft.ts"; import { createPresenceRoutes } from "./routes/presence.ts"; import { needsYouNow } from "./today.ts";
@@ -1295,6 +1293,10 @@ function authorizedInternalCapability(header: string | string[] | undefined): In
     if (got.length === expected.length && timingSafeEqual(got, expected)) return capability;
   }
   return externalRuntimeCapability(header);
+}
+
+function requireActiveCapability(capability: InternalCapability): void {
+  if (!internalCapabilityIsActive(capability)) throw Object.assign(new Error("the internal turn capability has expired"), { status: 401 });
 }
 
 function internalCapabilityIsActive(capability: InternalCapability): boolean {
@@ -6709,6 +6711,20 @@ const browserChat = createBrowserChat({
   },
 });
 
+const browserCall = createBrowserCall<InternalCapability>({
+  cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops, myChromeSwitch,
+  withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
+  requireActive: requireActiveCapability,
+  mountedVps: (turn) => turnVpsTargets.get(turn.threadId)?.generation === turn.generation,
+  computerResource: (turn, bot) => {
+    const remote = turnVpsTargets.get(turn.threadId);
+    return browserCallComputerResource({ mountedResource: remote?.generation === turn.generation ? mountedVpsResource(remote) : undefined, ownBoxResource: vpsResourceKey(bot.id, vpsSshAliasForBot(cfg, bot) ?? ""),
+      ownCloudBox: browsesInOwnBox(bot), teamComputer: Boolean(inheritedTeamComputer(bot)) });
+  },
+  computerCallGate, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
+  messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
+});
+
 /** The screen this turn works on, as it is now: its browser tab or its computer. */
 async function screenNow(threadId: string): Promise<Frame> {
   const entry = screenPollers.get(threadId);
@@ -10626,11 +10642,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         }
         return body;
       };
-      const requireActiveInternalCapability = () => {
-        if (!internalCapabilityIsActive(internalCapability)) {
-          throw Object.assign(new Error("the internal turn capability has expired"), { status: 401 });
-        }
-      };
+      const requireActiveInternalCapability = () => requireActiveCapability(internalCapability);
       const botFolders = async () => ({ roots: messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR), vmWorkspace: (await attachmentVmForTurn(internalCapability))?.workspaceDir ?? null });
       const openAttachment = async (path: string) => {
         requireActiveInternalCapability();
@@ -10743,66 +10755,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       if (method === "POST" && path === "/api/internal/computer/mcp") { const body = await vaultPlaceholders.swappedOrRefused(internalCapability, await readInternalBody(), TOOL_ARGUMENTS), abort = new AbortController(); res.once("close", () => { if (!res.writableEnded) abort.abort(); }); const answer = await computerRelay.request(internalCapability, body, abort.signal); requireActiveInternalCapability(); if (body.method === "tools/call" && "result" in answer) noteVpsTurnActivity(internalCapability); return "error" in answer ? json(res, 502, { error: answer.error }) : json(res, 200, { result: maskHeld(answer.result) }); }
       if (method === "POST" && path === "/api/internal/browser/mcp") {
-        const body = await vaultPlaceholders.swappedOrRefused(internalCapability, await readInternalBody(), TOOL_ARGUMENTS);
-        const bot = store.bot(internalCapability.botId);
-        if (!bot || bot.browser === false || bot.computer === "off" || !builtInBrowserEnabled(cfg)) {
-          return json(res, 403, { error: "browser tools are not enabled for this bot" });
-        }
-        if (body?.method !== "tools/list" && body?.method !== "tools/call") return json(res, 400, { error: "unsupported browser method" });
-        const abort = new AbortController(); res.once("close", () => { if (!res.writableEnded) abort.abort(); });
-        const target = turnVpsTargets.get(internalCapability.threadId);
-        if (body.method === "tools/call" && target?.generation === internalCapability.generation) {
-          const control = await computerCallGate(internalCapability, abort.signal);
-          requireActiveInternalCapability();
-          if (control.held) return json(res, 200, { result: { isError: true, content: [{ type: "text", text: controlRefusal(control) }] } });
-        }
-        const moving = body.method === "tools/call" ? await myChromeSwitch.before(internalCapability, abort.signal) : null; if (moving) return json(res, 200, { result: { isError: true, content: [{ type: "text", text: moving }] } }); const browser = await browserIntegration(bot.id, internalCapability.browserProfile ?? bot.browserProfile, { threadId: internalCapability.threadId, generation: internalCapability.generation });
-        if (!browser || browser.session !== internalCapability.browserSession) return json(res, 409, { error: "this browser profile changed; start a new turn" });
-        if (body.method === "tools/call") {
-          const refused = await browserSeats.take(internalCapability, browser.session, abort.signal); requireActiveInternalCapability();
-          if (refused) return json(res, 200, { result: { isError: true, content: [{ type: "text", text: refused }] } });
-        }
-        let params = body.params;
-        if (body.method === "tools/call" && params?.name === BROWSER_UPLOAD_TOOL) {
-          const upload = uploadableFiles(params.arguments?.files, messageFileRootsForThread(bot.id, internalCapability.threadId));
-          if ("error" in upload) return json(res, 200, { result: { isError: true, content: [{ type: "text", text: upload.error }] } });
-          try {
-            params = { ...params, arguments: { ...params.arguments, files: await uploadPaths(upload.files.map((file, i) => ({ file, name: attachmentNameInThread(internalCapability.threadId, params.arguments.files[i]) })), browser.session, browser.spec) } };
-          } catch (error) { requireActiveInternalCapability(); if (!(error instanceof BrowserUploadRefusal)) throw error; return json(res, 200, { result: { isError: true, content: [{ type: "text", text: error.message }] } }); }
-        }
-        const result = await browserRuntime.agentRpc(browser.session, browser.spec, body.method, params, () => {
-          requireActiveInternalCapability();
-          const current = store.bot(bot.id);
-          if (!current || current.browser === false || current.computer === "off" || !builtInBrowserEnabled(cfg) ||
-              currentBrowserSession(current.id, internalCapability.browserProfile ?? current.browserProfile) !== browser.session) {
-            throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
-          }
-          const remote = turnVpsTargets.get(internalCapability.threadId);
-          const mountedRemote = remote?.generation === internalCapability.generation ? remote : undefined;
-          const resource = browserCallComputerResource({ mountedResource: mountedRemote && mountedVpsResource(mountedRemote), ownBoxResource: vpsResourceKey(current.id, vpsSshAliasForBot(cfg, current) ?? ""),
-            ownCloudBox: browsesInOwnBox(current), teamComputer: Boolean(inheritedTeamComputer(current)) });
-          if (body.method === "tools/call" && resource) {
-            const snapshot = botComputerControlSnapshot(bot.id, internalCapability.teamComputerId);
-            if (snapshot.held || !claimTurnResource(internalCapability, resource)) throw Object.assign(new Error("This computer is held by another person or turn; wait before browsing"), { status: 409 });
-          }
-          if (body.method === "tools/call" && !claimTurnResource(internalCapability, `browser:${browser.session}`)) {
-            throw Object.assign(new Error("another thread is using this browser: pause browser work until that thread finishes"), { status: 409 });
-          }
-        }, stepContext(bot, internalCapability, () => liveTurnByThread.get(internalCapability.threadId) ?? null)).catch((error: unknown) => {
-          if (typeof (error as { status?: unknown })?.status !== "number") trailError("browser.mcp", error, { method: body.method, call: typeof params?.name === "string" ? params.name : undefined });
-          throw error;
-        });
-        requireActiveInternalCapability(); if (body.method === "tools/call") { browserSeats.used(internalCapability, browser.session); if (!(result as { isError?: boolean })?.isError) noteVpsTurnActivity(internalCapability); }
-        if (body.method === "tools/call") browserChat.used(internalCapability.threadId);
-        if (body.method === "tools/call" && (params?.name === "agent_browser_screenshot" || params?.name === BATCH_TOOL)) {
-          browserChat.screenshot(internalCapability.threadId, internalCapability.generation, result);
-        }
-        const site = body.method === "tools/call" ? landingSite(params?.name, params?.arguments) : null;
-        // Security: notes are read for the capability's own bot only, and never into a guest's or the Bot API's turn.
-        const notes = site && bot.memoryEnabled !== false && !cloudGuestDriven(internalCapability.threadId) && !lockedThread(internalCapability.threadId)
-          ? siteNotes({ memoryIds: (id) => [id], lines: (id, needle, limit) => factsMentioning(botScope(id), needle, limit) }, internalCapability.botId, site) : null;
-        const landed = withSiteNotes(body.method === "tools/call" ? await myChromeSwitch.after(internalCapability, result, "google.com", abort.signal) : result, notes);
-        return json(res, 200, { result: maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, String(params?.name ?? ""), params?.arguments, landed) : landed) });
+        const frame = await readInternalBody(), abort = new AbortController();
+        res.once("close", () => { if (!res.writableEnded) abort.abort(); });
+        return json(res, 200, { result: await browserCall(internalCapability, frame, abort.signal) });
       }
       // DuckDB runs here on the bot's own database; the agent process holds only the turn's capability.
       if (method === "POST" && path === DATA_INTERNAL_MCP_PATH) {
