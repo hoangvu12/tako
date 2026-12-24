@@ -27,7 +27,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   bot: Bot;
   onBack: () => void;
   onProfile: () => void;
-  onComputer: (onDevice: boolean) => void;
+  onComputer: (onlyToLook: boolean) => void;
   /** Beside the chat list: no way back, and the list's bar stays on screen. */
   split?: boolean;
 }) {
@@ -64,7 +64,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   }, [glass]);
   return (
     <div ref={chatRef} data-mobile-chat className="relative flex h-full flex-col">
-      <OnBotDevice of={bot}><ChatView bot={bot} onComputer={() => onComputer(Boolean(using))} /></OnBotDevice>
+      <OnBotDevice of={bot}><ChatView bot={bot} onComputer={() => onComputer(true)} /></OnBotDevice>
       <div aria-hidden className="m-edge-top z-[29] h-[calc(var(--m-safe-top)+16px)]" />
       <nav
         aria-label={t("mobile.chat.nav", { name })}
