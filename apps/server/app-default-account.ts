@@ -1,7 +1,7 @@
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { DATA_DIR } from "./config.ts";
 import { isDirectLink, readAccountChoices, writeAccountChoices, type AccountChoices } from "./connector-account-choice.ts";
-import { serversByApp } from "./mcp-app-accounts.ts";
+import { appAccountGroups } from "./mcp-app-accounts.ts";
 
 const VENDOR_SERVERS = /^mcp-(.+)$/;
 
@@ -14,7 +14,7 @@ export interface DefaultAccountDeps {
 async function connectedAccountWithoutPick(slug: string, held: string | undefined, deps: DefaultAccountDeps): Promise<string | undefined> {
   if (isDirectLink(held)) return held;
   const appId = VENDOR_SERVERS.exec(slug)?.[1];
-  const servers = appId && (serversByApp(deps.servers()).get(appId) ?? []);
+  const servers = appId && (appAccountGroups(deps.servers()).get(appId) ?? []);
   const connected = servers || (await deps.accounts().catch(() => [])).filter((account) => account.app === slug).map((account) => account.id);
   if (held) return connected.find((id) => id === held);
   return servers || connected.length === 1 ? connected[0] : undefined;

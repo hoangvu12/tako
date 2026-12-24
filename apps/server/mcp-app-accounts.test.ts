@@ -9,9 +9,9 @@ const linear = { type: "http", url: "https://mcp.linear.app/mcp", headers: {} };
 const none = { defaults: {}, bots: {} };
 
 describe("app accounts", () => {
-  it("groups only apps connected more than once, in the order they were added", () => {
+  it("groups the servers of each app it knows, in the order they were added", () => {
     const groups = appAccountGroups({ notion, linear, "notion-2": notion, shop: { command: "node" } });
-    expect([...groups]).toEqual([["notion", ["notion", "notion-2"]]]);
+    expect([...groups]).toEqual([["notion", ["notion", "notion-2"]], ["linear", ["linear"]]]);
   });
 
   it("mounts one account per app: the bot's pick, else the default, else the first", () => {
