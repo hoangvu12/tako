@@ -412,8 +412,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     if (chromeTarget(session, spec)) return chromeEngine.service.runs(session);
     return existsSync(browserDaemonFile(browserRuntimeEnv({ ...spec?.env, AGENT_BROWSER_SESSION: session }), ".pid"));
   }
-  /** Whether there is something to watch: the person's own browser stays open without the bot, so there only its work counts. */
-  async function browserShows({ session, spec, personsOwn }: { session: string; spec: Spec; personsOwn: boolean }): Promise<boolean> {
+  async function somethingToWatch({ session, spec, personsOwn }: { session: string; spec: Spec; personsOwn: boolean }): Promise<boolean> {
     return personsOwn ? await relayPorts.attachedPort(relayTarget(spec, session)) !== null : browserRunning(session, spec);
   }
   /** The browser a thread's bot would start; a temporary one has no session until its first call. My Chrome is the person's own. */
@@ -518,7 +517,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   return {
     browserRuntime, browserLive, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, myChromeAvailable, usesMyChrome, browserSessionSpec, browserIntegration,
-    browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, browserShows, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, browserEngineSwitched,
+    browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, somethingToWatch, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, browserEngineSwitched,
     eraseDeletedBrowser, engineSummary, engineBrowsers, browserSessionsOf, signedInSitesTarget, uploadPaths,
     flushBrowsers,
   };
