@@ -1,0 +1,51 @@
+Tako's browser extension
+Derived from the winuse browser extension, https://github.com/hoangvu12/winuse
+(internal/bridge/extension, commit ee78213), MIT.
+
+---- winuse LICENSE ----
+
+MIT License
+
+Copyright (c) 2026 The winuse authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---- winuse third_party/use-browser/NOTICE ----
+
+use-browser
+
+Source: https://github.com/hoangvu12/use-browser
+Commit: 14aac7dd43cd8ecdc4feb7a9a9ac834bb8c49433 (tag v0.9.0)
+
+The code in internal/cdp, internal/browser and internal/bridge is ported
+from use-browser v0.9.0 at the commit above, and modified for winuse.
+
+What was ported:
+
+- internal/bridge/extension: the MV3 extension (use-browser
+  extension/manifest.json and extension/background.js), as winuse's own
+  extension: its own name, manifest key (so its own extension id), native
+  host name (com.hoangvu12.winuse) and tab group. It never focuses or
+  raises a browser window (use-browser's Target.activateTarget did), it
+  refuses Page.bringToFront, and it passes child sessions (out-of-process
+  iframes) through both ways.
+
+use-browser and winuse have the same author. use-browser has no license
+file; its author relicenses the ported code under winuse's MIT license
+(see LICENSE at the root of this repository).

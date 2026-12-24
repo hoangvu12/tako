@@ -130,6 +130,19 @@ export class RelayPorts {
     }
   }
 
+  /** The stream port of an engine attached to its browser now, or null; asking starts and attaches nothing. An engine too
+   * busy with the bot's command to answer is attached. */
+  async attachedPort(target: RelayTarget): Promise<number | null> {
+    const port = await this.port(target);
+    if (port === null) return null;
+    try {
+      const status = await relay(port, { action: "stream_status" }, { timeoutMs: PROBE_MS * 4, maxBytes: 65_536 });
+      return status.success && status.data?.connected === true ? port : null;
+    } catch (error) {
+      return error instanceof RelayTimeout ? port : null;
+    }
+  }
+
   isTripped(session: string): boolean { return this.tripped.has(session); }
 
   /** The engine restarted Chrome: its page is blank and unsized until the bot's next call sizes it. */
