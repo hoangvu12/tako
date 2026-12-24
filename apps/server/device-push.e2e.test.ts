@@ -12,6 +12,7 @@ const POLL = { timeout: 30_000, interval: 250 };
 const FULL = "phone-full-0123456789";
 const CLIENT_ONLY = "phone-client-0123456789";
 const ON_BOTH = "phone-both-0123456789";
+const SLOWER_THAN_AN_UNCHANGED_LIST_IS_WAITED_FOR_MS = 600;
 
 let fcm: Awaited<ReturnType<typeof startFakeFcm>>;
 let linked: LinkedServers;
@@ -50,14 +51,19 @@ afterAll(async () => {
   fcm?.close();
 }, 60_000);
 
-it("pushes a bot's notification on server B to server A's Full access phones once each, and reading it on A reads it on B and clears it on every phone", async () => {
+it("pushes a bot's notification on server B to server A's Full access phones once each, lists it on A also when B answers slowly, and reading it on A reads it on B and clears it on every phone", async () => {
   const { id: botId } = (await runControlDusk(["new-bot", "--name", "Scout", "--url", serverB.url]) as { bot: { id: string } }).bot;
   const listedOnA = async () => ((await api(serverA, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; threadId: string }>).find((one) => one.id === botId);
   await vi.waitFor(async () => { if (!await listedOnA()) throw new Error("server A does not list server B's bot yet"); }, POLL);
   const { threadId } = (await listedOnA())!;
 
+  const toB = linked.wires[1]!;
+  const asksForTheList = ({ route, path }: LinkRequest) => route === "app-request" && path === "/api/notifications";
+  const answerAtFullSpeed = toB.slowDown(asksForTheList, SLOWER_THAN_AN_UNCHANGED_LIST_IS_WAITED_FOR_MS);
   const live = await openSse(`${serverA.url}/api/events`);
   try {
+    expect(await api(serverA, "GET", "/api/notifications")).toMatchObject({ notifications: [], missingDevices: [{ id: serverB.id }] });
+    await expect.poll(() => toB.passed.filter(asksForTheList).every(({ ended }) => ended), POLL).toBe(true);
     const { id, kind } = await vi.waitFor(async () => {
       expect((await api(serverB, "POST", `/api/bots/${botId}/messages`, { text: "How did it go?", threadId })).status).toBeLessThan(300);
       const frame = await live.until((one) => one.kind === "notify" && one.notification?.botId === botId && one.relayedFrom === serverB.id, 15_000);
@@ -67,6 +73,7 @@ it("pushes a bot's notification on server B to server A's Full access phones onc
     await expect.poll(() => pushesTo(FULL, kind, id), POLL).toBe(1);
     await expect.poll(() => pushesTo(ON_BOTH, kind, id), POLL).toBe(1);
     expect(((await api(serverA, "GET", "/api/notifications")).notifications as Array<{ id: string }>).map((one) => one.id)).toContain(id);
+    answerAtFullSpeed();
 
     const earlier = ((await api(serverB, "GET", "/api/notifications")).notifications as Array<{ id: string; threadId: string; read: boolean }>)
       .filter((one) => one.threadId === threadId && one.id !== id && !one.read);
@@ -79,6 +86,7 @@ it("pushes a bot's notification on server B to server A's Full access phones onc
     expect(pushesTo(ON_BOTH, kind, id)).toBe(1);
     expect(fcm.pushes.filter((one) => one.token === CLIENT_ONLY)).toEqual([]);
   } finally {
+    answerAtFullSpeed();
     live.close();
   }
 }, 180_000);
