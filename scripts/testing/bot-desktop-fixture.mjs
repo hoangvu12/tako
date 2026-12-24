@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 
+import { openDesktopSession } from "../../apps/server/computers/device-control/desktop-session.ts";
 import { desktopProgramOn } from "../../apps/server/computers/virtual/virtual-screen.ts";
 
 const page = `<!doctype html><meta charset="utf-8"><title>Isolated browser fixture</title>
@@ -62,39 +61,16 @@ export async function eventually(read, match, description, timeout = 15_000) {
   }
 }
 
-export async function connectDesktop(container, screen) {
-  const child = spawn("docker", [...desktopProgramOn(container, screen, ["-i"]), "mcp", "--headed"], { stdio: ["pipe", "pipe", "inherit"] });
-  let nextId = 0;
-  const pending = new Map();
-  createInterface({ input: child.stdout }).on("line", line => {
-    const message = JSON.parse(line);
-    pending.get(message.id)?.(message);
-  });
-  const rpc = (method, params) => new Promise((resolve, reject) => {
-    const id = ++nextId;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method} timed out`)); }, 25_000);
-    pending.set(id, message => {
-      clearTimeout(timer);
-      pending.delete(id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    });
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
-  });
-  await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "dusk-desktop-fixture", version: "1" } });
-  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+export function connectDesktop(container, screen) {
+  const session = openDesktopSession({ command: "docker", args: desktopProgramOn(container, screen, ["-i"]), env: process.env, realMouse: "always", sessionName: "dusk-desktop-fixture", forget() {} });
   return {
     async call(command, args = {}) {
-      const { content } = await rpc("tools/call", { name: `desktop_${command}`, arguments: args });
+      const { content } = await session.call({ name: `desktop_${command}`, arguments: args, headed: true }, AbortSignal.timeout(25_000));
       const answer = JSON.parse(content.find(part => part.type === "text").text);
       assert.equal(answer.ok, true, `${command}: ${JSON.stringify(answer.error)}`);
       return answer.data;
     },
-    async close() {
-      child.stdin.end();
-      if (child.exitCode === null) await Promise.race([new Promise(resolve => child.once("close", resolve)), sleep(1000)]);
-      if (child.exitCode === null) child.kill("SIGTERM");
-    },
+    close: () => session.close(),
   };
 }
 
