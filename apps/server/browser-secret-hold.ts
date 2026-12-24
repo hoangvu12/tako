@@ -14,6 +14,8 @@ export interface SecretHold {
 type Hold = { url: string; until: number; clears: boolean; tab: string | null; note: string | null; unsentStands?: () => Promise<boolean>; timer?: NodeJS.Timeout };
 
 export const SECRET_ON_PAGE = "A saved password was just filled on this page, so agent_browser_eval is refused here for now. Submit the form or open another page first; to read this page, use agent_browser_snapshot or agent_browser_get_text.";
+/** Told to the bot when a page script is refused on a page the person typed into beside it. */
+export const PERSON_TYPED_ON_PAGE = "The person typed on this page while you worked, maybe a password, so agent_browser_eval is refused here for now. Read the page with agent_browser_snapshot or agent_browser_get_text instead.";
 export const NO_PICTURE = "A filled password or one-time code stands on this page, so no picture of it is taken. Send the form first (agent_browser_press with Enter, or agent_browser_click), or read the page with agent_browser_snapshot. What was not sent is cleared a minute after it was filled.";
 const PICTURE_LAG_MS = 500;
 /** How long a page the person typed into keeps page scripts away: what they typed may be a password. */
