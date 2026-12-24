@@ -16,10 +16,10 @@ const HARD_CAP = 2000;
 const LISTED_FROM = 1000;
 
 const LINES: Record<string, number> = {
-  "apps/server/drivers/claude.ts": 2099,
-  "apps/server/routines.ts": 1522,
-  "apps/server/config.ts": 1221,
-  "apps/server/routine-requests.ts": 1468,
+  "apps/server/drivers/claude.ts": 2096,
+  "apps/server/routines.ts": 1520,
+  "apps/server/config.ts": 1185,
+  "apps/server/routine-requests.ts": 1445,
   // DELIBERATE EXCEPTION (2026-11-14): these files were over their limit while several agents were editing them at
   // once, so splitting them now would have caused conflicts. Their numbers were raised to the size then plus a small
   // margin to get CI green; they still may not grow past these numbers, and tighten-ratchets.mjs lowers them at the
@@ -32,20 +32,20 @@ const LINES: Record<string, number> = {
   // Raised again on 2026-11-16 to get the main gate green for release 0.2.13 while agents are still editing these
   // files: the numbers in this block are the sizes then plus a small margin, and the four files below joined the list
   // (browser-live, the viewers core, message-db and setup-import arrived over 1,000 lines). Same rules: never grow.
-  "apps/server/index.ts": 12747,
-  "apps/desktop/main.mjs": 2653,
-  "apps/web/src/state/store.tsx": 3028,
-  "apps/server/drivers/codex.ts": 1805,
+  "apps/server/index.ts": 12330,
+  "apps/desktop/main.mjs": 2622,
+  "apps/web/src/state/store.tsx": 3023,
+  "apps/server/drivers/codex.ts": 1804,
   "apps/server/vps-computer.ts": 1416,
   "scripts/mcp-server.ts": 1161,
   "apps/server/container-computer.ts": 1224,
   "apps/server/browser-runtime.ts": 1132,
   "apps/server/drivers/acp/core.ts": 1914,
-  "apps/web/src/components/Composer.tsx": 1168,
+  "apps/web/src/components/Composer.tsx": 1151,
   "apps/server/browser-live.ts": 1100,
   "apps/server/browser/viewers/core.ts": 1030,
-  "apps/server/store.ts": 1936,
-  "apps/web/src/components/Sidebar.tsx": 1091,
+  "apps/server/store.ts": 1935,
+  "apps/web/src/components/Sidebar.tsx": 1089,
 };
 
 function sourceFiles(): string[] {
