@@ -46,7 +46,7 @@ export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | "stopped">,
     case "offline": return `${name} is offline, so nothing ran.`;
     case "no-app": return `The Tako app isn't open on ${name}, so nothing ran.`;
     case "older-version": return `Tako on ${name} needs an update before you can use it, so nothing ran.`;
-    case "unsupported": return `Bots can't use ${name}'s screen, so nothing ran.`;
+    case "unsupported": return `Bots can't control ${name}'s desktop yet, only Windows so far, so nothing ran. Commands and files there work: run_command with device ${JSON.stringify(name)}.`;
   }
 }
 

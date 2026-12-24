@@ -7,8 +7,7 @@ import { schemaBytes, toolSchemaProfile } from "./tool-schema-profile.ts";
 const MOONSHOT = toolSchemaProfile("moonshot")!;
 const ANTIGRAVITY = toolSchemaProfile("antigravity")!;
 
-// Verbatim from `cua-driver describe browser_prepare`, cua-driver 0.22.1: strict providers reject its root anyOf.
-const BROWSER_PREPARE_0_22_1 = {
+const ANY_OF_AT_THE_ROOT = {
   additionalProperties: true,
   anyOf: [
     { required: ["pid"] },
@@ -49,11 +48,11 @@ const ROOT_COMBINATORS = ["anyOf", "oneOf", "allOf", "not"];
 
 describe("providerSafeInputSchema", () => {
   it("gives the bundled driver's browser_prepare a plain object root", () => {
-    const safe = providerSafeInputSchema(BROWSER_PREPARE_0_22_1);
+    const safe = providerSafeInputSchema(ANY_OF_AT_THE_ROOT);
 
     expect(safe.type).toBe("object");
     for (const keyword of ROOT_COMBINATORS) expect(safe).not.toHaveProperty(keyword);
-    expect(safe.properties).toEqual(BROWSER_PREPARE_0_22_1.properties);
+    expect(safe.properties).toEqual(ANY_OF_AT_THE_ROOT.properties);
     expect(safe.required).toBeUndefined();
     expect(safe.additionalProperties).toBe(true);
   });
@@ -117,9 +116,9 @@ describe("providerSafeInputSchema", () => {
   });
 
   it("does not mutate the schema it was given", () => {
-    const before = JSON.stringify(BROWSER_PREPARE_0_22_1);
-    providerSafeInputSchema(BROWSER_PREPARE_0_22_1);
-    expect(JSON.stringify(BROWSER_PREPARE_0_22_1)).toBe(before);
+    const before = JSON.stringify(ANY_OF_AT_THE_ROOT);
+    providerSafeInputSchema(ANY_OF_AT_THE_ROOT);
+    expect(JSON.stringify(ANY_OF_AT_THE_ROOT)).toBe(before);
   });
 });
 
@@ -130,7 +129,7 @@ describe("createToolListNormalizer", () => {
     const normalizer = createToolListNormalizer();
     normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/list" }));
 
-    const rewritten = JSON.parse(normalizer.rewriteResponse(list(7, [{ name: "browser_prepare", inputSchema: BROWSER_PREPARE_0_22_1 }])));
+    const rewritten = JSON.parse(normalizer.rewriteResponse(list(7, [{ name: "browser_prepare", inputSchema: ANY_OF_AT_THE_ROOT }])));
 
     expect(rewritten.id).toBe(7);
     expect(rewritten.result.tools[0].name).toBe("browser_prepare");
@@ -140,10 +139,10 @@ describe("createToolListNormalizer", () => {
   it("matches string ids exactly and forgets an id once answered", () => {
     const normalizer = createToolListNormalizer();
     normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: "7", method: "tools/list" }));
-    const numeric = list(7, [{ name: "t", inputSchema: BROWSER_PREPARE_0_22_1 }]);
+    const numeric = list(7, [{ name: "t", inputSchema: ANY_OF_AT_THE_ROOT }]);
     expect(normalizer.rewriteResponse(numeric)).toBe(numeric);
 
-    const first = list("7", [{ name: "t", inputSchema: BROWSER_PREPARE_0_22_1 }]);
+    const first = list("7", [{ name: "t", inputSchema: ANY_OF_AT_THE_ROOT }]);
     expect(normalizer.rewriteResponse(first)).not.toBe(first);
     expect(normalizer.rewriteResponse(first)).toBe(first);
   });
@@ -151,7 +150,7 @@ describe("createToolListNormalizer", () => {
   it("passes every other line through byte-for-byte", () => {
     const normalizer = createToolListNormalizer();
     normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "x" } }));
-    const callResult = list(1, [{ name: "looks-like-a-list", inputSchema: BROWSER_PREPARE_0_22_1 }]);
+    const callResult = list(1, [{ name: "looks-like-a-list", inputSchema: ANY_OF_AT_THE_ROOT }]);
     for (const line of [callResult, "not json", '{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}']) {
       expect(normalizer.rewriteResponse(line)).toBe(line);
     }
@@ -175,7 +174,7 @@ describe("a tool list under a provider's schema profile", () => {
   it("keeps a tool within the limit as the same object, shortens one over it with a note, and leaves out one that cannot fit", () => {
     const lines: string[] = [];
     const tools = [small, { name: "create_page", description: "Create a page.", inputSchema: createPageSchema() },
-      { name: "configure_everything", inputSchema: wideSchema(400) }, { name: "rooted", inputSchema: BROWSER_PREPARE_0_22_1 }];
+      { name: "configure_everything", inputSchema: wideSchema(400) }, { name: "rooted", inputSchema: ANY_OF_AT_THE_ROOT }];
     const fitted = fitToolList(tools, MOONSHOT, (line) => lines.push(line)) as Array<Record<string, any>>;
 
     expect(fitted.map((tool) => tool.name)).toEqual(["search", "create_page", "rooted"]);

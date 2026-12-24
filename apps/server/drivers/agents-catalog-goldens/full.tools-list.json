@@ -1645,7 +1645,7 @@
     },
     {
       "name": "use_secret",
-      "description": "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
+      "description": "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device, and computer or browser typing. Not saved: request_credential.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

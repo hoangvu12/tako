@@ -847,10 +847,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         : turn.approvalMode === "full" ? "bypassPermissions"
           : turn.approvalMode === "auto" ? "auto"
             : turn.approvalMode === "edits" ? "acceptEdits" : "default";
-      const controlsHost = turn.integrations?.localComputer?.scope === "local-computer";
-      if (controlsHost && permissionMode === "bypassPermissions" && turn.approvalMode !== "full") {
-        throw new Error("local computer control requires the interactive approval broker");
-      }
       // Before any broker or process, so a bad attachment leaves nothing live.
       const promptMsg = turn.compact ? claudeUserMessage(compactPrompt(turn.compact.focus), undefined) : claudeUserMessage(turn.text, turn.images);
       const turnId = logicalTurnId ?? newId();
@@ -924,7 +920,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           env: local.env,
           ...(preload ? { alwaysLoad: true } : {}),
         };
-        if (!controlsHost) allowed.push("mcp__computer");
+        allowed.push("mcp__computer");
       }
       // Pre-allowed, or the CLI's own ListAgents look-alike shadows it.
       if (turn.integrations?.agents) {
@@ -1132,12 +1128,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           writeTurnFile(systemPromptPath, launchSystem);
           args.push("--append-system-prompt-file", systemPromptPath);
         }
-        const askTools = new Map<string, string | undefined>();
         const asks = createAskBroker({
           isActive: () => Boolean(sessions.get(threadId)?.turn),
           onAsk: (ask) => {
             const eventTurnId = sessions.get(threadId)?.turn?.turnId ?? turnId;
-            askTools.set(ask.id, typeof ask.tool === "string" ? ask.tool : undefined);
             const nativeMode = sessions.get(threadId)?.nativePermissionMode ?? null;
             const nativeReview =
               permissionMode === "auto" && nativeMode !== null
@@ -1156,11 +1150,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               ...(ask.kind === "permission" && typeof ask.tool === "string" && outboundSendKey(ask.tool, ask.input) ? { sendKey: outboundSendKey(ask.tool, ask.input) } : {}),
               requiresExplicitApproval: ask.kind === "permission" && ask.tool === "Bash" && ask.input.dangerouslyDisableSandbox === true || undefined,
               nativeReview,
-              allowSession: ask.kind === "permission" && !(controlsHost && typeof ask.tool === "string" && ask.tool.startsWith("mcp__computer")) ? true : undefined,
-              approvalScope:
-                typeof ask.tool === "string" && controlsHost && ask.tool.startsWith("mcp__computer")
-                  ? "local-computer"
-                  : undefined,
+              allowSession: ask.kind === "permission" ? true : undefined,
               questions: questions ?? undefined,
               choices: questions ? questionChoices(questions) : parseChoices(ask.input?.choices),
             });
@@ -1173,10 +1163,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               requestId: resolved.id,
               behavior: resolved.behavior,
               source: resolved.source,
-              approvalScope:
-                controlsHost && typeof askTools.get(resolved.id) === "string" && askTools.get(resolved.id)!.startsWith("mcp__computer") ? "local-computer" : undefined,
             });
-            askTools.delete(resolved.id);
           },
         });
         const questionServer = serveSessionMcp(sessionQuestionsMcp(allowQuestion, asks.ask));

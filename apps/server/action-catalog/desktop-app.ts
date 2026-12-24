@@ -21,5 +21,4 @@ export const DESKTOP_APP: readonly Action[] = [
   entry("desktop.open-workspace", C.workspaceOpen, "Switch the desktop app to another workspace", "everyday"),
   entry("desktop.remove-workspace", C.workspaceRemove, "Remove a server from the desktop app's workspaces", "approval"),
   entry("desktop.set-workspace-color", C.workspaceColor, "Set the colour of the workspace the desktop app shows", "everyday"),
-  entry("desktop.set-local-control", C.localControl, "Turn Linux local control on or off", "approval"),
 ];

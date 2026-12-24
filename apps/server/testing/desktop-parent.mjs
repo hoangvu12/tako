@@ -1,22 +1,18 @@
 // The desktop app's private parent port, for a server a test or the launcher's desktop mode starts as if Electron had:
 // the server runs as Electron's utility process, and only what the app itself would send crosses.
 // DUSK_TEST_DESKTOP_OWNER_TOKEN (with DUSK_DESKTOP_PARENT=1): the test's owner capability.
-// DUSK_TEST_DESKTOP_CUA_CONNECTION: a file holding the app's driver record; the app hands it to its own server, and again
-// each time the file changes, as the real app does each time its driver changes.
 // DUSK_TEST_DESKTOP_COMPUTER_USE=1: the app shows bots at work on this computer. In <data folder>/stand-in-app, told.jsonl is
 // what it was told, writing to `stop` is the person's Stop, and while `locked` exists the computer is locked.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, unwatchFile, watchFile } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, watchFile } from "node:fs";
 import { join } from "node:path";
 
 import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../desktop/desktop-commands.mjs";
 import { createOpenAtLogin, installOpenAtLogin } from "../../desktop/open-at-login.mjs";
 
 const token = process.env.DUSK_TEST_DESKTOP_OWNER_TOKEN;
-const cuaFile = process.env.DUSK_TEST_DESKTOP_CUA_CONNECTION;
 const appDir = process.env.DUSK_TEST_DESKTOP_APP;
 const showsComputerUse = process.env.DUSK_TEST_DESKTOP_COMPUTER_USE === "1";
 delete process.env.DUSK_TEST_DESKTOP_OWNER_TOKEN;
-delete process.env.DUSK_TEST_DESKTOP_CUA_CONNECTION;
 delete process.env.DUSK_TEST_DESKTOP_APP;
 delete process.env.DUSK_TEST_DESKTOP_COMPUTER_USE;
 
@@ -54,25 +50,10 @@ function appThatShowsComputerUse(post) {
   return commands;
 }
 
-const cuaGrant = () => {
-  let connection = null;
-  try {
-    connection = JSON.parse(readFileSync(cuaFile, "utf8"));
-  } catch {}
-  return { type: "duskbot:local-computer", connection };
-};
-
-if (token || cuaFile || appDir || showsComputerUse) {
+if (token || appDir || showsComputerUse) {
   const listeners = [];
   const server = { postMessage: (message) => queueMicrotask(() => { for (const listener of listeners) listener({ data: message }); }) };
   const app = appDir ? packagedLinuxAppWithOpenAtLogin(appDir) : showsComputerUse ? appThatShowsComputerUse(server.postMessage) : null;
-  if (cuaFile) {
-    watchFile(cuaFile, { interval: 25, persistent: false }, () => {
-      const grant = cuaGrant();
-      for (const listener of listeners) listener({ data: grant });
-    });
-    process.once("exit", () => unwatchFile(cuaFile));
-  }
   Object.defineProperty(process, "parentPort", {
     value: {
       on(event, listener) {
@@ -82,7 +63,6 @@ if (token || cuaFile || appDir || showsComputerUse) {
         const waiting = [
           ...(token ? [{ type: "duskbot:desktop-mutation-token", token }] : []),
           { type: "duskbot:saved-secrets-key", unavailable: true },
-          ...(cuaFile ? [cuaGrant()] : []),
         ];
         setImmediate(() => { for (const data of waiting) for (const heard of listeners) heard({ data }); });
       },

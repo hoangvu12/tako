@@ -193,7 +193,7 @@ describe("buildMcpServers", () => {
     });
   });
 
-  it("passes a local computer (Cua/VPS) through as a direct stdio server", () => {
+  it("passes the bot's computer through as a direct stdio server", () => {
     const servers = buildMcpServers({
       threadId: "t",
       text: "hi",
@@ -221,16 +221,6 @@ describe("buildMcpServers", () => {
     expect(JSON.parse(JSON.parse(scoped.env.DUSK_GATE_UPSTREAM).env.DUSK_REMOTE_MCP_DIRECTORY)).toEqual({ name: "whop", toolScope });
   });
 
-  it("marks a host computer with scope so the extension gates its tools", () => {
-    const servers = buildMcpServers({
-      threadId: "t",
-      text: "hi",
-      integrations: {
-        localComputer: { command: "node", args: ["mcp"], env: {}, scope: "local-computer" },
-      },
-    });
-    expect(servers?.computer).toMatchObject({ scope: "local-computer" });
-  });
 });
 
 describe("PiDriver config + install", () => {
@@ -1006,28 +996,12 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(true);
   });
 
-  it("per-bot Ask restores host approval on a legacy full-auto instance", async () => {
+  it("asks on a full-auto instance when the bot is set to Ask", async () => {
     await create("permission", {}, true);
-    expect(instance.adapter.capabilities.localComputerMcp).toBe(true);
-    const localComputer = {
-      command: "/cua-driver",
-      args: ["mcp"],
-      env: {},
-      platform: "linux" as const,
-      scope: "local-computer" as const,
-    };
-
-    await expect(instance.adapter.sendTurn({
-      threadId: "t-pi-legacy-full-auto",
-      text: "go",
-      integrations: { localComputer },
-    })).rejects.toThrow(/interactive approval broker/);
-
     await instance.adapter.sendTurn({
       threadId: "t-pi-ask-override",
       text: "go",
       approvalMode: "ask",
-      integrations: { localComputer },
     });
     const opened = await recorder.until((e) => e.type === "request.opened");
     await instance.adapter.respondToRequest(

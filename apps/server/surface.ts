@@ -54,22 +54,6 @@ const OFF_NOTE =
 const OFF_NOTE_ENGINE_SHELL =
   " This bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Your own shell and files in your working folder still work: write, run and test code there and show the real output, never say you cannot run code. Everything else works too (automations, waits, memory, connected apps, teammates, files you make here). Look for a file of theirs in mail attachments, connected drives and notes first. Only a step that needs a screen, a website or a file of theirs found nowhere you can reach is out: finish everything else now, give the person that step's exact command or clicks, and ask for the rest in one plain sentence (attach the file here, or turn on Works on in this bot's settings).";
 
-const NO_PERMISSION_TALK = " Never explain permissions or System Settings yourself, and never claim to have used this computer's screen.";
-
-/** A bot on this computer whose screen control the OS has not granted yet: it chats and works in its browser as usual.
- * `missing`: the grants macOS still withholds, by name; `ask`: request_screen_access is mounted; `shell`: the bot has a shell on this computer. */
-export function screenAccessMissingNote(browser: boolean, missing: readonly string[] = [], ask = false, shell = false): string {
-  const withheld = missing.length ? ` (macOS has not given Tako ${missing.join(" or ")} on this Mac yet)` : "";
-  const desktop = (shell ? " Files and commands on this computer need no screen control: your own shell and file tools work on it now, so find, read and change files and run commands with them." : "")
-    + ` Only a task that truly needs this computer's own desktop apps${shell ? "" : ", or files outside the browser,"} needs screen control${withheld}.`
-    + (ask ? " For such a task, call request_screen_access with a one-line reason: the person sees one way to allow it. Never call it for web work." : "")
-    + (ask ? " After calling it, say in one short line that you will carry on as soon as it is allowed, and meanwhile do what you can" : " Meanwhile do what you can")
-    + (browser ? ", in your built-in browser when that could work." : ".");
-  return browser
-    ? " Your built-in browser is available this turn and is the default for everything on the web: opening a site, searching, reading pages, filling in forms, signing in. When the person asks you to open a site or do anything a browser can do, go straight to your built-in browser and do it; never say you cannot open a website. Control of this computer's desktop apps is not available." + desktop + NO_PERMISSION_TALK
-    : " Control of this computer's desktop apps is not available this turn. Answer and chat normally, with web search and page fetches for lookups." + desktop + NO_PERMISSION_TALK;
-}
-
 export function computerSkippedNote(cause: string, incident = true, gone = false): string {
   if (!incident && gone) return " Your computer is not set up right now, so no computer is mounted this turn: answer and work without it. Only if the request truly needs a screen, say in one short sentence that your computer isn't set up and the person can set it up again in Settings > Computer; never quote an error, and never claim to have used that computer.";
   if (!incident) return " Your computer is not answering right now, so no computer is mounted this turn: answer and work without it. Only if the request truly needs a screen, say in one short sentence that your computer isn't answering and the person can try again in a minute; never quote an error, and never claim to have used that computer.";

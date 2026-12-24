@@ -168,7 +168,6 @@ export type RuntimeEvent = RuntimeEventBase &
          * from model-authored final output. Untrusted-input rules apply either
          * way. */
         origin?: "tool" | "output";
-        approvalScope?: "local-computer";
         /** Provider asks to widen its configured sandbox. Only explicit Full
          * access may answer this automatically; Auto/remembered grants may not. */
         requiresExplicitApproval?: boolean;
@@ -191,7 +190,6 @@ export type RuntimeEvent = RuntimeEventBase &
          * harness (turn ended / settings changed), or nobody, the answerer
          * was already gone and the action never ran */
         source: "user" | "auto" | "timeout" | "system" | "unavailable" | "peer";
-        approvalScope?: "local-computer";
       }
     | {
         type: "thread.token-usage.updated"; input: number; output: number; cachedInput?: number;

@@ -13,7 +13,6 @@ import {
   pinSource,
   placeUnavailable,
   resolveSurface,
-  screenAccessMissingNote,
   surfaceOfComputerKind,
   surfacePrompt,
 } from "./surface.ts";
@@ -387,14 +386,5 @@ describe("placeUnavailable", () => {
     const long = `${"x".repeat(400)}.`;
     expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
       .toBe(`${long} Check it in its Computer tab.`);
-  });
-});
-
-describe("screenAccessMissingNote", () => {
-  it("tells a bot with a shell that files and commands on this computer need no screen control", () => {
-    const shell = screenAccessMissingNote(false, ["Accessibility"], false, true);
-    expect(shell).toContain("Files and commands on this computer need no screen control");
-    expect(shell).not.toContain("files outside the browser");
-    expect(screenAccessMissingNote(false, ["Accessibility"])).toContain("or files outside the browser, needs screen control");
   });
 });

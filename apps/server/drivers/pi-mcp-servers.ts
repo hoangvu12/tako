@@ -20,8 +20,6 @@ export function buildMcpServers(turn: SendTurnInput): Record<string, unknown> | 
       command: local.command,
       args: local.args,
       env: local.env,
-      // Host control carries scope so the extension gates every call behind a permission card.
-      ...(local.scope ? { scope: local.scope } : {}),
     };
   }
   if (turn.integrations?.agents) servers.agents = { ...turn.integrations.agents };

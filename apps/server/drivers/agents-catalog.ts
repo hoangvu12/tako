@@ -435,7 +435,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "use_secret",
     description:
-      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
+      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device, and computer or browser typing. Not saved: request_credential.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -460,19 +460,6 @@ const TOOL_DEFINITIONS = [
         other_routes: { type: "string", maxLength: 400, description: "With human_check: what you tried instead, or why nothing else fits." },
       },
       required: ["site"],
-    },
-  },
-  {
-    name: "request_screen_access",
-    description:
-      "Only when a task truly needs this Mac's own desktop apps or screen, never for web work (your built-in browser does that): shows the person one way to let Tako control this Mac. Then carry on with what you can do without it, or say in one short line that you will go on once it is allowed.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        reason: { type: "string", minLength: 1, maxLength: 200, description: "One short line on what you need the screen for." },
-      },
-      required: ["reason"],
     },
   },
   {
@@ -856,7 +843,6 @@ function catalogTools(profile: CatalogProfile) {
     (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_NAMES.has(tool.name)) &&
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
     (profile.computerSelection === true || tool.name !== "select_computer") &&
-    (profile.screenAccess === true || tool.name !== "request_screen_access") &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));
