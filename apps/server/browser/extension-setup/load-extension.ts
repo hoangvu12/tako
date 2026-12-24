@@ -43,8 +43,8 @@ export class ExtensionLoader {
     const window = (await this.#open(front, "--new-window")).id;
     const page = extensionsPage(this.#browser.name, this.#desktop, window);
     try {
-      await this.#turnDeveloperModeOn(await this.#openDeveloperModeSwitch(page, window, front));
-      if (!alreadyLoaded || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(page, front);
+      const loadUnpacked = await this.#loadUnpackedButton(page, window, front);
+      if (!alreadyLoaded || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(loadUnpacked, front);
       if (!await waitFor(() => this.#connected() || null, CONNECTED_MS)) throw new SetupProblem("not-connected");
     } catch (error) {
       if (!await this.#isOpen(window)) throw new SetupProblem("window-closed", { cause: error });
@@ -73,38 +73,39 @@ export class ExtensionLoader {
     return opened;
   }
 
-  async #openDeveloperModeSwitch(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement> {
+  async #loadUnpackedButton(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement> {
     for (let tries = 0; tries < PAGE_TRIES; tries++) {
       if (tries > 0) {
         // A page the browser opened by itself, as "What's new" after its update, has the keyboard instead of the address bar.
         await this.#desktop.pressHeaded(window, "ctrl+l");
         await this.#giveFrontBack(front, window);
       }
-      const address = await waitFor(async () => {
-        const fields = await this.#desktop.find(window, "--role", "textfield");
-        return fields.find((field) => field.path.some((step) => step.startsWith("toolbar")))?.ref_id ?? null;
-      }, WINDOW_MS);
-      if (!address) throw new SetupProblem("unknown-page");
-      await this.#desktop.setValue(address, this.#browser.extensionsPage);
-      await this.#desktop.pressHeaded(window, "return");
-      await this.#giveFrontBack(front, window);
+      await this.#goToExtensionsPage(window, front);
       const developerMode = await waitFor(() => page.developerMode(), PAGE_MS);
-      if (developerMode) return developerMode;
+      if (!developerMode) continue;
+      if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
+      if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!);
+      const loadUnpacked = await waitFor(() => page.loadUnpacked(), PAGE_MS);
+      if (loadUnpacked) return loadUnpacked;
     }
     throw new SetupProblem("unknown-page");
   }
 
-  async #turnDeveloperModeOn(developerMode: DesktopElement): Promise<void> {
-    if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
-    if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!);
+  async #goToExtensionsPage(window: string, front: DesktopWindow | null): Promise<void> {
+    const address = await waitFor(async () => {
+      const fields = await this.#desktop.find(window, "--role", "textfield");
+      return fields.find((field) => field.path.some((step) => step.startsWith("toolbar")))?.ref_id ?? null;
+    }, WINDOW_MS);
+    if (!address) throw new SetupProblem("unknown-page");
+    await this.#desktop.setValue(address, this.#browser.extensionsPage);
+    await this.#desktop.pressHeaded(window, "return");
+    await this.#giveFrontBack(front, window);
   }
 
-  async #loadFolder(page: ExtensionsPage, front: DesktopWindow | null): Promise<void> {
-    const button = await waitFor(() => page.loadUnpacked(), PAGE_MS);
-    if (!button) throw new SetupProblem("unknown-page");
-    if (button.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
+  async #loadFolder(loadUnpacked: DesktopElement, front: DesktopWindow | null): Promise<void> {
+    if (loadUnpacked.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
     const before = new Set((await this.#windows()).map(({ id }) => id));
-    await this.#desktop.click(button.ref_id!);
+    await this.#desktop.click(loadUnpacked.ref_id!);
     const dialog = await waitFor(() => this.#newest(before), FOLDER_DIALOG_MS);
     // Chrome and Brave then say on the page that a policy blocks installing.
     if (!dialog) throw new SetupProblem("blocked-by-organization");
