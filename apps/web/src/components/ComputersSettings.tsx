@@ -2,14 +2,12 @@ import { Fragment, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { useComputers } from "@/lib/computers";
-import { useDevices } from "@/lib/devices";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { ComputersView, NewComputer, SshLogin, WireComputer } from "../../../../packages/shared/computers";
 import { Segmented } from "./bot-panel/rows";
 import { BotDesktopRow, useBotDesktops } from "./BotDesktopRows";
-import { OwnComputerRow } from "./DeviceBots";
 import { FormDialog, FormField, ItemRow, NavRow, NoteRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { fieldLabelCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
@@ -23,7 +21,6 @@ const EMPTY_E2B: NewComputer = { kind: "e2b", name: "E2B", address: "", secret: 
 
 export function ComputersGroup() {
   const [computers, setComputers] = useComputers(POLL_MS);
-  const devices = useDevices()?.devices ?? [];
   const desktops = useBotDesktops();
   const [adding, setAdding] = useState<NewComputer | null>(null);
   const [removing, setRemoving] = useState<WireComputer | null>(null);
@@ -62,7 +59,6 @@ export function ComputersGroup() {
   return (
     <SettingsGroup label={t("settings.computers.title")} hint={t("settings.computers.hint")} block="computers">
       <SettingsRows>
-        {devices.map((device) => <OwnComputerRow key={device.id} device={device} />)}
         {computers.map((computer) => (
           <Fragment key={computer.id}>
             <ItemRow data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address === computer.name ? undefined : computer.address}>
@@ -78,7 +74,7 @@ export function ComputersGroup() {
           </ItemRow>
         )}
         {desktops.error && <NoteRow tone="danger">{desktops.error}</NoteRow>}
-        {!devices.length && !computers.length && !elsewhere.length && <NoteRow>{t("settings.computers.empty")}</NoteRow>}
+        {!computers.length && !elsewhere.length && <NoteRow>{t("settings.computers.empty")}</NoteRow>}
         <NavRow data-panel-action="add-computer" icon={Plus} title={t("settings.computers.add")} onClick={() => open({ adding: EMPTY })} />
         <NavRow data-panel-action="add-e2b" icon={Plus} title={t("settings.computers.addE2b")} hint={t("settings.computers.e2bHint")} onClick={() => open({ adding: EMPTY_E2B })} />
       </SettingsRows>

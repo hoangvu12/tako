@@ -33,14 +33,16 @@ const CLOSED = {
   "no-answer": "deviceScreen.noAnswer",
 } as const;
 
+export const PICTURE_LINE = "m-0 min-w-0 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary";
+
 type WatchedDevice = Pick<WireDevice, "id" | "name" | "online" | "unreachablePort">;
 
-function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean): string {
-  if (!pictureShows) return t("deviceScreen.starting");
+function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean, bot?: string): string {
+  if (!pictureShows) return bot ? t("computer.botUsing", { name: bot, computer: name }) : t("deviceScreen.starting");
   if (state.control === "yes") return t("deviceScreen.controlling", { name });
   if (state.controlLost === "person") return t("deviceScreen.personThere", { name });
   if (state.controlLost === "failed") return t("deviceScreen.controlFailed");
-  return t("deviceScreen.clickToControl");
+  return bot ? t("computer.botUsingClick", { name: bot, computer: name }) : t("deviceScreen.clickToControl");
 }
 
 function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: WatchedDevice): { closed: string | null; ended: string | null } {
@@ -49,7 +51,8 @@ function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: 
   return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
 }
 
-export function DeviceScreenView({ device, stops = true }: { device: WatchedDevice; stops?: boolean }) {
+/** `bot` works on this device: the line under the picture says so, and there is no Stop, which would only stop the picture. */
+export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?: { name: string } }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
   const visible = usePageVisible();
@@ -100,32 +103,34 @@ export function DeviceScreenView({ device, stops = true }: { device: WatchedDevi
   const pictureShows = live && playing !== null && playing === state.stream;
   const refusal = pictureShows && state.refused ? t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name: device.name }) : null;
   const atRest = whyAtRest(state, device);
+  const status = statusOf(state, device.name, pictureShows, bot?.name);
+  const bar = (
+    <div data-device-screen-bar="" className="flex min-h-9 items-center justify-center gap-1.5">
+      <p className={cn(PICTURE_LINE, bot ? "text-center" : "flex-1")}>{status}</p>
+      {controlling && (
+        <>
+          <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
+            onOpenChange={(open) => { if (!open) typing.current?.focus({ preventScroll: true }); }}
+            items={[
+              { key: "alt-tab", label: t("deviceScreen.altTab"), onSelect: () => sendKeys(ALT, TAB) },
+              { key: "windows", label: t("deviceScreen.windowsKey"), onSelect: () => sendKeys(WINDOWS) },
+            ]}
+            renderTrigger={() => <Keyboard size={16} aria-hidden="true" />} />
+          <button type="button" onClick={() => screen.control(false)} className={rowButtonCls}>{t("deviceScreen.giveBack")}</button>
+        </>
+      )}
+      {!bot && <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>}
+    </div>
+  );
 
   return (
     <section aria-label={t("deviceScreen.label", { name: device.name })} data-device-screen={device.id}
       className="flex min-w-0 flex-1 flex-col gap-2 px-3 pb-3 text-ink">
-      <p role="status" className="sr-only">{live ? refusal ?? statusOf(state, device.name, pictureShows) : atRest.closed ?? atRest.ended}</p>
-      {live && (
-        <div data-device-screen-bar="" className="flex min-h-9 items-center gap-1.5">
-          <p className="m-0 min-w-0 flex-1 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary">{statusOf(state, device.name, pictureShows)}</p>
-          {controlling && (
-            <>
-              <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
-                onOpenChange={(open) => { if (!open) typing.current?.focus({ preventScroll: true }); }}
-                items={[
-                  { key: "alt-tab", label: t("deviceScreen.altTab"), onSelect: () => sendKeys(ALT, TAB) },
-                  { key: "windows", label: t("deviceScreen.windowsKey"), onSelect: () => sendKeys(WINDOWS) },
-                ]}
-                renderTrigger={() => <Keyboard size={16} aria-hidden="true" />} />
-              <button type="button" onClick={() => screen.control(false)} className={rowButtonCls}>{t("deviceScreen.giveBack")}</button>
-            </>
-          )}
-          {stops && <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>}
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
+      <p role="status" className="sr-only">{live ? refusal ?? status : atRest.closed ?? atRest.ended}</p>
+      {live && !bot && bar}
+      <div className={cn("flex min-h-0 flex-1 items-center [container-type:size]", bot ? "flex-col gap-1.5" : "justify-center")}>
         <div data-device-screen-picture="" className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
-          style={{ aspectRatio: String(ratio), width: `min(100cqw, 100cqh * ${ratio})` }}>
+          style={{ aspectRatio: String(ratio), width: `min(100cqw, ${bot ? "(100cqh - 3rem)" : "100cqh"} * ${ratio})` }}>
           {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
           {live && (
             <video ref={video} muted autoPlay playsInline disablePictureInPicture aria-label={t("deviceScreen.picture", { name: device.name })}
@@ -139,6 +144,7 @@ export function DeviceScreenView({ device, stops = true }: { device: WatchedDevi
           <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
             className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
         </div>
+        {bot && bar}
       </div>
       {state.displays.length > 1 && state.access === "ready" && (
         <SegmentedTabs label={t("deviceScreen.screens")} className="self-center" value={state.display ?? ""} onChange={(display) => screen.choose(display)}

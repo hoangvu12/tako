@@ -33,10 +33,9 @@ import { MacLocalControl } from "./MacLocalControl";
 import { PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
 import { AddOwnServerPage } from "./AddPlaceSettings";
 import { WorkspacesGroup } from "./WorkspacesSettings";
-import { DevicesGroup } from "./DevicesSettings";
+import { DevicePage, deviceOnPage, DevicesGroup } from "./DevicesSettings";
 import { HomeGroup } from "./HomeSettings";
 import { ComputersGroup } from "./ComputersSettings";
-import { DeviceBotsPage, deviceOnPage } from "./DeviceBots";
 import { LoginsSettings } from "./LoginsSettings";
 import { VaultContacts } from "./VaultContacts";
 import { McpServersPanel } from "./McpServersPanel";
@@ -227,7 +226,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const browserOffered = builtInBrowserOffered(useStore().state.config);
   if (at === PLACE_SERVER_PAGE) return <AddOwnServerPage />;
   const deviceId = deviceOnPage(at);
-  if (deviceId) return <DeviceBotsPage key={deviceId} deviceId={deviceId} />;
+  if (deviceId) return <DevicePage key={deviceId} deviceId={deviceId} />;
   if (at === "elsewhere") return <div data-settings-block="remote" className="flex flex-col gap-5">{remoteAccess.elsewhere}</div>;
   const elsewhere = has("companion") || has("desktopWorkspaces");
   return (

@@ -405,7 +405,7 @@ export function PendingApprovalActions({
   );
   const primary = showPrimary ? [
     !computer && alwaysButton,
-    <span key="decision" className="flex flex-wrap items-center justify-end gap-2">
+    <span key="decision" data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
       <button
         {...marked("deny")}
         data-approval-deny=""

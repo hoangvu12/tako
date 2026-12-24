@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { cn } from "@/lib/cn";
 import { useComputerInUse } from "@/lib/computer-in-use";
 import { canWatchScreens, showsItsScreen, useDevices } from "@/lib/devices";
 import { t } from "@/lib/i18n";
@@ -8,8 +9,9 @@ import type { ComputerInUse } from "../../../../../packages/shared/computer-use"
 import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { BotAvatar } from "../Avatar";
 import { COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT } from "../bot-panel/ComputerScreenMascot";
+import { BotLine } from "../bot-panel/browser-strip";
 import { LocalBrowserLive } from "../bot-panel/LocalBrowser";
-import { DeviceScreenView } from "./DeviceScreenView";
+import { DeviceScreenView, PICTURE_LINE } from "./DeviceScreenView";
 import { deviceScreen } from "./screen-stream";
 
 const IN_HAND_MS = 3_000;
@@ -18,6 +20,8 @@ const RECONNECT_MS = 3_000;
 
 const controlsScreen = (using: ComputerInUse | null | undefined) =>
   using?.watch === "screen" && deviceScreen(using.deviceId).read().control !== "no";
+
+const botUsing = (bot: Bot, { name }: ComputerInUse) => t("computer.botUsing", { name: bot.name, computer: name });
 
 /** What a bot does on one of the person's computers, in place of `children` while it works there. The view follows the
  * work, but never changes while the person types or clicks in it. */
@@ -41,56 +45,56 @@ function Followed({ bot, wide, children }: { bot: Bot; wide: boolean; children: 
   if (shown === undefined) return null;
   return (
     <div className="contents" onKeyDownCapture={use} onPointerDownCapture={use} onWheelCapture={use}>
-      {shown ? (
-        <div data-bot-on-device={shown.watch} className="flex min-w-0 flex-1 flex-col">
-          {shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} /> : <Screen bot={bot} using={shown} />}
-          <p className="m-0 flex min-h-6 shrink-0 items-center justify-center px-3 py-2 text-pretty text-center text-[12px] leading-4 text-ink/[0.56]">
-            {t("computer.botUsing", { name: bot.name, computer: shown.name })}
-          </p>
-        </div>
-      ) : children}
+      {!shown ? children : shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} using={shown} /> : <Screen bot={bot} wide={wide} using={shown} />}
     </div>
   );
 }
 
-function OwnTab({ bot, wide }: { bot: Bot; wide: boolean }) {
+const Under = ({ children }: { children: ReactNode }) => <div className="flex min-h-9 items-center justify-center"><p className={cn(PICTURE_LINE, "text-center")}>{children}</p></div>;
+
+function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: ComputerInUse }) {
   const [ended, setEnded] = useState(false);
   useEffect(() => {
     if (!ended) return;
     const timer = setTimeout(() => setEnded(false), RECONNECT_MS);
     return () => clearTimeout(timer);
   }, [ended]);
-  const end = () => setEnded(true);
+  if (ended) return <Resting bot={bot} wide={wide} using={using}>{t("browser.panel.connecting")}</Resting>;
   return (
-    <div className={wide ? "px-3" : undefined}>
-      {ended ? <Resting bot={bot}>{t("browser.panel.connecting")}</Resting> : <LocalBrowserLive bot={bot} wide={wide} onClosed={end} onEnded={end} />}
+    <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "overflow-y-auto px-3 pb-3")}>
+      <LocalBrowserLive bot={bot} wide={wide} onComputer={using} onEnded={() => setEnded(true)} />
+      {wide && <Under>{botUsing(bot, using)}</Under>}
     </div>
   );
 }
 
-function Screen({ bot, using }: { bot: Bot; using: ComputerInUse }) {
+function Screen({ bot, wide, using }: { bot: Bot; wide: boolean; using: ComputerInUse }) {
   const devices = useDevices()?.devices;
   if (!devices) return null;
   const device = devices.find(({ id }) => id === using.deviceId);
-  if (device && canWatchScreens() && showsItsScreen(device)) return <Watched device={device} />;
+  if (device && canWatchScreens() && showsItsScreen(device)) return <Watched device={device} bot={bot} />;
   return (
-    <div className="px-3">
-      <Resting bot={bot}>{t(device?.self ? "computer.watch.here" : !device || showsItsScreen(device) ? "computer.watch.inApp" : "computer.watch.notYet")}</Resting>
-    </div>
+    <Resting bot={bot} wide={wide} using={using}>
+      {t(device?.self ? "computer.watch.here" : !device || showsItsScreen(device) ? "computer.watch.inApp" : "computer.watch.notYet")}
+    </Resting>
   );
 }
 
-function Watched({ device }: { device: WireDevice }) {
+function Watched({ device, bot }: { device: WireDevice; bot: Bot }) {
   useEffect(() => {
     const screen = deviceScreen(device.id);
     if (!screen.read().watching) screen.watch();
   }, [device.id]);
-  return <DeviceScreenView device={device} stops={false} />;
+  return <DeviceScreenView device={device} bot={bot} />;
 }
 
-const Resting = ({ bot, children }: { bot: Bot; children: ReactNode }) => (
-  <div className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
-    <BotAvatar bot={bot} size={32} animated={false} />
-    <span className="max-w-[80%] text-pretty text-ink-secondary">{children}</span>
+const Resting = ({ bot, wide, using, children }: { bot: Bot; wide: boolean; using: ComputerInUse; children: ReactNode }) => (
+  <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "px-3 pb-3")}>
+    {!wide && <div className="flex h-8 items-center"><BotLine bot={bot}>{botUsing(bot, using)}</BotLine></div>}
+    <div className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
+      <BotAvatar bot={bot} size={32} animated={false} />
+      <span className="max-w-[80%] text-pretty text-ink-secondary">{children}</span>
+    </div>
+    {wide && <Under>{botUsing(bot, using)}</Under>}
   </div>
 );

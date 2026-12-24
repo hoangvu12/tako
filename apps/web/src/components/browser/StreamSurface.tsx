@@ -191,6 +191,7 @@ export function StreamSurface(props: {
   readonly quietNotice?: (message: string) => boolean;
   readonly onConnectedChange?: (connected: boolean) => void;
   readonly onFirstFrame?: () => void;
+  readonly onViewport?: (viewport: PreviewStreamViewport) => void;
   /** The view was refused before it opened (the route is missing, or the session is not allowed). */
   readonly onUnauthorized?: () => void;
   readonly onGone?: (reason?: string) => void;
@@ -433,7 +434,10 @@ export function StreamSurface(props: {
         onDownload: (download) => notify({ kind: "download", download }),
         onPopup: () => undefined,
         onFileChooser: setFileChooser,
-        onViewport: (viewport) => { viewportRef.current = viewport; },
+        onViewport: (viewport) => {
+          viewportRef.current = viewport;
+          propsRef.current.onViewport?.(viewport);
+        },
         onControl: setControlState,
         onMessage: (message) => {
           if (message.type === "selectPopup" && typeof message.id === "string" && Array.isArray(message.options)) {

@@ -15,9 +15,11 @@ import { usePageVisible } from "@/lib/page-visible";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../../packages/shared/browser-held";
+import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
 import type { BrowserNav } from "../browser/ChromeRow";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "../browser/StreamSurface";
 import { SignInBanner } from "../SignInRequestCard";
+import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
 import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, tabName, type StripTab } from "./browser-strip";
 import { buttonCls } from "./rows";
 
@@ -85,14 +87,16 @@ export interface MorphFrom { top: number; left: number; width: number; height: n
  * click on it opens the browser as a tab of its own. What it last showed is kept, so coming back paints at once and goes
  * live after.
  */
-export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, onClosed, onEnded }: {
+export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, onComputer, onClosed, onEnded }: {
   bot: Bot; from?: MorphFrom | null; wide: boolean;
+  /** The person's computer whose open browser this is: it isn't closed from here, and its page keeps its own shape. */
+  onComputer?: ComputerInUse;
   /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;
   /** A sign-in card asked the person to take over this browser. */
   signIn?: { url: string; site: string; nonce: number } | null;
   /** The person closed it. */
-  onClosed: () => void;
+  onClosed?: () => void;
   /** The browser closed while shown (idle, or elsewhere). */
   onEnded: () => void;
 }) {
@@ -105,6 +109,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const [attempt, setAttempt] = useState(0);
   const [connected, setConnected] = useState(false);
   const [painted, setPainted] = useState(false);
+  const [ownShape, setOwnShape] = useState(COMPUTER_SCREEN_ASPECT);
   const [control, setControl] = useState<PreviewStreamControl | null>(null);
   const [tabs, setTabs] = useState<readonly StripTab[]>(() => fixtureTabs() ?? (from ? [] : keptView(key).tabs ?? []));
   // the tabs this connection's browser announced: until then a tab id may be the last session's, which it refuses
@@ -292,6 +297,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const heldTab = strip.find((tab) => tab.tabId === selected && tab.held) ?? strip.find((tab) => tab.held) ?? null;
   const shownNav = fixture ? { url: strip.find((tab) => tab.tabId === selected)?.url ?? "", loading: false, canGoBack: true, canGoForward: false } : nav;
   const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
+  const words = onComputer ? t("computer.botUsing", { name: bot.name, computer: onComputer.name })
+    : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
   const lastFrame = keptView(key).frame ?? frame;
 
   const select = (tab: StripTab) => { setPicked(tab.tabId); if (!send({ type: "tabSelect", tabId: tab.tabId })) setPicked(null); };
@@ -301,15 +308,15 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   };
   const openTab = () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id } });
   const closeBrowser = () => {
-    if (fixture) { latest.current.onClosed(); return; }
+    if (fixture) { latest.current.onClosed?.(); return; }
     setClosing(true);
     setError("");
-    closeLocalBrowser(bot.id, bot.threadId).then(() => latest.current.onClosed(), () => { setClosing(false); setError(t("localBrowser.closeFailed")); });
+    closeLocalBrowser(bot.id, bot.threadId).then(() => latest.current.onClosed?.(), () => { setClosing(false); setError(t("localBrowser.closeFailed")); });
   };
 
   return (
     <section ref={sectionRef} data-local-browser="live" data-wide={wide || undefined} aria-label={t("localBrowser.label", { name: bot.name })} className="flex flex-col gap-1.5">
-      {!wide && <BrowserHeader bot={bot} headline={headline} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={openTab} onClose={closeBrowser}
+      {!wide && <BrowserHeader bot={bot} words={words} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={openTab} onClose={onClosed && closeBrowser}
         onKeyboard={phone ? () => surfaceRef.current?.focusPage() : undefined} />}
       <div ref={frameRef} data-local-browser-frame="" className={cn("relative flex w-full flex-col overflow-hidden rounded-[16px] p-1", FRAME_TONE)}>
         <div ref={insideRef} className="flex min-w-0 flex-col">
@@ -322,7 +329,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               if (url) send({ type: "navigate", url });
               else if (text.trim()) setError(t("browser.panel.enterAddress"));
             }} />
-          <div ref={screenRef} data-local-browser-page="" className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
+          <div ref={screenRef} data-local-browser-page="" style={onComputer && { aspectRatio: String(ownShape) }}
+            className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", onComputer ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
             {fixture ? <FixturePage tab={strip.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
               <div data-local-browser-surface={painted ? "painted" : "waiting"} className={cn("absolute inset-0 flex flex-col transition-opacity duration-150 ease-out", !interactive && "pointer-events-none", !painted && "opacity-0")} inert={!interactive || undefined}>
                 <StreamSurface
@@ -337,6 +345,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
                   onMessage={onMessage}
                   quietNotice={() => { if (!opening.current.quiet) return false; opening.current.quiet = false; return true; }}
                   onFirstFrame={() => setPainted(true)}
+                  onViewport={({ width, height }) => setOwnShape(width / height)}
                   onConnectedChange={(next) => { setConnected(next); if (!next) { setHeard(false); setPainted(false); } if (next) { connectedAt.current = Date.now(); setError(""); } }}
                   onUnauthorized={() => { if (stream) setFallback(true); else setAttempt((n) => n + 1); }}
                   onGone={() => { setConnected(false); latest.current.onEnded(); }}
