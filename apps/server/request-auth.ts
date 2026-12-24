@@ -32,6 +32,8 @@ export function madeByPerson(auth: RequestAuth, desktopManaged: boolean): boolea
   return auth.kind === "session" || desktopManaged || (auth.kind === "loopback" && auth.relayedPerson === true);
 }
 
+export const pressedByPerson = (auth: RequestAuth, req: IncomingMessage, desktopManaged: boolean): boolean => madeByPerson(auth, desktopManaged) || fromBrowser(req);
+
 export interface RequestAuthResult {
   auth: RequestAuth | null;
   status: 401 | 403;

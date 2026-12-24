@@ -9,6 +9,8 @@ import { useStore, type Bot } from "@/state/store";
 import { useTeamPeople } from "@/state/team-people";
 import type { ApprovalMode } from "../../../../../../packages/shared/approval-mode";
 import { effectiveOutboundPolicy, reviewsEmail, type OutboundPolicy } from "../../../../../../packages/shared/outbound";
+import { allowedName } from "@/lib/settings-change";
+import { SETTINGS_ALLOW_KEY } from "../../../../../../packages/shared/settings-change";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { CommandAllowlistDialog } from "../../CommandAllowlistDialog";
 import { LocalComputerAutoWarning } from "../../LocalComputerAutoWarning";
@@ -130,8 +132,8 @@ function AlwaysPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
       {entries.length === 0 && <NoteRow>{t("botAccess.always.empty")}</NoteRow>}
       {entries.map((entry) => (
         <div key={entry} className={cn(rowCls, "group/row py-0.5")}>
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px] leading-4 text-ink">{entry}</span>
-          <RowIconButton reveal endsRow icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
+          <span className={cn("min-w-0 flex-1 truncate text-ink", entry === SETTINGS_ALLOW_KEY ? "text-[13px] leading-[18px]" : "font-mono text-[12px] leading-4")}>{allowedName(entry)}</span>
+          <RowIconButton reveal endsRow icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry: allowedName(entry) })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
         </div>
       ))}
     </Card>

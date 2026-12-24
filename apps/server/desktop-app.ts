@@ -16,8 +16,8 @@ const PREFIX = "/api/desktop-app/";
 const ANSWER_WITHIN_MS = 120_000;
 
 export const DESKTOP_APP_COMMANDS = {
-  openAtLogin: { method: "PUT", path: "/api/desktop-app/open-at-login", fields: { on: z.boolean() } },
-  appMenuEntry: { method: "PUT", path: "/api/desktop-app/app-menu-entry", fields: { on: z.boolean() } },
+  openAtLogin: { method: "PUT", path: "/api/desktop-app/open-at-login", fields: { on: z.boolean().optional() } },
+  appMenuEntry: { method: "PUT", path: "/api/desktop-app/app-menu-entry", fields: { on: z.boolean().optional() } },
   islandAndDock: {
     method: "PUT", path: "/api/desktop-app/island-and-dock",
     fields: { island: z.boolean().optional(), dock: z.boolean().optional(), size: z.enum(["small", "medium", "large"]).optional(), display: z.enum(["active", "built-in", "main"]).optional() },

@@ -78,17 +78,16 @@ describe("tako_action", () => {
   }, 120_000);
 
   it("turns a bot's browser on only after the person approves the card naming that bot", async () => {
+    expect((await api(laptopC, "PATCH", `/api/bots/${scout.id}`, { browser: false })).status).toBe(200);
     const turn = duskBotTurn("T30-BROWSER-ON", [
       { tool: "tako_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: true } } },
     ]);
     await expect.poll(openCard, { timeout: 60_000 }).toBeDefined();
     const card = (await openCard())!;
-    expect(card.title).toBe("Turn a bot's browser on or off");
-    expect(card.subtitle).toContain("bot: Scout");
+    expect(card.subtitle).toMatch(/^Scout\n.*Off → On$/u);
     expect(card.subtitle).not.toContain(scout.id);
-    expect((await api(serverA, "POST", `/api/threads/${duskBot.threadId}/respond`, { requestId: card.requestId, behavior: "allow" })).status).toBeLessThan(300);
-    const [on] = await turn;
-    expect(on).toContain("Turn a bot's browser on or off: done.");
+    expect((await api(serverA, "POST", `/api/threads/${duskBot.threadId}/respond`, { requestId: card.requestId, behavior: "allow" }, { "sec-fetch-site": "same-origin", origin: serverA.url })).status).toBeLessThan(300);
+    await turn;
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ browser: true });
   }, 120_000);
 
@@ -99,7 +98,7 @@ describe("tako_action", () => {
     const turn = duskBotTurn(`T30-HOME-${approvalMode}`, [{ tool: "tako_action", arguments: { action: "home.set", input: { home: laptopC.id } }, expectError: true }]);
     await expect.poll(openCard, { timeout: 60_000 }).toBeDefined();
     const card = (await openCard())!;
-    expect(card.subtitle).toContain("device: laptop-c");
+    expect(card.subtitle).toContain("server-a → laptop-c");
     expect(card.subtitle).toMatch(new RegExp(`Webhooks \\(.*Garden ${approvalMode}`, "u"));
     expect((await api(serverA, "POST", `/api/threads/${duskBot.threadId}/respond`, { requestId: card.requestId, behavior: "deny" })).status).toBeLessThan(300);
     expect((await turn)[0]).toContain("did not allow this");
@@ -118,29 +117,26 @@ describe("tako_action", () => {
   }, 120_000);
 
   it("changes a bot that lives on another Device", async () => {
-    const [renamed] = await duskBotTurn("T30-BOT", [
+    await duskBotTurn("T30-BOT", [
       { tool: "tako_action", arguments: { action: "bot.set-color", input: { id: scout.id, color: "teal" } } },
     ]);
-    expect(renamed).toContain("Change a bot's colour: done.");
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ color: "teal" });
     expect((await ownBots(serverA)).some((bot) => bot.id === scout.id)).toBe(false);
   }, 120_000);
 
   it("moves another bot to a sidebar section in the middle of its own turn", async () => {
     const porter: { id: string } = (await api(serverA, "POST", "/api/bots", { name: "Porter" })).body.bot;
-    const [moved] = await duskBotTurn("T30-SECTION", [
+    await duskBotTurn("T30-SECTION", [
       { tool: "tako_action", arguments: { action: "bot.set-section", input: { id: porter.id, section: "Helper" } } },
     ]);
-    expect(moved).toContain("Move a bot to a sidebar section: done.");
     expect((await ownBots(serverA)).find((bot) => bot.id === porter.id)).toMatchObject({ section: "Helper" });
     expect(await openCard()).toBeUndefined();
   }, 120_000);
 
   it("turns a bot's browser off at once, with no card", async () => {
-    const [off] = await duskBotTurn("T30-BROWSER-OFF", [
+    await duskBotTurn("T30-BROWSER-OFF", [
       { tool: "tako_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: false } } },
     ]);
-    expect(off).toContain("Turn a bot's browser on or off: done.");
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ browser: false });
     expect(await openCard()).toBeUndefined();
   }, 120_000);
@@ -188,7 +184,7 @@ describe("tako_action", () => {
       ["mcp.import", { json: JSON.stringify({ mcpServers: { "from-json": { command: "true" } } }) }, /done\./],
       ["mcp.add", { name: "clerks-own", command: "true", bot: clerk.id }, /done\./],
       ["cli.test", { cli: "/nowhere/claude" }, /nowhere/],
-      ["ui.set", { name: "dusk-chat-width", value: "wide" }, /"ok":true/],
+      ["ui.set", { name: "dusk-chat-width", value: "wide" }, /Standard → Wide/],
       ["today", { since: Date.now() - 3_600_000 }, /"minutesSaved"/],
       ["attachment.upload", { type: "image/png", base64: PIXEL }, /\.png"/],
       ["team.import-file", { mode: "add", document: template }, /done\.[\s\S]*"bots":\[/],

@@ -2,6 +2,7 @@ import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
 import { APP_PREF_NAMES, APP_PREF_SETTINGS, isAppPrefSetting } from "../../../packages/shared/app-prefs.ts";
+import type { SettingsChange } from "../../../packages/shared/settings-change.ts";
 import { APP_SETTINGS_PATH } from "../drivers/agents-app-settings-tool.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "../routes/table.ts";
@@ -12,6 +13,7 @@ export interface AppSettingsDeps {
   /** Why this turn may not change the person's preferences (a Team Cloud, a guest, a routine), or null. */
   refusal(botId: string, threadId: string): string | null;
   changed(): void;
+  showChangedSettings(botId: string, threadId: string, change: SettingsChange): void;
   now?: () => number;
 }
 
@@ -42,10 +44,13 @@ export function createAppSettings(deps: AppSettingsDeps) {
       const { pref, values } = APP_PREF_SETTINGS[setting];
       const wanted = value.trim().toLowerCase();
       if (!(values as readonly string[]).includes(wanted)) return ctx.json(ctx.res, 400, { error: `${setting} must be one of ${values.join(", ")}.` });
+      const from = sync.ui()[pref]?.value ?? null;
+      if (from === wanted) return ctx.json(ctx.res, 200, { text: `${setting} is ${wanted} already.` });
       const saved = sync.setUi(pref, wanted, now());
       if (!saved.ok) return ctx.json(ctx.res, 409, { error: `${setting} was changed on another screen a moment ago; list it again before changing it.` });
       deps.changed();
-      return ctx.json(ctx.res, 200, { text: `Set ${setting} to ${wanted}. Every open Tako screen of the person's picks it up now; tell them in one line.` });
+      deps.showChangedSettings(ctx.botId, ctx.threadId, { rows: [{ setting: `screen.${pref}`, from, to: wanted }], byBotId: ctx.botId, applied: true });
+      return ctx.json(ctx.res, 200, { text: `Set ${setting} to ${wanted}. Every open Tako screen of the person's picks it up now, and a card in the chat shows it with Undo; tell them in one line.` });
     },
   };
 }

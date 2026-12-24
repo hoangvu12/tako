@@ -11,6 +11,8 @@ import { useBotMcpServers } from "@/lib/own-mcp-servers";
 import { placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../../../packages/shared/thread-folder";
+import { allowedName } from "@/lib/settings-change";
+import { SETTINGS_ALLOW_KEY } from "../../../../../packages/shared/settings-change";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { Card, NoteRow, pillCls, rowCls } from "../ListRows";
 import { Switch } from "../SettingsPrimitives";
@@ -555,10 +557,10 @@ export function AccessSection({
           <div className="mt-3 divide-y divide-transparent overflow-hidden rounded-lg border border-transparent">
             {alwaysAllow.map((entry) => (
               <div key={entry} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink">{entry}</span>
+                <span className={cn("min-w-0 flex-1 truncate text-[13px] text-ink", entry !== SETTINGS_ALLOW_KEY && "font-mono")}>{allowedName(entry)}</span>
                 <button
                   type="button"
-                  aria-label={t("botAccess.always.remove", { entry })}
+                  aria-label={t("botAccess.always.remove", { entry: allowedName(entry) })}
                   onClick={() => patch({ alwaysAllow: alwaysAllow.filter((key) => key !== entry) })}
                   className="shrink-0 rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-danger/10 hover:text-danger"
                 >

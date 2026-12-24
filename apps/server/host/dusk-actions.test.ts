@@ -1,8 +1,9 @@
 import type { ServerResponse } from "node:http";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DUSK_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { createDuskActions } from "./dusk-actions.ts";
+import { createSettingsCards } from "./settings-card.ts";
 import { CONTROL_REFUSALS, ownerControlRefusal } from "./owner-control.ts";
 
 
@@ -12,7 +13,8 @@ async function run(action: string, input: Record<string, unknown>, readOutside: 
       owned: true, guest: false, locked: false, outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside, writesInstructions,
     }),
     actingAs: () => ({ auth: { kind: "loopback", scopes: ["admin", "client"] }, person: false }),
-    device: () => undefined, nameOf: () => undefined, decided: () => {},
+    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, cardInWords: () => undefined,
+    settings: createSettingsCards({ nameOf: () => undefined, answer: async () => ({ status: 200, body: {} }) }),
     answer: async () => ({ status: 200, body: { ok: true } }),
   });
   let answer: { status: number; body: { text?: string; error?: string } } | undefined;
@@ -23,6 +25,24 @@ async function run(action: string, input: Record<string, unknown>, readOutside: 
   });
   return answer!;
 }
+
+it("asks nothing and changes nothing when it can't read what a setting is now", async () => {
+  const asked = vi.fn(async () => "allow" as const), written = vi.fn(async () => ({ status: 200, body: {} }));
+  const actions = createDuskActions({
+    refusal: () => null, actingAs: () => ({ auth: { kind: "loopback", scopes: ["admin", "client"] }, person: true }),
+    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, cardInWords: () => undefined,
+    settings: createSettingsCards({ nameOf: () => undefined, answer: async () => ({ status: 502, body: { error: "That device is asleep." } }) }),
+    answer: written,
+  });
+  const json = vi.fn();
+  await actions.internal({
+    method: "POST", path: DUSK_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g",
+    json, readBody: async () => ({ action: "bot.set-composio", input: { id: "b2", composio: false } }), ask: asked,
+  });
+  expect(json).toHaveBeenCalledWith(expect.anything(), 502, { error: expect.stringContaining("That device is asleep.") });
+  expect(asked).not.toHaveBeenCalled();
+  expect(written).not.toHaveBeenCalled();
+});
 
 describe("tako_action after the bot read a page", () => {
   it.each([

@@ -13,7 +13,7 @@ This page holds what search doesn't. Quoted words are the app's English labels. 
 - Bot row (right-click): "Pin", "Move to", "Move to device", "Rename bot", "Bot settings", "Archive", "Delete". Section header: "Move up", "Move down".
 - Bot panel (click the bot's name atop its chat): "Details" ("Conversations", "Model": "Use this model for" > "All bots" changes every bot), "Computer" ("Take control"), "Advanced" (the bot's settings).
 - Call: the round button in an empty composer.
-- Chat cards: sign-in > "Take over", then "Done"; a bot wants to use a computer of yours > "Deny", "Always allow", "Allow for this chat"; page > "Share"; document > "Download".
+- Chat cards: sign-in > "Take over", then "Done"; a bot wants to use a computer of yours > "Deny", "Always allow", "Allow for this chat"; page > "Share"; document > "Download"; changed settings > "Undo". "Always allow settings" on a settings card stops that bot asking; take it back under "Permissions" > "Always allowed".
 
 ## Hints for places search finds
 - [Settings › Computer](duskbot://settings/add-computer): "Add a computer" is for SSH; each bot's desktop there has "Restart" and "Remove".

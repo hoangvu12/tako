@@ -26,7 +26,7 @@ import { isClientCancellation } from "../../../../packages/shared/client-cancel"
 /** A proposal (a routine, a skill, a profile, a model, a team setup) needs its full card: the island only opens it. */
 export function answerableInPlace(pending: Pending): boolean {
   const card = pending.message.card;
-  return !(card?.routineRequest || card?.skillRequest || card?.profileRequest || card?.modelRequest || titledCard(card));
+  return !(card?.routineRequest || card?.skillRequest || card?.profileRequest || card?.modelRequest || card?.settingsChange || titledCard(card));
 }
 
 function statusOf(bot: Bot, waiting: boolean, live: TurnLive, visible: Message[]): AmbientStatus {

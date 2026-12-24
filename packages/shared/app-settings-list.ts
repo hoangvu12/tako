@@ -1,0 +1,295 @@
+import type { SETTINGS_PANES } from "./app-places.ts";
+import type { SyncedUiPref } from "./synced-prefs.ts";
+import type { WireBot } from "./wire.ts";
+
+export type SettingShows = "switch" | "text" | "long" | "model" | "named" | "language" | "capitalized" | Readonly<Record<string, string>>;
+
+export interface AppSetting {
+  label: string;
+  settingsPage?: (typeof SETTINGS_PANES)[number]["labelKey"] | "settings.profile.title";
+  shows: SettingShows;
+  whenUnset?: unknown;
+  emptyLabel?: string;
+  alwaysAsks?: true;
+  cannotUndoBecause?: string;
+}
+
+export interface NotOnCard { notOnCard: string }
+
+export type ListedSetting = AppSetting | NotOnCard;
+
+export type ListOf<T> = { readonly [Key in keyof Required<T>]: ListedSetting | { fields: ListOf<NonNullable<T[Key]>> } };
+
+const GENERAL = "settings.section.general";
+const COMPUTER = "settings.simple.page.computer";
+const MODELS = "settings.pane.models";
+const VOICE = "settings.voice.title";
+const ADVANCED = "settings.pane.advanced";
+
+const KEY = { notOnCard: "a key, with its own card" } as const;
+const NO_ROW = { notOnCard: "Settings has no row for it" } as const;
+const STATE = { notOnCard: "what the bot is or does now, not a setting" } as const;
+const SIDEBAR = { notOnCard: "how the sidebar is arranged" } as const;
+const SHARING = { notOnCard: "who can reach the bot, with its own card" } as const;
+const OWN_ACTIONS = { notOnCard: "changed one by one with Actions of its own" } as const;
+
+export const BOT_SETTINGS = {
+  name: { label: "botSettings.identity.name", shows: "text", whenUnset: "" },
+  title: { label: "botSettings.identity.title", shows: "text", whenUnset: "" },
+  description: { label: "botSettings.identity.blurb", shows: "text", whenUnset: "" },
+  soul: { label: "botSettings.simple.instructions", shows: "long", whenUnset: "" },
+  replyStyle: { label: "botSettings.replyStyle.title", shows: { default: "botSettings.replyStyle.default", conversational: "botSettings.replyStyle.conversational" }, whenUnset: "default" },
+  modelSelection: { label: "botPanel.sheet.mainAi", shows: "model" },
+  fallback: { label: "botPanel.backups.title", shows: "model", whenUnset: null, emptyLabel: "botPanel.backupModel.automatic" },
+  limitMode: { label: "botPanel.limitMode.title", shows: { wait: "botPanel.limitMode.wait", ask: "botPanel.limitMode.ask", free: "botPanel.limitMode.free" }, whenUnset: "wait" },
+  color: { label: "botPanel.avatar.colour", shows: {
+    green: "mascotColor.green", blue: "mascotColor.blue", red: "mascotColor.red", orange: "mascotColor.orange", purple: "mascotColor.purple", cyan: "mascotColor.cyan",
+    pink: "mascotColor.pink", yellow: "mascotColor.yellow", teal: "mascotColor.teal", coral: "mascotColor.coral", brown: "mascotColor.brown", silver: "mascotColor.silver",
+    chrome: "mascotColor.chrome", plum: "mascotColor.plum", lavender: "mascotColor.lavender", indigo: "mascotColor.indigo", lime: "mascotColor.lime", grey: "mascotColor.grey",
+  } },
+  look: { label: "botPanel.avatar.item", shows: { plain: "botPanel.none" }, whenUnset: "plain" },
+  takoBody: { label: "botPanel.avatar.body", shows: "capitalized", whenUnset: "regular" },
+  mascotExpression: { label: "botPanel.avatar.face", shows: "capitalized", whenUnset: null, emptyLabel: "botPanel.backupModel.automatic" },
+  voice: { label: "voice.title", shows: "text", whenUnset: "", emptyLabel: "voice.installDefault" },
+  speakReplies: { label: "voice.readReplies", shows: "switch", whenUnset: false },
+  voiceNotes: { label: "voice.notes", shows: "switch", whenUnset: true },
+  notifications: { label: "voice.notifications.title", shows: "switch", whenUnset: true },
+  suggestions: { label: "botSettings.suggestions.title", shows: "switch", whenUnset: true },
+  memoryEnabled: { label: "botSettings.sections.memory", shows: "switch", whenUnset: true },
+  xResearch: { label: "botPanel.sheet.research", shows: "switch", whenUnset: true },
+  browser: { label: "botAccess.browser.title", shows: "switch", whenUnset: true },
+  recordBrowserSteps: { label: "botAccess.recordSteps.title", shows: "switch", whenUnset: false },
+  composio: { label: "botPanel.sheet.appsRow", shows: "switch", whenUnset: true },
+  connectorScopes: { label: "botAccess.scopes.limitLabel", shows: "long", whenUnset: null, alwaysAsks: true },
+  connectorTools: { label: "botAccess.grants.header", shows: "long", whenUnset: null, alwaysAsks: true },
+  toolScope: { label: "botAccess.tools.title", shows: "long", whenUnset: null, alwaysAsks: true },
+  mcpServers: { label: "settings.advanced.apps.mcp", shows: "long", whenUnset: null, alwaysAsks: true },
+  mcpServersOff: { label: "botPanel.sheet.serverOffHere", shows: "long", whenUnset: null, alwaysAsks: true },
+  computer: { label: "routines.inline.worksOn", shows: { local: "place.local", cloud: "place.cloud", vm: "place.vm", browser: "place.browser", off: "place.off" }, whenUnset: null, emptyLabel: "place.auto", alwaysAsks: true },
+  autoStartVps: { label: "botAccess.cloud.startVps", shows: "switch", whenUnset: true },
+  cwd: { label: "botPanel.page.folder", shows: "text", whenUnset: null, emptyLabel: "botPanel.ui.botAccessFolderPrivate", alwaysAsks: true },
+  section: { label: "botPanel.page.team", shows: "text", whenUnset: null, emptyLabel: "sidebar.grok.unassigned" },
+  approvalMode: { label: "botPanel.ui.permissionsApprovalTitle", shows: { ask: "approvalMode.ask.label", edits: "approvalMode.edits.label", auto: "approvalMode.auto.label", full: "approvalMode.full.label", custom: "approvalMode.custom.label" }, whenUnset: "ask", alwaysAsks: true },
+  approvePeerComms: { label: "botPanel.sheet.peersRow", shows: "switch", whenUnset: false, alwaysAsks: true },
+  peers: { label: "botPanel.sheet.peers", shows: "named", whenUnset: null, emptyLabel: "model.picker.allBots", alwaysAsks: true },
+  readsOtherChats: { label: "permissions.readsOtherChats.title", shows: "switch", whenUnset: true, alwaysAsks: true },
+  chiefOfStaff: { label: "botPanel.ui.permissionsChiefTitle", shows: "switch", whenUnset: false, alwaysAsks: true, cannotUndoBecause: "the bot that was Chief before lost the role" },
+
+  alwaysAllow: { notOnCard: "what a bot no longer asks about, with its own card" },
+  outbound: { notOnCard: "only the person changes it" },
+  emailReview: { notOnCard: "only the person changes it" },
+  autoApprove: { notOnCard: "the older half of approvalMode" },
+  visibility: SHARING,
+  access: SHARING,
+  yourAccess: SHARING,
+  onlyPeopleAdded: SHARING,
+  avatarUrl: { notOnCard: "a picture, not a value" },
+  avatarCrop: { notOnCard: "a picture, not a value" },
+  avatarZoom: { notOnCard: "a picture, not a value" },
+  avatarFocusX: { notOnCard: "a picture, not a value" },
+  avatarFocusY: { notOnCard: "a picture, not a value" },
+  mascotFaceColor: NO_ROW,
+  mascotBody: { notOnCard: "read from older versions only" },
+  cloudBackend: { notOnCard: "there is one cloud backend" },
+  vpsAlias: { notOnCard: "moves the bot's desktop to another server, with its own card" },
+  browserProfile: { notOnCard: "whose sign-ins the bot uses, with its own card" },
+  parkDirectMessages: NO_ROW,
+  cacheKeepWarm: NO_ROW,
+  helperModel: NO_ROW,
+  memoryUpkeep: NO_ROW,
+  skillsOn: OWN_ACTIONS,
+  skillsOff: OWN_ACTIONS,
+  projects: OWN_ACTIONS,
+  playbooks: OWN_ACTIONS,
+  installedPackage: STATE,
+  pinned: SIDEBAR,
+  hidden: SIDEBAR,
+  sidebarHidden: SIDEBAR,
+  unread: STATE,
+  pinnedMessageId: STATE,
+  id: STATE,
+  threadId: STATE,
+  mainThreadId: STATE,
+  tasks: STATE,
+  soulHash: STATE,
+  soulDrift: STATE,
+  waitingForTeammates: STATE,
+  rewound: STATE,
+  movedTo: STATE,
+  createdBy: STATE,
+  createdAt: STATE,
+  reportsTo: STATE,
+  defaultBot: STATE,
+  welcomed: STATE,
+  busy: STATE,
+  activity: STATE,
+} as const satisfies ListOf<WireBot>;
+
+const TALKING = { casual: "settings.talkingStyle.casual", warm: "settings.talkingStyle.warm", native: "settings.talkingStyle.native" } as const;
+const PROGRESS = { human: "settings.voice.progress.human", detailed: "settings.voice.progress.detailed", off: "settings.voice.progress.off" } as const;
+const EFFORT = {
+  none: "model.effort.none", low: "model.effort.low", medium: "model.effort.medium", high: "model.effort.high", xhigh: "model.effort.xhigh", max: "model.effort.max",
+} as const;
+const advanced = <const Label extends string>(label: Label) => ({ label, settingsPage: ADVANCED, shows: "switch" }) as const;
+
+export const CONFIG_SETTINGS = {
+  language: { label: "settings.language.title", settingsPage: GENERAL, shows: "language", whenUnset: "", emptyLabel: "settings.language.system" },
+  talkingStyle: { label: "settings.talkingStyle.title", settingsPage: GENERAL, shows: TALKING, whenUnset: "warm" },
+  spokenProgress: { label: "settings.voice.progress", settingsPage: VOICE, shows: PROGRESS, whenUnset: "human" },
+  defaultModelSelection: { label: "settings.newBotModel.title", settingsPage: MODELS, shows: "model" },
+  newBots: { fields: { effort: { label: "settings.newBotEffort.title", settingsPage: MODELS, shows: EFFORT, whenUnset: null, emptyLabel: "settings.newBotEffort.default" } } },
+  newBotDefaults: { label: "settings.advanced.bots.defaults", settingsPage: "settings.pane.bots", shows: "long", alwaysAsks: true },
+  automaticRecovery: { label: "settings.recovery.title", settingsPage: MODELS, shows: "model", whenUnset: { enabled: false }, emptyLabel: "botPanel.sheet.off" },
+  anthropic: { fields: { key: KEY, url: KEY, everyClaudeBot: { label: "keys.anthropic.everyBot", settingsPage: MODELS, shows: "switch", whenUnset: true } } },
+  profile: { fields: {
+    name: { label: "settings.profile.nameLabel", settingsPage: "settings.profile.title", shows: "text", whenUnset: "" },
+    aboutMe: { label: "settings.profile.forBots", settingsPage: "settings.profile.title", shows: "long", whenUnset: "" },
+    email: NO_ROW,
+    avatarUrl: { notOnCard: "a picture, not a value" },
+    accountName: { notOnCard: "read from the person's account" },
+    accountFace: { notOnCard: "read from the person's account" },
+  } },
+  tts: { fields: {
+    provider: { label: "voice.engine", settingsPage: VOICE, shows: { elevenlabs: "voice.elevenlabs.label", fish: "voice.fish.label", xai: "voice.grok.label", chatterbox: "voice.chatterboxLocal", system: "voice.macBuiltIn" }, cannotUndoBecause: "every bot's own voice was cleared with it" },
+    voice: { label: "voice.title", settingsPage: VOICE, shows: "text", whenUnset: "" },
+    model: { label: "settings.voice.model", settingsPage: VOICE, shows: "text", whenUnset: "" },
+    fishModel: { label: "voice.fish.model", settingsPage: VOICE, shows: "text", whenUnset: "s2.1-pro" },
+    baseUrl: { label: "voice.chatterboxServer", settingsPage: VOICE, shows: "text", whenUnset: "", alwaysAsks: true },
+    key: KEY, fishKey: KEY, geminiKey: KEY, deepgramKey: KEY, cartesiaKey: KEY, assemblyAiKey: KEY,
+  } },
+  features: { fields: {
+    quickUpdates: { label: "settings.quickUpdates.title", settingsPage: GENERAL, shows: "switch" },
+    compactIdleChats: { label: "settings.compactIdleChats.title", settingsPage: GENERAL, shows: "switch" },
+    suggestions: { label: "settings.suggestions.title", settingsPage: GENERAL, shows: "switch" },
+    browser: { label: "settings.experimental.browser", settingsPage: COMPUTER, shows: "switch" },
+    skillAuthoring: advanced("settings.experimental.skillAuthoring"),
+    advancedMode: advanced("settings.advancedMode.title"),
+    advancedSteps: advanced("settings.advancedTab.steps"),
+    threadSteps: advanced("settings.advancedTab.threadSteps"),
+    advancedModelName: advanced("settings.advancedTab.model"),
+    advancedTurnUsage: advanced("settings.advancedTab.usage"),
+    advancedTurnTiming: advanced("settings.advancedTab.timing"),
+    advancedStopStep: advanced("settings.advancedTab.stopStep"),
+    advancedStopInComposer: advanced("settings.advancedTab.stopButton"),
+    advancedTrace: advanced("settings.advancedTab.trace"),
+    acpPlanLines: advanced("settings.advancedTab.plans"),
+    showToolCalls: NO_ROW,
+    replySources: NO_ROW,
+    llmThreadTitles: NO_ROW,
+    smartSetupChoices: NO_ROW,
+    agentsToolBridge: NO_ROW,
+    suggestionsPerDay: NO_ROW,
+    routineWakeAgain: NO_ROW,
+  } },
+  browserEngine: { notOnCard: "how bots' browsers run, with its own card" },
+  browserProfiles: { notOnCard: "deleting one erases its sign-ins, so it keeps its own card" },
+  localVm: { notOnCard: "how private desktops run, with its own card" },
+  vps: { notOnCard: "how the server's desktops run, with its own card" },
+  xai: KEY, mistral: KEY, cerebras: KEY, treg: KEY, groq: KEY, greenference: KEY, meta: KEY, deepseek: KEY, openai: KEY, openrouter: KEY,
+  openaiCompat: KEY, opencodeGo: KEY, live: KEY, imageGen: KEY,
+  instances: OWN_ACTIONS,
+  voiceInput: { notOnCard: "what listens on each device, chosen there" },
+  mcpServers: OWN_ACTIONS,
+  onboarding: { notOnCard: "how far the first run got" },
+  defaultModelChosen: { notOnCard: "set by the server beside defaultModelSelection" },
+  customDomain: NO_ROW,
+  cliStartup: NO_ROW,
+  decisions: NO_ROW,
+  loopGuard: NO_ROW,
+  safetyFloor: NO_ROW,
+  mcp: NO_ROW,
+  threads: NO_ROW,
+  context: NO_ROW,
+  memory: NO_ROW,
+  helper: NO_ROW,
+} as const;
+
+const ON_OR_OFF = { 1: "botPanel.sheet.on", 0: "botPanel.sheet.off" } as const;
+
+export const SCREEN_SETTINGS = {
+  "dusk-skin": { label: "settings.theme.title", settingsPage: GENERAL, shows: { system: "settings.simple.theme.system", grok: "settings.theme.light", "grok-dark": "settings.theme.dark" }, whenUnset: null, emptyLabel: "settings.simple.theme.system" },
+  "dusk-font": { label: "settings.font.title", settingsPage: GENERAL, shows: { skin: "settings.font.theme", system: "settings.language.system" }, whenUnset: null, emptyLabel: "settings.font.theme" },
+  "dusk-chat-width": { label: "settings.chatWidth.title", settingsPage: GENERAL, shows: { standard: "settings.chatWidth.standard", wide: "settings.chatWidth.wide", full: "settings.chatWidth.full" }, whenUnset: null, emptyLabel: "settings.chatWidth.standard" },
+  "dusk-send-key": { label: "settings.sendKey.title", settingsPage: GENERAL, shows: "capitalized", whenUnset: "enter" },
+  "dusk-language": { label: "settings.language.title", settingsPage: GENERAL, shows: "language", whenUnset: null, emptyLabel: "settings.language.system" },
+  "dusk-follow-up-v2": { label: "settings.followUp.title", settingsPage: GENERAL, shows: { steer: "settings.followUp.steer", queue: "settings.followUp.queue" }, whenUnset: "steer" },
+  "dusk-finished-notifications": { label: "settings.deviceNotifications.title", settingsPage: GENERAL, shows: ON_OR_OFF, whenUnset: "1" },
+  "dusk-notification-sounds": { label: "settings.notificationSound.title", settingsPage: GENERAL, shows: ON_OR_OFF, whenUnset: "1" },
+  "dusk-notification-sound": { label: "settings.notificationSound.title", settingsPage: GENERAL, shows: {
+    "open-blip": "settings.notificationSound.openBlip", tick: "settings.notificationSound.tick", "double-tick": "settings.notificationSound.doubleTick",
+    "chime-a": "settings.notificationSound.chimeA", "chime-b": "settings.notificationSound.chimeB",
+  }, whenUnset: "chime-b" },
+  "dusk-show-run-card": NO_ROW,
+  "dusk-color-user-bubbles": NO_ROW,
+  "dusk-halloween-dress": NO_ROW,
+  "duskbot.callMode.v1": NO_ROW,
+  "duskbot.sidebarDensity": SIDEBAR,
+  "duskbot.sidebarCollapsedSections.v1": SIDEBAR,
+  "duskbot.sidebarSectionOrder.v1": SIDEBAR,
+  "duskbot.sidebarSectionOrder.simple.v1": SIDEBAR,
+  "duskbot.starredModels.v1": NO_ROW,
+  "duskbot.aiOrder.v1": NO_ROW,
+} as const satisfies Record<SyncedUiPref, ListedSetting>;
+
+export const DEVICE_SETTINGS = {
+  name: { label: "settings.devices.name", shows: "text" },
+  alwaysOn: { label: "settings.devices.alwaysOn", shows: "switch" },
+} as const satisfies Record<string, AppSetting>;
+
+export const DESKTOP_SETTINGS = {
+  "open-at-login": { on: { label: "settings.openAtLogin.title", settingsPage: GENERAL, shows: "switch" } },
+  "app-menu-entry": { on: { label: "settings.appMenuEntry.title", settingsPage: GENERAL, shows: "switch" } },
+  "island-and-dock": {
+    island: { label: "settings.ambient.island.title", settingsPage: GENERAL, shows: "switch" },
+    dock: { label: "settings.ambient.dock.title", settingsPage: GENERAL, shows: "switch" },
+    size: { label: "settings.ambient.size.title", settingsPage: GENERAL, shows: { small: "settings.ambient.size.small", medium: "settings.ambient.size.medium", large: "settings.ambient.size.large" } },
+    display: { label: "settings.ambient.display.title", settingsPage: GENERAL, shows: { active: "settings.ambient.display.active", "built-in": "settings.ambient.display.built-in", main: "settings.ambient.display.main" } },
+  },
+  "talk-shortcut": {
+    enabled: { label: "settings.talk.title", settingsPage: GENERAL, shows: "switch" },
+    key: { label: "settings.talk.keyAria", settingsPage: GENERAL, shows: "capitalized" },
+  },
+  "keep-awake": {
+    keepAwake: { label: "automations.wake", settingsPage: COMPUTER, shows: "switch" },
+    pluggedIn: { label: "routines.sleep.awake", settingsPage: COMPUTER, shows: "switch" },
+  },
+  "shared-files/outputs": { enabled: { notOnCard: "what other devices may read here, with its own card" } },
+  "workspaces/color": { swatch: NO_ROW },
+  "local-control": { on: { notOnCard: "lets bots use this computer, with its own card" } },
+} as const satisfies Record<string, Record<string, ListedSetting>>;
+
+export const HOME_SETTING = { label: "settings.home.device", settingsPage: COMPUTER, shows: "named" } as const satisfies AppSetting;
+export const BOT_DEVICE_SETTING = { label: "deviceMenu.device", shows: "named" } as const satisfies AppSetting;
+
+type Labels<T> = T extends { label: infer Label extends string; shows: infer Shows }
+  ? Label | (T extends { emptyLabel: infer Empty extends string } ? Empty : never) | (T extends { settingsPage: infer Place extends string } ? Place : never) | (Shows extends string ? never : Extract<Shows[keyof Shows], string>)
+  : T extends { notOnCard: string } ? never
+    : T extends object ? { [Key in keyof T]: Labels<T[Key]> }[keyof T] : never;
+
+type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
+  | typeof HOME_SETTING | typeof BOT_DEVICE_SETTING;
+export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "settingsCard.everyChat";
+
+const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
+
+function flat(prefix: string, list: object): Array<[string, ListedSetting]> {
+  return Object.entries(list).flatMap(([name, entry]: [string, object]) => {
+    if (!isGroup(entry)) return [[`${prefix}.${name}`, entry as ListedSetting]];
+    return flat(`${prefix}.${name}`, "fields" in entry ? entry.fields! : entry);
+  });
+}
+
+const EVERY = new Map<string, ListedSetting>([
+  ...flat("bot", BOT_SETTINGS), ...flat("config", CONFIG_SETTINGS), ...flat("screen", SCREEN_SETTINGS), ...flat("device", DEVICE_SETTINGS), ...flat("desktop", DESKTOP_SETTINGS),
+  ["home.home", HOME_SETTING], ["bot-device.deviceId", BOT_DEVICE_SETTING],
+]);
+
+export function appSetting(id: string): AppSetting | undefined {
+  const listed = EVERY.get(id);
+  return listed && "label" in listed ? listed : undefined;
+}
+
+export const SETTING_LABELS: ReadonlySet<string> = new Set([
+  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer", "settingsCard.everyChat",
+  ...[...EVERY.values()].flatMap((entry) => ("label" in entry ? [entry.label, ...(entry.emptyLabel ? [entry.emptyLabel] : []), ...(entry.settingsPage ? [entry.settingsPage] : []), ...(typeof entry.shows === "object" ? Object.values(entry.shows) : [])] : [])),
+]);
