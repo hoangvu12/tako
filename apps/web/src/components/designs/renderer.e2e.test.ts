@@ -166,7 +166,7 @@ describe.skipIf(!enabled).each([
       const meanwhile = await picture();
       letCome();
       await call("settled");
-      expect(await call("difference", meanwhile, await picture())).toBeLessThan(0.002);
+      expect(await call("difference", meanwhile, await picture())).toBeLessThan(0.0005);
     });
 
     it("comes by itself after its worker could not be loaded", async () => {
