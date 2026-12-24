@@ -29,15 +29,18 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
   const { state, dispatch } = useStore();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [making, setMaking] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ id: string; reason: string } | null>(null);
   const team = useTeamPeople();
   useEffect(() => { if (!window.duskDesktop?.remoteClient?.active) prefetchBotDefaults(); }, []);
+  const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
   const ask = (id: string | null) => { setConfirming(id); onDialog(id !== null); };
   // one click makes the bot, as Grok's create does; it is tuned afterwards in its settings
   const add = async (id: string, allowLocalAuto = false) => {
     const ready = readyBot(id);
     if (!ready || making || state.botCreationPending) return;
+    setFailure(null);
     // a paired device may not read the host's New bot defaults the bot is filled from
-    if (window.duskDesktop?.remoteClient?.active) { dispatch({ type: "newBot", onCreated: onAdded }); return; }
+    if (window.duskDesktop?.remoteClient?.active) { dispatch({ type: "newBot", onCreated: onAdded, onError: (reason) => fail(id, reason) }); return; }
     setMaking(id);
     dispatch({ type: "botCreationPending", on: true });
     let draft: BotCreationDraft | undefined;
@@ -54,7 +57,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
       announceNewBot(dispatch, bot, warnings, { template: ready.id });
       onAdded(bot);
     } catch (cause) {
-      dispatch({ type: "error", message: friendlyError(cause) });
+      fail(id, friendlyError(cause));
     } finally {
       draft?.dispose();
       dispatch({ type: "botCreationPending", on: false });
@@ -80,7 +83,9 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
         <MausAvatar color={bot.look.color} size={32} animated={false} label={bot.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <h4 className="m-0 truncate text-[13px] font-medium leading-[18px] text-ink">{bot.name}</h4>
-          <p className="m-0 truncate text-[13px] leading-[18px] text-ink/68">{bot.title} · {t(CATEGORY_KEYS[bot.category])}</p>
+          {failure?.id === bot.id
+            ? <p role="alert" className="m-0 break-words text-[13px] leading-[18px] text-danger">{failure.reason}</p>
+            : <p className="m-0 truncate text-[13px] leading-[18px] text-ink/68">{bot.title} · {t(CATEGORY_KEYS[bot.category])}</p>}
         </div>
         <button type="button" onClick={() => void add(bot.id)} disabled={making !== null} aria-busy={making === bot.id || undefined}
           aria-label={t("readyBots.addAria", { name: bot.name, title: bot.title })}

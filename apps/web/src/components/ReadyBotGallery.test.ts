@@ -81,6 +81,20 @@ describe("ready-made bots gallery", () => {
     expect(opened.dispatch).toHaveBeenLastCalledWith({ type: "botCreationPending", on: false });
   });
 
+  it("says on the bot's own card why it could not be made, until Add is pressed again", async () => {
+    made.create.mockRejectedValueOnce(new Error("The folder is gone"));
+    const card = () => host.querySelector('[data-ready-bot="bookkeeper"]')!;
+    render();
+    flushSync(() => button("Add Penny, Bookkeeper").click());
+    await vi.waitFor(() => expect(card().querySelector("[role=alert]")?.textContent).toBe("The folder is gone"));
+    expect(host.querySelectorAll("[role=alert]")).toHaveLength(1);
+    expect(onAdded).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(button("Add Penny, Bookkeeper").disabled).toBe(false));
+    flushSync(() => button("Add Penny, Bookkeeper").click());
+    await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith({ id: "new-bot", name: "Penny" }));
+    expect(host.querySelector("[role=alert]")).toBeNull();
+  });
+
   it("asks in place before a bot that would approve its own work on this computer, then makes it with that yes", async () => {
     made.defaults = { profile: { approvalMode: "auto", computer: "local" }, memory: {}, skills: [], routines: [] };
     render();
@@ -94,12 +108,15 @@ describe("ready-made bots gallery", () => {
     expect(made.create.mock.calls[0][0].consent).toEqual({ acknowledgeLocalAuto: true });
   });
 
-  it("on a paired device, which cannot read the host's defaults, makes the bot at once", () => {
+  it("on a paired device, which cannot read the host's defaults, makes the bot at once and says on its card when that fails", () => {
     vi.stubGlobal("duskDesktop", { remoteClient: { active: true } });
     render();
     flushSync(() => button("Add Penny, Bookkeeper").click());
     expect(opened.props).toBeNull();
-    expect(opened.dispatch).toHaveBeenCalledWith({ type: "newBot", onCreated: onAdded });
+    const request = opened.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "newBot");
+    expect(request.onCreated).toBe(onAdded);
+    flushSync(() => request.onError("The host is offline"));
+    expect(host.querySelector('[data-ready-bot="bookkeeper"] [role=alert]')?.textContent).toBe("The host is offline");
   });
 
   it("gives Templates its keys back when the question is declined, and makes nothing", async () => {
