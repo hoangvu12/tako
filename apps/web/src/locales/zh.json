@@ -4619,6 +4619,7 @@
   "connectApps.email.leaving": "机器人将无法再从这个邮箱收信或发信。",
   "connectApps.replaced": "新邮箱在 Tako 自带的邮件中连接",
   "connectApps.replaced.hint": "它可以读取、发送、移动和标记邮件。这个连接会一直可用，直到你断开。",
+  "connectApps.replaced.hint.ranOut": "它可以读取、发送、移动和标记邮件。",
   "connectApps.replaced.open": "打开邮件",
   "connectApps.x.billed": "调用费用从你的 treg 余额中扣除",
   "connectApps.x.leaving": "在你重新添加密钥之前，机器人无法搜索 X。",

@@ -65,6 +65,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
   const flow = listing && connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
   const tokenAccounts = entry.kind === "token" ? tokens.accounts(entry.id) : [];
   const working = [...accounts, ...tokenAccounts].filter((account) => !account.needsReconnect).length + vendorAccounts.filter((account) => account.signedIn).length;
+  const ranOut = accounts.length > 0 && working === 0;
   const [workingBefore, setWorkingBefore] = useState(working);
   if (working !== workingBefore) {
     setWorkingBefore(working);
@@ -121,7 +122,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
       {unread && unreadCard}
       {REPLACED_BY_EMAIL.has(entry.id) && (
         <Group>
-          <ActionRow name={<span className="whitespace-normal">{t("connectApps.replaced")}</span>} hint={t("connectApps.replaced.hint")}>
+          <ActionRow name={<span className="whitespace-normal">{t("connectApps.replaced")}</span>} hint={t(ranOut ? "connectApps.replaced.hint.ranOut" : "connectApps.replaced.hint")}>
             <Pill label={t("connectApps.replaced.open")} tone="primary" onClick={() => onOpen(EMAIL)} />
           </ActionRow>
         </Group>

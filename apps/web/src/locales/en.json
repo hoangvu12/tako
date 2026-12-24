@@ -6107,6 +6107,7 @@
   "connectApps.email.leaving": "Bots can't read or send from it any more.",
   "connectApps.replaced": "New mailboxes connect in Tako's own Email",
   "connectApps.replaced.hint": "It reads, sends, moves and marks mail. This connection keeps working until you disconnect it.",
+  "connectApps.replaced.hint.ranOut": "It reads, sends, moves and marks mail.",
   "connectApps.replaced.open": "Open Email",
   "connectApps.x.billed": "Calls are billed to your treg balance",
   "connectApps.x.leaving": "Bots can't search X until you add a key again.",

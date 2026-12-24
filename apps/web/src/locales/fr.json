@@ -2587,6 +2587,7 @@
   "connectApps.email.leaving": "Les bots ne pourront plus lire ni envoyer depuis cette boîte.",
   "connectApps.replaced": "Les nouvelles boîtes se connectent dans l’app Email de Tako",
   "connectApps.replaced.hint": "Elle lit, envoie, déplace et marque les e-mails. Cette connexion continue de fonctionner jusqu’à ce que tu la déconnectes.",
+  "connectApps.replaced.hint.ranOut": "Elle lit, envoie, déplace et marque les e-mails.",
   "connectApps.replaced.open": "Ouvrir Email",
   "connectApps.x.billed": "Les appels sont débités de ton solde treg",
   "connectApps.x.leaving": "Les bots ne pourront plus chercher sur X tant que tu n'ajoutes pas de clé.",

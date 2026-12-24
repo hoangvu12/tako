@@ -662,6 +662,8 @@ describe("IMAP, which Tako's own Email took the place of", () => {
     connectedImap({ needsReconnect: true });
     await open({ kind: "detail", id: "imap" });
     expect(button("Sign in again to IMAP as Shop mail")).toBeUndefined();
+    expect(dialog().textContent).toContain("It reads, sends, moves and marks mail.");
+    expect(dialog().textContent).not.toContain("keeps working");
     await press("Open Email");
     expect(headings()).toContain("Email");
     await open({ kind: "home" });

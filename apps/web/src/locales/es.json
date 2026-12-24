@@ -5370,6 +5370,7 @@
   "connectApps.email.leaving": "Los bots ya no podrán leer ni enviar desde él.",
   "connectApps.replaced": "Los buzones nuevos se conectan en Correo, de Tako",
   "connectApps.replaced.hint": "Lee, envía, mueve y marca correos. Esta conexión sigue funcionando hasta que la desconectes.",
+  "connectApps.replaced.hint.ranOut": "Lee, envía, mueve y marca correos.",
   "connectApps.replaced.open": "Abrir Correo",
   "connectApps.x.billed": "Las llamadas se cobran de tu saldo de treg",
   "connectApps.x.leaving": "Los bots no podrán buscar en X hasta que vuelvas a añadir una clave.",

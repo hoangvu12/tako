@@ -4584,6 +4584,7 @@
   "connectApps.email.leaving": "Boty nie będą już mogły odbierać ani wysyłać z tej skrzynki.",
   "connectApps.replaced": "Nowe skrzynki łączysz w Email w Tako",
   "connectApps.replaced.hint": "Czyta, wysyła, przenosi i oznacza wiadomości. To połączenie działa, dopóki go nie odłączysz.",
+  "connectApps.replaced.hint.ranOut": "Czyta, wysyła, przenosi i oznacza wiadomości.",
   "connectApps.replaced.open": "Otwórz Email",
   "connectApps.x.billed": "Wywołania są opłacane z Twojego salda treg",
   "connectApps.x.leaving": "Boty nie będą mogły przeszukiwać X, dopóki znów nie dodasz klucza.",

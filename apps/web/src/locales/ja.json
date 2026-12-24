@@ -4606,6 +4606,7 @@
   "connectApps.email.leaving": "ボットはここから受信も送信もできなくなります。",
   "connectApps.replaced": "新しいメールボックスは Tako の Email で接続します",
   "connectApps.replaced.hint": "Email はメールの閲覧、送信、移動、マーク付けができます。この接続は、切断するまで引き続き使えます。",
+  "connectApps.replaced.hint.ranOut": "Email はメールの閲覧、送信、移動、マーク付けができます。",
   "connectApps.replaced.open": "Email を開く",
   "connectApps.x.billed": "呼び出しの料金は treg の残高から支払われます",
   "connectApps.x.leaving": "もう一度キーを追加するまで、ボットは X を検索できません。",

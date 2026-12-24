@@ -2586,6 +2586,7 @@
   "connectApps.email.leaving": "बॉट अब इससे पढ़ या भेज नहीं सकेंगे।",
   "connectApps.replaced": "नए मेलबॉक्स Tako के अपने Email में कनेक्ट होते हैं",
   "connectApps.replaced.hint": "Email मेल पढ़ता, भेजता, दूसरे फ़ोल्डर में ले जाता और चिह्नित करता है। यह कनेक्शन तब तक काम करता रहेगा जब तक आप इसे डिस्कनेक्ट नहीं करते।",
+  "connectApps.replaced.hint.ranOut": "Email मेल पढ़ता, भेजता, दूसरे फ़ोल्डर में ले जाता और चिह्नित करता है।",
   "connectApps.replaced.open": "Email खोलें",
   "connectApps.x.billed": "कॉल का शुल्क आपके treg बैलेंस से कटता है",
   "connectApps.x.leaving": "जब तक आप फिर से कुंजी नहीं जोड़ते, बॉट X पर खोज नहीं कर सकते।",

@@ -3548,6 +3548,7 @@
   "connectApps.email.leaving": "機器人將無法再從這個信箱收信或寄信。",
   "connectApps.replaced": "新信箱在 Tako 內建的郵件中連結",
   "connectApps.replaced.hint": "它可以讀取、傳送、移動和標記郵件。這個連線會繼續運作，直到你中斷為止。",
+  "connectApps.replaced.hint.ranOut": "它可以讀取、傳送、移動和標記郵件。",
   "connectApps.replaced.open": "開啟郵件",
   "connectApps.x.billed": "呼叫費用會從你的 treg 餘額扣除",
   "connectApps.x.leaving": "在你重新新增金鑰之前，機器人無法搜尋 X。",

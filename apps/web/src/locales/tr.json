@@ -3883,6 +3883,7 @@
   "connectApps.email.leaving": "Botlar artık buradan okuyamaz ve gönderemez.",
   "connectApps.replaced": "Yeni posta kutuları Tako'nun kendi Email'inde bağlanır",
   "connectApps.replaced.hint": "E-postaları okur, gönderir, taşır ve işaretler. Bu bağlantı, sen kesene kadar çalışmaya devam eder.",
+  "connectApps.replaced.hint.ranOut": "E-postaları okur, gönderir, taşır ve işaretler.",
   "connectApps.replaced.open": "Email'i aç",
   "connectApps.x.billed": "Çağrılar treg bakiyenden ödenir",
   "connectApps.x.leaving": "Yeniden anahtar ekleyene kadar botlar X'te arama yapamaz.",

@@ -3883,6 +3883,7 @@
   "connectApps.email.leaving": "Bot không thể đọc hay gửi thư từ hộp thư này nữa.",
   "connectApps.replaced": "Hộp thư mới được kết nối trong Email của Tako",
   "connectApps.replaced.hint": "Email đọc, gửi, di chuyển và đánh dấu thư. Kết nối này vẫn hoạt động cho đến khi bạn ngắt.",
+  "connectApps.replaced.hint.ranOut": "Email đọc, gửi, di chuyển và đánh dấu thư.",
   "connectApps.replaced.open": "Mở Email",
   "connectApps.x.billed": "Lượt gọi được trừ vào số dư treg của bạn",
   "connectApps.x.leaving": "Bot không thể tìm trên X cho đến khi bạn thêm lại khóa.",
