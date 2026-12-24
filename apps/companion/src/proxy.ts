@@ -96,8 +96,8 @@ export interface CompanionEndpointSnapshot {
 /** Headers only: an SSE stream deliberately never ends, so the body has no
  * deadline. */
 const HEADERS_TIMEOUT_MS = 30_000;
-// Must outlast the server's 90-second private-save deadline and its search for
-// a mailbox's servers, and stay inside the hosted proxy's.
+// Must outlast the server's 90-second private-save deadline and stay inside
+// the hosted proxy's.
 const PHONE_SECRET_HEADERS_TIMEOUT_MS = 105_000;
 const PHONE_SECRET_PATH = /^\/api\/(?:bots\/[\w-]+\/secret-cards\/[\w-]+\/(?:provide|save)|email\/accounts)(?:\?|$)/;
 

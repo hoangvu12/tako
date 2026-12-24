@@ -44,7 +44,6 @@ export interface ConnectedAccount {
   needsReconnect?: true;
 }
 
-/** Apps whose work Tako's own Email does: only a person who connected one still has it. */
 export const REPLACED_BY_EMAIL: ReadonlySet<string> = new Set(["imap", "smtp"]);
 
 export const offeredApps = (apps: readonly AppListing[], accounts: readonly ConnectedAccount[]): AppListing[] =>

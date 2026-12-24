@@ -1,6 +1,5 @@
 // Owner/admin routes for the person's mailboxes. A client session never reaches these: request-auth denies any route not
-// on its allow-list. No answer ever carries a password, and from any client but this computer's own app one arrives sealed
-// (apps/server/sealed-fields.ts) for the address and the servers it is sent with.
+// on its allow-list. No answer ever carries a password.
 import { z } from "zod";
 
 import { emailSealTarget } from "../../../packages/shared/email.ts";

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the Email tests that need a real mail server, against Postfix and Dovecot in Docker: pnpm test:mail
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../.."

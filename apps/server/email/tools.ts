@@ -1,5 +1,3 @@
-// The Email tools: small flat inputs validated against their advertised schema. Reads say so in their annotations, so an
-// engine's normal approval quiets them and asks about a change or a send.
 import type { ValidateFunction } from "ajv";
 
 import { EMAIL_READ_TOOL_NAMES, EMAIL_TOOL_NAMES, type EmailToolName } from "../../../packages/shared/email.ts";

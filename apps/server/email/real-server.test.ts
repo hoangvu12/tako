@@ -1,5 +1,3 @@
-// The Email connector against a real mail server (Postfix and Dovecot in Docker): odd headers, UTF-8 subjects, a PDF, moves,
-// marks and a real send. `pnpm test:mail` starts that server and runs this file.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
