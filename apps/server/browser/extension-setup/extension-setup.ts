@@ -66,13 +66,13 @@ export class ExtensionSetup {
       this.#folder.write(this.#options.source, this.#options.relay);
       await setRegistryDefault(key, this.#folder.hostManifest);
       if (extensionState(name, id) === "on" && await waitFor(() => this.#isConnected(name) || null, RECONNECT_MS)) return;
-      const state = extensionState(name, id);
-      if (state === "switched-off-by-person") throw new SetupProblem(state);
-      await new ExtensionLoader({ desktop: this.#options.desktop, browser, folder: this.#folder.extension, connected: () => this.#isConnected(name) }).load(state === "off");
+      if (extensionState(name, id) === "switched-off-by-person") throw new SetupProblem("switched-off-by-person");
+      await new ExtensionLoader({ desktop: this.#options.desktop, browser, folder: this.#folder.extension, connected: () => this.#isConnected(name) }).load(extensionState(name, id) === "off");
     } catch (error) {
       if (keyIsNew) await deleteRegistryKey(key);
       if (folderIsNew) this.#folder.remove();
-      throw error;
+      // The browser writes that some seconds late.
+      throw extensionState(name, id) === "switched-off-by-person" ? new SetupProblem("switched-off-by-person", { cause: error }) : error;
     }
   }
 

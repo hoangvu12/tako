@@ -16,7 +16,7 @@ const SWITCHED_ON_AGAIN_MS = 5_000;
 // The ids Windows gives the controls of its folder dialog.
 const FOLDER_FIELD = "1152";
 const FOLDER_OK = "1";
-const FOLDER_CANCEL = "2";
+const MOST_DIALOGS = 5;
 
 const ignoreRefusal = (error: unknown) => {
   if (!(error instanceof DesktopRefusal)) throw error;
@@ -46,7 +46,7 @@ export class ExtensionLoader {
     const page = extensionsPage(this.#browser.name, this.#desktop, window);
     try {
       await this.#turnDeveloperModeOn(await this.#show(page, window, front));
-      if (!known || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(page);
+      if (!known || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(page, front);
       if (!await waitFor(() => this.#connected() || null, CONNECTED_MS)) throw new SetupProblem("not-connected");
     } catch (error) {
       if (!await this.#isOpen(window)) throw new SetupProblem("window-closed", { cause: error });
@@ -69,7 +69,7 @@ export class ExtensionLoader {
   async #open(front: DesktopWindow | null, ...args: string[]): Promise<DesktopWindow> {
     const before = new Set((await this.#windows()).map(({ id }) => id));
     await this.#desktop.launch(this.#browser.program, ...args).catch(ignoreRefusal);
-    const opened = await waitFor(async () => (await this.#windows()).find(({ id }) => !before.has(id)) ?? null, WINDOW_MS);
+    const opened = await waitFor(() => this.#newest(before), WINDOW_MS);
     if (!opened) throw new SetupProblem("no-window");
     await this.#giveFrontBack(front, opened.id);
     return opened;
@@ -78,14 +78,17 @@ export class ExtensionLoader {
   /** Opens the page and finds its Developer mode switch. */
   async #show(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement> {
     for (let tries = 0; tries < PAGE_TRIES; tries++) {
+      if (tries > 0) {
+        // A page the browser opened by itself, as "What's new" after its update, has the keyboard instead of the address bar.
+        await this.#desktop.pressHeaded(window, "ctrl+l");
+        await this.#giveFrontBack(front, window);
+      }
       const address = await waitFor(async () => {
         const fields = await this.#desktop.find(window, "--role", "textfield");
         return fields.find((field) => field.path.some((step) => step.startsWith("toolbar")))?.ref_id ?? null;
       }, WINDOW_MS);
       if (!address) throw new SetupProblem("unknown-page");
       await this.#desktop.setValue(address, this.#browser.extensionsPage);
-      // A page the browser opened by itself, as "What's new" after its update, has the keyboard instead of the address bar.
-      if (tries > 0) await this.#desktop.pressHeaded(window, "ctrl+l");
       await this.#desktop.pressHeaded(window, "return");
       await this.#giveFrontBack(front, window);
       const developerMode = await waitFor(() => page.developerMode(), PAGE_MS);
@@ -99,16 +102,17 @@ export class ExtensionLoader {
     if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!);
   }
 
-  async #loadFolder(page: ExtensionsPage): Promise<void> {
+  async #loadFolder(page: ExtensionsPage, front: DesktopWindow | null): Promise<void> {
     const button = await waitFor(() => page.loadUnpacked(), PAGE_MS);
     if (!button) throw new SetupProblem("unknown-page");
     if (button.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
     const before = new Set((await this.#windows()).map(({ id }) => id));
     await this.#desktop.click(button.ref_id!);
-    const dialog = await waitFor(async () => (await this.#windows()).find(({ id }) => !before.has(id)) ?? null, FOLDER_DIALOG_MS);
+    const dialog = await waitFor(() => this.#newest(before), FOLDER_DIALOG_MS);
     // Instead of the folder dialog the page says that installing is blocked.
     if (!dialog) throw new SetupProblem("blocked-by-organization");
     try {
+      await this.#giveFrontBack(front, dialog.id);
       const field = await waitFor(() => this.#dialogControl(dialog.id, FOLDER_FIELD, "textfield"), FOLDER_DIALOG_MS);
       const ok = await this.#dialogControl(dialog.id, FOLDER_OK, "button");
       if (!field || !ok) throw new SetupProblem("unknown-page");
@@ -117,9 +121,21 @@ export class ExtensionLoader {
       if (!await waitFor(async () => await this.#isOpen(dialog.id) ? null : true, FOLDER_DIALOG_MS)) throw new SetupProblem("unknown-page");
     } catch (error) {
       if (!await this.#isOpen(dialog.id)) throw new SetupProblem("window-closed", { cause: error });
-      const cancel = await this.#dialogControl(dialog.id, FOLDER_CANCEL, "button");
-      if (cancel) await this.#desktop.click(cancel.ref_id!);
+      await this.#dismiss(before);
       throw error;
+    }
+  }
+
+  async #newest(before: Set<string>): Promise<DesktopWindow | null> {
+    return (await this.#windows()).find(({ id }) => !before.has(id)) ?? null;
+  }
+
+  /** The folder dialog and what it says about a folder it can't find. */
+  async #dismiss(before: Set<string>): Promise<void> {
+    for (let dismissed = 0; dismissed < MOST_DIALOGS; dismissed++) {
+      const dialog = await this.#newest(before);
+      if (!dialog) return;
+      await this.#desktop.pressHeaded(dialog.id, "escape").catch(ignoreRefusal);
     }
   }
 

@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 const LONGEST_COMMAND_MS = 45_000;
 const LOOK_AGAIN_MS = 150;
 /** Without it agent-desktop watches ten seconds for a window to take the front that opened behind the person's long ago. */
-const LAUNCH_MS = 4_000;
+const LAUNCH_MS = 2_000;
 
 export interface DesktopWindow {
   id: string;
