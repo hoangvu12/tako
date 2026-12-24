@@ -86,7 +86,7 @@ it("shows a bot its own tabs only", async () => {
   expect(received.filter(({ method }) => method !== "Target.getTargets")).toEqual([]);
 
   tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "other" } }, bot: WRITER.id });
-  tell({ method: "Page.screencastFrame", params: { data: "" }, sessionId: "tab of bot-2" });
+  tell({ method: "Page.frameNavigated", params: { frame: { url: "https://example.com/" } }, sessionId: "tab of bot-2" });
   tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "own" } }, bot: PAINTER.id });
   await call("Target.getTargets");
   expect(events).toEqual([{ method: "Target.targetCreated", params: { targetInfo: { targetId: "own" } } }]);
