@@ -92,7 +92,7 @@ function Watched({ device, bot }: { device: WireDevice; bot: Bot }) {
 const Resting = ({ bot, wide, using, children }: { bot: Bot; wide: boolean; using: ComputerInUse; children: ReactNode }) => (
   <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "px-3 pb-3")}>
     {!wide && <div className="flex h-8 items-center"><BotLine bot={bot}>{botUsing(bot, using)}</BotLine></div>}
-    <div className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
+    <div data-panel-screen="" className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
       <BotAvatar bot={bot} size={32} animated={false} />
       <span className="max-w-[80%] text-pretty text-ink-secondary">{children}</span>
     </div>

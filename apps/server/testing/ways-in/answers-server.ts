@@ -138,6 +138,7 @@ export const API_ANSWERS = answers(
     GET /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request
     POST /api/bots/([\w-]+)/apps/([\w-]+)/(rpc|context)
+    POST /api/bots/([\w-]+)/computer-use/picture
     POST /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/team-map`)],
   [no("reads a data card's rows; it changes nothing"), each(String.raw`

@@ -7071,7 +7071,14 @@
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
       "appUpdate.downloadUpdate": "4f494b22379bf88e6e399e933a674acaf405908d344104ec50f86743208087d4",
       "appUpdate.available": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -14029,7 +14036,14 @@
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
       "appUpdate.downloadUpdate": "4f494b22379bf88e6e399e933a674acaf405908d344104ec50f86743208087d4",
       "appUpdate.available": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -16720,7 +16734,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -19410,7 +19431,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -23862,7 +23890,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -28453,7 +28488,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -33338,7 +33380,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -37909,7 +37958,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -42400,7 +42456,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -46976,7 +47039,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -50909,7 +50979,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -53834,7 +53911,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -57767,7 +57851,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -63319,7 +63410,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -67867,7 +67965,14 @@
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
-      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f",
+      "computerCard.device": "e89fadf2a3a45bb407ed5dc3889f6490daca0a03d2449b58fdbb5f07b9ca532f",
+      "computerCard.thisPc": "8944b0cba0d90e26f42b7f3141ce6d9965becbb719fe5708016b37c07965a965",
+      "computerCard.ownComputer": "c462e4b873db8a5709ec9df39a625a4be7f5c5e087354d2ee8e3bd2c208462e8",
+      "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
+      "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
+      "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
     }
   }
 }

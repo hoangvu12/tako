@@ -22,6 +22,7 @@ import { computerPermissions } from "./permissions.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
+const PICTURE_LIMIT_MS = 15_000;
 const IDLE_MS = 5 * 60_000;
 const LOOK_FIRST = "Part of it may have happened: check before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
@@ -37,9 +38,9 @@ const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-win
 const wireId = z.string().min(1).max(200);
 const deviceTurn = z.strictObject({ chat: wireId, turn: wireId });
 const endedTurn = deviceTurn.extend({ stopped: z.boolean() });
-const deviceCall = deviceTurn.extend({
+const pictureOfTurn = deviceTurn.extend({ bot: z.strictObject({ id: wireId, name: z.string().min(1).max(200), color: z.string().regex(/^#[0-9a-f]{6}$/i) }) });
+const deviceCall = pictureOfTurn.extend({
   id: wireId,
-  bot: z.strictObject({ id: wireId, name: z.string().min(1).max(200), color: z.string().regex(/^#[0-9a-f]{6}$/i) }),
   tool: wireId,
   arguments: z.record(z.string(), z.unknown()),
 });
@@ -62,6 +63,7 @@ const useView: z.ZodType<ComputerUseView> = z.object({
 
 /** Security: sealed, since what a bot types can be a value from the Vault. */
 const callRoute = linkRoute("device-control-call", sealedCall, z.union([refusal, answer]));
+const pictureRoute = linkRoute("device-control-picture", pictureOfTurn, z.object({ jpeg: z.string().nullable() }));
 const cancelRoute = linkRoute("device-control-cancel", z.strictObject({ id: wireId }), z.object({ running: z.boolean() }));
 const endTurnRoute = linkRoute("device-control-end-turn", endedTurn, z.object({}));
 const viewRoute = linkRoute("device-control-view", z.strictObject({}), useView);
@@ -78,6 +80,8 @@ export interface DeviceBrowser {
    * itself then says why it failed. */
   setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<void>) | null>;
   call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
+  /** The page the chat's bot is on, in base64. */
+  picture(chat: string): Promise<string>;
   /** The chat's use of this device is over. After a stop no script the bot started goes on in its tabs. Comes for a chat
    * that never used the browser too. */
   done(chat: string, how: { stopped: boolean }): Promise<void>;
@@ -99,7 +103,10 @@ interface Use {
   bot: string;
   idle: NodeJS.Timeout;
   desktop?: DesktopSession;
+  shows?: Shown;
 }
+
+type Shown = { in: "browser" } | { in: "window"; window: { window_id: string } | { app: string }; unchangedPicture?: string };
 
 type CallHere = DeviceCall & { id: string; key: string; stop: AbortSignal; limit: AbortSignal };
 
@@ -109,7 +116,25 @@ interface Running extends DeviceTurn {
   answered: Promise<unknown>;
 }
 
+const imageIn = ({ content }: DesktopAnswer) => content.find((part) => part.type === "image")?.data;
+
+const snapshotOfWindow = z.object({ data: z.object({ window: z.object({ id: z.string() }) }) });
+function windowRead({ content }: DesktopAnswer): { window_id: string } | undefined {
+  const text = content.find((part) => part.type === "text")?.text;
+  try {
+    const read = snapshotOfWindow.safeParse(JSON.parse(text ?? ""));
+    return read.data && { window_id: read.data.data.window.id };
+  } catch { return undefined; }
+}
+
 const isOfAnAdministrator = ({ content, isError }: DesktopAnswer) => isError && content.some((part) => part.type === "text" && part.text.includes("higher integrity level"));
+
+function shownAfter(before: Shown | undefined, { name, arguments: { window_id, app, screen } }: ProgramCall, answer: DesktopAnswer): Shown | undefined {
+  const window = typeof window_id === "string" ? { window_id } : windowRead(answer) ?? (typeof app === "string" ? { app } : before?.in === "window" ? before.window : undefined);
+  if (!window || screen !== undefined) return before;
+  return { in: "window", window, unchangedPicture: name === programTool("screenshot") ? imageIn(answer) : undefined };
+}
+
 const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error instanceof Error ? error.message : String(error)}`); };
 
 export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
@@ -239,6 +264,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {
         const answer = await desktop.call(asked, signal);
+        if (!answer.isError) use.shows = shownAfter(use.shows, asked, answer);
         return isOfAnAdministrator(answer) ? inWords("That window belongs to a program with administrator rights, which Windows lets no other program read or control. Nothing happened. Ask the person to do this step.") : answer;
       } catch (error) {
         if (!signal.aborted && use.desktop === desktop) closeDesktop(use);
@@ -252,17 +278,36 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const setUp = await browser.setupFor(call.chat, call.tool, { open: () => openDesktopSession(program), defaultBrowser: app.defaultBrowser });
     const refused = setUp && await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal));
     if (refused) return refused;
-    return guarded(call, { real: false, stays: false }, (_use, signal) => browser.call(call, call.tool, call.arguments, signal));
+    return guarded(call, { real: false, stays: false }, (use, signal) => {
+      use.shows = { in: "browser" };
+      return browser.call(call, call.tool, call.arguments, signal);
+    });
   }
 
-  function runHere(call: z.infer<typeof deviceCall>, from: string): Promise<Answer | DeviceRefusal> {
+  function runHere(call: z.infer<typeof deviceCall>, from: string, run = isBrowserTool(call.tool) ? inBrowser : onDesktop): Promise<Answer | DeviceRefusal> {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
-    const run = isBrowserTool(call.tool) ? inBrowser : onDesktop;
     const answering = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
     const answered = answering.then((said) => scrubBrowserResult(said, scrubHeldSecrets) as Answer | DeviceRefusal);
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));
+  }
+
+  const looking = (look: () => Promise<string>) => (call: CallHere) => guarded(call, { real: false, stays: false }, async (): Promise<Answer> =>
+    ({ content: [{ type: "image", data: await look(), mimeType: "image/jpeg" }], isError: false }));
+
+  async function pictureHere(turn: z.infer<typeof pictureOfTurn>, from: string): Promise<string | null> {
+    const use = uses.get(`${from}:${turn.chat}`);
+    if (use?.turn !== turn.turn || !use.shows) return null;
+    const { shows } = use;
+    const call = { ...turn, id: randomUUID() };
+    const seen = (look: () => Promise<string>) => runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look));
+    const answer = await (shows.in === "browser" ? seen(() => browser!.picture(turn.chat))
+      : shows.unchangedPicture ? seen(async () => shows.unchangedPicture!)
+      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows.window } }, from));
+    const picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
+    if (use.shows.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
+    return picture ? app.smallPicture(picture) : null;
   }
 
   function cancelHere(id: string, from: string): { running: boolean } {
@@ -280,6 +325,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
 
   const { sealedFor, open } = sealedCalls(link, "device-control-key");
   link.handle(callRoute, async (sealed, caller) => runHere(deviceCall.parse(open(sealed)), caller.id));
+  link.handle(pictureRoute, async (turn, caller) => ({ jpeg: await pictureHere(turn, caller.id) }));
   link.handle(cancelRoute, async ({ id }, caller) => cancelHere(id, caller.id));
   link.handle(endTurnRoute, async (turn, caller) => {
     await endTurnHere(turn, caller.id);
@@ -343,6 +389,14 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     async allow(deviceId, bot, chat, said) {
       if (deviceId === link.id) return permissions.allow(bot, chat, said);
       await link.call(deviceId, allowRoute, { bot, chat, answer: said });
+    },
+    async picture(deviceId, turn) {
+      try {
+        return deviceId === link.id ? await pictureHere(turn, link.id) : (await link.call(deviceId, pictureRoute, turn, { timeoutMs: PICTURE_LIMIT_MS })).jpeg;
+      } catch (error) {
+        inTheLog(error);
+        return null;
+      }
     },
     async view(deviceId) {
       if (deviceId === link.id) return viewHere();

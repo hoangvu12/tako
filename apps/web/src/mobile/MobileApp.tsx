@@ -353,8 +353,8 @@ function Shell() {
       onBack={backToList}
       split={split}
       onProfile={() => openSheet({ kind: "profile", id: bot.id })}
-      onComputer={(onDevice) => {
-        if (!onDevice && opensBrowserTakeoverDirectly(bot, state)) openBrowserTakeover(bot.id);
+      onComputer={(onlyToLook) => {
+        if (!onlyToLook && opensBrowserTakeoverDirectly(bot, state)) openBrowserTakeover(bot.id);
         else openSheet({ kind: "computer", botId: bot.id });
       }}
     />

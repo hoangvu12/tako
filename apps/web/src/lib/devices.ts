@@ -13,14 +13,22 @@ export function noteDevices(view: DevicesView): void {
   for (const listener of listeners) listener();
 }
 
+const ask = () => void api<DevicesView>("/api/devices", { background: true }).then(noteDevices, () => {});
+
 export function useDevices(): DevicesView | null {
   useEffect(() => {
-    const ask = () => void api<DevicesView>("/api/devices", { background: true }).then(noteDevices, () => {});
     ask();
     const timer = setInterval(ask, 3_000);
     return () => clearInterval(timer);
   }, []);
   return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Which device this is stays the same while the app is open, so it is asked once. */
+export function useThisDeviceId(): string | undefined {
+  const view = useSyncExternalStore(subscribe, read, read);
+  useEffect(() => { if (!read()) ask(); }, []);
+  return view?.devices.find(({ self }) => self)?.id;
 }
 
 export const hasWatchableScreen = (device: WireDevice): boolean => device.platform === "win32";

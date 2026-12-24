@@ -50,6 +50,8 @@ describe("callView", () => {
     expect(callView({ name: "agent_browser_fill", ok: true, input: json({ element: "ZIP", text: "94110" }) })).toMatchObject({ verb: "Typed", target: '"94110"' });
     expect(callView({ name: "agent_browser_click", ok: false, input: json({ element: "Add to cart" }) })).toMatchObject({ verb: "Clicked", target: "Add to cart", state: "failed" });
     expect(callView({ name: "agent_browser_screenshot", ok: true }).target).toBe("the page");
+    expect(callView({ name: "agent_browser_wait_ms", input: json({ ms: 20_000 }) }, true)).toMatchObject({ verb: "Waiting for", target: "20s" });
+    expect(callView({ name: "agent_browser_wait_for_load", ok: true }).target).toBe("the page");
   });
 
   it("falls back to the plain step words for a tool it has no verb for", () => {
