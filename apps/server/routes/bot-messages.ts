@@ -265,7 +265,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const slot = appSent ? appMessageRate.reserve(`${threadId}:${appSent.messageId}`, sendId) : null;
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
       const appContext = retried ? null : appContextBlock(store, threadId);
-      const context = `${voiceCall ? VOICE_CALL_NOTE : ""}${appContext?.block ?? ""}${pointed?.pagesNote ?? ""}`;
+      const context = `${voiceCall ? VOICE_CALL_NOTE : ""}${appContext?.block ?? ""}${pointed?.note ?? ""}`;
       const app = context || appSent || pointed
         ? {
             ...(context ? { context } : {}),

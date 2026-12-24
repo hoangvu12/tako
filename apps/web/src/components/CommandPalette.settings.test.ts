@@ -30,6 +30,7 @@ afterEach(async () => {
   host.remove();
   vi.clearAllMocks();
   await loadLocale("en");
+  delete window.duskDesktop;
 });
 
 function search(value: string): string[] {
@@ -56,6 +57,12 @@ describe("Command palette and Settings", () => {
     ["password", "Settings: Vault"],
   ])("finds %s", (query, name) => {
     expect(search(query).some((row) => row.startsWith(name))).toBe(true);
+  });
+
+  it("finds pointing only where the app can point at the screen", () => {
+    expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(false);
+    window.duskDesktop = { point: {} } as typeof window.duskDesktop;
+    expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(true);
   });
 
   it("names every pane as the Settings rail does, with no Texting", () => {

@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { numbersOf } from "../../../../packages/shared/app-frame/point";
 import { isMessengerPlatform, MESSENGER_LABELS } from "../../../../packages/shared/messengers";
 import { isDesignPick } from "../../../../packages/shared/design/pick";
+import { isScreenPick } from "../../../../packages/shared/screen-pick";
 import { AppMessage } from "./app/AppMessage";
 import { GoalRunRow } from "./GoalRunCard";
 import { HelperKeySuggestion } from "./HelperKeySuggestion";
@@ -54,7 +55,7 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
 
 export function UserLineNote({ message }: { message: Message }) {
   if (message.pointed?.length) {
-    const parts = message.pointed.map((part) => (isDesignPick(part) ? pickInWords(part) : part.label));
+    const parts = message.pointed.map((part) => (isDesignPick(part) ? pickInWords(part) : isScreenPick(part) ? [part.app, part.label].filter(Boolean).join(": ") : part.label));
     const label = t("chat.preview.pointedAt", { parts: parts.join(", ") }), numbers = numbersOf(message.pointed);
     return (
       <span data-pointed-note className="mt-1 flex min-w-0 flex-col gap-1 text-[11px] text-ink-tertiary" title={label}>

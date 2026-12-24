@@ -107,4 +107,13 @@ describe("the summary the island and the dock draw", () => {
     expect(snapshot.labels.idle).toBe("Idle");
     expect(snapshot.lang).toBe("en");
   });
+
+  it("marks the bots of the person's own sidebar, and finds their main bot only among those", () => {
+    const bots = [
+      bot({ id: "theirs", defaultBot: { person: "ann@example.com" } } as Partial<Bot>), bot({ id: "tucked", sidebarHidden: true }), bot({ id: "arriving" }), bot({ id: "nova" }),
+    ];
+    const snapshot = ambientSnapshot(bots, [], turnLive, "en", undefined, null, null, "arriving");
+    expect(snapshot.bots.filter(({ inSidebar }) => inSidebar).map(({ id }) => id)).toEqual(["nova"]);
+    expect(snapshot.main).toBe("nova");
+  });
 });

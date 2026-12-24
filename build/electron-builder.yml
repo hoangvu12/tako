@@ -182,6 +182,8 @@ win:
       to: windows-speech.ps1
     - from: dist-native/screen-control/screen-control.exe
       to: screen-control.exe
+    - from: dist-native/point-helper/point-helper.exe
+      to: point-helper.exe
     - from: dist-native/cloudflared/win32-x64/cloudflared.exe
       to: cloudflared/cloudflared.exe
     - from: dist-native/duckdb/win32-x64/node_modules

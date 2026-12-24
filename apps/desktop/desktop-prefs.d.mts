@@ -31,6 +31,10 @@ export interface DesktopPrefs {
   talkKey(): import("./talk-shortcut.mjs").TalkKeyId;
   /** False, and nothing saved, for anything but a key id in talk-keys.mjs. */
   setTalkKey(id: unknown): boolean;
+  pointShortcut(): boolean;
+  setPointShortcut(enabled: boolean): void;
+  pointKey(): import("./point/point-shortcut.mjs").PointKeyId;
+  setPointKey(id: unknown): void;
   /** The Quick asks chat made on this server (keyed by its data folder), null until one is saved. */
   quickAsksChat(server: string): { botId: string; threadId: string } | null;
   setQuickAsksChat(server: string, chat: { botId: string; threadId: string }): void;

@@ -6,7 +6,7 @@ import { watchStill } from "./ambient-still.mjs";
 import { createChatFiller } from "./ambient-chats.mjs";
 import { createTurnClock } from "./ambient-wake.mjs";
 import { createTrace, traceFolder, traceWanted } from "./ambient-trace.mjs";
-import { applyPrefsChange, dockPlaceable, parseAct, parsePrefs, parseSnapshot, seenKeys } from "./ambient-state.mjs";
+import { applyPrefsChange, dockPlaceable, forDockAndIsland, parseAct, parsePrefs, parseSnapshot, seenKeys } from "./ambient-state.mjs";
 import { createDockWindow } from "./dock-window.mjs";
 import { createIslandWindow } from "./island-window.mjs";
 
@@ -46,7 +46,8 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   };
   const pageOrigin = () => { try { return new URL(appPage()?.getURL() ?? "").origin; } catch { return null; } };
 
-  const views = { island: null, dock: null };
+  let pointSurface = null, pointWantsBots = false;
+  const views = { island: null, dock: null, point: null };
   const onMessage = surface => (channel, payload) => {
     if (channel === "ambient:ready") return tellAll();
     if (channel === "ambient:open") {
@@ -66,8 +67,8 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
       const botId = typeof payload?.botId === "string" && /^[\w.:-]{1,128}$/.test(payload.botId) ? payload.botId : null;
       const limit = Number.isFinite(payload?.limit) ? Math.max(1, Math.min(120, Math.floor(payload.limit))) : 40;
       // each surface's own: the island closing its chat never takes the dock's card's away, and the other way round
-      views[surface] = botId ? { botId, limit } : null;
-      sendToApp("ambient:viewing", views[surface] ?? views[surface === "dock" ? "island" : "dock"] ?? null);
+      views[surface] = botId ? { botId, limit, ...(payload.written === true ? { written: true } : {}) } : null;
+      sendToApp("ambient:viewing", views[surface] ?? Object.values(views).find(Boolean) ?? null);
       return;
     }
     if (channel === "ambient:seen") {
@@ -108,8 +109,9 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   const clock = createTurnClock();
 
   function tellAll() {
-    const shown = chats.fill(snapshot);
+    const shown = chats.fill(forDockAndIsland(snapshot));
     if (shown) { island.send("ambient:state", shown); dock.send("ambient:state", shown); }
+    pointSurface?.(chats.fill(snapshot));
     const seen = saved().seen;
     island.send("ambient:seen", seen); dock.send("ambient:seen", seen);
   }
@@ -117,7 +119,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   // the surfaces show bots or nothing: no empty dock or lone "+", no island before the page has said who is there, and
   // none while the app's window is on its first run or the places hub
   const hasBots = () => Boolean(snapshot?.bots.length) && snapshot?.away !== true;
-  const dockBots = () => snapshot?.bots.length ?? -1;
+  const dockBots = () => forDockAndIsland(snapshot)?.bots.length ?? -1;
   function relayout(reason = "") {
     const on = saved();
     target = started && origin() && hasBots() ? display() : null;
@@ -128,6 +130,11 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     const others = target && screen ? screen.getAllDisplays().filter(entry => entry.id !== target.id) : [];
     if (on.dock && target) dock.layout(target, { count: dockCount, order: on.order, others }); else dock.close();
     tellAll();
+    tellWanted();
+    followPointer();
+  }
+
+  function tellWanted() {
     // the app's page summarises its bots only while a surface shows them; meanwhile it must keep up even behind other
     // windows: Electron's background throttling would slow its timers, and (since it also makes the page read as
     // hidden) its live stream would not reconnect, so a reply could wait until the app is shown again
@@ -139,7 +146,6 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
       note("page-throttling", String(throttle));
       contents.setBackgroundThrottling?.(throttle);
     }
-    followPointer();
   }
 
   // electron has no event for the pointer moving to another display, and macOS moves windows itself when displays come,
@@ -175,7 +181,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     follow.unref?.();
   }
 
-  const wanted = () => started && (saved().island || saved().dock);
+  const wanted = () => started && (saved().island || saved().dock || pointWantsBots);
   const view = () => ({ available: platform === "darwin" || placeable, platform, ...saved(), seen: undefined, displays: screen ? screen.getAllDisplays().map(entry => ({ id: entry.id, internal: entry.internal === true, label: String(entry.label ?? "") })) : [] });
 
   // the page that publishes going away (reloading, leaving for another place, closing) takes the surfaces with it until a
@@ -202,13 +208,13 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
 
   ipcMain.on("ambient:publish", (event, raw) => {
     if (event.sender !== appPage()) return;
-    const next = parseSnapshot(raw);
+    const next = parseSnapshot(raw, Object.values(views).flatMap((view) => view?.botId ?? []));
     if (!next) return;
     watchPage(event.sender);
     const hadBots = hasBots();
     snapshot = clock(next);
     try { from = new URL(event.senderFrame?.url ?? event.sender.getURL()).origin; } catch { from = null; }
-    chats.want(snapshot, from);
+    chats.want(forDockAndIsland(snapshot), from);
     if (hadBots !== hasBots() || (dockBots() !== dockCount && saved().dock)) relayout(hadBots !== hasBots() ? "bots arrived or left" : "bot count");
     else tellAll();
   });
@@ -237,6 +243,18 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   };
   return {
     setPrefs,
+    connectPointSurface(onSnapshotOrNull) {
+      pointSurface = onSnapshotOrNull;
+      return {
+        want(on) {
+          if (pointWantsBots === on) return;
+          pointWantsBots = on;
+          tellWanted();
+        },
+        receive: onMessage("point"),
+        sendToApp,
+      };
+    },
     /** Once the app is ready: `screen` exists only then. */
     start(electronScreen) {
       if (started) return;

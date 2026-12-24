@@ -19,6 +19,7 @@ const SETTING_ROWS: readonly SettingRow[] = [
   { id: "backups", titleKey: "settings.section.backups", paneKey: "settings.pane.advanced", icon: "database", target: "backups" },
   { id: "archived", titleKey: "settings.advanced.bots.archived", paneKey: "settings.pane.advanced", icon: "archive", target: "advanced" },
 ];
+const POINT_ROW: SettingRow = { id: "point", titleKey: "settings.point.title", paneKey: "settings.section.general", icon: "window-pointer-arrow", target: "general" };
 
 /** A search row that opens the open bot's side panel on one of its pages. */
 export type BotPageCommand = { id: string; name: string; detail: string; also?: string; icon: IconName; page: SimplePageId };
@@ -49,7 +50,7 @@ export function settingsCommands(): SettingsCommand[] {
     icon: pane.icon,
     target: pane.id,
   }));
-  const rows = SETTING_ROWS.map((row): SettingsCommand => ({
+  const rows = [...SETTING_ROWS, ...(window.duskDesktop?.point ? [POINT_ROW] : [])].map((row): SettingsCommand => ({
     id: `setting-${row.id}`,
     name: t(row.titleKey),
     detail: t("palette.inSettings", { pane: t(row.paneKey) }),
