@@ -42,12 +42,12 @@ export class ExtensionLoader {
     const front = (await this.#desktop.windows()).find((window) => window.is_focused) ?? null;
     // A closed browser opens the windows of the person's last visit first.
     if ((await this.#windows()).length === 0) await this.#open(front);
-    const persons = await this.#windowIds();
     const window = await this.#open(front, "--new-window");
     const page = extensionsPage(this.#browser.name, this.#desktop, window, (look) => this.#waitUntilDrawn(look, window, front));
     try {
-      const loadUnpacked = await this.#loadUnpackedButton(page, window, front, persons);
+      const loadUnpacked = await this.#loadUnpackedButton(page, window, front);
       if (!alreadyLoaded || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(loadUnpacked, front);
+      await this.#giveFrontBack(front, window);
       if (!await waitFor(() => this.#connected() || null, CONNECTED_MS)) throw new SetupProblem("not-connected");
     } catch (error) {
       if (!await this.#isOpen(window)) throw new SetupProblem("window-closed", { cause: error });
@@ -79,7 +79,7 @@ export class ExtensionLoader {
     return opened.window;
   }
 
-  /** A browser's popups are windows too, so only a control inside tells which new window it is. */
+  /** A browser's popups are windows too, some without a title and unreadable, so a control inside tells which new window it is. */
   async #openedWith(look: (window: string) => Promise<DesktopElement | null>, before: Set<string>, front: DesktopWindow | null): Promise<{ window: string; control: DesktopElement } | null> {
     for (const { id, title } of await this.#windows()) {
       if (before.has(id)) continue;
@@ -95,26 +95,18 @@ export class ExtensionLoader {
     return fields.find((field) => field.path.some((step) => step.startsWith("toolbar"))) ?? null;
   }
 
-  async #loadUnpackedButton(page: ExtensionsPage, window: string, front: DesktopWindow | null, persons: Set<string>): Promise<DesktopElement> {
+  async #loadUnpackedButton(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement> {
     for (let tries = 0; tries < PAGE_TRIES; tries++) {
-      const loadUnpacked = await this.#showLoadUnpacked(page, window, front).catch(async (error: unknown) => {
-        ignoreRefusal(error);
-        await this.#dismissPopups(persons, front);
-        return null;
-      });
+      await this.#goToExtensionsPage(window, front);
+      const developerMode = await page.developerMode();
+      if (!developerMode) continue;
+      if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
+      // Refused also when the switch did turn on but its covered page isn't drawn.
+      if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!).catch(ignoreRefusal);
+      const loadUnpacked = await page.loadUnpacked();
       if (loadUnpacked) return loadUnpacked;
     }
     throw new SetupProblem("unknown-page");
-  }
-
-  async #showLoadUnpacked(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement | null> {
-    await this.#goToExtensionsPage(window, front);
-    const developerMode = await page.developerMode();
-    if (!developerMode) return null;
-    if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
-    // Refused also when the switch did turn on but its covered page isn't drawn.
-    if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!).catch(ignoreRefusal);
-    return page.loadUnpacked();
   }
 
   /**
@@ -159,15 +151,6 @@ export class ExtensionLoader {
       if (!await this.#isOpen(dialog.window)) throw new SetupProblem("window-closed", { cause: error });
       await this.#dismissDialogs(before);
       throw error;
-    }
-  }
-
-  /** As Chrome's "Set Google Chrome as your default browser": it has no title, and its window takes no keys until it is gone. */
-  async #dismissPopups(persons: Set<string>, front: DesktopWindow | null): Promise<void> {
-    for (const { id, title } of await this.#windows()) {
-      if (title || persons.has(id)) continue;
-      await this.#desktop.pressHeaded(id, "escape").catch(ignoreRefusal);
-      await this.#giveFrontBack(front, id);
     }
   }
 
