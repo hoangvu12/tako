@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 import { createShortcut } from "../shortcut.mjs";
+import { isSameBox } from "./boxes.mjs";
 import { createHelper } from "./helper.mjs";
 import { createPicking } from "./picking.mjs";
-import { isSameBox, placeBar } from "./placement.mjs";
 import { DEFAULT_POINT_KEY, POINT_KEYS } from "./point-keys.mjs";
 import { handleOf, openBar, openScene } from "./windows.mjs";
 
@@ -17,6 +17,7 @@ const SHRINKS_WITHIN_MS = 400;
 const READY_WITHIN_MS = 3_000;
 const SETTLED_AFTER_MS = 10_000;
 const DRAWN_WITHIN_MS = 250;
+const CUT_AFTER_STILL_MS = 700;
 const LONGEST_MESSAGE = 32_000;
 const MESSAGES_SHOWN = 40;
 const DEFAULT_INK = "#894ef0";
@@ -28,11 +29,11 @@ const NOT_HERE = Object.freeze({ available: false, enabled: false, key: DEFAULT_
 
 export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, window: appWindow, reveal, openLink, isPackaged, isDark, log, platform = process.platform, helperProgram = { command: helperFile(isPackaged), args: [String(process.pid)] } }) {
   const isHere = platform === "win32";
-  let screen = null, shortcut = null, snapshot = null, bar = null, barUrl = null;
+  let screen = null, saved = null, shortcut = null, snapshot = null, bar = null, barUrl = null;
   const scenes = new Map();
   let openings = 0, opening = 0, isPointing = false, isChatting = false, isClosing = false, wasMinimizedHere = false;
-  let display = null, place = null, botId = null, threadId = null, lastUsed = null, held = { adds: false, away: false };
-  let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, readyTimer = null, settledTimer = null, sending = Promise.resolve(), anchor = null;
+  let display = null, covered = null, reach = null, isPut = false, botId = null, threadId = null, lastUsed = null, held = { adds: false, away: false };
+  let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, readyTimer = null, cutTimer = null, settledTimer = null, sending = Promise.resolve(), anchor = null;
   let untilClosed = new AbortController(), untilScreensChange = new AbortController(), untilPlaceChanges = new AbortController();
 
   const bots = ambient.connectPointSurface((next) => {
@@ -162,7 +163,8 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   function tellBar() {
     if (!bar) return;
     bar.webContents.send("point:state", {
-      opening, isPointing: isPointing || Boolean(readyTimer), isChatting, isClosing, isDark: isDark(), botId, place,
+      opening, isPointing: isPointing || Boolean(readyTimer), isChatting, isClosing, isDark: isDark(), botId, chosenSize: saved.pointChatSize(),
+      place: display && { work: display.workArea, anchor: anchor && screen.screenToDipRect(null, anchor) },
       picks: forBar(picking.picks()),
     });
   }
@@ -173,18 +175,25 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     placeAtAnchor();
   }
   function placeAtAnchor() {
-    const pick = anchor && screen.screenToDipRect(null, anchor);
-    const before = place;
-    display = pick ? screen.getDisplayMatching(pick) : display;
-    place = placeBar(display.workArea, pick);
-    if (before && !isDeepStrictEqual(before, place)) {
-      hideUntilDrawn();
+    if (anchor && !isPut) display = screen.getDisplayMatching(screen.screenToDipRect(null, anchor));
+    coverDisplay();
+  }
+  function coverDisplay() {
+    cutWhenStill();
+    if (!isDeepStrictEqual(covered, display.workArea)) {
+      if (covered) hideUntilDrawn();
+      covered = display.workArea;
+      const isElsewhere = screen.getDisplayMatching(bar.getBounds()).id !== display.id;
+      bar.setBounds(covered);
+      // Chromium 150 (Electron 43) on Windows rescales a window's new size once more when it lands on a display of another scale.
+      if (isElsewhere) bar.setBounds(covered);
     }
-    const isElsewhere = screen.getDisplayMatching(bar.getBounds()).id !== display.id;
-    bar.setBounds(place.window);
-    // Chromium 150 (Electron 43) on Windows rescales a window's new size once more when it lands on a display of another scale.
-    if (isElsewhere) bar.setBounds(place.window);
     tellBar();
+  }
+  function cutWhenStill() {
+    clearTimeout(cutTimer);
+    bar.setShape([]);
+    if (reach) cutTimer = setTimeout(() => { if (bar && opening) bar.setShape([reach]); }, CUT_AFTER_STILL_MS);
   }
   function hideUntilDrawn() {
     bar.setOpacity(0);
@@ -243,7 +252,8 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     const recent = lastUsed && Date.now() - lastUsed.at < SAME_BOT_WITHIN_MS ? lastUsed.botId : null;
     takeBot(wanted ?? (isListed(recent) ? recent : snapshot.main));
     askForBots();
-    place = null;
+    covered = reach = null;
+    isPut = false;
     readyTimer = setTimeout(() => {
       log("point bar: not ready");
       bar.destroy();
@@ -373,6 +383,22 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       showBar();
     },
     "point:pointer": (isOnShape) => bar.setIgnoreMouseEvents(isOnShape !== true, { forward: true }),
+    "point:reach": (part) => {
+      reach = part;
+      cutWhenStill();
+    },
+    "point:put": (next) => {
+      if (next === isPut) return;
+      isPut = next;
+      if (opening && !isPut) placeAtAnchor();
+    },
+    "point:carry": () => {
+      const under = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+      if (!opening || isClosing || under.id === display.id) return;
+      display = under;
+      coverDisplay();
+    },
+    "point:keep-size": (size) => saved.setPointChatSize(size),
     "point:bot": choose,
     "point:held": (keys) => {
       if (keys.adds === held.adds && keys.away === held.away) return;
@@ -409,8 +435,8 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     start({ screen: ready, globalShortcut, powerMonitor, prefs }) {
       if (!isHere) return;
       screen = ready;
-      const saved = { isOn: prefs.pointShortcut, turn: prefs.setPointShortcut, key: prefs.pointKey, setKey: prefs.setPointKey };
-      shortcut = createShortcut({ globalShortcut, keys: POINT_KEYS, saved, available: isSupported, onPress: () => (opening && !isClosing ? close() : open()) });
+      saved = prefs;
+      shortcut = createShortcut({ globalShortcut, keys: POINT_KEYS, saved: { isOn: prefs.pointShortcut, turn: prefs.setPointShortcut, key: prefs.pointKey, setKey: prefs.setPointKey }, available: isSupported, onPress: () => (opening && !isClosing ? close() : open()) });
       for (const event of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(event, followScreens);
       for (const event of ["lock-screen", "suspend"]) powerMonitor.on(event, () => { dropReads(); hide(); });
       askForBots();

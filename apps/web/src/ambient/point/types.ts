@@ -1,4 +1,5 @@
 import type { AmbientAct, AmbientSnapshot } from "../types";
+import type { BoxDip, ChosenSize } from "./placement";
 
 export interface PointPick {
   id: number;
@@ -9,10 +10,9 @@ export interface PointPick {
 }
 
 export interface PointPlaceDip {
-  /** `fixedEdge` is the bar's bottom when `up`, else its top. `right` is as far as a long text reaches. */
-  bar: { x: number; right: number; fixedEdge: number; up: boolean };
-  /** It grows from the bar's bottom edge when `up`, else from its top. `height` is its tallest. */
-  chat: { x: number; height: number; up: boolean };
+  /** The window covers it. */
+  work: BoxDip;
+  anchor: BoxDip | null;
 }
 
 export interface PointMessage {
@@ -37,6 +37,7 @@ export interface PointState {
   isDark: boolean;
   botId: string;
   place: PointPlaceDip | null;
+  chosenSize: ChosenSize;
   picks: PointPick[];
 }
 
@@ -47,6 +48,13 @@ export interface PointBarBridge {
   ready(): void;
   placeDrawn(): void;
   pointer(isOnShape: boolean): void;
+  /** The part of the window anything is drawn in, or the whole window. */
+  reach(part: BoxDip | null): void;
+  /** Whether the box stays where the person put it, or beside the pick. */
+  put(isPut: boolean): void;
+  /** The held box is to go to the screen the pointer is on. */
+  carry(): void;
+  keepSize(size: ChosenSize): void;
   bot(botId: string): void;
   held(keys: { adds: boolean; away: boolean }): void;
   pointAgain(): void;
