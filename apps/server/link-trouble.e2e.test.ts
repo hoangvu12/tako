@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
@@ -86,6 +86,44 @@ describe("a connected device that does not answer", () => {
       }
     } finally {
       release();
+    }
+  }, 60_000);
+
+  it("keeps its last part of the usage and the bots' files, marked as from before, and is left out for who does not ask for that", async () => {
+    const folder = join(laptop.dataDir, "task-workspaces", scout.id, "kept-chat");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "notes.txt"), "x");
+    for (const text of ["First run", "Second run"]) {
+      await api(laptop, "POST", `bots/${scout.id}/messages`, { text, threadId: scout.threadId });
+      await expect.poll(async () => (await api(laptop, "GET", on(laptop, "usage/traces"))).roots.map((run: { title: string; running: boolean }) => [run.title, run.running]), POLL).toContainEqual([text, false]);
+    }
+    const files = (how: string) => api(home, "GET", `storage/bot-files${how}`);
+    const ofLaptop = ({ bots }: { bots: Array<{ botId: string; device: { name: string }; partFrom?: number }> }) => bots.filter((bot) => bot.device.name === "laptop-c").map(({ botId, partFrom }) => ({ botId, from: typeof partFrom }));
+    const fromBefore = [{ ...missingLaptop()[0], partFrom: expect.any(Number) }];
+    const reads = ["usage", "usage/battery", "usage/daily?days=7&tz=0", "usage/traces"].map((path) => `${path}${path.includes("?") ? "&" : "?"}read=`);
+    for (const path of reads) await expect.poll(async () => (await api(home, "GET", `${path}now`)).missingDevices, { ...POLL, message: path }).toEqual([]);
+    expect(ofLaptop(await files("?read=now"))).toEqual([{ botId: scout.id, from: "undefined" }]);
+    expect(toLaptop.passed.filter(({ path }) => path?.startsWith("/api/storage/bot-files")).at(-1)!.path, "it need not finish measuring first").toBe("/api/storage/bot-files?read=known");
+    const runs = await api(home, "GET", "usage/traces?limit=2&read=now");
+    expect(runs.roots).toHaveLength(2);
+    const release = toLaptop.hold(appTraffic);
+    try {
+      for (const path of [...reads, "storage/bot-files?read="]) {
+        const known = await timed(api(home, "GET", `${path}known`));
+        expect(known.answer, path).toMatchObject({ status: 200, missingDevices: [], notAskedYet: fromBefore });
+        expect(known.ms, path).toBeLessThan(AT_ONCE_MS);
+      }
+      expect((await api(home, "GET", "usage?groupBy=model&read=known")).notAskedYet).toEqual(missingLaptop());
+      expect((await api(home, "GET", "usage?read=known")).devices.map((device: { name: string }) => device.name)).toEqual(["home-a", "laptop-c"]);
+      const nextRuns = await api(home, "GET", "usage/traces?offset=1&limit=1&read=now");
+      expect([nextRuns.roots, nextRuns.totals, nextRuns.missingDevices]).toEqual([[runs.roots[1]], runs.totals, fromBefore]);
+      const silent = await files("?read=now");
+      expect([silent.missingDevices, silent.notAskedYet, ofLaptop(silent)]).toEqual([fromBefore, undefined, [{ botId: scout.id, from: "number" }]]);
+      const leftOut = await files("");
+      expect([leftOut.missingDevices, ofLaptop(leftOut)]).toEqual([missingLaptop(), []]);
+    } finally {
+      release();
+      rmSync(folder, { recursive: true, force: true });
     }
   }, 60_000);
 

@@ -108,6 +108,6 @@ it("shows as many bots while it measures as the storage list had last time", asy
   root = createRoot(document.body.appendChild(document.createElement("div")));
   vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
   await show(createElement(StoragePane));
-  expect(document.querySelectorAll("[data-storage-waiting]")).toHaveLength(3);
+  expect(document.querySelectorAll("[data-held-place]")).toHaveLength(3);
   expect(text()).toContain("Scratch files");
 });

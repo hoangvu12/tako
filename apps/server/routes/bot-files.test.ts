@@ -49,11 +49,12 @@ function workspace() {
   file(join(scratch, "pepper", "big", "probe.log"), 12 * KB);
   file(join(outside, "keep.txt"), 4 * KB);
 
-  const working = new Set<string>();
+  const working = new Set<string>(), clock = { ahead: 0 };
   const titles: Record<string, string> = { "pepper/big": "Port the billing service", "pepper/small": "Weekly digest", "basil/only": "Compare libraries" };
   const route = createBotFilesRoutes({
     dataDir,
     scratchRoot: scratch,
+    now: () => Date.now() + clock.ahead,
     bots: () => [{ id: "pepper", name: "Pepper" }, { id: "basil", name: "Basil" }, { id: "idle", name: "Idle" }],
     chatOwning: (botId, chatId) => {
       const title = titles[`${botId}/${chatId}`];
@@ -63,15 +64,15 @@ function workspace() {
   const call = async (method: string, path: string, auth: RequestAuth = OWNER): Promise<Answer | typeof PASS> => {
     let answer: Answer | null = null;
     const result = await route({
-      method, path, auth, res: { setHeader() {} } as unknown as ServerResponse,
+      method, path: path.split("?")[0], url: new URL(path, "http://local"), auth, res: { setHeader() {} } as unknown as ServerResponse,
       json: (_res: ServerResponse, status: number, body: unknown) => { answer = { status, body }; },
     } as unknown as RouteContext);
     return result === PASS ? PASS : answer!;
   };
-  const list = async () => (await call("GET", "/api/storage/bot-files") as Answer).body as BotFilesReport;
+  const list = async (query = "") => (await call("GET", `/api/storage/bot-files${query}`) as Answer).body as BotFilesReport;
   const clean = (bot: string, chat: string, auth?: RequestAuth) => call("DELETE", `/api/storage/bot-files/${bot}/${chat}`, auth) as Promise<Answer>;
   const everyPath = () => (readdirSync(home, { recursive: true }) as string[]).sort();
-  return { home, dataDir, chats, own, outside, working, call, list, clean, everyPath };
+  return { home, dataDir, chats, own, outside, working, clock, call, list, clean, everyPath };
 }
 
 describe("the bots' files listing", () => {
@@ -106,6 +107,19 @@ describe("the bots' files listing", () => {
     expect(big.bytes).toBe(big.items.reduce((sum, item) => sum + item.bytes, 0) + big.otherBytes);
     expect(big.bytes).toBeGreaterThanOrEqual(460 * KB);
     expect(big.bytes).toBeLessThan(600 * KB);
+  });
+
+  it("says at once what it knows, before the folders are measured", async () => {
+    const { chats, clock, list } = workspace();
+    for (let nth = 0; nth < 4_000; nth++) file(join(chats, "basil", "only", `part-${nth}`), 1);
+    const known = await list("?read=known");
+    expect(known.measuring).toBe(true);
+    expect(known.bots.map((bot) => bot.botId).sort()).toEqual(["basil", "pepper", "removed"]);
+    expect((await list()).measuring).toBe(false);
+    const measuredAgain = async () => (await list("?read=known")).bots.flatMap((bot) => bot.chats).map((chat) => [Boolean(chat.contents), Boolean(chat.measuring)]);
+    expect(await measuredAgain()).toEqual(Array(5).fill([true, false]));
+    clock.ahead = 60_000;
+    expect(await measuredAgain()).toContainEqual([true, true]);
   });
 
   it("measures a link by itself, never what it points at", async () => {
