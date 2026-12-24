@@ -27,8 +27,7 @@ const DB_FILE = () => join(DATA_DIR, "messages.db");
 const WORK_KINDS = "kind IN ('activity', 'digest', 'options')";
 const CARD_KINDS = "kind IN ('secret', 'signin', 'connector')";
 const FAILED_CALL = "kind = 'activity' AND instr(json, '\"ok\":false') > 0";
-/** The few rows a start looks through for what the last run left open. */
-const LEFT_OPEN = "(kind IN ('goal.run', 'compacted') OR (kind = 'activity' AND instr(json, '\"rescue\":{') > 0) OR (kind = 'text' AND instr(json, '\"setupSuggestion\":{') > 0))";
+const START_SWEEP = "(kind IN ('goal.run', 'compacted') OR (kind = 'activity' AND instr(json, '\"rescue\":{') > 0) OR (kind = 'text' AND instr(json, '\"setupSuggestion\":{') > 0))";
 
 function open(): DatabaseSync {
   mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
@@ -56,7 +55,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
     CREATE INDEX IF NOT EXISTS messages_thread_at ON messages(thread_id, at);
     -- Partial, so no other query's plan can move onto them: only a statement that repeats the WHERE may use one.
     CREATE INDEX IF NOT EXISTS messages_work_at ON messages(kind, at) WHERE ${WORK_KINDS};
-    CREATE INDEX IF NOT EXISTS messages_left_open ON messages(kind) WHERE ${LEFT_OPEN};
+    CREATE INDEX IF NOT EXISTS messages_start_sweep ON messages(kind) WHERE ${START_SWEEP};
     CREATE INDEX IF NOT EXISTS messages_cards_at ON messages(kind, at) WHERE ${CARD_KINDS};
     CREATE INDEX IF NOT EXISTS messages_design ON messages(kind) WHERE kind = 'design';
     CREATE INDEX IF NOT EXISTS messages_failed_at ON messages(at) WHERE ${FAILED_CALL};
@@ -457,7 +456,7 @@ export const setMessageMediaSizes = (threadId: string, messageId: string, media:
 export function workingGoalRunMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
     .prepare(
-      `SELECT thread_id, json FROM messages INDEXED BY messages_left_open WHERE ${LEFT_OPEN} ` +
+      `SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} ` +
       "AND kind = 'goal.run' AND json_extract(json, '$.goalRun.status') = 'working'",
     )
     .all() as Array<{ thread_id: string; json: string }>;
@@ -466,7 +465,7 @@ export function workingGoalRunMessages(): Array<{ threadId: string; message: Mes
 
 export function runningCompactionMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
-    .prepare(`SELECT thread_id, json FROM messages INDEXED BY messages_left_open WHERE ${LEFT_OPEN} AND kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'`)
+    .prepare(`SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'`)
     .all() as Array<{ thread_id: string; json: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
@@ -489,7 +488,7 @@ export function designCards(of: "designId" | "botId", id: string): Array<{ threa
 export function openRescueMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
     .prepare(
-      `SELECT thread_id, json FROM messages INDEXED BY messages_left_open WHERE ${LEFT_OPEN} AND kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL ` +
+      `SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL ` +
       "AND json_extract(json, '$.tool.rescue.settled') IS NULL AND json_extract(json, '$.tool.rescue.over') IS NULL",
     )
     .all() as Array<{ thread_id: string; json: string }>;
@@ -703,7 +702,7 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
 
 export function threadsWithSuggestion(kind: string, text: string): string[] {
   const rows = db().prepare(
-    `SELECT DISTINCT thread_id FROM messages INDEXED BY messages_left_open WHERE ${LEFT_OPEN} AND kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?`,
+    `SELECT DISTINCT thread_id FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?`,
   ).all(text, kind) as Array<{ thread_id: string }>;
   return rows.map((row) => row.thread_id);
 }

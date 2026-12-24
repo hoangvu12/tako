@@ -90,7 +90,7 @@ describe("message-db", () => {
     row("quiet", { kind: "activity", tool: { name: "notice: no reply yet", ok: true, rescue } });
     closeMessageDb();
     const old = new DatabaseSync(join(DATA_DIR, "messages.db"));
-    old.exec("DROP INDEX messages_left_open");
+    old.exec("DROP INDEX messages_start_sweep");
     old.close();
 
     const ids = (hits: Array<{ message: Message }>) => hits.map((hit) => hit.message.id);
