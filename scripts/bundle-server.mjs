@@ -81,6 +81,8 @@ const ENTRY_POINTS = [
   "jobs/dusk-notify.ts",
   "jobs/telegram-watch.ts",
   "app-actions/runner.ts",
+  // started by the person's browser, for the bots' own tabs in it
+  "browser/open-browser/relay.ts",
 ];
 
 /** The values of the env names packages/shared/native-connectors.json lists, the ones this build's environment has. */
@@ -150,6 +152,9 @@ const appCatalog = join(root, "dist-server", "app-actions", "catalog");
 mkdirSync(appCatalog, { recursive: true });
 for (const file of ["apps.json", "actions.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
 copyFileSync(join(root, "third_party", "activepieces", "LICENSE"), join(appCatalog, "LICENSE"));
+
+const extension = join("browser", "open-browser", "extension");
+cpSync(join(server, extension), join(root, "dist-server", extension), { recursive: true });
 
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });

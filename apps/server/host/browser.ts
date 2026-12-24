@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { AppConfig } from "../config.ts";
 import { browserEngineAttachCdpUrl, browserProfilePartitionId, browserProfilePartitionTarget, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
 import { BrowserRuntime, TransportError, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
-import { RelayTimeout, relay, relayCommand, relayInput } from "../browser-relay.ts";
+import { RelayTimeout, relay, relayCommand, relayInput, relayPorts, relayTarget } from "../browser-relay.ts";
 import { RECENT_TABS_LIMIT, recentTabs, within, type ClosingTab } from "../browser-recent-tabs.ts";
 import { browserSteps } from "../browser-steps.ts";
 import { BrowserLive } from "../browser-live.ts";
@@ -341,7 +341,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     if (!inBox && onChrome(profile)) {
       const { session, spec } = chromeSpec(botId, profile);
       usedBrowserSessions.set(session, spec);
-      return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
+      return { profile: partitionId, session, spec, personsOwn: false, integration: turn ? turnIntegration(botId, session, turn) : spec };
     }
     const status = browserEngineStatus();
     if (status.kind !== "ready") {
@@ -349,28 +349,29 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       return null;
     }
     const cdpUrl = inBox ?? undefined;
+    const personsOwn = !inBox && usesMyChrome(browserProfileId);
     // the box's network is fenced on its own, so its Chromium takes no egress gate from this host
-    const spec = browserSessionSpec(status.binaryPath, session, browserProfileId, inBox || usesMyChrome(browserProfileId) ? undefined : await browserEgress.open(session), cdpUrl, Boolean(inBox));
+    const spec = browserSessionSpec(status.binaryPath, session, browserProfileId, inBox || personsOwn ? undefined : await browserEgress.open(session), cdpUrl, Boolean(inBox));
     await prepareBrowserSessionState(status.binaryPath, session, { env: spec.env, persistent: profile !== "guest" && !attachesToChrome(spec.env), isCurrent });
     assertCurrent();
     usedBrowserSessions.set(session, spec);
-    if (!turn) return { profile: partitionId, session, spec, integration: spec };
-    return { profile: partitionId, session, spec, integration: turnIntegration(botId, session, turn) };
+    return { profile: partitionId, session, spec, personsOwn, integration: turn ? turnIntegration(botId, session, turn) : spec };
   }
   /** A bot's browser as it runs or would run now, without preparing it; null while its engine is not installed. */
-  async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec } | null> {
+  async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec; personsOwn: boolean } | null> {
     const inBox = await boxChromeOf(botId);
     if (inBox === false) return null;
     if (!inBox && !hostBrowserUsable(profile)) return null;
-    if (!inBox && onChrome(profile)) return chromeSpec(botId, profile);
+    if (!inBox && onChrome(profile)) return { ...chromeSpec(botId, profile), personsOwn: false };
     const engine = browserEngineStatus();
     if (engine.kind !== "ready") return null;
     const session = currentBrowserSession(botId, profile);
     const used = usedBrowserSessions.get(session);
     const profileId = browserProfileIdOf(profile);
     const cdpUrl = inBox ?? undefined;
-    const spec = browserSessionSpec(engine.binaryPath, session, profileId, inBox || usesMyChrome(profileId) ? undefined : await browserEgress.open(session), cdpUrl, Boolean(inBox));
-    return { session, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP && used.env.AGENT_BROWSER_AUTO_CONNECT === spec.env.AGENT_BROWSER_AUTO_CONNECT ? used : spec };
+    const personsOwn = !inBox && usesMyChrome(profileId);
+    const spec = browserSessionSpec(engine.binaryPath, session, profileId, inBox || personsOwn ? undefined : await browserEgress.open(session), cdpUrl, Boolean(inBox));
+    return { session, personsOwn, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP && used.env.AGENT_BROWSER_AUTO_CONNECT === spec.env.AGENT_BROWSER_AUTO_CONNECT ? used : spec };
   }
   /** fill_login's reads and typing, on whichever engine runs the session. */
   function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> {
@@ -410,6 +411,9 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function browserRunning(session: string, spec: Spec | undefined): boolean {
     if (chromeTarget(session, spec)) return chromeEngine.service.runs(session);
     return existsSync(browserDaemonFile(browserRuntimeEnv({ ...spec?.env, AGENT_BROWSER_SESSION: session }), ".pid"));
+  }
+  async function somethingToWatch({ session, spec, personsOwn }: { session: string; spec: Spec; personsOwn: boolean }): Promise<boolean> {
+    return personsOwn ? await relayPorts.attachedPort(relayTarget(spec, session)) !== null : browserRunning(session, spec);
   }
   /** The browser a thread's bot would start; a temporary one has no session until its first call. My Chrome is the person's own. */
   function threadBrowser(threadId: string): { session: string | undefined; spec: Spec | undefined } | null {
@@ -513,7 +517,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   return {
     browserRuntime, browserLive, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, myChromeAvailable, usesMyChrome, browserSessionSpec, browserIntegration,
-    browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, browserEngineSwitched,
+    browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, somethingToWatch, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, browserEngineSwitched,
     eraseDeletedBrowser, engineSummary, engineBrowsers, browserSessionsOf, signedInSitesTarget, uploadPaths,
     flushBrowsers,
   };
