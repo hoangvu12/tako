@@ -242,7 +242,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   function relay(deviceId: string, payload: Record<string, unknown>): void {
     const kind = String(payload.kind);
     if (GONE_FROM_A_LIST.has(kind)) mayBeOnAnotherDevice(deviceId);
-    if (kind === "waits" || kind === LIST_CHANGED_FRAME) reads.changedThere(deviceId);
+    if (kind === "waits") reads.changedThere(deviceId);
     const automation = automations.relayed(deviceId, payload);
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });

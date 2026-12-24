@@ -24,6 +24,16 @@ beforeAll(async () => {
   await vi.waitFor(async () => {
     if (!(await api(home, "GET", "bots?messages=0")).bots.some((one: { id: string }) => one.id === bot.id)) throw new Error("Home does not list the laptop's bot yet");
   }, POLL);
+  const live = await openSse(`${home.url}/api/events`);
+  try {
+    let maxConcurrentPerBot = 3;
+    await vi.waitFor(async () => {
+      await api(laptop, "PATCH", "config", { threads: { maxConcurrentPerBot: maxConcurrentPerBot++ } });
+      await live.until((frame) => frame.kind === "list.changed" && frame.list === "settings" && frame.relayedFrom === laptop.id, 1_000);
+    }, POLL);
+  } finally {
+    live.close();
+  }
 }, 120_000);
 
 afterAll(async () => { await linked?.close(); }, 60_000);
