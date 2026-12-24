@@ -601,8 +601,10 @@ export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boo
   return Boolean(env.DUSK_AGENT_BROWSER_PATH?.trim());
 }
 
+export const browserToolsEnabled = (cfg: AppConfig): boolean => cfg.features?.browser !== false;
+
 export function builtInBrowserEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = process.env): boolean {
-  return cfg.features?.browser !== false && builtInBrowserOffered(env);
+  return browserToolsEnabled(cfg) && builtInBrowserOffered(env);
 }
 
 

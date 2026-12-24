@@ -131,6 +131,12 @@ export function browserIsThePlace(plan: SurfacePlan): boolean {
   return plan.computer === "off" && plan.browser;
 }
 
+export const isVirtualComputer = (computer: Surface | null): boolean => computer === "cloud" || computer === "vm";
+
+export function mountsBrowser(plan: SurfacePlan, mounted: Surface | null): boolean {
+  return isVirtualComputer(mounted) || (plan.browser && (plan.computer !== undefined || !mounted || plan.botOpened === true));
+}
+
 /** The conversation's pin as a person chose it: a pin a turn made on its own (auto) is none. */
 export function chosenPin(task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined): Surface | null | undefined {
   return task?.surfaceSource === "auto" ? null : task?.surface;
