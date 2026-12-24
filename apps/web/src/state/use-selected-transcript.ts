@@ -59,6 +59,27 @@ export function mainThreadsNeedingPages(bots: readonly Bot[], cache: Pick<Transc
     !cache.current(bot.mainThreadId) ? [bot.mainThreadId] : []).sort();
 }
 
+function useReadUntilCurrent(threadId: string | undefined, generation: AppState["transcriptGeneration"], read: (threadId: string) => Promise<void> | null, dispatch: Dispatch<Action>): void {
+  const [finishedReads, setFinishedReads] = useState(0);
+  useEffect(() => {
+    if (!threadId) return;
+    let stopped = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const recheckAfterRender = () => { if (!stopped) setFinishedReads((count) => count + 1); };
+    const load = () => {
+      void read(threadId)?.then(recheckAfterRender, (error) => {
+        if (stopped) return;
+        attempts += 1;
+        if (attempts === 3) dispatch({ type: "error", message: friendlyError(error) });
+        retry = setTimeout(load, Math.min(30_000, 1_000 * 2 ** Math.min(attempts - 1, 5)));
+      });
+    };
+    load();
+    return () => { stopped = true; clearTimeout(retry); };
+  }, [threadId, generation, finishedReads, read, dispatch]);
+}
+
 /** Loads every conversation without a current transcript in the background once the open chat shows, so any chat opens
  * with its messages already there: BULK_CHUNK of them per read, most recent first, one read at a time. The open one
  * reads its own page at once if the snapshot has not brought it, never waiting on a background read. */
@@ -106,39 +127,14 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     return pending.result;
   }, [deliver, pageSize]);
 
-  const loadUntilCurrent = useCallback((threadId: string) => {
-    let stopped = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let attempts = 0;
-    const load = () => {
-      const pending = read(threadId);
-      if (!pending) return;
-      void pending.then(() => {
-        if (!stopped) retry = setTimeout(load, 0);
-      }, (error) => {
-        if (stopped) return;
-        attempts += 1;
-        if (attempts === 3) dispatch({ type: "error", message: friendlyError(error) });
-        retry = setTimeout(load, Math.min(30_000, 1_000 * 2 ** Math.min(attempts - 1, 5)));
-      });
-    };
-    load();
-    return () => { stopped = true; clearTimeout(retry); };
-  }, [read, dispatch]);
-
   const selected = state.bots.find((bot) => bot.id === state.selectedId);
   const threadId = selected?.threadId;
   const missing = !selected?.deviceOffline && needsPage(selected);
-  useEffect(() => {
-    if (state.hydrated && state.activeView === "chat" && threadId && missing) return loadUntilCurrent(threadId);
-  }, [state.hydrated, state.activeView, state.selectedId, state.transcriptGeneration, threadId, missing, loadUntilCurrent]);
+  useReadUntilCurrent(state.hydrated && state.activeView === "chat" && missing ? threadId : undefined, state.transcriptGeneration, read, dispatch);
 
   const side = sideBot(state);
-  const sideThreadId = side?.threadId;
   const sideMissing = !side?.deviceOffline && needsPage(side);
-  useEffect(() => {
-    if (state.hydrated && sideThreadId && sideMissing) return loadUntilCurrent(sideThreadId);
-  }, [state.hydrated, state.transcriptGeneration, sideThreadId, sideMissing, loadUntilCurrent]);
+  useReadUntilCurrent(state.hydrated && sideMissing ? side?.threadId : undefined, state.transcriptGeneration, read, dispatch);
 
   // a conversation already asked for in this snapshot's reads is not asked for again, and a failed read is tried again
   // a moment later
