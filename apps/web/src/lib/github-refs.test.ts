@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
-import { githubRefLabel, parseGithubUrl, pullRequestAlone, splitShortRefs } from "./github-refs";
+import { githubRefLabel, linkAlone, parseGithubUrl, splitShortRefs } from "./github-refs";
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMarkdown, { text }));
 
@@ -27,10 +27,10 @@ describe("parseGithubUrl", () => {
   });
 });
 
-it("tells a text that is only a pull request's link from one that says more", () => {
+it("reads the address of a line that is one link and nothing else", () => {
   const link = "https://github.com/birch/tide-times/pull/118";
-  for (const text of [link, ` ${link}/files\n`, `<${link}>`, `[#118](${link})`]) expect(pullRequestAlone(text), text).toMatchObject({ owner: "birch", repo: "tide-times", number: 118 });
-  for (const text of [`See ${link}`, `${link}\n${link}`, `- ${link}`, `[#118](${link}) is up`, "https://github.com/birch/tide-times/issues/4", ""]) expect(pullRequestAlone(text), text).toBeNull();
+  for (const line of [link, ` ${link}\r`, `<${link}>`, `[#118](${link})`, `[[tides] Show \\[low\\] tide](${link})`, `**[#118](${link})**`, `_${link}_`, `### [#118](${link}) ###`]) expect(linkAlone(line), line).toBe(link);
+  for (const line of [`See ${link}`, `${link} ${link}`, `- ${link}`, `[#118](${link}) is up`, `[![badge](https://example.com/a.png)](${link})`, ""]) expect(linkAlone(line), line).toBeNull();
 });
 
 describe("owner/repo#N in text", () => {

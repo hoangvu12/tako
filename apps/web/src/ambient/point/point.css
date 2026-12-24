@@ -5,7 +5,7 @@
   --fill: color-mix(in srgb, var(--bright-under-white) 93%, #000);
   --bubble: color-mix(in srgb, var(--bright-under-white) 86%, #000);
   --bubble-bot: color-mix(in srgb, var(--base) 6%, transparent);
-  --rim: inset 0 1px .5px #fffc, inset 0 0 0 .5px #fff6;
+  --rim: inset 0 1.125px .5625px #fffc, inset 0 0 0 .5625px #fff6;
   --hair: #0000001a;
   --soft: cubic-bezier(.22, 1, .36, 1); --drawer: cubic-bezier(.32, .72, 0, 1);
   --amb-ink: var(--base); --amb-ink-2: color-mix(in srgb, var(--base) 68%, transparent); --amb-ink-3: color-mix(in srgb, var(--base) 56%, transparent);
@@ -19,22 +19,25 @@
   --fill: color-mix(in srgb, var(--bright-under-white) 85%, #000);
   --bubble: color-mix(in srgb, var(--bright-under-white) 80%, #000);
   --bubble-bot: color-mix(in srgb, var(--base) 4%, transparent);
-  --rim: inset 0 1px .5px #ffffff2e, inset 0 0 0 .5px #ffffff1a;
+  --rim: inset 0 1.125px .5625px #ffffff2e, inset 0 0 0 .5625px #ffffff1a;
   --hair: #0000008c;
   color-scheme: dark;
 }
 .point[data-chat] { transition: left 280ms var(--drawer); }
+.point[data-held] { transition: none; }
 
 .point-shell {
-  position: absolute; left: 0; top: 0; transform: scale(var(--zoom)); transform-origin: 0 0; overflow: hidden; border-radius: 20px;
+  position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22.5px;
   background: color-mix(in srgb, var(--fill) 3%, var(--glass));
-  box-shadow: 0 0 0 .5px var(--hair), 0 12px 32px -8px #00000047, 0 2px 6px #0000000f;
+  box-shadow: 0 0 0 .5625px var(--hair), 0 13.5px 36px -9px #00000047, 0 2.25px 6.75px #0000000f;
   transition: width 220ms var(--soft), height 220ms var(--soft), border-radius 220ms var(--soft), background-color 120ms linear;
 }
 .point-shell::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--rim); pointer-events: none; z-index: 2; }
-.point[data-up] .point-shell { top: auto; bottom: 0; transform-origin: 0 100%; }
-.point[data-chat] .point-shell { border-radius: 30.9px; background: var(--chrome); transition-duration: 280ms, 280ms, 280ms, 120ms; transition-timing-function: var(--drawer), var(--drawer), var(--drawer), linear; }
-.point[data-closing] .point-shell { border-radius: 20px; transition-duration: 200ms, 200ms, 200ms, 120ms; pointer-events: none; }
+.point[data-up] .point-shell { top: auto; bottom: 0; }
+.point-zoomed { position: absolute; left: 0; top: 0; width: calc(100% / var(--zoom)); height: calc(100% / var(--zoom)); transform: scale(var(--zoom)); transform-origin: 0 0; }
+.point[data-chat] .point-shell { border-radius: 34.76px; background: var(--chrome); transition-duration: 280ms, 280ms, 280ms, 120ms; transition-timing-function: var(--drawer), var(--drawer), var(--drawer), linear; }
+.point[data-closing] .point-shell { border-radius: 22.5px; transition-duration: 200ms, 200ms, 200ms, 120ms; pointer-events: none; }
+.point:is([data-held="resize"], [data-held="glide"]) .point-shell { transition-duration: 0s; }
 
 .point-field, .point-measure { font-size: 17px; line-height: 22px; letter-spacing: -.008em; }
 .point-measure { position: absolute; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -57,7 +60,7 @@
 .point-send { right: 10px; background: var(--fill); color: #fff; opacity: 0; transition: opacity 66ms linear; }
 .point-send[data-shown] { opacity: 1; }
 
-.point-chat { position: absolute; left: 0; top: 0; width: 555.6px; display: flex; flex-direction: column; }
+.point-chat { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; }
 .point[data-up] .point-chat { top: auto; bottom: 0; }
 .point[data-closing] .point-chat { opacity: 0; transition: opacity 200ms ease-out; }
 .point-head {
@@ -70,7 +73,8 @@
 .point-who { height: 35px; max-width: 320px; padding: 0 14px 0 8px; border-radius: 18px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; }
 @keyframes point-in { from { opacity: 0; } }
 
-.point-list { position: relative; flex: 0 1 auto; min-height: 0; padding: 76px 18.6px 17px; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; scrollbar-width: none; user-select: text; }
+.point-list { position: relative; flex: 1 1 auto; min-height: 0; padding: 76px 18.6px 17px; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; scrollbar-width: none; user-select: text; }
+.point[data-held] .point-list { user-select: none; }
 .point-list > * { flex: none; }
 .point-row { display: flex; align-items: center; gap: 8px; max-width: min(80%, 560px); align-self: flex-start; }
 .point-row[data-from="you"] { align-self: flex-end; justify-content: flex-end; }
@@ -120,6 +124,6 @@
   .point-plus:not([data-on]):hover { background: color-mix(in srgb, var(--base) 13%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .point[data-chat], .point .point-shell, .point[data-closing] .point-chat { transition-duration: 0s; }
+  .point[data-chat], .point .point-shell, .point[data-chat] .point-shell, .point[data-closing] .point-shell, .point[data-closing] .point-chat { transition-duration: 0s; }
   .point-doing > span { animation: none; color: color-mix(in srgb, var(--base) 68%, transparent); background: none; }
 }
