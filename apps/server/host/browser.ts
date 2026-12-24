@@ -8,8 +8,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { AppConfig } from "../config.ts";
 import { browserEngineAttachCdpUrl, browserProfilePartitionId, browserProfilePartitionTarget, browserToolsEnabled, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
-import { BrowserRuntime, TransportError, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
-import { RelayTimeout, relay, relayCommand, relayInput, relayPorts, relayTarget } from "../browser-relay.ts";
+import { BrowserRuntime, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
+import { relayCommand, relayDevTools, relayInput, relayPorts, relayTarget } from "../browser-relay.ts";
 import { RECENT_TABS_LIMIT, recentTabs, within, type ClosingTab } from "../browser-recent-tabs.ts";
 import { browserSteps } from "../browser-steps.ts";
 import { BrowserLive } from "../browser-live.ts";
@@ -36,6 +36,7 @@ import { chromeLauncher } from "../browser/chrome/launcher.ts";
 import { LAUNCHER_SECCOMP_FD, type LauncherBox } from "../browser/chrome/wrapper.ts";
 import type { HostKind } from "../browser/chrome/flags.ts";
 import { browserEngineKind, type BrowserEngineKind } from "../browser/config.ts";
+import { createDeviceBrowser } from "../browser/open-browser/device-browser.ts";
 import { ChromeEngine, chromeTarget, LiveRouter, profileKey, RuntimeRouter } from "../browser/engines.ts";
 import { readOnAgentBrowser, type ReadAnswer, type ResponseRead } from "../x-providers/cdp-read.ts";
 import type { XSessionTarget } from "../x-providers/session.ts";
@@ -78,6 +79,8 @@ export interface BrowserHostDeps {
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
   signingIn?(botId: string): boolean;
+  /** The turn works on one of the person's own computers, so its calls go to the browser they have open there. */
+  onDevice?(turn: BrowserTurn): boolean;
 }
 
 type Spec = { command: string; args?: readonly string[]; env: Record<string, string> };
@@ -127,9 +130,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     },
     applyViewport: (spec, size) => setBrowserViewport(spec.command, spec.env, size),
     launch: chromeLauncher,
-    relayCommand: (spec, session, command, timeoutMs) => relayCommand(spec, session, command, timeoutMs).catch((error: unknown) => {
-      throw error instanceof RelayTimeout ? new TransportError(error.message) : error;
-    }),
+    relayCommand,
     steps: browserSteps,
     signingIn,
     onTiming: process.env.DUSK_BROWSER_TIMING === "1" ? (timing) => console.info(formatBrowserTiming(timing)) : undefined,
@@ -139,9 +140,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   if (browserBox) chromeLauncher.boxWith(() => browserBox(LAUNCHER_SECCOMP_FD, []));
   agentBrowserRuntime.onIdleClose((session) => idleClosing.add(session));
   agentBrowserRuntime.refusedSignIn = () => refusedSignInNote(myChromeAvailable() && (cfg.browserProfiles ?? []).some((profile) => profile.browser === "chrome"));
-  const agentBrowserLive = new BrowserLive({ runtime: agentBrowserRuntime, devTools: {
-    url: (port) => relay(port, { action: "cdp_url" }, { timeoutMs: 5_000, maxBytes: 65_536 }).then((answer) => answer.data?.cdpUrl),
-  } });
+  const agentBrowserLive = new BrowserLive({ runtime: agentBrowserRuntime, devTools: relayDevTools });
   const host: HostKind = DESKTOP_MANAGED ? "desktop" : existsSync("/.dockerenv") ? "container" : "server";
   const idleMs = () => browserIdleMs(cfg);
   const scratchRoots = [join(DATA_DIR, "browser", "screenshots")];
@@ -175,6 +174,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   });
   const browserLive = new LiveRouter(agentBrowserLive, chromeEngine);
   const usedBrowserSessions = new Map<string, Spec>();
+  const deviceBrowser = createDeviceBrowser({ addresses: join(DATA_DIR, "browser-extension", "addresses"), dataDir: DATA_DIR });
   const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
   const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
@@ -182,8 +182,8 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     || (cfg.browserProfiles ?? []).some((profile) => !usesMyChrome(profile.id) && browserSessionId("", browserProfilePartitionId(profile)) === session);
   const agentBrowserSweep = new BrowserSweep({
     engine: () => { const engine = browserEngineStatus(); return engine.kind === "ready" ? engine.binaryPath : null; },
-    owns: belongs,
-    live: (session) => usedBrowserSessions.has(session) && belongs(session),
+    owns: (session) => belongs(session) || deviceBrowser.owns(session),
+    live: (session) => (usedBrowserSessions.has(session) && belongs(session)) || deviceBrowser.inUse(session),
     held: (session) => !turnResources.free(`browser:${session}`),
     closeIdle: (session) => browserRuntime.closeIfIdle(session, idleMs(), usedBrowserSessions.get(session)),
   });
@@ -333,12 +333,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       if (turn && !isCurrent()) throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
     };
     assertCurrent();
-    const inBox = await boxChromeOf(botId, turn);
+    const onDevice = turn !== undefined && deps.onDevice?.(turn) === true;
+    const inBox = onDevice ? null : await boxChromeOf(botId, turn);
     assertCurrent();
     if (inBox === false) return null;
     // tools that could only answer "Chrome not found" are not offered at all
-    if (!inBox && !(builtInBrowserEnabled(cfg) && hostBrowserUsable(profile))) return null;
-    if (!inBox && onChrome(profile)) {
+    if (!inBox && !onDevice && !(builtInBrowserEnabled(cfg) && hostBrowserUsable(profile))) return null;
+    if (!inBox && !onDevice && onChrome(profile)) {
       const { session, spec } = chromeSpec(botId, profile);
       usedBrowserSessions.set(session, spec);
       return { profile: partitionId, session, spec, personsOwn: false, integration: turn ? turnIntegration(botId, session, turn) : spec };
@@ -349,13 +350,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       return null;
     }
     const cdpUrl = inBox ?? undefined;
-    const personsOwn = !inBox && usesMyChrome(browserProfileId);
+    const myChrome = !inBox && usesMyChrome(browserProfileId);
     // the box's network is fenced on its own, so its Chromium takes no egress gate from this host
-    const spec = browserSessionSpec(status.binaryPath, session, browserProfileId, inBox || personsOwn ? undefined : await browserEgress.open(session), cdpUrl, Boolean(inBox));
-    await prepareBrowserSessionState(status.binaryPath, session, { env: spec.env, persistent: profile !== "guest" && !attachesToChrome(spec.env), isCurrent });
+    const spec = browserSessionSpec(status.binaryPath, session, browserProfileId, inBox || myChrome ? undefined : await browserEgress.open(session), cdpUrl, Boolean(inBox));
+    await prepareBrowserSessionState(status.binaryPath, session, { env: spec.env, persistent: !onDevice && profile !== "guest" && !attachesToChrome(spec.env), isCurrent });
     assertCurrent();
     usedBrowserSessions.set(session, spec);
-    return { profile: partitionId, session, spec, personsOwn, integration: turn ? turnIntegration(botId, session, turn) : spec };
+    return { profile: partitionId, session, spec, personsOwn: onDevice || myChrome, integration: turn ? turnIntegration(botId, session, turn) : spec };
   }
   /** A bot's browser as it runs or would run now, without preparing it; null while its engine is not installed. */
   async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec; personsOwn: boolean } | null> {
@@ -515,7 +516,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   }
 
   return {
-    browserRuntime, browserLive, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
+    browserRuntime, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, myChromeAvailable, usesMyChrome, browserSessionSpec, browserIntegration,
     browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, somethingToWatch, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, browserEngineSwitched,
     eraseDeletedBrowser, engineSummary, engineBrowsers, browserSessionsOf, signedInSitesTarget, uploadPaths,

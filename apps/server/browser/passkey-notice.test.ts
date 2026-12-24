@@ -23,6 +23,12 @@ describe("the passkey notice a bot gets", () => {
     expect(passkeyNotice("microsoft", "cloud")).toContain("\"Other ways to sign in\"");
   });
 
+  it("asks for the person in their own browser, where their passkeys work", () => {
+    const own = passkeyNotice("google", "device");
+    expect(own).toContain("only they can confirm one");
+    expect(own).not.toContain("This browser has none");
+  });
+
   it("is added to an answer that shows a passkey step, and nowhere else", () => {
     expect(texts(withPasskeyNotice(page(PASSKEY_PAGE), "cloud"))).toEqual([PASSKEY_PAGE, passkeyNotice("google", "cloud")]);
     const password = page('heading "Google"\nheading "Welcome"\ntextbox "Enter your password"');

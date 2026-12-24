@@ -4,7 +4,7 @@ import { WebSocketServer } from "ws";
 import { z } from "zod";
 
 import { botOf, newSecret, savedAddress, saveAddress, type OpenBrowser } from "./address.ts";
-import { BotConnection, type BotCommand, type BrowserAnswer, type BrowserEvent } from "./bot-connection.ts";
+import { BotConnection, botCommand, type BotCommand, type BrowserAnswer, type BrowserEvent } from "./bot-connection.ts";
 import { NativeMessages } from "./native-messages.ts";
 
 const LARGEST_COMMAND_BYTES = 64 << 20;
@@ -18,6 +18,11 @@ if (!folder) throw new Error("BROWSER_RELAY_DIR names the folder for the relay's
 
 const connections = new Map<number, BotConnection>();
 let address: OpenBrowser | null = null;
+
+function commandIn(data: string): BotCommand | null {
+  try { return botCommand.parse(JSON.parse(data)); }
+  catch { return null; }
+}
 
 const listenOn = (server: Server, port: number) => new Promise<boolean>((resolve, reject) => {
   const failed = (error: NodeJS.ErrnoException) => (error.code === "EADDRINUSE" || error.code === "EACCES" ? resolve(false) : reject(error));
@@ -49,7 +54,11 @@ async function serve({ browser, instance, userAgent }: z.output<typeof hello>): 
       const id = ++lastConnection;
       const connection = new BotConnection({ bot, userAgent, toBot: (message) => ws.send(JSON.stringify(message)), toBrowser: (command) => extension.sendCommand(id, command) });
       connections.set(id, connection);
-      ws.on("message", (data) => void connection.fromBot(JSON.parse(String(data)) as BotCommand));
+      ws.on("message", (data) => {
+        const command = commandIn(String(data));
+        if (command) void connection.fromBot(command);
+        else ws.terminate();
+      });
       ws.on("error", () => ws.terminate());
       ws.on("close", () => {
         connections.delete(id);

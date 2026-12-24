@@ -10,9 +10,9 @@ export interface PageDialog {
   defaultValue: string;
 }
 
-/** Only the engine's own Chrome on this machine is ever addressed. */
+/** Only what the engine drives through this machine is ever addressed. */
 export function localDevToolsUrl(value: unknown): string | null {
-  return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\/devtools\/browser\/[\w-]+$/u.test(value) ? value : null;
+  return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\//u.test(value) ? value : null;
 }
 
 const MESSAGE_LIMIT = 2_000;

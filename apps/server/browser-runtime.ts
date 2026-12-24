@@ -608,7 +608,7 @@ export class BrowserRuntime {
         const relayed = method === "tools/call" && toolName !== undefined ? RELAYED_TOOLS.get(toolName) : undefined;
         const inLines = method === "tools/call" && toolName !== undefined ? agentBrowserTypeInLines(toolName, args) : null;
         const engineEnd = Date.now() + engineTimeoutMs;
-        const devTools = method === "tools/call" && this.relayCommand && !attachesToChrome(spec.env)
+        const devTools = method === "tools/call" && this.relayCommand
           ? () => this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000).then((answer) => answer.data?.cdpUrl as string | undefined ?? null) : null;
         let result = method !== "tools/call" ? await entry.client.rpc(method, request, engineTimeoutMs) : await this.dialogs.during(session, params, devTools, async () => relayed
           ? this.relayTool(session, spec, relayed, args, engineTimeoutMs)

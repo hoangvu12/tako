@@ -359,7 +359,7 @@ import {
 import { shellTimeoutHookResult } from "./shell-timeout-hint.ts";
 import { desktopComputer, missingScreenPermissions, screenGrantWanted } from "./desktop-computer.ts";
 import { desktopPort, receiveDesktopMessages } from "./desktop-port.ts"; import { createDesktopApp } from "./desktop-app.ts"; import { startScreens } from "./screens/screens.ts";
-import { createDeviceComputers } from "./computers/device-computers.ts"; import { createComputerTools } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
+import { createDeviceComputers } from "./computers/device-computers.ts"; import { createComputerTools } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
 import { dismissRetiredCards } from "./retired-cards.ts";
 import { askToUseYourComputer, cancelYourComputerAsks, dismissStaleYourComputerCards } from "./your-computer-consent.ts"; import { askFirst, dismissStaleAskFirstCards, resolveAskFirst, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { discoverExistingPerBotLocalVms, localVmInventoryEntry } from "./local-vm-inventory.ts";
@@ -446,7 +446,7 @@ import { lazyClaimRetryText, settledWithin, startAutoVmClaim, type AutoVmClaimTa
 import { CONTROL_ACT_WITHIN_MS, CONTROL_BUSY, CONTROL_HANDED_BACK, CONTROL_WAIT_MS, CONTROL_WAITED, controlRefusal, type ControlState } from "./control-client.ts";
 import { computerParkedText, computerPersonAwayText, type ComputerHolder } from "./computer-wait.ts";
 import { modelContextWindow } from "./model-context-window.ts";
-import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, isVirtualComputer, mountsBrowser, parseSurface, pinSource, PlaceUnavailableError, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
+import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, hasItsOwnBrowser, mountsBrowser, parseSurface, pinSource, PlaceUnavailableError, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
 import {
   PendingTurnCancellations,
   ProviderTurnGenerationRegistry,
@@ -1887,13 +1887,14 @@ async function botBoxChrome(botId: string, turn?: { threadId: string; generation
 }
 
 const {
-  browserRuntime, browserLive, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
+  browserRuntime, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, myChromeAvailable, usesMyChrome, browserSessionSpec, browserIntegration,
   browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, somethingToWatch, loginInput, browserSystemPrompt, closeBrowser, browserEngineSwitched, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
 } = createBrowserHost({ cfg, store: () => store, boxChrome: botBoxChrome, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(teamComputerTurns.get(capability.threadId) ? { teamComputerId: teamComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
-}), DESKTOP_MANAGED, PORT, engineMemory, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser" });
+}), DESKTOP_MANAGED, PORT, engineMemory, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
+  onDevice: (turn) => deviceComputers.target(turn) !== null });
 
 const dataSheets = new DataSheetRegistry({
   broadcast: (frame) => broadcast({ ...frame }),
@@ -6700,6 +6701,8 @@ const browserCall = createBrowserCall<InternalCapability>({
       ownCloudBox: browsesInOwnBox(bot), teamComputer: Boolean(inheritedTeamComputer(bot)) });
   },
   computerCallGate, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
+  device: (turn) => deviceComputers.target(turn),
+  uploadToDevice: ({ botId, threadId, generation }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files),
   messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 
@@ -7632,10 +7635,11 @@ async function beginTurn(
         browserToolsFor(liveBot, instance)
       ) {
         const selectedProfile = liveBot.browserProfile;
-        if (!isVirtualComputer(mountedComputer)) await browserEngineInstalled(bot.id);
+        const needsEngine = !hasItsOwnBrowser(mountedComputer) || (mountedComputer === "local" && browserEngineStatus().kind !== "ready");
+        if (needsEngine) await browserEngineInstalled(bot.id);
         browser = await browserIntegration(bot.id, selectedProfile, { threadId, generation: dispatchClaimId });
-        if (browser) integrations.browser = browser.integration; else if (!isVirtualComputer(mountedComputer)) browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall) });
-        if (browser) {
+        if (browser) integrations.browser = browser.integration; else if (needsEngine) browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall) });
+        if (browser && !browser.personsOwn) {
           // The preview shares the profile with tool calls: claim the same browser:<session> resource, and skip the frame while another thread holds it.
           browserCapture = browserPreviewCapture(threadId, browser);
         }
@@ -9752,7 +9756,8 @@ let home: ReturnType<typeof startHome> | undefined; const deviceLink = startDevi
   automations: { queues: publicBotQueuedMessages, ids: (kind) => (kind === "routine" ? routines?.listRoutines() ?? [] : kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, ownerNow: (botId) => deviceBots.index.lastRead()?.bots.find((row) => row.id === botId)?.owner, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, mcp: (bot) => signedInMcp(connections.engineMcp(mcpServersHost.withoutOwnMcpServers(bot)), mcpOAuth), sourceApprovalMode, outside: fromOutside, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const agentDesktopPath = process.env.DUSK_AGENT_DESKTOP_PATH;
-const deviceControl = startDeviceControl({ link: deviceLink, app: computerApp(desktopApp), dataDir: DATA_DIR, agentDesktop: agentDesktopPath ? { command: agentDesktopPath, args: [], env: commandEnvironment(process.env) } : null, browser: null });
+const deviceControl = startDeviceControl({ link: deviceLink, app: computerApp(desktopApp), dataDir: DATA_DIR, agentDesktop: agentDesktopPath ? { command: agentDesktopPath, args: [], env: commandEnvironment(process.env) } : null, browser: deviceBrowser });
+const tabView = deviceTabView({ link: deviceLink, browser: deviceBrowser });
 const deviceComputers = createDeviceComputers({
   control: deviceControl,
   nameOf: (deviceId) => deviceLink.devices().find((device) => device.id === deviceId)?.name ?? "that computer",
@@ -10105,6 +10110,12 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, relayed: (r
     if (!browserToolsEnabled(cfg) || bot.browser === false) return { status: 409, error: "Enable this bot's browser in its profile first." };
     const browser = await browserIntegration(bot.id, bot.browserProfile);
     return browser ? { botId: bot.id, session: browser.session, spec: browser.spec, personsOwn: browser.personsOwn } : { status: 503, error: "Install the browser first." };
+  },
+  deviceTab: (_botId, threadId, auth) => {
+    const using = deviceComputers.inUse(threadId);
+    if (!using) return null;
+    if (!madeByPerson(auth, DESKTOP_MANAGED) || !ownerOrAdmin(auth)) return { status: 403, error: "Only the person whose computer it is sees their browser." };
+    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, () => liveSignedIn(auth)), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }) };
   },
   current: (botId, session, auth) => {
     const current = store.bot(botId);

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import type { PageSize } from "./browser-page-size.ts";
-import { attachesToChrome, browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
+import { browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
 import { requestedSize } from "./browser/viewers/viewport.ts";
 import { SELECTED_TEXT } from "./browser/viewers/popups.ts";
 import { threadOfTabLabel } from "./browser-thread-tabs.ts";
@@ -772,7 +772,7 @@ export class BrowserLive {
   }
 
   private async watchDialogs(viewer: Viewer): Promise<void> {
-    if (!this.devTools || !viewer.port || attachesToChrome(viewer.spec.env ?? {})) return;
+    if (!this.devTools || !viewer.port) return;
     const devTools = this.devTools;
     const port = viewer.port;
     const join = () => {

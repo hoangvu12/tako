@@ -66,7 +66,7 @@ async function connect(address: string) {
     waiting.set(++id, resolve);
     socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
-  return { call, events };
+  return { call, events, socket };
 }
 
 async function refused(address: string, options: WebSocket.ClientOptions = {}): Promise<number | undefined> {
@@ -90,6 +90,41 @@ it("shows a bot its own tabs only", async () => {
   tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "own" } }, bot: PAINTER.id });
   await call("Target.getTargets");
   expect(events).toEqual([{ method: "Target.targetCreated", params: { targetInfo: { targetId: "own" } } }]);
+});
+
+it("lets a page do what the bots' tools need, and nothing that reaches the person's cookies or storage", async () => {
+  const { address, received } = await openBrowserIn(folderForAddresses());
+  const { call } = await connect(botAddress(address, PAINTER));
+  const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+
+  expect((await call("Page.navigate", { url: "https://example.com/" }, sessionId)).error).toBeUndefined();
+  for (const method of ["Network.getCookies", "Network.setCookie", "Network.setCookies", "Network.deleteCookies", "Network.getAllCookies", "Storage.clearDataForOrigin", "Storage.getCookies", "Page.setDownloadBehavior", "Target.getTargets", "Browser.close"]) {
+    expect((await call(method, {}, sessionId)).error?.message).toBe(`${method} is not available in the person's browser`);
+  }
+  expect(received.map(({ method }) => method).filter((method) => /^(Network|Storage|Browser|Page)/.test(method))).toEqual(["Page.navigate"]);
+});
+
+it("ends a connection that sends something else than commands, and only that one", async () => {
+  const { address } = await openBrowserIn(folderForAddresses());
+  const [broken, other] = [await connect(botAddress(address, PAINTER)), await connect(botAddress(address, WRITER))];
+
+  for (const nonsense of ["not json", "null", "{}"]) {
+    const { socket } = await connect(botAddress(address, PAINTER));
+    socket.send(nonsense);
+    await once(socket, "close");
+  }
+  for (const { call } of [broken, other]) expect((await call("Browser.getVersion")).result).toMatchObject({ product: "Chrome/159.0.0.0" });
+});
+
+it("attaches a bot's tabs, open ones and new ones, to a connection that asks for it", async () => {
+  const { address, tell } = await openBrowserIn(folderForAddresses());
+  const { call, events } = await connect(botAddress(address, PAINTER));
+
+  await call("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+  tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "new tab", type: "page" } }, bot: PAINTER.id });
+  tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "other", type: "page" } }, bot: WRITER.id });
+  const attached = () => events.flatMap((event) => (event as { method: string }).method === "Target.attachedToTarget" ? [(event as { params: { sessionId: string } }).params.sessionId] : []);
+  await expect.poll(attached).toEqual(["tab of bot-1", "new tab"]);
 });
 
 it("lets nobody in without the bot's own key, nor any web page", async () => {

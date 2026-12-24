@@ -1,16 +1,17 @@
 import { passkeyWallIn, type PasskeyWall } from "../../../packages/shared/passkey-wall.ts";
 import { attachesToChrome } from "../browser-runtime.ts";
 
-/** Where the bots' browsers run: only My Cloud has a person's lent PC to offer. */
-export type BrowserPlace = "cloud" | "desktop" | "server";
+/** Where the bot browses: `device` is the browser the person has open on one of their computers. */
+export type BrowserPlace = "cloud" | "desktop" | "server" | "device";
 
 const PROVIDER: Record<PasskeyWall, { name: string; apps: string; otherWay: string }> = {
   google: { name: "Google", apps: "Gmail, Calendar or Drive", otherWay: "Try another way" },
   microsoft: { name: "Microsoft", apps: "Outlook, Calendar, OneDrive or Teams", otherWay: "Other ways to sign in" },
 };
 
-export function passkeyNotice(wall: PasskeyWall, _place: BrowserPlace): string {
+export function passkeyNotice(wall: PasskeyWall, place: BrowserPlace): string {
   const { name, apps, otherWay } = PROVIDER[wall];
+  if (place === "device") return `Passkey step, from Tako: this ${name} account wants a passkey or security key. The person's passkeys work in this browser, but only they can confirm one, and your tab is in the background, so they don't see that it asks. Ask them to open your tab in their browser and finish this step there, then go on. If they would rather not, choose "${otherWay}" on this page.`;
   return `Passkey step, from Tako: this ${name} account wants a passkey or security key, which lives on the person's own phone or computer. This browser has none, so it turns the request down at once and ${name} may say something went wrong: do not retry, wait, or press Continue or Try again. Choose "${otherWay}" on this page (the options can take a moment: take a snapshot to see them), or use the person's own computer's browser. What works, best first: 1) For ${apps}, use connected apps instead of this browser; if ${name} is not connected, call connect_apps so the person can connect it. 2) If this browser must be signed in: with a saved login for this account, click "${otherWay}", choose the password and call fill_login; otherwise call request_sign_in and tell them to choose "${otherWay}" on this page, then use their password and a code (authenticator app, text message or backup code).`;
 }
 

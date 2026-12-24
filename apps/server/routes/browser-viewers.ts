@@ -4,7 +4,7 @@
 // is fetched from GET …/browser/download/:id. Never mix login frames into the general events feed, which every device
 // reads.
 import { createReadStream, rmSync } from "node:fs";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 
@@ -12,6 +12,7 @@ import { BROWSER_UPLOAD_MAX_BYTES as UPLOAD_MAX_BYTES } from "../../../packages/
 import { storeUploads } from "../browser-upload.ts";
 import type { BrowserLive } from "../browser-live.ts";
 import type { LiveRouter } from "../browser/engines.ts";
+import type { TabAction, TabView } from "../browser/open-browser/device-tab-view.ts";
 import type { ClosedBrowser } from "../browser-recent-tabs.ts";
 import { requestedSize } from "../browser/viewers/viewport.ts";
 import { messageFileDisposition } from "../message-file.ts";
@@ -33,6 +34,11 @@ const PICKER_CLOSED = "The page's file picker is no longer open.";
 type Spec = Parameters<BrowserLive["open"]>[0]["spec"];
 type Failure = { status: number; error: string };
 
+export interface DeviceTab {
+  watch(view: Omit<TabView, "chat">, res: ServerResponse): Promise<void>;
+  act(action: Omit<TabAction, "chat">): Promise<unknown>;
+}
+
 export interface BrowserViewerRouteDeps {
   upgrades: Upgrades;
   viewers: Pick<LiveRouter, "open" | "action" | "stream" | "fileChooserOffered" | "answerFileChooser" | "download">;
@@ -44,6 +50,8 @@ export interface BrowserViewerRouteDeps {
   authorize(req: IncomingMessage, auth: RequestAuth): Promise<Failure | null>;
   /** Whether a view opened for `session` still shows the bot's current browser to a live sign-in. */
   current(botId: string, session: string, auth: RequestAuth): boolean;
+  /** The chat's tab in the browser open on one of the person's own computers, while it works there; only they see it. */
+  deviceTab?(botId: string, threadId: string, auth: RequestAuth): DeviceTab | Failure | null;
   dataDir: string;
   /** counts a stream that rides the relay, with why it is not direct */
   relayed?(reason: ScreenFallbackReason | null): void;
@@ -147,6 +155,21 @@ async function closeRoute(deps: BrowserViewerRouteDeps, botId: string,
   return json(res, 200, result);
 }
 
+async function deviceRoute(deps: BrowserViewerRouteDeps, tab: DeviceTab, which: string,
+  { req, res, url, method, auth, json, readBody }: Pick<RouteArgs, "req" | "res" | "url" | "method" | "auth" | "json" | "readBody">) {
+  const failure = await deps.authorize(req, auth);
+  if (failure) return json(res, failure.status, { error: failure.error });
+  const owner = ownerOf(auth);
+  if (method === "GET" && which === "live") {
+    req.socket.setTimeout(0);
+    return tab.watch({ owner, person: deps.person(auth), resume: url.searchParams.get("resume"), together: url.searchParams.get("together") === "1" }, res);
+  }
+  if (method !== "POST" || which !== "action") return json(res, 405, { error: "method not allowed" });
+  const body = await readBody(req, 32_768);
+  if (typeof body?.viewerId !== "string") return json(res, 400, { error: "A live browser connection is required." });
+  return json(res, 200, await tab.act({ owner, viewerId: body.viewerId, body }));
+}
+
 export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHandler {
   deps.upgrades.route((path) => STREAM.test(path));
   const uploading = new Set<string>();
@@ -168,6 +191,9 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
       if (!pending) return json(res, 426, { error: "WebSocket upgrade required" });
       if (!isSameOrigin(req)) return json(res, 403, { error: "forbidden: cross-origin request" });
     }
+    const threadId = live && url.searchParams.get("threadId");
+    const tab = threadId ? deps.deviceTab?.(botId, threadId, auth) : null;
+    if (tab) return "error" in tab ? json(res, tab.status, { error: tab.error }) : deviceRoute(deps, tab, live![2]!, { req, res, url, method, auth, json, readBody });
     const browser = await deps.browser(botId);
     if ("error" in browser) return json(res, browser.status, { error: browser.error });
     // discovery may outlast revocation; never open a replacement on the earlier authorization.

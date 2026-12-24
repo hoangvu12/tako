@@ -52,6 +52,7 @@ function currentTask(path: readonly Message[]): readonly Message[] {
 
 /** A bot with both a computer and the built-in browser asks on the page it last acted on in this task. */
 function placeOfLastScreen(place: Surface, path: readonly Message[]): Surface {
+  if (place === "local") return place;
   const task = currentTask(path);
   for (let index = task.length - 1; index >= 0; index--) {
     const tool = task[index]!.tool;

@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
 import { COMPUTER_MAY, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
+import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
@@ -87,7 +88,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   agentDesktop: Pick<DesktopProgram, "command" | "args" | "env"> | null;
   browser: DeviceBrowser | null;
   dataDir: string;
-}): DeviceControl & { saveFile: ReturnType<typeof deviceFiles> } {
+}): DeviceControl & { saveFile: ReturnType<typeof deviceFiles>; uploadToBrowser: ReturnType<typeof deviceUploads> } {
   const permissions = computerPermissions(dataDir);
   const kept = keptSessions(`tako-${link.id}`);
   const program = deps.agentDesktop && { ...deps.agentDesktop, realMouse: "asked" as const, sessionName: kept.name, forget: kept.forget };
@@ -297,6 +298,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       return viewHere();
     },
     saveFile: deviceFiles({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
+    uploadToBrowser: deviceUploads({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
     turnOver(deviceId, turn) {
       const over = deviceId === link.id ? endTurnHere(turn, link.id) : link.call(deviceId, endTurnRoute, turn);
       over.catch(inTheLog);

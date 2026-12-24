@@ -1,8 +1,11 @@
+import { z } from "zod";
+
 import { OwnDownloads } from "./own-downloads.ts";
 
 type Fields = Record<string, unknown>;
 interface CdpError { code: number; message: string }
-export interface BotCommand { id: number; method: string; params?: Fields; sessionId?: string }
+export const botCommand = z.object({ id: z.number().int(), method: z.string(), params: z.record(z.string(), z.unknown()).optional(), sessionId: z.string().optional() });
+export type BotCommand = z.output<typeof botCommand>;
 export interface BrowserAnswer { id: number; result?: Fields; error?: CdpError }
 /** `bot` is set on what happens to a tab, and names the tab's owner; the rest belongs to a page's session. */
 export interface BrowserEvent { method: string; params: Fields; sessionId?: string; bot?: string }
@@ -15,14 +18,19 @@ class Refusal extends Error {
   }
 }
 
-const REACHES_THE_WHOLE_BROWSER = new Set([
-  "Network.getAllCookies",
-  "Network.clearBrowserCookies",
-  "Network.clearBrowserCache",
-  "Page.setDownloadBehavior",
-  "Storage.getCookies",
-  "Storage.setCookies",
-  "Storage.clearCookies",
+/** Security: what agent-browser 0.45.1 sends to a page for the tools bots have, and what the dialog watch adds. Anything
+ * else is refused, above all what reads or changes the person's cookies, storage or other tabs. */
+const PAGE_METHODS = new Set([
+  "Accessibility.enable", "Accessibility.getFullAXTree",
+  "DOM.describeNode", "DOM.enable", "DOM.getBoxModel", "DOM.getContentQuads", "DOM.getFrameOwner", "DOM.getNodeForLocation", "DOM.resolveNode", "DOM.setFileInputFiles",
+  "Emulation.setFocusEmulationEnabled",
+  "Input.dispatchKeyEvent", "Input.dispatchMouseEvent", "Input.insertText",
+  "Network.enable",
+  "Page.addScriptToEvaluateOnNewDocument", "Page.captureScreenshot", "Page.createIsolatedWorld", "Page.enable", "Page.getFrameTree", "Page.getLayoutMetrics",
+  "Page.getNavigationHistory", "Page.handleJavaScriptDialog", "Page.navigate", "Page.navigateToHistoryEntry", "Page.reload", "Page.removeScriptToEvaluateOnNewDocument",
+  "Page.screencastFrameAck", "Page.setWebLifecycleState", "Page.startScreencast", "Page.stopLoading", "Page.stopScreencast",
+  "Runtime.callFunctionOn", "Runtime.disable", "Runtime.enable", "Runtime.evaluate", "Runtime.releaseObject", "Runtime.runIfWaitingForDebugger",
+  "Target.setAutoAttach",
 ]);
 
 export interface BotConnectionDeps {
@@ -39,6 +47,7 @@ export class BotConnection {
   readonly #pictured = new Set<string>();
   readonly #waiting = new Map<number, (answer: BrowserAnswer) => void>();
   readonly #downloads: OwnDownloads;
+  #attachesNewTabs = false;
   #lastId = 0;
 
   constructor(deps: BotConnectionDeps) {
@@ -65,8 +74,11 @@ export class BotConnection {
     }
     const { bot, ...event } = message;
     if (event.method.startsWith("Browser.download")) return this.#downloads.browserReported(event);
+    if (event.method === "Tako.stopped") return this.#deps.toBot(event);
     if (bot !== undefined) {
-      if (bot === this.#deps.bot.id) this.#deps.toBot(event);
+      if (bot !== this.#deps.bot.id) return;
+      this.#deps.toBot(event);
+      if (event.method === "Target.targetCreated" && this.#attachesNewTabs) this.#attachAndTell(event.params.targetInfo as Fields).catch(() => {});
       return;
     }
     if (!this.#sessions.has(event.sessionId ?? String(event.params.sessionId))) return;
@@ -96,6 +108,18 @@ export class BotConnection {
     if (!(await this.#ownTabs()).some((tab) => tab.targetId === targetId)) throw new Refusal("No target with given id found", -32602);
   }
 
+  async #attach(targetId: unknown): Promise<Fields> {
+    const attached = await this.#ask("Target.attachToTarget", { targetId });
+    this.#sessions.add(String(attached.sessionId));
+    await this.#ask("Emulation.setFocusEmulationEnabled", { enabled: true }, String(attached.sessionId));
+    return attached;
+  }
+
+  async #attachAndTell(targetInfo: Fields): Promise<void> {
+    const { sessionId } = await this.#attach(targetInfo.targetId);
+    this.#deps.toBot({ method: "Target.attachedToTarget", params: { sessionId, targetInfo, waitingForDebugger: false } });
+  }
+
   async #browserCall(method: string, params: Fields): Promise<Fields> {
     switch (method) {
       case "Browser.getVersion": {
@@ -112,13 +136,13 @@ export class BotConnection {
         return { targetInfos: await this.#ownTabs() };
       case "Target.createTarget":
         return this.#ask(method, { url: params.url, group: this.#deps.bot.name });
-      case "Target.attachToTarget": {
+      case "Target.setAutoAttach":
+        this.#attachesNewTabs = params.autoAttach === true;
+        if (this.#attachesNewTabs) for (const tab of await this.#ownTabs()) await this.#attachAndTell(tab);
+        return {};
+      case "Target.attachToTarget":
         await this.#requireOwn(params.targetId);
-        const attached = await this.#ask(method, { targetId: params.targetId });
-        this.#sessions.add(String(attached.sessionId));
-        await this.#ask("Emulation.setFocusEmulationEnabled", { enabled: true }, String(attached.sessionId));
-        return attached;
-      }
+        return this.#attach(params.targetId);
       case "Target.detachFromTarget":
         if (this.#sessions.delete(String(params.sessionId))) await this.#ask(method, { sessionId: params.sessionId });
         return {};
@@ -133,9 +157,7 @@ export class BotConnection {
   async #pageCall(method: string, params: Fields, sessionId: string): Promise<Fields> {
     if (!this.#sessions.has(sessionId)) throw new Refusal("Session with given id not found.");
     if (method === "Page.bringToFront") return {};
-    if (REACHES_THE_WHOLE_BROWSER.has(method) || method.startsWith("Browser.") || (method.startsWith("Target.") && method !== "Target.setAutoAttach")) {
-      throw new Refusal(`${method} would reach the person's other tabs`);
-    }
+    if (!PAGE_METHODS.has(method)) throw new Refusal(`${method} is not available in the person's browser`);
     if (method === "Page.captureScreenshot") return this.#captureHiddenTab(params, sessionId);
     if (method === "Page.startScreencast") this.#pictured.add(sessionId);
     if (method === "Page.stopScreencast") this.#pictured.delete(sessionId);

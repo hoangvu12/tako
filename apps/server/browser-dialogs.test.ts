@@ -14,9 +14,9 @@ async function watching() {
 }
 
 describe("a browser's page dialogs", () => {
-  it("connects only to the engine's own Chrome on this machine", () => {
-    expect(localDevToolsUrl("ws://127.0.0.1:9222/devtools/browser/ab-12")).toBe("ws://127.0.0.1:9222/devtools/browser/ab-12");
-    for (const url of ["ws://browser.example.net:9222/devtools/browser/x", "ws://127.0.0.1:9222/devtools/page/x", "http://127.0.0.1:9222/json", 9222, null]) {
+  it("connects only through this machine", () => {
+    for (const url of ["ws://127.0.0.1:9222/devtools/browser/ab-12", "ws://127.0.0.1:41234/chat-1/0a1b/Ada"]) expect(localDevToolsUrl(url)).toBe(url);
+    for (const url of ["ws://browser.example.net:9222/devtools/browser/x", "ws://127.0.0.1.example.net:9222/x", "http://127.0.0.1:9222/json", 9222, null]) {
       expect(localDevToolsUrl(url)).toBeNull();
     }
   });

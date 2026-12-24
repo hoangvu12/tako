@@ -54,10 +54,12 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
 }
 
 const ONLY_IN_BROWSER = "fill_login types a password only into a page of your own browser, where Tako checks the page's site first";
+const ON_THEIR_COMPUTER = "fill_login doesn't work on the person's own computer. In their browser there they are often signed in already: open the site and look. If it asks for a sign-in, call request_sign_in and ask them to sign in in your tab.";
 
 export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDeps<T>) {
   // Security: on a screen the server cannot prove which site a focused box belongs to, so a secret is never typed there.
   async function elsewhere(bot: BotRecord, turn: Turn, place: Surface | null): Promise<Answer> {
+    if (place === "local") return { ok: false, text: ON_THEIR_COMPUTER };
     const current = deps.current(bot, turn.threadId);
     const where = place ? surfaceLabel(place) : null;
     const notHere = where ? `; it never types one on the screen of ${where}` : "";
