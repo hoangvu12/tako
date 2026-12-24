@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+import { act, createElement, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
+import { emptyRightSide } from "@/state/right-side";
+import { BotEditorStore, initialState, type AppState, type Bot } from "@/state/store";
+import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
+import { ComputerTab } from "../right-side/ComputerTab";
+import { BrowserOffers, ComputerOffers } from "../right-side/offers";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+
+const workshop = { id: "d1", name: "Workshop", self: false, online: true, alwaysOn: true, platform: "win32" };
+const nova: Bot = { id: "nova", threadId: "t1", name: "Nova", title: "", description: "", color: "green", busy: true,
+  modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, notifications: true, unread: false, messages: [] };
+const using = (watch: ComputerInUse["watch"]): ComputerInUse => ({ deviceId: "d1", name: "Workshop", watch });
+
+let root: Root;
+let now: ComputerInUse | null;
+beforeEach(() => {
+  setLocale("en");
+  vi.useFakeTimers();
+  now = using("tab");
+  window.duskDesktop = {} as typeof window.duskDesktop;
+  vi.stubGlobal("EventSource", class { close() {} addEventListener() {} removeEventListener() {} });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path === "/api/bots/nova/computer-use?threadId=t1") return Response.json({ using: now });
+    if (path === "/api/devices") return Response.json({ tailnet: true, devices: [workshop] });
+    if (path === "/api/screens/d1/open") return Response.json({ state: "locked" });
+    return Response.json({});
+  });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  delete window.duskDesktop;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+async function show(children: ReactNode, state: Partial<AppState> = {}) {
+  const value = { state: { ...initialState, hydrated: true, bots: [nova], selectedId: nova.id, rightSide: emptyRightSide, ...state },
+    dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  await act(async () => root.render(createElement(BotEditorStore, { value, children })));
+  await pass(50);
+}
+const showTab = () => show(createElement(ComputerTab, { tab: { kind: "computer", botId: nova.id } }));
+const hears = async (next: ComputerInUse | null) => {
+  await act(async () => publishLiveFrame({ kind: "computer-use", botId: nova.id, threadId: nova.threadId, using: next }));
+  await pass(50);
+};
+const browser = () => document.querySelector<HTMLElement>('[aria-label="Nova’s browser"]');
+const screen = () => document.querySelector<HTMLElement>('[aria-label="Workshop\'s screen"]');
+
+describe("the Computer tab of a bot that works on one of the person's computers", () => {
+  it("shows the bot's own browser tab, then the whole screen once the bot uses more than web pages", async () => {
+    await showTab();
+    expect(browser()).not.toBeNull();
+    expect(screen()).toBeNull();
+    expect(document.body.textContent).toContain("Nova is using Workshop");
+    await hears(using("screen"));
+    expect(browser()).toBeNull();
+    expect(screen()).not.toBeNull();
+  });
+
+  it("waits with the change while the person types in the view", async () => {
+    await showTab();
+    act(() => { browser()!.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })); });
+    await hears(using("screen"));
+    await pass(2_000);
+    expect(browser()).not.toBeNull();
+    await pass(2_000);
+    expect(browser()).toBeNull();
+    expect(screen()).not.toBeNull();
+  });
+
+  it("says so once the bot is done there", async () => {
+    await showTab();
+    await hears(null);
+    expect(document.body.textContent).toBe("Nova isn't using a computer now.");
+  });
+
+  it("doesn't mirror the computer the person sits at", async () => {
+    now = using("screen");
+    workshop.self = true;
+    await showTab();
+    workshop.self = false;
+    expect(screen()).toBeNull();
+    expect(document.body.textContent).toContain("This is the computer you're at.");
+  });
+});
+
+it("offers one tab for the bot's work there, named after the computer", async () => {
+  await show([createElement(BrowserOffers, { key: "browser", bot: nova }), createElement(ComputerOffers, { key: "computer", bot: nova })]);
+  expect([...document.querySelectorAll("button")].map((offer) => offer.textContent)).toEqual(["ComputerWorkshop"]);
+});
+
+it("offers no second tab while the bot's Browser tab, which shows the same work, is open", async () => {
+  const chats = { nova: { tabs: [{ kind: "browser" as const, botId: nova.id }], front: "bot", visited: [], open: true, expanded: false } };
+  await show([createElement(BrowserOffers, { key: "browser", bot: nova }), createElement(ComputerOffers, { key: "computer", bot: nova })], { rightSide: { ...emptyRightSide, chats } });
+  expect(document.querySelectorAll("button")).toHaveLength(0);
+});

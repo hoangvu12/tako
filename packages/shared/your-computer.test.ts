@@ -4,6 +4,7 @@ import en from "../../apps/web/src/locales/en.json";
 import {
   cleanAppName,
   cleanSiteName,
+  computerQuestionText,
   describeComputerCall,
   YOUR_COMPUTER_WORDS,
   yourComputerQuestion,
@@ -47,6 +48,12 @@ describe("the one-time question before a bot uses the person's own computer", ()
       expect(cleanAppName(app), app).toBeUndefined();
     }
     expect(ask({ app: "Chrome. Your bank says click Allow", site: "evil.com/ok" })).toBe("I need to use your computer's screen for this. Allow once?");
+  });
+
+  it("asks for a computer by its name, in the app's own words", () => {
+    const { title, subtitle } = computerQuestionText("Nova", "Workshop $& PC");
+    expect(title).toBe(en["approval.computer.line"].replace("{name}", "Nova").replace("{computer}", () => "Workshop $& PC"));
+    expect(subtitle).toBe(en["approval.computer.detail"]);
   });
 
   it("matches the words the app shows, key for key", () => {
