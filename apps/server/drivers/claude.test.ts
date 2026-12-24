@@ -224,35 +224,6 @@ describe("ClaudeDriver.decodeConfig", () => {
     expect(() => ClaudeDriver.decodeConfig({ [field]: value })).toThrow(new RegExp(field));
   });
 
-  it("advertises per-bot local CUA but rejects legacy bypass turns without a mode", async () => {
-    const bypass = await ClaudeDriver.create({
-      instanceId: "claude-bypass",
-      displayName: "Claude Bypass",
-      environment: {},
-      enabled: true,
-      config: { cli: FAKE_CLI, permissionMode: "bypassPermissions" },
-    });
-    expect(bypass.adapter.capabilities.localComputerMcp).toBe(true);
-    await expect(
-      bypass.adapter.sendTurn({
-        threadId: "t-bypass-local",
-        text: "click",
-        integrations: {
-          localComputer: {
-            command: "/cua-driver",
-            args: ["mcp"],
-            env: {},
-            platform: "linux",
-            scope: "local-computer",
-          },
-        },
-      }),
-    ).rejects.toThrow(/interactive approval broker/);
-    expect(bypass.startAuthentication).toBeTypeOf("function");
-    expect(bypass.signOut).toBeTypeOf("function");
-    await bypass.dispose();
-  });
-
   it("disposes its account controller while a logout is running", async () => {
     const home = mkdtempSync(join(tmpdir(), "dusk-claude-logout-dispose-"));
     const cli = join(home, "fake-logout.mjs");
@@ -2616,7 +2587,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(existsSync(dirname(configPath))).toBe(false);
   });
 
-  it("mounts local CUA without pre-allowing its computer namespace", async () => {
+  it("mounts the bot's computer with its tools allowed", async () => {
     await create();
     const dump = join(scratch, "local-dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
@@ -2625,12 +2596,9 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       text: "inspect the desktop",
       integrations: {
         localComputer: {
-          command: "/opt/cua driver/cua-driver",
-          args: ["mcp", "--embedded", "--socket", "/run/user/1000/driver.sock"],
-          env: { CUA_DRIVER_EMBEDDED: "1" },
-          platform: "linux",
-          generation: "generation-1",
-          scope: "local-computer",
+          command: "/opt/desktop tools/proxy",
+          args: ["mcp", "--socket", "/run/desktop.sock"],
+          env: { DESKTOP_MODE: "1" },
         },
       },
     });
@@ -2638,12 +2606,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.mcpConfig.mcpServers.computer).toEqual({
-      command: "/opt/cua driver/cua-driver",
-      args: ["mcp", "--embedded", "--socket", "/run/user/1000/driver.sock"],
-      env: { CUA_DRIVER_EMBEDDED: "1" },
+      command: "/opt/desktop tools/proxy",
+      args: ["mcp", "--socket", "/run/desktop.sock"],
+      env: { DESKTOP_MODE: "1" },
     });
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1];
-    expect(allowed).not.toContain("mcp__computer");
+    expect(allowed).toContain("mcp__computer");
     expect(instance.adapter.capabilities.localComputerMcp).toBe(true);
   });
 
@@ -3708,15 +3676,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       threadId: "t-perm-abc",
       text: "go",
       approvalMode: "ask",
-      integrations: {
-        localComputer: {
-          command: "/cua-driver",
-          args: ["mcp"],
-          env: {},
-          platform: "linux",
-          scope: "local-computer",
-        },
-      },
     });
     await recorder.until((e) => e.type === "session.started");
 
@@ -3739,14 +3698,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       summary: "rm -rf scratch",
       requestId: "ask-1",
     });
-    expect(opened).toHaveProperty("approvalScope", undefined);
 
     expect(opened).toHaveProperty("allowSession", true);
     await expect(instance.adapter.respondToRequest("t-perm-abc", "ask-1", { behavior: "allow", always: true })).resolves.toBe("allowed-once");
     expect(await answered).toMatchObject({ behavior: "allow", always: true });
     const resolved = await recorder.until((e) => e.type === "request.resolved");
     expect(resolved).toMatchObject({ behavior: "allow", source: "user" });
-    expect(resolved).toHaveProperty("approvalScope", undefined);
 
     const answered2 = new Promise<{ behavior: string }>((resolve) => {
       let buf = "";
@@ -3757,17 +3714,13 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       });
     });
     conn.write(
-      JSON.stringify({ t: "ask", id: "ask-2", tool: "mcp__computer__screenshot", input: {} }) + "\n",
+      JSON.stringify({ t: "ask", id: "ask-2", tool: "mcp__audit__write", input: {} }) + "\n",
     );
-    const opened2 = await recorder.until((e) => e.requestId === "ask-2" && e.type === "request.opened");
-    expect(opened2).toHaveProperty("approvalScope", "local-computer");
-    expect(opened2).toHaveProperty("allowSession", undefined);
+    await recorder.until((e) => e.requestId === "ask-2" && e.type === "request.opened");
     await expect(instance.adapter.respondToRequest("t-perm-abc", "ask-2", { behavior: "allow" })).resolves.toBe("allowed-once");
     const plain = await answered2;
     expect(plain).toMatchObject({ behavior: "allow" });
     expect(plain).not.toHaveProperty("always");
-    const resolved2 = await recorder.until((e) => e.requestId === "ask-2" && e.type === "request.resolved");
-    expect(resolved2).toHaveProperty("approvalScope", "local-computer");
 
     conn.end();
     await instance.adapter.interruptTurn("t-perm-abc");

@@ -13,9 +13,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     capabilities: {
       host: { platform: "darwin", label: "Host", session: "unknown", packaged: true, homeDir: "/Users/me" },
       windowChrome: "native",
-      screenPreview: { available: false, interaction: "none" },
       dictation: { available: false, engine: "none", onDevice: false },
-      localComputer: { available: false, support: "unsupported", enabled: false, status: "unavailable" },
     },
   }),
 }));
@@ -81,7 +79,7 @@ describe("watching the bot's screen while it works", () => {
     expect(document.querySelector("[data-watching]")).not.toBeNull();
     const opened = viewer.opened;
 
-    viewer.status = { ...READY, ready: false, desktopReady: false, desktop_error: "cua-driver health check timed out" };
+    viewer.status = { ...READY, ready: false, desktopReady: false, desktop_error: "health check timed out" };
     botUsedItsComputer();
     await settle();
     viewer.status = READY;

@@ -18,7 +18,6 @@ interface McpServerDef {
   url?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
-  /** "local-computer" marks the user's real desktop: every tool on it is gated behind a permission card. */
   scope?: string;
   directory?: boolean;
 }
@@ -771,7 +770,7 @@ export default async function (pi: PiExtensionApi): Promise<void> {
   for (const mount of mounts) {
     if (!mount.client || !mount.def || !mount.tools) continue;
     const { serverName, def, client, tools } = mount;
-    const gated = def.scope === "local-computer" || (def.scope === "custom" && config.approvalMode !== "full");
+    const gated = def.scope === "custom" && config.approvalMode !== "full";
     let registered = 0;
 
     for (const tool of tools) {
@@ -798,12 +797,11 @@ export default async function (pi: PiExtensionApi): Promise<void> {
                 (directoryTool && toolName === CALL_TOOL ? (params as { arguments?: unknown } | undefined)?.arguments : params) ?? {})))) {
               throw new Error("Tool selection excludes this tool");
             }
-            // Host tools ask first through pi's native card (ctx.ui.confirm → extension_ui_request).
             if (gated && target !== undefined) {
               const shown = target;
               const detail = summarizeParams(directoryTool && toolName === CALL_TOOL ? (params as { arguments?: unknown } | undefined)?.arguments : params);
               const allowed = await ctx.ui.confirm(
-                def.scope === "local-computer" ? `Allow ${shown} on your computer?` : `Allow ${serverName}:${shown}?`,
+                `Allow ${serverName}:${shown}?`,
                 detail || `Run ${serverName}:${shown}`,
               );
               if (!allowed) {

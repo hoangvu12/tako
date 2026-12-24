@@ -51,7 +51,6 @@ const headlessServer = () => {
   fixture.capabilities = {
     dictation: { available: false },
     host: { packaged: false, platform: "other", label: "browser" },
-    localComputer: { available: false, support: "unsupported", enabled: false, status: "unavailable" },
   };
 };
 const checked = () => document.querySelector('[data-panel-choice][aria-checked="true"]')?.getAttribute("data-panel-choice");
@@ -73,7 +72,7 @@ describe("where a bot works", () => {
     headlessServer();
     expect(choices({ ...bot, computer: "local" })).toEqual(["auto", "cloud", "off"]);
     expect(checked()).toBe("auto");
-    expect(document.querySelector("[data-panel-this-computer-gone]")?.textContent).toContain("this isn't the Tako desktop app");
+    expect(document.querySelector("[data-panel-this-computer-gone]")?.textContent).toContain("bots can control only a Windows PC with the Tako app so far");
     flushSync(() => (document.querySelector('[data-panel-choice="auto"]') as HTMLElement).click());
     expect(patch).toHaveBeenCalledWith({ computer: null });
   });
@@ -101,7 +100,6 @@ describe("where a bot works", () => {
     fixture.capabilities = {
       dictation: { available: false },
       host: { packaged: true, platform: "win32", label: "Windows" },
-      localComputer: { available: true, support: "supported", enabled: true, status: "enabled" },
     };
     const host = document.body;
     expect(choices()).toEqual(["auto", "local", "cloud", "off"]);

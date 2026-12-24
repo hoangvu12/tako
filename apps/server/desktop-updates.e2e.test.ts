@@ -104,7 +104,7 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
         DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: join(home, "static"), DUSK_TEST_VM_STATE: stateFile,
-        DUSK_TEST_DESKTOP_CUA_CONNECTION: join(home, "user-data", "cua-connection.json"), DUSK_EXTRA_PATH: fakeBin,
+        DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_EXTRA_PATH: fakeBin,
         FAKE_DOCKER_DIR: fakeBin, FAKE_DOCKER_LOG: join(fakeBin, "docker.log"), DUSK_TEST_SEALED_PATH: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
     });
@@ -146,12 +146,6 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     chmodSync(join(fakeBin, "docker"), 0o755);
     writeFileSync(join(fakeBin, "ssh"), `#!${process.execPath}\n${FAKE_SSH_RUNS_DOCKER_ON_BOX}process.exit(64);\n`, { mode: 0o755 });
     writeFileSync(join(fakeBin, "vps-container.json"), OLD_VPS_CONTAINER);
-    // This computer's own desktop is on offer, as on a Mac with computer control turned on.
-    mkdirSync(join(home, "user-data"), { recursive: true });
-    writeFileSync(join(home, "user-data", "cua-connection.json"), JSON.stringify({
-      mode: "embedded", status: "ready", socketPath: join(home, "cua.sock"),
-      mcpCommand: "/fixture/cua-driver", mcpArgs: ["mcp"], mcpEnv: {},
-    }), { mode: 0o600 });
     writeFileSync(join(data, "config.json"), JSON.stringify({ features: { llmThreadTitles: false }, instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
       environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },

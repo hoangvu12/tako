@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 describe("Pi MCP JSON Schema conversion", () => {
-  it("keeps the cua browser_prepare regression schema object-shaped at the root", () => {
+  it("keeps a schema with anyOf at its root object-shaped there", () => {
     const schema = toTypebox({
       type: "object",
       additionalProperties: true,

@@ -9,7 +9,6 @@ export type ComputerFix = "replace" | "retry" | "settings";
 export interface ComputerProblem {
   line: LocaleKey;
   fix: ComputerFix;
-  /** What Fix keeps: the home volume of a bot desktop, nothing of an older Cua desktop's insides. */
   keepsFiles: boolean;
 }
 
@@ -17,11 +16,11 @@ export interface ComputerProblemInput {
   phase: string;
   /** The panel has an error to show at all. */
   failed: boolean;
-  vps?: { configured?: boolean; managed?: boolean; container?: string; daemonUp?: boolean; desktop?: string; teamComputer?: unknown } | null;
+  vps?: { configured?: boolean; managed?: boolean; container?: string; daemonUp?: boolean; keepsFiles?: boolean; teamComputer?: unknown } | null;
 }
 
 export function computerProblem({ phase, failed, vps }: ComputerProblemInput): ComputerProblem | null {
-  const keepsFiles = vps?.desktop !== "cua";
+  const keepsFiles = vps?.keepsFiles !== false;
   if (phase === "vps-incompatible") {
     if (vps?.managed === false) return { line: "computer.problem.notOurs", fix: "settings", keepsFiles };
     // a team's shared computer is replaced from the Team map, never from one bot's tab

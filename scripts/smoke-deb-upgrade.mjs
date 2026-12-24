@@ -69,23 +69,11 @@ try {
     env: { ...process.env, DEBIAN_FRONTEND: "noninteractive" },
     stdio: "inherit",
   });
-  for (const directory of [
-    "/opt/dusk-bot",
-    "/opt/dusk-bot/resources",
-    "/opt/dusk-bot/resources/cua-linux-x64",
-  ]) {
+  for (const directory of ["/opt/dusk-bot", "/opt/dusk-bot/resources"]) {
     const details = fs.lstatSync(directory);
     if (!details.isDirectory() || details.isSymbolicLink()) fail(`unsafe upgraded directory: ${directory}`);
     if (details.uid !== 0 || details.gid !== 0 || (details.mode & 0o777) !== 0o755) {
       fail(`upgraded directory is not root:root 0755: ${directory}`);
-    }
-  }
-  for (const executable of ["cua-driver", "cua-cursor-theme"]) {
-    const file = path.join("/opt/dusk-bot/resources/cua-linux-x64", executable);
-    const details = fs.lstatSync(file);
-    if (!details.isFile() || details.isSymbolicLink()) fail(`unsafe upgraded executable: ${file}`);
-    if (details.uid !== 0 || details.gid !== 0 || (details.mode & 0o777) !== 0o755) {
-      fail(`upgraded executable is not root:root 0755: ${file}`);
     }
   }
   const chromiumSandbox = "/opt/dusk-bot/chrome-sandbox";

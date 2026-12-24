@@ -120,7 +120,6 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "w
   allowKey?: string;
   allowSession?: boolean;
   commandAllowlist?: { command: string; cwd: string; providerInstanceId: string };
-  approvalScope?: "local-computer";
   autoApplied?: boolean;
   undone?: boolean;
   routineRequest?: RoutineRequestCardData;

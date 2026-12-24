@@ -21,9 +21,8 @@ in `apps/web/src/components/onboarding/funnel.ts`. The packaged app's account ga
 (`apps/web/src/components/account-gate`) still comes before the app itself.
 
 On a Mac the desktop app asks for no system permission during the first run:
-Accessibility and Screen Recording are asked by the card in a chat when a bot
-first needs this Mac, the microphone by the mic button, and a Mac never posts
-system notifications. Grok Bot exports in Downloads are not read until the
+the microphone is asked by the mic button, and a Mac never posts system
+notifications. Grok Bot exports in Downloads are not read until the
 person opens Settings → General → Bring in from other apps.
 
 Headless walk (Nov 13 2026): `~/.playwright-mcp/funnel-sheet.png`, both cases

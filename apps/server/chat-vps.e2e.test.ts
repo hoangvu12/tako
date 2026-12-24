@@ -21,7 +21,6 @@ let base = "";
 let stateFile = "";
 let dumpFile = "";
 let finishFile = "";
-let cuaDescriptor = "";
 let stderr = "";
 let vpsStateFile = "";
 let driverLog = "";
@@ -67,7 +66,6 @@ beforeAll(async () => {
   stateFile = join(fixtureHome, "vm.json");
   dumpFile = join(fixtureHome, "dump.json");
   finishFile = join(fixtureHome, "finish");
-  cuaDescriptor = join(fixtureHome, "user-data", "cua-connection.json");
   vmState();
   vpsStateFile = join(fixtureHome, "vps.json");
   driverLog = join(fixtureHome, "driver.log");
@@ -98,7 +96,7 @@ beforeAll(async () => {
       DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui, DUSK_TEST_VM_STATE: stateFile,
       DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_VPS_DRIVER_LOG: driverLog,
       DUSK_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
-      DUSK_USER_DATA: join(fixtureHome, "user-data"), DUSK_TEST_DESKTOP_CUA_CONNECTION: cuaDescriptor,
+      DUSK_TEST_DESKTOP_COMPUTER_USE: "1",
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});

@@ -466,7 +466,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/index.ts", "Command allowed once, but its allowlist rule could not be saved. Try a"],
     ["apps/server/index.ts", "Couldn't deliver that answer: the request is no longer open, so the a"],
     ["apps/server/index.ts", "Decide for me:  … 's automatic reviewer is not available … , so this"],
-    ["apps/server/index.ts", "Local computer approval"],
     ["apps/server/index.ts", "Approval needed"],
     ["apps/server/index.ts", "Your bot has a question"],
     ["apps/server/model-requests.ts", "'s default AI and model?"],

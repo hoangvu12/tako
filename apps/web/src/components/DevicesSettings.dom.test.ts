@@ -85,7 +85,7 @@ describe("which bots may use one of the person's computers", () => {
     ["offline", "Studio is off or asleep. Turn it on to change this."],
     ["no-app", "Open Tako on Studio to change this."],
     ["older-version", "Update Tako on Studio to change this."],
-    ["unsupported", "Bots can't use Studio: its system isn't supported."],
+    ["unsupported", "Bots can't control Studio yet, only Windows PCs so far. They can run commands and work with files there."],
   ] as const)("says why there is no list: %s", async (unavailable, words) => {
     view = { unavailable, bots: [] };
     studio.online = unavailable !== "offline";

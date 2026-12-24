@@ -2,7 +2,6 @@
   "darwin": {
     "apps/companion/test/mdns.test.ts": 5,
     "apps/companion/test/proxy.test.ts": 6,
-    "apps/desktop/cua-launch.test.mjs": 9,
     "scripts/testing/bot-draft-visibility-ui.e2e.test.ts": 1,
     "scripts/testing/bot-tools-ui.e2e.test.ts": 1,
     "scripts/testing/browser-evidence.e2e.test.ts": 1,
@@ -555,7 +554,6 @@
     "apps/server/webhook-address.e2e.test.ts": 5,
     "apps/server/webhook-post-thread.e2e.test.ts": 3,
     "apps/server/webhook-restart.e2e.test.ts": 13,
-    "apps/server/winuse.e2e.test.ts": 11,
     "apps/server/worker-threads.e2e.test.ts": 71,
     "apps/server/workspace-backup-windows-cleanup.test.ts": 9,
     "apps/server/workspace-backup-worker.test.ts": 6,

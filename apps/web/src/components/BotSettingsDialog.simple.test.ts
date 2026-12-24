@@ -790,46 +790,6 @@ describe("the phone's Computer tab", () => {
   });
 });
 
-describe("the Computer tab on This Mac without screen permission", () => {
-  const SCREEN_OFF = { host: { platform: "darwin", label: "This Mac", session: "unknown", packaged: true }, windowChrome: "mac-inset",
-    screenPreview: { available: false, interaction: "none" }, dictation: { available: false, engine: "none", onDevice: false },
-    localComputer: { available: false, support: "supported", enabled: true, status: "unavailable", reasonCode: "permission-denied" } };
-  const macPermissions = { status: () => Promise.resolve({ supported: true, screen: "missing", accessibility: "missing" }), request: () => Promise.resolve({ supported: false }) };
-  const tab = (bot: Bot) => {
-    fixture.otherServer = null;
-    fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } };
-    fixture.capabilities = SCREEN_OFF;
-    const shell = window as unknown as { duskDesktop?: unknown };
-    shell.duskDesktop = { platform: "darwin", macPermissions };
-    try {
-      const rendered = computer(bot);
-      const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
-      return { rendered, section };
-    } finally {
-      fixture.capabilities = undefined;
-      delete shell.duskDesktop;
-    }
-  };
-
-  it("leads with the browser, with no screen or permission words", () => {
-    const { rendered, section } = tab(makeBot({ computer: "local" }));
-    expect(rendered.nodes.some((node) => node.type === OwnComputer), "never this Mac's screen").toBe(false);
-    for (const gone of ['data-asleep-mascot=""', "Bots can&#x27;t use this Mac yet", "Your dusk cloud has its own computer", "Screen control", 'data-panel-screen-off']) {
-      expect(rendered.html, gone).not.toContain(gone);
-    }
-    expect(section?.type).toBe(LocalBrowserSection);
-  });
-
-  it("starts a This Mac bot's browser by hand without asking for Screen Recording or Accessibility, which only using this Mac's screen needs", () => {
-    for (const bot of [makeBot({ computer: "local" }), makeBot()]) {
-      const { section } = tab(bot);
-      expect(section?.type).toBe(LocalBrowserSection);
-      expect(section?.props, "no Mac permission gate on Start browser").not.toHaveProperty("askFirst");
-    }
-  });
-
-});
-
 describe("the Where it works sheet", () => {
   const where = (bot: Bot) => capture(() => WhereModal({ bot, derived: derived(), onClose }));
   const choices = (rendered: Rendered) => rendered.nodes.filter((node) => node.props["data-panel-choice"] !== undefined)

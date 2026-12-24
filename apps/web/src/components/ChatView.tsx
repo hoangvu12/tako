@@ -11,7 +11,6 @@ import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { api, currentTaskBot, shownTranscript, useStore, openThread, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message, awayFromMainThread, openBot } from "@/state/store";
 import { ChatRowsContext, hiddenChatRow, MessagesList, type ChatRows, type ChatShows } from "./ChatRows";
 import { codexUsageLimitReached } from "../../../../packages/shared/codex-usage-limit";
-import { ScreenAccessNotice } from "./ScreenAccessNotice";
 import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
 import { useSurfaceOpener } from "./right-side/use-surface-opener"; import { ComputerStartPill } from "./ComputerStartPill";
 import { lowerFirst } from "@/lib/lower-first";
@@ -707,7 +706,6 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
         <div className="pointer-events-auto"><ChatNotice notice={isForChat(state.notice?.threadId, thisChat) ? state.notice : null} /></div>
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
-        <div className="pointer-events-auto">{!trailing?.failures.length && <ScreenAccessNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
       {!besideTheChat && liveCallEnabled() && <LiveCallBar bot={bot} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (

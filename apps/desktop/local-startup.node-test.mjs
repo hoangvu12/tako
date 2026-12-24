@@ -54,7 +54,7 @@ test("the actual local IPC bridge shares pending boot and gives a clear failure 
 test("an early window trusts only the confirmed local port on each new navigation", () => {
   const oldOrigin = "http://127.0.0.1:8799", actualOrigin = "http://127.0.0.1:18799";
   const from = main.indexOf("function rendererOrigin() {");
-  const to = main.indexOf("\nfunction respondToDisplayMediaRequest", from);
+  const to = main.indexOf("\nfunction notifyDesktopViewer", from);
   const context = { app: { isPackaged: true }, serverReady: false, SERVER_PORT: 8799,
     desktopRemoteAccess: null, DEV_URL: "http://localhost:5173", URL, createLocalOriginAnswer, held: [], setLocalOrigin: () => {},
     ipcMain: { on: (_channel, handler) => { context.originHandler = handler; } } };

@@ -19,8 +19,7 @@ too) into areas, and runs only the jobs some area can affect:
 | web | the rest of `apps/web/src/`, `apps/web/public/` | the build, the eight Linux shards, the renderer smoke |
 | script tests | `scripts/**/*.test.*` | the Linux shards (and Windows', see Windows), the renderer smoke, browser identity |
 | server | `apps/server/`, `packages/shared/`, `apps/companion/`, `evals/`, `skills/`, `deploy/`, the Dockerfile, and the renderer files the server or a smoke loads | the build, Linux shards (and Windows', see Windows), behavior evals, packaged server, the macOS smokes, renderer smoke, browser identity, browser driver, Linux package |
-| Windows computer control | the `apps/desktop/` modules that start computer control: `cua`, `cua-failure`, `cua-connection`, `capabilities`, `paced-typing` | the same as server, and Windows CUA |
-| desktop | the rest of `apps/desktop/`, `build/` (with `build/electron-builder.yml`), `index.html`, the window pages in `apps/web/src/windows/*.html` | the same as server |
+| desktop | `apps/desktop/`, `build/` (with `build/electron-builder.yml`), `index.html`, the window pages in `apps/web/src/windows/*.html` | the same as server |
 | control plane | `cloudflare/control-plane/` | the control-plane job |
 | everything | anything else: `.github/` workflows, `package.json`, the lockfile and workspace, tsconfig, vite and vitest config, `third_party/`, `scripts/` code, unknown paths | every job |
 
@@ -40,10 +39,7 @@ areas run the union of their jobs. Why the mapping is what it is:
   catalogs are read only by `apps/web/src/` tests, the locale generator's test and an
   Electron node test; `scripts/ci-scope.test.ts` fails if another test starts
   reading them, or the docs, without being listed.
-- Windows CUA starts computer control the way the installed app does, so a
-  change to those Electron modules runs it, as do `scripts/` and dependency changes. The
-  Linux ARM64 cloudflared installer tests only its own script and pinned
-  download.
+- The Linux ARM64 cloudflared installer tests only its own script and pinned download.
 
 ## Checking main locally: `pnpm test:main`
 
@@ -65,14 +61,13 @@ sets (`laneOf` in `scripts/ci-scope.mjs`):
 | --- | --- | --- |
 | `pull_request` | its areas | the table above, with Linux shards, and Windows jobs only for a change that can break Windows (Windows below) |
 | `push` to main, `merge_group` | main | static (typecheck, lint, the build), the eight Linux and eight Windows shards with the Electron node tests, the macOS smokes job, behavior evals, the Linux and Windows packaged server smokes, the the control plane, the renderer smoke and Linux and Windows browser identity |
-| `schedule` (nightly, 21:17 UTC), `workflow_dispatch` (manual runs, the release branch's CI that `prepare-release.yml` starts, and the release lane) | full | every job on every platform: also the Windows and macOS shards, the Windows packaged server and Windows CUA smokes, Windows and macOS browser identity, the browser driver on all three, the Linux package and the Linux ARM64 installer |
+| `schedule` (nightly, 21:17 UTC), `workflow_dispatch` (manual runs, the release branch's CI that `prepare-release.yml` starts, and the release lane) | full | every job on every platform: also the Windows and macOS shards, the Windows packaged server smoke, Windows and macOS browser identity, the browser driver on all three, the Linux package and the Linux ARM64 installer |
 
-The main lane runs Linux, Windows and one macOS job. The macOS shards, the
-Windows CUA smoke and every smoke that needs a second macOS runner wait for
-the night or a release. A change that breaks only Windows shows up in its own
-PR when it can (Windows below), and otherwise in main's run after it merges; a
-change that breaks only macOS shows up in the nightly run or in the release
-lane, which only an emergency `ship_without_ci` release skips.
+The main lane runs Linux, Windows and one macOS job. The macOS shards and
+every smoke that needs a second macOS runner wait for the night or a release.
+A change that breaks only Windows shows up in its own PR when it can (Windows
+below), and otherwise in main's run after it merges; a change that breaks only
+macOS shows up in the nightly run or in the release lane, which only an emergency `ship_without_ci` release skips.
 
 - A push to main is scoped by its own commits (`before..after`): docs only
   (root Markdown, Markdown under `docs/`, `.github/FUNDING.yml`), or a
@@ -125,8 +120,8 @@ built-in Mac voices) or depends on the OS (PowerShell and Windows process
 trees, junctions, a running process's folder, Windows paths, Chrome behind the
 egress gate). Every unit and API test file runs on every host. A new e2e file
 with a test Linux skips fails `scripts/testing/host-e2e.test.ts` until it is
-listed. The packaged-server, Windows CUA host, browser identity and browser
-driver jobs are separate and unchanged.
+listed. The packaged-server, browser identity and browser driver jobs are
+separate and unchanged.
 
 **Balance.** Vitest's own `--shard` deals out equal numbers of files, and in
 October 2026 that put three of the four slowest e2e files in one shard.
@@ -203,10 +198,8 @@ half hours. Now:
 
 Windows runners are slow to get and a Windows shard takes as long as a Linux
 one, so a pull request runs the Windows jobs (the eight shards, the packaged
-server smoke, browser identity, the browser driver and, for a change that can
-affect anything or to the Electron modules it starts, the CUA smoke) only when
-its change can break Windows first
-(`windowsReason` in `scripts/ci-scope.mjs`):
+server smoke, browser identity and the browser driver) only when its change can
+break Windows first (`windowsReason` in `scripts/ci-scope.mjs`):
 
 - the PR carries the `windows` label;
 - a path names Windows (`win`, `win32`, `windows`, `nsis`, `powershell` as a

@@ -29,7 +29,6 @@ import { EnginesSettings } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { KeepAwakeGroup } from "./KeepAwakeGroup";
-import { MacLocalControl } from "./MacLocalControl";
 import { PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
 import { AddOwnServerPage } from "./AddPlaceSettings";
 import { WorkspacesGroup } from "./WorkspacesSettings";
@@ -242,7 +241,6 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
           </SettingsRows>
         )}
         <KeepAwakeGroup phones={phoneAppEnabled() && !remoteAccess.client} />
-        {has("computer") && <AdminOnly><MacLocalControl /></AdminOnly>}
         {has("computer") && browserOffered && (
           <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
             <SettingsRows>

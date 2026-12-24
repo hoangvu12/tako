@@ -1,4 +1,3 @@
-// Anything that touches THIS computer (screen, files, logins, helpers, local control) answers only the local server's UI.
 let localOrigin = null;
 
 function setLocalOrigin(origin) {
@@ -37,14 +36,4 @@ function localOnly(channel, handler) {
   };
 }
 
-function localOnlySync(channel, handler, denied = false) {
-  return (event, ...args) => {
-    if (!isLocalSender(event)) {
-      event.returnValue = denied;
-      return;
-    }
-    return handler(event, ...args);
-  };
-}
-
-module.exports = { getLocalOrigin, isLocalSender, localOnly, localOnlySync, senderOrigin, setLocalOrigin };
+module.exports = { getLocalOrigin, isLocalSender, localOnly, senderOrigin, setLocalOrigin };

@@ -2,9 +2,7 @@
 
 const PANES = Object.freeze({
   mic: "Privacy_Microphone",
-  screen: "Privacy_ScreenCapture",
   speech: "Privacy_SpeechRecognition",
-  accessibility: "Privacy_Accessibility",
 });
 
 /** A permission's pane in System Settings → Privacy & Security, or the section itself for any other name: macOS never

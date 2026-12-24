@@ -18,7 +18,7 @@ export const COMPUTERS: readonly Action[] = [
   action("vps.remove", "POST /api/computers/vps/:name/remove", "Remove a VPS desktop and its leftovers", { confirmName: z.string(), alias: z.string().optional() }, { risk: "approval" }),
   action("local-computer.status", "GET /api/local-computer", "See the shared private desktop and its setup", {}, { risk: "everyday" }),
   action("local-computer.instances", "GET /api/local-computer/instances", "List per-bot private desktops", {}, { risk: "everyday" }),
-  action("local-computer.pull", "POST /api/local-computer/pull", "Prepare the Cua desktop image", {}, { risk: "approval" }),
+  action("local-computer.pull", "POST /api/local-computer/pull", "Prepare the desktop image", {}, { risk: "approval" }),
   action("local-computer.run", "POST /api/local-computer/run", "Create and start the shared private desktop", {}, { risk: "approval" }),
   action("config.set-local-vm", "PATCH /api/config", "Set private desktop isolation and limits", { localVm: z.strictObject({ mode: z.enum(["shared", "per-bot", "pool"]).optional(), maxInstances: z.number().optional() }) }, { risk: "approval" }),
   action("config.set-local-vm-idle", "PATCH /api/config", "Stop idle private desktops after some minutes", { localVm: z.strictObject({ idleTimeoutMinutes: z.number() }) }, { risk: "everyday" }),

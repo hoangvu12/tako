@@ -40,14 +40,14 @@ describe("windows signing", () => {
 describe("the windows package", () => {
   const scripts = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts;
 
-  it("ships no automation browser, no computer-use driver and no computer-use SDK", () => {
+  it("ships no automation browser", () => {
     const shipped = [...config.extraResources, ...config.win.extraResources].flatMap((entry) => [entry.from, entry.to]);
-    expect(shipped.filter((path) => /browser|cua/.test(path))).toEqual([]);
+    expect(shipped.filter((path) => /browser/.test(path))).toEqual([]);
   });
 
-  it("builds neither of them on the way", () => {
+  it("builds none on the way", () => {
     const steps = `${scripts["package:win"]} && ${scripts["package:prepare"]}`;
-    expect(steps).not.toMatch(/build:browser|build:cua/);
-    expect(readFileSync(new URL("./stage-win-cross.mjs", import.meta.url), "utf8")).not.toMatch(/prepare-cua|stageBrowserTarget/);
+    expect(steps).not.toMatch(/build:browser/);
+    expect(readFileSync(new URL("./stage-win-cross.mjs", import.meta.url), "utf8")).not.toMatch(/stageBrowserTarget/);
   });
 });
