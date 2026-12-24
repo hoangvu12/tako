@@ -314,12 +314,14 @@ it("does not instruct use of a selected browser when no surface is mounted", () 
 });
 
 it("splits reading the web from interactive work in the bot's browser, with its own tabs, pictures and sign-in card, only when it has one", () => {
-  for (const [computer, tab] of [[null, "a Browser tab beside this chat"], ["local", "the Computer tab beside this chat"]] as const) {
+  for (const [computer, tab, tabs] of [
+    [null, "a Browser tab beside this chat", "keeps this conversation's pages in a tab of its own"],
+    ["local", "the Computer tab beside this chat", "You see only your own tabs there, never the person's"],
+  ] as const) {
     const text = surfacePrompt({ computer, browser: true });
     expect(text).toContain("Find and read information with web search and page fetches");
     expect(text).toContain("Use your browser for anything interactive");
-    expect(text).toContain("keeps this conversation's pages in a tab of its own");
-    expect(text).toContain("never close the whole browser");
+    expect(text).toContain(tabs);
     expect(text).toContain("every agent_browser_screenshot you take is also posted in the chat");
     expect(text).toContain(tab);
     expect(text).toContain("call request_sign_in");
