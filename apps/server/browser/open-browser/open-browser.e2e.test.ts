@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
@@ -163,11 +163,14 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     if (scratch) await removeTempDir(scratch);
   }, 60_000);
 
-  it("is told when no browser there has the extension", async () => {
+  it("is told when the person uses a browser it can't work in", async () => {
+    const defaultBrowser = join(desk.dataDir, "stand-in-app", "default-browser");
+    writeFileSync(defaultBrowser, "C:\\Program Files\\Mozilla Firefox\\firefox.exe");
     const bot = await botOnDesk("Ada");
     const { use, end } = await startTurn(bot, "Look up the opening hours");
-    expect(await afterTheYes(bot, use("open", { url: `${origin}/form` }))).toEqual({ failed: true, text: "No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there." });
+    expect(await afterTheYes(bot, use("open", { url: `${origin}/form` }))).toEqual({ failed: true, text: expect.stringContaining("default browser on this computer isn't Chrome, Edge or Brave") });
     await end();
+    rmSync(defaultBrowser);
   });
 
   it("fills in a form in a tab of its own, with a file from home, and brings back what the browser downloaded", async () => {

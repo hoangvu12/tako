@@ -94,10 +94,10 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
 
   async function start(work: Work, botName: string): Promise<Engine> {
     await lettingGo.get(work.session);
-    const program = await agentBrowserProgram();
-    if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
     const browser = browserOf.get(work.chat);
     if (!browser) throw new NothingRan(notSetUp.get(work.chat) ?? NO_TAB);
+    const program = await agentBrowserProgram();
+    if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
     const address = botAddress(browser, { id: work.chat, name: botName });
     const spec = agentBrowserIntegration({
       binaryPath: program.binaryPath, session: work.session, encryptionKey: browserEngineEncryptionKey(),
@@ -183,7 +183,7 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
         if (browser) browserOf.set(chat, browser);
         return browser !== null;
       };
-      if (!OPENS_A_TAB.has(tool) || works.has(sessionOf(chat)) || notSetUp.has(chat) || await isThere()) return null;
+      if (works.has(sessionOf(chat)) || notSetUp.has(chat) || await isThere() || !OPENS_A_TAB.has(tool)) return null;
       const failedBefore = lastFailure;
       return async (signal) => {
         if (await isThere()) return "ready";

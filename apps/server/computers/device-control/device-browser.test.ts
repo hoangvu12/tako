@@ -134,6 +134,16 @@ describe("the extension's setup before a call", () => {
     expect(told).toEqual([{ begin: "letters", real: false }, "end"]);
   });
 
+  it("isn't needed to go on in a later turn with a tab that is still open", async () => {
+    browserConnects();
+    const connected = async () => openBrowsers(addresses())[0] ?? null;
+    const { setupFor, call } = createDeviceBrowser({ dataDir, personsBrowser: { connected, setUp: () => Promise.reject(new Error("not asked for")) } });
+    const { control } = device(call, setupFor);
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    const title = await control.call("pc", { ...OPEN, tool: "agent_browser_get_title", arguments: {} }, signal);
+    expect(said(title)).not.toContain("You have no tab open in the person's browser");
+  });
+
   it("tells every bot that waited for it why it failed, and is tried again in the next turn only", async () => {
     let times = 0;
     const { control, turnOver } = deviceThatSetsUp(async () => { times++; throw new Error("Chrome isn't installed."); });
