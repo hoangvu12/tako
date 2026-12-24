@@ -18,7 +18,7 @@ describe("named links into a bot's settings", () => {
   it("opens settings exactly as toggleSettings did, with or without a bot", () => {
     const dispatch = vi.fn();
     openBotSettings(dispatch, "usage");
-    openBotSettings(dispatch, "access", { botId: "atlas", page: "apps" });
+    openBotSettings(dispatch, "access", { botId: "atlas", page: "folder" });
     expect(dispatch.mock.calls).toEqual([
       [{ type: "toggleSettings", open: true, section: "usage" }],
       [{ type: "toggleSettings", open: true, section: "access", botId: "atlas" }],
@@ -27,7 +27,7 @@ describe("named links into a bot's settings", () => {
   });
 
   it("lands the access callers on the page or dialog that holds what they are about, else on Where it works", () => {
-    expect(linkTarget("access", link({ section: "access", page: "apps" }))).toEqual({ tab: "details", page: "apps" });
+    expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "advanced", page: "library" });
     // the working folder and Where it works are dialogs over the Advanced tab
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("folder");
@@ -46,7 +46,7 @@ describe("named links into a bot's settings", () => {
   it("never applies a link's page to another section, and falls back to the section's own place", () => {
     for (const id of BOT_SETTINGS_SECTION_IDS) {
       expect(linkTarget(id, null)).toEqual(sectionTarget(id));
-      if (id !== "access") expect(linkTarget(id, link({ section: "access", page: "apps" }))).toEqual(sectionTarget(id));
+      if (id !== "access") expect(linkTarget(id, link({ section: "access", page: "library" }))).toEqual(sectionTarget(id));
     }
   });
 

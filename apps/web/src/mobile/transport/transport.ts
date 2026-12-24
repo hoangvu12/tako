@@ -1,5 +1,5 @@
 import { noteRefusedRequest } from "@/lib/session-ended";
-import { asleepAnswer, BACKGROUND_HEADERS, forgetCloudGone, goneAnswer, markCloudAsleep, markCloudGone } from "@/lib/cloud-power";
+import { asleepAnswer, BACKGROUND_HEADERS, markCloudAsleep } from "@/lib/cloud-power";
 import { forgetLocalVoiceCall } from "@/lib/voice-call/availability";
 import { limitSendAttempts } from "@/state/optimistic-send";
 import { forgetWorkspaceAnswers, noteWorkspaceAnswer, placeAnswered } from "../connection/reachability";
@@ -118,7 +118,6 @@ export class BearerEventSource extends EventTarget {
       if (this.controller.signal.aborted) return;
       if (response.status === 401) noteRefusedRequest();
       if (asleepAnswer(response)) markCloudAsleep();
-      else if (goneAnswer(response)) markCloudGone();
       else if (!response.ok) context.failed?.();
       if (!response.ok || !response.body) { this.fail(); return; }
       reader = response.body.getReader();
@@ -279,7 +278,7 @@ export function asleepProbe(send: typeof fetch, origin: string, token: string, n
     if (now() - last < ASLEEP_PROBE_GAP_MS) return;
     last = now();
     void send(`${origin}/api/health`, { headers: { Authorization: `Bearer ${token}`, ...BACKGROUND_HEADERS }, credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10_000) })
-      .then((response) => { if (asleepAnswer(response)) markCloudAsleep(); else if (goneAnswer(response)) markCloudGone(); void response.body?.cancel().catch(() => {}); })
+      .then((response) => { if (asleepAnswer(response)) markCloudAsleep(); void response.body?.cancel().catch(() => {}); })
       .catch(() => {});
   };
 }
@@ -314,14 +313,12 @@ export function installTransport(transport: PhoneTransport): () => void {
   // every answer from the place proves it is reachable, whatever the live stream is doing
   const noteAnswer = (response: Response) => {
     if (placeAnswered(response)) noteWorkspaceAnswer();
-    else if (goneAnswer(response)) markCloudGone();
     return response;
   };
   const fetchWorkspace: typeof fetch = (input, init) => sendWorkspace(input, init).then(noteAnswer);
   const sendBytes = streamFetch.bind(window);
   const fetchBytes: typeof fetch = (input, init) => sendBytes(input, init).then(noteAnswer);
   forgetWorkspaceAnswers();
-  forgetCloudGone();
   const context = { transport, streamFetch: sendBytes };
   const probeAsleep = transport.kind === "bearer" ? asleepProbe(fetchWorkspace, origin, transport.token ?? "") : undefined;
   installed = context;

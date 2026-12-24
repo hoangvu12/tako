@@ -5,7 +5,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Routine } from "@/lib/routines";
 import type { Bot, BotSettingsSection, InstanceInfo } from "@/state/store";
-import type { BotApps } from "./bot-settings/useBotApps";
 import { LookGrid, lookName } from "./LookGrid";
 
 // Hook-by-call-order harness: component state survives between renders, effects never run, and handlers are read off
@@ -27,7 +26,6 @@ const fixture = vi.hoisted(() => {
     capabilities: undefined as unknown,
     openExternal: (() => Promise.resolve()) as (url: string) => Promise<void>,
     derived: {} as Record<string, unknown>,
-    apps: { phase: "ready", apps: [], connectedSlugs: [] } as BotApps,
     places: {} as Record<string, [boolean, boolean, string]>,
   };
 });
@@ -79,10 +77,6 @@ vi.mock("@/lib/use-place-views", async (importOriginal) => ({
   usePlaceViews: () => Object.fromEntries(Object.entries(fixture.places).map(([place, [offered, reachable, short]]) =>
     [place, { offered, reachable, view: { state: reachable ? "ready" : "blocked", params: {}, short, line: `${short}.`, action: null } }])),
 }));
-vi.mock("./bot-settings/useBotApps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./bot-settings/useBotApps")>()),
-  useBotApps: () => fixture.apps,
-}));
 vi.mock("@/state/store", async (importOriginal) => {
   const store = await importOriginal<typeof import("@/state/store")>();
   return {
@@ -108,7 +102,7 @@ const { LibraryPage, LibrarySection, libraryEmptyLine } = await import("./bot-pa
 const { ComputerTab } = await import("./bot-panel/ComputerTab");
 const { OwnComputer } = await import("./bot-panel/OwnComputer");
 const { WhereModal } = await import("./bot-panel/modals/WhereModal");
-const { PageBody, AppsPage, RoutinesPage, MemoryPage, FolderPage } = await import("./bot-panel/pages");
+const { PageBody, RoutinesPage, MemoryPage, FolderPage } = await import("./bot-panel/pages");
 const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./bot-panel/panel-link");
@@ -216,9 +210,6 @@ const routine = (extra: Partial<Routine> = {}): Routine => ({
   schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15,
   nextRunAt: Date.UTC(2099, 0, 5, 9), createdAt: 1, updatedAt: 1, ...extra,
 });
-const app = (slug: string, scope: "read" | "write" | null) => ({
-  slug, label: slug[0]!.toUpperCase() + slug.slice(1), blurb: `${slug} things`, card: { logo: null, domain: null, label: slug }, scope,
-});
 const engine = (extra: Partial<InstanceInfo> & { capabilities?: Record<string, unknown> } = {}) => ({
   instanceId: "claude", driverKind: "claudeAgent", snapshot: { state: "available", authenticated: true },
   capabilities: { effortLevels: ["low", "medium", "high", "max"] }, ...extra,
@@ -244,7 +235,6 @@ beforeEach(() => {
     botRoutines: [], canCoordinate: true, sectionName: "general", mascotMotion: null,
     canUseConnectedApps: true, connectedAppsConfigured: true, connectedAppsEnabled: true, browserEnabled: true,
   };
-  fixture.apps = { phase: "ready", apps: [], connectedSlugs: [] };
   fixture.places = {
     cloud: [true, true, "cloud desktop"], vm: [true, true, "private desktop"], local: [true, true, "your screen"], browser: [true, true, "web pages only"],
   };
@@ -276,17 +266,16 @@ describe("the bot panel in Simple mode", () => {
     }
   });
 
-  it("opens Bot settings on the Advanced tab, and its apps with Back to Advanced in Grok's sub-page header", () => {
+  it("opens Bot settings on the Advanced tab, and its Library with Back to Advanced in Grok's sub-page header", () => {
     const bot = makeBot();
     openSettings(bot);
     const settings = panel(bot);
     expect(shown(settings)).toEqual({ tab: "advanced", page: undefined });
     expect(ofType(settings, AdvancedTab)!.props.bot).toBe(bot);
-    (ofType(settings, AdvancedTab)!.props.onOpen as (page: string) => void)("apps");
-    const apps = panel(bot);
-    expect(header(apps)).toEqual({ back: "Advanced", title: "Apps it can use" });
-    expect(apps.html).toContain("Switch on the apps Scout may use. Everything else stays off.");
-    goBack(apps);
+    (ofType(settings, AdvancedTab)!.props.onOpen as (page: string) => void)("library");
+    const library = panel(bot);
+    expect(header(library)).toEqual({ back: "Advanced", title: "Library" });
+    goBack(library);
     expect(shown(panel(bot))).toEqual({ tab: "advanced", page: undefined });
   });
 
@@ -386,7 +375,7 @@ describe("the bot panel in Simple mode", () => {
     expect(sectionTarget("library")).toEqual({ tab: "advanced", anchor: "library" });
   });
 
-  it.each([["apps", "apps"], ["folder", "folder"], ["mcp", "tools"], ["tools", "tools"]] as const)("lands an Access link naming %s on %s", (page, landing) => {
+  it.each([["library", "library"], ["folder", "folder"], ["mcp", "tools"], ["tools", "tools"]] as const)("lands an Access link naming %s on %s", (page, landing) => {
     askedModal();
     try {
       openBotSettings(fixture.dispatch, "access", { page });
@@ -878,7 +867,7 @@ describe("the Where it works sheet", () => {
 
 describe("the drill-in pages", () => {
   const PAGE = {
-    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage,
+    settings: SettingsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage,
   } as const;
   // The walker reads only what a component returns, so each page is called as the function PageBody picks.
   const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);
@@ -888,52 +877,6 @@ describe("the drill-in pages", () => {
       const picked = ofType(capture(() => PageBody({ page, bot: makeBot(), derived: derived() }) as ReactNode), PAGE[page])!;
       expect(picked.props.bot, page).toMatchObject({ id: "scout" });
     }
-  });
-
-  it("gives each connected app one switch that writes the same scopes as Access, with no scopes or tool grants", () => {
-    fixture.apps = { phase: "ready", connectedSlugs: ["github", "gmail", "slack"], apps: [app("github", "write"), app("gmail", "write"), app("slack", "write")] };
-    const rendered = body("apps");
-    expect(switches(rendered.html)).toBe(3);
-    expect(rendered.html).not.toContain("Let Scout use apps");
-    expect(rendered.html).not.toContain("read only");
-    expect(rendered.html).not.toContain("github things");
-    click(find(rendered, "aria-label", "Scout can use Github"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write", slack: "write" } } });
-
-    fixture.apps = { phase: "ready", connectedSlugs: ["github", "gmail", "slack"], apps: [app("github", null), app("gmail", "read"), app("slack", "write")] };
-    const scoped = body("apps", makeBot({ connectorScopes: { apps: { gmail: "read", slack: "write" } } }));
-    expect(find(scoped, "aria-label", "Scout can use Github").props.checked).toBe(false);
-    click(find(scoped, "aria-label", "Scout can use Github"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "read", slack: "write", github: "write" } } });
-  });
-
-  it("switching an app on while apps are off for the bot turns them on with only that app", () => {
-    fixture.derived.connectedAppsEnabled = false;
-    fixture.apps = { phase: "ready", connectedSlugs: ["gmail", "slack"], apps: [app("gmail", null), app("slack", null)] };
-    click(find(body("apps", makeBot({ composio: false })), "aria-label", "Scout can use Gmail"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
-    patch.mockReset();
-    click(find(body("apps", makeBot({ composio: false, connectorScopes: { apps: { slack: "write" } } })), "aria-label", "Scout can use Gmail"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { slack: "write", gmail: "write" } }, composio: true });
-  });
-
-  it("says what it knows about the apps: checking, unreadable, empty or unusable, and leads to the catalog", () => {
-    fixture.apps = { phase: "loading", apps: [], connectedSlugs: [] };
-    expect(body("apps").html).toContain("Checking…");
-    fixture.apps = { phase: "unknown", apps: [], connectedSlugs: [] };
-    expect(body("apps").html).toContain("Couldn&#x27;t check your apps just now.");
-    fixture.apps = { phase: "ready", apps: [], connectedSlugs: [] };
-    const empty = body("apps");
-    expect(empty.html).toContain("No apps connected yet");
-    click(find(empty, "data-panel-link", "add-app"));
-    expect((fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls).toEqual([
-      [{ type: "togglePlugins", open: true, surface: "apps" }],
-    ]);
-    fixture.derived.canUseConnectedApps = false;
-    fixture.apps = { phase: "ready", connectedSlugs: ["gmail"], apps: [app("gmail", "write")] };
-    const cannot = body("apps");
-    expect(cannot.html).toContain("The model Scout runs on can&#x27;t use apps.");
-    expect(switches(cannot.html)).toBe(0);
   });
 
   it("draws the same routines list as the Details tab, with no logs page and no schedules link", () => {
@@ -1009,8 +952,8 @@ describe("the bot settings dialog", () => {
 
 describe("the panel's switches", () => {
   it("are the shared Grok toggle, in the switch blue rather than the bot's own color", () => {
-    fixture.apps = { phase: "ready", connectedSlugs: ["gmail"], apps: [app("gmail", "write")] };
-    const html = capture(() => PageBody({ page: "apps", bot: makeBot({ color: "blue" }), derived: derived() }) as ReactNode).html;
+    fixture.storeState = { ...fixture.storeState, routines: [routine()] };
+    const html = capture(() => PageBody({ page: "routines", bot: makeBot({ color: "blue" }), derived: derived() }) as ReactNode).html;
     expect(html.match(/role="switch"/g)).toHaveLength(1);
     expect(html).toContain("data-ui-toggle");
     expect(html).not.toContain("background-color:#286ef9");

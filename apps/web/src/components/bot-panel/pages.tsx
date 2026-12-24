@@ -1,16 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { FolderOpen, Plus } from "../../icons";
-
-import { appSwitchPatch } from "@/lib/bot-app-access";
+import { FolderOpen } from "../../icons";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
-import { useStore, type Bot } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { ServiceTile } from "../ServiceIcon";
-import { EmptyNote } from "../ui/TakoPicture";
 import { useWorkingFolder } from "../bot-settings/AccessSection";
-import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { BotRoutines } from "../routines/BotRoutines";
 import { ApiPage, BackupsPage, InstructionsPage, SettingsPage, ThreadsPage } from "./SettingsPage";
@@ -19,7 +14,7 @@ import { FilesPage } from "../documents/FilesSection";
 import { useOpenDocument } from "../documents/document-data";
 import { DocumentPage } from "../documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
-import { BotSwitch, buttonCls, Card, fieldCls, LinkRow, NoteRow, CheckRow, rowCls } from "./rows";
+import { buttonCls, Card, fieldCls, NoteRow, CheckRow, rowCls } from "./rows";
 import { MemoryLibrary } from "./MemoryLibrary";
 import { useMemoryLibrary } from "./use-memory-library";
 
@@ -28,60 +23,6 @@ type Derived = ReturnType<typeof useBotSettingsDerived>;
 export interface PageContext {
   bot: Bot;
   derived: Derived;
-}
-
-export function AppsPage({ bot, derived }: PageContext) {
-  const { dispatch } = useStore();
-  const apps = useBotApps(bot);
-  const { patch, canUseConnectedApps } = derived;
-  const connected = apps.apps.filter((app) => !app.included);
-
-  const toggle = (app: BotApp) => {
-    const next = appSwitchPatch(bot, apps.connectedSlugs, app.slug, app.scope === null);
-    if (Object.keys(next).length > 0) patch(next);
-  };
-  const note = !canUseConnectedApps
-    ? t("botSettings.simple.appsCannot", { name: bot.name })
-    : apps.phase === "loading"
-      ? t("botPanel.ui.commonChecking")
-      : apps.phase === "unknown"
-        ? t("botSettings.simple.appsUnknown")
-        : null;
-  const none = canUseConnectedApps && apps.phase !== "loading" && apps.phase !== "unknown" && connected.length === 0;
-
-  return (
-    <>
-      <Card>
-        {note && <NoteRow>{note}</NoteRow>}
-        {none && <EmptyNote title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</EmptyNote>}
-        {canUseConnectedApps && connected.map((app) => (
-          <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
-            <ServiceTile card={app.card} size={28} />
-            <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{app.label}</div>
-            <BotSwitch
-              color={bot.color}
-              checked={app.scope !== null}
-              aria-label={t("botSettings.simple.appToggle", { name: bot.name, app: app.label })}
-              disabled={Boolean(bot.busy)}
-              onClick={() => toggle(app)}
-              className="disabled:cursor-not-allowed"
-            />
-          </div>
-        ))}
-      </Card>
-      <Card>
-        <LinkRow
-          data-panel-link="add-app"
-          icon={Plus}
-          onClick={() => {
-            dispatch({ type: "togglePlugins", open: true, surface: "apps" });
-          }}
-        >
-          {t("botPanel.apps.connectAnother")}
-        </LinkRow>
-      </Card>
-    </>
-  );
 }
 
 export function RoutinesPage({ bot }: PageContext) {
@@ -182,8 +123,6 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
   switch (page) {
     case "settings":
       return <SettingsPage {...context} />;
-    case "apps":
-      return <AppsPage {...context} />;
     case "routines":
       return <RoutinesPage {...context} />;
     case "memory":

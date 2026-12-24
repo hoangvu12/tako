@@ -113,10 +113,10 @@ afterEach(() => {
 describe("named links into the bot panel", () => {
   it("opens on the page a link names, or over the Advanced tab with the dialog it names, and moves when a link arrives", async () => {
     asked();
-    openBotSettings(fixture.dispatch, "access", { page: "apps" });
+    openBotSettings(fixture.dispatch, "access", { page: "library" });
     render("access");
     await settle();
-    expect(page()).toBe("apps");
+    expect(page()).toBe("library");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access", { page: "folder" }));
     await settle();

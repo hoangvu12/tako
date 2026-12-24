@@ -24,7 +24,7 @@ const ACTIVE_SLIDE_SEL = [
   ".mobile-page[data-moving]",
 ].join(", ");
 
-const ROW_SEL = "[data-panel-row], [data-panel-routine], [data-select-row], [data-simple-app], [data-settings-row], .mobile-row, [role='switch'], [role='group'], label";
+const ROW_SEL = "[data-panel-row], [data-panel-routine], [data-select-row], [data-settings-row], .mobile-row, [role='switch'], [role='group'], label";
 
 function coveredByForeignLayer(el: HTMLElement, hit: Element | null): boolean {
   if (!hit) return false;
