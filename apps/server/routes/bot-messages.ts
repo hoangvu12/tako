@@ -136,6 +136,7 @@ export interface BotMessageRouteDeps {
 
 const ONLY_PERSON_SENDS = "Only the person can send or change this email, on its card.";
 const ONLY_PERSON_LENDS = "Only the person can let a bot use their computer, on its card.";
+const ONLY_ADMIN_LENDS_FOR_GOOD = "Only the owner or an admin can always allow this. Allow it for this chat instead.";
 
 export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler {
   const {
@@ -155,9 +156,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const ownerReview = (auth: RequestAuth, req: IncomingMessage) => auth.kind === "loopback"
     ? DESKTOP_MANAGED || auth.trust !== "service" && Boolean(req.headers.origin) && !store.bots.some((bot) => bot.busy)
     : auth.scopes.includes("admin");
-  const waitsForPerson = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown): string | null => {
-    if (madeByPerson(auth, DESKTOP_MANAGED)) return null;
+  const yesRefusal = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown, always: boolean): string | null => {
     const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
+    if (card?.computer && always && !auth.scopes.includes("admin")) return ONLY_ADMIN_LENDS_FOR_GOOD;
+    if (madeByPerson(auth, DESKTOP_MANAGED)) return null;
     if (card?.computer) return ONLY_PERSON_LENDS;
     return card?.waits && !fromBrowser(req) ? ONLY_PERSON_SENDS : null;
   };
@@ -569,8 +571,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const refusal = cardAnswerRefusal(auth, selected.threadId, String(body.requestId), behavior) ??
         (selected.threadId === bot.threadId ? null : cardAnswerRefusal(auth, bot.threadId, String(body.requestId), behavior));
       if (refusal) return json(res, 403, { error: refusal });
-      const personOnly = behavior === "deny" ? null : waitsForPerson(ctx, bot.threadId, body.requestId);
-      if (personOnly) return json(res, 403, { error: personOnly });
+      const noYes = behavior === "deny" ? null : yesRefusal(ctx, bot.threadId, body.requestId, body.always === true);
+      if (noYes) return json(res, 403, { error: noYes });
       if (body.rememberCommand === true) {
         const refusal = commandRememberRefusal(auth, bot.threadId, String(body.requestId), behavior);
         if (refusal) return json(res, 403, { error: refusal });
@@ -642,8 +644,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = answeredIn(m[1], requestId);
       const refusal = cardAnswerRefusal(auth, m[1], requestId, behavior) ?? (threadId === m[1] ? null : cardAnswerRefusal(auth, threadId, requestId, behavior));
       if (refusal) return json(res, 403, { error: refusal });
-      const personOnly = behavior === "deny" ? null : waitsForPerson(ctx, threadId, requestId);
-      if (personOnly) return json(res, 403, { error: personOnly });
+      const noYes = behavior === "deny" ? null : yesRefusal(ctx, threadId, requestId, body.always === true);
+      if (noYes) return json(res, 403, { error: noYes });
       if (body.rememberCommand === true) {
         const refusal = commandRememberRefusal(auth, threadId, requestId, behavior);
         if (refusal) return json(res, 403, { error: refusal });
