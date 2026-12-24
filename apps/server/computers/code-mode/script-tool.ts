@@ -19,7 +19,7 @@ export const RUN_SCRIPT_DEFINITION = {
   name: RUN_SCRIPT_TOOL,
   description:
     `Run JavaScript that works on this computer in many steps with one call: loops, conditions, reading many rows, waiting until something appears. ` +
-    `\`await desktop(command, args)\` runs one command of ${OBSERVE} or ${ACT}, \`await browser(command, args)\` one agent_browser_ tool (browser("click", …) is agent_browser_click), each with that tool's own arguments. ` +
+    `\`await desktop(command, args)\` runs one command of ${OBSERVE} or ${ACT}, \`await browser(command, args)\` one agent_browser_ tool (browser("click", …) is agent_browser_click), each with that command's own arguments. ` +
     `Both return the answer's data and throw when it fails. Also there: \`await sleep(ms)\` and console.log; no files, network or shell. \`return\` what you want to see. ` +
     `Screenshots taken in the script come back with its result, the last ${SCRIPT_LIMITS.pictures} of them.`,
   inputSchema: {
@@ -65,7 +65,7 @@ function toolCallOf({ program, command, args }: ScriptStep, offered: readonly Of
     return offered.some((tool) => tool.name === name) ? { name, arguments: args } : { error: `there is no ${name} tool` };
   }
   const name = [OBSERVE, ACT].find((tool) => commandsOf(offered.find((one) => one.name === tool)).includes(command));
-  return name ? { name, arguments: { command, arguments: args } } : { error: `neither ${OBSERVE} nor ${ACT} has this command` };
+  return name ? { name, arguments: { ...args, command } } : { error: `neither ${OBSERVE} nor ${ACT} has this command` };
 }
 
 const answered = z.object({ data: z.unknown().optional(), error: z.unknown().optional(), response: z.object({ data: z.unknown().optional() }).optional() });

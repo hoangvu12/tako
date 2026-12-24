@@ -29,8 +29,8 @@ describe("run_script", () => {
       return { rows };`, async (name) => name === "agent_browser_get_text" ? { content: [], structuredContent: { response: { data: ["Đà Nẵng", "Huế"] } } } : found({}));
     expect(calls).toEqual([
       ["agent_browser_get_text", { selector: "li" }],
-      ["desktop_act", { command: "set-value", arguments: { ref_id: "@s1:e1", value: "Đà Nẵng" } }],
-      ["desktop_act", { command: "set-value", arguments: { ref_id: "@s1:e1", value: "Huế" } }],
+      ["desktop_act", { command: "set-value", ref_id: "@s1:e1", value: "Đà Nẵng" }],
+      ["desktop_act", { command: "set-value", ref_id: "@s1:e1", value: "Huế" }],
     ]);
     expect(failed).toBe(false);
     expect(text).toBe('typed 2\nReturned: {"rows":["Đà Nẵng","Huế"]}\n3 steps ran.');
