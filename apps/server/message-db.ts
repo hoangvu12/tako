@@ -448,7 +448,7 @@ export function updateMessage(threadId: string, message: Message): void {
   prepared("UPDATE messages SET at = ?, role = ?, kind = ?, text = ?, json = ? WHERE thread_id = ? AND id = ?").run(message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), threadId, message.id);
 }
 
-export const messagesMissingMediaSizes = (afterRowid: number, limit: number) => missingMediaRows(db(), afterRowid, limit);
+export const messagesMissingMediaSizes = (maxBlockMs: number) => missingMediaRows(db, maxBlockMs);
 export const setMessageMediaSizes = (threadId: string, messageId: string, media: NonNullable<Message["media"]>) => setMediaRow(db(), threadId, messageId, media);
 
 export function workingGoalRunMessages(): Array<{ threadId: string; message: Message }> {

@@ -116,4 +116,19 @@ describe("stored picture sizes", () => {
     expect(mdb.readMessage("t-elsewhere", "legacy-2")?.media).toEqual({ [later]: { w: 1000, h: 500 } });
     expect(await reopened.backfillMediaSizes()).toBe(0);
   });
+
+  it("lets other work in while the backfill runs, and still measures a picture that arrives meanwhile", async () => {
+    mkdirSync(ATTACHMENTS_DIR, { recursive: true });
+    const picture = "77777777-7777-4777-8777-777777777777.png";
+    writeFileSync(join(ATTACHMENTS_DIR, picture), pngHeader(640, 360));
+    const store = new Store(() => sonnet);
+    const row = (id: string, text: string) => ({ id, at: Date.now(), role: "bot" as const, kind: "text" as const, text });
+    for (const id of ["plain-1", "plain-2", "plain-3"]) mdb.appendMessage("t-plain", row(id, "no pictures"));
+
+    const pass = store.backfillMediaSizes(0);
+    mdb.appendMessage("t-arrives", row("late", `![shot](/api/attachments/${picture})`));
+
+    expect(await pass).toBe(1);
+    expect(mdb.readMessage("t-arrives", "late")?.media).toEqual({ [picture]: { w: 640, h: 360 } });
+  });
 });

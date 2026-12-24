@@ -1,13 +1,26 @@
+import { setImmediate as nextTurn } from "node:timers/promises";
 import type { DatabaseSync } from "node:sqlite";
 import type { Message } from "./store.ts";
 
 const CANDIDATES = "instr(json, 'attached-image') > 0 OR instr(json, '/api/attachments/') > 0 OR instr(json, '\"kind\":\"image\"') > 0 OR (kind = 'screen' AND instr(json, '\"png\"') > 0)";
 
-/** Rows that may show a stored picture and carry no `media` sizes yet, in rowid order from `afterRowid`. */
-export function missingMediaRows(db: DatabaseSync, afterRowid: number, limit: number): Array<{ rowid: number; threadId: string; message: Message }> {
-  const rows = db.prepare(`SELECT rowid, thread_id, json FROM messages WHERE rowid > ? AND json_extract(json, '$.media') IS NULL AND (${CANDIDATES}) ORDER BY rowid LIMIT ?`)
-    .all(afterRowid, limit) as Array<{ rowid: number; thread_id: string; json: string }>;
-  return rows.map((row) => ({ rowid: Number(row.rowid), threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+function nextCandidateOrPause(db: DatabaseSync, afterRowid: number, pauseAt: number) {
+  const rows = db.prepare(`SELECT rowid, thread_id, CASE WHEN json_extract(json, '$.media') IS NULL AND (${CANDIDATES}) THEN json END FROM messages WHERE rowid > ? ORDER BY rowid`);
+  rows.setReturnArrays(true);
+  for (const [rowid, threadId, json] of rows.iterate(afterRowid) as Iterable<[number, string, string | null]>) {
+    if (json !== null) return { rowid, candidate: { threadId, message: JSON.parse(json) as Message } };
+    if (performance.now() >= pauseAt) return { rowid, candidate: null };
+  }
+}
+
+export async function* missingMediaRows(db: () => DatabaseSync, maxBlockMs: number): AsyncGenerator<{ threadId: string; message: Message }> {
+  let pauseAt = performance.now() + maxBlockMs;
+  for (let found = nextCandidateOrPause(db(), 0, pauseAt); found; found = nextCandidateOrPause(db(), found.rowid, pauseAt)) {
+    if (found.candidate) yield found.candidate;
+    if (performance.now() < pauseAt) continue;
+    await nextTurn();
+    pauseAt = performance.now() + maxBlockMs;
+  }
 }
 
 /** Writes only `media`, so a concurrent edit to the rest of the row is never overwritten. */

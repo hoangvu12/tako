@@ -716,22 +716,15 @@ export class Store {
     if (loaded && index >= 0) loaded[index] = { ...loaded[index]!, media };
   }
 
-  /** One pass over stored rows that show pictures without sizes, a batch per macrotask so requests keep flowing. */
-  async backfillMediaSizes(batch = 200): Promise<number> {
-    let after = 0;
+  async backfillMediaSizes(maxBlockMs = 4): Promise<number> {
     let filled = 0;
-    for (;;) {
-      const rows = mdb.messagesMissingMediaSizes(after, batch);
-      if (!rows.length) return filled;
-      for (const row of rows) {
-        after = row.rowid;
-        const media = missingMediaSizes(row.message);
-        if (!media) continue;
-        this.keepMediaSizes(row.threadId, row.message.id, media);
-        filled += 1;
-      }
-      await new Promise((resolve) => setImmediate(resolve));
+    for await (const { threadId, message } of mdb.messagesMissingMediaSizes(maxBlockMs)) {
+      const media = missingMediaSizes(message);
+      if (!media) continue;
+      this.keepMediaSizes(threadId, message.id, media);
+      filled += 1;
     }
+    return filled;
   }
 
   threadPreviews(threadIds: readonly string[], limit: number): Map<string, ThreadPage> {
