@@ -121,7 +121,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
       {unread && unreadCard}
       {REPLACED_BY_EMAIL.has(entry.id) && (
         <Group>
-          <ActionRow name={t("connectApps.replaced")} hint={t("connectApps.replaced.hint")}>
+          <ActionRow name={<span className="whitespace-normal">{t("connectApps.replaced")}</span>} hint={t("connectApps.replaced.hint")}>
             <Pill label={t("connectApps.replaced.open")} tone="primary" onClick={() => onOpen(EMAIL)} />
           </ActionRow>
         </Group>
