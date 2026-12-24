@@ -25,6 +25,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const CONTAINER_ID = "b".repeat(64);
 /** Shortened, but past the 2 s after which the bridges' old control client told the model a person had taken control. */
 const CALL_WAIT_MS = 3_000;
+const BOT_NAME_NOT_ECHO = "Routing bot";
 
 // the fake docker is a POSIX shell script, like every process fixture here
 const posixOnly = describe.skipIf(process.platform === "win32");
@@ -164,6 +165,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       JSON.stringify({
         // the echo engine repeats its prompt, and the warm style's "You're right" example would make every turn carry on
         talkingStyle: "casual",
+        newBotDefaults: { profile: { name: BOT_NAME_NOT_ECHO } },
         instances: {
           vps: {
             driver: "grokAgent",
@@ -861,9 +863,9 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
 
         writeFileSync(gateFile, "open");
         await until(async () => (await botById(bot.id))?.busy === false, "both turns settling");
+        await until(async () => (await activities(refill.threadId)).some((name) =>
+          name.startsWith("Computer free: continuing after ") || name.startsWith("Stopped waiting for the computer after ")), "the wait chip saying how the wait ended");
         const settled = await activities(refill.threadId);
-        expect(settled.some((name) =>
-          name.startsWith("Computer free: continuing after ") || name.startsWith("Stopped waiting for the computer after "))).toBe(true);
         expect(settled.join("|")).not.toMatch(/still busy|error/i);
         expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
       } finally {
