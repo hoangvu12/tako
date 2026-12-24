@@ -37,12 +37,10 @@ function run(bin, args) {
   });
 }
 async function types() {
-  const commands = configs.map(config => `tsgo --noEmit --incremental --tsBuildInfoFile node_modules/.${config.replaceAll("/", "-")}.tsbuildinfo -p ${config}`);
-  const pin = JSON.parse(readFileSync("package.json", "utf8")).scripts["typecheck:fast"].match(/--package=\S+/)?.[0];
-  const script = ["failed=0", ...commands.map(command => `${command} || failed=1`), "exit $failed"].join("; ");
-  if (existsSync("node_modules/.bin/tsgo")) await run("pnpm", ["exec", "sh", "-c", script]);
-  else if (pin) await run("pnpm", [pin, "dlx", "-c", script]);
-  else throw new Error("Install tsgo before checking");
+  for (const config of configs) {
+    const info = `node_modules/.${config.replaceAll("/", "-")}.tsbuildinfo`;
+    await run("node_modules/.bin/tsrs", ["--fast", "--noEmit", "--incremental", "--tsBuildInfoFile", info, "-p", config]);
+  }
 }
 async function suites() {
   const vp = args => run("node_modules/.bin/vp", ["test", ...args]);
