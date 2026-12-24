@@ -11,7 +11,7 @@ export const MY_CHROME_ASK_WAIT_MS = 45_000;
 export const MY_CHROME_MOVED =
   "This turn now works in the person's own Chrome (My Chrome), where they are usually already signed in. Open the sign-in page again with agent_browser_open and carry on; tabs and refs from the bot's browser are not there.";
 export const MY_CHROME_WAITING =
-  "Takodachi is asking the person whether you may use their own Chrome for this sign-in, and they have not answered yet, so this call was NOT performed. Do not ask in chat: the question is in front of them. Make a browser call again to keep waiting (each waits up to 45 seconds).";
+  "Tako is asking the person whether you may use their own Chrome for this sign-in, and they have not answered yet, so this call was NOT performed. Do not ask in chat: the question is in front of them. Make a browser call again to keep waiting (each waits up to 45 seconds).";
 export const MY_CHROME_NOT_THIS_TURN =
   "This turn cannot move to the person's own Chrome (only their own request at this computer can), so finish without this sign-in: use a connected Google app, or tell them in one line that Google blocks sign-in in the bot's browser.";
 export const myChromeDeclined = (why: string) => `The person did not let you use their own Chrome (${why}). Finish without this sign-in: use a connected Google app, or tell them in one line what is left for them to do.`;

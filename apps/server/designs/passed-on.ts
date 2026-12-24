@@ -83,7 +83,7 @@ export function createPassedOn({ link, helpers, store, movedOut, ownsChat, fromO
       return await link().call(to, designCall, input, { timeoutMs: CALL_MS });
     } catch (error) {
       const holder = device(to);
-      if (holder && error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(409, `${holder.name} runs an older Takodachi that has no Designs. It has to be updated there first.`);
+      if (holder && error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(409, `${holder.name} runs an older version of Tako that has no Designs. It has to be updated there first.`);
       throw error;
     } finally {
       underWay.delete(input.callId);

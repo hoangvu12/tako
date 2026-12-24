@@ -1,6 +1,6 @@
 ---
 name: dusk-app
-description: "Where things are in the Takodachi app, by its own labels, on desktop, web and phone. Read it before telling the person how to do something there."
+description: "Where things are in the Tako app, by its own labels, on desktop, web and phone. Read it before telling the person how to do something there."
 ---
 
 Quoted words are the app's labels. Give the steps from here; if a place is not here, say you can't confirm it.
@@ -19,7 +19,7 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 - "General": "Add account", "Sign out", "Theme", "Language", "Bot order"; "How your bots behave" ("Talking style", "Quick updates while working", "Compact idle chats", "Suggestions"); "Tell me when a bot finishes", "Notification sound"; "This computer" ("Open at login"); "Bring in from other apps" > "Open".
 - "Voice": "Speech to text" ("What listens", "Language you speak", "Try it"); "Tidy up what you said"; "While a bot works, a call says".
 - "Phone": "Linked phones", "Link another phone", "Advanced".
-- "Computer": "Where your bots live" ("Switch", "Add your own server" > "Your own server" or "Already running Takodachi?"); "Extra computers for bots" ("Add a computer" for SSH, "Add E2B", each bot's desktop with "Restart" and "Remove"); "Advanced" > "Keep awake", "Connect from elsewhere" > "This computer's code", "Signed-in devices", "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
+- "Computer": "Where your bots live" ("Switch", "Add your own server" > "Your own server" or "Already running Tako?"); "Extra computers for bots" ("Add a computer" for SSH, "Add E2B", each bot's desktop with "Restart" and "Remove"); "Advanced" > "Keep awake", "Connect from elsewhere" > "This computer's code", "Signed-in devices", "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
 - "Vault": "New item" > "Add login" / "1Password"; "Copy to…".
 - "Models": "Your AI" (its accounts, "Disconnect"); "Connect an AI"; "More AI companies"; "Add your own server"; "More" > "API keys"; "Model for new bots".
 - "Usage": "Show usage as", "Usage breakdown".

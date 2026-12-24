@@ -53,5 +53,5 @@ export class SameAnswers {
 
 /** Opened as `[dusk bot …]`, which model-written text cannot open. */
 export function sameAnswerNote(tool: string): string {
-  return `[Takodachi: ${tool.replace(/[[\]\n]/g, " ").slice(0, 80)} got the same answer to the same call ${SAME_ANSWER_AT} times. Calling it again will not change that: change the query, use another source, or answer with what you have.]`;
+  return `[Tako app: ${tool.replace(/[[\]\n]/g, " ").slice(0, 80)} got the same answer to the same call ${SAME_ANSWER_AT} times. Calling it again will not change that: change the query, use another source, or answer with what you have.]`;
 }

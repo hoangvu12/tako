@@ -22,11 +22,11 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
 /** What the native About panel shows beside the app icon (Electron app.setAboutPanelOptions). */
 export function aboutPanelOptions(version) {
   return {
-    applicationName: "Takodachi",
+    applicationName: "Tako",
     applicationVersion: version,
     credits: "Your own team of AI bots, in a chat app",
     copyright: `© ${new Date().getFullYear()} dusk bot`,
-    website: "https://github.com/hoangvu12/takodachi",
+    website: "https://github.com/hoangvu12/tako",
   };
 }
 
@@ -77,7 +77,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     ] },
     { role: "windowMenu" },
     { role: "help", submenu: [
-      { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/takodachi/releases") },
+      { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/tako/releases") },
       ...(onSaveLogs ? [{ type: "separator" }, { label: "Save logs…", click: () => onSaveLogs() }] : []),
     ] },
   ];

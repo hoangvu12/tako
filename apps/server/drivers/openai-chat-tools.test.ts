@@ -1518,7 +1518,7 @@ describe("structured tool execution boundaries", () => {
     expect((limited as { limitResetsAt?: number }).limitResetsAt).toBeGreaterThanOrEqual(before + 120_000);
     expect(f.effects()).toHaveLength(1);
     f.recorder.events.length = 0;
-    await f.start({ approvalMode: "full", text: "[Takodachi: your previous turn here was cut off because Fixture's usage limit was reached. The limit has reset. Carry on.]" });
+    await f.start({ approvalMode: "full", text: "[Tako app: your previous turn here was cut off because Fixture's usage limit was reached. The limit has reset. Carry on.]" });
     expect(await f.completed()).toMatchObject({ ok: true });
     expect(f.effects()).toHaveLength(1);
     const resumed = f.requests[2]!.messages;
@@ -1528,7 +1528,7 @@ describe("structured tool execution boundaries", () => {
   });
 
   it("keeps every step through limits in a row: a resume refused at once and one that ran more steps both carry what came before", async () => {
-    const RESUME = "[Takodachi: your previous turn here was cut off because Fixture's usage limit was reached. The limit has reset. Carry on.]";
+    const RESUME = "[Tako app: your previous turn here was cut off because Fixture's usage limit was reached. The limit has reset. Carry on.]";
     const limit = (response: ServerResponse) => { response.writeHead(429, { "content-type": "application/json", "retry-after": "120" }); response.end('{"error":{"message":"Rate limit reached"}}'); };
     const f = await fixture((_body, response, round) => {
       if (round === 1) sse(response, [chunk({ tool_calls: [toolCall("audit_write", '{"name":"first","value":"done"}', "call_a")] }, "tool_calls")]);

@@ -7,15 +7,15 @@ type Io = { log(line: string): void; error(line: string): void };
 
 const OUTCOME: Record<PushTestResponse["results"][number]["outcome"], string> = {
   sent: "sent: it should show on the phone in a few seconds",
-  unregistered: "not registered: open the Takodachi app on this phone and allow notifications (Settings, Notifications)",
-  gone: "the phone's push token is no longer valid: open the Takodachi app on it once to register again",
+  unregistered: "not registered: open the Tako app on this phone and allow notifications (Settings, Notifications)",
+  gone: "the phone's push token is no longer valid: open the Tako app on it once to register again",
   skipped: "not sent: this server has no push keys for this phone; see docs/phone-push.md",
   failed: "failed: the push service did not take it; check this server can reach Apple or Google, then try again",
 };
 
 export async function runPush(action: "status" | "test", call: Loopback, io: Io): Promise<number> {
   const devices = await call("/api/mobile/devices").catch(() => null);
-  if (!devices) { io.error("No Takodachi server answered on this computer: start one with tako serve, or pass its --port."); return 1; }
+  if (!devices) { io.error("No Tako server answered on this computer: start one with tako serve, or pass its --port."); return 1; }
   if (devices.status === 403) { io.error("This server did not let this computer list its phones. Run tako push on the server itself."); return 1; }
   if (devices.status !== 200) { io.error(`The server did not list its phones (${devices.status}).`); return 1; }
   const phones = (devices.body?.devices ?? []) as MobileDevice[];

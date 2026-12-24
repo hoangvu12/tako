@@ -208,7 +208,7 @@ describe("the Agentcard tile", () => {
     await mount();
     const tile = card(HOSTED_MCP_APPS.find((app) => app.id === "agentcard")!);
     expect(tile.querySelector("img")).toBeNull();
-    expect(tile.textContent).toContain("Takodachi stores no card details");
+    expect(tile.textContent).toContain("Tako stores no card details");
   });
 });
 

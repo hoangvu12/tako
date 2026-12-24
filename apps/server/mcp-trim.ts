@@ -65,7 +65,7 @@ export function truncationBanner(input: {
   short?: boolean;
 }): string {
   const size = `${fmt(input.keptChars)} of ${fmt(input.originalChars)} chars`;
-  if (input.short) return `⚠️ TRUNCATED by Takodachi: kept ${size}; the rest was NOT shown. Narrow the call or page.`;
+  if (input.short) return `⚠️ TRUNCATED by Tako: kept ${size}; the rest was NOT shown. Narrow the call or page.`;
   const counts = input.dropped
     .filter((d) => d.kept < d.total)
     .map((d) => `${d.key || "items"} ${fmt(d.kept)} of ${fmt(d.total)}`)
@@ -76,7 +76,7 @@ export function truncationBanner(input: {
       ? `kept ${size}.`
       : `kept the first ${size}; the text is cut mid-way, so it may be incomplete JSON.`;
   const next = "If the tool supports paging (offset/limit/page) or a narrower query or filter, call it again for the remaining items; never assume you saw everything.";
-  return `⚠️ TRUNCATED by Takodachi: ${what} The rest was NOT shown. ${next}`;
+  return `⚠️ TRUNCATED by Tako: ${what} The rest was NOT shown. ${next}`;
 }
 
 function wrap(body: string, banner: string): string {

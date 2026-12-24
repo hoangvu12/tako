@@ -55,11 +55,11 @@ it("opens straight on the Android link: the app's download, then one qr to scan,
   expect(minted).toBe(1);
   expect(qrs()).toBe(1);
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-  expect(host.textContent).toContain("Get the Takodachi app");
+  expect(host.textContent).toContain("Get the Tako app");
   expect(host.textContent).toContain("Open it and scan the QR code");
   const apk = host.querySelector("[data-phone-apk]")!;
-  expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/takodachi/releases");
-  expect(apk.getAttribute("aria-label")).toBe("Download Takodachi for Android");
+  expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/tako/releases");
+  expect(apk.getAttribute("aria-label")).toBe("Download Tako for Android");
   expect(host.textContent).toContain("Waiting for your phone");
   expect(host.querySelector("[data-pairing-back]"), "nothing to go back to with no phone linked").toBeNull();
 });
@@ -202,7 +202,7 @@ describe("the Connect your phone dialog", () => {
     expect(host.querySelector("[data-phone-flow]"), "no linked phones list").toBeNull();
     expect(minted).toBe(1);
     expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-    expect(host.querySelector("[data-phone-apk]")?.getAttribute("aria-label")).toBe("Download Takodachi for Android");
+    expect(host.querySelector("[data-phone-apk]")?.getAttribute("aria-label")).toBe("Download Tako for Android");
     expect(host.textContent).not.toMatch(/iphone|app store/i);
     api.mockImplementation(async (path: string) => path === "/api/mobile/devices"
       ? { devices: [{ id: "p1", name: "Sam's iPhone", platform: "ios", createdAt: 1, lastSeenAt: 1 }], current: null } : { sessions: [], current: null });

@@ -7,7 +7,7 @@ export interface CardChoice { label: string; reply: { behavior: "allow" | "deny"
 const MAX_CHOICES = 8;
 
 /** Security: buttons only for the cards a Live call or a 👍 may answer (liveCardKind), and for an email the card
- * reads field by field, which goes out whole above its buttons; any other review, a purchase or a setup change waits for Takodachi. */
+ * reads field by field, which goes out whole above its buttons; any other review, a purchase or a setup change waits for Tako. */
 export function cardChoices(card: OptionCardData | undefined): CardChoice[] | null {
   const kind = liveCardKind(card);
   if (!card || !kind) return null;
@@ -26,7 +26,7 @@ export function cardChoices(card: OptionCardData | undefined): CardChoice[] | nu
 }
 
 export function cardText(card: OptionCardData): string {
-  return [card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean).join("\n\n") || "Takodachi is waiting for your answer.";
+  return [card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean).join("\n\n") || "Tako is waiting for your answer.";
 }
 
 const ANSWER_EACH = "Answer each on its own line, by number or in your own words.";

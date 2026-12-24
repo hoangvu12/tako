@@ -9,7 +9,7 @@ const base: AboutYouFacts = {
 describe("aboutYouPrompt", () => {
   it("names the bot, its home and its own memory", () => {
     const text = aboutYouPrompt(base);
-    expect(text).toContain("you are Dusk, a Takodachi bot");
+    expect(text).toContain("you are Dusk, a bot in the Tako app");
     expect(text).toContain("the person's Mac");
     expect(text).toContain("memory_update");
     expect(text, "the memory block names the file when memory_update writes it").not.toContain("/data/bots/b1/workspace/MEMORY.md");

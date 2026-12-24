@@ -34,12 +34,12 @@ describe("server update check", () => {
   });
 
   it("identifies only this fork as its release repository", () => {
-    expect(LATEST_RELEASE_URL).toBe("https://api.github.com/repos/hoangvu12/takodachi/releases/latest");
+    expect(LATEST_RELEASE_URL).toBe("https://api.github.com/repos/hoangvu12/tako/releases/latest");
   });
 
   it("never checks public feeds or suggests upstream install commands for installs without an official Compose image", async () => {
     const fetchRelease = vi.fn(async () => new Response(JSON.stringify({
-      tag_name: "v999.0.0", html_url: "https://github.com/hoangvu12/takodachi/releases/tag/v999.0.0",
+      tag_name: "v999.0.0", html_url: "https://github.com/hoangvu12/tako/releases/tag/v999.0.0",
     })));
     vi.stubGlobal("fetch", fetchRelease);
     const installs: InstallKind[] = ["docker", "podman", "git", "unknown"];
@@ -57,7 +57,7 @@ describe("server update check", () => {
     const fetch = vi.fn(async () => Response.json({ ...release, html_url: "https://elsewhere.invalid" }));
     const check = createUpdateChecker({ current: "0.2.22", install: "docker", composeImage, fetch });
     const [result] = await Promise.all([check(), check()]);
-    expect(result).toMatchObject({ available: true, latest: "0.2.23", releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.23" });
+    expect(result).toMatchObject({ available: true, latest: "0.2.23", releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.23" });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(LATEST_RELEASE_URL, expect.objectContaining({ redirect: "error" }));
     for (const current of ["0.2.23", "0.2.24"]) {
       expect(await createUpdateChecker({ current, install: "docker", composeImage, fetch })()).toMatchObject({ available: false, latest: "0.2.23" });
@@ -80,7 +80,7 @@ describe("server update check", () => {
     expect(result).toMatchObject({ pinned, available: true });
     expect(result).not.toHaveProperty("command");
     expect(await createUpdateChecker({ current: "0.2.22", install: "docker", releaseImage: "ghcr.io/duskbotai/duskbot", fetch })())
-      .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.23" });
+      .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.23" });
     expect(await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: "custom/server:latest", fetch })())
       .toEqual({ current: "0.2.22", install: "docker", available: false });
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -131,7 +131,7 @@ describe("desktop update check", () => {
     const fetchManifest = vi.fn(async () => new Response(JSON.stringify(sign("0.2.33"))));
     expect(await createUpdateChecker({ current: "0.2.31", install: "npm", fetch: fetchManifest, keys: [testKey] })()).toEqual({
       current: "0.2.31", install: "npm", latest: "0.2.33", available: true,
-      releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.33", command: "tako update", restart: true,
+      releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.33", command: "tako update", restart: true,
     });
     expect(fetchManifest).toHaveBeenCalledWith(DESKTOP_MANIFEST_URL, expect.objectContaining({ redirect: "follow" }));
     expect(await createUpdateChecker({ current: "0.2.33", install: "npm", fetch: fetchManifest, keys: [testKey] })())
@@ -177,7 +177,7 @@ describe("changelog reader", () => {
     expect(await read()).toEqual([]);
     expect(await read()).toEqual([]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(fetchImpl.mock.calls[0]![0]).toBe("https://api.github.com/repos/hoangvu12/takodachi/releases?per_page=30");
+    expect(fetchImpl.mock.calls[0]![0]).toBe("https://api.github.com/repos/hoangvu12/tako/releases?per_page=30");
     at = 61 * 60_000;
     fetchImpl.mockImplementation(async (_url: string) => answer(200, list));
     expect((await read()).map((release) => release.version)).toEqual(["0.2.32"]);

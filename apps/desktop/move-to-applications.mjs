@@ -27,10 +27,10 @@ export function shouldOfferMove({ platform, packaged, bundle, home, isInApplicat
 export function moveDialog({ fromDiskImage }) {
   return {
     type: "question",
-    message: "Move Takodachi to Applications?",
+    message: "Move Tako to Applications?",
     detail: fromDiskImage
-      ? "Takodachi is running from the disk image. In Applications it can update itself and keeps working after you eject."
-      : "Takodachi updates itself only from the Applications folder.",
+      ? "Tako is running from the disk image. In Applications it can update itself and keeps working after you eject."
+      : "Tako updates itself only from the Applications folder.",
     buttons: ["Move to Applications", "Not now"],
     defaultId: 0,
     cancelId: 1,

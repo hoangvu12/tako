@@ -80,11 +80,11 @@ export interface MessengerBridgeDeps {
   retryAfterMs?: readonly number[];
 }
 
-const START_FAILED = "I couldn't start on that. Check Takodachi for details.";
-const TURN_FAILED = "I couldn't finish that. Check Takodachi for details.";
-const NEEDS_INPUT = "I need you in Takodachi to continue: an approval or a question is waiting there.";
-const SHOWN_IN_APP = "There is something for you to look at in Takodachi.";
-const GROUP_NEEDS_INPUT = "I can't go on with that here: my owner has to look at something in Takodachi first.";
+const START_FAILED = "I couldn't start on that. Check the Tako app for details.";
+const TURN_FAILED = "I couldn't finish that. Check the Tako app for details.";
+const NEEDS_INPUT = "I need you in the Tako app to continue: an approval or a question is waiting there.";
+const SHOWN_IN_APP = "There is something for you to look at in Tako.";
+const GROUP_NEEDS_INPUT = "I can't go on with that here: my owner has to look at something in Tako first.";
 const TELL_AGAIN_MS = 6 * 60 * 60_000;
 const RESET_CONFIRM_MS = 2 * 60_000;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -211,7 +211,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     for (const attachment of owed.row.attachments ?? []) {
       const file = deps.readAttachment(attachment.path), name = ("name" in attachment && attachment.name) || file?.name || "a file";
       const took = file && await sendWithRetries(owed.platform, () => deps.transport(owed.platform).sendFile(owed.botId, chatId, { bytes: file.bytes, mime: attachment.mime || file.mime, name, kind: attachment.kind }));
-      if (!took && !stopped) await sendWords(owed, chatId, `I couldn't send ${name} here. It's in Takodachi.`);
+      if (!took && !stopped) await sendWords(owed, chatId, `I couldn't send ${name} here. It's in Tako.`);
     }
   }
 
@@ -291,7 +291,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       const row = deps.messages(threadId).find((m) => m.id === one.cardMessageId), card = row?.card, open = cardChoices(card) !== null;
       if (open ? card!.revision === one.revision : one.settled) continue;
       state.settleOffer(one.id, card?.revision);
-      const words = open ? "This email changed. Here is how it reads now:" : card?.answered ? `Answered in Takodachi: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
+      const words = open ? "This email changed. Here is how it reads now:" : card?.answered ? `Answered in Tako: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
       inLane(threadId, async () => {
         if (!one.settled) await deps.transport(one.platform).settleChoices(one.botId, one.chatId, one.sentId, words).catch(() => {});
         if (open) await offer({ threadId, botId: one.botId, row: row!, as: "card", line: row!, platform: one.platform }, one.chatId);
@@ -362,7 +362,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
 
   async function holdGroupForOwner(platform: MessengerPlatform, botId: string, chatId: string, title: string): Promise<void> {
     state.knock({ botId, platform, id: chatId, kind: "chat", name: title, at: now() });
-    await turnAway(platform, botId, chatId, `${deps.bot(botId)?.name ?? "This bot"} only answers here once its owner lets this group in from Takodachi.`);
+    await turnAway(platform, botId, chatId, `${deps.bot(botId)?.name ?? "This bot"} only answers here once its owner lets this group in from Tako.`);
   }
 
   function pairCodeIn(text: string): string | null {
@@ -376,14 +376,14 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     const code = pairCodeIn(text);
     if (code === link.pairCode.toUpperCase()) {
       deps.claim(botId, platform, message.sender);
-      await say(platform, botId, chatId, `Connected. This is the same chat with ${botName} as in Takodachi, and only you can write to it here. Add ${botName} to a group to talk to it there with others.`);
+      await say(platform, botId, chatId, `Connected. This is the same chat with ${botName} as in Tako, and only you can write to it here. Add ${botName} to a group to talk to it there with others.`);
       return true;
     }
     if (!code && !/^\s*\/start\b/.test(text)) return false;
     deps.pairMiss(botId, platform);
     await say(platform, botId, chatId, code
-      ? `That code doesn't match ${botName}'s. Ask ${botName} in Takodachi for its ${MESSENGER_LABELS[platform]} link and open it again.`
-      : `${botName} isn't claimed yet. Open the link ${botName} gave you in Takodachi, or send its pairing code here.`);
+      ? `That code doesn't match ${botName}'s. Ask ${botName} in Tako for its ${MESSENGER_LABELS[platform]} link and open it again.`
+      : `${botName} isn't claimed yet. Open the link ${botName} gave you in Tako, or send its pairing code here.`);
     return true;
   }
 
@@ -393,13 +393,13 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     const asked = resetAsked.get(key);
     if (asked === undefined || now() - asked > RESET_CONFIRM_MS) {
       resetAsked.set(key, now());
-      const which = message.chatKind === "dm" ? "This is the same chat as in the Takodachi app, so it starts over there too." : "This starts this group's conversation over.";
+      const which = message.chatKind === "dm" ? "This is the same chat as in the Tako app, so it starts over there too." : "This starts this group's conversation over.";
       return answer(`Reset? ${which} ${botName} stops seeing the earlier messages; its memory, files, routines and settings stay. Send ${message.text.trim()} again to reset.`);
     }
     const outcome = deps.clear(botId, threadId);
     if (outcome !== "busy") resetAsked.delete(key);
     return answer(outcome === "cleared" ? "Done: this conversation starts over."
-      : outcome === "busy" ? "I'm in the middle of a reply. Send it again once it's done." : "I couldn't reset this conversation. Check Takodachi for details.");
+      : outcome === "busy" ? "I'm in the middle of a reply. Send it again once it's done." : "I couldn't reset this conversation. Check the Tako app for details.");
   }
 
   async function handle(message: InboundMessage): Promise<void> {
@@ -432,7 +432,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       if (!on) groupContext.drop(key);
       return say(platform, botId, chatId, command === "unlisten" ? LISTEN_OFF : on ? LISTEN_ON : LISTEN_DISCORD, message.messageId);
     }
-    if (command === "start") return say(platform, botId, chatId, group ? `Hi, this is ${botName}. Mention me or reply to me to talk to me here.` : `Hi, this is ${botName}, the same chat as in Takodachi. Send /reset to start it over.`);
+    if (command === "start") return say(platform, botId, chatId, group ? `Hi, this is ${botName}. Mention me or reply to me to talk to me here.` : `Hi, this is ${botName}, the same chat as in Tako. Send /reset to start it over.`);
     if (THANKS.test(text) && !message.files.length && existing && !deps.busy(existing) && deps.messages(existing).at(-1)?.role === "bot") {
       try { return await deps.transport(platform).react(botId, chatId, message.messageId, "👍"); } catch {}
     }

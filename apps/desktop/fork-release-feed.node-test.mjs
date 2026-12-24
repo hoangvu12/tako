@@ -8,7 +8,7 @@ import test from "node:test";
 import { createAppUpdater, newer, setupIn, setupSources } from "./app-update.mjs";
 import { appImageSources } from "./app-update-linux.mjs";
 
-const FORK = "https://github.com/hoangvu12/takodachi/releases";
+const FORK = "https://github.com/hoangvu12/tako/releases";
 const RUNNING = "0.2.47-nightly.202612150300", NEXT = "0.2.47-nightly.202612160300";
 const SETUP = `DuskBot-${NEXT}-setup.exe`;
 const sha = (value) => createHash("sha256").update(value).digest("hex");

@@ -1,5 +1,5 @@
-export const RELEASES_URL = "https://github.com/hoangvu12/takodachi/releases";
-export const LICENSE_URL = "https://github.com/hoangvu12/takodachi/blob/main/LICENSE";
+export const RELEASES_URL = "https://github.com/hoangvu12/tako/releases";
+export const LICENSE_URL = "https://github.com/hoangvu12/tako/blob/main/LICENSE";
 export const THIRD_PARTY_NOTICES_URL = "/third-party-notices.txt";
 
 export function appVersion(): string {

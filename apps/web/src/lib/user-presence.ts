@@ -23,7 +23,7 @@ export async function requireUserPresence(
   if (!bridge) return true;
   try {
     if (typeof bridge.requireUserPresence === "function") return (await bridge.requireUserPresence(reason)) === true;
-    const message = `Takodachi wants to ${reason}. Continue?`;
+    const message = `Tako wants to ${reason}. Continue?`;
     if (typeof bridge.confirm === "function") return (await bridge.confirm(message)) === true;
     return pageConfirm(message) === true;
   } catch {

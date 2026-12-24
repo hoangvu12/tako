@@ -361,7 +361,7 @@ export function createPartsDownloader(options: {
     let last: PartProgress = { phase: "download", received: 0, total: part.bytes };
     try {
       options.log?.(`app parts: getting ${part.name} ${part.id} (${Math.round(part.bytes / 1024 / 1024)} MB, digest pinned)`);
-      const lock = await partLock(options.root, part, { signal: controller.signal, onWait: () => options.log?.(`app parts: another Takodachi process is getting ${part.name}; waiting for it`) });
+      const lock = await partLock(options.root, part, { signal: controller.signal, onWait: () => options.log?.(`app parts: another Tako process is getting ${part.name}; waiting for it`) });
       let directory = partDirectory(options.root, part);
       if (lock.kind === "mine") {
         try {

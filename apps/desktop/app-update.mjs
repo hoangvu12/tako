@@ -19,7 +19,7 @@ import { blocksName } from "./app-update-blocks.mjs";
 import { updateDownload } from "./app-update-delta.mjs";
 import { failReason, UpdateError } from "./app-update-download.mjs";
 
-const RELEASES = "https://github.com/hoangvu12/takodachi/releases";
+const RELEASES = "https://github.com/hoangvu12/tako/releases";
 export const DESKTOP_MANIFEST_URL = `${RELEASES}/download/feed/latest.json`;
 export const zipUrl = (version, name) => `${RELEASES}/download/v${version}/${name}`;
 export const sumsUrl = (version) => zipUrl(version, "SHA256SUMS");

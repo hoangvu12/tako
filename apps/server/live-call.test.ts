@@ -66,7 +66,7 @@ describe("createLiveSession", () => {
     const fetchImpl = okFetch();
     await createLiveSession({ key: "k", sdp: OFFER, bot: BOT, history: [], fetchImpl });
     const instructions = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).session.instructions as string;
-    expect(instructions).toContain("runs in Takodachi on the user's own computer.");
+    expect(instructions).toContain("runs in Tako on the user's own computer.");
   });
 
   it("falls back to the default voice and omits empty history", async () => {
@@ -146,7 +146,7 @@ describe("live startup context", () => {
 
   it("writes one-line instructions from the bot's own profile", () => {
     const text = liveInstructions({ name: "  Rigel\n", title: "QA", description: "Line one\nline two" });
-    expect(text.split("\n")[0]).toBe("You are Rigel, QA, an AI agent that runs in Takodachi on the user's own computer. Line one line two");
+    expect(text.split("\n")[0]).toBe("You are Rigel, QA, an AI agent that runs in Tako on the user's own computer. Line one line two");
     expect(text).toContain("Never answer it yourself.");
   });
 
@@ -162,7 +162,7 @@ describe("live startup context", () => {
 
   it("makes the voice the bot itself: first person, no backend talk, no asking to check", () => {
     const text = liveInstructions({ name: "CFO", title: "Chief Financial Officer" });
-    expect(text.split("\n")[0]).toBe("You are CFO, Chief Financial Officer, an AI agent that runs in Takodachi on the user's own computer.");
+    expect(text.split("\n")[0]).toBe("You are CFO, Chief Financial Officer, an AI agent that runs in Tako on the user's own computer.");
     expect(text).not.toContain("only the voice");
     expect(text).not.toContain("voice of");
     expect(text).toContain("Never mention a backend, delegation, a voice layer, or another system or model doing the work");

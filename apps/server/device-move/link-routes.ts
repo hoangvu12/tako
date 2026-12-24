@@ -11,7 +11,7 @@ export const nameHere = (link: Pick<DeviceLink, "devices">): string => link.devi
 
 export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId, into: botId.optional(), carriesSkills: z.literal(true).optional() }), z.object({}));
 
-export const updateFirst = (device: string): string => `Update Takodachi on ${device} first. Its version would lose some of what this bot has.`;
+export const updateFirst = (device: string): string => `Update Tako on ${device} first. Its version would lose some of what this bot has.`;
 
 export const PARCEL_UPLOAD = "parcel";
 

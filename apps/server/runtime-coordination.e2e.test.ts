@@ -14,7 +14,7 @@ import { ownTurnText } from "./testing/room-handoff-agent.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SETTLED = ". Read it with assignment_status";
 const REPORT_FROM_MIRA = "[From @Mira (bot) · report on job";
-const RERUN_NOTE = "Takodachi restarted while your previous turn here was running";
+const RERUN_NOTE = "Tako restarted while your previous turn here was running";
 const TEAMMATES_CUT = "A restart cut these bots' turns";
 
 const jsonl = (path: string): any[] => existsSync(path)

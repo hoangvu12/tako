@@ -18,7 +18,7 @@ const LINE_CHARS = 200;
 const HEADER = [
   "---",
   "title: What to tell me about",
-  "description: What Takodachi tells you about without being asked, what it never does, and when it stays quiet. Edit or delete any line.",
+  "description: What Tako tells you about without being asked, what it never does, and when it stays quiet. Edit or delete any line.",
   "aliases: notifications, proactive, quiet hours, don't tell me, ping me, alerts, updates",
   "---",
   "",
@@ -118,7 +118,7 @@ export function neverAbout(prefs: ProactivePrefs, text: string): string | null {
 export function prefsBlock(prefs: ProactivePrefs): string {
   if (!prefs.tell.length && !prefs.never.length && !prefs.quiet) return "";
   return [
-    "[Takodachi: what the person told you about messages they did not ask for, from their notes. Leave out anything under Never; what is under Tell is worth a short message when it comes up.]",
+    "[Tako app: what the person told you about messages they did not ask for, from their notes. Leave out anything under Never; what is under Tell is worth a short message when it comes up.]",
     ...(prefs.tell.length ? ["Tell: " + prefs.tell.join("; ")] : []),
     ...(prefs.never.length ? ["Never: " + prefs.never.join("; ")] : []),
     ...(prefs.quiet ? [`Quiet hours: ${prefs.quiet.from} to ${prefs.quiet.to}; nothing that can wait is sent then.`] : []),

@@ -78,9 +78,9 @@ function workspaceSummary(state) {
 }
 
 function workspaceWindowTitle(state, companion) {
-  if (companion) return `Takodachi · Connected to: ${companion.serverName} (${new URL(companion.endpoint).host})`;
+  if (companion) return `Tako · Connected to: ${companion.serverName} (${new URL(companion.endpoint).host})`;
   const remote = activeRemote(state);
-  return remote ? `Takodachi · Hosted: ${remote.name} (${new URL(remote.origin).host})` : "Takodachi";
+  return remote ? `Tako · Hosted: ${remote.name} (${new URL(remote.origin).host})` : "Tako";
 }
 
 /** Switching is a main-process action; a cloud page must not navigate itself onto the local bridge. */

@@ -2,7 +2,7 @@ import { buildOffersPlace } from "../../packages/shared/removed-places.ts";
 import { serverLine } from "./server-lines.ts";
 import type { Store } from "./store.ts";
 
-export const LOCAL_VM_REMOVED = "Private desktop isn't part of this version of Takodachi. Set Works on to Auto, This computer or Cloud desktop.";
+export const LOCAL_VM_REMOVED = "Private desktop isn't part of this version of Tako. Set Works on to Auto, This computer or Cloud desktop.";
 
 const REMOVED_PLACE_LINE = { vm: "server.removedPlaces.vm", browser: "server.removedPlaces.browser" } as const;
 

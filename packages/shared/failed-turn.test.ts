@@ -43,7 +43,7 @@ describe("a failed turn's row", () => {
 });
 
 // A Python engine's KeyError on the prompt, through the ACP SDK's -32603 and acpRpcError, as a desktop user's group got it.
-const PROMPT = "You are Campaign Manager, a personal bot in Takodachi.\n\nAbout you: you are Campaign Manager, a Takodachi bot. Takodachi is the app you live in; you are not ChatGPT, Claude, Codex or any vendor's assistant. "
+const PROMPT = "You are Campaign Manager, a personal bot in the Tako app.\n\nAbout you: you are Campaign Manager, a bot in the Tako app. Tako in these instructions is that app, even when a bot here is called Tako; you are not ChatGPT, Claude, Codex or any vendor's assistant. "
   + "Your memory is kept in \"/Users/someone/.duskbot/workspaces/0f6c2a4e-1111-4222-8333-944455556666/MEMORY.md\" with topic notes beside it.\n\n".repeat(4);
 const ECHO = `Internal error: '${PROMPT.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n")}' (session/prompt)`;
 

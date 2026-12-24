@@ -111,8 +111,8 @@ describe("MCP approval cards", () => {
     expect(await after.respond(requestId, "allow")).toMatchObject({ status: 200, body: { alreadySettled: false, result: { state: "expired" } } });
     expect(after.apply).not.toHaveBeenCalled();
     expect(after.answers).toHaveLength(1);
-    expect(after.answers[0]).toContain("Takodachi restarted, so this request expired. Ask again if you still need it.");
-    expect(after.store.rows[0]!.card).toMatchObject({ expired: true, options: [], held: "Takodachi restarted, so this request expired.", mcpRequest: { resumed: true } });
+    expect(after.answers[0]).toContain("Tako restarted, so this request expired. Ask again if you still need it.");
+    expect(after.store.rows[0]!.card).toMatchObject({ expired: true, options: [], held: "Tako restarted, so this request expired.", mcpRequest: { resumed: true } });
   });
 
   it("a restart expires an open Change card for the turn parked on it, which hears why, and leaves a Turn on card open", () => {
@@ -123,7 +123,7 @@ describe("MCP approval cards", () => {
     expect(after.cards.decided(THREAD, messageId)).toBe(true);
     const parked: string[] = [];
     expect(after.cards.resume(THREAD, messageId, (text) => { parked.push(text); return true; })).toBe(true);
-    expect(parked[0]).toContain("Takodachi restarted, so this request expired. Ask again if you still need it.");
+    expect(parked[0]).toContain("Tako restarted, so this request expired. Ask again if you still need it.");
     expect(after.waiting()).toEqual([]);
 
     const turnOn = service();

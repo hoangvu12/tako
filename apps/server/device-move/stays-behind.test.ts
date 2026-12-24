@@ -4,7 +4,7 @@ import type { BotRecord } from "../store.ts";
 import { hasOwnSettings } from "./stays-behind.ts";
 
 const FRESH = {
-  id: "main", threadId: "chat", name: "Takodachi", title: "", description: "", soul: "", notifications: true, color: "chrome", unread: false,
+  id: "main", threadId: "chat", name: "Tako", title: "", description: "", soul: "", notifications: true, color: "chrome", unread: false,
   modelSelection: { instanceId: "claude", model: "m" }, resumeCursors: {}, createdAt: 1, cloudBackend: "vps", defaultBot: {},
 } as unknown as BotRecord;
 

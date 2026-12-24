@@ -32,10 +32,10 @@ function unansweredText(error: unknown, kind: HarnessMcpKind): string {
   const name = NAMES[kind];
   const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
   const call = `this ${name.toLowerCase()} call`;
-  if (code === "ECONNREFUSED") return `Takodachi is restarting, so ${call} did not reach it and did not run. Wait a few seconds, then make it again.`;
-  if (code === "ECONNRESET" || code === "UND_ERR_SOCKET") return `Takodachi restarted while ${call} was running, so it may or may not have taken effect. Check its result before repeating it.`;
+  if (code === "ECONNREFUSED") return `Tako is restarting, so ${call} did not reach it and did not run. Wait a few seconds, then make it again.`;
+  if (code === "ECONNRESET" || code === "UND_ERR_SOCKET") return `Tako restarted while ${call} was running, so it may or may not have taken effect. Check its result before repeating it.`;
   if ((error as { name?: unknown } | null)?.name === "TimeoutError") {
-    return `Takodachi did not answer ${call} within ${timeoutOf(kind) / 1_000} seconds. It may still be running, or it may already have taken effect. Do not repeat it until its result is checked.`;
+    return `Tako did not answer ${call} within ${timeoutOf(kind) / 1_000} seconds. It may still be running, or it may already have taken effect. Do not repeat it until its result is checked.`;
   }
   return error instanceof Error && !/fetch failed|abort|timeout|terminated/i.test(error.message)
     ? error.message : `${name} connection was interrupted. Do not repeat the action until its state is checked.`;
@@ -86,7 +86,7 @@ export async function harnessMcpRequest(
   try {
     const url = new URL(connection.url);
     if (!connection.token || url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-      throw new Error(`${name} connection is not configured. Start a new bot turn from Takodachi.`);
+      throw new Error(`${name} connection is not configured. Start a new bot turn from Tako.`);
     }
     const body = JSON.stringify({ method: message.method, params: message.params ?? {} });
     if (Buffer.byteLength(body) > MAX_INPUT_BYTES) throw new Error(`${name} request exceeded the size limit.`);

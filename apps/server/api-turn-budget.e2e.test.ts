@@ -73,7 +73,7 @@ it("keeps an API engine's prefix stable, sends every earlier turn without a summ
     usage = { prompt_tokens: Math.ceil(form.length / 4), completion_tokens: 60, prompt_tokens_details: { cached_tokens: Math.floor(cached / 4) } };
     const lastUser = request.messages.findLastIndex((message) => message.role === "user");
     const asked = text(request.messages[lastUser]?.content);
-    const person = request.messages.findLast((message) => message.role === "user" && !text(message.content).startsWith("[Takodachi"));
+    const person = request.messages.findLast((message) => message.role === "user" && !text(message.content).startsWith("[Tako"));
     const resultsSince = request.messages.slice(lastUser).filter((message) => message.role === "tool").length;
     const batch = Number(/batch (\d+)/.exec(text(person?.content))?.[1] ?? 0);
     const tool = request.tools.find((entry) => entry.function.name.endsWith("orders_report"))?.function.name ?? "orders_report_missing";

@@ -5,8 +5,8 @@ export function offerRestart({ dialog, app }) {
   return dialog.showMessageBox({
     type: "error",
     message: "The bot server stopped",
-    detail: "Restart Takodachi to bring it back.",
-    buttons: ["Restart Takodachi", "Not now"],
+    detail: "Restart Tako to bring it back.",
+    buttons: ["Restart Tako", "Not now"],
     defaultId: 0,
     cancelId: 1,
   }).then(({ response }) => {

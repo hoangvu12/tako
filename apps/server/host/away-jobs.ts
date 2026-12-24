@@ -101,7 +101,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
       if (!(error instanceof DeviceLinkError)) throw error;
       if (error.status >= 500) return;
       if (job.stopNotTold) return coordinator.stopTold(job.id);
-      await coordinator.mirror(job.id, failed(job, error.message === OLDER_APP ? `${link.devices().find((one) => one.id === device)?.name ?? "That device"} runs an older Takodachi: update it there.` : error.message));
+      await coordinator.mirror(job.id, failed(job, error.message === OLDER_APP ? `${link.devices().find((one) => one.id === device)?.name ?? "That device"} runs an older version of Tako: update it there.` : error.message));
     }
     lines.sync(coordinator.node(job.id)!);
   }

@@ -515,10 +515,10 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       return { text: `${r.label ?? CREDENTIAL_TARGETS[credentialId].label} is already configured. Continue the task.` };
     }
     if (credentialId === "onePasswordToken") {
-      return { text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is ready: the person pastes it into its card in Takodachi, and Takodachi checks it with 1Password before keeping it. End this turn; Takodachi will resume the task after they save or decline. Never ask them to paste the token into chat, and never pass it to a command line.` };
+      return { text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is ready: the person pastes it into its card in Tako, and Tako checks it with 1Password before keeping it. End this turn; Tako will resume the task after they save or decline. Never ask them to paste the token into chat, and never pass it to a command line.` };
     }
     return {
-      text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is now in this conversation, and the person was notified. The desktop app and a freshly QR-paired mobile app show its secure entry card; older mobile pairings explain how to pair again or finish on the computer. End this turn; Takodachi will resume the task after the user saves or declines. Never ask them to paste the key into chat.`,
+      text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is now in this conversation, and the person was notified. The desktop app and a freshly QR-paired mobile app show its secure entry card; older mobile pairings explain how to pair again or finish on the computer. End this turn; Tako will resume the task after the user saves or declines. Never ask them to paste the key into chat.`,
     };
   }
   if (name === "use_secret") return useSecret(args, context);
@@ -538,15 +538,15 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const before = signInBefore(r, host);
     if (before) return { text: before };
     return {
-      text: `The person was asked to sign in to ${host} on ${where}. Your turn ends now. The card already says what to do, so do not repeat it: write nothing more, or at most one short line, then stop. Takodachi resumes you when they finish or decline. Never ask for the password or a code in chat.`,
+      text: `The person was asked to sign in to ${host} on ${where}. Your turn ends now. The card already says what to do, so do not repeat it: write nothing more, or at most one short line, then stop. Tako resumes you when they finish or decline. Never ask for the password or a code in chat.`,
     };
   }
   if (name === "request_screen_access") {
     const reason = typeof args.reason === "string" ? args.reason.trim().slice(0, 200) : "";
     if (!reason) return { text: "request_screen_access needs reason: one short line on what you need the screen for.", isError: true };
     const r = await api("/api/internal/request-screen-access", { method: "POST", body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, reason }) });
-    if (r.shown !== true) return { text: "Takodachi can already control this Mac's screen, or this conversation does not work on it: carry on with the tools you have." };
-    return { text: "The person now sees a notice to let Takodachi control this Mac. Do not explain permissions or settings. Carry on with what you can do without it, such as your built-in browser, or say in one short line that you will go on once it is allowed, then stop." };
+    if (r.shown !== true) return { text: "Tako can already control this Mac's screen, or this conversation does not work on it: carry on with the tools you have." };
+    return { text: "The person now sees a notice to let Tako control this Mac. Do not explain permissions or settings. Carry on with what you can do without it, such as your built-in browser, or say in one short line that you will go on once it is allowed, then stop." };
   }
   if (name === "fill_login") {
     const username = typeof args.username === "string" ? args.username.trim().slice(0, 512) : "";

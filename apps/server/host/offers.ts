@@ -423,7 +423,7 @@ export function createOffers(deps: OffersDeps) {
     save();
     try {
       const same = doer.id === sent.botId;
-      const finder = owner?.name ?? "Takodachi";
+      const finder = owner?.name ?? "Tako";
       const threadId = await deps.start({
         botId: doer.id, ...(same ? { threadId: sent.threadId } : {}), title: sent.action, text: offerRequest(sent, finder),
         from: { botId: owner?.id ?? sent.botId, name: finder, threadId: sent.threadId }, auth: input.auth,

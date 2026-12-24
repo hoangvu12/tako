@@ -34,13 +34,13 @@ function open(BrowserWindow, options, { preload, args = [], log, load }) {
 }
 
 export function openScene({ BrowserWindow, display, log }) {
-  return open(BrowserWindow, { ...display.bounds, focusable: false, title: "Takodachi pointer" }, {
+  return open(BrowserWindow, { ...display.bounds, focusable: false, title: "Tako pointer" }, {
     preload: "./scene-preload.cjs", log, load: (scene) => scene.loadFile(here("./scene.html")),
   });
 }
 
 export function openBar({ BrowserWindow, url, log }) {
-  const win = open(BrowserWindow, { width: 1, height: 1, title: "Takodachi point and chat" }, {
+  const win = open(BrowserWindow, { width: 1, height: 1, title: "Tako point and chat" }, {
     preload: "./bar-preload.cjs", log, load: (bar) => bar.loadURL(url),
   });
   win.setIgnoreMouseEvents(true, { forward: true });

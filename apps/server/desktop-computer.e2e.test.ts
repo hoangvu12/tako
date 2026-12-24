@@ -13,7 +13,7 @@ import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const NOT_THE_APP = "Only the Takodachi app on this computer can let a bot use it.";
+const NOT_THE_APP = "Only the Tako app on this computer can let a bot use it.";
 
 describe("this computer belongs to the desktop app's own server", () => {
   let home = "";
@@ -215,7 +215,7 @@ describe("this computer belongs to the desktop app's own server", () => {
     expect(prompt).toContain("After calling it, say in one short line that you will carry on as soon as it is allowed, and meanwhile do what you can, in your built-in browser when that could work.");
     expect(prompt).not.toContain("dusk cloud plans");
     expect(prompt).not.toMatch(/notice above the message box, and the person|allow it from the notice/);
-    expect(prompt).toContain("macOS has not given Takodachi Screen Recording on this Mac yet");
+    expect(prompt).toContain("macOS has not given Tako Screen Recording on this Mac yet");
     expect(prompt).toContain("Never call it for web work");
     const agents = agentsEnv(sent.mcpConfig.mcpServers.agents);
     expect(agents.DUSK_SCREEN_ACCESS).toBe("1");
@@ -244,7 +244,7 @@ describe("this computer belongs to the desktop app's own server", () => {
     const sent = await dump();
     expect(sent.mcpConfig?.mcpServers?.computer).toBeUndefined();
     expect(sent.mcpConfig?.mcpServers?.browser).toBeDefined();
-    expect(JSON.stringify(sent)).toContain("macOS has not given Takodachi Screen Recording or Accessibility on this Mac yet");
+    expect(JSON.stringify(sent)).toContain("macOS has not given Tako Screen Recording or Accessibility on this Mac yet");
     const agents = agentsEnv(sent.mcpConfig.mcpServers.agents);
     expect(agents.DUSK_SCREEN_ACCESS).toBe("1");
     const asked = await fetch(`${base}/api/internal/request-screen-access`, {

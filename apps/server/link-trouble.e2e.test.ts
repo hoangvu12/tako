@@ -232,7 +232,7 @@ describe("a section for bots of two devices", () => {
 it("refuses to export one chosen bot from a device whose app would export them all", async () => {
   const release = toLaptop.answerInstead(({ route }) => route === "app-features", { status: 404, error: "No such device link route." });
   try {
-    for (const path of ["teams/export", on(laptop, "teams/export")]) expect(await api(home, "POST", path, { botIds: [scout.id] }), path).toEqual({ status: 409, error: "laptop-c runs an older Takodachi that can only export all of its bots. Update it, then export again." });
+    for (const path of ["teams/export", on(laptop, "teams/export")]) expect(await api(home, "POST", path, { botIds: [scout.id] }), path).toEqual({ status: 409, error: "laptop-c runs an older version of Tako that can only export all of its bots. Update it, then export again." });
   } finally {
     release();
   }

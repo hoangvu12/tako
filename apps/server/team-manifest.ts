@@ -40,7 +40,7 @@ const membersSchema = z
   .max(MAX_TEAM_MEMBERS, { message: `A team can have at most ${MAX_TEAM_MEMBERS} members` });
 
 const manifestSchema = z.object({
-  format: z.literal(TEAM_MANIFEST_FORMAT, { error: "This is not a Takodachi team file" }),
+  format: z.literal(TEAM_MANIFEST_FORMAT, { error: "This is not a Tako team file" }),
   version: z.union([z.literal(LEGACY_TEAM_MANIFEST_VERSION), z.literal(TEAM_MANIFEST_VERSION)]),
   team: z.object({
     name: requiredText(100),

@@ -48,7 +48,7 @@ export function hostShellTools(platform: NodeJS.Platform = process.platform) {
     {
       name: "run_command",
       description:
-        `Run a shell command on the person's own computer, the one Takodachi runs on, and get its exit code and output back as text. It starts in your working folder, so files you make there can be attached to the chat. Use it for all command-line work: listing or reading files, moving or renaming them, converting a file, running a script with python3 or node, git, curl. ${shell.how} Don't cut the output short just for size: a long one is saved whole to a file whose path comes back, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300), or start it in the background with its output in a file and read that file later.`,
+        `Run a shell command on the person's own computer, the one Tako runs on, and get its exit code and output back as text. It starts in your working folder, so files you make there can be attached to the chat. Use it for all command-line work: listing or reading files, moving or renaming them, converting a file, running a script with python3 or node, git, curl. ${shell.how} Don't cut the output short just for size: a long one is saved whole to a file whose path comes back, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300), or start it in the background with its output in a file and read that file later.`,
       inputSchema: {
         type: "object",
         additionalProperties: false,

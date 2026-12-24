@@ -168,7 +168,7 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
     ...hot.map(compactBridgeTool),
     {
       name: FIND_TOOL,
-      description: `Find a Takodachi tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with ${USE_TOOL}. Tools reached this way: ${namesList(hidden.map((tool) => tool.name), BRIDGE_NAMES_MAX_CHARS)}`,
+      description: `Find a Tako tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with ${USE_TOOL}. Tools reached this way: ${namesList(hidden.map((tool) => tool.name), BRIDGE_NAMES_MAX_CHARS)}`,
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -181,7 +181,7 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
     },
     {
       name: USE_TOOL,
-      description: `Run one Takodachi tool that ${FIND_TOOL} gave you, by its exact name, with its input as arguments. It runs exactly as if you had called it directly: the same permissions, limits and refusals apply, and its result comes back unchanged. Read the tool's description and input schema from ${FIND_TOOL} before the first call. write_to_file saves the result to a file and gives you only its path: read it with read_file, or pass it whole to another tool as an argument "$file:<path>".`,
+      description: `Run one Tako tool that ${FIND_TOOL} gave you, by its exact name, with its input as arguments. It runs exactly as if you had called it directly: the same permissions, limits and refusals apply, and its result comes back unchanged. Read the tool's description and input schema from ${FIND_TOOL} before the first call. write_to_file saves the result to a file and gives you only its path: read it with read_file, or pass it whole to another tool as an argument "$file:<path>".`,
       inputSchema: {
         type: "object",
         additionalProperties: false,

@@ -136,7 +136,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     try {
       await ok(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
       await expect.poll(async () => (await moveOf(laptopC, bot)).state, POLL).not.toBe("moving");
-      expect(await moveOf(laptopC, bot)).toMatchObject({ state: "failed", error: "Update Takodachi on laptop-c first. Its version would lose some of what this bot has." });
+      expect(await moveOf(laptopC, bot)).toMatchObject({ state: "failed", error: "Update Tako on laptop-c first. Its version would lose some of what this bot has." });
       expect(await recordOn(desktopF, bot)).toBeUndefined();
       expect(await asItWas()).toEqual(before);
     } finally {
@@ -149,7 +149,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     const bot = await made("Dunlin");
     const receiverIsCurrentAgain = linked.wires[1]!.answerInstead(({ route }) => route === "app-features", { status: 404, error: "No such device link route." });
     try {
-      const refused = { status: 409, body: { error: "Update Takodachi on desktop-f first. Its version would lose some of what this bot has." } };
+      const refused = { status: 409, body: { error: "Update Tako on desktop-f first. Its version would lose some of what this bot has." } };
       expect(await api(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual(refused);
       expect(await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).toEqual(refused);
       expect(await moveOf(laptopC, bot)).toBeNull();

@@ -44,7 +44,7 @@ export function appArmorProfile(executable: string): string {
   if (!isAbsolute(executable) || /[\s\p{Cc}*?[\]{}"'\\^]/u.test(executable.replaceAll(" ", "")) || !executable.startsWith("/opt/")) {
     throw new Error(`The browser's AppArmor exemption is only for a root-owned path under /opt, not ${executable}.`);
   }
-  return `# Written by \`tako browser setup\`: lets Takodachi's Chrome use its sandbox.
+  return `# Written by \`tako browser setup\`: lets Tako's Chrome use its sandbox.
 abi <abi/4.0>,
 include <tunables/global>
 

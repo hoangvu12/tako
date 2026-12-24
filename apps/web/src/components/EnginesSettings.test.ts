@@ -268,7 +268,7 @@ describe("Settings → Models → setup cards", () => {
 
     vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
     const remote = renderFirstAiPage();
-    expect(remote).toContain("open settings → models on the computer running Takodachi");
+    expect(remote).toContain("open settings → models on the computer running Tako");
     expect(remote).not.toContain("data-key-row");
     fixture.config = undefined;
   });

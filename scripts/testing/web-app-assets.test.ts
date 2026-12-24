@@ -13,7 +13,7 @@ describe("phone web app installation assets", () => {
     const href = head.querySelector('link[rel="manifest"]')?.getAttribute("href");
     expect(href).toBeDefined();
     const manifest = JSON.parse(readFileSync(fileURLToPath(new URL(`apps/web/public${href}`, root)), "utf8"));
-    expect(manifest.name).toBe("Takodachi");
+    expect(manifest.name).toBe("Tako");
     expect(manifest.display).toBe("standalone");
     const origin = "https://workspace.example.test";
     const start = new URL(manifest.start_url, origin);

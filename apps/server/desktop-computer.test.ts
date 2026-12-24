@@ -77,7 +77,7 @@ describe("this computer, only for the desktop app's own server", () => {
       expect(desktop.unavailableReason(), platform).toBeNull();
     }
     expect(thisComputerNotReady(createDesktopComputer())).toBe(
-      "Only the Takodachi app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.",
+      "Only the Tako app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.",
     );
   });
 
@@ -90,12 +90,12 @@ describe("this computer, only for the desktop app's own server", () => {
     expect(desktop.connection()).toBeNull();
     expect(desktop.unavailableReason()).toBe(reason);
     expect(thisComputerNotReady(desktop, "darwin")).toBe(
-      "Takodachi can't use this computer yet: Screen Recording required. Turn on Takodachi in System Settings > Privacy & Security > Screen Recording; then quit and reopen Takodachi.",
+      "Tako can't use this computer yet: Screen Recording required. Turn on Tako in System Settings > Privacy & Security > Screen Recording; then quit and reopen Tako.",
     );
     expect(desktop.receive({ type: DESKTOP_COMPUTER_GRANT, connection: null })).toBe(true);
     expect(desktop.connection()).toBeNull();
     expect(desktop.granted()).toBe(true);
-    expect(thisComputerNotReady(desktop)).toBe("Takodachi can't use this computer yet: make sure Takodachi has the permissions it asks for, then restart it");
+    expect(thisComputerNotReady(desktop)).toBe("Tako can't use this computer yet: make sure Tako has the permissions it asks for, then restart it");
   });
 
   it("has a driver only while the app's grant is a working or starting one, never one it says is unavailable", () => {
@@ -117,7 +117,7 @@ describe("this computer, only for the desktop app's own server", () => {
     const desktop = createDesktopComputer({ platform: "darwin" });
     desktop.receive({ type: DESKTOP_COMPUTER_GRANT, connection: { mode: "unavailable", reason } });
     expect(desktop.unavailableReason()).toBe(reason);
-    expect(thisComputerNotReady(desktop, "darwin")).toBe("Takodachi can't use this computer yet: the computer helper did not answer. Press Retry in Settings > Computer; if it still fails, quit and reopen Takodachi.");
+    expect(thisComputerNotReady(desktop, "darwin")).toBe("Tako can't use this computer yet: the computer helper did not answer. Press Retry in Settings > Computer; if it still fails, quit and reopen Tako.");
   });
 
   it("names CuaDriver, every missing grant, and no restart when the helper app waits for macOS", () => {
@@ -125,7 +125,7 @@ describe("this computer, only for the desktop app's own server", () => {
     const reason = "Screen Recording and Accessibility required for CuaDriver; turn on CuaDriver in System Settings > Privacy & Security";
     desktop.receive({ type: DESKTOP_COMPUTER_GRANT, connection: { mode: "unavailable", reason } });
     expect(thisComputerNotReady(desktop, "darwin")).toBe(
-      "Takodachi can't use this computer yet: Screen Recording and Accessibility required. Turn on CuaDriver in System Settings > Privacy & Security > Screen Recording and Privacy & Security > Accessibility; Takodachi notices by itself, no restart needed.",
+      "Tako can't use this computer yet: Screen Recording and Accessibility required. Turn on CuaDriver in System Settings > Privacy & Security > Screen Recording and Privacy & Security > Accessibility; Tako notices by itself, no restart needed.",
     );
   });
 

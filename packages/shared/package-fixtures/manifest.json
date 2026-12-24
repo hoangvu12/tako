@@ -99,7 +99,7 @@
       },
       "secretFindings": [],
       "downgrade": {
-        "error": "Packages without bots cannot be opened by older versions of Takodachi."
+        "error": "Packages without bots cannot be opened by older versions of Tako."
       }
     },
     "legacy-team.v1.json": {
@@ -215,7 +215,7 @@
     "newer.v3.json": {
       "error": {
         "code": "newer_version",
-        "message": "This file was made by a newer Takodachi. Update the app, then import it again."
+        "message": "This file was made by a newer version of Tako. Update the app, then import it again."
       }
     }
   }

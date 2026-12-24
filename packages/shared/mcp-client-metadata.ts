@@ -3,7 +3,7 @@
 // without registering per vendor. MCP_CLIENT_METADATA is published as that file on the fork's GitHub Pages; its redirect
 // is one fixed loopback port.
 
-export const MCP_CLIENT_ID = "https://hoangvu12.github.io/takodachi/oauth/mcp-client.json";
+export const MCP_CLIENT_ID = "https://hoangvu12.github.io/tako/oauth/mcp-client.json";
 /** The only port a metadata-document sign-in returns to: the document lists exactly this redirect. */
 export const MCP_CLIENT_METADATA_PORT = 47615;
 export const MCP_CLIENT_METADATA_REDIRECT = `http://127.0.0.1:${MCP_CLIENT_METADATA_PORT}/mcp-oauth/callback`;
@@ -13,9 +13,9 @@ export const MCP_CLIENT_METADATA_FIRST: ReadonlySet<string> = new Set(["https://
 
 export const MCP_CLIENT_METADATA = {
   client_id: MCP_CLIENT_ID,
-  client_name: "Takodachi",
-  client_uri: "https://github.com/hoangvu12/takodachi",
-  logo_uri: "https://hoangvu12.github.io/takodachi/oauth/icon-512.png",
+  client_name: "Tako",
+  client_uri: "https://github.com/hoangvu12/tako",
+  logo_uri: "https://hoangvu12.github.io/tako/oauth/icon-512.png",
   redirect_uris: [MCP_CLIENT_METADATA_REDIRECT],
   application_type: "native",
   grant_types: ["authorization_code", "refresh_token"],

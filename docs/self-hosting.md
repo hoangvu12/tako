@@ -23,11 +23,11 @@ reference behind it.
 
 On a Linux server with Node 24 or newer, as the unprivileged user that will run
 dusk bot, install the server package from a release on
-https://github.com/hoangvu12/takodachi/releases, keep it running, and make a
+https://github.com/hoangvu12/tako/releases, keep it running, and make a
 pairing link for the app:
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/takodachi/releases/download/v<version>/duskbot-<version>.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/v<version>/duskbot-<version>.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 tako service install --tailscale    # writes the systemd unit and prints the sudo lines that start it
 tako pair --label desktop

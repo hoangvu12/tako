@@ -88,7 +88,7 @@ describe("E2B added once in Computers", () => {
     const existing = new Set(fake.sandboxes.keys());
     const first = await api(`/api/bots/${bot.id}/computer`);
     expect(fake.sandboxes.size, "a status check creates no sandbox").toBe(existing.size);
-    expect(first.body, "a sandbox not made yet is a computer to create, not one that can't be reached").toMatchObject({ container: "missing", problem: "No Takodachi container exists for this bot on the VPS" });
+    expect(first.body, "a sandbox not made yet is a computer to create, not one that can't be reached").toMatchObject({ container: "missing", problem: "No Tako container exists for this bot on the VPS" });
 
     await api(`/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
     const created = [...fake.sandboxes.values()].filter((one) => !existing.has(one.id));

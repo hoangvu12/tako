@@ -1,11 +1,11 @@
 ---
 name: tako
-description: "Running Takodachi's command tools from your shell with tako: the commands, how to chain them, exit codes, and what stays a tool and why. Read it before your first tako command in a chat."
+description: "Running the Tako app's command tools from your shell with tako: the commands, how to chain them, exit codes, and what stays a tool and why. Read it before your first tako command in a chat."
 ---
 
 # The tako command
 
-`tako <command> --field value` runs one Takodachi tool under this turn's own access, with the same checks, limits and
+`tako <command> --field value` runs one Tako tool under this turn's own access, with the same checks, limits and
 refusals as the tool. The command is the tool's name with dashes; its fields are flags with dashes.
 It runs in your own shell only: run_command, vm_exec and other computers don't have it.
 

@@ -16,10 +16,10 @@ function manifest(version, sums) {
   return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` };
 }
 
-const SETUP = "Takodachi-1.1.0-setup.exe";
+const SETUP = "Tako-1.1.0-setup.exe";
 
 function world({ exe = Buffer.from("setup bytes"), routes: extra = {}, installer = null, blocked = null } = {}) {
-  const sums = `${sha("zip")}  Takodachi-1.1.0-x64.zip\n${sha(Buffer.from("setup bytes"))}  ${SETUP}\n${sha("win zip")}  Takodachi-1.1.0-win-x64.zip\n`;
+  const sums = `${sha("zip")}  Tako-1.1.0-x64.zip\n${sha(Buffer.from("setup bytes"))}  ${SETUP}\n${sha("win zip")}  Tako-1.1.0-win-x64.zip\n`;
   const routes = new Map([
     [DESKTOP_MANIFEST_URL, JSON.stringify(manifest("1.1.0", sums))],
     [sumsUrl("1.1.0"), sums],

@@ -164,4 +164,4 @@ export function scriptRoutineRefusal(body: unknown, owner: boolean): string | nu
 }
 
 /** The turn a confirmed script-check card starts, so the bot tells the person the watch is on. */
-export const SCRIPT_CHECK_ON_NOTE = "[Takodachi: the person allowed the script check you asked for, and the automation is on now. Tell them so in one short line, nothing more.]";
+export const SCRIPT_CHECK_ON_NOTE = "[Tako app: the person allowed the script check you asked for, and the automation is on now. Tell them so in one short line, nothing more.]";

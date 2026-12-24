@@ -10,7 +10,7 @@ const LIST_DEVICES_TOOL = "list_devices";
 export const DEVICE_TOOL_NAMES: ReadonlySet<string> = new Set([RUN_COMMAND_TOOL, LIST_DEVICES_TOOL]);
 
 export const DEVICE_INSTRUCTIONS =
-  `${RUN_COMMAND_TOOL} runs a shell command on any of the person's online Devices (their computers running Takodachi) as your own shell does here, and ${LIST_DEVICES_TOOL} names them. ` +
+  `${RUN_COMMAND_TOOL} runs a shell command on any of the person's online Devices (their computers running Tako) as your own shell does here, and ${LIST_DEVICES_TOOL} names them. ` +
   "A Device the person names is reached this way, not over SSH.";
 
 export async function callDeviceTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
@@ -27,13 +27,13 @@ export const DEVICE_TOOL_DEFINITIONS = [
   {
     name: LIST_DEVICES_TOOL,
     description:
-      "List the person's Devices (their computers running Takodachi): each one's name, platform, and whether it is online, unreachable (with why) or offline (with when last seen), marking the one you run on. Never answer from earlier messages or your prompt.",
+      "List the person's Devices (their computers running Tako): each one's name, platform, and whether it is online, unreachable (with why) or offline (with when last seen), marking the one you run on. Never answer from earlier messages or your prompt.",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
   {
     name: RUN_COMMAND_TOOL,
     description:
-      "Run a shell command on one of the person's Devices (their computers running Takodachi) and get its exit code and output. It runs from the home folder in that Device's shell: PowerShell on Windows, the login shell elsewhere. Past timeout_seconds it is stopped with everything it started. A nonzero exit or timeout is an error; each stream is cut past about 30,000 characters. A Device the person names (\"my PC\", \"Laptop\") is that computer of theirs (list_devices), not the one you work on: run it there with device, not select_computer.",
+      "Run a shell command on one of the person's Devices (their computers running Tako) and get its exit code and output. It runs from the home folder in that Device's shell: PowerShell on Windows, the login shell elsewhere. Past timeout_seconds it is stopped with everything it started. A nonzero exit or timeout is an error; each stream is cut past about 30,000 characters. A Device the person names (\"my PC\", \"Laptop\") is that computer of theirs (list_devices), not the one you work on: run it there with device, not select_computer.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

@@ -28,11 +28,11 @@ async function answerNativeQuestions(id: string, input: unknown, ask: AskPerson)
     return {
       behavior: "deny",
       message:
-        "Takodachi: this AskUserQuestion call had no answerable question (each one needs question text), so nobody was shown it. Ask again with a well-formed call, or continue without it.",
+        "Tako: this AskUserQuestion call had no answerable question (each one needs question text), so nobody was shown it. Ask again with a well-formed call, or continue without it.",
     };
   }
   const answer = await ask({ id, kind: "question", tool: ASK_USER_QUESTION_TOOL, input: { questions } });
-  if (answer.behavior === "deny") return { behavior: "deny", message: answer.message || "Denied from Takodachi" };
+  if (answer.behavior === "deny") return { behavior: "deny", message: answer.message || "Denied from Tako" };
   const answers =
     answer.source === "user" && typeof answer.message === "string"
       ? questionAnswersByQuestion(answer.message, questions)
@@ -46,7 +46,7 @@ export async function canUseToolResponse(id: string, request: CanUseTool, ask: A
   const input = asRecord(request.input) ?? {};
   const answer = await ask({ id, kind: "permission", tool, input });
   if (answer.behavior !== "allow") {
-    return { behavior: "deny", message: (answer.message || "Denied from Takodachi") + (answer.source === "user" ? REFUSED_NEXT_STEP : "") };
+    return { behavior: "deny", message: (answer.message || "Denied from Tako") + (answer.source === "user" ? REFUSED_NEXT_STEP : "") };
   }
   const suggestions = Array.isArray(request.permission_suggestions) ? request.permission_suggestions : null;
   return { behavior: "allow", updatedInput: input, ...(answer.always && suggestions ? { updatedPermissions: suggestions } : {}) };
@@ -90,7 +90,7 @@ export function sessionQuestionsMcp(allowQuestion: boolean, ask: AskPerson): Mcp
     }
     if (msg.method === "tools/list") return ok(msg.id, { tools: allowQuestion ? [ASK_USER] : [] });
     if (msg.method === "tools/call") {
-      if (params.name !== ASK_USER_TOOL || !allowQuestion) return reply(msg.id, "Takodachi: this question tool is excluded by the bot's tool selection.");
+      if (params.name !== ASK_USER_TOOL || !allowQuestion) return reply(msg.id, "Tako: this question tool is excluded by the bot's tool selection.");
       const args = asRecord(params.arguments) ?? {};
       const picksSeveral = multiSelectQuestion(args);
       const answer = await ask({ id: randomUUID(), kind: "question", tool: ASK_USER_TOOL,

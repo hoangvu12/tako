@@ -73,10 +73,10 @@ root, sign in again as `maus`; those accounts have different homes and credentia
    (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`). Enable HTTPS certificates for your
    tailnet once in the admin console (DNS → HTTPS Certificates).
 2. From the `maus` shell, install the server package from a release on
-   https://github.com/hoangvu12/takodachi/releases, replacing `X.Y.Z` with its version:
+   https://github.com/hoangvu12/tako/releases, replacing `X.Y.Z` with its version:
 
    ```sh
-   npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/takodachi/releases/download/vX.Y.Z/duskbot-X.Y.Z.tgz
+   npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/duskbot-X.Y.Z.tgz
    export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
    ```
 

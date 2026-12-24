@@ -63,6 +63,6 @@ test("checks on start, and after the elevated fix runs checks again so the notic
 test("a refused UAC prompt changes nothing and says so", async () => {
   const shell = fakePowerShell([new Error("The operation was canceled by the user.")]);
   const firewall = createWindowsFirewall({ exe: EXE, env: ENV, execFile: shell.execFile });
-  await assert.rejects(firewall.fix(), { message: "Windows didn't allow the change, so the firewall still blocks Takodachi." });
+  await assert.rejects(firewall.fix(), { message: "Windows didn't allow the change, so the firewall still blocks Tako." });
   assert.equal(shell.calls.length, 1);
 });

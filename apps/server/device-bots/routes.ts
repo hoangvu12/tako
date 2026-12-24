@@ -379,7 +379,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const device = link.devices().find((one) => one.id === deviceId);
       return { status: 503, error: device && !device.online ? whyNotOnline(device) : `${nameOf(deviceId)} did not answer, so nothing was changed.` };
     }
-    return { status: 409, error: `${nameOf(deviceId)} runs an older Takodachi that ${olderOnes}` };
+    return { status: 409, error: `${nameOf(deviceId)} runs an older version of Tako that ${olderOnes}` };
   }
 
   async function forward(deviceId: string, ctx: RouteContext): Promise<void> {

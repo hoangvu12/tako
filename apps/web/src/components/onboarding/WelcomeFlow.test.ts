@@ -109,7 +109,7 @@ describe("the welcome", () => {
   it("opens on the welcome with nothing else to decide", async () => {
     await show();
     expect(step()).toBe("welcome");
-    expect(title()).toBe("Wah! Meet Takodachi");
+    expect(title()).toBe("Wah! Meet Tako");
     await press("Get started");
     expect(step()).toBe("ai");
     expect(f.onDone).not.toHaveBeenCalled();
@@ -327,7 +327,7 @@ describe("on the desktop app", () => {
     desktop({ platform: "darwin", macPermissions });
     await show();
     expect(step()).toBe("welcome");
-    expect(title()).toBe("Wah! Meet Takodachi");
+    expect(title()).toBe("Wah! Meet Tako");
     await press("Get started");
     expect(step()).toBe("ai");
     expect(document.body.querySelector("[data-funnel-progress]")?.getAttribute("data-funnel-progress")).toBe("2/2");

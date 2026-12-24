@@ -995,7 +995,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(sent.status, await sent.text()).toBe(200);
       const workThread = (await botById(teammate.id)).tasks.find((task: { title: string }) => task.title === "@Asker").threadId;
       const refused = JSON.stringify(await callTurnComputer(teammate.id));
-      expect(refused).toContain("The Takodachi VPS container is stopped");
+      expect(refused).toContain("The Tako VPS container is stopped");
       expect(refused).toContain("set where this bot works to Cloud desktop");
       expect(refused).not.toMatch(/start VPS automatically/i);
       writeFileSync(gateFile, "open");

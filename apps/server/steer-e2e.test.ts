@@ -687,7 +687,7 @@ posixOnly("mid-turn steering e2e", () => {
       await waitFor(async () => (await row())?.quickReply === QUICK_REPLY, "the quick reply under the message", 15_000);
       expect((await getBot(created.id)).busy).toBe(true);
       expect(steers()[0]).toContain("are you doing this yourself?");
-      expect(steers()[0]).not.toContain("[Takodachi");
+      expect(steers()[0]).not.toContain("[Tako");
     } finally {
       writeFileSync(quickRelease, "release");
     }
@@ -847,7 +847,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(question.message_uuid).toBe(asked.id);
     const steer = readFileSync(sideSteers, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string)[0]!;
     expect(steer).toContain(ASK);
-    expect(steer).not.toContain("[Takodachi");
+    expect(steer).not.toContain("[Tako");
     expect((await getBot(created.id)).messages.filter((m: any) => m.role === "bot" && m.text?.startsWith("Going by what I read"))).toEqual([]);
   }, 90_000);
 
@@ -961,7 +961,7 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).messages.find((m: any) => m.id === asked.id)?.card?.answered === "answer", "the card to be answered");
     const card = (await getBot(created.id)).messages.find((m: any) => m.id === asked.id).card;
     expect(card.answeredText).toContain(`A: ${words}`);
-    expect(card.answeredText).not.toContain("[Takodachi:");
+    expect(card.answeredText).not.toContain("[Tako app:");
 
     const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));

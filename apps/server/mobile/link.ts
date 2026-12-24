@@ -495,7 +495,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
       const registration = device.push;
       const base = { id: device.id, name: device.name, platform: device.platform, service: registration?.service ?? null };
       if (!registration) return { ...base, outcome: "unregistered" as const };
-      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: "test", title: "Test notification", botId: "dusk", botName: "Takodachi", threadId: "push-test" };
+      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: "test", title: "Test notification", botId: "dusk", botName: "Tako", threadId: "push-test" };
       const outcome = await push.send({ service: registration.service, token: registration.token, ...(registration.environment ? { environment: registration.environment } : {}) }, message).catch(() => "failed" as const);
       if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
       return { ...base, outcome: outcome === "refused" ? "failed" as const : outcome };

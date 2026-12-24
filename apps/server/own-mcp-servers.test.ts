@@ -85,7 +85,7 @@ describe("the MCP servers of the person's AI apps", () => {
     expect(Object.keys(servers())).toEqual(["ok"]);
   });
 
-  it("leaves out one the person added in Takodachi, by name or by what it runs, and one switched off in its app", () => {
+  it("leaves out one the person added in Tako, by name or by what it runs, and one switched off in its app", () => {
     const { servers } = computer({
       ...claude({ notes: { command: "notes-mcp" }, files: { command: "files-mcp" } }),
       ".cursor/mcp.json": { mcpServers: { resting: { command: "resting-mcp", disabled: true } } },

@@ -30,7 +30,7 @@ export interface AcpOneShotInput {
   timeoutMs?: number;
 }
 
-const REFUSAL = "Takodachi background text allows no tools, files, terminals or approvals.";
+const REFUSAL = "Tako background text allows no tools, files, terminals or approvals.";
 
 function neutralizeLeadingSlashCommand(text: string): string {
   return text.replace(/^(\s*)\/([A-Za-z0-9][A-Za-z0-9_:-]*)(?=$|\s)/u, "$1/ $2");

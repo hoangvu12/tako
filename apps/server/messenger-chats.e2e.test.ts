@@ -77,7 +77,7 @@ it("carries the owner's one chat between the app and Telegram, with late results
   write("what did I just ask?");
   await soon(got).toEqual(["You asked for a trip to Porto."]);
   expect(bots.turns().find((turn) => turn.planKey === "recall")!.threadId).toBe(desk.threadId);
-  expect(bots.prompt("recall")).toContain("no passwords or keys: your person finds those in Takodachi]");
+  expect(bots.prompt("recall")).toContain("no passwords or keys: your person finds those in Tako]");
   const line = (await bots.messages(desk.server, desk.threadId)).find((row) => row.text === "what did I just ask?");
   expect(line).toMatchObject({ role: "user", via: "telegram" });
 

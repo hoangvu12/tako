@@ -159,7 +159,7 @@ export interface SendTurnInput {
   preloadComputerTools?: boolean;
   /** Per-bot integrations the driver may hand to the agent as tools. */
   integrations?: {
-    /** Takodachi's own tools for the person's connected apps; each call is checked and asked about on the server. */
+    /** Tako's own tools for the person's connected apps; each call is checked and asked about on the server. */
     apps?: { command: string; args: string[]; env: Record<string, string> };
     /** Stdio bridge to the selected host desktop, Local VM or sandboxed VPS computer. Provider credentials stay in the harness.
      * `scope` is set only for the host desktop, so host-only approval rules never apply elsewhere. */

@@ -23,10 +23,10 @@ export function promptHalves(
 }
 
 export const VOLATILE_CONTEXT_NOTE_PREFIX =
-  "Context from Takodachi updated since this conversation started; it replaces any earlier copy:";
+  "Context from Tako updated since this conversation started; it replaces any earlier copy:";
 
 export const VOLATILE_CONTEXT_CLEARED_NOTE =
-  "The Takodachi context notes from earlier in this conversation have been cleared; the standing instructions still apply.";
+  "The Tako context notes from earlier in this conversation have been cleared; the standing instructions still apply.";
 
 export function volatileContextNote(volatile: string, hadVolatile: boolean): string {
   const text = volatile.trim();

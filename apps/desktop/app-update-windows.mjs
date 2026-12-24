@@ -169,7 +169,7 @@ export async function startAfterWindowsInstall({ screen, Notification, ...option
   });
   if (result.action === "quit") {
     if (Notification?.isSupported()) {
-      new Notification({ title: "Updating Takodachi", body: `Finishing the update to ${result.version}. Takodachi will open once it's ready.` }).show();
+      new Notification({ title: "Updating Tako", body: `Finishing the update to ${result.version}. Tako will open once it's ready.` }).show();
     }
     return false;
   }

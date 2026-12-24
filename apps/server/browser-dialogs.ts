@@ -127,8 +127,8 @@ export function withoutDialogAnswer(params: unknown): unknown {
 /** What the bot is told after its call brought up a page question that dusk bot answered for it. */
 export function dialogNote(dialog: PageDialog, answer: DialogAnswer): string {
   const asked = `The page asked ${JSON.stringify(dialog.message)} (a ${dialog.type} dialog)`;
-  if (answer.accept) return `${asked} and Takodachi answered OK${dialog.type === "prompt" ? ` with ${JSON.stringify(answer.promptText ?? dialog.defaultValue)}` : ""}, as this call asked.`;
-  return `${asked} and Takodachi answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept"${dialog.type === "prompt" ? ' and "promptText": "your answer"' : ""}.`;
+  if (answer.accept) return `${asked} and Tako answered OK${dialog.type === "prompt" ? ` with ${JSON.stringify(answer.promptText ?? dialog.defaultValue)}` : ""}, as this call asked.`;
+  return `${asked} and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept"${dialog.type === "prompt" ? ' and "promptText": "your answer"' : ""}.`;
 }
 
 /** agent-browser 0.37.0 adds a warning naming an agent_browser_dialog tool it does not offer in the core set; once
@@ -156,7 +156,7 @@ export const SITE_ANSWER_MS = 30_000;
 const NAVIGATIONS: ReadonlySet<string> = new Set(["open", "back", "forward", "reload", "tab_new"].map((name) => `agent_browser_${name}`));
 
 export const siteDidNotAnswer = (ms: number) =>
-  `The site did not answer within ${Math.round(ms / 1_000)} s, so Takodachi stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source.`;
+  `The site did not answer within ${Math.round(ms / 1_000)} s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source.`;
 /** A navigation dusk bot stopped because its site never answered. */
 export const stoppedLoad = (result: unknown): boolean =>
   (result as { isError?: unknown } | null)?.isError === true && String((result as { content?: Array<{ text?: unknown }> }).content?.[0]?.text ?? "").startsWith("The site did not answer within");

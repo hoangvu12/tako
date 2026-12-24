@@ -182,7 +182,7 @@
     },
     {
       "name": "request_credential",
-      "description": "Ask the person for a secret on a secure card in the app or their QR-paired phone, so the value never passes through chat or through you. credential_id names a key Takodachi keeps: onePasswordToken for a 1Password service account token, email for a mailbox on another mail host (one card for address and password), login for a site's or app's password. Gmail and Outlook come through connected apps, never this card. Any other secret takes label, reason and delivery. Already pasted in their message, even unnamed? Call with pasted_as: Takodachi saves it and shows no card; never copy the value. After a card, end your turn; you resume when they save or decline. An AI provider key for chatting (OpenAI, MiniMax...) goes to connect_ai_key.",
+      "description": "Ask the person for a secret on a secure card in the app or their QR-paired phone, so the value never passes through chat or through you. credential_id names a key Tako keeps: onePasswordToken for a 1Password service account token, email for a mailbox on another mail host (one card for address and password), login for a site's or app's password. Gmail and Outlook come through connected apps, never this card. Any other secret takes label, reason and delivery. Already pasted in their message, even unnamed? Call with pasted_as: Tako saves it and shows no card; never copy the value. After a card, end your turn; you resume when they save or decline. An AI provider key for chatting (OpenAI, MiniMax...) goes to connect_ai_key.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -250,7 +250,7 @@
     },
     {
       "name": "use_secret",
-      "description": "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Takodachi swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
+      "description": "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -292,7 +292,7 @@
     },
     {
       "name": "list_devices",
-      "description": "List the person's Devices (their computers running Takodachi): each one's name, platform, and whether it is online, unreachable (with why) or offline (with when last seen), marking the one you run on. Never answer from earlier messages or your prompt.",
+      "description": "List the person's Devices (their computers running Tako): each one's name, platform, and whether it is online, unreachable (with why) or offline (with when last seen), marking the one you run on. Never answer from earlier messages or your prompt.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -307,7 +307,7 @@
     },
     {
       "name": "find_tool",
-      "description": "Find a Takodachi tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with use_tool. Tools reached this way: read_file, coordinate_bots, submit_output, assignment_control, get_bot, usage_limits, checklist, react, create_document, update_document, list_documents, draw_design, read_design, export_design, delete_design, select_computer, close_thread, start_thread, message_thread, read_thread, stop_thread, list_engines, list_models, create_tracked_tasks, list_tracked_tasks, update_tracked_tasks, vm_exec, attach_file, show_widget, show_html, show_ui, show_products, create_bot, list_team_setup, list_team_library, propose_team_setup, propose_bot_deletion, request_sign_in, fill_login, web_search_many, x_search, research_search, research_endpoint, research_call, decide, extract, message_person, tell_me_about, commitment, app_settings, manage_tako, tako_action, manage_bot_skills, connect_ai_key, chat_app_bots, run_command, memory_update, retry_thread, recall_memory, vault_contact, session_search, trigger_info, trigger, delete_trigger, wait_until, list_waits, cancel_wait, background_job, propose_profile, propose_model, read_skill, skills_list, skill_manage, mcp_server.",
+      "description": "Find a Tako tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with use_tool. Tools reached this way: read_file, coordinate_bots, submit_output, assignment_control, get_bot, usage_limits, checklist, react, create_document, update_document, list_documents, draw_design, read_design, export_design, delete_design, select_computer, close_thread, start_thread, message_thread, read_thread, stop_thread, list_engines, list_models, create_tracked_tasks, list_tracked_tasks, update_tracked_tasks, vm_exec, attach_file, show_widget, show_html, show_ui, show_products, create_bot, list_team_setup, list_team_library, propose_team_setup, propose_bot_deletion, request_sign_in, fill_login, web_search_many, x_search, research_search, research_endpoint, research_call, decide, extract, message_person, tell_me_about, commitment, app_settings, manage_tako, tako_action, manage_bot_skills, connect_ai_key, chat_app_bots, run_command, memory_update, retry_thread, recall_memory, vault_contact, session_search, trigger_info, trigger, delete_trigger, wait_until, list_waits, cancel_wait, background_job, propose_profile, propose_model, read_skill, skills_list, skill_manage, mcp_server.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -330,7 +330,7 @@
     },
     {
       "name": "use_tool",
-      "description": "Run one Takodachi tool that find_tool gave you, by its exact name, with its input as arguments. It runs exactly as if you had called it directly: the same permissions, limits and refusals apply, and its result comes back unchanged. Read the tool's description and input schema from find_tool before the first call. write_to_file saves the result to a file and gives you only its path: read it with read_file, or pass it whole to another tool as an argument \"$file:<path>\".",
+      "description": "Run one Tako tool that find_tool gave you, by its exact name, with its input as arguments. It runs exactly as if you had called it directly: the same permissions, limits and refusals apply, and its result comes back unchanged. Read the tool's description and input schema from find_tool before the first call. write_to_file saves the result to a file and gives you only its path: read it with read_file, or pass it whole to another tool as an argument \"$file:<path>\".",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

@@ -106,8 +106,8 @@ describe("signed-out apps of a run", () => {
   it("reads the proxy's note and reconnect cards inside the run's own time", () => {
     const run = { threadId: "t1", startedAt: 100, finishedAt: 200 };
     const messages = [
-      { at: 50, tool: { output: "Takodachi note: slack is signed out (its sign-in expired or was revoked), so this call did not run." } },
-      { at: 120, tool: { output: "error\nTakodachi note: gmail, googlecalendar is signed out (its sign-in expired or was revoked), so" } },
+      { at: 50, tool: { output: "Tako app note: slack is signed out (its sign-in expired or was revoked), so this call did not run." } },
+      { at: 120, tool: { output: "error\nTako app note: gmail, googlecalendar is signed out (its sign-in expired or was revoked), so" } },
       { at: 150, kind: "connector", connector: { slug: "notion", status: "required" as const } },
       { at: 160, kind: "connector", connector: { slug: "linear", status: "connected" as const } },
     ];

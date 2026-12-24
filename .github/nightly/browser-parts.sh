@@ -64,7 +64,7 @@ case $1 in
       state=0; release_json > /dev/null || state=$?
       if [ "$state" = $MISSING ]; then
         gh release create "$tag" --repo "$GH_REPO" --target "$GITHUB_SHA" --prerelease --latest=false --title "Mac browser parts" \
-          --notes "The bots' browser that Takodachi for Mac downloads the first time it opens." || release_json > /dev/null
+          --notes "The bots' browser that Tako for Mac downloads the first time it opens." || release_json > /dev/null
       elif [ "$state" != 0 ]; then
         echo "::error::could not read the $tag release"; exit 1
       fi

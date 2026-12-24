@@ -30,7 +30,7 @@ export function pairingBlock(input: {
 export const PHONE_APP_HINT = "For the phone app, with notifications, run: tako pair --phone ios (or android)";
 
 export function phoneAppBlock(pairing: MobilePairingResponse, phone?: "ios" | "android"): string {
-  const how = phone === "android" ? "Scan this in the Takodachi app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the Takodachi app:";
+  const how = phone === "android" ? "Scan this in the Tako app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the Tako app:";
   const link = pairingQrLink(pairing.link);
   return [how, "", qrToString(link), "", `or open this link on the phone:  ${link}`,
     `expires:       ${new Date(pairing.expiresAt).toLocaleTimeString()} (single use)`, "Keep this code private."].join("\n");

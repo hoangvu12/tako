@@ -1,13 +1,13 @@
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="build/icon-1024.png"><img src="docs/readme/logo-light.png" alt="Takodachi logo: a white tako on a plum tile" width="96"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="build/icon-1024.png"><img src="docs/readme/logo-light.png" alt="Tako logo: a white tako on a plum tile" width="96"></picture>
 
-<h1>Takodachi</h1>
+<h1>Tako</h1>
 
 <p><b>AI bots you text like friends, and they do the work.</b><br>
 They use the AI plan you already pay for, and run on your own computer or server.</p>
 
-<p><a href="https://github.com/hoangvu12/takodachi/releases"><b>Download</b></a> for Windows, Mac, Linux and Android</p>
+<p><a href="https://github.com/hoangvu12/tako/releases"><b>Download</b></a> for Windows, Mac, Linux and Android</p>
 
 </div>
 
@@ -32,9 +32,9 @@ Bots also:
 
 ## Install
 
-Get the newest build from the [releases page](https://github.com/hoangvu12/takodachi/releases).
+Get the newest build from the [releases page](https://github.com/hoangvu12/tako/releases).
 
-- **Windows 10 or 11.** Run `Takodachi-<version>-setup.exe`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+- **Windows 10 or 11.** Run `Tako-<version>-setup.exe`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
 - **Android.** Install the `.apk`, then scan the QR code the desktop app shows.
 - **Linux server.** Bots on a server keep working while your PC is off. With Node 24 or newer, run:
 
@@ -44,23 +44,23 @@ Get the newest build from the [releases page](https://github.com/hoangvu12/takod
   tako pair    # prints a code to link your desktop app
   ```
 
-- **Mac with Apple silicon.** Open `Takodachi-<version>-arm64.dmg` and drag Takodachi to Applications. Apple has not checked this build, so macOS stops it the first time: open it once, click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** next to Takodachi, and confirm.
+- **Mac with Apple silicon.** Open `Tako-<version>-arm64.dmg` and drag Tako to Applications. Apple has not checked this build, so macOS stops it the first time: open it once, click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** next to Tako, and confirm.
 - **Linux desktop (x64).** On Ubuntu or Debian, install the `.deb`:
 
   ```sh
-  sudo apt install ./Takodachi-*-amd64.deb
+  sudo apt install ./Tako-*-amd64.deb
   ```
 
   Or run the AppImage without installing. It needs FUSE 3; if it says no `fusermount` was found, run `sudo apt install fuse3`.
 
   ```sh
-  chmod +x Takodachi-*-x86_64.AppImage
-  ./Takodachi-*-x86_64.AppImage
+  chmod +x Tako-*-x86_64.AppImage
+  ./Tako-*-x86_64.AppImage
   ```
 
 ## About this fork
 
-Takodachi is a personal, noncommercial fork of [dusk bot](https://github.com/DuskBotAI/duskbot). It is not the official app, and the dusk bot team does not support it.
+Tako is a personal, noncommercial fork of [dusk bot](https://github.com/DuskBotAI/duskbot). It is not the official app, and the dusk bot team does not support it.
 
 It has no account and no hosted services. Long jobs run in threads you can open and watch. A new build comes out every night. On Windows and with the Linux AppImage, the app updates itself. On a Mac or with the `.deb`, it tells you a new build is out and you install it by hand.
 

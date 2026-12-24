@@ -125,7 +125,7 @@ it("on another server's page (a place, or this app as a client of one) the app's
   try {
     now = { ready: "0.2.28", available: "0.2.28", progress: 1, mode: "self" };
     await act(async () => { root.render(createElement(AppVersionRow, { bridge, other: true, fallback: createElement("p", { "data-fallback": "" }, "Server 0.2.28") })); });
-    expect(row()?.textContent).toContain("Takodachi app 0.2.26");
+    expect(row()?.textContent).toContain("Tako app 0.2.26");
     expect(row()?.textContent).toContain("Restart to update");
     expect(host.querySelector("[data-fallback]")?.textContent).toBe("Server 0.2.28");
     await act(async () => { button()?.click(); });
@@ -141,7 +141,7 @@ it("finds the app's updater on any page main hands it to, a client of another se
     now = { ready: "0.2.28", mode: "self" };
     await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }) })); });
     expect(row()?.textContent).toContain("Restart to update");
-    expect(row()?.textContent).toContain("Takodachi app 0.2.26");
+    expect(row()?.textContent).toContain("Tako app 0.2.26");
   } finally {
     delete (window as { duskDesktop?: unknown }).duskDesktop;
   }

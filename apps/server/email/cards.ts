@@ -50,9 +50,9 @@ type Answer = { status: number; body: Record<string, unknown> };
 
 const MAX_WAITING = 50;
 const AFTER_TURN_MS = 400;
-const EMAIL_WAITS = "Takodachi has not sent this yet: the email is on a card in this chat, waiting for the person to read it and tap Send. That can take hours. Do not send it again and do not say it was sent. Go on with other work, or end your turn: you hear in this chat, once, what the person did with it.";
-const ALREADY_WAITS = "Takodachi has not sent this yet: this exact email is already on a card in this chat, waiting for the person. Do not send it again; you hear in this chat, once, what the person did with it.";
-const TOO_MANY_WAIT = `Takodachi did not make a card for this email: ${MAX_WAITING} of your emails already wait for the person. Tell them, and make this one again once they have answered some.`;
+const EMAIL_WAITS = "Tako has not sent this yet: the email is on a card in this chat, waiting for the person to read it and tap Send. That can take hours. Do not send it again and do not say it was sent. Go on with other work, or end your turn: you hear in this chat, once, what the person did with it.";
+const ALREADY_WAITS = "Tako has not sent this yet: this exact email is already on a card in this chat, waiting for the person. Do not send it again; you hear in this chat, once, what the person did with it.";
+const TOO_MANY_WAIT = `Tako did not make a card for this email: ${MAX_WAITING} of your emails already wait for the person. Tell them, and make this one again once they have answered some.`;
 export const EMAIL_NEWS_TURN = "News about an email you prepared.";
 
 const addressed = ({ review }: CardEmail) => {
@@ -226,7 +226,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
       const owed = [...emails.values()].filter((email) => email.threadId === threadId && email.news);
       if (!owed.length) return "";
       telling.set(threadId, owed.map((email) => email.requestId));
-      return `\n\n[Takodachi email update]\n${owed.map((email) => email.news!.text).join("\n\n")}`;
+      return `\n\n[Tako email update]\n${owed.map((email) => email.news!.text).join("\n\n")}`;
     },
 
     onTurnEnd(threadId: string, ok: boolean): void {

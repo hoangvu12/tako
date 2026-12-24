@@ -59,7 +59,7 @@ describe("self-hosted update row", () => {
 
   it("explains servers that are updated elsewhere", () => {
     expect(serverUpdateRow("up-to-date", check({ install: "desktop" })).label).toBe(
-      "Updates come from the Takodachi app on the computer these bots run on",
+      "Updates come from the Tako app on the computer these bots run on",
     );
   });
 
@@ -94,7 +94,7 @@ describe("the update row for another server the app shows", () => {
 
   it("keeps the row of a server the desktop app updates, and the row of this computer", () => {
     expect(serverUpdateRow("up-to-date", check({ install: "desktop" }), "0.1.116", "Office Mac").label).toBe(
-      "Updates come from the Takodachi app on the computer these bots run on",
+      "Updates come from the Tako app on the computer these bots run on",
     );
     expect(serverUpdateRow("available", npm, "0.1.116", null).label).toBe("Version 0.1.127 available (release notes)");
   });

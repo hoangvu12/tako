@@ -101,16 +101,16 @@ export function screenGrantWanted(wants: string | undefined, autoLandsHere: () =
 export function thisComputerNotReady(desktop: DesktopComputer = desktopComputer, platform: NodeJS.Platform = process.platform): string {
   if (!desktop.granted()) return THIS_COMPUTER_NOT_GRANTED;
   const reason = desktop.unavailableReason();
-  if (!reason) return `${THIS_COMPUTER_NOT_READY}make sure Takodachi has the permissions it asks for, then restart it`;
+  if (!reason) return `${THIS_COMPUTER_NOT_READY}make sure Tako has the permissions it asks for, then restart it`;
   const permission = platform === "darwin" && /(?:Screen Recording|Accessibility).*required/i.test(reason);
   if (permission) {
     const missing = [reason.includes("Screen Recording") && "Screen Recording", reason.includes("Accessibility") && "Accessibility"].filter(Boolean) as string[];
     const holder = permissionHolder(reason);
     // "<grant> required" first: the app reads it to offer the right System Settings pane
     const where = missing.map((name) => `Privacy & Security > ${name}`).join(" and ");
-    const after = holder === COMPUTER_HELPER_APP ? "Takodachi notices by itself, no restart needed." : "then quit and reopen Takodachi.";
+    const after = holder === COMPUTER_HELPER_APP ? "Tako notices by itself, no restart needed." : "then quit and reopen Tako.";
     return `${THIS_COMPUTER_NOT_READY}${missing.join(" and ")} required. Turn on ${holder} in System Settings > ${where}; ${after}`;
   }
-  if (platform === "darwin") return `${THIS_COMPUTER_NOT_READY}the computer helper did not answer. Press Retry in Settings > Computer; if it still fails, quit and reopen Takodachi.`;
+  if (platform === "darwin") return `${THIS_COMPUTER_NOT_READY}the computer helper did not answer. Press Retry in Settings > Computer; if it still fails, quit and reopen Tako.`;
   return `${THIS_COMPUTER_NOT_READY}${reason}`;
 }

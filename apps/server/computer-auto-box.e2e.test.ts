@@ -119,7 +119,7 @@ describe.skipIf(process.platform === "win32")("Auto uses the owner's SSH box fir
     const bot = await autoBot("Checked first");
     const mark = sshCalls().length;
     const checked = await api(`/api/bots/${bot.id}/computer`);
-    expect(checked.body).toMatchObject({ container: "missing", problem: "No Takodachi container exists for this bot on the VPS" });
+    expect(checked.body).toMatchObject({ container: "missing", problem: "No Tako container exists for this bot on the VPS" });
     expect(sshCalls().slice(mark).filter((call) => call.block.length === 0).map((call) => call.args.at(-2))).toEqual([]);
 
     await provision(bot);

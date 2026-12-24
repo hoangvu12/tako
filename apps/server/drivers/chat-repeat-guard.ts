@@ -61,7 +61,7 @@ export class ChatRepeatGuard {
     if (++this.refusals >= REFUSALS_BEFORE_STOP) {
       this.stuck = `The model kept repeating a call to ${name} that had already failed ${seen.streak} times the same way, so the turn was stopped. Try again with a clearer request, or choose a stronger model.`;
     }
-    return `[Takodachi: this exact call was not run. It already failed ${seen.streak} times the same way. Use different inputs, try another approach, or say what is blocking.]`;
+    return `[Tako app: this exact call was not run. It already failed ${seen.streak} times the same way. Use different inputs, try another approach, or say what is blocking.]`;
   }
 
   /** A result the model has seen before, with a note to add to it. A screenshot is never the same answer: its text says
@@ -80,19 +80,19 @@ export class ChatRepeatGuard {
     this.remember(`${key}\n${result.ok}\n${answer}`);
     const inARow = this.inARow();
     if (!result.ok) {
-      if (streak === REFUSE_AFTER_FAILURES && this.stops) return `[Takodachi: this exact call has now failed ${streak} times the same way, so it will not run again this turn. Change approach, or say what is blocking.]`;
-      return inARow === IN_A_ROW_NOTE_AT ? `[Takodachi: this is the ${ordinal(inARow)} identical call to ${name} in a row and it failed the same way each time. Do not repeat it: change the inputs, use another tool, or say what is blocking.]` : undefined;
+      if (streak === REFUSE_AFTER_FAILURES && this.stops) return `[Tako app: this exact call has now failed ${streak} times the same way, so it will not run again this turn. Change approach, or say what is blocking.]`;
+      return inARow === IN_A_ROW_NOTE_AT ? `[Tako app: this is the ${ordinal(inARow)} identical call to ${name} in a row and it failed the same way each time. Do not repeat it: change the inputs, use another tool, or say what is blocking.]` : undefined;
     }
     if (streak >= SAME_ANSWER_STOP_AT && this.stops) {
       this.stuck = `The model made the same call to ${name} ${streak} times and got the same answer each time, so the turn was stopped. Try again with a clearer request, or choose a stronger model.`;
     }
-    if (inARow >= IN_A_ROW_NOTE_AT) return `[Takodachi: this is the ${ordinal(inARow)} identical call to ${name} in a row, with the same result each time. Do not repeat it: change the inputs, use another tool, or answer with what you have.]`;
+    if (inARow >= IN_A_ROW_NOTE_AT) return `[Tako app: this is the ${ordinal(inARow)} identical call to ${name} in a row, with the same result each time. Do not repeat it: change the inputs, use another tool, or answer with what you have.]`;
     const cycle = this.cycle();
     if (cycle && this.calls - this.cycleNotedAt >= cycle * 2) {
       this.cycleNotedAt = this.calls;
-      return `[Takodachi: your last ${cycle * 2} tool calls repeated the same ${cycle} calls twice, with the same inputs and the same results. If you are waiting on something that has not changed yet, that is fine; otherwise do not run that round again: change the inputs, use another tool, or answer with what you have.]`;
+      return `[Tako app: your last ${cycle * 2} tool calls repeated the same ${cycle} calls twice, with the same inputs and the same results. If you are waiting on something that has not changed yet, that is fine; otherwise do not run that round again: change the inputs, use another tool, or answer with what you have.]`;
     }
-    return streak >= SAME_ANSWER_NOTE_AT ? `[Takodachi: this call has returned this same result ${streak} times. If that was expected, carry on. Otherwise use the result, try something else, or give your answer.]` : undefined;
+    return streak >= SAME_ANSWER_NOTE_AT ? `[Tako app: this call has returned this same result ${streak} times. If that was expected, carry on. Otherwise use the result, try something else, or give your answer.]` : undefined;
   }
 
   /** The id of an earlier call this turn whose long answer this one repeats word for word, or undefined. Each call of
@@ -110,7 +110,7 @@ export class ChatRepeatGuard {
   shown(call: { id: string; name: string; args: string }, result: { ok: boolean; text: string; images?: readonly unknown[] }, text: string, messages: ReadonlyArray<{ tool_call_id?: string; content: unknown }>): string {
     const earlier = this.sameAnswerAs(call.name, call.args, result, call.id);
     const kept = earlier !== undefined && messages.some((message) => message.tool_call_id === earlier && message.content === this.sent.get(earlier));
-    return kept ? `[Takodachi: the same result, word for word, as your earlier call ${earlier} in this turn; read it there.]` : text;
+    return kept ? `[Tako app: the same result, word for word, as your earlier call ${earlier} in this turn; read it there.]` : text;
   }
 
   /** The content a call's result went to the model as. */

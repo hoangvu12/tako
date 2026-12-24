@@ -9,7 +9,7 @@ const ATTACHMENT_NAMES = 2000;
 const ROW_IDS = 10_000;
 const ROW_ID_CONVERSATIONS = 200;
 const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
-const OUTDATED_FOR_MOVE = "The other computer runs an older version of Takodachi. Update it there, then start the move again.";
+const OUTDATED_FOR_MOVE = "The other computer runs an older version of Tako. Update it there, then start the move again.";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
@@ -86,7 +86,7 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
   async function localJson(route) {
     if (!allowed(route)) throw new CloudSendError("invalid", "Unsupported local request.");
     const response = await local(route);
-    if (!response.ok) throw new CloudSendError("local", "Takodachi on this computer did not answer. Try again in a moment.");
+    if (!response.ok) throw new CloudSendError("local", "Tako on this computer did not answer. Try again in a moment.");
     return response.json();
   }
   async function localBytes(route) {
@@ -125,7 +125,7 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
     const kept = entry(origin);
     try {
       const mine = parseSendSummary(await localJson(SUMMARY));
-      if (!mine) throw new CloudSendError("local", "Takodachi on this computer did not answer. Try again in a moment.");
+      if (!mine) throw new CloudSendError("local", "Tako on this computer did not answer. Try again in a moment.");
       const result = emptyResult();
       const latest = await sendItems(origin, mine, result);
       kept.last = { at: now(), result };

@@ -325,11 +325,11 @@ it("says why when the Device with the Designs is offline or too old for them, to
     toLaptop.answerInstead(({ route, path }) => route === "app-stream" && Boolean(path?.includes("/designs")), NOT_FOUND),
   ];
   await say(bot, "Draw the shop.");
-  await expect.poll(() => toolAnswers(home, bot.id), POLL).toEqual(["Not done: your Designs are on laptop-c. laptop-c runs an older Takodachi that has no Designs. It has to be updated there first. Put what you have in your result instead."]);
+  await expect.poll(() => toolAnswers(home, bot.id), POLL).toEqual(["Not done: your Designs are on laptop-c. laptop-c runs an older version of Tako that has no Designs. It has to be updated there first. Put what you have in your result instead."]);
   const [{ id }] = await listed(laptop, bot) as [DesignSummary];
   const paths = [designsPath(bot.id), designPath(bot.id, id)];
   for (const path of paths) {
-    expect(await ask(home, "GET", path)).toEqual({ status: 409, body: { error: "laptop-c runs an older Takodachi that has no Designs. Update it there, then open them again." } });
+    expect(await ask(home, "GET", path)).toEqual({ status: 409, body: { error: "laptop-c runs an older version of Tako that has no Designs. Update it there, then open them again." } });
   }
   older.forEach((release) => release());
 

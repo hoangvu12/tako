@@ -45,7 +45,7 @@ export function codexDeveloperInstructions(config: unknown, botInstructions: str
   }
   // Native rules go last, keeping their precedence over the bot's.
   return configured
-    ? `${botInstructions || "No Takodachi-specific instructions remain."}\n\n${configured}`
+    ? `${botInstructions || "No Tako-specific instructions remain."}\n\n${configured}`
     : botInstructions;
 }
 
@@ -93,8 +93,8 @@ export async function syncCodexInstructions(
           role: "developer",
           content: [{
             type: "input_text",
-            text: "The following replaces the previous developer instruction block supplied by Takodachi, including its native configured rules and bot-specific instructions. Other Codex instructions and permissions still apply.\n\n"
-              + (instructions || "No Takodachi-specific instructions remain."),
+            text: "The following replaces the previous developer instruction block supplied by Tako, including its native configured rules and bot-specific instructions. Other Codex instructions and permissions still apply.\n\n"
+              + (instructions || "No Tako-specific instructions remain."),
           }],
         }],
       });

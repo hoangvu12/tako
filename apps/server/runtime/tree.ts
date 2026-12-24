@@ -2,9 +2,9 @@
 import type { RuntimeStore } from "./store.ts";
 import { terminal, type Assignment, type Change, type Helper, type HelperResult, type Owner } from "./types.ts";
 
-export const CUT_TWICE = "Interrupted by another Takodachi restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
+export const CUT_TWICE = "Interrupted by another Tako restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
-export const INTERRUPTED_OUTWARD = "Interrupted by a Takodachi restart after it already";
+export const INTERRUPTED_OUTWARD = "Interrupted by a Tako restart after it already";
 const INTERRUPTED_OUTWARD_UNDER_ANY_NAME = /^Interrupted by a (?:Tako|Takodachi) restart after it already/;
 
 const OUTWARD_SHOWN = 4;
@@ -130,10 +130,10 @@ export function ownsConversation(n: Assignment, owner: Owner): boolean {
 export function restartNote(n: Assignment, children: readonly Assignment[], nameOf: (child: Assignment) => string, progress: readonly string[] = []): string {
   if (!n.restart) return "";
   const own = n.restart === "rerun" && progress.length
-    ? `Takodachi restarted while your previous turn here was running and cut it off; this turn continues it. That turn had already done this: ${progress.map((line, index) => `${index + 1}. ${line}`).join("; ")}. Carry on from where it stopped instead of starting over. Never repeat a step that changed something (sent, posted, saved, created, booked, paid); if one was cut off, check its state first. Looking something up again is fine when you need its result. Then finish and report as usual. A restart alone is not a blocker.`
+    ? `Tako restarted while your previous turn here was running and cut it off; this turn continues it. That turn had already done this: ${progress.map((line, index) => `${index + 1}. ${line}`).join("; ")}. Carry on from where it stopped instead of starting over. Never repeat a step that changed something (sent, posted, saved, created, booked, paid); if one was cut off, check its state first. Looking something up again is fine when you need its result. Then finish and report as usual. A restart alone is not a blocker.`
     : n.restart === "rerun"
-    ? "Takodachi restarted while your previous turn here was running and cut it off; this turn continues it. First check what that turn already did (files, commits, messages, anything sent or started) and verify anything uncertain, so nothing is done twice; then finish and report as usual. A restart alone is not a blocker."
-    : n.restart === "cut" ? "Takodachi restarted before your previous turn here finished, after it handed out work. Check what that turn already did before repeating any of it." : "";
+    ? "Tako restarted while your previous turn here was running and cut it off; this turn continues it. First check what that turn already did (files, commits, messages, anything sent or started) and verify anything uncertain, so nothing is done twice; then finish and report as usual. A restart alone is not a blocker."
+    : n.restart === "cut" ? "Tako restarted before your previous turn here finished, after it handed out work. Check what that turn already did before repeating any of it." : "";
   const cut = children.filter(child => child.restarts > 0 || outwardInterrupted(child)).map(child => `${nameOf(child)} (${
     outwardInterrupted(child) ? "cut after an outward action, not resumed: see its result"
       : child.outcome === "interrupted" ? "cut again while resuming, so not resumed a second time: it may be partly done"
