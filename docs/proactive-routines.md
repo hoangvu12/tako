@@ -9,7 +9,7 @@ that. Before it was on by default, Dusk asked with a card (**Turn it on** /
 **Not now**): Not now is kept and the watch is never made, an unanswered card
 is marked on when the watch is made, and Turn it on still works. A bot that
 already has a briefing routine gets no second one, and a watch made earlier on a 15-minute schedule is left as it is. It is built from
-four upgrades every routine can use, plus the helper models for the inbox.
+four upgrades every routine can use.
 The bot that is proactive is the one `proactiveOwner` names
 (`apps/server/host/proactive-owner.ts`): the place's Dusk, shown in the sidebar or
 not, and the main Chief only where there is no Dusk.
@@ -20,8 +20,7 @@ desktop, headless and on a Cloud.
 ## Who owns it
 
 - **A new install.** Its first bot is Dusk, which is also its Chief. The
-  routine, the brief, the add-a-key card and the intro's line about the day are
-  Dusk's.
+  routine, the brief and the intro's line about the day are Dusk's.
 - **An install that had a Chief before Dusk.** The Chief stays the Chief.
   The first time the server starts with Dusk there, the Chief's "Keep an eye
   on my day" becomes Dusk's. It is the same routine, moved, so everything
@@ -74,7 +73,7 @@ Pausing or deleting the routine in the bot panel is the off switch: with it off
 there is no brief at all. Its row says
 "reads and drafts only" and "checked … , nothing new".
 
-## The four routine upgrades, and the helper models
+## The four routine upgrades
 
 1. **Checks before the model.** A routine can name `checks`: `calendar` (the
    next 36 hours), `mail` (new inbox mail since the cursor) and `runs` (other
@@ -110,20 +109,8 @@ there is no brief at all. Its row says
      notices.
 
    The model work needs an engine whose every tool use reaches dusk bot's
-   answerer (Claude today). On any other engine the watch prepares no meeting,
-   says so in the brief, and still does what needs no AI.
-5. **Helper models sort the inbox** (`apps/server/host/inbox-triage.ts`). With a
-   decision model set up (Settings → Decision and extraction: the person's own
-   Jev or OpenRouter key, or Cloud's included one), new mail is
-   sorted with no AI turn, on every engine: Clairic reads each email (sender,
-   the ask, any deadline or amount, whether it waits on a reply, what kind of
-   mail it is) and Clef decides important, needs a reply, or skip, hearing the
-   senders the person recently dismissed. Only important and needs-a-reply
-   mail becomes rows; the why is built in plain code from what was read. The
-   helper models can't act, so no fence is needed. If they fail, the mail
-   waits for the next check. A full AI turn runs only for meeting prep, or when
-   the person presses Draft a reply. Without any helper model, the AI run sorts
-   mail as above, on Claude only.
+   answerer (Claude today). On any other engine the watch sorts no mail and
+   prepares no meeting, says so in the brief, and still does what needs no AI.
 4. **Deliver to the brief** (`deliver: "brief"`): results become brief rows,
    not chat lines of their own.
 

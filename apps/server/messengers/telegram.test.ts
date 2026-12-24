@@ -445,7 +445,7 @@ describe("cards in the owner's Telegram chat", () => {
 
   it("keeps the app's own suggestions in the app", async () => {
     const f = await asked();
-    f.store.appendMessage(f.main, { role: "bot", kind: "text", text: "Add a helper key", setupSuggestion: { kind: "helperKey" } });
+    f.store.appendMessage(f.main, { role: "bot", kind: "text", text: "Want me to keep an eye on your day?", setupSuggestion: { kind: "watch" } });
     f.reply("Hello.");
     await f.said("Hello.");
     expect(f.texts()).toEqual(["Hello."]);

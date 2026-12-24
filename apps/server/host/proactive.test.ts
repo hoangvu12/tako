@@ -19,7 +19,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(options: { driver?: string; accounts?: ConnectedAccount[]; cloud?: boolean; busy?: () => boolean; botState?: (botId: string) => "ready" | "busy" | "missing" } = {}) {
+function setup(options: { driver?: string; accounts?: ConnectedAccount[]; busy?: () => boolean; botState?: (botId: string) => "ready" | "busy" | "missing" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "dusk-proactive-"));
   dirs.push(dir);
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
@@ -33,7 +33,6 @@ function setup(options: { driver?: string; accounts?: ConnectedAccount[]; cloud?
     registry: { get: () => ({ driverKind: options.driver ?? "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: options.busy ?? (() => false), notify: () => {}, engineName: () => "Claude", needsYou: () => [],
     timeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
-    ...(options.cloud !== undefined ? { cloud: options.cloud } : {}),
   });
   const proactive = make();
   routines = new RoutineManager({ file: join(dir, "routines.json"), botState: options.botState ?? (() => "ready"), createTask: () => ({ threadId: "t" }), startTurn: async () => {}, checks: proactive.checks });
@@ -213,24 +212,5 @@ describe("the watch's checks", () => {
       checks: ["mail"], deliver: "brief" });
     expect(await s.proactive.checks.check(routine, { manual: true })).toEqual({});
     expect(s.google.asked).toEqual([]);
-  });
-});
-
-describe("the suggestion to add a helper-model key", () => {
-  const suggested = async (options: { cloud?: boolean }) => {
-    const s = setup(options);
-    await s.proactive.ensureWatch();
-    const watch = s.routines().listRoutines()[0] ?? { id: "none", botId: s.chief.id, deliver: "brief", checks: ["mail"] } as never;
-    await s.proactive.checks.check(watch, { manual: true });
-    return s.store.messagesFor(s.store.bot(s.chief.id)!.threadId).filter((message) => message.setupSuggestion?.kind === "helperKey");
-  };
-
-  it("is posted once on a desktop with Gmail connected and no helper model", async () => {
-    expect(await suggested({ cloud: false })).toHaveLength(1);
-  });
-
-  it("is never posted on Cloud", async () => {
-    expect(await suggested({ cloud: true })).toEqual([]);
-    expect(await suggested({})).toEqual([]);
   });
 });

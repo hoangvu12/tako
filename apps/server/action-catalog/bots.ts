@@ -126,7 +126,6 @@ export const BOTS: readonly Action[] = [
   action("connector-card.dismiss", "POST /api/bots/:id/connector-cards/:messageId/dismiss", "Dismiss a Connect card", { threadId: z.string() }, { risk: "everyday" }),
   action("setup-card.pick", "POST /api/bots/:id/setup-request", "Pick from the setup card under a new bot's hello", { threadId: z.string(), text: z.string().optional() }, { risk: "everyday" }),
   action("setup-card.dismiss", "DELETE /api/bots/:id/setup-request", "Dismiss the setup card", { threadId: z.string() }, { risk: "everyday" }),
-  action("helper-suggestion.not-now", "POST /api/helpers/suggestion/not-now", "Dismiss the add-a-key suggestion", { threadId: z.string(), messageId: z.string() }, { risk: "everyday" }),
   action("thread.compact", "POST /api/bots/:id/compact", "Compact a thread: its engine summarizes the conversation so far and goes on from the summary", { threadId: z.string(), focus: z.string().optional() }, { risk: "everyday" }),
   action("thread.clear", "POST /api/bots/:id/clear", "Reset a conversation: the bot stops seeing its earlier messages, which stay saved", { threadId: z.string() }, { risk: "approval" }),
   action("thread.delete-many", "POST /api/bots/:id/tasks/delete", "Delete several of a bot's conversations", { threadIds: z.array(z.string()) }, { risk: "approval" }),

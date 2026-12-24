@@ -9,6 +9,8 @@ export const PREVIEW_BYTES = 16_000;
 export const FILE_MAX_BYTES = 49 * 1024 * 1024;
 export const AGENT_TOOLS_DIR = "agent-tools";
 export const READ_FILE_TOOL = "read_file";
+const SAVED_OUTPUT = /^(?:.*[\\/]agent-tools[\\/])?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt)$/;
+export const savedOutputName = (path: string): string | null => SAVED_OUTPUT.exec(path.trim())?.[1] ?? null;
 export const DELETED_CHATS_DIR = ".deleted-chats";
 
 export function deletedChatMarker(folder: string): string {

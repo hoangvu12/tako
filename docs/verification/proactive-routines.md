@@ -72,8 +72,8 @@ Expected:
 - With a watch already on Dusk, the Chief's is kept and Dusk's own is
   paused; a paused watch stays paused and nothing else is left on. A queued run
   holds the handover until it ends. A frozen computer hands nothing over.
-- Dusk hidden from the sidebar gets the brief message, its notification, the
-  first-open answer and the add-a-key card; today's earlier brief stays in the
+- Dusk hidden from the sidebar gets the brief message, its notification and the
+  first-open answer; today's earlier brief stays in the
   Chief's chat.
 - A move to My Cloud leaves an untouched Dusk behind while its watch is
   exactly as the server made it, and carries Dusk with the watch once the

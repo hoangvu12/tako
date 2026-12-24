@@ -224,7 +224,7 @@ describe("a widget table", () => {
     expect(all("thead th").map((cell) => cell.textContent)).toEqual(["Bot", "Runs", "Cost"]);
     expect(all<HTMLElement>("thead th")[2]!.style.textAlign).toBe("end");
     expect(all<HTMLElement>("tbody td").filter((_, index) => index % 3 === 2).map((cell) => cell.style.textAlign)).toEqual(["end", "end", "end", "end"]);
-    expect(all("tbody tr").map((line) => line.textContent)).toEqual(["Scout38$21.40", "Chief of Staff7$9.85", "Kiwi52$6.35", "Jev11$4.50"]);
+    expect(all("tbody tr").map((line) => line.textContent)).toEqual(["Scout38$21.40", "Chief of Staff7$9.85", "Kiwi52$6.35", "Nori11$4.50"]);
     expect(find('[role="region"]')!.getAttribute("aria-label")).toBe("Spend by bot");
   });
 
