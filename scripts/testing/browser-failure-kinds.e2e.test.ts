@@ -34,12 +34,15 @@ const EXPECTED: Array<[string, Record<string, unknown>, boolean, RegExp, number?
   ["agent_browser_click", { selector: "#late" }, true, /Text that appeared on the page: "Ready"/],
   ["agent_browser_click", { selector: "#never" }, false, /after waiting 5 s for it to show/],
   ["agent_browser_batch", { steps: [{ do: "navigate", url: "ORIGIN/form" }, { action: "fill", selector: "#name", text: "x" }, { do: "click", selector: "#greet" }, { do: "wait", ms: 100 }, { do: "get_text", selector: "#result" }] }, true, /Ran all 5 steps[\s\S]*Hello, x/],
-  // a site that accepts the connection and never answers, opened and then gone back to
+  // a site that accepts the connection and never answers, opened, gone back to and reloaded
   ["agent_browser_open", { url: "ORIGIN/hang" }, false, STOPPED, 45_000],
   ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
-  ["agent_browser_open", { url: "ORIGIN/once" }, true, /Once/],
+  ["agent_browser_open", { url: "ORIGIN/once/back" }, true, /Once/],
   ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/],
-  ["agent_browser_back", {}, false, STOPPED, 45_000],
+  ["agent_browser_back", {}, false, STOPPED, 15_000],
+  ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
+  ["agent_browser_open", { url: "ORIGIN/once/reload" }, true, /Once/],
+  ["agent_browser_reload", {}, false, STOPPED, 15_000],
   ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
   ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/, 10_000],
   // a page that shows while a picture in it never arrives
@@ -59,13 +62,16 @@ const PAGES: Record<string, string> = {
   "/nav": `<!doctype html><title>Nav</title><button id="go" onclick="location.href='/form'">Next</button>`,
 };
 
+/** Chrome keeps a page to go back to, unless it listens for its own unload: then it loads it again. */
+const ONCE = "<!doctype html><title>Once</title>once<script>addEventListener('unload', () => {})</script>";
+
 it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed in real use, or says plainly what to do instead", async () => {
-  let onceServed = false;
+  const servedOnce = new Set<string>();
   const page = createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0]!;
     if (path === "/slow") { setTimeout(() => { res.writeHead(200, { "content-type": "text/html" }); res.end("<title>Slow</title>slow"); }, 25_000); return; }
-    if (path === "/hang" || (path === "/once" && onceServed)) return;
-    if (path === "/once") { onceServed = true; res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }); res.end("<title>Once</title>once"); return; }
+    if (path === "/hang" || servedOnce.has(path)) return;
+    if (path.startsWith("/once/")) { servedOnce.add(path); res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }); res.end(ONCE); return; }
     if (path === "/missing") { res.writeHead(404, { "content-type": "text/html" }); res.end("<title>Not found</title><h1>404 Not Found</h1>"); return; }
     if (path === "/pdf") { res.writeHead(200, { "content-type": "application/pdf" }); res.end("%PDF-1.1\n%%EOF"); return; }
     if (path === "/json") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ ok: true })); return; }
