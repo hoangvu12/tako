@@ -2446,7 +2446,6 @@
   "automations.source.named": "il tuo {name}",
   "automations.does.default": "fa ciò che gli viene chiesto",
   "automations.reason.answer": "Aspetta la tua risposta.",
-  "automations.reason.signIn": "È disconnessa. Accedi di nuovo, così può partire.",
   "automations.reason.usage": "Ha esaurito il credito o ha raggiunto un limite di utilizzo.",
   "automations.reason.timeLimit": "Ha esaurito il tempo prima di finire.",
   "automations.reason.repeated": "Non ha finito le ultime {count} volte.",

@@ -2503,7 +2503,6 @@
   "automations.source.named": "twoja aplikacja {name}",
   "automations.does.default": "robi to, o co zostanie poproszony",
   "automations.reason.answer": "Czeka na twoją odpowiedź.",
-  "automations.reason.signIn": "Jest wylogowany. Zaloguj się ponownie, aby mógł działać.",
   "automations.reason.usage": "Skończyły się kredyty lub osiągnięto limit wykorzystania.",
   "automations.reason.timeLimit": "Zabrakło czasu przed ukończeniem.",
   "automations.reason.repeated": "Ostatnie nieukończone uruchomienia: {count}.",

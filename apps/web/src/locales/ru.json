@@ -2530,7 +2530,6 @@
   "automations.source.named": "ваш {name}",
   "automations.does.default": "делает то, о чём просят",
   "automations.reason.answer": "Ожидает вашего ответа.",
-  "automations.reason.signIn": "Не выполнен вход. Войдите снова, чтобы оно могло запуститься.",
   "automations.reason.usage": "Закончился лимит использований или кредит.",
   "automations.reason.timeLimit": "Завершилось раньше, чем успело закончить работу.",
   "automations.reason.repeated": "Не завершилось последние {count} раз.",

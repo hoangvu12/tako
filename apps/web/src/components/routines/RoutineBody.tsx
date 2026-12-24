@@ -176,7 +176,8 @@ const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary in
 function Runs({ runs, usage, costs, onOpen }: { runs: readonly RoutineRun[]; usage?: { week: UsagePeriod; month: UsagePeriod }; costs?: Record<string, number>; onOpen: (run: RoutineRun) => void }) {
   const [all, setAll] = useState(false);
   const started = runs.filter((run) => run.status !== "queued" || Boolean(run.attention?.trim()));
-  const week = usage && spent(usage.week), month = usage && spent(usage.month);
+  const shown = started.length > 0 ? usage : undefined;
+  const week = shown && spent(shown.week), month = shown && spent(shown.month);
   return (
     <section data-routine-runs="">
       <Heading end={<>{week && <span data-routine-usage="">{t("routines.usage.inWeek", { amount: week })}</span>}{month && <span className="@max-[420px]:hidden">{week && " · "}{t("routines.usage.inMonth", { amount: month })}</span>}</>}>

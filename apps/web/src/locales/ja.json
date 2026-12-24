@@ -2557,7 +2557,6 @@
   "automations.source.named": "お使いの{name}",
   "automations.does.default": "依頼された内容を実行します",
   "automations.reason.answer": "あなたの回答を待っています。",
-  "automations.reason.signIn": "サインアウトされています。実行できるよう、再度サインインしてください。",
   "automations.reason.usage": "クレジットが不足しているか、利用上限に達しました。",
   "automations.reason.timeLimit": "完了する前に時間切れになりました。",
   "automations.reason.repeated": "直近{count}回、完了しませんでした。",

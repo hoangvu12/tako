@@ -2746,7 +2746,6 @@
   "automations.source.named": "내 {name}",
   "automations.does.default": "요청받은 일을 해요",
   "automations.reason.answer": "답변을 기다리고 있어요.",
-  "automations.reason.signIn": "로그아웃됐어요. 실행되려면 다시 로그인하세요.",
   "automations.reason.usage": "크레딧이 떨어졌거나 사용 한도에 닿았어요.",
   "automations.reason.timeLimit": "끝내기 전에 시간이 다 됐어요.",
   "automations.reason.repeated": "최근 {count}번 연속 끝내지 못했어요.",

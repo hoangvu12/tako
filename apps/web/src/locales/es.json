@@ -3610,7 +3610,6 @@
   "automations.does.default": "hace lo que se le pide",
   "automations.reason.answer": "Está esperando tu respuesta.",
   "automations.answer.nothingWaiting": "Nada en su chat está esperando tu respuesta ahora.",
-  "automations.reason.signIn": "Se cerró la sesión. Vuelve a iniciarla para que pueda ejecutarse.",
   "automations.reason.usage": "Se quedó sin crédito o llegó a un límite de uso.",
   "automations.reason.timeLimit": "Se quedó sin tiempo antes de terminar.",
   "automations.reason.repeated": "No terminó las últimas {count} veces.",

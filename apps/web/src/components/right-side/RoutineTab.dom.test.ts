@@ -208,12 +208,19 @@ describe("a routine's tab", () => {
 
   it("warns about a routine that uses far more than usual, and slows it with one press", async () => {
     answers["GET /api/routines/r1/forecast"] = () => ({ runsPerWeek: 168, perRunUsd: 0.02, weekUsd: 3.4, shareOfWeek: null, warnings: ["spike"], runCosts: {}, spentUsd: 2, usage: { week: { runs: 96, usd: 1.92, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } } });
-    await open({ routines: [hourly] });
+    await open({ routines: [hourly], routineRuns: [run("good", "completed", { output: "Three new emails." })] });
     expect(document.querySelector("[role=status]")!.textContent).toContain("Used far more today than it usually does.");
     expect(text()).toContain("$1.92");
     expect(text()).toContain("$6.00");
     await press("Run less often");
     expect(writes).toEqual([["PATCH /api/routines/r1", { schedule: { type: "interval", everyMinutes: 120, anchorAt: 1 } }]]);
+  });
+
+  it("shows no amounts beside an empty list of runs", async () => {
+    answers["GET /api/routines/r1/forecast"] = () => ({ ...forecast, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 9, usd: 6, tokens: 1 } } });
+    await open();
+    expect(text()).toContain("It hasn't run yet.");
+    expect(text()).not.toContain("$6.00");
   });
 
   it("shows a webhook's settings and its refused deliveries without what was in them", async () => {

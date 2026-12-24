@@ -3702,7 +3702,6 @@
   "automations.does.default": "erledigt, worum er gebeten wird",
   "automations.reason.answer": "Sie wartet auf deine Antwort.",
   "automations.answer.nothingWaiting": "In ihrem Chat wartet gerade nichts auf deine Antwort.",
-  "automations.reason.signIn": "Sie ist abgemeldet. Melde dich erneut an, damit sie laufen kann.",
   "automations.reason.usage": "Das Guthaben ist aufgebraucht oder ein Nutzungslimit wurde erreicht.",
   "automations.reason.timeLimit": "Die Zeit lief ab, bevor sie abgeschlossen war.",
   "automations.reason.repeated": "Die letzten {count} Male wurde sie nicht abgeschlossen.",

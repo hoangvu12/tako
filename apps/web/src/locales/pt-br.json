@@ -2431,7 +2431,6 @@
   "automations.source.named": "seu {name}",
   "automations.does.default": "faz o que pedirem",
   "automations.reason.answer": "Está esperando sua resposta.",
-  "automations.reason.signIn": "A sessão foi encerrada. Entre de novo para que possa rodar.",
   "automations.reason.usage": "Ficou sem crédito ou atingiu um limite de uso.",
   "automations.reason.timeLimit": "O tempo acabou antes de terminar.",
   "automations.reason.repeated": "Não terminou nas últimas {count} vezes.",
