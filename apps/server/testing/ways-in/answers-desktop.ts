@@ -132,7 +132,7 @@ export const SHELL_ANSWERS = answers(
   [action("desktop.app-update.download"), ["update-notice.mjs: item without a name 1"]],
   [action("bot.interrupt"), ["ambient.act stop", "menu.mjs: stop-all-bots", "menu.mjs: stop-bot"]],
   [action("updates.changelog"), ["menu.mjs: What's new"]],
-  [action("msg.send"), ["ambient.act reply", "point.send"]],
+  [person({ spot: "message-box" }, "a message in the person's name is theirs to write"), ["ambient.act reply", "point.send"]],
   [no("carries what a button of the island or dock does; each kind has its own line"), ["ambient.act"]],
   [person({ spot: "approval-card" }, "Allow, Deny and an answer are the person's"), ["ambient.act allow", "ambient.act answer", "ambient.act deny"]],
   [tool("create_bot"), ["ambient.act new-bot"]],
