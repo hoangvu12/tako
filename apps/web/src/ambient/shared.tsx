@@ -86,7 +86,7 @@ export function useChangeMoment(key: string, ms = CHANGE_MOTION_MS): boolean {
  * leaving, but a click on the empty grace around the shape still lands in the app underneath. A press held on the shape
  * keeps it solid until it is let go, so a drag never loses the pointer half way.
  */
-export function usePointerRegion(bridge: AmbientBridge, hit: (x: number, y: number) => boolean, onEnter: () => void, onLeave: () => void, stage?: { ref: { current: HTMLElement | null }; width: number }, solid?: (x: number, y: number) => boolean) {
+export function usePointerRegion(bridge: Pick<AmbientBridge, "pointer" | "trace">, hit: (x: number, y: number) => boolean, onEnter: () => void, onLeave: () => void, stage?: { ref: { current: HTMLElement | null }; width: number }, solid?: (x: number, y: number) => boolean) {
   const inside = useRef(false);
   const latest = useRef({ hit, onEnter, onLeave, stage, solid });
   latest.current = { hit, onEnter, onLeave, stage, solid };

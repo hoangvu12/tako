@@ -302,6 +302,8 @@ const __APP_VERSION__: string;
       speechFinish?(): Promise<void>;
       /** The notch island and the bot dock: their choices, and this page's summary of its bots for them. */
       ambient?: import("../ambient/types").AmbientAppBridge;
+      /** Point and Chat; only the Windows app has it. */
+      point?: import("../../../desktop/point/point-shortcut.mjs").PointBridge;
       /** The working bots for ⌘Q, and the menu's Stop commands (apps/desktop/desktop-bots.mjs). */
       desktopBots?: import("../ambient/types").DesktopBotsBridge;
       /** This computer's page only: where the person's bots live while it has none. */

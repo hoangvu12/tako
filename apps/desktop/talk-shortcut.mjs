@@ -1,3 +1,4 @@
+import { createShortcut } from "./shortcut.mjs";
 import { DEFAULT_TALK_KEY, TALK_KEYS } from "./talk-keys.mjs";
 
 const KEY_LIST = Object.entries(TALK_KEYS).map(([id, { label }]) => ({ id, label }));
@@ -5,36 +6,10 @@ const KEY_LIST = Object.entries(TALK_KEYS).map(([id, { label }]) => ({ id, label
 export const TALK_SHORTCUT_UNAVAILABLE = Object.freeze({ available: false, enabled: false, key: DEFAULT_TALK_KEY, keys: KEY_LIST, taken: false });
 
 export function createTalkShortcut({ globalShortcut, prefs, available, onPress }) {
-  let registered = null, taken = false, offered = false;
-  const release = () => {
-    if (registered) globalShortcut.unregister(registered);
-    registered = null;
-    taken = false;
-  };
-  const apply = () => {
-    release();
-    offered = available();
-    if (!offered || !prefs.talkShortcut()) return;
-    const { accelerator } = TALK_KEYS[prefs.talkKey()];
-    if (globalShortcut.register(accelerator, onPress)) registered = accelerator;
-    else taken = true;
-  };
-  apply();
-  const state = () => ({ available: available(), enabled: prefs.talkShortcut(), key: prefs.talkKey(), keys: KEY_LIST, taken });
+  const saved = { isOn: prefs.talkShortcut, turn: prefs.setTalkShortcut, key: prefs.talkKey, setKey: prefs.setTalkKey };
   return {
-    state,
-    set(change) {
-      if (!available()) return state();
-      if (typeof change?.enabled === "boolean") prefs.setTalkShortcut(change.enabled);
-      if (change?.key !== undefined) prefs.setTalkKey(change.key);
-      apply();
-      return state();
-    },
-    refresh() {
-      if (available() !== offered) apply();
-    },
+    ...createShortcut({ globalShortcut, keys: TALK_KEYS, saved, available, onPress }),
     releaseModifiers: () => [...TALK_KEYS[prefs.talkKey()].release],
-    close: release,
   };
 }
 

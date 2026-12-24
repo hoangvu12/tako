@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { onboardingHints } from "./onboarding-record.mjs";
+import { DEFAULT_POINT_KEY, isPointKey } from "./point/point-keys.mjs";
 import { DEFAULT_TALK_KEY, isTalkKey } from "./talk-keys.mjs";
 import { accountFullName } from "./system-name.mjs";
 
@@ -54,6 +55,8 @@ function parse(raw) {
     ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
+    ...(typeof record.pointShortcut === "boolean" ? { pointShortcut: record.pointShortcut } : {}),
+    ...(isPointKey(record.pointKey) ? { pointKey: record.pointKey } : {}),
     ...(typeof record.screensShared === "boolean" ? { screensShared: record.screensShared } : {}),
     ...(typeof record.windowFrame === "boolean" ? { windowFrame: record.windowFrame } : {}),
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
@@ -91,6 +94,12 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
       if (!isTalkKey(id)) return false;
       if (current().talkKey !== id) save({ ...current(), talkKey: id });
       return true;
+    },
+    pointShortcut: () => current().pointShortcut ?? true,
+    setPointShortcut(enabled) { save({ ...current(), pointShortcut: enabled === true }); },
+    pointKey: () => current().pointKey ?? DEFAULT_POINT_KEY,
+    setPointKey(id) {
+      if (isPointKey(id)) save({ ...current(), pointKey: id });
     },
     quickAsksChat(server) {
       const quickAsks = current().quickAsks;
