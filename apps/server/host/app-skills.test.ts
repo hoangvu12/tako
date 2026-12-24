@@ -199,7 +199,7 @@ describe("the start of a conversation", () => {
   });
 
   it("stays as it was for a bot from another device, whose changed list goes beside it", () => {
-    const bot = newBot(), from = (list: string) => skills.turnSkills(bot, bot.threadId, MODEL, {}, list);
+    const bot = newBot(), from = (list: string) => skills.turnSkills(bot, bot.threadId, MODEL, {}, { skills: list, threadSkills: "" });
     expect(from("\n\nSkills: travel")).toMatchObject({ list: "\n\nSkills: travel", changes: "" });
     expect(from("\n\nSkills: travel, pdf")).toMatchObject({ list: "\n\nSkills: travel", changes: expect.stringContaining("Skills: travel, pdf") });
     expect(from("")).toMatchObject({ list: "\n\nSkills: travel", changes: expect.stringContaining("none") });
