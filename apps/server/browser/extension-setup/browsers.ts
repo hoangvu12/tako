@@ -47,7 +47,6 @@ function blockedBySettings(json: string | undefined, extensionId: string): boole
   return mode === "blocked" || mode === "removed";
 }
 
-/** The company rule that keeps an extension from being loaded from a folder, or null. */
 export function blockingPolicy(policies: Map<string, string>, extensionId: string): string | null {
   const number = (name: string) => (policies.has(name) ? Number(policies.get(name)) : null);
   const list = (name: string) => [...policies].filter(([key]) => key.startsWith(`${name}\\`)).map(([, value]) => value);
@@ -75,7 +74,7 @@ function stateIn(profile: string, extensionId: string): ExtensionState {
   for (const file of ["Secure Preferences", "Preferences"]) {
     let settings: { path?: string; disable_reasons?: number | number[]; state?: number } | undefined;
     try { settings = JSON.parse(readFileSync(join(profile, file), "utf8")).extensions?.settings?.[extensionId]; } catch { continue; }
-    // What's left after an extension was removed has no path.
+    // Chromium keeps an empty entry for an extension that was removed.
     if (!settings?.path) continue;
     const reasons = [settings.disable_reasons ?? []].flat().filter((reason) => reason !== 0);
     if (reasons.includes(SWITCHED_OFF_BY_PERSON)) return "switched-off-by-person";
@@ -84,7 +83,7 @@ function stateIn(profile: string, extensionId: string): ExtensionState {
   return "absent";
 }
 
-/** What the browser itself has on disk about the extension, over all its profiles. It writes that some seconds late. */
+/** From the browser's own files, which it writes up to ten seconds late. */
 export function extensionState(name: BrowserName, extensionId: string, env: NodeJS.ProcessEnv = process.env): ExtensionState {
   const root = join(env.LOCALAPPDATA ?? "", WINDOWS_BROWSERS[name].profiles);
   let profiles: string[];

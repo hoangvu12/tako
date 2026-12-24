@@ -13,7 +13,7 @@ const FOLDER_DIALOG_MS = 10_000;
 const CONNECTED_MS = 30_000;
 const SWITCHED_ON_AGAIN_MS = 5_000;
 
-// The ids Windows gives the controls of its folder dialog.
+// Windows' own ids in its folder dialog.
 const FOLDER_FIELD = "1152";
 const FOLDER_OK = "1";
 const MOST_DIALOGS = 5;
@@ -22,8 +22,7 @@ const ignoreRefusal = (error: unknown) => {
   if (!(error instanceof DesktopRefusal)) throw error;
 };
 
-/** Loads an extension the way a person does, in a browser window of its own that is closed again: the extensions page,
- * Developer mode, "Load unpacked", the folder. Only typing the page's address needs the front window; it goes back at once. */
+/** Chrome, Edge and Brave ignore their extensions page on the command line and load a folder only from their own dialog. */
 export class ExtensionLoader {
   readonly #desktop: Desktop;
   readonly #browser: InstalledBrowser;
@@ -37,16 +36,15 @@ export class ExtensionLoader {
     this.#connected = options.connected;
   }
 
-  /** `known` when the browser has the extension already, switched off with its Developer mode. */
-  async load(known: boolean): Promise<void> {
+  async load({ alreadyLoaded }: { alreadyLoaded: boolean }): Promise<void> {
     const front = (await this.#desktop.windows()).find((window) => window.is_focused) ?? null;
-    // A closed browser first opens the windows of the person's last visit; ours has to come after those.
+    // A closed browser opens the windows of the person's last visit first.
     if ((await this.#windows()).length === 0) await this.#open(front);
     const window = (await this.#open(front, "--new-window")).id;
     const page = extensionsPage(this.#browser.name, this.#desktop, window);
     try {
-      await this.#turnDeveloperModeOn(await this.#show(page, window, front));
-      if (!known || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(page, front);
+      await this.#turnDeveloperModeOn(await this.#openDeveloperModeSwitch(page, window, front));
+      if (!alreadyLoaded || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(page, front);
       if (!await waitFor(() => this.#connected() || null, CONNECTED_MS)) throw new SetupProblem("not-connected");
     } catch (error) {
       if (!await this.#isOpen(window)) throw new SetupProblem("window-closed", { cause: error });
@@ -75,8 +73,7 @@ export class ExtensionLoader {
     return opened;
   }
 
-  /** Opens the page and finds its Developer mode switch. */
-  async #show(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement> {
+  async #openDeveloperModeSwitch(page: ExtensionsPage, window: string, front: DesktopWindow | null): Promise<DesktopElement> {
     for (let tries = 0; tries < PAGE_TRIES; tries++) {
       if (tries > 0) {
         // A page the browser opened by itself, as "What's new" after its update, has the keyboard instead of the address bar.
@@ -109,7 +106,7 @@ export class ExtensionLoader {
     const before = new Set((await this.#windows()).map(({ id }) => id));
     await this.#desktop.click(button.ref_id!);
     const dialog = await waitFor(() => this.#newest(before), FOLDER_DIALOG_MS);
-    // Instead of the folder dialog the page says that installing is blocked.
+    // Chrome and Brave then say on the page that a policy blocks installing.
     if (!dialog) throw new SetupProblem("blocked-by-organization");
     try {
       await this.#giveFrontBack(front, dialog.id);
@@ -121,7 +118,7 @@ export class ExtensionLoader {
       if (!await waitFor(async () => await this.#isOpen(dialog.id) ? null : true, FOLDER_DIALOG_MS)) throw new SetupProblem("unknown-page");
     } catch (error) {
       if (!await this.#isOpen(dialog.id)) throw new SetupProblem("window-closed", { cause: error });
-      await this.#dismiss(before);
+      await this.#dismissDialogs(before);
       throw error;
     }
   }
@@ -130,8 +127,7 @@ export class ExtensionLoader {
     return (await this.#windows()).find(({ id }) => !before.has(id)) ?? null;
   }
 
-  /** The folder dialog and what it says about a folder it can't find. */
-  async #dismiss(before: Set<string>): Promise<void> {
+  async #dismissDialogs(before: Set<string>): Promise<void> {
     for (let dismissed = 0; dismissed < MOST_DIALOGS; dismissed++) {
       const dialog = await this.#newest(before);
       if (!dialog) return;

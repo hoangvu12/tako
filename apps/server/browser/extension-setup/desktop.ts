@@ -3,13 +3,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const LONGEST_COMMAND_MS = 45_000;
 const LOOK_AGAIN_MS = 150;
-/** Without it agent-desktop watches ten seconds for a window to take the front that opened behind the person's long ago. */
+/** agent-desktop would watch ten seconds for a new window to take the front, also one that opened behind the others. */
 const LAUNCH_MS = 2_000;
 
 export interface DesktopWindow {
   id: string;
   title: string;
-  /** The program's file name. */
   app_name: string;
   is_focused: boolean;
 }
@@ -34,7 +33,7 @@ export class DesktopRefusal extends Error {
 
 type Answer = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
 
-/** agent-desktop's commands that setting up a browser takes. "Headed" ones take the front window. */
+/** agent-desktop's "headed" commands take the front window; the others leave it where it is. */
 export class Desktop {
   readonly #program: string;
   readonly #env: NodeJS.ProcessEnv;

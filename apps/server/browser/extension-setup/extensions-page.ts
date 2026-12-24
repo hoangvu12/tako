@@ -3,12 +3,11 @@ import { waitFor, type Desktop, type DesktopElement } from "./desktop.ts";
 
 const MENU_MS = 3_000;
 
-/** A browser's page of extensions in one of its windows. Its controls are found by id and place, never by their names,
- * which are in the browser's language. */
+/** Controls are found by id and place: their names are in the browser's language. */
 export interface ExtensionsPage {
-  /** The switch, or null while the page isn't there yet. */
+  /** Null while the page isn't there yet. */
   developerMode(): Promise<DesktopElement | null>;
-  /** The button, once Developer mode is on. */
+  /** Null until Developer mode is on. */
   loadUnpacked(): Promise<DesktopElement | null>;
 }
 
@@ -64,7 +63,7 @@ class EdgePage implements ExtensionsPage {
       await this.#desktop.click(closeMenu.ref_id!);
       return null;
     }
-    // The first of the three that Developer mode shows side by side.
+    // Edge shows three buttons side by side in Developer mode; the first loads a folder.
     const beside = (one: DesktopElement, other: DesktopElement | undefined) => one.path.join("/") === other?.path.join("/");
     return buttons.find((button, index) => beside(button, buttons[index + 1]) && beside(button, buttons[index + 2])) ?? null;
   }

@@ -19,7 +19,6 @@ export function parseRegistry(output: string, key: string): Map<string, string> 
   return values;
 }
 
-/** A key's values and those of the keys below it, by `name` and `key\name`. */
 export async function registryValues(key: string): Promise<Map<string, string>> {
   return parseRegistry(await reg("query", key, "/s") ?? "", key);
 }

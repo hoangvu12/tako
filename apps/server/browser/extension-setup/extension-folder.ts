@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { closeSync, constants, cpSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The name the extension asks its browser for, in the extension's own `background.js`. */
@@ -10,14 +10,11 @@ const UNSTAMPED = 'const BUILD = "";';
 const NOBODY_ELSE = 0x10000000;
 
 export interface RelayProgram {
-  /** The app's own program, which runs as Node. */
   program: string;
   script: string;
 }
 
-/** Everything the browser needs from the app, in one folder of the person's data: the extension it loads and the file it
- * starts the relay with. The app's own folder is replaced by every update, so nothing here points the browser there but
- * the starter, which is written anew each time the app starts. */
+/** In the person's data, because the installer replaces the app's own folder at every update. */
 export class ExtensionFolder {
   readonly path: string;
   readonly extension: string;
@@ -36,19 +33,22 @@ export class ExtensionFolder {
     this.#running = join(path, "running");
   }
 
-  /** Writes the extension and lets the browser start the relay for as long as this process runs. */
+  exists(): boolean {
+    return existsSync(this.path);
+  }
+
   write(source: string, relay: RelayProgram): void {
     mkdirSync(this.path, { recursive: true });
     const build = copyExtension(source, this.extension);
     this.#writeStarter(relay, build);
     this.#appRuns ??= openSync(this.#running, constants.O_RDWR | constants.O_CREAT | NOBODY_ELSE);
-    this.#allow(`chrome-extension://${extensionId(source)}/`);
+    this.#allowRelayFrom(`chrome-extension://${extensionId(source)}/`);
   }
 
-  /** The browser starts no relay while the app isn't running, so nothing holds the app's files during an update. */
+  /** A relay that ran on would hold the app's files while the installer replaces them. */
   close(): void {
     if (this.#appRuns === null) return;
-    this.#allow();
+    this.#allowRelayFrom();
     closeSync(this.#appRuns);
     this.#appRuns = null;
   }
@@ -58,8 +58,8 @@ export class ExtensionFolder {
     rmSync(this.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 
-  /** A relay that isn't allowed is never started; one that is missing means the app was taken out, and the extension goes too. */
-  #allow(...origins: string[]): void {
+  /** Chromium starts no program whose manifest doesn't name the extension. */
+  #allowRelayFrom(...origins: string[]): void {
     writeFileSync(this.hostManifest, JSON.stringify({ name: RELAY_NAME, description: "Tako", path: this.#starter, type: "stdio", allowed_origins: origins }));
   }
 
@@ -85,8 +85,7 @@ export function extensionId(source: string): string {
   return [...hash].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join("");
 }
 
-/** Copies the extension with its build stamped into the code: a browser can run an old copy of the code under a newer
- * manifest, so only the running code can say which build it is. */
+/** A loaded extension runs its old code until it reloads, so the code itself has to say which build it is. */
 function copyExtension(source: string, target: string): string {
   const files = readdirSync(source);
   const hash = createHash("sha256");
