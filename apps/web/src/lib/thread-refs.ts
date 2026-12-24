@@ -72,8 +72,9 @@ function pick(candidates: ThreadRefCandidate[], currentBotId: string | undefined
 }
 
 export function resolveThreadRefs(text: string, threads: ThreadRefCandidate[], currentBotId?: string): ThreadRefSpan[] {
+  if (!text.includes("#")) return [{ text }];
   const groups = groupTitles(threads);
-  if (!groups.length || !text.includes("#")) return [{ text }];
+  if (!groups.length) return [{ text }];
   const spans: ThreadRefSpan[] = [];
   let last = 0;
   let at = text.indexOf("#");
