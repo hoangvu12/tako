@@ -6677,7 +6677,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
-  onVirtualComputer,
+  onVirtualComputer, whyNotAwake: (turn, signal) => virtualComputers.whyNotAwake(turn, signal),
   computerResource: (turn, bot) => {
     const remote = turnVpsTargets.get(turn.threadId);
     return browserCallComputerResource({ mountedResource: remote?.generation === turn.generation ? mountedVpsResource(remote) : undefined, ownBoxResource: vpsResourceKey(bot.id, vpsSshAliasForBot(cfg, bot) ?? ""),
