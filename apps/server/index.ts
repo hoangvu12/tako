@@ -9432,7 +9432,7 @@ async function readyLocalVmForTurn(botId: string, target: LocalVmTarget, isCurre
   }
   localVmIdleFor(target).touch();
 
-  // The container is up before Cua Driver is: wait rather than fail the turn.
+  // The container is up before its desktop is: wait rather than fail the turn.
   const deadline = Date.now() + LOCAL_VM_DESKTOP_WAIT_MS;
   while (isCurrent() && !status.ready && status.container === "running" && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 2_000));
