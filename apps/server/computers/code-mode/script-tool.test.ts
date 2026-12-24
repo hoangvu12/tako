@@ -41,6 +41,12 @@ describe("run_script", () => {
     expect(text).toContain("Returned: STALE_REF");
   });
 
+  it("reads agent-desktop's data from its text when that is all that came over the link", async () => {
+    const { text } = await run(`return (await desktop("find", {})).match.ref_id;`,
+      async () => ({ content: [{ type: "text", text: '{"ok":true,"data":{"match":{"ref_id":"@s1:e4"}}}' }] }));
+    expect(text).toContain("Returned: @s1:e4");
+  });
+
   it("names the line and what had already run when the script fails", async () => {
     const { text, failed } = await run(`await desktop("find", {});\nawait desktop("fly", {});`);
     expect(failed).toBe(true);
@@ -54,7 +60,7 @@ describe("run_script", () => {
       async () => ({ content: [{ type: "text", text: "The person stopped you." }], isError: true, endsScript: true }));
     expect(calls).toHaveLength(1);
     expect(failed).toBe(true);
-    expect(text).toContain("The person stopped you.");
+    expect(text).toBe("The person stopped you.\nSteps:\n1. desktop click: refused");
   });
 
   it("stops the step that is running when the time is over, and when the request ends", async () => {

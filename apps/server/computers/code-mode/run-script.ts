@@ -30,7 +30,7 @@ export type ScriptEnd = { ok: boolean; said: string };
 
 export interface ScriptResult { ok: boolean; text: string; pictures: Picture[] }
 
-interface RunningStep { label: string; state: "running" | "done" | "failed" }
+interface RunningStep { label: string; state: "running" | "done" | "failed" | "refused" }
 
 export async function runScript(input: {
   script: string;
@@ -60,8 +60,8 @@ export async function runScript(input: {
       steps.push(listed);
       const answer = await input.runStep(ask, over.signal).catch((error: unknown): StepAnswer => ({ ok: false, error: error instanceof Error ? error.message : String(error) }));
       if (over.signal.aborted) return;
+      listed.state = "ends" in answer ? "refused" : answer.ok ? "done" : "failed";
       if ("ends" in answer) return stop(answer.ends);
-      listed.state = answer.ok ? "done" : "failed";
       if (!answer.ok) return worker.postMessage({ step, answer } satisfies ToWorker);
       pictures.push(...answer.pictures ?? []);
       worker.postMessage({ step, answer: { ok: true, value: answer.value } } satisfies ToWorker);

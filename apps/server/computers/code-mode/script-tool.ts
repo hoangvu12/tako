@@ -47,7 +47,7 @@ export async function callRunScript(args: unknown, tools: { desktop: readonly Of
     script: input.data.script, timeoutMs: input.data.timeout_ms, signal,
     runStep: async (step, stepSignal) => {
       const call = toolCallOf(step, tools.desktop);
-      return "error" in call ? { ok: false, error: call.error } : stepAnswer(await tools.call(call.name, call.arguments, stepSignal));
+      return "error" in call ? { ok: false, error: call.error } : stepAnswer(await tools.call(call.name, call.arguments, stepSignal), step.program);
     },
   });
   if (!ok) return { content: [{ type: "text", text }], isError: true };
@@ -67,10 +67,14 @@ function toolCallOf({ program, command, args }: ScriptStep, desktop: readonly Of
 
 const answered = z.object({ data: z.unknown().optional(), error: z.unknown().optional(), response: z.object({ data: z.unknown().optional() }).optional() });
 
-function stepAnswer(result: ToolResult): StepAnswer {
+function jsonIn(text: string): unknown {
+  try { return JSON.parse(text); } catch { return undefined; }
+}
+
+function stepAnswer(result: ToolResult, program: ScriptStep["program"]): StepAnswer {
   const text = result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
   if (result.endsScript) return { ends: text };
-  const structured = answered.safeParse(result.structuredContent).data;
+  const structured = answered.safeParse(result.structuredContent ?? (program === "desktop" ? jsonIn(text) : undefined)).data;
   if (result.isError) {
     const failed = z.object({ code: z.string(), message: z.string() }).safeParse(structured?.error).data;
     return { ok: false, error: failed ? `${failed.code}: ${failed.message}` : text, ...(failed ? { details: structured!.error } : {}) };

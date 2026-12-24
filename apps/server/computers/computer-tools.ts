@@ -42,11 +42,11 @@ export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToo
 
   return {
     list: (): { tools: unknown[] } => ({ tools: [...deps.desktopTools, RUN_SCRIPT_DEFINITION] }),
-    async call(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Omit<ToolResult, "endsScript">> {
-      const { endsScript: _, ...answer } = name === RUN_SCRIPT_TOOL
+    async call(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Pick<ToolResult, "content" | "isError">> {
+      const { content, isError } = name === RUN_SCRIPT_TOOL
         ? await callRunScript(args, { desktop: deps.desktopTools, call: step(turn) }, signal)
         : await onComputer(turn, name, args, signal);
-      return answer;
+      return isError ? { content, isError } : { content };
     },
   };
 }

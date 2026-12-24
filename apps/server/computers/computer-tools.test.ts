@@ -62,6 +62,11 @@ describe("a bot's calls on a computer", () => {
     expect(reached).toEqual([]);
   });
 
+  it("answers a bot once, though the program sends its data twice", async () => {
+    const { call } = computer({ target: () => ({ call: async () => ({ ...words('{"ok":true}'), structuredContent: { ok: true } }) }) });
+    expect(await call("desktop_observe", { command: "find" })).toEqual(words('{"ok":true}'));
+  });
+
   it("sends a script's browser steps to the browser", async () => {
     const { reached, call } = computer();
     await call("run_script", { script: `await browser("open", { url: "https://example.com" });` });
