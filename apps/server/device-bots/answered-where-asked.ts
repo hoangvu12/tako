@@ -239,6 +239,13 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "it asks the computer it names, which keeps its own list of the bots that may use it",
+    whyNamedIdsStayHere: "the computer is asked, not the bot's device",
+    routes: [
+      "GET /api/computer-use/([\\w-]+)(?:/bots/([\\w-]+))?", "PUT /api/computer-use/([\\w-]+)(?:/bots/([\\w-]+))?",
+    ],
+  },
+  {
     because: "read from Home by the vault",
     routes: [
       "GET /api/logins", "POST /api/logins/", "DELETE /api/logins/", "POST /api/logins/1password", "DELETE /api/logins/1password", "GET /api/logins/1password/",
