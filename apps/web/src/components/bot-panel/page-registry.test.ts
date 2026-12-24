@@ -33,10 +33,10 @@ describe("the bot panel's page registry", () => {
   });
 
   it("draws the Simple pages on their tabs: settings, what it keeps and its Library on Advanced", () => {
-    expect(SIMPLE_PAGES).toEqual(["settings", "apps", "routines", "memory", "folder", "instructions", "backups", "threads", "api", "library", "files", "document"]);
+    expect(SIMPLE_PAGES).toEqual(["settings", "routines", "memory", "folder", "instructions", "backups", "threads", "api", "library", "files", "document"]);
     const home = Object.fromEntries(SIMPLE_PAGES.map((page) => [page, PAGES[page].home]));
     expect(home).toEqual({
-      settings: "advanced", apps: "details", routines: "details",
+      settings: "advanced", routines: "details",
       memory: "advanced", folder: "advanced", library: "advanced", files: "advanced", document: "advanced",
       instructions: "details", backups: "details", threads: "details", api: "details",
     });
