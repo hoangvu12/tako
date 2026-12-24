@@ -29,11 +29,11 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   const desktop: AwakeComputer = { id: "box started at noon", program: {
     command: process.execPath, args: [FAKE], env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home }, realMouse: "always", sessionName: "tako", forget() {},
   } };
-  const asked = (): string[] => {
+  const requests = (): { tool?: string; arguments?: object; cancelled?: string }[] => {
     const file = join(home, ".agent-desktop", "asked.jsonl");
-    const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
-    return lines.map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
+    return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
   };
+  const asked = () => requests().map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
   const open = (turn: typeof ONE) => computers.open(turn, {
     awake: () => awake,
     wake: () => new Promise((resolve, reject) => wakes.push({ woken: () => { awake = desktop; resolve(desktop); }, failed: (why) => reject(new Error(why)) })),
@@ -41,7 +41,7 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   });
   const act = (args: Record<string, unknown>, { turn = ONE, signal = new AbortController().signal } = {}) => computers.target(turn)!.call("desktop_act", args, signal);
   open(ONE);
-  return { computers, open, act, asked, wakes, pointers };
+  return { computers, open, act, requests, asked, wakes, pointers };
 }
 const CLICK = { command: "click", ref_id: "@s1:e1" };
 
@@ -108,6 +108,22 @@ describe("a bot's own computer", () => {
     wakes[0]!.woken();
     expect(textOf(await act(CLICK))).toBe(DONE);
     expect(wakes).toHaveLength(1);
+  });
+
+  it("types a message of several lines as one draft, since Return would send it line by line", async () => {
+    const { act, requests, wakes } = cloudComputer();
+    const keyboard = () => requests().filter(({ tool }) => /_(focus|press|type)$/.test(tool!)).map(({ tool, arguments: args }) => [tool, args]);
+    const field = { ref_id: "@s1:e1" };
+    const lineBreak = ["desktop_press", { combo: "shift+return" }];
+    const call = act({ command: "type", ...field, text: "Hello,\n\nsee you soon.\n" });
+    await soon(() => wakes.length).toEqual(1);
+    wakes[0]!.woken();
+    expect(textOf(await call)).toBe(DONE);
+    const letter = [["desktop_type", { ...field, text: "Hello," }], lineBreak, lineBreak, ["desktop_type", { ...field, text: "see you soon.\n" }]];
+    expect(keyboard()).toEqual(letter);
+
+    await act({ command: "type", ...field, text: "\nP.S." });
+    expect(keyboard()).toEqual([...letter, ["desktop_focus", field], lineBreak, ["desktop_type", { ...field, text: "P.S." }]]);
   });
 
   it("shows whoever watches where the bot clicked", async () => {

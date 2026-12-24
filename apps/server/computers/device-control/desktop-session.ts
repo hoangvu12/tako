@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { linesToType } from "../../line-break-typing.ts";
 import type { ProgramCall } from "./desktop-tools.ts";
 
 export interface DesktopProgram {
@@ -83,6 +84,17 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
   };
 }
 
+/** With the real keyboard agent-desktop 1.4.1 types a line break as Return, which sends a message in most chat apps. */
+async function typeAsOneDraft(server: ReturnType<typeof openServer>, field: ProgramCall["arguments"], lines: readonly string[], signal: AbortSignal): Promise<DesktopAnswer> {
+  let answer = lines[0] ? null : await server.call("desktop_focus", { ref_id: field.ref_id }, signal);
+  for (const [typed, line] of lines.entries()) {
+    if (typed) answer = await server.call("desktop_press", { combo: "shift+return" }, signal);
+    if (line && !answer?.isError) answer = await server.call("desktop_type", { ...field, text: line }, signal);
+    if (answer?.isError) return typed ? { ...answer, content: [{ type: "text", text: `Only ${typed} of ${lines.length} lines were typed.` }, ...answer.content] } : answer;
+  }
+  return answer!;
+}
+
 export type DesktopSession = ReturnType<typeof openDesktopSession>;
 
 /** One agent-desktop session. `--headed` counts for a whole tool server in 1.4.1, so where the real mouse and keyboard are
@@ -102,9 +114,10 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
   return {
     async call({ name, arguments: args, headed: realMouse }: ProgramCall, signal: AbortSignal): Promise<DesktopAnswer> {
       const session = await started;
-      if (!realMouse) return first.call(name, args, signal);
+      if (!realMouse && !always) return first.call(name, args, signal);
       headed ??= openServer(program, ["--headed", `--session=${session}`]);
-      return headed.call(name, args, signal);
+      const lines = name === "desktop_type" && typeof args.text === "string" ? linesToType(args.text) : null;
+      return lines ? typeAsOneDraft(headed, args, lines, signal) : headed.call(name, args, signal);
     },
     async close(): Promise<void> {
       const session = await started.catch(() => null);
