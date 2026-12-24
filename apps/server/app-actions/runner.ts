@@ -121,34 +121,35 @@ function destinationIn(args: unknown[]): Destination {
 
 const family = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
 
-function keepOff(offLimits: OffLimits[]): (to: Destination) => void {
+function keepOff(offLimits: OffLimits[], hostsOfAccount: Set<string>): (to: Destination) => void {
   const closed = offLimits.map(({ closedPorts, atNetworks }) => {
     const addresses = new BlockList();
     for (const [address, prefixLength] of atNetworks) addresses.addSubnet(address, prefixLength, family(address));
-    return { ports: new Set(closedPorts), addresses };
+    return { closes: ({ port }: Destination, host: string) => closedPorts === "all" ? !hostsOfAccount.has(host) : closedPorts.includes(Number(port)), all: closedPorts === "all", addresses };
   });
-  const refusal = () => traffic.refused = new Refusal("wrong-input", "That address belongs to Tako itself. An app can't open it.");
+  const refusal = (all: boolean) => traffic.refused = new Refusal("wrong-input", all ? "That address is on this computer or a private network. An event only goes there when the account itself is there." : "That address belongs to Tako itself. An app can't open it.");
   return (to) => {
-    const here = closed.filter(({ ports }) => ports.has(Number(to.port)));
+    const host = (to.host || "localhost").toLowerCase(), here = closed.filter(({ closes }) => closes(to, host));
     if (!here.length) return;
-    const isClosed = (found: string) => { const [address] = found.split("%") as [string]; return here.some(({ addresses }) => addresses.check(address, family(address))); };
-    const host = to.host || "localhost";
+    const closedAt = (found: string) => { const [address] = found.split("%") as [string]; return here.findLast(({ addresses }) => addresses.check(address, family(address))); };
     if (isIP(host)) {
-      if (isClosed(host)) throw refusal();
+      const shut = closedAt(host);
+      if (shut) throw refusal(shut.all);
       return;
     }
     const find = to.lookup ?? (lookup as LookupFunction);
     to.lookup = (name, options, done) => find(name, options, (error, found, foundFamily) => {
       const addresses = ([found ?? []].flat() as (string | LookupAddress)[]).map((one) => typeof one === "string" ? one : one.address);
-      if (!error && addresses.some(isClosed)) done(refusal(), found, foundFamily);
+      const shut = error ? undefined : addresses.map(closedAt).find(Boolean);
+      if (shut) done(refusal(shut.all), found, foundFamily);
       else done(error, found, foundFamily);
     });
   };
 }
 
-function watchTraffic(secrets: string[], offLimits: OffLimits[]): void {
+function watchTraffic(secrets: string[], offLimits: OffLimits[], hostsOfAccount: Set<string>): void {
   const connect = Socket.prototype.connect as Call;
-  const refuseTako = keepOff(offLimits);
+  const refuseTako = keepOff(offLimits, hostsOfAccount);
   Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
     traffic.tried = true;
     const to = destinationIn(args);
@@ -468,6 +469,11 @@ function* sitesIn(access: unknown): Generator<string> {
   }
 }
 
+function hostsIn(access: unknown): string[] {
+  if (access && typeof access === "object") return Object.values(access).flatMap(hostsIn);
+  return typeof access === "string" ? [access, `http://${access}`].filter((one) => URL.canParse(one)).map((one) => new URL(one).hostname.replace(/^\[|\]$/gu, "").toLowerCase()) : [];
+}
+
 function sitesInPackage(): Set<string> {
   const folder = dirname(process.argv[2]!);
   const code = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => /\.[cm]?js$/u.test(name) && !name.includes("node_modules")).map((name) => readFileSync(join(folder, name), "utf8"));
@@ -642,19 +648,21 @@ async function main(): Promise<void> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   const request = JSON.parse(Buffer.concat(chunks).toString("utf8")) as RunnerInput;
-  const secrets = "access" in request ? secretsOf(request.access) : [];
+  const access = "access" in request ? request.access : {}, secrets = secretsOf(access);
+  const secretPath = request.do === "event" && request.address ? [request.address.split("/").at(-1)!] : [];
   let done = false;
   const finish = (result: RunnerAnswer) => {
     if (done) return;
     done = true;
-    if (result.do === "failed") result.message = result.message.slice(0, MAX_MESSAGE);
+    if (result.do === "failed") result.message = hide(result.message, [...secrets, ...secretPath]).slice(0, MAX_MESSAGE);
+    if (result.do === "event") result.items = JSON.parse(hide(JSON.stringify(result.items), secretPath)) as unknown[];
     sayOnStdout(hide(JSON.stringify(result), secrets), () => process.exit(0));
   };
   process.on("uncaughtException", (error) => finish(failureOf(error)));
   process.on("unhandledRejection", (error) => finish(failureOf(error)));
   closeProcess();
   keepCertificateChecks();
-  watchTraffic(secrets, request.offLimits);
+  watchTraffic(secrets, request.offLimits, new Set(hostsIn(access)));
   try {
     const exported = Object.values(createRequire(import.meta.url)(process.argv[2]!) as Json);
     const piece = exported.find((one) => isRecord(one) && typeof one.actions === "function") as Piece | undefined;

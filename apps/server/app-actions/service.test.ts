@@ -121,7 +121,7 @@ describe("running an app's action", () => {
 });
 
 describe("running an app's event", () => {
-  const event = (name: string, step: "start" | "read" | "stop", more: Partial<AppEventRun> = {}) =>
+  const event = (name: string, step: "start" | "read" | "renew" | "stop", more: Partial<AppEventRun> = {}) =>
     actions.runEvent({ app: "stand-in", event: name, step, access: access(), input: {}, memory: {}, ...more });
   const memoryOf = async (ran: ReturnType<typeof event>) => { const result = await ran; if (!result.ok) throw new Error(result.message); return result.memory; };
 
@@ -159,6 +159,26 @@ describe("running an app's event", () => {
     expect(await reads({ file: "a.json" })).not.toMatchObject(refused);
     expect(await reads({ fetch: "https://elsewhere.invalid/a.json" })).toMatchObject(refused);
     expect(await reads({ fetch: "https://files.stand-in.invalid:8443/a.json" })).toMatchObject(refused);
+  });
+
+  it("keeps an event away from this computer and private networks, unless the account itself is there", async () => {
+    const guarded = createAppActions({ dataDir, catalog: app.catalog });
+    const read = (feed?: string) => guarded.runEvent({ app: "stand-in", event: "new_note", step: "read", access: access(), input: feed ? { feed } : {}, memory: {} });
+    const inside = app.key.address.replace("127.0.0.1", "localhost");
+    expect(await read()).toMatchObject({ ok: true });
+    for (const feed of [`${inside}/inside`, `${app.key.address}/go/${encodeURIComponent(`${inside}/inside`)}`, "http://169.254.169.254/latest", "http://192.168.0.1/", "http://[64:ff9b::10.0.0.1]/"]) {
+      expect(await read(feed)).toMatchObject({ ok: false, message: expect.stringContaining("private network") });
+    }
+    expect(app.requests.map((request) => request.path)).not.toContain("/inside");
+  });
+
+  it("never repeats a routine's secret address in what went wrong or what happened", async () => {
+    const path = "a1".repeat(32), address = `https://home.example/hooks/${path}`, input = { list: "Groceries" };
+    const failed = await event("note_added", "renew", { input, address });
+    expect(failed).toMatchObject({ ok: false, message: expect.stringContaining("There is no hook for https://home.example/hooks/") });
+    const told = await event("note_added", "read", { input, address, sent: { method: "POST", headers: {}, queryParams: {}, body: { hook: address }, rawBody: "" } });
+    expect(told).toMatchObject({ ok: true, items: [{ hook: expect.stringContaining("https://home.example/hooks/") }] });
+    expect(JSON.stringify([failed, told])).not.toContain(path);
   });
 
   it("looks up what an event's setting can be", async () => {

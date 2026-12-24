@@ -47,6 +47,7 @@ afterEach(async () => {
   world.remove();
   await app.close();
   rmSync(root, { recursive: true, force: true });
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -182,8 +183,45 @@ describe("instant events", { timeout: 60_000 }, () => {
     expect(await world.afterMinutes(2)).toBeNull();
     world.addNote("Missed lamp");
     const giveBack = await takeAllPlaces(app.hooks[0]!.url);
-    await giveBack();
     expect(await world.afterMinutes(2)).toContain("Missed lamp");
+    await giveBack();
+  });
+
+  it("looks with the script after an event that was too large", async () => {
+    await moveFromScriptToInstant();
+    expect(await world.afterMinutes(2)).toBeNull();
+    world.addNote("Missed lamp");
+    expect(await statusOf(sends(app.hooks[0]!.url, { text: "x".repeat(300_000) }))).toBe(413);
+    expect(await world.afterMinutes(2)).toContain("Missed lamp");
+  });
+
+  it("starts once for an event Home sends again because the answer got lost", async () => {
+    await onLaptop.turn(true);
+    await world.save(NOTE_ADDED);
+    const send = () => home.link.call(laptop.link.id, linkRoute("instant-events-arrived", z.any(), z.any()), { id: "the-same", token: app.hooks[0]!.url.slice(-64), sent: { method: "POST", headers: { "content-type": "application/json" }, query: {}, body: '{"text":"Only once"}' } });
+    expect(await send()).toMatchObject({ status: 200 });
+    expect(await world.look()).toContain("Only once");
+    expect(await send()).toMatchObject({ status: 200 });
+    expect(await world.afterMinutes(2)).toBeNull();
+  });
+
+  it("keeps nothing when the app's package gives an answer nobody could send", async () => {
+    await onLaptop.turn(true);
+    await world.save(NOTE_ADDED);
+    expect(await statusOf(fromTheInternet(`${app.hooks[0]!.url}?challenge=odd`))).toBe(500);
+    expect(existsSync(kept(home))).toBe(false);
+  });
+
+  it("closes the addresses of a device that left, with what was kept for it", async () => {
+    await onLaptop.turn(true);
+    await world.save(NOTE_ADDED);
+    const { url } = app.hooks[0]!;
+    laptop.tailscale({ user: 2002 });
+    await vi.waitFor(() => expect(home.link.hasLeft(laptop.link.id)).toBe(true), SOON);
+    expect(await statusOf(sends(url, { text: "For nobody" }))).toBe(202);
+    await onHome.tick();
+    expect(readdirSync(kept(home))).toEqual([]);
+    expect(await statusOf(sends(url, { text: "For nobody" }))).toBe(404);
   });
 
   it("goes back to checking when it is turned off, without reporting again what the app already told", async () => {
@@ -257,27 +295,29 @@ describe("instant events", { timeout: 60_000 }, () => {
     expect(await statusOf(sends(app.hooks[0]!.url, { lookUp: "/notes/1" }))).toBe(202);
     await turnLaptop("on");
     app.acceptOnlyToken("not-yet");
-    await onHome.tick();
+    for (let minute = 0; minute < 7; minute++) await onHome.tick();
     app.acceptOnlyToken(app.key.token);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 16 * 60_000 });
     await onHome.tick();
     expect(await world.look()).toContain("When a note is added");
   });
 
-  it("hands over what it kept although a power cut left half a file beside it", async () => {
+  it("hands over what it kept although a power cut left half files beside it", async () => {
     await onLaptop.turn(true);
     await world.save(NOTE_ADDED);
     await turnLaptop("off");
     mkdirSync(kept(home), { recursive: true });
-    writeFileSync(join(kept(home), "1-half.json.1.tmp"), "{\"token");
+    for (const half of ["1-half.json", "1-half.json.1.tmp"]) writeFileSync(join(kept(home), half), "{\"token");
     expect(await statusOf(sends(app.hooks[0]!.url, { text: "While you were out" }))).toBe(202);
     await turnLaptop("on");
     await onHome.tick();
     expect(await world.look()).toContain("While you were out");
+    expect(readdirSync(kept(home))).toEqual([]);
   });
 
   it("deletes old kept events on a device that is no longer Home", async () => {
     mkdirSync(kept(laptop), { recursive: true });
-    writeFileSync(join(kept(laptop), "1-old.json"), JSON.stringify({ token: "0".repeat(64), at: 1, sent: { method: "POST", headers: {}, query: {}, body: "" } }));
+    writeFileSync(join(kept(laptop), "1-old.json"), JSON.stringify({ id: "old", token: "0".repeat(64), at: 1, sent: { method: "POST", headers: {}, query: {}, body: "" } }));
     await onLaptop.tick();
     expect(readdirSync(kept(laptop))).toEqual([]);
   });
