@@ -352,19 +352,20 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (BOT_TOOL_NAMES.has(name)) return callBotTool(name, args, context);
   if (name === "select_computer") {
     if (args.computer !== undefined) {
-      const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name one of the owner's computers; omit computer to list them." };
+      const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name a listed computer; omit computer to list them." };
       return chosen.error ? { text: String(chosen.error), isError: true } : { text: JSON.stringify(chosen) };
     }
-    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "local", "browser"].includes(args.surface))) {
-      return { text: "Choose auto, cloud, vm, local or browser; omit surface to inspect connected choices.", isError: true };
+    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
+      return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
     }
     const result = await api("/api/internal/computer/select", args.surface === undefined ? undefined : {
       method: "POST", body: JSON.stringify({ surface: args.surface }),
     });
     const options = Array.isArray(result.options) ? result.options.filter(jsonRecord) : [];
-    const none = Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true));
     const owned = args.surface === undefined ? await api("/api/internal/computer/choice") : {};
-    return { text: JSON.stringify(Array.isArray(owned.computers) && owned.computers.length ? { ...result, computers: owned.computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
+    const computers = Array.isArray(owned.computers) ? owned.computers.filter(jsonRecord) : [];
+    const none = (Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true))) && !computers.some((computer) => computer.state === "on");
+    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
   }
   if (name === "list_threads") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });

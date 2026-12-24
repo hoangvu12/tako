@@ -816,7 +816,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       }, "the echoed turn");
 
       const echo = snapshot.messages.find((m: any) => m.kind === "text" && m.text?.startsWith("echo: ")).text;
-      expect(echo).toContain("a sandboxed computer on the user's own VPS");
+      expect(echo).toContain("a sandboxed computer on the person's own VPS");
       expect(echo).toContain("vm_exec runs a shell command on this desktop");
       expect(echo).toContain("/home/cua/workspace");
       expect(echo).toContain("persistent volume");
@@ -870,7 +870,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         return completed?.status === "completed";
       }, "the routine on the existing VPS");
       const routineMessages = (await api("GET", `/api/threads/${completed.threadId}/messages?limit=100`)).body.messages;
-      expect(routineMessages.some((message: any) => message.text?.includes("a sandboxed computer on the user's own VPS"))).toBe(true);
+      expect(routineMessages.some((message: any) => message.text?.includes("a sandboxed computer on the person's own VPS"))).toBe(true);
 
       // a run reads completed a beat before its turn lets the VPS go; this checks the guard for the computers left behind
       await until(async () => !(await botById(bot.id))?.busy, "the routine's turn to let the VPS go");

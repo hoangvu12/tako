@@ -1,8 +1,15 @@
-// The person's one-time answer before a bot uses their own computer, given the way the app gives it: find the open card in
-// the conversation and answer it through the same route as the Allow once and Deny buttons.
 import { YOUR_COMPUTER_TOOL } from "../../../packages/shared/your-computer.ts";
 
 type Card = { requestId?: string; tool?: string; answered?: string; dismissed?: boolean; title?: string; subtitle?: string };
+
+const post = (url: string, body: object, headers: Record<string, string> = {}) =>
+  fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+export async function signInAsPerson(base: string): Promise<{ authorization: string }> {
+  const { code } = await (await post(`${base}/api/auth/pairing`, { label: "The person", scopes: ["admin", "client"] })).json() as { code: string };
+  const { token } = await (await post(`${base}/api/auth/pair`, { code, label: "The person" })).json() as { token: string };
+  return { authorization: `Bearer ${token}` };
+}
 
 export async function openYourComputerCard(base: string, threadId: string, timeoutMs = 20_000): Promise<Card> {
   const end = Date.now() + timeoutMs;
@@ -17,12 +24,8 @@ export async function openYourComputerCard(base: string, threadId: string, timeo
   }
 }
 
-export async function answerYourComputer(base: string, threadId: string, behavior: "allow" | "deny" = "allow"): Promise<Card> {
-  const card = await openYourComputerCard(base, threadId);
-  const response = await fetch(`${base}/api/threads/${threadId}/respond`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ requestId: card.requestId, behavior }),
-  });
+export async function answerYourComputer(base: string, threadId: string, answer: "chat" | "deny" = "chat"): Promise<void> {
+  const { requestId } = await openYourComputerCard(base, threadId);
+  const response = await post(`${base}/api/threads/${threadId}/respond`, { requestId, behavior: answer === "deny" ? "deny" : "allow" }, await signInAsPerson(base));
   if (!response.ok) throw new Error(`answering the use-your-computer card failed: ${response.status} ${await response.text()}`);
-  return card;
 }

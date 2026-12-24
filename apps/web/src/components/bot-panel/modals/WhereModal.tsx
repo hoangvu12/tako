@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { openPlaceAction, placeHasIssue, ACTIONS_IN_COMPUTER_SETTINGS } from "@/lib/place-view";
 import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
-import { usePlaceViews } from "../../PlaceChip";
+import { usePlaceViews } from "@/lib/use-place-views";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { Card, CheckRow, NavRow, SheetPane } from "../../ListRows";
 import type { PlaceActionId } from "../../../../../../packages/shared/place-view";

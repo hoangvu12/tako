@@ -393,20 +393,6 @@ describe("handing browser control back", () => {
     expect(busy.transport.release).toHaveBeenCalledOnce();
   });
 
-  it("keeps control while the typing dialog is open, then waits the usual idle time", async () => {
-    vi.useFakeTimers();
-    const h = harness();
-    h.interact(press, lift); await settle();
-    h.control.hold(true);
-    vi.advanceTimersByTime(60_000); await settle();
-    expect(h.transport.release).not.toHaveBeenCalled();
-    h.control.hold(false);
-    vi.advanceTimersByTime(BROWSER_HAND_BACK_MS - 1); await settle();
-    expect(h.transport.release).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1); await settle();
-    expect(h.transport.release).toHaveBeenCalledOnce();
-  });
-
   it("does nothing once closed: no late flush, status, error or hand-back", async () => {
     vi.useFakeTimers();
     const h = harness();

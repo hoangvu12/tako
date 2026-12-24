@@ -1,3 +1,5 @@
+import type { ComputerUnavailable } from "./computer-use.ts";
+
 export interface BotRef { botId: string; name: string }
 
 export type StoppedBy = { kind: "person" } | ({ kind: "bot" } & BotRef);
@@ -59,4 +61,5 @@ export type WireEvent =
   | { kind: "app"; state: "not-connected" | "added" | "updated" | "removed"; name: string; why?: string }
   | { kind: "routine"; state: "paused" | "stopped" | "done" | "could-not-check" | "checking-again"; name: string; at?: number; why?: string }
   | { kind: "same-name"; name: string; why?: string }
+  | { kind: "computer"; state: ComputerUnavailable | "lost" | "stopped"; name: string; why?: string }
   | { kind: "answered-for-you"; peer: BotRef };

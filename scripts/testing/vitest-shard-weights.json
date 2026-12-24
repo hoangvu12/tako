@@ -825,7 +825,6 @@
     "apps/server/workspace-backup.test.ts": 69,
     "apps/server/workspace.test.ts": 9,
     "apps/server/x-research.e2e.test.ts": 17,
-    "apps/web/src/components/BrowserPanel.test.ts": 7,
     "apps/web/src/components/ChatMarkdown.test.ts": 6,
     "apps/web/src/components/ComputerPanel.takeover.test.ts": 11,
     "apps/web/src/locales/vocabulary.test.ts": 5

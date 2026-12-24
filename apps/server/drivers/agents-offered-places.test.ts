@@ -17,9 +17,9 @@ function places(browser: boolean) {
 
 describe("select_computer's places", () => {
   it("offers the built-in browser only when the server has it on", () => {
-    expect(places(true).enum).toEqual(["auto", "cloud", "local", "browser"]);
+    expect(places(true).enum).toEqual(["auto", "cloud", "browser"]);
     expect(places(true).description).toContain("browser = built-in browser");
-    expect(places(false).enum).toEqual(["auto", "cloud", "local"]);
+    expect(places(false).enum).toEqual(["auto", "cloud"]);
     expect(places(false).description).not.toContain("browser");
     expect(AGENTS_MCP_ENV).toContain("DUSK_BUILT_IN_BROWSER");
   });

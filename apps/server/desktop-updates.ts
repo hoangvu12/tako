@@ -99,14 +99,6 @@ export function createVpsDesktopUpdater<T extends VpsUpdateTarget>(deps: {
   };
 }
 
-export const HOST_WHILE_UPDATING = "This bot's own desktop is being updated or needs updating, so it does not use this computer instead.";
-
-/** select_computer offers this computer to no bot whose own desktop awaits its update, or "auto" would land the work there. */
-export function withoutHostWhileUpdating<T extends { surface: string; available: boolean }>(options: T[], barred: boolean): T[] {
-  return barred ? options.map((option) => option.surface === "local"
-    ? { ...option, available: false, ready: false, canStart: false, canCreate: false, reason: HOST_WHILE_UPDATING } : option) : options;
-}
-
 export const LOCAL_VM_UPDATING =
   "Updating this bot's desktop to the new version, once after an app update; it usually takes a few minutes. Its durable folder and website sign-ins are kept.";
 export const LOCAL_VM_UPDATING_PROBLEM =
