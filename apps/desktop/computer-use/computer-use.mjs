@@ -31,6 +31,7 @@ function createComputerUse({ prefs, server, log }) {
     const closing = new AbortController();
     const guard = startGuard({
       file: STOP_GUARD,
+      appPid: process.pid,
       programs: [AGENT_DESKTOP],
       onOver(news) {
         const why = NEWS_OF_GUARD[news] ?? news;
@@ -79,7 +80,7 @@ function createComputerUse({ prefs, server, log }) {
     },
     state: () => ({ unavailable: isLocked() ? "locked" : null }),
     "default-browser": () => app.getApplicationInfoForProtocol("https://").then(({ path: program }) => ({ program }), () => ({ program: null })),
-    async begin({ call, chat, turn, bot, real }) {
+    async begin({ call, chat, turn, bot, real, targets }) {
       await lastGuardGone;
       const stopped = stoppedTurns.get(chat);
       if (stopped?.turn === turn) return { stopped: stopped.why };
@@ -89,7 +90,7 @@ function createComputerUse({ prefs, server, log }) {
       use ??= startUse();
       const { guard } = use;
       const bar = await sayWho(use);
-      const { id, answer } = await guard.begin(real);
+      const { id, answer } = await guard.begin(real, targets);
       if (answer === "stopped") return { stopped: stoppedTurns.get(chat).why };
       if (answer !== "go") return answer;
       if (real) bar.letClicksThrough(true);
@@ -100,7 +101,7 @@ function createComputerUse({ prefs, server, log }) {
       const { guard, bar, id, real } = calls.get(call);
       calls.delete(call);
       if (real) bar.letClicksThrough(false);
-      await guard.end(id, stays);
+      return guard.end(id, stays);
     },
     done({ chat }) {
       stoppedTurns.delete(chat);

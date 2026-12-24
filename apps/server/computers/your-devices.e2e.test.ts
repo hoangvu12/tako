@@ -221,7 +221,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
       { tool: "desktop_hover", arguments: { ref_id: "@s1:e2" } },
     ]);
     expect(asked(home)).toEqual([]);
-    const begin = { call: expect.any(String), chat: bot.threadId, turn: expect.any(String), bot: { id: bot.id, name: "Ada", color }, real: false };
+    const begin = { call: expect.any(String), chat: bot.threadId, turn: expect.any(String), bot: { id: bot.id, name: "Ada", color }, real: false, targets: [] };
     expect(shown(desk)).toEqual([{ begin }, { end: { call: expect.any(String), stays: false } }, { begin }, { end: { call: expect.any(String), stays: true } }]);
     expect(await using(bot)).toEqual({ deviceId: desk.id, name: "desktop-d", watch: "screen" });
 
@@ -313,6 +313,29 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await answerYourComputer(home.url, bot.threadId);
     expect(await saved).toEqual(done);
     expect(tools(desk).at(-1)).toBe("desktop_press");
+    await endTurn(bot);
+  });
+
+  it("may read the app's own windows there but not press or type in them", async () => {
+    const bot = await botOn(desk, "Pia");
+    const computer = await turn(bot, "Answer the question in the other chat for me");
+    const act = (input: object) => call(computer, { name: "desktop_act", arguments: input });
+    const read = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Allow" } });
+    await answerYourComputer(home.url, bot.threadId);
+    await read;
+    const keptOut = refused(expect.stringContaining("one of Tako's own windows, where only the person presses and types"));
+    for (const command of [
+      { command: "click", ref_id: "@app:e1" }, { command: "drag", from: "@s1:e1", to: "@app:e1", headed: true },
+      { command: "press", combo: "return", window_id: "w-7" }, { command: "mouse-click", window_id: "w-7", window_xy: "5,5" },
+    ]) expect(await act(command)).toEqual(keptOut);
+    for (const window of [{ app: "Tako" }, { window_id: "w-+7" }]) expect(await act({ command: "press", combo: "return", ...window })).toEqual(refused(expect.stringContaining("needs the window_id")));
+    expect(tools(desk).at(-1)).toBe("desktop_find");
+    expect((await call(computer, { name: "desktop_observe", arguments: { command: "get", ref_id: "@app:e1", property: "text" } })).failed).toBe(false);
+
+    writeFileSync(app(desk, "keeps-bots-out"), "");
+    expect(await act({ command: "mouse-click", xy: "640,520", headed: true })).toEqual(keptOut);
+    rmSync(app(desk, "keeps-bots-out"));
+    expect(await act({ command: "press", combo: "return", window_id: "w-1" })).toEqual(done);
     await endTurn(bot);
   });
 

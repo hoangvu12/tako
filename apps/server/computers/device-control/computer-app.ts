@@ -5,9 +5,12 @@ import type { DesktopApp } from "../../desktop-app.ts";
 
 type Missing = Extract<ComputerUnavailable, "no-app" | "unsupported">;
 
-const begun = z.union([z.enum(["go", "busy", "locked"]), z.strictObject({ stopped: z.enum(COMPUTER_STOPS) })]);
+const begun = z.union([z.enum(["go", "busy", "locked", "own-window"]), z.strictObject({ stopped: z.enum(COMPUTER_STOPS) })]);
+const ended = z.enum(["ended", "own-window", "stopped"]);
 const appState = z.object({ unavailable: z.enum(["locked", "unsupported"]).nullable() });
 const defaultBrowser = z.object({ program: z.string().nullable() });
+
+export type InputTarget = `w-${string}` | `p-${number}`;
 
 export interface AppCall {
   call: string;
@@ -16,6 +19,7 @@ export interface AppCall {
   bot: { id: string; name: string; color: string };
   /** The real mouse and keyboard, not only messages to a window. */
   real: boolean;
+  targets: InputTarget[];
 }
 
 export type ComputerApp = ReturnType<typeof computerApp>;
@@ -36,8 +40,8 @@ export function computerApp(app: Pick<DesktopApp, "ask" | "offers" | "onComputer
     async begin(call: AppCall): Promise<z.infer<typeof begun> | Missing> {
       return missing() ?? await ask("begin", call, begun);
     },
-    async end(call: string, stays: boolean): Promise<void> {
-      await ask("end", { call, stays }, z.unknown());
+    async end(call: string, stays: boolean): Promise<z.infer<typeof ended>> {
+      return ask("end", { call, stays }, ended);
     },
     async done(chat: string): Promise<void> {
       if (!missing()) await ask("done", { chat }, z.unknown());

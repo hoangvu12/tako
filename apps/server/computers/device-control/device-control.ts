@@ -13,10 +13,10 @@ import { sealedCall, sealedCalls } from "../../device-link/sealed-calls.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { scrubHeldSecrets } from "../../redact.ts";
 import { whyStopped, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
-import type { ComputerApp } from "./computer-app.ts";
+import type { ComputerApp, InputTarget } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
-import { DESKTOP_TOOLS, programCall, programTool } from "./desktop-tools.ts";
+import { DESKTOP_TOOLS, programCall, programTool, type ProgramCall } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
 import { computerPermissions } from "./permissions.ts";
 
@@ -28,6 +28,10 @@ const TYPING = "The person is typing on this computer, so nothing ran. Try again
 const TAKES_THE_WINDOW_IN_FRONT = ["press", "minimize", "maximize", "restore", "resize-window", "move-window"].map(programTool);
 const SHOWS_A_SECRET = "A filled password or one-time code stands on a page in this computer's browser, so no picture of the screen is taken now. Send the form there first, or try again in a minute: what was not sent is cleared by then.";
 const NAME_A_WINDOW = `On this computer that command needs window_id or app: without one it goes to the window the person has in front. Nothing happened. desktop_observe {command: "list-windows"} lists the windows.`;
+const SENT_TO_A_WINDOW = ["press", "mouse-click"].map(programTool);
+const WINDOW_ID = /^w-\d{1,18}$/;
+const NAME_THE_WINDOW = `In the background that command needs the window_id that desktop_observe {command: "list-windows"} gives, not only app. Nothing happened.`;
+const OWN_WINDOW = "That went to one of Tako's own windows, where only the person presses and types. It had no effect there. Ask them to do this step.";
 const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
 
 const wireId = z.string().min(1).max(200);
@@ -174,7 +178,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   /** Security: every call on this device goes through here, so nothing runs that the person didn't allow, can't see or can't stop. */
   async function guarded<Result>(
     { id, key, stop, limit, ...call }: CallHere,
-    how: { real: boolean; stays: boolean },
+    how: { real: boolean; stays: boolean; targets?: (use: Use) => Promise<InputTarget[]> },
     run: (use: Use, signal: AbortSignal) => Promise<Result>,
   ): Promise<Result | Answer | DeviceRefusal> {
     const signal = AbortSignal.any([stop, limit]);
@@ -184,14 +188,18 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       const refused = permissions.refusal({ bot: bot.id, chat, turn });
       if (refused) return { refused: refused === "ask" ? await unavailable() ?? refused : refused };
       const use = useFor(key, call);
-      const said = await app.begin({ call: id, chat, turn, bot, real: how.real });
+      const said = await app.begin({ call: id, chat, turn, bot, real: how.real, targets: await how.targets?.(use) ?? [] });
       if (said === "busy") return inWords(TYPING);
+      if (said === "own-window") return inWords(OWN_WINDOW);
       if (said !== "go") return { refused: said };
       began = true;
+      let result: Result;
+      let ended: Awaited<ReturnType<ComputerApp["end"]>> | void;
       try {
         signal.throwIfAborted();
-        return await run(use, signal);
-      } finally { await app.end(id, how.stays).catch(inTheLog); }
+        result = await run(use, signal);
+      } finally { ended = await app.end(id, how.stays).catch(inTheLog); }
+      return ended === "own-window" ? inWords(OWN_WINDOW) : result;
     } catch (error) {
       if (stop.reason instanceof StoppedHere) {
         const { why } = stop.reason;
@@ -202,6 +210,16 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     }
   }
 
+  /** Security: a bot that presses in the app's own windows could answer the questions that are for the person. */
+  async function inputTargets({ name, arguments: { window_id, ref_id, from, to } }: ProgramCall, { desktop }: Use): Promise<InputTarget[]> {
+    const session = await desktop?.id;
+    const processes = [ref_id, from, to].map((ref) => (session && typeof ref === "string" ? kept.pidOfElement(session, ref) : null));
+    return [
+      ...(window_id !== undefined && SENT_TO_A_WINDOW.includes(name) ? [window_id as InputTarget] : []),
+      ...processes.flatMap((process) => (process === null ? [] : [`p-${process}` as const])),
+    ];
+  }
+
   async function onDesktop(call: CallHere): Promise<Answer | DeviceRefusal> {
     const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
     if (!tool) return { refused: "older-version" };
@@ -209,7 +227,14 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const asked = programCall(tool, call.arguments);
     if ("refused" in asked) return inWords(asked.refused);
     if (TAKES_THE_WINDOW_IN_FRONT.includes(asked.name) && !asked.arguments.window_id && !asked.arguments.app) return inWords(NAME_A_WINDOW);
-    return guarded(call, { real: asked.headed, stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name) }, async (use, signal) => {
+    const { window_id } = asked.arguments;
+    const hasToNameIt = SENT_TO_A_WINDOW.includes(asked.name) && !(asked.headed && window_id === undefined);
+    if (hasToNameIt && !WINDOW_ID.test(String(window_id))) return inWords(NAME_THE_WINDOW);
+    return guarded(call, {
+      real: asked.headed,
+      stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name),
+      targets: async (use) => (tool === "desktop_act" ? inputTargets(asked, use) : []),
+    }, async (use, signal) => {
       if (asked.name === programTool("screenshot") && await browser?.showsSecret()) return inWords(SHOWS_A_SECRET);
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {

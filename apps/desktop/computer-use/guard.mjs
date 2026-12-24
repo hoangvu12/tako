@@ -2,20 +2,20 @@ import { spawn } from "node:child_process";
 import readline from "node:readline";
 
 // Node ends a child together with this process unless it is detached; this one has to stay to release what a bot holds.
-const launch = (file, programs, stdout) => spawn(file, programs, { windowsHide: true, detached: true, stdio: ["pipe", stdout, "ignore"] });
+const launch = ({ file, appPid, programs }, stdout) => spawn(file, [String(appPid), ...programs], { windowsHide: true, detached: true, stdio: ["pipe", stdout, "ignore"] });
 
 const closed = (child) => new Promise((resolve) => { child.on("close", resolve); });
 
-async function cleanUp(file, programs) {
-  const child = launch(file, programs, "ignore");
+async function cleanUp(program) {
+  const child = launch(program, "ignore");
   child.on("error", () => {});
   child.stdin.on("error", () => {});
   child.stdin.end("clean\n");
   await closed(child);
 }
 
-export function startGuard({ file, programs, onOver }) {
-  const child = launch(file, programs, "pipe");
+export function startGuard({ onOver, ...program }) {
+  const child = launch(program, "pipe");
   const answers = new Map();
   let lastId = 0;
   let isOver = false;
@@ -39,15 +39,15 @@ export function startGuard({ file, programs, onOver }) {
     answers.delete(about);
   });
   const gone = closed(child).then(async () => {
-    if (!isOver) await cleanUp(file, programs);
+    if (!isOver) await cleanUp(program);
     over("failed");
     for (const answer of answers.values()) answer("stopped");
   });
   return {
     gone,
-    async begin(real) {
+    async begin(real, targets) {
       const id = String(++lastId);
-      return { id, answer: await ask(id, `begin ${id} ${real ? "real" : "background"}`) };
+      return { id, answer: await ask(id, ["begin", id, real ? "real" : "background", ...targets].join(" ")) };
     },
     end: (id, stays) => ask(id, `end ${id} ${stays ? "stays" : "back"}`),
     barAt: ({ x, y, width, height }) => say(`bar ${x} ${y} ${width} ${height}`),
