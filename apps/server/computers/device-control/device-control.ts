@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
@@ -39,6 +40,10 @@ export type DeviceCall = Omit<z.infer<typeof deviceCall>, "id">;
 /** The call never ran. */
 export type DeviceRefusal = z.infer<typeof refusal>;
 
+function forgetSessionsOfLastRun(stateDir: string): void {
+  try { rmSync(stateDir, { recursive: true, force: true }); } catch (error) { console.warn(`[device-control] ${stateDir} stays until the next start: ${String(error)}`); }
+}
+
 export function startDeviceControl(deps: {
   link: DeviceLink;
   /** null on a device without a screen for bots */
@@ -48,6 +53,7 @@ export function startDeviceControl(deps: {
   turnEnded(turn: DeviceTurn & { from: string }): void;
 }) {
   const { link, program } = deps;
+  if (program) forgetSessionsOfLastRun(program.stateDir);
   const sessions = new Map<string, { session: DesktopSession; idle: NodeJS.Timeout }>();
   const running = new Map<string, DeviceTurn & { from: string; stop: AbortController }>();
 

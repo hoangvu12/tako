@@ -3,7 +3,13 @@ import { createInterface } from "node:readline";
 
 import type { ProgramCall } from "./desktop-tools.ts";
 
-export interface DesktopProgram { command: string; args: string[]; env: NodeJS.ProcessEnv }
+export interface DesktopProgram {
+  command: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
+  /** Where agent-desktop writes what it read from windows, for this server alone. */
+  stateDir: string;
+}
 
 export type AnswerPart = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 export interface DesktopAnswer { content: AnswerPart[]; isError: boolean }
@@ -21,7 +27,7 @@ const outcome = <T>({ content: [answer] }: DesktopAnswer) => JSON.parse(answer?.
 export const inWords = (text: string): DesktopAnswer => ({ content: [{ type: "text", text }], isError: true });
 
 function openServer(program: DesktopProgram, flags: string[] = []) {
-  const child = spawn(program.command, [...program.args, "mcp", ...flags], { env: program.env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  const child = spawn(program.command, [...program.args, "mcp", ...flags], { env: { ...program.env, AGENT_DESKTOP_HOME: program.stateDir }, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   const waiting = new Map<number, (frame: Frame | null) => void>();
   let nextId = 1;
   let ended = false;
