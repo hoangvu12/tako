@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { cn } from "@/lib/cn";
@@ -54,7 +54,7 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   const places = useKeptPlaces(bot?.id ?? ALL, [...list.value?.skills ?? []].sort((a, b) => urgency(a) - urgency(b))
     .map((skill) => ({ id: skill.id, on: Boolean(bot && switchIsOn(bot, skill)), needsButton: Boolean(skill.update) || skill.waiting === "read" })));
 
-  if (!here.value) return here.failed && <LoadFailed reload={here.reload} />;
+  if (!here.value) return here.failed && <Card><LoadFailed reload={here.reload} /></Card>;
   const { skills, shared } = list.value ?? { skills: [], shared: here.value.shared };
   const view: SkillsView = { skills, bots: everyone.filter((one) => shared || one.device?.id === deviceId), request, deviceId, saves };
   if (at === "import") return <ImportSkills found={found} request={request} />;
@@ -81,6 +81,7 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   const matches = matchesSearch(query);
   const rows = places.flatMap((place): Row[] => { const skill = skills.find((one) => one.id === place.id); return skill && matches(skill) ? [{ ...place, skill }] : []; });
   const projectRows = project.filter(matches);
+  const anyRows = rows.length > 0 || projectRows.length > 0;
   return (
     <>
       <Card>
@@ -88,21 +89,17 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
         <NavRow title={t("appSkills.link.row")} onClick={() => setAdding(true)} />
         {link}
       </Card>
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+      <Card footnote={anyRows && (bot ? t("appSkills.onlyFor", { name: bot.name }) : t("appSkills.madeByBots"))}>
+        <div className="flex items-center gap-2 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
           <SearchField value={query} onChange={setQuery} label={t("appSkills.search")} className="flex-1" />
           <SelectPill className="h-8! max-sm:h-10!" aria-label={t("appSkills.whose")} value={bot?.id ?? ALL} onChange={(picked) => onPickBot(picked === ALL ? undefined : picked)}
             options={[{ value: ALL, label: t("appSkills.allBots") }, ...everyone.map((one) => ({ value: one.id, label: one.name }))]} />
         </div>
         {!list.value ? list.failed && <LoadFailed reload={list.reload} />
-          : !rows.length && !projectRows.length ? projectKnown && (query ? <NoMatches query={query} onClear={() => setQuery("")} /> : <Card><NoteRow>{t("appSkills.none.title")}</NoteRow></Card>)
+          : !anyRows ? projectKnown && (query ? <NoMatches query={query} onClear={() => setQuery("")} /> : <NoteRow>{t("appSkills.none.title")}</NoteRow>)
           : bot ? <OneBot bot={bot} rows={rows} project={projectRows} saves={saves} />
-          : (
-            <Card footnote={t("appSkills.madeByBots")}>
-              {rows.map(({ id, skill, button }) => <SkillRow key={id} skill={skill} button={button} view={view} />)}
-            </Card>
-          )}
-      </div>
+          : rows.map(({ id, skill, button }) => <SkillRow key={id} skill={skill} button={button} view={view} />)}
+      </Card>
     </>
   );
 }
@@ -162,19 +159,28 @@ export function UpdateButton({ skill, saves }: { skill: AppSkillWire; saves: Ski
   return <button type="button" aria-label={t("appSkills.updateNamed", { name: skill.name })} aria-busy={busy || undefined} disabled={busy} className={pillCls} onClick={() => void saves.update(skill)}><ActionWord shown="update" /></button>;
 }
 
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="contents">
+      <p id={id} className="flex items-center px-[var(--row-x,8px)] pt-3 pb-1 text-[13px] leading-[18px] text-ink-secondary">{label}</p>
+      {children}
+    </div>
+  );
+}
+
 function OneBot({ bot, rows, project, saves }: { bot: Bot; rows: readonly Row[]; project: readonly ProjectSkill[]; saves: SkillSaves }) {
-  const only = t("appSkills.onlyFor", { name: bot.name });
   const drawn = (group: readonly Row[]) => group.map(({ id, skill, button }) => <SkillSwitch key={id} bot={bot} skill={skill} button={button} saves={saves} />);
   const on = rows.filter((row) => row.on), off = rows.filter((row) => !row.on);
   return (
     <>
-      {bot.deviceOffline && <OfflineText name={bot.name} device={bot.device?.name ?? ""} />}
-      {on.length > 0 && <Card footnote={!off.length && only}>{drawn(on)}</Card>}
-      {off.length > 0 && <Card label={t("appSkills.off")} footnote={only} className={on.length ? "mt-3.5" : undefined}>{drawn(off)}</Card>}
+      {bot.deviceOffline && <div><OfflineText name={bot.name} device={bot.device?.name ?? ""} /></div>}
+      {drawn(on)}
+      {off.length > 0 && <Group label={t("appSkills.off")}>{drawn(off)}</Group>}
       {project.length > 0 && (
-        <Card label={t("appSkills.fromProject")} footnote={!rows.length && only} className={rows.length ? "mt-3.5" : undefined}>
+        <Group label={t("appSkills.fromProject")}>
           {project.map((skill) => <ProjectSkillSwitch key={skill.name} bot={bot} skill={skill} saves={saves} />)}
-        </Card>
+        </Group>
       )}
     </>
   );
