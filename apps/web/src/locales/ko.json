@@ -4296,6 +4296,7 @@
   "settings.vault.noneHere": "아직 아무것도 없어요.",
   "server.botDesktop.building": "컴퓨터를 설정하고 있어요. 몇 분 정도 걸려요.",
   "server.botDesktop.strict": "이 서버에는 gVisor나 사용자 네임스페이스 리매핑이 없어서 컴퓨터가 엄격 모드로 실행됩니다. sudo를 쓸 수 없고 홈 폴더만 바꿀 수 있습니다.",
+  "server.botDesktop.unchanged": "컴퓨터를 업데이트하지 못했어요. 이전 컴퓨터는 그대로예요. 다음에 사용할 때 Tako가 다시 시도해요.",
   "server.computers.removed": "{name}이(가) 컴퓨터 목록에서 삭제되어 이 봇은 다시 '자동'으로 설정되었습니다.",
   "server.computers.autoUnreachable": "{box}에 연결할 수 없어 이 봇의 데스크톱은 {e2b}에서 실행됩니다.",
   "server.computers.autoE2bUnusable": "지금은 {e2b}을(를) 사용할 수 없어 이 봇의 데스크톱은 {box}에서 실행됩니다.",

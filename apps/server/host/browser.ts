@@ -77,6 +77,7 @@ export interface BrowserHostDeps {
   /** Chromium on this turn's assigned VPS computer. Null permits a host browser; false omits structured browsing on a
    * selected desktop without CDP. An unavailable selected computer rejects. The turn pins shared-computer ownership. */
   boxChrome?(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
+  onVirtualComputer?(turn: BrowserTurn): boolean;
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
   signingIn?(botId: string): boolean;
@@ -251,6 +252,15 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       ...(boxCdpUrl ? { attach: { cdpUrl: boxCdpUrl } } : {}),
     });
   }
+  const attachedTo = new Map<string, { cdpUrl: string; free: Promise<void> }>();
+  /** agent-browser keeps the address it was started with, so an engine on another address ends first; the computer's browser stays open. */
+  function endEngineOnOtherAddress(session: string, spec: Spec, cdpUrl: string): Promise<void> {
+    const attached = attachedTo.get(session);
+    if (attached?.cdpUrl === cdpUrl) return attached.free;
+    const free = closeBrowser(session, spec).then(() => browserRuntime.close(session));
+    attachedTo.set(session, { cdpUrl, free });
+    return free;
+  }
   async function boxChromeOf(botId: string, turn?: BrowserTurn): Promise<string | false | null> {
     if (!deps.boxChrome) return null;
     return deps.boxChrome(botId, turn);
@@ -302,7 +312,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       },
     };
   }
-  async function browserIntegration(botId: string, profile: string | undefined, turn?: BrowserTurn) {
+  async function browserIntegration(botId: string, profile: string | undefined, turn?: BrowserTurn, { connect = true } = {}) {
     const profileTarget = profile && profile !== "guest" ? browserProfilePartitionTarget(cfg, profile) : null;
     const partitionId = profile === "guest" ? "guest" : (profileTarget?.partitionId ?? "");
     const browserProfileId = profileTarget?.profileId ?? profile;
@@ -318,13 +328,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       if (turn && !isCurrent()) throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
     };
     assertCurrent();
-    const onDevice = turn !== undefined && deps.onDevice?.(turn) === true;
-    const inBox = onDevice ? null : await boxChromeOf(botId, turn);
+    const onlyLists = turn !== undefined && (deps.onDevice?.(turn) === true || (!connect && deps.onVirtualComputer?.(turn) === true));
+    const inBox = onlyLists ? null : await boxChromeOf(botId, turn);
     assertCurrent();
     if (inBox === false) return null;
     // tools that could only answer "Chrome not found" are not offered at all
-    if (!inBox && !onDevice && !(builtInBrowserEnabled(cfg) && hostBrowserUsable())) return null;
-    if (!inBox && !onDevice && onChrome()) {
+    if (!inBox && !onlyLists && !(builtInBrowserEnabled(cfg) && hostBrowserUsable())) return null;
+    if (!inBox && !onlyLists && onChrome()) {
       const { session, spec } = chromeSpec(botId, profile);
       usedBrowserSessions.set(session, spec);
       return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
@@ -335,10 +345,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       return null;
     }
     // the box's network is fenced on its own, so its Chromium takes no egress gate from this host
-    const spec = browserSessionSpec(status.binaryPath, session, browserProfileId, inBox ? undefined : await browserEgress.open(session), inBox ?? undefined);
-    await prepareBrowserSessionState(status.binaryPath, session, { env: spec.env, persistent: !onDevice && profile !== "guest" && !attachesToChrome(spec.env), isCurrent });
+    const fresh = browserSessionSpec(status.binaryPath, session, browserProfileId, inBox || onlyLists ? undefined : await browserEgress.open(session), inBox ?? undefined);
+    const used = usedBrowserSessions.get(session);
+    const spec = onlyLists && used && !chromeTarget(session, used) ? { ...fresh, env: used.env } : fresh;
+    if (inBox) await endEngineOnOtherAddress(session, spec, inBox);
+    await prepareBrowserSessionState(status.binaryPath, session, { env: spec.env, persistent: !onlyLists && profile !== "guest" && !attachesToChrome(spec.env), isCurrent });
     assertCurrent();
-    usedBrowserSessions.set(session, spec);
+    if (!onlyLists) usedBrowserSessions.set(session, spec);
     return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
   }
   /** A bot's browser as it runs or would run now, without preparing it; null while its engine is not installed. */

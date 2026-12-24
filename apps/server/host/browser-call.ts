@@ -34,7 +34,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   browserLoops: ReturnType<typeof createBrowserLoops>;
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
-  mountedVps(turn: Turn): boolean;
+  onVirtualComputer(turn: Turn): boolean;
   computerCallGate(turn: Turn, signal: AbortSignal): Promise<ControlState>;
   computerResource(turn: Turn, bot: BotRecord): string | undefined;
   botComputerControlSnapshot(botId: string, computerId?: string): { held: boolean };
@@ -53,7 +53,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, mountedVps, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, onVirtualComputer, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -84,7 +84,8 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   }
 
   async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, signal: AbortSignal): Promise<unknown> {
-    const browser = await browserIntegration(bot.id, bot.browserProfile, { threadId: turn.threadId, generation: turn.generation });
+    const browser = await browserIntegration(bot.id, bot.browserProfile, { threadId: turn.threadId, generation: turn.generation }, { connect: frame.method === "tools/call" });
+    if (!browser && onVirtualComputer(turn)) throw Object.assign(new Error("The computer's browser can't be reached right now. Try again in a moment."), { status: 503 });
     if (!browser || browser.session !== turn.browserSession) throw Object.assign(new Error("this browser profile changed; start a new turn"), { status: 409 });
     if (frame.method === "tools/call") {
       const waits = await browserSeats.take(turn, browser.session, signal); requireActive(turn);
@@ -132,7 +133,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const { name = "", arguments: args = {} } = body.params as { name?: string; arguments?: Record<string, unknown> } ?? {};
     if (name === BROWSER_GUIDE_TOOL) return browserGuide();
     const computer = body.method === "tools/call" ? device(internalCapability) : null;
-    if (computer || (body.method === "tools/call" && mountedVps(internalCapability))) {
+    if (computer || (body.method === "tools/call" && onVirtualComputer(internalCapability))) {
       const control = await computerCallGate(internalCapability, signal);
       requireActive(internalCapability);
       if (control.held) return { isError: true, content: [{ type: "text", text: controlRefusal(control) }], endsScript: true };

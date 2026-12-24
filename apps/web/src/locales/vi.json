@@ -3308,6 +3308,7 @@
   "settings.vault.noneHere": "Chưa có gì ở đây.",
   "server.botDesktop.building": "Đang thiết lập máy tính. Việc này mất vài phút.",
   "server.botDesktop.strict": "Máy này không có gVisor hay ánh xạ lại không gian tên người dùng, nên máy tính chạy ở chế độ nghiêm ngặt: không có sudo, và chỉ thư mục chính của nó có thể thay đổi.",
+  "server.botDesktop.unchanged": "Không cập nhật được máy tính. Máy cũ vẫn giữ nguyên. Tako sẽ thử lại vào lần dùng tiếp theo.",
   "server.computers.removed": "{name} đã bị xóa khỏi danh sách máy tính, nên bot này quay lại “Tự động”.",
   "server.computers.autoUnreachable": "Không kết nối được tới {box}, nên màn hình của bot này chạy trên {e2b}.",
   "server.computers.autoE2bUnusable": "Hiện không dùng được {e2b}, nên màn hình của bot này chạy trên {box}.",

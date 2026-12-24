@@ -3879,6 +3879,7 @@
   "settings.vault.noneHere": "Nada aqui ainda.",
   "server.botDesktop.building": "Configurando o computador. Isso leva alguns minutos.",
   "server.botDesktop.strict": "Esta máquina não tem gVisor nem remapeamento de namespaces de usuário, então o computador roda no modo estrito: sem sudo, e só a pasta pessoal dele pode mudar.",
+  "server.botDesktop.unchanged": "Não foi possível atualizar o computador. O antigo continua como estava. O Tako tentará de novo na próxima vez que ele for usado.",
   "server.computers.removed": "{name} foi removido dos computadores, então este bot voltou para “Automático”.",
   "server.computers.autoUnreachable": "Não foi possível acessar {box}, então a área de trabalho deste bot roda em {e2b}.",
   "server.computers.autoE2bUnusable": "Não é possível usar {e2b} agora, então a área de trabalho deste bot roda em {box}.",
