@@ -130,6 +130,7 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     expect(await ada.heard(deviceB, "Are you there? 5e2a")).toBe(false);
     await move(stork, deviceB, deviceA);
     await vi.waitFor(async () => { if (!await ada.heard(deviceA, "Are you there? 5e2a")) throw new Error("the message has not reached device-a"); }, POLL);
+    await runControlDusk(["wait", "--bot", stork.id, "--task", stork.threadId, "--timeout", "60", "--url", deviceA.url]);
 
     const { confirm } = (await api(deviceA, "GET", `/api/device-moves/${stork.id}/plan?deviceId=${deviceB.id}`)).body;
     const slow = says(deviceA, stork, "Take your time 3f8b", [{ tool: "list_waits", arguments: {}, delayMs: 15_000 }]);
