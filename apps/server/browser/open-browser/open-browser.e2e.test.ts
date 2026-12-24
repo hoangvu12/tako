@@ -310,7 +310,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
   it("leaves no script of its own going after a Stop, and a form in another tab as it was", async () => {
     const bot = await botOnDesk("Uma");
     const tick = { script: "setInterval(() => fetch('/tick'), 50); 'ticking'" };
-    const tabWith = (list: string, page: string) => /\bt\d+\b/.exec(list.split("\n").find((line) => line.includes(page))!)![0];
+    const tabWith = (list: string, page: string) => new RegExp(`"tabId":\\s*"(t\\d+)"[^}]*${page}"`).exec(list)![1];
     const { use, end } = await startTurn(bot, "Fill in the form and count");
     await afterTheYes(bot, use("open", { url: `${origin}/form` }));
     await use("fill", { selector: "[name=name]", text: "Half done" });
