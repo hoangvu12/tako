@@ -1,7 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -148,10 +147,10 @@ async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }
 
 describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_000 }, () => {
   beforeAll(async () => {
-    scratch = mkdtempSync(join(tmpdir(), "dusk-open-browser-"));
+    scratch = mkdtempSync("/tmp/dusk-open-browser-");
     await answerSite();
     linked = await launchLinkedServers(["home", "desk"], {
-      env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { DUSK_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
+      env: { XDG_RUNTIME_DIR: scratch, DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { DUSK_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {
         driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
         environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
