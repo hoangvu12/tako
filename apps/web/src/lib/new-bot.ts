@@ -65,15 +65,11 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], t
   if (choices) Object.assign(template.profile, { name: choices.name, color: choices.color });
   template.profile.name = freeName(template.profile.name!.trim(), bots);
   if (section !== undefined) template.profile.section = section;
-  const draft = new BotCreationDraft(template, () => {}, request);
+  const draft = new BotCreationDraft(template, () => {});
   const startsOnAsk = draft.bot.approvalMode === "auto" && draft.bot.computer === "local";
   if (startsOnAsk) draft.patch({ approvalMode: "ask" });
   const reportsTo = team ? reportsToFor(null, draft.bot.section, bots, team) ?? undefined : undefined;
-  try {
-    return { ...await createConfiguredBot(draft, request, undefined, undefined, undefined, reportsTo, choices?.look, choices?.body), startsOnAsk };
-  } finally {
-    draft.dispose();
-  }
+  return { ...await createConfiguredBot(draft, request, undefined, undefined, undefined, reportsTo, choices?.look, choices?.body), startsOnAsk };
 }
 
 /** New bot: a bot made at once from the New bot defaults, with its chat open and ready for the first message. */

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { BotCreationDraft, EMPTY_BOT_DEFAULTS } from "./bot-creation-draft";
-import { api } from "@/state/store";
 
 describe("isolated creation draft", () => {
   it("clears a selection without exposing a malformed null bot status", async () => {
@@ -11,19 +10,15 @@ describe("isolated creation draft", () => {
     expect(draft.export().profile.toolScope).toBeNull();
   });
   it("keeps profile and routine edits local until commitment", async () => {
-    const network = vi.fn();
-    const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn(), network as typeof api);
+    const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn());
     draft.patch({ name: "Ada", approvalMode: "full", applyToAllThreads: true });
     expect(draft.consent).toEqual({});
     await draft.request("/api/routines", { method: "POST", body: JSON.stringify({ botId: draft.id,
       name: "Status", prompt: "Check status", schedule: { type: "daily", time: "09:00", weekdays: [1] } }) });
     const template = draft.export();
-    expect(network).not.toHaveBeenCalled();
     expect(template.profile).toEqual({ name: "Ada", approvalMode: "full" });
     expect(template.routines[0]).not.toHaveProperty("botId");
     expect(template.routines[0]).not.toHaveProperty("id");
-    draft.dispose();
-    expect(network).not.toHaveBeenCalled();
   });
 
   it("makes independent copies and new routine identities for every draft", () => {
@@ -41,13 +36,11 @@ describe("isolated creation draft", () => {
     expect(second.routines[0].enabled).toBe(false);
   });
 
-  it("refuses unsupported and cross-bot operations rather than reaching the live API", async () => {
-    const network = vi.fn();
-    const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn(), network as typeof api);
+  it("refuses unsupported and cross-bot operations", async () => {
+    const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn());
     for (const path of ["/api/bots/real-bot", `/api/bots/${draft.id}/messages`, "/api/routines/real-id"]) {
       await expect(draft.request(path, { method: "POST" })).rejects.toThrow();
     }
     await expect(draft.request("/api/routines", { method: "POST", body: JSON.stringify({ botId: "real-bot" }) })).rejects.toThrow("another bot");
-    expect(network).not.toHaveBeenCalled();
   });
 });

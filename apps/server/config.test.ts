@@ -169,19 +169,6 @@ describe("configuration boundaries", () => {
     }
   });
 
-  it("keeps avatar providers and credentials separate, normalizing a router endpoint", () => {
-    const parsed = parseConfigPatch({ imageGen: {
-      provider: "custom", key: "openai-kept", customApiKey: "router-only",
-      customUrl: "http://127.0.0.1:4000/v1/", customModel: " local/image ",
-    } });
-    expect(parsed.imageGen).toEqual({ provider: "custom", key: "openai-kept", customApiKey: "router-only", customUrl: "http://127.0.0.1:4000/v1", customModel: "local/image" });
-    expect(parseStoredConfig({ imageGen: { key: "legacy" } }).imageGen).toEqual({ key: "legacy" });
-    expect(() => parseConfigPatch({ imageGen: { provider: "unknown" } })).toThrow("provider");
-    expect(() => parseConfigPatch({ imageGen: { customUrl: "https://user:secret@router.example/v1" } })).toThrow("customUrl");
-    const childEnv = { DUSK_CUSTOM_IMAGE_KEY: "must-not-reach-bot" };
-    stripWorkspaceCredentialEnv(childEnv);
-    expect(childEnv).not.toHaveProperty("DUSK_CUSTOM_IMAGE_KEY");
-  });
   it("persists a custom domain but excludes it from generic config patches", () => {
     expect(parseStoredConfig({ customDomain: "https://bots.example.com" })).toEqual({ customDomain: "https://bots.example.com" });
     expect(parseConfigPatch({ customDomain: "https://unverified.example.com", language: "en" })).toEqual({ language: "en" });
@@ -1579,7 +1566,6 @@ describe("credential env preference", () => {
     "OPENCODE_API_KEY",
     "DUSK_TTS_KEY",
     "DUSK_FISH_AUDIO_API_KEY",
-    "DUSK_OPENAI_IMAGE_KEY",
   ] as const;
   let saved: Record<string, string | undefined>;
 
@@ -1622,7 +1608,6 @@ describe("credential env preference", () => {
         box: { token: "file-box" },
         opencodeGo: { apiKey: "file-ocg" },
         tts: { key: "file-tts", fishKey: "file-fish", voice: "narrator" },
-        imageGen: { key: "file-image" },
       }),
     );
     process.env.XAI_API_KEY = "env-xai";
@@ -1630,13 +1615,11 @@ describe("credential env preference", () => {
     process.env.OPENCODE_API_KEY = "env-ocg";
     process.env.DUSK_TTS_KEY = "env-tts";
     process.env.DUSK_FISH_AUDIO_API_KEY = "env-fish";
-    process.env.DUSK_OPENAI_IMAGE_KEY = "env-image";
     const cfg = loadConfig();
     expect(cfg.xai).toEqual({ key: "env-xai", url: "https://api.example.test/v1" });
     expect(cfg).not.toHaveProperty("box");
     expect(cfg.opencodeGo).toEqual({ apiKey: "env-ocg" });
     expect(cfg.tts).toEqual({ key: "env-tts", fishKey: "env-fish", voice: "narrator" });
-    expect(cfg.imageGen).toEqual({ key: "env-image" });
   });
 
   it("uses a preset voice only when the person has not chosen one or another provider", () => {
@@ -1693,12 +1676,11 @@ describe("credential env preference", () => {
   it("falls back to the config file when the env var is unset (dev mode)", () => {
     writeFileSync(
       join(DATA_DIR, "config.json"),
-      JSON.stringify({ xai: { key: "file-xai" }, tts: { key: "file-tts" }, imageGen: { key: "file-image" } }),
+      JSON.stringify({ xai: { key: "file-xai" }, tts: { key: "file-tts" } }),
     );
     const cfg = loadConfig();
     expect(cfg.xai?.key).toBe("file-xai");
     expect(cfg.tts?.key).toBe("file-tts");
-    expect(cfg.imageGen?.key).toBe("file-image");
   });
 
   it("persists a default selection without changing the fleet or unrelated settings", () => {
@@ -2001,7 +1983,7 @@ describe("workspace credential env strip", () => {
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("BOX_TOKEN");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_TTS_KEY");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_FISH_AUDIO_API_KEY");
-    expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_OPENAI_IMAGE_KEY");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_FISH_AUDIO_API_KEY");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_BROWSER_CONNECTION");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_USER_DATA");
   });

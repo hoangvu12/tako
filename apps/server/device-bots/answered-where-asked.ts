@@ -65,7 +65,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's settings for new bots",
     routes: [
-      "GET /api/bot-defaults", "POST /api/bot-defaults/avatar",
+      "GET /api/bot-defaults",
     ],
   },
   {

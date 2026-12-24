@@ -22,8 +22,6 @@ export function nestedKeyStatus(cfg: AppConfig) {
     deepgramKey: keyStatus(cfg.tts?.deepgramKey),
     cartesiaKey: keyStatus(cfg.tts?.cartesiaKey),
     assemblyAiKey: keyStatus(cfg.tts?.assemblyAiKey),
-    openaiImageApiKey: keyStatus(cfg.imageGen?.key),
-    customImageApiKey: keyStatus(cfg.imageGen?.customApiKey),
     openaiLiveKey: keyStatus(usableLiveKey(cfg.live)),
   };
 }

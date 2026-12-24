@@ -1651,7 +1651,6 @@
   "keys.meta.desc": "Muse Wonder dahil Meta'nın Muse modelleri için. Meta Muse'u AI seçeneklerinize ekler; yeni Muse modelleri kendiliğinden görünür.",
   "keys.meta.link": "Meta Model API",
   "keys.xai.label": "xAI API anahtarı",
-  "keys.xai.desc": "xAI'ın Grok modelleri ve xAI görsel oluşturma için.",
   "keys.xai.link": "xAI konsolu",
   "keys.test": "Test et",
   "keys.testing": "Test ediliyor…",

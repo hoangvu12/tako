@@ -21,7 +21,7 @@ async function run(action: string, input: Record<string, unknown>, readOutside: 
   await actions.internal({
     method: "POST", path: DUSK_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g",
     json: (_res, status, body) => { answer = { status, body: body as { text?: string; error?: string } }; },
-    readBody: async () => ({ action, input }), ask: async () => "allow",
+    readBody: async () => ({ action, input }), ask: async () => "allow", withStoredAvatar: async (_auth, input) => input,
   });
   return answer!;
 }
@@ -37,7 +37,7 @@ it("asks nothing and changes nothing when it can't read what a setting is now", 
   const json = vi.fn();
   await actions.internal({
     method: "POST", path: DUSK_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g",
-    json, readBody: async () => ({ action: "bot.set-composio", input: { id: "b2", composio: false } }), ask: asked,
+    json, readBody: async () => ({ action: "bot.set-composio", input: { id: "b2", composio: false } }), ask: asked, withStoredAvatar: async (_auth, input) => input,
   });
   expect(json).toHaveBeenCalledWith(expect.anything(), 502, { error: expect.stringContaining("That device is asleep.") });
   expect(asked).not.toHaveBeenCalled();
@@ -55,6 +55,7 @@ it("asks for a backup in the chat the bot works in, whichever chat the bot names
   await actions.internal({
     method: "POST", path: DUSK_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g",
     json: () => {}, readBody: async () => ({ action: "backup.make", input: { botId: "b2", threadId: "elsewhere" } }), ask: async () => "allow",
+    withStoredAvatar: async (_auth, input) => input,
   });
   expect(JSON.parse(answered.mock.calls[0]![1].body!.bytes.toString())).toEqual({ botId: "b1", threadId: "t" });
 });
