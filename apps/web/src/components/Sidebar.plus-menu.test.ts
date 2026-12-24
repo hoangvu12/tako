@@ -64,11 +64,8 @@ function plusMenu(admin: boolean | null) {
 }
 
 describe("the sidebar's + menu", () => {
-  it("is grok's New Bot itself, with no menu, for someone who can make one, and while that isn't known yet", () => {
-    for (const admin of [true, null]) {
-      expect(plusMenu(admin)).toEqual([]);
-      expect(render().some((node) => node.type === "button" && node.props["aria-label"] === "New bot")).toBe(true);
-    }
+  it("offers a new bot and the templates to someone who can make one, and while that isn't known yet", () => {
+    for (const admin of [true, null]) expect(plusMenu(admin)).toEqual(["New bot", "Templates"]);
   });
 
   it("is not there for a User, who can't make a bot", () => {

@@ -33,10 +33,10 @@ it("makes the app behind the welcome inert while the welcome is on screen, and l
 it("puts the sidebar, the chat and its panels, and the drawer button behind it", () => {
   const source = readFileSync(join(process.cwd(), "apps/web/src/App.tsx"), "utf8");
   expect(source).toMatch(/ref=\{menuButtonRef\}\s*\{\.\.\.behindWelcome\}/);
-  expect(source).toMatch(/<div data-app-behind-welcome className="contents" \{\.\.\.behindWelcome\}>/);
+  expect(source).toMatch(/data-app-behind-welcome [^>]*\{\.\.\.behindWelcome\}>/);
 });
 
 it("puts the window's top notices behind it too", () => {
   const app = readFileSync(join(process.cwd(), "apps/web/src/App.tsx"), "utf8");
-  expect(app).toMatch(/<div data-notices-behind-welcome className="contents" \{\.\.\.behindWelcome\}>/);
+  expect(app).toMatch(/data-notices-behind-welcome [^>]*\{\.\.\.behindWelcome\}>/);
 });

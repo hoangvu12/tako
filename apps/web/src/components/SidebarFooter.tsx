@@ -17,7 +17,7 @@ export function SidebarFooter({ rail, archived }: { rail: boolean; archived?: Ar
   const placeError = (className: string) => place.error ? <p role="alert" className={cn("text-danger", className)}>{place.error}</p> : null;
   if (rail) {
     return (
-      <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-2 pb-4 pt-2">
+      <div data-sidebar-rail-footer="" className="relative flex flex-col items-start gap-2 pb-4 pl-5 pt-2">
         <SpotView round state={spot} />
         <ConnectAppsButton circle apps={apps} />
         <SidebarProfileMenu iconOnly rail simple={account} />
