@@ -736,26 +736,3 @@ html[data-mobile-glass] .dusk-mobile [data-phone-bot-page="routine"] [data-routi
   font-size: 15px;
   font-weight: 500;
 }
-
-html[data-mobile-glass] .dusk-mobile [data-phone-bot-page="routine-edit"] [data-routine-form] {
-  gap: 16px;
-  padding: 16px;
-  border-radius: 26px;
-  background-color: var(--m-ios-card);
-}
-html[data-mobile-glass] .dusk-mobile [data-phone-bot-page="routine-edit"] [data-routine-form] input:not([type="checkbox"]),
-html[data-mobile-glass] .dusk-mobile [data-phone-bot-page="routine-edit"] [data-routine-form] textarea {
-  min-height: 42px;
-  border-radius: 12px;
-  background-color: color-mix(in srgb, var(--color-ink) 6%, transparent);
-  padding: 10px 12px;
-  font-size: 16px;
-  line-height: 22px;
-}
-html[data-mobile-glass] .dusk-mobile [data-phone-bot-page="routine-edit"] [data-routine-form] > div:last-child button {
-  min-height: 40px;
-  padding-inline: 18px;
-  border-radius: 9999px;
-  font-size: 15px;
-  font-weight: 500;
-}

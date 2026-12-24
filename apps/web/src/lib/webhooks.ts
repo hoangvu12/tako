@@ -1,5 +1,5 @@
 import type { LocaleKey } from "@/locales";
-import type { WebhookAttempt, WebhookTrigger, WebhookTriggerInput } from "../../../../packages/shared/webhooks";
+import type { WebhookAttempt } from "../../../../packages/shared/webhooks";
 
 export type {
   WebhookTrigger,
@@ -14,15 +14,6 @@ export interface WebhookCredential {
   endpointUrl: string;
   secret: string;
   url: string;
-}
-
-export function webhookActivationDefaults(
-  webhook?: Pick<WebhookTrigger, "enabled" | "verificationPending">,
-): Pick<WebhookTriggerInput, "enabled" | "verificationPending"> {
-  return {
-    enabled: webhook?.enabled ?? true,
-    verificationPending: webhook?.verificationPending ?? false,
-  };
 }
 
 /** Must match the server's DEFAULT_MAX_PENDING_RUNS. */

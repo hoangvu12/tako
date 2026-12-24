@@ -38,6 +38,16 @@ describe("the right side", () => {
     expect(side(after(start, open(design), open(page), open(design)))).toMatchObject({ tabs: ["bot", "design", "document"], front: "design" });
   });
 
+  it("opens a routine beside its bot's chat from wherever it is named, and brings its tab to the front the next time", () => {
+    const routines = [{ id: "r1", botId: "bo", name: "Morning summary" }] as unknown as AppState["routines"];
+    const opened = after({ ...start, routines, activeView: "files" }, { type: "openRoutine", routineId: "r1" });
+    expect(opened).toMatchObject({ selectedId: "bo", activeView: "chat" });
+    expect(side(opened)).toEqual({ tabs: ["bot", "routine"], front: "routine", shown: true });
+    expect(side(after(opened, open(helper), { type: "openRoutine", routineId: "r1", botId: "bo" }))).toEqual({ tabs: ["bot", "routine", "helper"], front: "routine", shown: true });
+    expect(after(start, { type: "openRoutine", routineId: "gone" })).toBe(start);
+    expect(after(start, { type: "openRoutine", routineId: "r1", botId: "deleted" })).toBe(start);
+  });
+
   it("goes back to the tab seen before when the front one closes, and never closes the bot's own", () => {
     const three = after(start, open(design), open(page), open(helper), { type: "frontTab", id: tabId(design) }, { type: "frontTab", id: tabId(helper) });
     expect(side(after(three, close(helper))).front).toBe("design");
