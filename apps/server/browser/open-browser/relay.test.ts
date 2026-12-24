@@ -108,6 +108,20 @@ it("lets a page do what the bots' tools need, and nothing that reaches the perso
   expect(received.map(({ method }) => method).filter((method) => /^(Network|Storage|Browser|Page)/.test(method))).toEqual(["Page.navigate"]);
 });
 
+it("opens web addresses only", async () => {
+  const { address, received } = await openBrowserIn(folderForAddresses());
+  const { call } = await connect(botAddress(address, PAINTER));
+  const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+  const open = async (url: string) => [await call("Target.createTarget", { url }), await call("Page.navigate", { url }, sessionId)].map(({ error }) => error?.message);
+
+  for (const url of ["https://example.com/", "http://localhost:3000/", "about:blank"]) expect(await open(url), url).toEqual([undefined, undefined]);
+  received.length = 0;
+  for (const url of ["file:///C:/Users/", "chrome://settings/", "view-source:https://example.com/", "data:text/html,hello", "javascript:1", "example.com"]) {
+    expect(await open(url), url).toEqual(Array(2).fill("In the person's browser you can open web addresses only: http and https."));
+  }
+  expect(received).toEqual([]);
+});
+
 it("ends a connection that sends something else than commands, and only that one", async () => {
   const { address } = await openBrowserIn(folderForAddresses());
   const [broken, other] = [await connect(botAddress(address, PAINTER)), await connect(botAddress(address, WRITER))];

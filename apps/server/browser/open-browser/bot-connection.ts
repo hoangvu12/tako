@@ -33,6 +33,11 @@ const PAGE_METHODS = new Set([
   "Target.setAutoAttach",
 ]);
 
+function onlyWeb(address: unknown): void {
+  const { protocol = "", href = "" } = URL.parse(String(address)) ?? {};
+  if (!["http:", "https:"].includes(protocol) && href !== "about:blank") throw new Refusal("In the person's browser you can open web addresses only: http and https.");
+}
+
 export interface BotConnectionDeps {
   bot: { id: string; name: string };
   userAgent: string;
@@ -146,6 +151,7 @@ export class BotConnection {
       case "Target.getTargets":
         return { targetInfos: await this.#ownTabs() };
       case "Target.createTarget":
+        onlyWeb(params.url);
         return this.#ask(method, { url: params.url, group: this.#deps.bot.name });
       case "Target.setAutoAttach":
         this.#attachesNewTabs = params.autoAttach === true;
@@ -171,6 +177,7 @@ export class BotConnection {
     if (!this.#sessions.has(sessionId)) throw new Refusal("Session with given id not found.");
     if (method === "Page.bringToFront") return {};
     if (!PAGE_METHODS.has(method)) throw new Refusal(`${method} is not available in the person's browser`);
+    if (method === "Page.navigate") onlyWeb(params.url);
     if (method === "Page.captureScreenshot") return this.#captureHiddenTab(params, sessionId);
     if (method === "Page.startScreencast") this.#pictured.add(sessionId);
     if (method === "Page.stopScreencast") this.#pictured.delete(sessionId);
