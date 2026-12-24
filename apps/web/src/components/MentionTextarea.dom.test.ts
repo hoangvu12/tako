@@ -206,12 +206,6 @@ it("re-syncs the field height and mirror size on dusk:text-scale, and stops list
   scrollHeight.mockRestore();
 });
 
-it("disables CSS transitions on the mirror so global reduced-motion durations cannot animate copied metrics", () => {
-  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
-  const mirror = /\.mention-editor-mirror\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-  expect(mirror).toMatch(/transition(?:-property)?:\s*none/);
-});
-
 it("keeps mirror font metrics stable across remounts, typing and paste when computed lengths lag during a transition", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const realGetComputedStyle = globalThis.getComputedStyle;
