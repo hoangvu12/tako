@@ -98,7 +98,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
   it("where a bot keeps the connected account it followed, until any device disconnects that account", async () => {
     const connect = async (label: string) => {
       const { status, body } = await api<{ account: ConnectedAccount }>(laptopC, "/api/connectors/apps/gmail/key", { method: "POST", body: { label, values: apps.key } });
-      expect(status, JSON.stringify(body)).toBe(200);
+      expect(status, JSON.stringify(body)).toBe(201);
       return body.account.id;
     };
     const studio = await connect("Studio");
@@ -115,7 +115,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
 
   it("where a bot keeps the app's own server it used, until that server is removed", async () => {
     for (const name of ["linear", "linear-2"]) {
-      const { status, body } = await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.linear.app/mcp", enabled: false } });
+      const { status, body } = await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.linear.app/mcp", enabled: true } });
       expect(status, JSON.stringify(body)).toBeLessThan(300);
     }
     await takeDefault("mcp-linear", "linear-2");

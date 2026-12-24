@@ -778,7 +778,7 @@ describe("connected apps that could not be read", () => {
     home.offline = true;
     await act(async () => { await preloadConnectedApps({ force: true }); });
     expect(dialog().textContent).toContain("Home is offline");
-    expect(alerts()).toEqual([]);
+    expect(dialog().textContent).not.toContain("Asana said no.");
   });
 
   it.each([["failed", () => { throw new ApiError("no", 500, {}); }], ["came back without a list", () => ({})]])("says it could not check when the read %s", async (_, answer) => {

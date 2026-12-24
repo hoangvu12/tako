@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { appAccountGroups, chosenAppAccount, withChosenAppAccounts } from "./mcp-app-accounts.ts";
+import { serverNamesByApp, chosenAppAccount, withChosenAppAccounts } from "./mcp-app-accounts.ts";
 import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
 import { parseMcpServerMutation, parseStoredMcpServer, listMcpServers } from "./mcp-registry.ts";
 
@@ -10,7 +10,7 @@ const none = { defaults: {}, bots: {} };
 
 describe("app accounts", () => {
   it("groups the servers of each app it knows, in the order they were added", () => {
-    const groups = appAccountGroups({ notion, linear, "notion-2": notion, shop: { command: "node" } });
+    const groups = serverNamesByApp({ notion, linear, "notion-2": notion, shop: { command: "node" } });
     expect([...groups]).toEqual([["notion", ["notion", "notion-2"]], ["linear", ["linear"]]]);
   });
 
