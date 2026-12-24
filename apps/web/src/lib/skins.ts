@@ -1,4 +1,5 @@
 import { hasPriorRun } from "./prior-run";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const SKIN_IDS = [
   "midnight",
@@ -90,18 +91,9 @@ export function resolveSkin(choice: SkinChoice, prefersDark = systemPrefersDark(
   return prefersDark ? THEME_SKINS.dark : THEME_SKINS.light;
 }
 
-// With storage blocked the localStorage getter itself throws, and `typeof` alone doesn't shield it.
-function getStore(): Storage | undefined {
-  try {
-    return typeof localStorage === "undefined" ? undefined : localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function readSkinChoice(): SkinChoice {
   try {
-    const store = getStore();
+    const store = savedHereIfAllowed();
     if (store && store.getItem(GROK_MOVE_KEY) == null) {
       store.setItem(GROK_MOVE_KEY, "1");
       store.setItem(KEY, DEFAULT_SKIN_CHOICE);
@@ -168,7 +160,7 @@ export function wearSkin(value: unknown): void {
 
 export function applySkinChoice(choice: SkinChoice): void {
   try {
-    getStore()?.setItem(KEY, choice);
+    savedHereIfAllowed()?.setItem(KEY, choice);
   } catch {
   }
   followSystem(choice === "system");

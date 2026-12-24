@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { savedHere } from "@/lib/saved";
 
 /** Must equal Tailwind `gap-3` on the transcript stack. */
 export const TRANSCRIPT_GAP = "0.75rem";
@@ -106,7 +107,7 @@ export const FIELD_KEY = "dusk-composer-height";
 
 function storedField(): number | null {
   try {
-    const stored = Number(globalThis.localStorage?.getItem(FIELD_KEY));
+    const stored = Number(savedHere()?.getItem(FIELD_KEY));
     if (Number.isFinite(stored) && stored > FIELD_MIN) return Math.round(stored);
   } catch {
   }
@@ -143,8 +144,8 @@ export function setComposerFieldHeight(next: number | null, max: number, keep = 
   }
   if (keep) {
     try {
-      if (value === null) globalThis.localStorage?.removeItem(FIELD_KEY);
-      else globalThis.localStorage?.setItem(FIELD_KEY, String(value));
+      if (value === null) savedHere()?.removeItem(FIELD_KEY);
+      else savedHere()?.setItem(FIELD_KEY, String(value));
     } catch {
     }
   }

@@ -1,13 +1,15 @@
 import type { MobileConnectionRecord } from "../../../../packages/shared/mobile-link";
 import { CONNECTIONS_KEY } from "./connection/connections";
+import type { SavedName } from "@/lib/saved-names";
 import type { MobilePlatform } from "./platform";
 
 const OLD = "omb.";
+const isOld = (key: string): key is `omb.${string}` => key.startsWith(OLD);
 const NEW = "dusk.";
 /** set once a launch finds nothing left to move, so later launches skip the Keychain listing */
 export const LEGACY_MOVED_KEY = "dusk.mobile.legacyMoved";
 
-const renamed = (key: string) => (key.startsWith(OLD) ? NEW + key.slice(OLD.length) : key);
+const renamed = (key: string) => (isOld(key) ? NEW + key.slice(OLD.length) : key) as SavedName;
 
 function records(json: string | null): MobileConnectionRecord[] {
   try {
@@ -36,7 +38,7 @@ export async function moveLegacyStorage(platform: Pick<MobilePlatform, "prefs" |
     if ((await platform.secrets.get(next)) === null) await platform.secrets.set(next, value);
     await legacy!.remove(key);
   }
-  for (const key of (prefKeys ?? []).filter((one) => one.startsWith(OLD))) {
+  for (const key of (prefKeys ?? []).filter(isOld)) {
     const value = await platform.prefs.get(key);
     if (value === null) continue;
     const next = renamed(key);

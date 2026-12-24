@@ -7,32 +7,33 @@ import type { MobileConnectionRecord, MobileOpenTarget } from "../../../../packa
 import { PHONE_ACTION } from "../../../../packages/shared/phone-activity";
 import { phoneActionFrom, type PhoneAction } from "./phone-actions";
 import type { MobilePlatform } from "./platform";
+import { savedInWindow } from "@/lib/saved";
 
 const HELD_KEY = "dusk.mobile.phoneAction.held";
 
 function hold(action: PhoneAction): string | null {
   try {
     const value = JSON.stringify(action);
-    sessionStorage.setItem(HELD_KEY, value);
+    savedInWindow().setItem(HELD_KEY, value);
     return value;
   } catch { return null; }
 }
 
 function discard(value: string): void {
-  try { if (sessionStorage.getItem(HELD_KEY) === value) sessionStorage.removeItem(HELD_KEY); } catch {}
+  try { if (savedInWindow().getItem(HELD_KEY) === value) savedInWindow().removeItem(HELD_KEY); } catch {}
 }
 
 /** A notification tap, a push's button or a link is waiting to be done at launch, here or held across a reload to
  * another place: the chat the app was left on is not reopened over it. */
 export function launchOpening(platform: Pick<MobilePlatform, "launchOpens">): boolean {
-  try { if (sessionStorage.getItem(HELD_KEY)) return true; } catch { /* storage off */ }
+  try { if (savedInWindow().getItem(HELD_KEY)) return true; } catch { /* storage off */ }
   return platform.launchOpens?.() ?? false;
 }
 
 function takeHeld(): PhoneAction | null {
   try {
-    const saved = sessionStorage.getItem(HELD_KEY);
-    sessionStorage.removeItem(HELD_KEY);
+    const saved = savedInWindow().getItem(HELD_KEY);
+    savedInWindow().removeItem(HELD_KEY);
     if (!saved) return null;
     const value = JSON.parse(saved) as Partial<PhoneAction>;
     if (!value || typeof value !== "object" || !value.target || typeof value.target !== "object") return null;

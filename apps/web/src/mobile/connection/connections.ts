@@ -13,7 +13,7 @@ import { asleepAnswer, wakingAnswer } from "@/lib/cloud-power";
 export type WorkspaceTransport = PhoneTransport & { asleep?: true };
 
 /** where a phone keeps the `routeKey` of the route that last reached a place */
-const lastRouteKey = (id: string) => `dusk.mobile.route.${id}`;
+const lastRouteKey = (id: string) => `dusk.mobile.route.${id}` as const;
 
 function placeRoutes(record: MobileConnectionRecord): MobileTransport[] {
   if (record.via) return mobileTransports(record.via);

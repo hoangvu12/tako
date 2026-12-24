@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { PHONE_AREAS, loadReleases, notesForUpdate, updateToTell, updateTold, updatedThisLaunch, type Release } from "@/lib/release-notes";
 import { usePlatform } from "./platform";
 import { WhatsNewPage } from "./sheets/UpdatesPage";
+import { savedHere } from "@/lib/saved";
 
 const RELEASE_KEY = "dusk-whats-new:phone-release";
 
@@ -14,14 +15,14 @@ export function PhoneUpdatedLine() {
   useEffect(() => {
     const updated = updatedThisLaunch("phone", platform.appVersion);
     let said: string | null = null;
-    try { said = localStorage.getItem(RELEASE_KEY); } catch { /* shows the newest only */ }
+    try { said = savedHere().getItem(RELEASE_KEY); } catch { /* shows the newest only */ }
     if (!updated && !updateToTell("phone", null, null)) return;
     let active = true;
     void loadReleases({ native: platform.native }).then((all) => {
       const newest = all[0]?.version;
       if (!active || !newest) return;
       const due = updateToTell("phone", updated ? newest : null, said);
-      if (updated) { try { localStorage.setItem(RELEASE_KEY, newest); } catch { /* the next update starts from the same release */ } }
+      if (updated) { try { savedHere().setItem(RELEASE_KEY, newest); } catch { /* the next update starts from the same release */ } }
       if (!due) return;
       const releases = notesForUpdate(all, PHONE_AREAS, due.from, due.to);
       if (!releases.length) return;

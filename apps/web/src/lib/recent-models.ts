@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { parseStarred } from "./starred-models";
+import { savedHere } from "@/lib/saved";
 
 /** The models picked last on this device, newest first, as starKeys. */
 export const RECENT_MODELS_KEY = "duskbot.recentModels.v1";
@@ -15,7 +16,7 @@ let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: 
 
 function snapshot(): readonly string[] {
   let raw: string | null = null;
-  try { raw = localStorage.getItem(RECENT_MODELS_KEY); } catch { /* storage blocked */ }
+  try { raw = savedHere().getItem(RECENT_MODELS_KEY); } catch { /* storage blocked */ }
   if (raw !== cache.raw) cache = { raw, list: parseStarred(raw) };
   return cache.list;
 }
@@ -34,7 +35,7 @@ function subscribe(onChange: () => void): () => void {
 export function noteRecentModels(...keys: string[]): void {
   const next = keys.reduce<readonly string[]>((list, key) => withRecent(list, key), snapshot());
   try {
-    localStorage.setItem(RECENT_MODELS_KEY, JSON.stringify(next));
+    savedHere().setItem(RECENT_MODELS_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event(CHANGED));
   } catch { /* storage blocked */ }
 }

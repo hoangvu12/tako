@@ -5,11 +5,12 @@ import { usePlaces } from "@/lib/places";
 import { GrokDialog, mdPrimaryCls, mdSecondaryCls } from "./ui/GrokDialog";
 import { Icon } from "./Icon";
 import { deviceWord } from "./vps-link/parts";
+import { savedHere } from "@/lib/saved";
 
 const SEEN = "dusk-mac-empty-seen";
 const watchers = new Set<() => void>();
 function seenPlaces(): string {
-  try { return localStorage.getItem(SEEN) ?? "[]"; } catch { return "[]"; }
+  try { return savedHere().getItem(SEEN) ?? "[]"; } catch { return "[]"; }
 }
 /** A damaged saved list reads as none seen: it is read while rendering, so a throw here would crash every launch. */
 export function seenIds(raw: string): string[] {
@@ -21,7 +22,7 @@ export function seenIds(raw: string): string[] {
 function markSeen(id: string): void {
   try {
     const list = seenIds(seenPlaces()).filter((entry) => entry !== id);
-    localStorage.setItem(SEEN, JSON.stringify([...list, id].slice(-20)));
+    savedHere().setItem(SEEN, JSON.stringify([...list, id].slice(-20)));
   } catch { /* storage full or off */ }
   for (const watch of watchers) watch();
 }

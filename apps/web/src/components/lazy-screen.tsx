@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
+import { savedInWindow } from "@/lib/saved";
 
 // Not React.lazy: it suspends on every first render even with the chunk loaded (React holds a commit after a fallback
 // up to 300 ms) and rethrows a failed import on every render. Chromium keeps a failed import() in its module map and
@@ -52,9 +53,9 @@ const RELOADED_KEY = "duskbot.screenReload";
 // second failure within a minute shows the notice
 function reloadOnce(name: string) {
   try {
-    const last = Number(sessionStorage.getItem(RELOADED_KEY) ?? 0);
+    const last = Number(savedInWindow().getItem(RELOADED_KEY) ?? 0);
     if (Date.now() - last < 60_000) return;
-    sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    savedInWindow().setItem(RELOADED_KEY, String(Date.now()));
   } catch {
     return;
   }

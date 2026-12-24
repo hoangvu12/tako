@@ -2,13 +2,14 @@
 // (apps/web/src/mobile/MobileApp.tsx), so shared code never imports the native plugins.
 import { desktopCapabilitiesNow } from "../desktop";
 import type { DeviceSpeaker } from "../device-voice";
+import type { SavedName } from "../saved-names";
 import type { VoiceBridge } from "./bridge";
 import type { SystemEngine, VoiceDevice } from "./engines";
 
 export interface PhoneSecrets {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string): Promise<void>;
-  remove(key: string): Promise<void>;
+  get: (key: SavedName) => Promise<string | null>;
+  set: (key: SavedName, value: string) => Promise<void>;
+  remove: (key: SavedName) => Promise<void>;
 }
 
 export interface PhoneVoice {
@@ -20,7 +21,7 @@ export interface PhoneVoice {
   /** Keychain or Keystore. */
   secrets: PhoneSecrets;
   /** The app's own preferences, which outlast the web view's storage; absent in a build without them. */
-  prefs?: { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void> };
+  prefs?: { get: (key: SavedName) => Promise<string | null>; set: (key: SavedName, value: string) => Promise<void> };
   /** Opens the app's page in the phone's Settings, for a refused microphone. */
   openSettings?(): Promise<void>;
 }

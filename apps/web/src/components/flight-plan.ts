@@ -1,14 +1,14 @@
 import { SEND_FLIGHT_MS, SEND_MOTION, glideOffset } from "@/hooks/use-arrival-flow";
 import { sendFlyer, type FlightTarget } from "@/lib/composer-words";
+import { savedHere } from "@/lib/saved";
 
 type Rect = FlightTarget["bubble"];
 
-const GAP_KEY = "dusk.sendRestGapBelow";
 const OWN_BUBBLE = "[role=log] [data-own-row] > [data-chat-bubble].chat-bubble-user";
 
 /** The list ends at a different height over the composer with the keyboard up, so each keeps its own gap. */
-const gapKey = (): string =>
-  globalThis.document?.querySelector<HTMLElement>("[data-keyboard]")?.dataset.keyboard === "open" ? `${GAP_KEY}.keyboard` : GAP_KEY;
+const gapKey = () =>
+  globalThis.document?.querySelector<HTMLElement>("[data-keyboard]")?.dataset.keyboard === "open" ? "dusk.sendRestGapBelow.keyboard" : "dusk.sendRestGapBelow";
 
 const restGaps = new Map<string, number>();
 
@@ -17,7 +17,7 @@ function storedGap(): number | null {
   const known = restGaps.get(key);
   if (known !== undefined) return known;
   try {
-    const stored = Number(globalThis.localStorage?.getItem(key));
+    const stored = Number(savedHere()?.getItem(key));
     return Number.isFinite(stored) && stored > 0 ? stored : null;
   } catch {
     return null;
@@ -40,7 +40,7 @@ export function noteRestingBubble(bubble: Rect): void {
   const key = gapKey();
   if (!(gap > 0) || gap > 600 || gap === restGaps.get(key)) return;
   restGaps.set(key, gap);
-  try { globalThis.localStorage?.setItem(key, String(Math.round(gap * 10) / 10)); } catch { /* private mode */ }
+  try { savedHere()?.setItem(key, String(Math.round(gap * 10) / 10)); } catch { /* private mode */ }
 }
 
 /** How far the list holding `log` still has to scroll to show its end. Its own scroller, never the wrapper that clips the

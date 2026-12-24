@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHere } from "@/lib/saved";
 
 export interface ElsewherePlace { id: string; name: string }
 /** `chosen`: the person picked where this app opens at least once (a place or this computer), so the page no longer offers
@@ -60,10 +61,10 @@ export function macEmptyFrom({ view, empty, screen, counts }: { view: ElsewhereV
 const CHOSEN = "dusk-places-chosen";
 /** The same choice kept on this page, for an app whose main does not keep it yet. */
 export function placesChosenHere(): boolean {
-  try { return localStorage.getItem(CHOSEN) === "1"; } catch { return false; }
+  try { return savedHere().getItem(CHOSEN) === "1"; } catch { return false; }
 }
 export function choosePlacesHere(): void {
-  try { localStorage.setItem(CHOSEN, "1"); } catch { /* storage off: main keeps it */ }
+  try { savedHere().setItem(CHOSEN, "1"); } catch { /* storage off: main keeps it */ }
 }
 
 let macEmpty: ElsewherePlace | null = null;
@@ -89,12 +90,12 @@ export function dismissKey(screen: ElsewhereScreen): string {
 const DISMISSED = "dusk-elsewhere-dismissed";
 export function dismissedPlaces(): string[] {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(DISMISSED) ?? "[]");
+    const kept: unknown = JSON.parse(savedHere().getItem(DISMISSED) ?? "[]");
     return Array.isArray(kept) ? kept.filter((entry): entry is string => typeof entry === "string") : [];
   } catch { return []; }
 }
 export function dismissPlace(key: string): void {
-  try { localStorage.setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch { /* storage full or off */ }
+  try { savedHere().setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch { /* storage full or off */ }
 }
 
 /** Dev builds, or any build with localStorage "dusk-dev-tools" set to "1"; never a test preview, which renders the app as it
@@ -102,5 +103,5 @@ export function dismissPlace(key: string): void {
 export function devToolsShown(): boolean {
   if (import.meta.env.VITE_DUSK_DEV_TOOLS === "0") return false;
   if (import.meta.env.DEV) return true;
-  try { return localStorage.getItem("dusk-dev-tools") === "1"; } catch { return false; }
+  try { return savedHere().getItem("dusk-dev-tools") === "1"; } catch { return false; }
 }

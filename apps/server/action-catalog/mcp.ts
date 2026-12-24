@@ -41,7 +41,7 @@ export const MCP: readonly Action[] = [
   action("email.disconnect", "DELETE /api/email/accounts/:address", "Disconnect a mailbox", {}, { risk: "approval" }),
   action("messenger.list", "GET /api/bots/:id/messengers", "See a bot's chat apps", {}, { risk: "everyday" }),
   action("messenger.get", "GET /api/bots/:id/messengers/:platform", "See one of a bot's chat apps", {}, { risk: "everyday" }),
-  action("messenger.connect-token", "PUT /api/bots/:id/messengers/:platform", "Connect a Telegram or Discord bot token", { token: z.string() }, { risk: "approval", personOnly: "The person's own message to the bot" }),
+  action("messenger.connect-token", "PUT /api/bots/:id/messengers/:platform", "Connect a Telegram or Discord bot token", { token: z.string() }, { risk: "approval", personOnly: { spot: "message-to-the-bot" } }),
   action("messenger.allow", "POST /api/bots/:botId/messengers/:platform/allowed", "Let a group talk to a bot on its chat app", { id: z.string() }, { risk: "approval" }),
   action("messenger.remove-access", "DELETE /api/bots/:id/messengers/:platform/allowed/:groupId", "Put a group out of a bot's chat app", {}, { risk: "approval" }),
   action("messenger.disconnect", "DELETE /api/bots/:id/messengers/:platform", "Disconnect a chat app", {}, { risk: "approval" }),

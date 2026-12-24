@@ -1,4 +1,5 @@
 import type { MobilePlatform } from "./platform";
+import { savedHere } from "@/lib/saved";
 
 /** the system body size at the default Larger Text setting, in css px */
 const DEFAULT_BODY_PX = 17;
@@ -31,7 +32,7 @@ export function textScale(size: TextSize, kind: MobilePlatform["kind"], measure:
 
 export function readTextSize(): TextSize {
   try {
-    const value = localStorage.getItem(KEY);
+    const value = savedHere().getItem(KEY);
     return TEXT_SIZES.includes(value as TextSize) ? value as TextSize : "system";
   } catch {
     return "system";
@@ -39,7 +40,7 @@ export function readTextSize(): TextSize {
 }
 
 export function setTextSize(size: TextSize): void {
-  try { localStorage.setItem(KEY, size); } catch {}
+  try { savedHere().setItem(KEY, size); } catch {}
   for (const listener of listeners) listener();
 }
 

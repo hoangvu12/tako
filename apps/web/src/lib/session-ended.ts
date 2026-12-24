@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readSessionState } from "./session";
+import { savedInWindow } from "@/lib/saved";
 
 export const SESSION_ENDED_REASON = "your session ended. pair this device again to keep using it.";
 const ENDED_KEY = "dusk.session-ended";
@@ -14,7 +15,7 @@ export function noteRefusedRequest(): void {
   checking = readSessionState().then((state) => {
     if (state.kind !== "unauthenticated") return;
     ended = true;
-    try { sessionStorage.setItem(ENDED_KEY, "1"); } catch { }
+    try { savedInWindow().setItem(ENDED_KEY, "1"); } catch { }
     for (const listener of listeners) listener();
   }).finally(() => { checking = null; });
 }
@@ -37,11 +38,11 @@ export function useSessionEnded(): boolean {
 
 /** This tab saw its session end before it reloaded: the pairing page says so. */
 export function endedBeforeReload(): boolean {
-  try { return sessionStorage.getItem(ENDED_KEY) === "1"; } catch { return false; }
+  try { return savedInWindow().getItem(ENDED_KEY) === "1"; } catch { return false; }
 }
 
 export function forgetEndedSession(): void {
-  try { sessionStorage.removeItem(ENDED_KEY); } catch { }
+  try { savedInWindow().removeItem(ENDED_KEY); } catch { }
 }
 
 /** The phone app leaves an ended session for pairing without a reload, so the next session starts unmarked. */

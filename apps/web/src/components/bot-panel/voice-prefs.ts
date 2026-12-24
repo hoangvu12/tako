@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHere } from "@/lib/saved";
 
 /** Grok's voice-chat speeds, in its order. */
 export const VOICE_SPEEDS = ["0.5", "0.75", "1", "1.25", "1.5", "2"] as const;
@@ -18,7 +19,7 @@ export const VOICE_LANGUAGES = [
 /** A bot's own call speed and language; a field the person never set is missing, so the call keeps its global one. */
 export interface VoicePrefs { speed?: string; language?: string }
 
-const key = (botId: string) => `duskbot.voicePrefs.v1:${botId}`;
+const key = (botId: string) => `duskbot.voicePrefs.v1:${botId}` as const;
 const watchers = new Set<() => void>();
 const cache = new Map<string, VoicePrefs>();
 
@@ -27,7 +28,7 @@ function read(botId: string): VoicePrefs {
   if (cached) return cached;
   let prefs: VoicePrefs = {};
   try {
-    const raw = JSON.parse(globalThis.localStorage?.getItem(key(botId)) ?? "null") as Partial<VoicePrefs> | null;
+    const raw = JSON.parse(savedHere()?.getItem(key(botId)) ?? "null") as Partial<VoicePrefs> | null;
     if (raw) {
       prefs = {
         ...(KNOWN_SPEEDS.includes(raw.speed ?? "") ? { speed: raw.speed } : {}),
@@ -44,7 +45,7 @@ function read(botId: string): VoicePrefs {
 export function setVoicePrefs(botId: string, patch: VoicePrefs): void {
   const next = { ...read(botId), ...patch };
   cache.set(botId, next);
-  try { globalThis.localStorage?.setItem(key(botId), JSON.stringify(next)); } catch { /* private mode keeps it in memory */ }
+  try { savedHere()?.setItem(key(botId), JSON.stringify(next)); } catch { /* private mode keeps it in memory */ }
   for (const watch of Array.from(watchers)) watch();
 }
 

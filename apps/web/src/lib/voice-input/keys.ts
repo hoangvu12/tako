@@ -11,7 +11,7 @@ export interface VoiceKeyStore {
   clear(provider: VoiceProvider): Promise<void>;
 }
 
-export const phoneKeyName = (provider: VoiceProvider) => `voice.${provider}`;
+export const phoneKeyName = (provider: VoiceProvider) => `voice.${provider}` as const;
 const keyed = VOICE_PROVIDERS.filter((provider) => VOICE_PROVIDER_INFO[provider].key !== "none");
 
 export function voiceKeyStore(): VoiceKeyStore | null {

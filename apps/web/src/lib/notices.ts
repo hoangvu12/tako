@@ -1,4 +1,5 @@
 import { hintSeen, hintSeenPatch, type OnboardingStatus } from "@/lib/onboarding";
+import { savedHere, savedInWindow } from "@/lib/saved";
 
 /** The What's new popup's campaign: each person sees it once. A new id shows it once more. */
 export const WHATS_NEW_NOTICE = "whats-new-2026-11";
@@ -40,7 +41,7 @@ const isNotice = (id: unknown): id is NoticeId => (NOTICES as readonly unknown[]
 /** The first notice this launch showed, kept for the window's session, so a reload is the same launch. */
 export function launchNotice(): NoticeId | null {
   try {
-    const id = sessionStorage.getItem(LAUNCH_KEY);
+    const id = savedInWindow().getItem(LAUNCH_KEY);
     if (isNotice(id)) return id;
   } catch {}
   return launchMemory;
@@ -50,20 +51,20 @@ export function launchNotice(): NoticeId | null {
 export function markLaunchNotice(id: NoticeId): void {
   if (launchNotice()) return;
   try {
-    sessionStorage.setItem(LAUNCH_KEY, id);
+    savedInWindow().setItem(LAUNCH_KEY, id);
   } catch {
     launchMemory = id;
   }
 }
 
-const stored = (id: string): string | null => { try { return localStorage.getItem(id); } catch { return null; } };
-const store = (id: string, value: string) => { try { localStorage.setItem(id, value); } catch {} };
+const stored = (id: NoticeId): string | null => { try { return savedHere().getItem(id); } catch { return null; } };
+const store = (id: NoticeId, value: string) => { try { savedHere().setItem(id, value); } catch {} };
 
-export function noticeSeen(record: OnboardingStatus | undefined, id: string): boolean {
+export function noticeSeen(record: OnboardingStatus | undefined, id: NoticeId): boolean {
   return hintSeen(record, id) || stored(id) === "1";
 }
 
-export function dismissNotice(record: OnboardingStatus | undefined, id: string): { onboarding: { hintsSeen: string[] } } | null {
+export function dismissNotice(record: OnboardingStatus | undefined, id: NoticeId): { onboarding: { hintsSeen: string[] } } | null {
   store(id, "1");
   return hintSeenPatch(record, id);
 }

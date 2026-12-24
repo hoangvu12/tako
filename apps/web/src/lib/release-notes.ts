@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/state/store";
 import { compareVersions } from "../../../../packages/shared/update-guard";
 import { GITHUB_RELEASES_URL, LATEST_URL, RELEASE_KINDS, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor, type LatestFeed, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../../../packages/shared/release-notes";
+import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
 export type { LatestFeed, Release, ReleaseArea, ReleaseIcon, ReleaseItem, ReleaseKind } from "../../../../packages/shared/release-notes";
 
@@ -53,17 +54,13 @@ export async function loadLatestFeed(fetchImpl: typeof fetch = (...args) => fetc
   }
 }
 
-const seenKey = (surface: string) => `dusk-whats-new:${surface}`;
-
-function storage(): Storage | null {
-  try { return window.localStorage; } catch { return null; }
-}
+const seenKey = (surface: string) => `dusk-whats-new:${surface}` as const;
 
 /**
  * The version this surface ran before, when this launch is the first of a newer one; null otherwise (a first install
  * says nothing). Remembers `current` either way, so the line comes once per update.
  */
-export function updatedFrom(surface: string, current: string, store: Storage | null = storage()): string | null {
+export function updatedFrom(surface: string, current: string, store: SavedStorage | null | undefined = savedHereIfAllowed()): string | null {
   if (!/^\d+\.\d+\.\d+$/.test(current) || !store) return null;
   let before: string | null = null;
   try { before = store.getItem(seenKey(surface)); } catch { return null; }
@@ -116,10 +113,10 @@ export function crossesMilestone(from: string, to: string): boolean {
 
 export interface PendingUpdate { from: string | null; to: string }
 
-const pendingKey = (surface: string) => `dusk-whats-new:pending:${surface}`;
-const toldKey = (surface: string) => `dusk-whats-new:told:${surface}`;
-const digestKey = (surface: string) => `dusk-whats-new:digest:${surface}`;
-const shownKey = (surface: string) => `dusk-whats-new:shown:${surface}`;
+const pendingKey = (surface: string) => `dusk-whats-new:pending:${surface}` as const;
+const toldKey = (surface: string) => `dusk-whats-new:told:${surface}` as const;
+const digestKey = (surface: string) => `dusk-whats-new:digest:${surface}` as const;
+const shownKey = (surface: string) => `dusk-whats-new:shown:${surface}` as const;
 
 /** a release told with no notes shown, whose notes are owed once to a surface that never showed any */
 export const OWED_WITHOUT_NOTES = "0.2.37";
@@ -127,7 +124,7 @@ const isVersion = (value: unknown): value is string => typeof value === "string"
 
 interface Digest { from: string | null; last: string | null }
 
-function readDigest(store: Storage, surface: string): Digest {
+function readDigest(store: SavedStorage, surface: string): Digest {
   try {
     const raw = JSON.parse(store.getItem(digestKey(surface)) ?? "null") as { from?: unknown; last?: unknown } | null;
     return { from: isVersion(raw?.from) ? raw.from : null, last: isVersion(raw?.last) ? raw.last : null };
@@ -141,7 +138,7 @@ function readDigest(store: Storage, surface: string): Digest {
  * multiple of WHATS_NEW_EVERY, as one update from the version this surface ran when it last showed What's new; the others
  * owe nothing. Null on a fresh install and once the notes were shown.
  */
-export function updateToTell(surface: string, updated: string | null, before: string | null, store: Storage | null = storage()): PendingUpdate | null {
+export function updateToTell(surface: string, updated: string | null, before: string | null, store: SavedStorage | null | undefined = savedHereIfAllowed()): PendingUpdate | null {
   if (!store) return null;
   try {
     const told = store.getItem(toldKey(surface));
@@ -164,7 +161,7 @@ export function updateToTell(surface: string, updated: string | null, before: st
 
 /** that update's notes were shown: it is not asked again, and the next one's notes start after it. An update whose notes
  * are not written yet stays owed, so notes added after the release still show once. */
-export function updateTold(surface: string, version: string, store: Storage | null = storage()): void {
+export function updateTold(surface: string, version: string, store: SavedStorage | null | undefined = savedHereIfAllowed()): void {
   try {
     store?.setItem(toldKey(surface), version);
     store?.setItem(shownKey(surface), version);

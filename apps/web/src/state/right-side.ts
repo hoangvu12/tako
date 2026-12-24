@@ -2,6 +2,7 @@ import type { AppState } from "./store";
 import { configOf } from "@/lib/device-facts";
 import { hasOwnBrowser, hasOwnComputer } from "@/lib/place";
 import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/right-side/tab-kinds";
+import { savedHere } from "@/lib/saved";
 
 const isAppTab = (tab: SideTab): boolean => kindOf(tab).belongsTo === "app";
 
@@ -145,7 +146,7 @@ const KEY = "duskbot.rightSide.v1";
 
 export function saveRightSide(side: RightSide): void {
   try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(side, (field, value) => (field === "look" ? undefined : value)));
+    savedHere()?.setItem(KEY, JSON.stringify(side, (field, value) => (field === "look" ? undefined : value)));
   } catch {
   }
 }
@@ -162,7 +163,7 @@ function restoredChat(saved: Partial<ChatSide>, appTabs: readonly SideTab[]): Ch
 
 export function savedRightSide(): RightSide {
   try {
-    const saved = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "null") as Partial<RightSide> & TwoWidths | null;
+    const saved = JSON.parse(savedHere()?.getItem(KEY) ?? "null") as Partial<RightSide> & TwoWidths | null;
     if (!saved) return emptyRightSide;
     const appTabs = restoredTabs(saved.appTabs);
     return {

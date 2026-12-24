@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { activeLocale, loadLocale } from "@/lib/i18n";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const LANGUAGE_KEY = "dusk-language";
 
@@ -7,21 +8,13 @@ let sessionChoice: string | null | undefined;
 let storedChoiceOffered = false;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 // Storage is per origin: this computer's page on each of its ports, My Cloud, a team and a saved server each have
 // their own, so in the desktop app the choice lives in the app.
 const desktop = () => globalThis.window?.duskDesktop?.desktopLanguage;
 
 function storedChoice(): string | null {
   try {
-    return storage()?.getItem(LANGUAGE_KEY) ?? null;
+    return savedHereIfAllowed()?.getItem(LANGUAGE_KEY) ?? null;
   } catch {
     return null;
   }
@@ -53,7 +46,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== LANGUAGE_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   notify();
 }
@@ -89,7 +82,7 @@ export function setLanguageChoice(language: string): void {
     if (bridge.choice() === language) sessionChoice = undefined;
   }
   try {
-    const local = storage();
+    const local = savedHereIfAllowed();
     local?.setItem(LANGUAGE_KEY, language);
     if (!bridge && local?.getItem(LANGUAGE_KEY) === language) sessionChoice = undefined;
   } catch {

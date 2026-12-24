@@ -1,6 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import { HANDED_KEY } from "./switch-hold-key";
 import { MASCOT_INK, PICKER_COLORS, type MausColor } from "./mascot";
+import { savedHere } from "@/lib/saved";
 
 /** How the loading mascot carries itself through one launch: looking about, hopping in place, mulling, all ears. */
 export const LOADING_MOODS = ["searching", "waiting", "thinking", "listening"] as const;
@@ -46,9 +47,9 @@ export function loadingLaunch(now = performance.now(), handed: () => unknown = h
     return launch;
   }
   let last: string | null = null;
-  try { last = localStorage.getItem(LAST_COLOUR); } catch { /* storage off: any colour */ }
+  try { last = savedHere().getItem(LAST_COLOUR); } catch { /* storage off: any colour */ }
   launch = { start: now, ...pickLoadingLook(last), seen: false };
-  try { localStorage.setItem(LAST_COLOUR, launch.color); } catch { /* storage off */ }
+  try { savedHere().setItem(LAST_COLOUR, launch.color); } catch { /* storage off */ }
   return launch;
 }
 

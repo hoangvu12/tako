@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const NOTIFICATION_SOUNDS_KEY = "dusk-notification-sounds";
 export const FINISHED_NOTIFICATIONS_KEY = "dusk-finished-notifications";
@@ -7,18 +8,10 @@ let sessionChoice: boolean | undefined;
 let finishedSessionChoice: boolean | undefined;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function notificationSoundsEnabled(): boolean {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    return storage()?.getItem(NOTIFICATION_SOUNDS_KEY) !== "0";
+    return savedHereIfAllowed()?.getItem(NOTIFICATION_SOUNDS_KEY) !== "0";
   } catch {
     return true;
   }
@@ -30,7 +23,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== NOTIFICATION_SOUNDS_KEY && event.key !== FINISHED_NOTIFICATIONS_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   finishedSessionChoice = undefined;
   notify();
@@ -52,7 +45,7 @@ function subscribe(listener: () => void): () => void {
 export function setNotificationSounds(enabled: boolean): void {
   sessionChoice = enabled;
   try {
-    const local = storage();
+    const local = savedHereIfAllowed();
     const value = enabled ? "1" : "0";
     local?.setItem(NOTIFICATION_SOUNDS_KEY, value);
     if (local?.getItem(NOTIFICATION_SOUNDS_KEY) === value) sessionChoice = undefined;
@@ -69,7 +62,7 @@ export function useNotificationSounds(): boolean {
 export function finishedNotificationsEnabled(): boolean {
   if (finishedSessionChoice !== undefined) return finishedSessionChoice;
   try {
-    return storage()?.getItem(FINISHED_NOTIFICATIONS_KEY) !== "0";
+    return savedHereIfAllowed()?.getItem(FINISHED_NOTIFICATIONS_KEY) !== "0";
   } catch {
     return true;
   }
@@ -78,7 +71,7 @@ export function finishedNotificationsEnabled(): boolean {
 export function setFinishedNotifications(enabled: boolean): void {
   finishedSessionChoice = enabled;
   try {
-    const local = storage();
+    const local = savedHereIfAllowed();
     const value = enabled ? "1" : "0";
     local?.setItem(FINISHED_NOTIFICATIONS_KEY, value);
     if (local?.getItem(FINISHED_NOTIFICATIONS_KEY) === value) finishedSessionChoice = undefined;

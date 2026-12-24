@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Lock, UserRound, Users } from "../icons";
 import { t } from "@/lib/i18n";
+import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-const SEEN_KEY = (teamId: string) => `dusk.team-private-chats.${teamId}`;
+const SEEN_KEY = (teamId: string) => `dusk.team-private-chats.${teamId}` as const;
 
 /** Whether this team's sentence is still to be said here; saying it marks it said, so it shows in one private chat only. */
-export function teamPrivateChatsLineDue(teamId: string, storage: Pick<Storage, "getItem" | "setItem"> | null): boolean {
+export function teamPrivateChatsLineDue(teamId: string, storage: Pick<SavedStorage, "getItem" | "setItem"> | null | undefined): boolean {
   if (!storage) return true;
   try {
     if (storage.getItem(SEEN_KEY(teamId))) return false;
@@ -44,7 +45,7 @@ export function TeamOwnHelperHeader() {
 
 /** Above the first private chat with any of the team's bots on this device, once: the same thing as a sentence. */
 export function TeamPrivateFirstLine({ team }: { team: { id: string; name: string } }) {
-  const [due] = useState(() => teamPrivateChatsLineDue(team.id, typeof localStorage === "undefined" ? null : localStorage));
+  const [due] = useState(() => teamPrivateChatsLineDue(team.id, savedHereIfAllowed()));
   if (!due) return null;
   return <p role="status" data-team-private-chats className="mx-5 mb-2 text-[13px] text-ink-secondary">{t("team.privateChats", { team: team.name })}</p>;
 }

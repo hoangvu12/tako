@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { mergeSectionOrder } from "./sidebar-layout";
+import { savedHere } from "@/lib/saved";
 
 // The order a person put their AIs in, favourite first: a JSON list of instance ids, kept as one text preference
 // so it follows the person to their other places.
@@ -54,7 +55,7 @@ let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: 
 
 function snapshot(): readonly string[] {
   let raw: string | null = null;
-  try { raw = localStorage.getItem(AI_ORDER_KEY); } catch { /* storage blocked */ }
+  try { raw = savedHere().getItem(AI_ORDER_KEY); } catch { /* storage blocked */ }
   if (raw !== cache.raw) cache = { raw, list: parseAiOrder(raw) };
   return cache.list;
 }
@@ -70,7 +71,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function setAiOrder(next: readonly string[]): void {
-  try { localStorage.setItem(AI_ORDER_KEY, JSON.stringify(next)); } catch { return; }
+  try { savedHere().setItem(AI_ORDER_KEY, JSON.stringify(next)); } catch { return; }
   window.dispatchEvent(new Event(CHANGED));
 }
 

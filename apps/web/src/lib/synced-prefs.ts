@@ -3,7 +3,8 @@ import { applyChatWidth, readChatWidth } from "@/lib/chat-width";
 import { applyFont, readFont } from "@/lib/fonts";
 import { languageChoice, setLanguageChoice } from "@/lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "@/lib/skins";
-import { SYNCED_UI_PREFS } from "../../../../packages/shared/synced-prefs";
+import { SYNCED_UI_PREFS, type SyncedUiPref } from "../../../../packages/shared/synced-prefs";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 // The app's own preferences follow the person: this page keeps them in its storage, its place's server keeps them too
 // (apps/server/settings-sync.ts), and the desktop app carries them to the person's other places. A change here goes to the
@@ -16,35 +17,31 @@ const LOOK_MS = 60_000;
 type Agreed = Record<string, { value: string | null; at: number }>;
 type Prefs = Record<string, { value: string | null; at: number }>;
 
-function store(): Storage | undefined {
-  try { return typeof localStorage === "undefined" ? undefined : localStorage; } catch { return undefined; }
-}
-
 function agreed(): Agreed {
-  try { return JSON.parse(store()?.getItem(AGREED) ?? "{}") as Agreed; } catch { return {}; }
+  try { return JSON.parse(savedHereIfAllowed()?.getItem(AGREED) ?? "{}") as Agreed; } catch { return {}; }
 }
 
 function agree(name: string, value: string | null, at: number): void {
   const all = agreed();
   all[name] = { value, at };
-  try { store()?.setItem(AGREED, JSON.stringify(all)); } catch {}
+  try { savedHereIfAllowed()?.setItem(AGREED, JSON.stringify(all)); } catch {}
 }
 
-function read(name: string): string | null {
+function read(name: SyncedUiPref): string | null {
   if (name === "dusk-language") return languageChoice();
-  try { return store()?.getItem(name) ?? null; } catch { return null; }
+  try { return savedHereIfAllowed()?.getItem(name) ?? null; } catch { return null; }
 }
 
-function wear(name: string, value: string | null): void {
+function wear(name: SyncedUiPref, value: string | null): void {
   if (name === "dusk-language") { if (value !== null) setLanguageChoice(value); return; }
   try {
-    if (value === null) store()?.removeItem(name); else store()?.setItem(name, value);
+    if (value === null) savedHereIfAllowed()?.removeItem(name); else savedHereIfAllowed()?.setItem(name, value);
   } catch { return; }
   if (name === "dusk-skin") applySkinChoice(readSkinChoice());
   else if (name === "dusk-font") applyFont(readFont());
   else if (name === "dusk-chat-width") applyChatWidth(readChatWidth());
   // the rest read their storage when it says it changed
-  try { window.dispatchEvent(new StorageEvent("storage", { key: name, newValue: value, storageArea: store() ?? null })); } catch {}
+  try { window.dispatchEvent(new StorageEvent("storage", { key: name, newValue: value, storageArea: savedHereIfAllowed() as StorageEventInit["storageArea"] ?? null })); } catch {}
 }
 
 let off = false;

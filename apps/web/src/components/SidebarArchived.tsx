@@ -19,12 +19,13 @@ import { rowSurface } from "./SidebarRowMarkers";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { useRelativeNow } from "./SidebarThreadRow";
+import { savedHere } from "@/lib/saved";
 
 export const ARCHIVED_OPEN_KEY = "duskbot.sidebarArchivedOpen";
 
 function loadOpen(): boolean {
   try {
-    return globalThis.localStorage?.getItem(ARCHIVED_OPEN_KEY) === "1";
+    return savedHere()?.getItem(ARCHIVED_OPEN_KEY) === "1";
   } catch {
     return false;
   }
@@ -32,7 +33,7 @@ function loadOpen(): boolean {
 
 function saveOpen(open: boolean) {
   try {
-    globalThis.localStorage?.setItem(ARCHIVED_OPEN_KEY, open ? "1" : "0");
+    savedHere()?.setItem(ARCHIVED_OPEN_KEY, open ? "1" : "0");
   } catch {
   }
 }

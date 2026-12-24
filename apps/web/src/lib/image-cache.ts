@@ -1,4 +1,5 @@
 import { __resetMediaSizesForTests, noteMediaSizes, rememberImageSize, validSize, type MediaSize } from "./media-sizes";
+import { savedHere } from "@/lib/saved";
 
 export { knownImageSize, noteMediaSizes, rememberImageSize, reservedAspect, type MediaSize } from "./media-sizes";
 
@@ -84,7 +85,7 @@ function renderedSizes(): Map<string, MediaSize> {
   if (rendered) return rendered;
   rendered = new Map();
   try {
-    const stored = JSON.parse(globalThis.localStorage?.getItem(RENDERED_KEY) ?? "[]") as Array<[string, MediaSize]>;
+    const stored = JSON.parse(savedHere()?.getItem(RENDERED_KEY) ?? "[]") as Array<[string, MediaSize]>;
     for (const [key, size] of Array.isArray(stored) ? stored : []) if (typeof key === "string" && validSize(size)) rendered.set(key, size);
   } catch {
     rendered.clear();
@@ -105,5 +106,5 @@ export function rememberRenderedSize(key: string, size: MediaSize): void {
   sizes.delete(key);
   sizes.set(key, size);
   while (sizes.size > RENDERED_MAX) sizes.delete(sizes.keys().next().value!);
-  try { globalThis.localStorage?.setItem(RENDERED_KEY, JSON.stringify([...sizes])); } catch { /* storage full or blocked: the box is only reserved this session */ }
+  try { savedHere()?.setItem(RENDERED_KEY, JSON.stringify([...sizes])); } catch { /* storage full or blocked: the box is only reserved this session */ }
 }

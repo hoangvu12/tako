@@ -141,7 +141,7 @@ describe("connection storage", () => {
     expect(await store.active()).toEqual({ record, token });
     expect(JSON.stringify([...preferences.values()])).not.toContain(token);
     expect(secrets.get(`token.${record.id}`)).toBe(token);
-    const replacement = { ...record, id: "replacement", sessionRef: "ignored" };
+    const replacement = { ...record, id: "replacement", sessionRef: "token.ignored" as const };
     await store.save(replacement, "replacement-secret");
     expect(await store.list()).toHaveLength(1);
     expect(secrets.has(record.sessionRef)).toBe(false);

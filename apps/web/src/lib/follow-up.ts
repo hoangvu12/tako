@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_FOLLOW_UP, type FollowUpDefault } from "../../../../packages/shared/follow-up";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import type { SendKey } from "./send-key";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 /** What Enter does while a bot works: steer the message into the running turn, or queue it. On this device only. */
 export const FOLLOW_UP_KEY = "dusk-follow-up-v2";
@@ -32,18 +33,10 @@ export function followUpKeyGlyphs(mode: SendKey, mac: boolean = isMacPlatform())
 let sessionChoice: FollowUpDefault | undefined;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function readFollowUpDefault(): FollowUpDefault {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    return parseFollowUpDefault(storage()?.getItem(FOLLOW_UP_KEY));
+    return parseFollowUpDefault(savedHereIfAllowed()?.getItem(FOLLOW_UP_KEY));
   } catch {
     return DEFAULT_FOLLOW_UP;
   }
@@ -51,7 +44,7 @@ export function readFollowUpDefault(): FollowUpDefault {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== FOLLOW_UP_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   for (const listener of listeners) listener();
 }
@@ -68,7 +61,7 @@ function subscribe(listener: () => void): () => void {
 export function setFollowUpDefault(choice: FollowUpDefault): void {
   sessionChoice = choice;
   try {
-    storage()?.setItem(FOLLOW_UP_KEY, choice);
+    savedHereIfAllowed()?.setItem(FOLLOW_UP_KEY, choice);
   } catch {
   }
   for (const listener of listeners) listener();
