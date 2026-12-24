@@ -14,6 +14,8 @@ import { installTalk, isTalkPanel } from "./talk-main.mjs";
 import { installVoiceInput } from "./voice-input-main.mjs";
 import { installAmbient, isAmbientWindow } from "./ambient-main.mjs";
 import { installPoint, isPointWindow } from "./point/main.mjs";
+import { addPhoneCommands } from "./phone-commands.mjs";
+import { addWorkspaceCommands } from "./workspace-commands.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
 import { linuxDisablesGpu } from "./linux-gpu.mjs"; import { installGpuCrashFallback } from "./gpu-crash-fallback.mjs";
 import { pasteMenuItem } from "./paste-menu-item.mjs";
@@ -1815,6 +1817,7 @@ const pointAndChat = installPoint({ ipcMain, BrowserWindow, ambient: ambientSurf
   reveal: revealForLink, openLink: async url => { try { await shell.openExternal(externalLinkUrl(url)); } catch {} }, isPackaged: app.isPackaged, isDark: () => isSkinDark, log: slog });
 desktopCommands.add("island-and-dock", change => ambientSurfaces.setPrefs(change));
 if (process.platform === "darwin") desktopCommands.add("talk-shortcut", change => talk.setShortcut(change));
+if (process.platform === "win32") desktopCommands.add("point-shortcut", change => pointAndChat.setShortcut(change));
 // ⌘Q waits for a hold while this computer's bots work, and the menu's Stop commands (desktop-bots.mjs)
 installReloadKeys({ app, fromContents: contents => BrowserWindow.fromWebContents(contents) });
 const desktopBots = installDesktopBots({ ipcMain, app, window: () => mainWindow, isLocal: contents => senderIsLocal({ sender: contents }) });
@@ -1822,10 +1825,13 @@ const desktopBots = installDesktopBots({ ipcMain, app, window: () => mainWindow,
 ipcMain.handle("companion:state", localOnly("companion:state", () => desktopCompanionState()));
 ipcMain.handle("companion:start", localOnly("companion:start", () => startDesktopCompanion()));
 ipcMain.handle("companion:stop", localOnly("companion:stop", () => stopDesktopCompanion()));
-ipcMain.handle("companion:keep-awake", localOnly("companion:keep-awake", async (_event, enabled) => {
-  rememberCompanionKeepAwake(Boolean(enabled));
+const setPhoneKeepAwake = on => {
+  rememberCompanionKeepAwake(on);
   return desktopCompanionState();
-}));
+};
+ipcMain.handle("companion:keep-awake", localOnly("companion:keep-awake", (_event, enabled) => setPhoneKeepAwake(Boolean(enabled))));
+addPhoneCommands(desktopCommands, { state: desktopCompanionState, start: startDesktopCompanion, stop: stopDesktopCompanion, setKeepAwake: setPhoneKeepAwake,
+  revoke: companionRevoke, allowComputer: companionCloudDesktopAccess, allowBrowser: companionBrowserControlAccess });
 ipcMain.handle("routines:wake-state", localOnly("routines:wake-state", () => routineWake.poll()));
 const setRoutineWake = patch => {
   rememberRoutineWake(app.getPath("userData"), routineWakePatch(patch));
@@ -1968,8 +1974,8 @@ installBotsElsewhere({ ipcMain, guard: localWorkspaceOnly, places: () => placesE
 const placeLook = installPlaceLook({ ipcMain, guard: workspaceOnly, place: () => savedPlace(environmentsState), save: (id, color) => persistEnvironments(withPlaceColor(environmentsState, id, color)),
   rail: { owns: event => chromeRail.owns(event), places: railList, saved: id => savedPlace(environmentsState, id) } });
 desktopCommands.add("workspaces/color", ({ swatch }) => placeLook.color(swatch));
-desktopCommands.add("workspaces/open", ({ id }) => rail.openPlace(id));
-desktopCommands.add("workspaces/remove", ({ id }) => rail.removePlace(id));
+addWorkspaceCommands(desktopCommands, { saved: () => environmentsState, place: id => savedPlace(environmentsState, id), open: switchEnvironment,
+  remove: id => forgetEnvironment(id, false, true), connect: connectHostedWorkspace, create: createLocalEnvironment, recolor: placeLook.recolorSaved });
 
 installUserPresence({ ipcMain, guard: workspaceOnly, dialog, systemPreferences, log: slog, window: () => mainWindow, trusted: senderIsLocal });
 // window.confirm() has no parent window, so (tiling) window managers cannot center it over the app.

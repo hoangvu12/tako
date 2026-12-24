@@ -106,6 +106,16 @@ describe("tako_action", () => {
     await access("ask");
   }, 120_000);
 
+  it("asks before it cleans up storage even at full access, and cleans nothing when the person says no", async () => {
+    const access = async (mode: string) => expect((await api(serverA, "PATCH", `/api/bots/${duskBot.id}`, { approvalMode: mode, applyToAllThreads: true })).status).toBe(200);
+    await access("full");
+    const turn = duskBotTurn("T40-STORAGE", [{ tool: "tako_action", arguments: { action: "storage.clean", input: {} }, expectError: true }]);
+    await expect.poll(openCard, { timeout: 60_000 }).toBeDefined();
+    expect((await api(serverA, "POST", `/api/threads/${duskBot.threadId}/respond`, { requestId: (await openCard())!.requestId, behavior: "deny" })).status).toBeLessThan(300);
+    expect((await turn)[0]).toContain("did not allow this");
+    await access("ask");
+  }, 120_000);
+
   it("renames a thread on another Device at once, with no card", async () => {
     const threadId: string = (await api(laptopC, "POST", `/api/bots/${scout.id}/tasks`, { title: "Draft" })).body.task.threadId;
     const [renamed] = await duskBotTurn("T30-RENAME", [

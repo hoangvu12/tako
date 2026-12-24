@@ -1,0 +1,201 @@
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { z } from "zod";
+
+import type { Action } from "./action-catalog/action.ts";
+import { requiredFields, routeCall } from "./action-catalog/call.ts";
+import { ACTION_CATALOG } from "./action-catalog/index.ts";
+import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
+
+type Input = Record<string, unknown>;
+
+let server: RestartableServer;
+
+async function send(method: string, path: string, body?: Uint8Array | string, type = "application/json"): Promise<{ status: number; text: string }> {
+  const response = await fetch(`${server.url}${path}`, { method, ...(body === undefined ? {} : { headers: { "content-type": type }, body: body as RequestInit["body"] }), signal: AbortSignal.timeout(20_000) });
+  return { status: response.status, text: await response.text() };
+}
+const read = async (path: string) => JSON.parse((await send("GET", path)).text);
+const made = async (path: string, body: unknown, type?: string) => JSON.parse((await send("POST", path, body instanceof Uint8Array ? body : JSON.stringify(body), type)).text);
+
+function sample(field: z.ZodType): unknown {
+  if (field instanceof z.ZodOptional || field instanceof z.ZodNullable) return sample(field.unwrap() as z.ZodType);
+  if (field instanceof z.ZodEnum) return field.options[0];
+  if (field instanceof z.ZodLiteral) return field.value;
+  if (field instanceof z.ZodBoolean) return true;
+  if (field instanceof z.ZodNumber) return Math.max(1, field.minValue ?? 1);
+  if (field instanceof z.ZodArray) return [];
+  if (field instanceof z.ZodRecord) return {};
+  if (field instanceof z.ZodUnion) return sample(field.options[0] as z.ZodType);
+  if (field instanceof z.ZodObject) return sampleOf(field);
+  if (field instanceof z.ZodString) return "sample";
+  return null;
+}
+function sampleOf(shape: z.ZodObject): Input {
+  const fields = Object.entries(shape.shape as Record<string, z.ZodType>);
+  const names = requiredFields(shape);
+  const required = fields.filter(([name]) => names.has(name));
+  return Object.fromEntries((required.length ? required : fields.slice(0, 1)).map(([name, field]) => [name, sample(field)]));
+}
+
+interface World { bot: string; thread: string; model: unknown; folder: string; routine: string; webhook: string; message(): Promise<string> }
+
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const DEVICE = "0a1b2c3d4e5f";
+const HANDLE = "0a1b2c3d4e5f0a1b2c3d4e5f0a1b2c3d";
+const FLOW = "0a1b2c3d-4e5f-4a1b-8c2d-3e4f5a6b7c8d";
+const DAY = new Date().toISOString().slice(0, 10);
+
+const onMessage = async (world: World) => ({ messageId: await world.message() });
+const mcp = async () => { await send("POST", "/api/mcp/servers", JSON.stringify({ name: "sample", command: "true" })); return {}; };
+const doc = { docId: `d_${DEVICE}` };
+const telegram = { platform: "telegram" };
+
+const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<Input>)>> = {
+  "bot.set-model": ({ model }) => ({ modelSelection: model }), "thread.set-model": ({ model }) => ({ modelSelection: model }),
+  "bot.set-cloud-backend": { cloudBackend: "vps" }, "bot.set-helper-model": { helperModel: true }, "bot.set-reply-style": { replyStyle: "default" },
+  "bot.set-connector-tools": { connectorTools: {} }, "bot.set-always-allow": { alwaysAllow: [] }, "bot.set-visibility": { visibility: "everyone" },
+  "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
+  "bot.set-cwd": () => ({ cwd: server.dataDir }),
+  "bot.set-approval-mode": { approvalMode: "ask" },
+  "bot.command-allowlist-add": { command: "ls", cwd: "/tmp", providerInstanceId: "claude" },
+  "bot.soul-apply-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
+  "bot.soul-discard-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
+  "bot.history-rollback": async ({ bot }) => {
+    await send("PATCH", `/api/bots/${bot}`, JSON.stringify({ soul: "Be brief." }));
+    const { rows, revision } = await read(`/api/bots/${bot}/history`);
+    return { id: rows.find((row: { field: string }) => row.field === "soul").id, expectedRevision: revision };
+  },
+  "bot.bot-api-new-key": async ({ bot }) => { await send("POST", `/api/bots/${bot}/bot-api`, JSON.stringify({ enabled: true })); return {}; },
+  "memory.search": { query: "tea" },
+  "memory.add": { type: "world", fact: "The Tea room opens at four.", meta: { kind: "place", name: "Tea room" } },
+  "memory.notes": { path: "MEMORY.md", text: "Tea is at four." },
+  "memory.held": { from: "sample", chunks: ["Tea is at four."] },
+  "doc.read": doc, "doc.update": doc, "doc.restore": doc, "doc.delete": doc,
+  "msg.truncate": onMessage, "msg.active-branch": onMessage, "msg.react": async (world) => ({ messageId: await world.message(), emoji: "👍" }),
+  "thread.pin-message": async (world) => ({ pinnedMessageId: await world.message() }),
+  "thread.regenerate-title": async (world) => { await world.message(); return {}; },
+  "tracked-task.finish": { taskKey: "T-1" },
+  "request.status": { requestId: HANDLE }, "request.interrupt": { requestId: HANDLE },
+  "msg.file": { messageId: DEVICE }, "msg.file-preview": { messageId: DEVICE, preview: "1" },
+  "attachment.upload": { base64: PIXEL },
+  "attachment.remove": async () => ({ name: (await made("/api/attachments", Buffer.from(PIXEL, "base64"), "image/png")).path.split("/").at(-1) }),
+  "file.upload": { name: "note.txt", type: "text/plain" },
+  "thread.create-with-cwd": () => ({ cwd: server.dataDir }),
+  "thread.set-link": { link: "https://example.com" },
+  "thread.set-model-reset-approval": ({ model }) => ({ modelSelection: model }),
+  "section.delete": { section: "Desk" }, "section.rename": { section: "Desk", name: "Front desk" }, "section.set-members": { section: "Desk" },
+  "custom-domain.set": { domain: "https://tako.example.com" },
+  "config.set-local-vm-idle": { localVm: { idleTimeoutMinutes: 10 } },
+  "computer-host.remove": { computerId: DEVICE },
+  "team-computer.create": { requestId: FLOW },
+  "config.set-browser-engine": { browserEngine: { engine: "chrome" } },
+  "config.set-browser-profiles": { browserProfiles: [], expectedBrowserProfiles: [] },
+  "browser.recent-picture": { index: "1" },
+  "evidence.step": { generation: DEVICE, step: "step-000001.jpg" },
+  "pairing.cancel": async () => ({ id: (await made("/api/auth/pairing", { label: "Pocket" })).id }),
+  "device.set-name": onThisDevice, "device.set-always-on": onThisDevice,
+  "home.set": async () => ({ home: (await onThisDevice()).id }), "home.plan": async () => ({ home: (await onThisDevice()).id }),
+  "bot.create-on-device": async () => ({ onDevice: (await onThisDevice()).id }),
+  "device-move.plan": async () => ({ deviceId: (await onThisDevice()).id }), "device-move.start": async () => ({ deviceId: (await onThisDevice()).id }),
+  "device.engine-models": { id: "claude" },
+  "config.set-talking-style": { talkingStyle: "warm" },
+  "engine.set-config-dir": { configDir: "~/.claude-sample" },
+  "engine.unhide": { hidden: false }, "engine.set-tools": { tools: true }, "engine.set-icon": { icon: null },
+  "engine.remove": async () => ({ id: (await made("/api/instances/claude-accounts", { displayName: "Second" })).instanceId }),
+  "config.set-new-bot-defaults": ({ model }) => ({ defaultModelSelection: model }),
+  "config.set-automatic-recovery": { automaticRecovery: { enabled: true } },
+  "key.test": { provider: "xai" }, "provider.models": { provider: "openai" }, "provider.connect": { provider: "openai" },
+  "usage": { from: DAY, to: DAY }, "usage.csv": { from: DAY, to: DAY }, "usage.traces": { from: DAY, to: DAY },
+  "spend.set-cap": ({ bot }) => ({ id: bot }),
+  "allowance.auto": { on: false },
+  "mcp.add": { name: "another", command: "true" }, "mcp.import": { json: JSON.stringify({ mcpServers: { third: { command: "true" } } }) },
+  "mcp.update": async () => ({ ...await mcp(), command: "false" }), "mcp.set-enabled": mcp, "mcp.disable": mcp, "mcp.set-apps": mcp, "mcp.test": mcp, "mcp.sign-in": mcp,
+  "mcp.sign-in-cancel": mcp, "mcp.sign-out": mcp, "mcp.remove": mcp,
+  "mcp.sign-in-status": async () => ({ ...await mcp(), flowId: FLOW }), "mcp.sign-in-finish": async () => ({ ...await mcp(), flowId: FLOW }), "mcp.sign-in-cancel-flow": async () => ({ ...await mcp(), flowId: FLOW }),
+  "connector.sign-in-status": { handle: HANDLE }, "connector.sign-in-finish": { handle: HANDLE }, "connector.disconnect": { accountId: HANDLE.slice(0, 16) },
+  "app-token.device-poll": { handle: HANDLE }, "app-token.remove": { accountId: HANDLE.slice(0, 16) },
+  "messenger.get": telegram, "messenger.allow": { ...telegram, id: "12345" }, "messenger.remove-access": { ...telegram, groupId: "12345" }, "messenger.disconnect": telegram,
+  "team.import-file": async ({ bot }) => ({ document: await made("/api/teams/export", { botIds: [bot] }) }),
+  "team.import-project": async ({ bot }) => ({ cwd: server.dataDir, document: await made("/api/teams/export", { botIds: [bot] }) }),
+  "team.scout": () => ({ cwd: server.dataDir }), "team.scout-directory": () => ({ cwd: server.dataDir }),
+  "team-library.github": { url: "https://github.com/example/none" },
+  "config.set-tts-provider": { tts: { provider: "system" } }, "config.set-tts-server": { tts: { baseUrl: "http://127.0.0.1:9" } },
+  "live.set-provider": { provider: "openai" },
+  "workspace.set-banner": { base64: PIXEL },
+};
+
+async function onThisDevice(): Promise<{ id: string }> {
+  const { devices } = await read("/api/devices");
+  return { id: devices.find((one: { self?: boolean }) => one.self)?.id ?? devices[0].id };
+}
+
+function byPath(action: Action, world: World): Input {
+  const ids: Array<[RegExp, Input]> = [
+    [/\/api\/bots\/:id/, { id: world.bot }], [/\/api\/threads\/:id/, { id: world.thread }], [/\/api\/routines\/:id/, { id: world.routine }],
+    [/\/api\/webhooks\/:id/, { id: world.webhook }], [/\/api\/instances\/:id/, { id: "claude" }], [/:bot\/:conversation/, { bot: world.bot, conversation: world.thread }],
+  ];
+  const byField: Input = { botId: world.bot, threadId: world.thread, projectId: world.folder, routineId: world.routine, botIds: [world.bot], threadIds: [world.thread], projectIds: [world.folder] };
+  const required = requiredFields(action.input);
+  return Object.assign({}, Object.fromEntries(Object.entries(byField).filter(([name]) => required.has(name))), ...ids.filter(([path]) => path.test(action.path)).map(([, input]) => input));
+}
+
+async function newWorld(): Promise<World> {
+  const { bot } = await made("/api/bots", { name: "Sample", section: "Desk" });
+  const { task } = await made(`/api/bots/${bot.id}/tasks`, { title: "Draft" });
+  const { project } = await made(`/api/bots/${bot.id}/projects`, { name: "Folder" });
+  const { routine } = await made("/api/routines", { name: "Tidy", prompt: "Tidy up.", botId: bot.id, enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
+  const { webhook } = await made("/api/webhooks", { name: "Orders", prompt: "Read it.", botId: bot.id });
+  return {
+    bot: bot.id, thread: task.threadId, model: bot.modelSelection, folder: project.id, routine: routine.id, webhook: webhook.id,
+    async message() {
+      await made(`/api/bots/${bot.id}/messages`, { text: "Hello.", threadId: task.threadId });
+      let id: string | undefined;
+      await expect.poll(async () => { const { messages } = await read(`/api/threads/${task.threadId}/messages`); id = messages[0]?.id; return messages.length; }, { timeout: 20_000 }).toBeGreaterThan(1);
+      return id!;
+    },
+  };
+}
+
+beforeAll(async () => { server = await launchRestartableServer({ scripted: true }); }, 60_000);
+afterAll(async () => { await server?.close(); }, 60_000);
+
+const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: readonly string[] }> = [
+  { because: "the desktop app isn't running there", says: /the app on .* isn't running/, actions: ACTION_CATALOG.map(({ id }) => id).filter((id) => id.startsWith("desktop.")) },
+  { because: "needs a rented computer (VPS)", says: /VPS|No such team computer|No such computer/, actions: "computer.provision computer.screenshot computer.sleep computer.remove vps.restart vps.remove computer-host.remove team-computer.create team-computer.assign team-computer.provision team-computer.sleep team-computer.control".split(" ") },
+  { because: "needs a container runtime", says: /container runtime|Shared mode/, actions: "local-computer.bot-screenshot local-computer.screenshot local-computer.bot-run local-computer.bot-start local-computer.start local-computer.bot-stop local-computer.stop local-computer.bot-remove local-computer.remove local-computer.pull local-computer.run".split(" ") },
+  { because: "needs a second device or a phone", says: /already|No device is named|phone/, actions: "device-move.plan device-move.start device-thread.start mobile.pairing mobile.unpair".split(" ") },
+  { because: "needs an account or a key of the person's", says: /key|sign-in|Sign-in|account|login|server owner|Telegram|There is no such app|finished sign-in|bots that exist|no such session|OpenAI-compatible|Antigravity/, actions: "bot-defaults.avatar bot.avatar-generate engine.sign-in-status engine.sign-in-cancel engine.sign-out engine.add-antigravity engine.set-config-dir engine.set-tools engine.set-reply-wait engine.leftover-files engine.leftover-files-remove provider.connect key.test login.set-bots login.delete onepassword.set-vault-bots secret.remove connector.app-actions connector.sign-in connector.sign-in-finish app-token.device-start app-token.remove messenger.allow messenger.remove-access tts.add-voice tts.speak updates.apply updates.set-automatic updates.progress session.revoke".split(" ") },
+  { because: "only takes a request from the desktop app on its own computer", says: /Only the desktop app/, actions: "setup-import.scan setup-import.bots setup-import.grok setup-import.apply setup-import.channels setup-import.notes".split(" ") },
+  { because: "needs a server reached by its address, with a sign-in", says: /reached by URL/, actions: "mcp.sign-in mcp.sign-in-status mcp.sign-in-finish mcp.sign-in-cancel mcp.sign-in-cancel-flow mcp.sign-out".split(" ") },
+  { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete bot.soul-apply-file bot.soul-discard-file memory.keep memory.forget memory.undo memory.rollback doc.read doc.update doc.restore doc.delete design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop watch-suggestion.answer waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer inbox.read inbox.done live.end team.import-backup".split(" ") },
+  { because: "needs the browser or a voice to be installed", says: /Install the browser|no longer kept|profile|getting ready|downloaded hearing model/, actions: "bot.set-browser-profile browser.download browser.recent-picture browser-sites browser-sites.sign-out voice.local-speak voice.hear-remove".split(" ") },
+  { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|library team|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.team team.import-library team-library.grok team.share-setup".split(" ") },
+];
+
+const NOT_CALLED: Readonly<Record<string, string>> = {
+  "engine.install": "downloads an engine from the internet",
+  "team-library.github": "reads a page on the internet",
+  "custom-domain.set": "looks the domain up on the internet",
+};
+
+async function call(action: Action): Promise<{ status: number; text: string }> {
+  const world = await newWorld();
+  const own = INPUT[action.id];
+  const input = { ...sampleOf(action.input), ...byPath(action, world), ...(typeof own === "function" ? await own(world) : own) };
+  const request = routeCall(action, action.input.parse(input));
+  const answer = await send(request.method, request.path, request.body?.bytes, request.body?.type);
+  await send("DELETE", `/api/bots/${world.bot}`);
+  return answer;
+}
+
+it("does what every Action a bot may call says, or is refused for a reason written down here", async () => {
+  const wrong: string[] = [];
+  for (const action of ACTION_CATALOG.filter((one) => !one.personOnly && !Object.hasOwn(NOT_CALLED, one.id))) {
+    const { status, text } = await call(action);
+    const refused = REFUSED_HERE.find(({ actions }) => actions.includes(action.id));
+    const isDone = status >= 200 && status < 300;
+    const asWritten = refused ? !isDone && !text.includes("no route") && refused.says.test(text) : isDone;
+    if (!asWritten) wrong.push(`${action.id} (${refused ? `refused, as it ${refused.because}` : "done"}) answered ${status}: ${text.slice(0, 240)}`);
+  }
+  expect(wrong, "give the Action the input it needs in INPUT, or list it in REFUSED_HERE with its reason").toEqual([]);
+}, 600_000);

@@ -8,7 +8,7 @@ export type Control<Text extends string = string> = readonly Label<Text>[] | NoC
 interface Choices<Text extends string = string, Choice extends string = string> { choices: Readonly<Record<Choice, Control<Text>>> }
 export type ActionLabels<Text extends string = string> = Readonly<Record<string, Control<Text> | Choices<Text>>>;
 
-type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "suggestions" | "suggestionsPerDay" | "advancedMode" | "acpPlanLines" | "threadSteps";
+type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "compactIdleChats" | "skillAuthoring" | "suggestions" | "suggestionsPerDay" | "advancedMode" | "acpPlanLines" | "threadSteps";
 
 const UI_SET = {
   "name = dusk-skin": ["settings.theme.title"],
@@ -34,6 +34,8 @@ const UI_SET = {
 
 const FEATURES = {
   "features.quickUpdates": ["settings.quickUpdates.title"],
+  "features.compactIdleChats": ["settings.compactIdleChats.title"],
+  "features.skillAuthoring": ["settings.experimental.skillAuthoring"],
   "features.suggestions": ["settings.suggestions.title"],
   "features.suggestionsPerDay": { noControl: "the app only has the switch for suggestions" },
   "features.advancedMode": ["settings.advancedMode.title"],
@@ -77,7 +79,6 @@ export const ACTION_LABELS = {
   "bot.set-voice": ["botPanel.ui.voiceTitle", "voice.readReplies", "voice.notes"],
   "bot.set-notifications": { noControl: "the page with a bot's own notifications is no longer opened" },
   "bot.set-model": [["botPanel.page.model", "model.choose"], "botSettings.simple.thinking"],
-  "bot.set-model-route": { noControl: "the app changes the model through bot.set-model" },
   "bot.set-fallback": ["botPanel.ui.modelFallbackAdd", "botPanel.backups.title", "botPanel.backups.useAutomatic"],
   "bot.set-limit-mode": ["botPanel.limitMode.title"],
   "bot.set-helper-model": { noControl: "no screen has this switch" },
@@ -165,6 +166,11 @@ export const ACTION_LABELS = {
   "file.upload": ["composer.attachFiles"],
   "attachment.remove": ["attach.removeNamed"],
   "attachment-storage.clear": ["settings.attachments.clear"],
+  "storage.clean": { noControl: "Storage has no button for everything at once, only one for each chat" },
+  "storage.clean-chat": [["settings.pane.storage", "storage.clean"]],
+  "engine.leftover-files-remove": ["engines.freeSpace.title"],
+  "custom-domain.set": { noControl: "no screen has the server's own domain" },
+  "custom-domain.remove": { noControl: "no screen has the server's own domain" },
   "thread.undo": ["automations.card.undo"],
   "msg.react": ["chat.react"],
   "thread.pin-message": ["chat.pinMessage", "chat.unpinMessage"],
@@ -251,6 +257,7 @@ export const ACTION_LABELS = {
   "config.set-profile": ["settings.profile.nameLabel", "settings.profile.forBots", "settings.profile.avatar.choose"],
   "ui.set": { choices: UI_SET },
   "config.set-talking-style": ["settings.talkingStyle.title"],
+  "config.set-spoken-progress": ["settings.voice.progress"],
   "config.set-language": ["settings.language.title"],
   "config.set-features": { choices: FEATURES },
   "setup-import.apply": ["settings.import.rowTitle", ["settings.import.rowTitle", "bring.import"]],
@@ -281,7 +288,8 @@ export const ACTION_LABELS = {
   "provider.connect-key": ["models.connect.title", "models.connect.save"],
   "provider.connect": ["lmStudio.add"],
   "engine.add-openai-compat": ["apiInstances.add"],
-  "config.set-new-bot-defaults": ["settings.newBotModel.title", "settings.newBotEffort.title"],
+  "config.set-new-bot-defaults": ["settings.newBotModel.title"],
+  "config.set-new-bot-effort": ["settings.newBotEffort.title"],
   "config.set-automatic-recovery": { noControl: "no screen has this choice" },
   "config.set-key": [["settings.section.connections", "keys.row.add"], ["settings.section.connections", "keys.row.replace"]],
   "config.remove-key": [["settings.section.connections", "keys.row.remove"]],
@@ -381,6 +389,13 @@ export const ACTION_LABELS = {
   "desktop.set-app-menu-entry": ["settings.appMenuEntry.title"],
   "desktop.set-island-and-dock": ["settings.ambient.island.title", "settings.ambient.dock.title", "settings.ambient.size.title", "settings.ambient.display.title"],
   "desktop.set-talk-shortcut": ["settings.talk.title"],
+  "desktop.set-point-shortcut": ["settings.point.title"],
+  "desktop.phone-access": { noControl: "reads what the page shows" },
+  "desktop.phone-access-on": ["remote.title"],
+  "desktop.phone-access-off": ["remote.title"],
+  "desktop.set-phone-rights": ["settings.w6.phone.computerView", "settings.w6.phone.browserControl"],
+  "desktop.remove-phone": [["settings.mobile.devices", "settings.mobile.remove"]],
+  "desktop.set-phone-keep-awake": ["remote.keepAwake"],
   "desktop.set-keep-awake": ["settings.awake.title", "routines.sleep.awake", "automations.wake"],
   "desktop.app-update.download": ["settings.updates.check"],
   "desktop.app-update.restart": ["appUpdate.restart"],
@@ -388,6 +403,10 @@ export const ACTION_LABELS = {
   "desktop.firewall.fix": [["firewall.title", "firewall.fix"]],
   "desktop.set-outputs-here": { noControl: "no screen has this switch" },
   "desktop.answer-cloud-deletes": { noControl: "no screen asks this" },
+  "desktop.list-workspaces": { noControl: "reads what the page shows" },
+  "desktop.add-workspace": ["settings.s2.servers.connect", "vpsLink.connectByAddress"],
+  "desktop.create-workspace": ["connectedWorkspaces.newEnvironment"],
+  "desktop.recolor-workspace": { noControl: "no screen has this colour" },
   "desktop.open-workspace": [["settings.docs.ws.title", "connectedWorkspaces.switch"]],
   "desktop.remove-workspace": [["settings.docs.ws.title", "vm.desktop.removeNamed"]],
   "desktop.set-workspace-color": { noControl: "no screen has this colour" },

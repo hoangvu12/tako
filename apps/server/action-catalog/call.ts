@@ -54,11 +54,14 @@ function choices(field: z.ZodType): readonly unknown[] | undefined {
   return inner instanceof z.ZodEnum ? inner.options : undefined;
 }
 
+export const requiredFields = (input: z.ZodObject): ReadonlySet<PropertyKey> => new Set(input.safeParse({}).error?.issues.map(({ path }) => path[0]!));
+
 export function describeAction(action: Action, reader: PlaceReader = { language: undefined, botName: "the bot" }, chosen: readonly string[] = []): string {
   const shape = action.input.shape as Record<string, z.ZodType>;
+  const required = requiredFields(action.input);
   const fields = Object.entries(shape).map(([name, field]) => {
     const options = choices(field);
-    return `${name}${field.safeParse(undefined).success ? "?" : ""}${options ? ` = ${options.join("|")}` : ""}`;
+    return `${name}${required.has(name) ? "" : "?"}${options ? ` = ${options.join("|")}` : ""}`;
   });
   const kind = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : action.risk === "approval" ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
   return `${action.id}: ${action.title} (${kind}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;

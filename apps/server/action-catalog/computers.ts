@@ -2,6 +2,15 @@ import { z } from "zod";
 
 import { action, type Action } from "./action.ts";
 export const COMPUTERS: readonly Action[] = [
+  action("storage.report", "GET /api/storage", "See what uses the app's disk and what can be cleaned up", {}, { risk: "everyday" }),
+  action("storage.clean", "POST /api/storage/clean", "Clean up caches and old temporary files, also on the bots' computers", {}, { risk: "approval", asksEvenWithFullAccess: true }),
+  action("storage.bot-files", "GET /api/storage/bot-files", "See how much each chat's work folder holds", {}, { risk: "everyday" }),
+  action("storage.clean-chat", "DELETE /api/storage/bot-files/:bot/:conversation", "Delete the work files of one chat", {}, { risk: "approval", asksEvenWithFullAccess: true }),
+  action("engine.leftover-files", "GET /api/instances/:id/leftover-files", "See how much space Antigravity's leftover files take", {}, { risk: "everyday" }),
+  action("engine.leftover-files-remove", "POST /api/instances/:id/leftover-files/remove", "Delete Antigravity's leftover files", {}, { risk: "approval", asksEvenWithFullAccess: true }),
+  action("custom-domain.get", "GET /api/settings/custom-domain", "See the server's own domain", {}, { risk: "everyday" }),
+  action("custom-domain.set", "POST /api/settings/custom-domain", "Use a domain of the person's own for this server", { domain: z.string() }, { risk: "approval" }),
+  action("custom-domain.remove", "DELETE /api/settings/custom-domain", "Stop using the server's own domain", {}, { risk: "approval" }),
   action("local-computer.bot-status", "GET /api/bots/:id/local-computer", "See a bot's private desktop", { threadId: z.string().optional() }, { risk: "everyday" }),
   action("local-computer.bot-screenshot", "POST /api/bots/:id/local-computer/screenshot", "Preview a bot's private desktop", { threadId: z.string().optional() }, { risk: "everyday", query: ["threadId"] }),
   action("local-computer.screenshot", "POST /api/local-computer/screenshot", "Preview the shared private desktop", {}, { risk: "everyday" }),
