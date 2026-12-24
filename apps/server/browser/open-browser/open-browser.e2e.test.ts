@@ -79,6 +79,7 @@ async function openPersonsBrowser(): Promise<void> {
   writeFileSync(starter, `#!/bin/sh\nBROWSER_RELAY_DIR='${addresses()}' BROWSER_EXTENSION_BUILD='' exec '${process.execPath}' '${join(HERE, "relay.ts")}'\n`);
   chmodSync(starter, 0o755);
   writeFileSync(join(hosts, `${RELAY_NAME}.json`), JSON.stringify({ name: RELAY_NAME, description: "Tako", path: starter, type: "stdio", allowed_origins: [`chrome-extension://${EXTENSION}/`] }));
+  await chrome.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(scratch, "downloads") });
   await chrome.send("Target.createTarget", { url: `${origin}/person` });
   await chrome.send("Extensions.loadUnpacked", { path: join(HERE, "extension") });
   await soon(() => openBrowsers(addresses()).length).toEqual(1);
