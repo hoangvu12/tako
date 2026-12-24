@@ -5,8 +5,8 @@ import { HOSTED_MCP_APPS } from "@/lib/hosted-mcp-apps";
 import { TOKEN_APPS, type TokenAppId } from "../../../../../packages/shared/app-tokens";
 import { NATIVE_CONNECTORS } from "../../../../../packages/shared/native-connectors";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
-import type { AppListing } from "../../../../../packages/shared/connected-apps";
-import { grokCategories, MAIL_APPS, type AppEntry } from "./catalog";
+import { REPLACED_BY_EMAIL, type AppListing } from "../../../../../packages/shared/connected-apps";
+import { grokCategories, type AppEntry } from "./catalog";
 import { appLogoAddress, listingDomain } from "@/lib/site-icon";
 import { appLogo } from "./logos";
 
@@ -21,10 +21,8 @@ function logoIcon(...names: string[]): AppEntry["icon"] {
   return logo ? { image: logo.src, padded: logo.padded } : {};
 }
 
-const DRAWN_AS_LETTERS = new Set(["imap", "smtp"]);
-
 export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website">): AppEntry["icon"] {
-  if (DRAWN_AS_LETTERS.has(listing.id)) return {};
+  if (REPLACED_BY_EMAIL.has(listing.id)) return {};
   const known = logoIcon(listing.id, listing.label);
   return known.image ? known : { logo: appLogoAddress(listing.id), domain: listingDomain(listing.website), padded: true };
 }
@@ -32,7 +30,7 @@ export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website"
 export function listingEntry(listing: AppListing): AppEntry {
   return {
     id: listing.id, kind: "app", label: listing.label, description: connectorDescription({ label: listing.label, blurb: listing.about }),
-    categories: grokCategories(listing.categories), icon: listingIcon(listing), website: listingDomain(listing.website) ?? undefined, keywords: MAIL_APPS.has(listing.id) ? `${listing.id} email mail` : listing.id,
+    categories: grokCategories(listing.categories), icon: listingIcon(listing), website: listingDomain(listing.website) ?? undefined, keywords: listing.id === "outlook" ? "outlook email mail" : listing.id,
   };
 }
 

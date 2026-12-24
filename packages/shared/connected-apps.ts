@@ -44,6 +44,11 @@ export interface ConnectedAccount {
   needsReconnect?: true;
 }
 
+export const REPLACED_BY_EMAIL: ReadonlySet<string> = new Set(["imap", "smtp"]);
+
+export const offeredApps = (apps: readonly AppListing[], accounts: readonly ConnectedAccount[]): AppListing[] =>
+  apps.filter((app) => !REPLACED_BY_EMAIL.has(app.id) || accounts.some((account) => account.app === app.id));
+
 export const workingAccountsOldestFirst = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
   accounts.filter((account) => !account.needsReconnect).sort((one, other) => one.connectedAt - other.connectedAt);
 

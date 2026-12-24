@@ -1,0 +1,14 @@
+compatibility_level = 3.6
+myhostname = mail.dusk-test.example
+mydestination =
+alias_maps =
+inet_protocols = ipv4
+virtual_mailbox_domains = dusk-test.example
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+smtpd_relay_restrictions = permit_sasl_authenticated, reject
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_tls_security_level = may
+smtpd_tls_cert_file = /tls/server.crt
+smtpd_tls_key_file = /tls/server.key
+maillog_file = /var/log/postfix.log

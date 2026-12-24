@@ -398,7 +398,7 @@
 .ca-form-field:has(+ .ca-form-field[data-narrow]) { grid-column: 1; }
 .ca-form-field[data-narrow] { grid-column: 2; }
 .ca-form-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ca-form-field > label,
+.ca-form-field label,
 .ca-form-field > small { color: var(--color-ink-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
 .ca-input {
   flex: 1 1 auto;
@@ -540,7 +540,7 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> .ca-pill ~ .ca-pill)) > :is(.ca-row-main, .ca-input) { flex-basis: calc(100% - 56px); }
 .ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> [data-again])) .ca-row-hint { min-height: 40px; }
 .ca-dialog[data-compact] :is(.ca-note, .ca-abilities, .ca-foot, .ca-form, .ca-help, .ca-guide-step) { padding-inline: 16px; }
-.ca-dialog[data-compact] :is(.ca-row-hint, .ca-note, .ca-hero p, .ca-form-field > label, .ca-form-field > small) { font-size: 14px; line-height: 20px; }
+.ca-dialog[data-compact] :is(.ca-row-hint, .ca-note, .ca-hero p, .ca-form-field label, .ca-form-field > small) { font-size: 14px; line-height: 20px; }
 .ca-dialog[data-compact] .ca-row-value { font-size: 15px; }
 .ca-dialog[data-compact] .ca-who { width: 40px; height: 40px; }
 .ca-dialog[data-compact] .ca-face { width: 28px; height: 28px; margin-inline: 6px; }

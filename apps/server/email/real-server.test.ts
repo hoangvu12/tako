@@ -1,7 +1,3 @@
-// The Email connector against a real mail server (Postfix and Dovecot in Docker): odd headers, UTF-8 subjects, a PDF, and a
-// real send. Not in CI, which has no such server; run it with
-//   _plans/christoph-2026-11-04/mail/start-test-mail-server.sh, then the two exports it prints, then vitest on this file.
-// One made-up mailbox on a made-up domain.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +5,7 @@ import { join } from "node:path";
 import { ImapFlow } from "imapflow";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { listMailboxes, listMessages, readMessage, searchMessages, sendMessage, testSending, type EmailGuard } from "./client.ts";
+import { archiveMessages, listMailboxes, listMessages, markMessages, moveMessages, readMessage, searchMessages, sendMessage, testSending, type EmailGuard } from "./client.ts";
 import { createEmailService } from "./service.ts";
 
 const ADDRESS = "tester@dusk-test.example", EMPTY = "empty@dusk-test.example", COPY = "copy@dusk-test.example";
@@ -49,7 +45,7 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail se
   const root = mkdtempSync(join(tmpdir(), "dusk-mail-real-"));
   const service = createEmailService({ dataDir: root, discover, guard });
   const uids: Record<string, number> = {};
-  const admin = () => { const client = new ImapFlow({ host: "127.0.0.1", port: IMAPS, secure: true, servername: HOST, tls: { servername: HOST }, auth: { user: ADDRESS, pass: PASSWORD }, logger: false } as never); client.on("error", () => {}); return client; };
+  const admin = (user = ADDRESS) => { const client = new ImapFlow({ host: "127.0.0.1", port: IMAPS, secure: true, servername: HOST, tls: { servername: HOST }, auth: { user, pass: PASSWORD }, logger: false } as never); client.on("error", () => {}); return client; };
 
   beforeAll(async () => {
     const client = admin();
@@ -143,6 +139,64 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail se
     expect((await searchMessages(account(), guard, { mailbox: "INBOX", limit: 50, from: "paren@example.net" })).messages.map((one) => one.uid)).toEqual([uids.parenSubject]);
     expect((await searchMessages(account(), guard, { mailbox: "INBOX", limit: 50, since: "2030-01-01" })).messages).toEqual([]);
     expect((await searchMessages(account(), guard, { mailbox: "INBOX", limit: 50, text: "parenthesis", unread: true })).found).toBe(1);
+  }, 60_000);
+
+  async function arrive(subject: string, user = ADDRESS): Promise<number> {
+    const client = admin(user);
+    await client.connect();
+    try { return ((await client.append("INBOX", crlf(["From: sort@example.net", `Subject: ${subject}`, "", "x"]), [])) as { uid: number }).uid; } finally { await client.logout(); }
+  }
+  async function newFolder(path: string, user = ADDRESS) {
+    const client = admin(user);
+    await client.connect();
+    try { await client.mailboxCreate(path); } finally { await client.logout(); }
+  }
+  const subjectsIn = async (mailbox: string, of = account()) => (await listMessages(of, guard, { mailbox, limit: 50 })).messages.map((message) => message.subject);
+
+  it("a moved message is in its new folder and gone from the old one, and a uid that isn't there is named", async () => {
+    await newFolder("Belege März");
+    const uid = await arrive("move me");
+    expect(await moveMessages(account(), guard, { mailbox: "INBOX", uids: [uid, 999_999], to: "Belege März" })).toEqual({ uids: [uid], notFound: [999_999] });
+    expect(await subjectsIn("Belege März")).toEqual(["move me"]);
+    expect(await subjectsIn("INBOX")).not.toContain("move me");
+  }, 60_000);
+
+  it("a move to a folder that doesn't exist fails and leaves the message where it was", async () => {
+    const uid = await arrive("stay here");
+    await expect(moveMessages(account(), guard, { mailbox: "INBOX", uids: [uid], to: "Nowhere" })).rejects.toThrow("did not move them to Nowhere");
+    await expect(moveMessages(account(), guard, { mailbox: "INBOX", uids: [999_999], to: "Sent" })).rejects.toThrow("No message with uid 999999");
+    expect(await subjectsIn("INBOX")).toContain("stay here");
+  }, 60_000);
+
+  it("archives to the folder the server calls its archive, whatever its name, and says so when there is none", async () => {
+    const uid = await arrive("archive me");
+    await expect(archiveMessages(account(), guard, { mailbox: "INBOX", uids: [uid] })).rejects.toThrow("has no archive folder");
+    expect(await subjectsIn("INBOX")).toContain("archive me");
+    await newFolder("Ablage");
+    expect(await archiveMessages(account(), guard, { mailbox: "INBOX", uids: [uid] })).toEqual({ archive: "Ablage", uids: [uid] });
+    expect(await subjectsIn("Ablage")).toEqual(["archive me"]);
+    expect(await subjectsIn("INBOX")).not.toContain("archive me");
+  }, 60_000);
+
+  it("archives to a folder that is only named Archive when the server calls none its archive", async () => {
+    const copy = { ...account(), address: COPY, username: COPY };
+    await newFolder("Archive", COPY);
+    const uid = await arrive("archive me by name", COPY);
+    expect(await archiveMessages(copy, guard, { mailbox: "INBOX", uids: [uid] })).toEqual({ archive: "Archive", uids: [uid] });
+    expect(await subjectsIn("Archive", copy)).toEqual(["archive me by name"]);
+    expect(await subjectsIn("INBOX", copy)).not.toContain("archive me by name");
+  }, 60_000);
+
+  it("the server reports what a message was marked as, and what wasn't named stays as it was", async () => {
+    const uid = await arrive("mark me");
+    const marks = async () => { const { unread, flagged } = (await searchMessages(account(), guard, { mailbox: "INBOX", limit: 5, subject: "mark me" })).messages[0]!; return { unread, flagged }; };
+    expect(await marks()).toEqual({ unread: true, flagged: false });
+    await markMessages(account(), guard, { mailbox: "INBOX", uids: [uid], read: true, flagged: true });
+    expect(await marks()).toEqual({ unread: false, flagged: true });
+    await markMessages(account(), guard, { mailbox: "INBOX", uids: [uid], read: false });
+    expect(await marks()).toEqual({ unread: true, flagged: true });
+    await markMessages(account(), guard, { mailbox: "INBOX", uids: [uid], flagged: false });
+    expect(await marks()).toEqual({ unread: true, flagged: false });
   }, 60_000);
 
   it("sends for real: it arrives with its UTF-8 intact, threaded, and a copy is in Sent", async () => {

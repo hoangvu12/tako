@@ -45,6 +45,7 @@ const APPS: AppListing[] = [
   ] }] }),
   listing("hackernews", "Hacker News", "other", { ways: [{ kind: "none" }] }),
   listing("zendesk", "Zendesk", "customer support", { ways: [{ kind: "sign-in", fields: [{ name: "subdomain", label: "Subdomain", kind: "text", required: true }] }] }),
+  listing("imap", "IMAP", "communication", { ways: [{ kind: "key", fields: [{ name: "host", label: "Host", kind: "text", required: true }] }] }),
   listing("jira", "Jira", "productivity", { ways: [{ kind: "key", fields: [{ name: "token", label: "API token", kind: "secret", required: true }] }] }),
 ];
 const ACTIONS: Record<string, AppActionListing[]> = {
@@ -120,6 +121,7 @@ const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const shownText = (element: Element) => [...element.querySelectorAll("span:not([aria-hidden])")].map((span) => span.textContent).join("") || element.textContent;
 const button = (name: string, within: ParentNode = dialog()) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === name || element.getAttribute("aria-label") === name || shownText(element) === name);
 const titles = () => [...dialog().querySelectorAll("section h3")].map((heading) => heading.textContent);
+const headings = () => [...dialog().querySelectorAll("h1, h2")].map((heading) => heading.textContent);
 const appRow = (id: string) => dialog().querySelector<HTMLElement>(`[data-app-row="${id}"]`)!;
 const listedApps = () => [...dialog().querySelectorAll<HTMLElement>("[data-app-row]")].map((row) => row.dataset.appRow);
 const sideItem = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.querySelector("span")?.textContent === name)!;
@@ -627,6 +629,47 @@ describe("connecting with a key", () => {
     await press("Connect");
     expect(alerts()).toHaveLength(1);
     expect(labelled("Workspace").value).toBe("acme");
+  });
+});
+
+describe("IMAP, which Tako's own Email took the place of", () => {
+  const connectedImap = (patch: Partial<ConnectedAccount> = {}) => { fixture.accounts = [SLACK, account("acc_imap", "imap", { label: "Shop mail", way: "key", ...patch })]; };
+
+  it("is in no list and no search for a person who never connected it; a link to it opens Email", async () => {
+    await goTo("All apps");
+    expect(listedApps()).not.toContain("imap");
+    await type(searchField(), "imap");
+    expect(listedApps()[0]).toBe("email");
+    expect(listedApps()).not.toContain("imap");
+    await open({ kind: "detail", id: "imap" });
+    expect(headings()).toContain("Email");
+  });
+
+  it("stays among your apps once connected, and its page leads to Email and out, not to more of it", async () => {
+    connectedImap();
+    await open({ kind: "home" });
+    expect(appRow("imap").textContent).toContain("Shop mail");
+    await press("Open IMAP");
+    expect(dialog().textContent).toContain("This connection keeps working until you disconnect it.");
+    expect(dialog().textContent).not.toContain("Add another account");
+    await press("Disconnect Shop mail from IMAP");
+    await press("Disconnect Shop mail from IMAP");
+    expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_imap", body: {} }]);
+    expect(headings(), "gone from the list, so its place is Email's").toContain("Email");
+  });
+
+  it("sends a person whose IMAP password ran out to Email, not to another try", async () => {
+    connectedImap({ needsReconnect: true });
+    await open({ kind: "detail", id: "imap" });
+    expect(button("Sign in again to IMAP as Shop mail")).toBeUndefined();
+    expect(dialog().textContent).toContain("It reads, sends, moves and marks mail.");
+    expect(dialog().textContent).not.toContain("keeps working");
+    await press("Open Email");
+    expect(headings()).toContain("Email");
+    await open({ kind: "home" });
+    expect(appRow("imap").textContent).not.toContain("Sign in again");
+    await press("Open Email, IMAP");
+    expect(headings()).toContain("Email");
   });
 });
 
