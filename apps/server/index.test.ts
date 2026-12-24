@@ -8788,15 +8788,12 @@ describe("bot memory API", () => {
 
 describe("message pages", () => {
   const seedChat = async (count: number) => {
-    const source = (await api("POST", "/api/bots", {})).body.bot;
-    const backup = (await api("POST", "/api/teams/export", { format: "backup", name: "Paging" })).body;
-    const member = backup.bots.find((candidate: { key: string }) => candidate.key === source.id);
     const messages = Array.from({ length: count }, (_, i) => ({ id: `p${i}`, role: "user", text: `page probe ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `p${i - 1}` : null }));
     const imported = await api("POST", "/api/teams/import", {
-      ...backup, bots: [{ ...member, activeTask: "main", tasks: [{ key: "main", title: "Paging", createdAt: 1_700_000_000_000, activeLeafId: `p${count - 1}`, messages }] }], routines: [],
+      format: "dusk.backup", version: 1, name: "Paging", exportedAt: 1, routines: [],
+      bots: [{ key: "pager", name: "Pager", title: "", description: "", color: "green", chiefOfStaff: false, hidden: false, playbooks: [], activeTask: "main", tasks: [{ key: "main", title: "Paging", createdAt: 1_700_000_000_000, activeLeafId: `p${count - 1}`, messages }] }],
     });
     expect(imported.status, JSON.stringify(imported.body)).toBe(201);
-    await api("DELETE", `/api/bots/${source.id}`);
     const after = await api("GET", "/api/bots");
     return after.body.bots.find((bot: { id: string }) => bot.id === imported.body.bots[0].id);
   };

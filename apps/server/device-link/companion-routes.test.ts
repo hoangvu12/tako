@@ -51,7 +51,6 @@ describe("what the app may do", () => {
     ["POST", "/api/bots/bot_123/always-allow"],
     ["POST", "/api/bots/bot_123/messages/msg_2/edit"],
     ["GET", "/api/bots/bot_123/overview"],
-    ["GET", "/api/bots/bot_123/activity"],
     ["GET", "/api/bots/bot_123/mcp-servers"],
     ["GET", "/api/team-memory"],
     ["POST", "/api/team-memory"],

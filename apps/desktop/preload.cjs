@@ -442,12 +442,6 @@ const bridge = {
 
   /** A remote page may read the list but never change where this window goes. */
   environments: {
-    state: () => ipcRenderer.invoke("environments:state"),
-    switch: (id) => ipcRenderer.invoke("environments:switch", id),
-    addFromLink: (link, name) => ipcRenderer.invoke("environments:add-from-link", link, name),
-    create: (name, dataDir) => ipcRenderer.invoke("environments:create", name, dataDir),
-    pickDir: () => ipcRenderer.invoke("environments:pick-dir"),
-    forget: (id, purge) => ipcRenderer.invoke("environments:forget", id, purge === true),
     onOpenSettings: (cb) => {
       const handler = (_event, computerId) => cb(computerId);
       ipcRenderer.on("workspaces:open-settings", handler);

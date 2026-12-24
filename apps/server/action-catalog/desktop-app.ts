@@ -27,7 +27,6 @@ export const DESKTOP_APP: readonly Action[] = [
   entry("desktop.answer-cloud-deletes", C.sharedFilesDeletes, "Answer files deleted on the server: remove here too, or keep", "approval"),
   entry("desktop.list-workspaces", C.workspaceList, "List the desktop app's workspaces, with their ids", "everyday"),
   entry("desktop.add-workspace", C.workspaceAdd, "Connect the desktop app to a server by address or pairing link; the app asks the person before it connects", "everyday"),
-  entry("desktop.create-workspace", C.workspaceCreate, "Make a new environment: a second, empty workspace on this computer", "everyday"),
   entry("desktop.recolor-workspace", C.workspaceRecolor, "Set the colour of any workspace in the desktop app's list", "everyday"),
   entry("desktop.open-workspace", C.workspaceOpen, "Switch the desktop app to another workspace", "everyday"),
   entry("desktop.remove-workspace", C.workspaceRemove, "Remove a server from the desktop app's workspaces", "approval"),

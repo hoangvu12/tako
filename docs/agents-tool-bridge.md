@@ -194,12 +194,6 @@ the chat runtime); were one to report a bare `use_tool`, another MCP server's
 own tool of that name that happened to name one of dusk bot's tools would
 be shown under the name it was given.
 
-The bot's Activity log is read back from the event log, which knows only what
-each call carried. It names a bridged call by its tool wherever the logged
-name says the call was dusk bot's (`mcp__agents__use_tool`,
-`agents_use_tool`); a bare `use_tool`, which could be any server's, is left
-as "Use tool".
-
 Two calls stay named `use_tool` everywhere: one whose record of its arguments
 was cut short before the tool's name, which takes a very large call that put
 its arguments first, and one on a thread whose mark was dropped because more

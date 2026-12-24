@@ -81,7 +81,7 @@ function parseRecent<T>(text: string, includeFirst: boolean, limit: number, vali
   return out.slice(-limit);
 }
 
-export function readRecentLines<T>(file: string, limit: number, valid: RecordGuard<T>): { lines: T[]; total: number } {
+function readRecentLines<T>(file: string, limit: number, valid: RecordGuard<T>): { lines: T[]; total: number } {
   let fd: number;
   try {
     fd = openSync(file, "r");
@@ -136,7 +136,7 @@ const askQuestionsOrMissing = (value: unknown) =>
         question.options.every((option) => isRecord(option) && typeof option.label === "string"),
     ));
 
-export function isRuntimeEvent(value: unknown): value is RuntimeEvent {
+function isRuntimeEvent(value: unknown): value is RuntimeEvent {
   if (
     !isRecord(value) ||
     typeof value.eventId !== "string" ||

@@ -12,7 +12,7 @@ function circle(entry, kind, activeId) {
 }
 
 export function railPlaces({ saved }) {
-  const servers = saved.environments.filter(entry => entry.kind !== "local" && entry.origin)
+  const servers = saved.environments
     .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true }));
   const all = [circle(environments.savedPlace(saved, environments.LOCAL_ID), "computer", saved.activeId), ...servers];
   return all.length < RAIL_MIN_PLACES ? [] : all;

@@ -13,10 +13,8 @@ profile. It accepts no server URL and blocks requests outside that preview
 and the isolated fake-engine server it starts.
 It never opens the operator's app, server list, credentials or browser profile.
 
-The smoke mounts `RemoteComputerSection`, `ConnectedWorkspacesSettings`, and
-`DesktopWorkspaceSwitcher` with the real styles and `apps/desktop/preload.cjs`.
-`ConnectedWorkspacesSettings` is checked on its own: the app's Settings no
-longer mount it.
+The smoke mounts `RemoteComputerSection` and `DesktopWorkspaceSwitcher` with
+the real styles and `apps/desktop/preload.cjs`.
 It also opens the real app shell against a disposable fake-engine server.
 It checks:
 
@@ -24,16 +22,8 @@ It checks:
   normalized six-digit code through `desktop-remote:pair`; a rejection shows
   Electron-free text and leaves the form usable for a retry.
 - The 390px layout has no horizontal document overflow.
-- The hosted-workspace form, behind **Connect by address**, accepts a
-  hostname/address or a full pairing link (its 12-character code reaches
-  `environments:add-from-link` unchanged) and an optional name. Duplicate
-  submissions are blocked while a response is pending. A cancelled
-  confirmation closes the dialog and keeps the address for the next attempt;
-  confirmed connections preserve the existing list and exclude the pairing
-  code from saved connection data.
 - The production native menu's Connect item requests Settings; its saved
-  workspace items dispatch fixed IDs. Settings can switch connections and
-  cancel or confirm forgetting just one saved connection.
+  workspace items dispatch fixed IDs and switch there and back.
 - In the real app shell, connecting a server opens the guided setup, never
   Settings. Sharing this computer with a server (the deep link with
   `share-computer`, or a native request naming a computer) opens Settings at
@@ -75,9 +65,8 @@ smoke as an authenticated connection to a customer's server.
 ## User flow
 
 In a desktop build with this feature, choose the server dropdown above the
-sidebar search → **Connect to a server…**, or open **Settings →
-Servers**. Enter the server's HTTPS address or full pairing link and an
-optional name. Confirm the host in the native dialog, then complete pairing
+sidebar search → **Connect to a server…**. Enter the server's HTTPS address or
+full pairing link and an optional name. Confirm the host in the native dialog, then complete pairing
 on that server. To generate an owner link without the CLI's
 phone wizard, run `tako pair --label "My desktop"` on the server
 (`tako pair …` on a server installed from the release tarball).

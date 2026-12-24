@@ -25,7 +25,7 @@ function fixture(response = 0) {
     dialog: { showMessageBox: async (...args) => { calls.push(args); return { response }; } },
   });
   vm.runInContext(section("const workspaceOnly =", "\n\n")
-    + section('ipcMain.handle("dialog:confirm"', 'ipcMain.handle("environments:state"'), context);
+    + section('ipcMain.handle("dialog:confirm"', 'ipcMain.handle("workspaces:state"'), context);
   return { confirm: handlers.get("dialog:confirm"), calls, mainWindow, context, event: { sender: contents, senderFrame: frame } };
 }
 

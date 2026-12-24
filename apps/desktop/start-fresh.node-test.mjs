@@ -77,22 +77,20 @@ test("finish is refused before a run", async () => {
   assert.deepEqual(calls, []);
 });
 
-test("the next start deletes this computer's data, named local folders and dusk bot's own files, keeping tools, the lease and Chromium's", () => {
+test("the next start deletes this computer's data and dusk bot's own files, keeping tools, the lease and Chromium's", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "start-fresh-desktop-"));
   try {
-    const userData = path.join(root, "userData"), dataDir = path.join(root, ".duskbot"), named = path.join(root, ".duskbot-work"), stranger = path.join(root, "Documents");
-    for (const dir of [userData, dataDir, named, stranger, path.join(userData, "cloud-sync"), path.join(userData, "Local Storage"), path.join(dataDir, "tools"), path.join(dataDir, "workspaces")]) fs.mkdirSync(dir, { recursive: true });
+    const userData = path.join(root, "userData"), dataDir = path.join(root, ".duskbot"), other = path.join(root, ".duskbot-work");
+    for (const dir of [userData, dataDir, other, path.join(userData, "cloud-sync"), path.join(userData, "Local Storage"), path.join(dataDir, "tools"), path.join(dataDir, "workspaces")]) fs.mkdirSync(dir, { recursive: true });
     for (const file of ["bots.json", "messages.db", "config.json", SERVER_LEASE_NAME]) fs.writeFileSync(path.join(dataDir, file), "x");
     for (const file of ["credentials.bin", "cloud-account-custom.bin", "vps-link.json", "window-state.json", "Cookies", "Preferences"]) fs.writeFileSync(path.join(userData, file), "x");
-    fs.writeFileSync(path.join(userData, "environments.json"), JSON.stringify({ environments: [{ kind: "local", dataDir: named }, { kind: "local", dataDir: stranger }, { kind: "remote", origin: "https://x.test" }] }));
+    fs.writeFileSync(path.join(userData, "environments.json"), JSON.stringify({ environments: [{ kind: "local", dataDir: other }, { kind: "remote", origin: "https://x.test" }] }));
     assert.equal(applyPendingDesktopStartFresh({ userData, dataDir }), false);
     assert.ok(fs.existsSync(path.join(dataDir, "bots.json")));
     markDesktopStartFresh(userData);
     assert.equal(applyPendingDesktopStartFresh({ userData, dataDir }), true);
     assert.deepEqual(fs.readdirSync(dataDir).sort(), [SERVER_LEASE_NAME, "tools"].sort());
-    assert.equal(fs.existsSync(named), false);
-    // a folder not named like a data folder is never deleted, whatever environments.json says
-    assert.equal(fs.existsSync(stranger), true);
+    assert.equal(fs.existsSync(other), true, "a folder the saved list names is never deleted");
     assert.deepEqual(fs.readdirSync(userData).sort(), ["Cookies", "Local Storage", "Preferences", "window-state.json"].sort());
     assert.equal(fs.existsSync(path.join(userData, DESKTOP_MARKER)), false);
     assert.equal(applyPendingDesktopStartFresh({ userData, dataDir }), false);

@@ -10,8 +10,7 @@ talk to this bot**. The card shows the command to paste, with the key filled in.
 The key is shown that once and kept hashed; when the card is opened again the
 command shows `YOUR_KEY` in its place. **New key** replaces the key (apps using
 the old one stop working); switching the card off forgets it. Only someone who
-may edit the bot can switch it on, mint a key or switch it off; each of those
-is a **Bot API** row in Settings → Activity.
+may edit the bot can switch it on, mint a key or switch it off.
 
 ## Plans
 

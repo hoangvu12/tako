@@ -1,11 +1,9 @@
-# Shared-workspace governance: bot visibility and admin activity
+# Shared-workspace governance: bot visibility
 
-Two things an admin of a workspace several people share needs: to keep a bot
-(HR, finance) away from members who should not see it, and to see who changed
-what. The operator-facing description is in
-[self-hosting](../self-hosting.md#who-can-see-a-bot) and
-[admin activity](../self-hosting.md#admin-activity). Neither adds a card,
-prompt or dialog: visibility is access control and the log is a record.
+An admin of a workspace several people share needs to keep a bot (HR, finance)
+away from members who should not see it. The operator-facing description is in
+[self-hosting](../self-hosting.md#who-can-see-a-bot). It adds no card, prompt or
+dialog: visibility is access control.
 
 ## Sub-features
 
@@ -31,21 +29,12 @@ prompt or dialog: visibility is access control and the log is a record.
     `coordinate_bots` hand-offs, @mentions and the Chief's team);
   - admins, the owner on this machine and a session-less local service see
     everything; members never receive a bot's audience list.
-- **Admin activity log.** `apps/server/admin-activity.ts`. Each successful admin
-  change is diffed around its request (config.json, the bot's audited
-  fields, the bot and webhook lists, sessions, pairing codes, engine actions)
-  and written to `<data>/admin-activity/YYYY-MM.ndjson` (0600) with the
-  actor and redacted before/after values. Months are pruned by the decision log's
-  retention window. The packaged desktop app records nothing.
-- **Activity routes.** `GET /api/admin-activity?from=&to=&who=&what=&limit=`
-  and `GET /api/admin-activity.csv` (admin only) merge the admin rows with the
-  decision log's answered cards (`what=decisions` adds automatic ones).
 
 ## Driving it
 
 ```sh
 pnpm exec vp test run apps/server/bot-visibility.test.ts apps/server/bot-visibility.e2e.test.ts \
-  apps/server/admin-activity.test.ts apps/server/admin-activity.e2e.test.ts apps/server/peer-roster.test.ts \
+  apps/server/peer-roster.test.ts \
   apps/server/cli.test.ts \
   apps/web/src/components/bot-settings/VisibilitySection.test.ts
 ```
@@ -63,18 +52,10 @@ pnpm exec vp test run apps/server/bot-visibility.test.ts apps/server/bot-visibil
   arrive) and makes it admins-only (both streams get `bot.deleted`, and later changes to it send them nothing). Finally, two
   bots with the same audience are teammates and a bot with a different one
   is not, in the real system prompt.
-- `apps/server/admin-activity.e2e.test.ts` changes people, an engine key, a spend
-  limit and settings (as Boss, as the owner on loopback, and with the
-  command-line marker), adds an MCP server with a secret, creates, restricts,
-  re-permissions and deletes a bot, creates and deletes a webhook, revokes a
-  session and creates a pairing code; then reads `GET /api/admin-activity`
-  with each filter and the CSV. It checks who is named, that display-only
-  and refused changes leave no row, that neither secret reaches the file or
-  the CSV, that the file is 0600, and that a member gets 403.
 
 ## Not proven here
 
-- The Settings screens (Activity, Who can see it) were checked by rendering
+- The Settings screen (Who can see it) was checked by rendering
   and unit tests, not in Electron or a browser against a live server.
 - No Slack worker or cloud Admin was involved.
 - The live stream's narrowing costs one visibility check per frame per
@@ -123,15 +104,6 @@ A review of #1717 reproduced eight problems; each is now covered.
 - **Streams after an audience change.** Member streams end at the change and
   any member cursor at or before it resumes with a fresh snapshot
   (`resumed:false`), including a member who was away; admin streams stay up.
-- **Redaction.** Flag values after `--api-key`/`--token` and credential URL
-  parameters are hidden (`apps/server/admin-activity.test.ts`).
-- **Attribution.** Config rows come from each `saveConfig` in the request's
-  own async context; bot and webhook rows compare only the fields the
-  request named; creations come from the request's own answer
-  ("puts each concurrent change down to the admin who made it").
-- **When to record.** Only on shared workspaces; a prune timer and a
-  shutdown flush match the decision log's ("stops recording once only one
-  person uses the workspace"; the CLI's `access` rows follow the same rule).
 - **Admin-only frames.** A member stream never falls back to the admin copy
   of a frame kept from clients (`memberFrame` returns nothing for a withheld
   frame).
@@ -153,10 +125,5 @@ above; not production qualification.
 - **Chief-made bots.** `/api/internal/create-bot` and reviewed team setup
   give the new bot the Chief's audience ("gives a bot a restricted Chief
   creates the Chief's own audience").
-- **Recording** is decided on the state before or after the request
-  (revoking the last chat-only phone is kept); an open chat-only pairing
-  code counts as shared.
-- **Redaction** also covers `-k`, `https://TOKEN@host` and key-like path
-  segments, and leaves readable slugs and UUIDs alone.
 
 Same fixtures and limits as above; not production qualification.

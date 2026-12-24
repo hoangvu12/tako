@@ -14,7 +14,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's own log",
     routes: [
-      "GET /api/admin-activity", "GET /api/admin-activity.csv", "GET /api/decisions", "GET /api/decisions.csv",
+      "GET /api/decisions",
     ],
   },
   {
@@ -85,14 +85,13 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/cli-candidates", "POST /api/cli-test", "GET /api/engines", "GET /api/engines/([^/]+)/models", "GET /api/engines/${encodeURIComponent(engine)}/models",
       "GET /api/instances", "PATCH /api/instances/([\\w.-]+)", "DELETE /api/instances/([\\w.-]+)",
-      "POST /api/instances/([\\w.-]+)/(install|auth/complete|auth/sign-out|claude-update|leftover-files/remove)",
       "POST /api/instances/([\\w.-]+)/(refresh-models|install|check|auth/start|auth/complete|auth/cancel|auth/sign-out)", "GET /api/instances/([\\w.-]+)/auth/status",
       "POST /api/instances/([\\w.-]+)/claude-update", "PATCH /api/instances/([\\w.-]+)/icon", "GET /api/instances/([\\w.-]+)/install",
       "GET /api/instances/([\\w.-]+)/leftover-files(/remove)?", "POST /api/instances/([\\w.-]+)/leftover-files(/remove)?",
       "GET /api/instances/${encodeURIComponent(instanceId)}/install",
       "POST /api/instances/${encodeURIComponent(instanceId)}/install", "PUT /api/instances/${encodeURIComponent(instanceId)}/install",
       "PATCH /api/instances/${encodeURIComponent(instanceId)}/install", "DELETE /api/instances/${encodeURIComponent(instanceId)}/install",
-      "GET /api/instances/antigravity-accounts", "POST /api/instances/antigravity-accounts", "POST /api/instances/chatgpt-accounts",
+      "POST /api/instances/antigravity-accounts", "POST /api/instances/chatgpt-accounts",
       "POST /api/instances/claude-accounts", "GET /api/instances/hidden", "POST /api/instances/openai-compat", "POST /api/instances/refresh-models",
       "GET /api/model-providers", "POST /api/model-providers/connect", "POST /api/model-providers/models", "GET /api/model-providers/search",
     ],
@@ -156,7 +155,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/desktop-app/firewall/check", "POST /api/desktop-app/firewall/fix", "PUT /api/desktop-app/island-and-dock",
       "PUT /api/desktop-app/keep-awake", "PUT /api/desktop-app/open-at-login", "POST /api/desktop-app/shared-files/deletes",
       "PUT /api/desktop-app/shared-files/outputs", "PUT /api/desktop-app/talk-shortcut", "PUT /api/desktop-app/workspaces/color", "POST /api/desktop-app/workspaces/open",
-      "POST /api/desktop-app/workspaces/remove", "POST /api/desktop-app/workspaces/list", "POST /api/desktop-app/workspaces/add", "POST /api/desktop-app/workspaces/create",
+      "POST /api/desktop-app/workspaces/remove", "POST /api/desktop-app/workspaces/list", "POST /api/desktop-app/workspaces/add",
       "POST /api/desktop-app/workspaces/recolor", "PUT /api/desktop-app/point-shortcut", "PUT /api/desktop-app/phone-keep-awake", "POST /api/desktop-app/phone-access/state",
       "POST /api/desktop-app/phone-access/on", "POST /api/desktop-app/phone-access/off", "POST /api/desktop-app/phone-access/phone-may", "POST /api/desktop-app/phone-access/remove-phone", "POST /api/updates/apply", "POST /api/updates/automatic", "GET /api/updates/busy", "POST /api/updates/busy",
       "GET /api/updates/changelog", "GET /api/updates/check", "GET /api/updates/compose", "POST /api/updates/compose/host", "GET /api/updates/digest",

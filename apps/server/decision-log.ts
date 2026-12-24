@@ -4,11 +4,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readdirSync, readFileSync } from "node:fs";
 import { appendFile, mkdir, readdir, stat, unlink } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 import type { AutoVerdictSource } from "./auto-approve.ts";
 import { redactSecrets } from "./redact.ts";
-import { csvCell, monthKey } from "./usage-ledger.ts";
+import { monthKey } from "./usage-ledger.ts";
 
 /** auto-* rows came from a policy with no card in front of a person; user-* rows record what a person answered. */
 export type DecisionKind =
@@ -83,10 +83,6 @@ export function bindDecisionRetention(provider: () => number): void {
   retentionDays = provider;
 }
 
-export function boundRetentionDays(): number {
-  return retentionDays();
-}
-
 export function decisionRetentionDays(configured: number | undefined, env: NodeJS.ProcessEnv = process.env): number {
   const fromEnv = env.DUSK_DECISION_RETENTION_DAYS?.trim();
   const parsed = fromEnv ? Number(fromEnv) : NaN;
@@ -154,7 +150,7 @@ export async function pruneDecisions(dataDir: string, days: number, now = new Da
   return removed;
 }
 
-export async function pruneMonthFiles(dir: string, days: number, now = new Date()): Promise<string[]> {
+async function pruneMonthFiles(dir: string, days: number, now = new Date()): Promise<string[]> {
   const cutoff = now.getTime() - days * DAY_MS;
   const removed: string[] = [];
   let names: string[] = [];
@@ -220,51 +216,4 @@ export function readDecisions(dataDir: string, limit: number): DecisionRow[] {
     count += rows.length;
   }
   return chunks.flat().slice(-limit);
-}
-
-export function readDecisionRange(dataDir: string, range: { from: Date; to: Date }): DecisionRow[] {
-  const from = range.from.getTime();
-  const to = range.to.getTime();
-  const first = monthKey(range.from);
-  const last = monthKey(range.to);
-  const rows: DecisionRow[] = [];
-  for (const file of sources(dataDir)) {
-    const month = MONTH_FILE.exec(basename(file));
-    if (month && (`${month[1]}-${month[2]}` < first || `${month[1]}-${month[2]}` > last)) continue;
-    for (const row of readRows(file)) {
-      const at = Date.parse(row.at);
-      if (at >= from && at <= to) rows.push(row);
-    }
-  }
-  return rows;
-}
-
-export function actorLabel(actor: DecisionActor | undefined): string {
-  if (!actor) return "";
-  if (actor.kind === "loopback") return "This computer";
-  if (actor.kind === "worker") return "Local service";
-  return actor.email ?? actor.label;
-}
-
-/** Cells are formula-neutralised and every row redacted again, so an export never carries more than the log itself. */
-export function decisionsCsv(rows: DecisionRow[]): string {
-  const header = ["time", "decision", "source", "bot", "tool", "summary", "rule", "unattended", "answered_by", "thread", "request"];
-  const lines = [header.join(",")];
-  for (const raw of rows) {
-    const row = redactSecrets(raw) as DecisionRow;
-    lines.push([
-      row.at,
-      row.decision,
-      row.source,
-      row.botName || row.botId || "",
-      row.tool ?? "",
-      row.summary ?? "",
-      row.rule ?? "",
-      row.unattended ? "yes" : "",
-      row.via ? `${actorLabel(row.actor)} (${row.via === "call" ? "by voice" : "by reaction"})` : actorLabel(row.actor),
-      row.threadId,
-      row.requestId ?? "",
-    ].map(csvCell).join(","));
-  }
-  return lines.join("\n") + "\n";
 }

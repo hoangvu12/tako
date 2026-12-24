@@ -1,5 +1,4 @@
-// The saved servers' file (environments.json): read back with each local environment's folder checked, written whole
-// through a temporary file so a crash never leaves half a list.
+// The saved servers' file (environments.json), written whole through a temporary file so a crash never leaves half a list.
 import environmentsModule from "./environments.cjs";
 import { writeFileDurably } from "./desktop-prefs.mjs";
 
@@ -37,12 +36,7 @@ export function createEnvironmentsFile({ file, fs, path, log = () => {}, now = D
       try {
         const raw = fs.readFileSync(file(), "utf8");
         if (!readableEnvironments(raw)) keepAside(raw);
-        const state = parseEnvironments(raw);
-        return {
-          ...state,
-          environments: state.environments.map((entry) =>
-            entry.kind === "local" ? { ...entry, missing: !fs.existsSync(entry.dataDir) } : { ...entry, missing: false }),
-        };
+        return parseEnvironments(raw);
       } catch {
         return { environments: [], activeId: LOCAL_ID };
       }
