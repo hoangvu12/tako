@@ -102,6 +102,7 @@ export class ExtensionLoader {
   async #loadFolder(page: ExtensionsPage): Promise<void> {
     const button = await waitFor(() => page.loadUnpacked(), PAGE_MS);
     if (!button) throw new SetupProblem("unknown-page");
+    if (button.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
     const before = new Set((await this.#windows()).map(({ id }) => id));
     await this.#desktop.click(button.ref_id!);
     const dialog = await waitFor(async () => (await this.#windows()).find(({ id }) => !before.has(id)) ?? null, FOLDER_DIALOG_MS);
