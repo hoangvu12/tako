@@ -6352,8 +6352,6 @@
   "mobile.update.line": "Esta app no está actualizada.",
   "mobile.update.button": "Actualizar",
   "mobile.unreachable.title": "No se puede conectar con {name}",
-  "mobile.gone.title": "{name} se eliminó",
-  "mobile.gone.body": "Ya no existe, así que no hay nada a lo que volver a conectarse. Quítalo de este teléfono o abre otro lugar.",
   "mobile.gone.remove": "Quitar de este teléfono",
   "mobile.unreachable.body": "Puede que esté reiniciándose o sin conexión. Este teléfono sigue vinculado, así que no hace falta volver a emparejarlo.",
   "mobile.unreachable.trying": "Reintentando...",

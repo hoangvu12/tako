@@ -969,7 +969,6 @@ describe("the drill-in pages", () => {
     fixture.apps = { phase: "ready", apps: [], connectedSlugs: [] };
     const empty = body("apps");
     expect(empty.html).toContain("No apps connected yet");
-    expect(empty.html).toContain("data-empty-picture");
     click(find(empty, "data-panel-link", "add-app"));
     expect((fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls).toEqual([
       [{ type: "togglePlugins", open: true, surface: "apps" }],

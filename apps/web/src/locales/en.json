@@ -7176,8 +7176,6 @@
   "mobile.update.line": "This app is out of date.",
   "mobile.update.button": "Update",
   "mobile.unreachable.title": "Can't reach {name}",
-  "mobile.gone.title": "{name} was deleted",
-  "mobile.gone.body": "It no longer exists, so there is nothing to reconnect to. Remove it from this phone, or open another place.",
   "mobile.gone.remove": "Remove from this phone",
   "mobile.unreachable.body": "It may be restarting or offline. This phone is still linked, so there's no need to pair again.",
   "mobile.unreachable.trying": "Trying again...",

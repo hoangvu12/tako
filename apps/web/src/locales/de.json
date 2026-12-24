@@ -6456,8 +6456,6 @@
   "mobile.update.line": "Diese App ist veraltet.",
   "mobile.update.button": "Aktualisieren",
   "mobile.unreachable.title": "{name} ist nicht erreichbar",
-  "mobile.gone.title": "{name} wurde gelöscht",
-  "mobile.gone.body": "Diesen Ort gibt es nicht mehr, daher kannst du dich nicht wieder verbinden. Entferne ihn von diesem Telefon oder öffne einen anderen Ort.",
   "mobile.gone.remove": "Von diesem Telefon entfernen",
   "mobile.unreachable.body": "Der Computer startet vielleicht gerade neu oder ist offline. Dieses Handy ist weiterhin verknüpft, du musst es also nicht erneut koppeln.",
   "mobile.unreachable.trying": "Neuer Versuch...",

@@ -54,7 +54,7 @@ export function AppsPage({ bot, derived }: PageContext) {
     <>
       <Card>
         {note && <NoteRow>{note}</NoteRow>}
-        {none && <EmptyNote tako={{ look: "headphones" }} title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</EmptyNote>}
+        {none && <EmptyNote title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</EmptyNote>}
         {canUseConnectedApps && connected.map((app) => (
           <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
             <ServiceIcon key={`${app.card.logo}:${app.card.domain}`} card={app.card} className="size-7 shrink-0" />
