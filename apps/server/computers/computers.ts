@@ -93,7 +93,6 @@ export interface ComputersDeps {
   homeStore: Pick<SavedSecretStore, "adopt" | "find" | "list" | "remove">;
   home: HomeVault;
   store: Pick<Store, "bots" | "bot" | "tasks" | "patchBot" | "patchTask" | "appendMessage">;
-  /** The person's own devices. */
   devices: ComputerChoiceDeps["devices"];
   movedAway(botId: string): boolean;
   language(): string | undefined;

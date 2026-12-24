@@ -35,7 +35,6 @@ const COMMANDS: Record<string, Step> = {
   "close-app": [["advanced.verb.close.running", "advanced.verb.close.done"], app],
 };
 
-/** What one call on a computer did; undefined for any other tool, and for a command with no words of its own. */
 export function computerStep(tool: string, input: Input): { verb: Verb; target?: string; typed?: boolean } | undefined {
   if (tool === "run_script") return { verb: SCRIPT };
   if (tool !== "desktop_observe" && tool !== "desktop_act") return undefined;

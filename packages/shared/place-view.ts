@@ -377,7 +377,6 @@ export function placeViewOf(state: PlaceState, params: PlaceParams, context: Pla
     action = null;
     line = `${line} ${translate("place.askAdmin")}`;
   }
-  // In simple mode a pin's way back is the grid's choice, by the grid's own name for it.
   const label = !action ? null
     : action === "clear-pin" && context.mode === "simple" && context.worksOnLabel
       ? translate("place.action.usePlace", { place: context.worksOnLabel })

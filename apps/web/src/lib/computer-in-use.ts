@@ -4,7 +4,6 @@ import { api, type Bot } from "@/state/store";
 import type { ComputerInUse } from "../../../../packages/shared/computer-use";
 import { listenLiveFrames } from "./live-events";
 
-/** The person's own computer this chat's turn works on; undefined until the server has said. */
 export function useComputerInUse({ id, threadId, busy }: Pick<Bot, "id" | "threadId" | "busy">): ComputerInUse | null | undefined {
   const [heard, setHeard] = useState<{ threadId: string; using: ComputerInUse | null } | null>(null);
   useEffect(() => {

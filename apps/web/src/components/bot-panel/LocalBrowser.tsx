@@ -88,7 +88,6 @@ export interface MorphFrom { top: number; left: number; width: number; height: n
  */
 export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, onComputer, onClosed, onEnded }: {
   bot: Bot; from?: MorphFrom | null; wide: boolean;
-  /** The person's computer whose open browser this is: it isn't closed from here, and its page keeps its own shape. */
   onComputer?: ComputerInUse;
   /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;

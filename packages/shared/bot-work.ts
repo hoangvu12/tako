@@ -61,6 +61,5 @@ export type WireEvent =
   | { kind: "app"; state: "not-connected" | "added" | "updated" | "removed"; name: string; why?: string }
   | { kind: "routine"; state: "paused" | "stopped" | "done" | "could-not-check" | "checking-again"; name: string; at?: number; why?: string }
   | { kind: "same-name"; name: string; why?: string }
-  /** `lost`: the device went away while the bot worked there. `stopped`: the person pressed Stop or Esc there. */
   | { kind: "computer"; state: ComputerUnavailable | "lost" | "stopped"; name: string; why?: string }
   | { kind: "answered-for-you"; peer: BotRef };

@@ -208,7 +208,6 @@ export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) =>
   </span>
 );
 
-/** The line above the browser: who is using it, the expand toggle and the close. */
 export function BrowserHeader({ bot, words, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
   bot: Bot; words: string; closing: boolean; failed: boolean; ready?: boolean;
   onExpand: () => void; onClose?: () => void; onKeyboard?: () => void;

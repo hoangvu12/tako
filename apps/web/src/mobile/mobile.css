@@ -158,7 +158,6 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
   color: var(--color-ink);
   font-weight: 600;
 }
-/* three answers don't fit side by side on a phone: they stand in one column of the same width, the main one first */
 .dusk-mobile fieldset:has(> [data-approval-column]) { flex: 1 0 100%; }
 .dusk-mobile [data-approval-column] { flex: 1; flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; }
 .dusk-mobile [data-approval-column] > span { padding-inline-start: 0; }

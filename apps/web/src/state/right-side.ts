@@ -56,7 +56,6 @@ const withChat = (side: RightSide, chatId: string, change: Partial<ChatSide>): R
 export const sideShown = (side: RightSide, chatId: string): boolean => side.appFront !== null || chatSide(side, chatId).open;
 export const chatTabs = (side: RightSide, chatId: string): SideTab[] => chatSide(side, chatId).tabs;
 export const openTabs = (side: RightSide, chatId: string): SideTab[] => [BOT_TAB, ...chatTabs(side, chatId), ...side.appTabs];
-/** A bot's work on one of the person's computers has one tab: its Browser tab when that is open, else its Computer tab. */
 export const tabOfWork = (side: RightSide, botId: string): SideTab =>
   openTabs(side, botId).find((tab) => tab.kind === "browser" && tab.botId === botId) ?? { kind: "computer", botId };
 const isOpen = (side: RightSide, chatId: string, id: string): boolean => openTabs(side, chatId).some((tab) => tabId(tab) === id);

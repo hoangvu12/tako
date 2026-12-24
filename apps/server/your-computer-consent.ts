@@ -70,7 +70,6 @@ function raiseCard(bus: YourComputerBus, bot: AskingBot | undefined, turn: Askin
   bus.notify?.(buildNotification("approval", bot, turn.threadId, card.title, { avatarUrl: bot.avatarUrl }));
 }
 
-/** Asked at every approval level, Full access too. A request that ends before the answer counts as a no. */
 export function askToUseComputer(bus: YourComputerBus, bot: AskingBot, turn: AskingTurn, computer: ComputerQuestion): Promise<ComputerAnswer> {
   const { title, subtitle } = computerQuestionText(bot.name, computer.name);
   return new Promise((resolve) => raiseCard(bus, bot, turn, { title, subtitle, options: ["Allow for this chat", "Deny"], computer }, resolve));

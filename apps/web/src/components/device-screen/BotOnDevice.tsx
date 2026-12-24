@@ -23,8 +23,6 @@ const controlsScreen = (using: ComputerInUse | null | undefined) =>
 
 const botUsing = (bot: Bot, { name }: ComputerInUse) => t("computer.botUsing", { name: bot.name, computer: name });
 
-/** What a bot does on one of the person's computers, in place of `children` while it works there. The view follows the
- * work, but never changes while the person types or clicks in it. */
 export function BotOnDevice({ bot, wide = false, children }: { bot: Bot; wide?: boolean; children: ReactNode }) {
   return <Followed key={`${bot.id}\n${bot.threadId}`} bot={bot} wide={wide}>{children}</Followed>;
 }

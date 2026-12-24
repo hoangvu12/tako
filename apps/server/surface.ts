@@ -230,7 +230,6 @@ const onlyTheseTools = (howToSwitch: string) =>
 export function surfacePrompt(
   mounted: MountedSurfaces,
   opts: { note?: string; canSelect?: boolean; botOpened?: boolean;
-    /** The name of the person's device, when the turn works on one. */
     device?: string;
     /** A Browser tab beside the chat shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
     browserInComputerTab?: boolean } = {},

@@ -51,7 +51,6 @@ function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: 
   return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
 }
 
-/** `bot` works on this device: the line under the picture says so, and there is no Stop, which would only stop the picture. */
 export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?: { name: string } }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);

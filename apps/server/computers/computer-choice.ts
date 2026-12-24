@@ -28,10 +28,8 @@ export interface ComputerChoiceContext {
   botId: string;
   threadId: string;
   readBody: () => Promise<unknown>;
-  /** Why this bot can use no computer at all. */
   refusal: string | undefined;
   mounted: Surface | undefined;
-  /** Carries the request on there once this turn ends; false when this turn can't move. */
   continuesOn(surface: Surface): boolean;
 }
 

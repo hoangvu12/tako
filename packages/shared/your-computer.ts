@@ -26,7 +26,6 @@ const COMPUTER_QUESTION = {
   "approval.computer.detail": "It sees the screen and works in your apps and files.",
 } as const;
 
-/** The question's English, mirroring apps/web/src/locales/en.json: the server has no i18n. */
 export function computerQuestionText(name: string, computer: string): { title: string; subtitle: string } {
   return {
     title: COMPUTER_QUESTION["approval.computer.line"].replace("{name}", () => name).replace("{computer}", () => computer),
@@ -34,7 +33,6 @@ export function computerQuestionText(name: string, computer: string): { title: s
   };
 }
 
-/** The card's tool name: no engine has a tool by this name. */
 export const YOUR_COMPUTER_TOOL = "use_your_computer";
 
 /** A failed turn's line starts with this when the desktop app's own driver is not ready; the app adds the permission fix. */

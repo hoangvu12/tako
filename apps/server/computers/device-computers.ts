@@ -5,7 +5,6 @@ import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
 
 export type ComputerRefusal = "ask" | "never" | "stopped" | ComputerUnavailable;
-/** `cut`: the call ended early and part of it may have happened, since the person stopped it there or the device went away. */
 export interface DeviceAnswer extends ToolResult { cut?: "stopped" | "lost" }
 type ComputerTrouble = Exclude<ComputerRefusal, "ask" | "never"> | "lost";
 
@@ -33,7 +32,6 @@ export interface DeviceComputersDeps {
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
-  /** Tells the person why the bot can't go on there, once per turn and reason. */
   trouble(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
   waitMs?: number;
 }

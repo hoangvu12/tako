@@ -1,5 +1,3 @@
-// The person's answer before a bot uses one of their computers, given the way the app gives it: find the open card in the
-// conversation and answer it through the same route as its buttons. "allow" is "Allow for this chat".
 import { YOUR_COMPUTER_TOOL } from "../../../packages/shared/your-computer.ts";
 
 type Card = { requestId?: string; tool?: string; answered?: string; dismissed?: boolean; title?: string; subtitle?: string };

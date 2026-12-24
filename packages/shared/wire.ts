@@ -789,7 +789,6 @@ export interface OptionCardData extends WaitCardField, AccessRequestCardField, O
   quotaSwitch?: QuotaSwitchCardData;
   /** Asks before a bot uses the person's own computer; what its first call names, for the question in their language. */
   yourComputer?: { app?: string; site?: string };
-  /** Asks whether a bot may use one of the person's own computers; `answer` once settled. */
   computer?: ComputerQuestion & { answer?: ComputerAnswer };
 }
 

@@ -22,7 +22,6 @@ const theirs = ({ name, platform, self }: DeviceInUse) =>
 const HOW_TO_WORK =
   " Read the guide of desktop_observe once in a conversation before you start. Take single calls while you still find out what is on the screen; steps you already know, the same steps for many rows or files, and waiting for something go in one run_script. An OK only says that the action was sent: one app answered OK to Save five times and no file was there. Look at the result itself (the file, the value, the sent message) before you say it is done.";
 
-/** What the guides of the programs a bot works with can't know. `device`: the person's own, when the turn works on one. */
 export function computerPage(kind: ComputerPromptKind, device: DeviceInUse = GONE): string {
   return (kind === "local" ? theirs(device) : VIRTUAL[kind]) + HOW_TO_WORK;
 }
