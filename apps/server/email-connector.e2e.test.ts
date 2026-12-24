@@ -1,17 +1,13 @@
-// The Email connector end to end against a real mail server (Postfix and Dovecot in Docker): a real server and
-// its tools with the fake engine. A bot asks for the mailbox, the person types on its one card, the next turn's own proxy
-// lists and reads real mail and sends a real message. Every recognisable value is then searched for in everything the
-// server wrote and said. `pnpm test:mail` starts that mail server and runs this file.
 import { randomBytes } from "node:crypto";
 import { type ChildProcess, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ImapFlow } from "imapflow";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { connectMcp, type McpConnection, type McpMount } from "./testing/mounted-mcp.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -29,8 +25,8 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email end to end", () => {
   let home = "", base = "", log = "";
   let child: ChildProcess;
   const said: string[] = [];
-  const proxies: ChildProcess[] = [];
-  const dump = () => JSON.parse(readFileSync(join(home, "spawn.json"), "utf8")) as { mcpConfig: { mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }> }; argv: string[] };
+  const proxies: McpConnection[] = [];
+  const dump = () => JSON.parse(readFileSync(join(home, "spawn.json"), "utf8")) as { mcpConfig: { mcpServers: Record<string, McpMount> }; argv: string[] };
 
   async function api(method: string, path: string, body?: unknown) {
     const response = await fetch(`${base}${path}`, { method, headers: { origin: base, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -40,17 +36,12 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email end to end", () => {
   }
 
   async function proxy(name: string) {
-    const server = dump().mcpConfig.mcpServers[name]!;
-    const process_ = spawn(server.command, server.args, { env: { PATH: process.env.PATH, HOME: home, ...server.env }, stdio: ["pipe", "pipe", "pipe"] });
-    proxies.push(process_);
-    const replies = new Map<number, (value: any) => void>();
-    createInterface({ input: process_.stdout! }).on("line", (line) => { const message = JSON.parse(line); replies.get(message.id)?.(message.result); replies.delete(message.id); });
-    let next = 0;
-    const request = (method: string, params: unknown): Promise<any> => new Promise((resolve) => { const id = ++next; replies.set(id, resolve); process_.stdin!.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`); });
-    await request("initialize", { protocolVersion: "2024-11-05" });
+    const mounted = connectMcp(dump().mcpConfig.mcpServers[name]!, { PATH: process.env.PATH, HOME: home });
+    proxies.push(mounted);
+    await mounted.request("initialize", { protocolVersion: "2024-11-05" });
     return {
-      call: async (tool: string, args: unknown = {}) => { const result = await request("tools/call", { name: tool, arguments: args }); said.push(JSON.stringify(result)); return { text: String(result.content?.[0]?.text ?? ""), isError: result.isError === true }; },
-      list: () => request("tools/list", {}),
+      call: async (tool: string, args: unknown = {}) => { const reply = await mounted.request("tools/call", { name: tool, arguments: args }); said.push(JSON.stringify(reply)); return { text: reply.result?.content?.[0]?.text ?? JSON.stringify(reply.error), isError: Boolean(reply.error ?? reply.result?.isError) }; },
+      list: async () => (await mounted.request("tools/list")).result?.tools as Array<{ name: string }>,
     };
   }
 
@@ -95,7 +86,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   }, 60_000);
 
   afterAll(async () => {
-    for (const one of proxies) one.kill();
+    for (const one of proxies) await one.close();
     if (child) await waitForExit(child, { signal: "SIGTERM" });
     if (home) await removeTempDir(home);
   });
@@ -148,7 +139,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(allowed).not.toContain("mcp__email__EMAIL_SEND_MESSAGE");
 
     const mail = await proxy("email");
-    expect((await mail.list()).tools.map((tool: { name: string }) => tool.name)).toEqual(["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAGES", "EMAIL_SEARCH_MESSAGES", "EMAIL_READ_MESSAGE", "EMAIL_MOVE_MESSAGES", "EMAIL_ARCHIVE_MESSAGES", "EMAIL_MARK_MESSAGES", "EMAIL_SEND_MESSAGE"]);
+    expect((await mail.list()).map((tool) => tool.name)).toEqual(["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAGES", "EMAIL_SEARCH_MESSAGES", "EMAIL_READ_MESSAGE", "EMAIL_MOVE_MESSAGES", "EMAIL_ARCHIVE_MESSAGES", "EMAIL_MARK_MESSAGES", "EMAIL_SEND_MESSAGE"]);
     const listed = await mail.call("EMAIL_LIST_MESSAGES", { limit: 50 });
     expect(listed.isError, listed.text).toBe(false);
     const messages = JSON.parse(listed.text).messages as Array<{ uid: number; subject: string }>;

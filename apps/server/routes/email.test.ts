@@ -19,7 +19,7 @@ const PASSWORD = "fake pässword with spaces ";
 let server: Server | undefined;
 const dirs: string[] = [];
 afterEach(async () => {
-  await new Promise((done) => { server ? server.close(done) : done(null); });
+  await new Promise((done) => server!.close(done));
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
