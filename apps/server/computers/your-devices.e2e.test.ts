@@ -184,7 +184,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const click = call(mounted.computer, CLICK);
     await answerYourComputer(home.url, bot.threadId);
     await click;
-    expect((await attach(report)).name).toBe("Báo cáo 100%.txt");
+    expect(await attach(report)).toMatchObject({ name: "Báo cáo 100%.txt" });
     const { messages } = (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body as { messages: WireMessage[] };
     const [sent] = messages.flatMap(({ attachments = [] }) => attachments);
     expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
