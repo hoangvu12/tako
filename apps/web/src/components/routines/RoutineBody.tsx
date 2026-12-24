@@ -30,6 +30,7 @@ export function whenNext(automation: Automation): string {
   if (!automation.enabled) return t("automations.status.paused");
   if (automation.runs.some((run) => run.status === "running")) return t("automations.runningNow");
   if (automation.kind === "webhook") return t("automations.newBox.whenApp");
+  if (automation.startsWhen) return t("routines.event.waiting");
   if (automation.nextRunAt !== null) return t("automations.next", { when: nextWhen(automation.nextRunAt) });
   return t(automation.schedule?.type === "limit_reset" ? "automations.limit.timeUnknown" : "routines.noNextRun");
 }

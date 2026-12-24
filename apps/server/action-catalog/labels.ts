@@ -250,6 +250,7 @@ export const ACTION_LABELS = {
   "device.set-name": [["settings.devices.title", "settings.devices.name"]],
   "device.set-always-on": ["settings.devices.alwaysOn"],
   "home.set": ["settings.home.device"],
+  "events.set-instant": ["settings.instant.title"],
   "bot.create-on-device": { noControl: "the app does it when a bot is duplicated to another device" },
   "session.revoke": [["remote.serverPairing.signedInDevices", "remote.serverPairing.signOut"]],
   "updates.apply": ["settings.updates.updateNow"],

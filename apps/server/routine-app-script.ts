@@ -1,4 +1,5 @@
 import { runsOnce } from "../../packages/shared/limit-reset.ts";
+import type { RoutineProbe } from "../../packages/shared/routines.ts";
 import type { AppRequest } from "./app-door/door.ts";
 import { runScript, SCRIPT_LIMITS } from "./computers/code-mode/run-script.ts";
 import { recordsText } from "./records-block.ts";
@@ -58,12 +59,14 @@ export async function runAppScript(botId: string, code: string, read: ReadApp): 
   return { ok: true, output: NOTHING.has(returned!.trim()) ? "" : returned!.trim() };
 }
 
+export const appsProbe = (code: string): RoutineProbe => ({ kind: "apps", url: "", code });
+
 type AsksForScript = { routine?: { probe?: { kind?: unknown; code?: unknown } | null }; changes?: { probe?: { kind?: unknown; code?: unknown } | null } };
 
 export function appScriptIn(request: unknown): string | undefined {
   const { routine, changes } = (request ?? {}) as AsksForScript;
   const probe = routine?.probe ?? changes?.probe;
-  return probe?.kind === "apps" && typeof probe.code === "string" ? probe.code : undefined;
+  return (probe?.kind === "apps" || probe?.kind === "event") && typeof probe.code === "string" ? probe.code : undefined;
 }
 
 export function appScriptRefusal({ otherBot, outside, removed }: { otherBot: boolean; outside: boolean; removed: boolean }): string | null {

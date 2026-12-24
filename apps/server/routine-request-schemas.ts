@@ -63,8 +63,17 @@ export function cronRule(schedule: Extract<ToolSchedule, { type: "cron" | "weekl
 export const namedTime = (schedule: ToolSchedule | undefined): boolean =>
   schedule?.type === "cron" ? schedule.exact === true : schedule?.type === "weekly" && (schedule.exact === true || schedule.timeZone !== undefined);
 
+const eventSchema = z.object({
+  app: z.string().max(120),
+  name: z.string().max(120),
+  account: z.string().max(200).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
+  filter: z.string().max(200).optional(),
+  says: z.string().max(160),
+  shown: z.array(z.object({ label: z.string(), value: z.string(), field: z.string().optional() }).strict()).optional(),
+}).strict();
 const probeSchema = z.object({
-  kind: z.enum(["page", "feed", "price", "script", "apps"]),
+  kind: z.enum(["page", "feed", "price", "script", "apps", "event"]),
   url: z.string().max(2_000),
   selector: z.string().max(200).optional(),
   command: z.string().max(2_000).optional(),
@@ -73,6 +82,7 @@ const probeSchema = z.object({
   saveTo: z.string().max(300).optional(),
   saveMode: z.literal("append").optional(),
   code: z.string().max(10_000).optional(),
+  event: eventSchema.optional(),
 }).strict();
 const chainIds = z.array(z.string().min(1).max(128)).min(1).max(5);
 const chainSchema = z.object({

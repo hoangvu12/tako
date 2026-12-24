@@ -6,7 +6,7 @@ import type { ConnectorCall, SendResult } from "../../../packages/shared/outboun
 import { AppConnectError } from "../app-accounts/connect-error.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import { AppAccountError } from "../app-accounts/errors.ts";
-import type { AppAccess, AppActions, AppFile, AppRunResult } from "../app-actions/contract.ts";
+import type { AppAccess, AppActions, AppEventResult, AppEventRun, AppFile, AppRunResult } from "../app-actions/contract.ts";
 import type { AccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { appMailDetails } from "../email/app-mail.ts";
@@ -18,7 +18,7 @@ import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange } from "./change-card.ts";
-import { appCallRefusal, appRefusal, type AppBot, type AppRefusal } from "./rules.ts";
+import { appCallRefusal, appEventRefusal, appRefusal, type AppBot, type AppRefusal } from "./rules.ts";
 
 export type DoorBot = AppBot & OutboundHoldBot;
 
@@ -66,6 +66,15 @@ export interface AppRead {
   get?: string;
   signal?: AbortSignal;
 }
+
+export interface EventAsk {
+  app: string;
+  name: string;
+  account?: string;
+  input?: Record<string, unknown>;
+}
+
+export type EventRead = Extract<AppEventResult, { ok: true }> & { account: string };
 
 export type AppMailOutcome =
   | { outcome: "sent"; messageId?: string; refused?: string[] }
@@ -334,6 +343,49 @@ export function createAppDoor(deps: AppDoorDeps) {
     return runRead({ botId, app: appId, account: found.account.id, action, input, signal });
   }
 
+  async function eventAccount(botId: string, { app: appId, account: wanted }: EventAsk, signsUp: boolean): Promise<{ app: AppListing; account: string }> {
+    const bot = deps.bot(botId), app = listingOf(appId);
+    if (!bot || !app) throw new AppReadError("refused", bot ? `Tako has no app "${appId}".` : "This bot no longer exists.");
+    const refused = appEventRefusal(bot, app, signsUp);
+    if (refused) throw new AppReadError("refused", refused.text);
+    const found = await accountFor(bot, app, wanted);
+    if ("ok" in found) throw new AppReadError(found.reconnect ? "signed-out" : "refused", found.text);
+    return { app, account: found.account?.id ?? "" };
+  }
+
+  function eventFailure(error: unknown): AppReadError {
+    if (error instanceof AppReadError) return error;
+    const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : "failed";
+    return new AppReadError(why, error instanceof Error ? error.message : String(error));
+  }
+
+  async function runEvent(botId: string, ask: EventAsk, step: Pick<AppEventRun, "step" | "memory" | "address" | "sent">, signal?: AbortSignal): Promise<EventRead> {
+    try {
+      const signsUp = step.address !== undefined && step.step === "start";
+      const { app, account } = await eventAccount(botId, ask, signsUp);
+      const attempt = async (refused?: AppAccess) => {
+        const { access } = await accessOf(app.id, account, refused && { refused });
+        return { access, result: await actions.runEvent({ app: app.id, event: ask.name, input: ask.input ?? {}, access, ...step, signal }) };
+      };
+      let { access, result } = await attempt();
+      if (account && !result.ok && result.why === "signed-out") ({ access, result } = await attempt(access));
+      if (result.ok) return { ...result, account };
+      throw new AppReadError(result.why === "signed-out" ? "signed-out" : "failed", result.message, result.status);
+    } catch (error) {
+      throw eventFailure(error);
+    }
+  }
+
+  async function eventChoices(botId: string, ask: EventAsk, field: string, search?: string): Promise<{ label: string; value: unknown }[]> {
+    try {
+      const { app, account } = await eventAccount(botId, ask, false);
+      const { access } = await accessOf(app.id, account);
+      return await actions.choices({ app: app.id, action: ask.name, of: "event", access, input: ask.input ?? {}, field, ...(search ? { search } : {}) });
+    } catch (error) {
+      throw eventFailure(error);
+    }
+  }
+
   async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
     const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
     if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId) || deps.outsideDriven(turn.threadId)) return "This bot may not look that up.";
@@ -361,7 +413,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     return Boolean(bot && app && action?.effect === "read" && open(bot, app)(action));
   }
 
-  return { run, runAppMail, runRead, readChosen, mayRead, withAccountNow, choices, open, listingOf, actionOf };
+  return { run, runAppMail, runRead, readChosen, runEvent, eventChoices, mayRead, withAccountNow, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;

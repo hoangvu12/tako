@@ -5,6 +5,7 @@ import { canManage, peerAllowed, resolveTeammate, type RosterMember } from "./pe
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
 import type { JsonValue } from "./schema.ts";
+import type { RoutineAppEvent, RoutineStarts } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookTrigger } from "./webhooks.ts";
 
@@ -56,6 +57,16 @@ function agentSchedule(schedule: Routine["schedule"]) {
   return { type: "weekly" as const, time: schedule.time, weekdays: schedule.weekdays.map((day) => WEEKDAY_NAMES[day]) };
 }
 
+const STARTS: Record<RoutineStarts, string> = {
+  now: "right away: the app calls Tako's own address",
+  minute: "within about a minute: Tako asks the app every minute",
+  "minute-or-now": "within about a minute: your script reads the app. Right away once instant events is on (tako_action events.set-instant)",
+  waits: "not yet: the app only calls an address, and instant events is off (tako_action events.set-instant)",
+};
+
+const agentEvent = ({ app, name, account, input, filter, says }: RoutineAppEvent, starts: RoutineStarts = "minute") =>
+  ({ when: says, event: { app, name, ...(account ? { account } : {}), ...(input ? { input } : {}), ...(filter ? { filter } : {}) }, starts: STARTS[starts] });
+
 export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?: string | null, whole = false) {
   return {
     id: routine.id,
@@ -73,8 +84,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?:
     durationMinutes: routine.durationMinutes,
     ...(routine.timeoutMinutes === undefined ? {} : { timeoutMinutes: routine.timeoutMinutes }),
     ...(routine.catchUpMinutes === undefined ? {} : { catchUpMinutes: routine.catchUpMinutes }),
-    schedule: agentSchedule(routine.schedule),
-    nextRunAt: timestamp(routine.nextRunAt),
+    ...(routine.probe?.event ? agentEvent(routine.probe.event, routine.starts) : { schedule: agentSchedule(routine.schedule), nextRunAt: timestamp(routine.nextRunAt) }),
     ...(routine.checkedAt ? { lastCheckedQuiet: timestamp(routine.checkedAt) } : {}),
     ...(routine.checkTrouble ? { checkProblem: redactSecretsInText(routine.checkTrouble) } : {}),
     ...(routine.strip?.length ? { lastOutcomes: routine.strip.map((entry) => `${localIso(entry.at)} ${entry.outcome}`) } : {}),

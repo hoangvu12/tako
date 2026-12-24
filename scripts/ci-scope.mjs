@@ -45,7 +45,7 @@ export const VITEST_SUBSETS = {
   "locale-tests": {
     part: "locale tests",
     files: ["apps/web/src/", "scripts/generate-locale.test.mjs", "scripts/testing/key-readback.e2e.test.ts", "scripts/server-locale-plugin.test.ts",
-      "apps/server/server-lines.test.ts", "apps/server/action-catalog/labels.test.ts", "apps/server/app-places.test.ts", "apps/server/routine-app-script.test.ts", "apps/server/automation-reports.test.ts", "apps/server/incidents.test.ts",
+      "apps/server/server-lines.test.ts", "apps/server/action-catalog/labels.test.ts", "apps/server/app-places.test.ts", "apps/server/routine-app-script.test.ts", "apps/server/routine-events.test.ts", "apps/server/automation-reports.test.ts", "apps/server/incidents.test.ts",
       "apps/server/routine-run-card.test.ts", "apps/server/connector-card-text.test.ts", "apps/server/host/secret-cards.test.ts",
       "apps/server/notify.test.ts", "apps/server/room-lines.test.ts", "apps/server/post-to-room.test.ts",
       "apps/server/teammate-lines.test.ts", "scripts/ci-workflow.test.ts", "scripts/pre-push-check.test.ts",

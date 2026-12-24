@@ -1,13 +1,16 @@
 import diagnostics from "node:diagnostics_channel";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { lookup, type LookupAddress } from "node:dns";
 import { BlockList, isIP, Socket, type LookupFunction } from "node:net";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import tls from "node:tls";
 import { isDeepStrictEqual } from "node:util";
 
 import type { AppRunFailure } from "./contract.ts";
-import type { DescribedAuth, OffLimits, RunnerAnswer, RunnerInput, RunnerRequest, WireFile } from "./runner-protocol.ts";
+import type { AppEventWay } from "../../../packages/shared/connected-apps.ts";
+import type { DescribedAuth, DescribedEvent, EventMemory, EventReply, EventStep, OffLimits, RunnerAnswer, RunnerInput, RunnerRequest, WireFile } from "./runner-protocol.ts";
 
 type Json = Record<string, unknown>;
 type Call = (...args: never[]) => unknown;
@@ -47,6 +50,23 @@ interface Action {
   run: (context: Json) => Promise<unknown>;
 }
 
+interface Handshake { strategy: "NONE" | "HEADER_PRESENT" | "QUERY_PRESENT" | "BODY_PARAM_PRESENT"; paramName?: string }
+
+interface Trigger {
+  name: string;
+  displayName: string;
+  description: string;
+  type: "POLLING" | "WEBHOOK" | "APP_WEBHOOK" | "MANUAL";
+  aiMetadata?: { description?: string };
+  props: Record<string, Prop>;
+  handshakeConfiguration?: Handshake;
+  onHandshake?: (context: Json) => Promise<EventReply>;
+  onEnable: (context: Json) => Promise<void>;
+  onDisable: (context: Json) => Promise<void>;
+  onRenew?: (context: Json) => Promise<void>;
+  run: (context: Json) => Promise<unknown>;
+}
+
 interface Piece {
   displayName: string;
   description?: string;
@@ -54,12 +74,15 @@ interface Piece {
   categories?: string[];
   auth?: Auth | Auth[];
   actions: () => Record<string, Action>;
+  triggers?: () => Record<string, Trigger>;
   getContextInfo?: () => { version?: string };
 }
 
 const MAX_OUTPUT = 1_000_000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_MESSAGE = 500;
+const MAX_EVENTS = 200;
+const MAX_EVENT = 48_000;
 const FLOW_ONLY = /\bcreateWaitpoint\b|\bwaitForWaitpoint\b|\.pause\(|\bgenerateResumeUrl\b|\.store\.(?:get|put|delete)\b|\bstore:\s*\w+\.store\b|\.flows\.(?:list|current)\b|\.connections\.get\(/u;
 
 class Refusal extends Error {
@@ -84,7 +107,7 @@ function closeProcess(): void {
   }
 }
 
-const traffic = { tried: false, reached: false, refused: undefined as Refusal | undefined, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
+const traffic = { sites: new Set<string>(), mayVisit: null as ((site: string) => boolean) | null, tried: false, reached: false, refused: undefined as Refusal | undefined, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
 
 interface Destination { host?: string; port?: number | string; lookup?: LookupFunction }
 
@@ -132,6 +155,9 @@ function watchTraffic(secrets: string[], offLimits: OffLimits[]): void {
     const { only } = traffic;
     if (only && (to.host !== only.host || Number(to.port) !== only.port || this instanceof tls.TLSSocket !== only.tls)) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
     refuseTako(to);
+    const site = `${this instanceof tls.TLSSocket ? "https" : "http"}://${(to.host || "localhost").toLowerCase()}:${to.port}`;
+    if (traffic.mayVisit?.(site) === false) throw traffic.refused = new Refusal("wrong-input", `The event leads to ${site}, which isn't an address the app uses.`);
+    traffic.sites.add(site);
     this.once(this instanceof tls.TLSSocket ? "secureConnect" : "connect", () => { traffic.reached = true; });
     return connect.apply(this, args as never[]);
   } as typeof Socket.prototype.connect;
@@ -259,6 +285,23 @@ function describeAuth(auth: Auth): DescribedAuth {
   };
 }
 
+const EMPTY_BODY = /\{\s*(?:return;?)?\s*\}\s*$/u;
+
+function wayOf({ type, props, onEnable }: Trigger): AppEventWay | null {
+  if (type === "POLLING") return "check";
+  if (type === "APP_WEBHOOK") return "owner";
+  if (type !== "WEBHOOK") return null;
+  const saysToPasteIt = Object.values(props).some((prop) => prop.type === "MARKDOWN" && /webhookUrl/u.test(`${prop.description ?? ""}${String(prop.defaultValue ?? "")}`));
+  return saysToPasteIt || EMPTY_BODY.test(String(onEnable)) ? "by-hand" : "push";
+}
+
+function describeEvents(piece: Piece): DescribedEvent[] {
+  return Object.values(piece.triggers?.() ?? {}).flatMap((event) => {
+    const way = wayOf(event);
+    return way ? [{ name: event.name, label: event.displayName, about: event.description, way, schema: { ...schemaOf(event.props), description: event.aiMetadata?.description ?? event.description } }] : [];
+  });
+}
+
 function describe(piece: Piece): RunnerAnswer {
   return {
     do: "describe", label: piece.displayName, about: piece.description ?? "", logo: piece.logoUrl ?? "", categories: piece.categories ?? [],
@@ -269,6 +312,7 @@ function describe(piece: Piece): RunnerAnswer {
       flowOnly: FLOW_ONLY.test(String(action.run)),
       schema: { ...(isRaw(action) ? rawSchema(action) : schemaOf(action.props)), description: action.aiMetadata?.description ?? action.description },
     })),
+    events: describeEvents(piece),
   };
 }
 
@@ -392,6 +436,70 @@ function contextOf(auth: unknown, propsValue: Json, kept: WireFile[], name: stri
   };
 }
 
+/** Activepieces' `store` of a trigger (pieces-framework, context/index.ts): `put` gives back what it kept. */
+function storeOver(memory: EventMemory): Json {
+  return {
+    get: async (key: string) => memory[key] ?? null,
+    put: async (key: string, value: unknown) => { memory[key] = value; return value; },
+    delete: async (key: string) => { delete memory[key]; },
+  };
+}
+
+const HANDSHAKE_IN = { HEADER_PRESENT: "headers", QUERY_PRESENT: "queryParams", BODY_PARAM_PRESENT: "body" } as const;
+
+function isHandshake({ handshakeConfiguration: how }: Trigger, sent: Json): boolean {
+  if (!how || how.strategy === "NONE" || !how.paramName) return false;
+  const part = sent[HANDSHAKE_IN[how.strategy]];
+  return isRecord(part) && (part[how.paramName] ?? part[how.paramName.toLowerCase()]) !== undefined;
+}
+
+const fittedEvent = (item: unknown): unknown => {
+  const text = JSON.stringify(item) ?? "null";
+  return text.length <= MAX_EVENT ? item : { truncated: true, start: text.slice(0, MAX_EVENT) };
+};
+
+const SITES = "tako:sites";
+
+function* sitesIn(access: unknown): Generator<string> {
+  if (access && typeof access === "object") for (const inner of Object.values(access)) yield* sitesIn(inner);
+  else if (typeof access === "string" && /^https?:/iu.test(access) && URL.canParse(access)) {
+    const { protocol, hostname, port } = new URL(access);
+    yield `${protocol}//${hostname.replace(/^\[|\]$/gu, "")}:${port || (protocol === "https:" ? 443 : 80)}`;
+  }
+}
+
+function sitesInPackage(): Set<string> {
+  const folder = dirname(process.argv[2]!);
+  const code = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => /\.[cm]?js$/u.test(name) && !name.includes("node_modules")).map((name) => readFileSync(join(folder, name), "utf8"));
+  const hosts = code.flatMap((text) => [...text.matchAll(/https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?=[/"'`?$])/giu)].map(([, host]) => host!.toLowerCase()));
+  return new Set(hosts.filter((host) => !isIP(host)).map((host) => `https://${host}:443`));
+}
+
+async function runEvent(event: Trigger, auth: unknown, { step, input, memory: before, address = "", sent }: EventStep): Promise<RunnerAnswer> {
+  const memory = structuredClone(before), kept: WireFile[] = [];
+  const context: Json = {
+    ...contextOf(auth, prepared(event.props, input, new Map()), kept, event.name),
+    store: storeOver(memory), webhookUrl: address, payload: sent ?? { body: {}, headers: {}, queryParams: {} },
+    setSchedule: () => {}, app: { createListeners: () => {} },
+  };
+  if (sent) {
+    const known = new Set([...(memory[SITES] as string[] | undefined ?? []), ...sitesIn(auth)]);
+    let written: Set<string> | undefined;
+    traffic.mayVisit = (site) => known.has(site) || (written ??= sitesInPackage()).has(site);
+  }
+  if (step === "read" && sent && event.onHandshake && isHandshake(event, sent as unknown as Json)) {
+    return { do: "event", items: [], memory, reply: await event.onHandshake(context) };
+  }
+  if (step !== "read") {
+    await { start: event.onEnable, renew: event.onRenew, stop: event.onDisable }[step]?.call(event, context);
+    if (step === "start") memory[SITES] = [...traffic.sites];
+    return { do: "event", items: [], memory };
+  }
+  const found = await event.run(context);
+  const items = (Array.isArray(found) ? found : absent(found) ? [] : [found]).slice(-MAX_EVENTS);
+  return { do: "event", items: items.map((item) => fittedEvent(settled(item, kept))), memory };
+}
+
 const FILE_MARK = "app-file:";
 
 function keepFile(kept: WireFile[], name: string | undefined, bytes: Buffer): string {
@@ -498,12 +606,16 @@ async function answer(piece: Piece, request: RunnerRequest): Promise<RunnerAnswe
   const renewed = auth?.refresh ? { ...request.access, access_token: (await auth.refresh.generate({ auth: plain, server })).access_token } : request.access;
   /** Packages built before context versions take the bare key (Activepieces' connection-resolver.ts, context V0). */
   const given = type === "" ? undefined : piece.getContextInfo?.().version === undefined ? plain : renewed;
-  const action = piece.actions()[request.action];
-  if (!action) throw new Refusal("wrong-input", "The app has no such action.");
-
+  if (request.do === "event") {
+    const event = piece.triggers?.()[request.event];
+    if (!event) throw new Refusal("wrong-input", "The app has no such event.");
+    return runEvent(event, given, request);
+  }
   if (request.do === "choices") {
-    const prop = action.props[request.field];
-    const context = { ...contextOf(given, {}, [], action.name), searchValue: request.search };
+    const asked = request.of === "event" ? piece.triggers?.()[request.action] : piece.actions()[request.action];
+    if (!asked) throw new Refusal("wrong-input", `The app has no such ${request.of ?? "action"}.`);
+    const prop = asked.props[request.field];
+    const context = { ...contextOf(given, {}, [], asked.name), searchValue: request.search };
     if (prop?.type === "DYNAMIC" && prop.props) {
       const fields = await prop.props({ ...request.input, auth: given }, context);
       return { do: "choices", choices: Object.entries(fields).map(([name, field]) => ({ label: field.displayName ?? name, value: { name, required: Boolean(field.required), ...schemaOfProp(field, name) } })) };
@@ -514,6 +626,8 @@ async function answer(piece: Piece, request: RunnerRequest): Promise<RunnerAnswe
     return { do: "choices", choices: (state.options ?? []).map(({ label, value }) => ({ label, value })) };
   }
 
+  const action = piece.actions()[request.action];
+  if (!action) throw new Refusal("wrong-input", "The app has no such action.");
   const kept: WireFile[] = [];
   const files = new Map(request.files.map((file) => [file.ref, file]));
   const context = contextOf(given, {}, kept, action.name);

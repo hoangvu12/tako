@@ -21,6 +21,7 @@ import { CodeBlock } from "../CodeBlock";
 import { appLogo } from "../connect-apps/logos";
 import { ServiceTile } from "../ServiceIcon";
 import { SelectPill } from "../ui/SelectPill";
+import { EventLabel, EventRows } from "./EventRows";
 import { ExpandRow, pillCls, Row, SavedDate, SavedField, SavedTime, selectCls, Surface } from "./RoutineRows";
 
 const PRESETS: readonly Exclude<WhenPreset, "keep">[] = ["daily", "weekdays", "weekly", "hourly", "once"];
@@ -46,28 +47,31 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
   forecast: ForecastState;
 }) {
   const [draft, setDraft] = useState<WhenDraft | null>(null);
+  const event = draft ? undefined : routine.probe?.event;
   const when = draft ?? whenDraftFor(routine.schedule);
   const changeWhen = (change: Partial<WhenDraft>) => {
     const next = { ...when, ...change };
     setDraft(next);
     const { schedule, error } = scheduleFromDraft(next);
     if (!schedule) return saves.fail("when", error && t(error));
-    void saves.routine("when", routine.id, { schedule, ...(!routine.enabled && isDone(routine) ? { enabled: true } : {}) })
+    void saves.routine("when", routine.id, { schedule, ...(event ? { probe: null } : {}), ...(!routine.enabled && isDone(routine) ? { enabled: true } : {}) })
       .then(() => setDraft((current) => (current === next ? null : current)));
   };
   const onlyOnce = when.preset === "once";
   const runsByInterval = when.preset === "hourly" || routine.schedule.type === "interval" && when.preset === "keep";
   return (
     <Surface data-routine-card="settings">
-      <Row name="runs" label={t("routines.page.runs")} error={hasClockTime(when) ? undefined : saves.errors.when}>
-        <SelectPill data-panel-select="routine-when" aria-label={t("routines.page.runs")} value={when.preset} className={selectCls}
+      <Row name="runs" label={t("routines.page.runs")} error={hasClockTime(when) && !event ? undefined : saves.errors.when}>
+        <SelectPill data-panel-select="routine-when" aria-label={t("routines.page.runs")} value={event ? "event" : when.preset} className={selectCls}
           options={[
-            ...(when.preset === "keep" ? [{ value: "keep" as const, label: upperFirst(plainWhen(withoutHours(routine.schedule))) }] : []),
+            ...(event ? [{ value: "event" as const, label: <EventLabel event={event} /> }] : []),
+            ...(!event && when.preset === "keep" ? [{ value: "keep" as const, label: upperFirst(plainWhen(withoutHours(routine.schedule))) }] : []),
             ...PRESETS.map((preset) => ({ value: preset, label: t(`routines.inline.preset.${preset}`) })),
           ]}
-          onChange={(preset) => changeWhen({ preset })} />
+          onChange={(preset) => { if (preset !== "event") changeWhen({ preset }); }} />
       </Row>
-      {hasClockTime(when) && (
+      {event && <EventRows routine={routine} event={event} saves={saves} />}
+      {!event && hasClockTime(when) && (
         <Row name="time" label={t("routines.inline.time")} error={saves.errors.when} stacks>
           {when.preset === "weekly" && (
             <SelectPill aria-label={t("routines.inline.day")} value={String(when.day)} className={selectCls}
@@ -77,8 +81,9 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
           <SavedTime key={when.time} value={when.time} onSave={(time) => (time ? changeWhen({ time }) : saves.fail("when", t("routines.inline.error.time")))} />
         </Row>
       )}
-      {runsByInterval && <OnlyBetween routine={routine} saves={saves} />}
-      {!onlyOnce && <ChecksFirst routine={routine} saves={saves} />}
+      {!event && runsByInterval && <OnlyBetween routine={routine} saves={saves} />}
+      {event && routine.probe?.code && <AppScript routine={routine} code={routine.probe.code} saves={saves} />}
+      {!event && !onlyOnce && <ChecksFirst routine={routine} saves={saves} />}
       <ExpandRow name="more" label={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} forecast={forecast} when={when} />
         <Row name="address" label={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
@@ -138,15 +143,15 @@ function AppScript({ routine, code, saves }: { routine: Routine; code: string; s
           const logo = appLogo(app);
           return <ServiceTile key={app} size={18} card={{ label: appLabel(app), image: logo?.src, padded: logo?.padded }} />;
         })}
-        <span className="truncate">{probeLine(routine.probe!)}</span>
+        <span className="truncate">{probeLine({ kind: "apps", url: "", code })}</span>
       </span>
     )}>
       <div data-routine-script="" className="px-3.5 pb-2">
         <CodeBlock code={code} lang="js" />
         {saves.errors.checks && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{saves.errors.checks}</p>}
-        <button type="button" data-routine-action="remove-script" onClick={() => void saves.routine("checks", routine.id, { probe: null })} className={cn(pillCls, "-ml-3 bg-transparent text-ink-secondary")}>
+        {!routine.probe?.event && <button type="button" data-routine-action="remove-script" onClick={() => void saves.routine("checks", routine.id, { probe: null })} className={cn(pillCls, "-ml-3 bg-transparent text-ink-secondary")}>
           {t("routines.probe.removeScript")}
-        </button>
+        </button>}
       </div>
     </ExpandRow>
   );
@@ -190,7 +195,7 @@ function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) 
 }
 
 const ownsModels = (routine: Routine) => (routine.target ?? "bot") === "bot";
-const mayStartLate = (routine: Routine, once: boolean) => !once && routine.schedule.type !== "limit_reset";
+const mayStartLate = (routine: Routine, once: boolean) => !once && !routine.probe?.event && routine.schedule.type !== "limit_reset";
 
 function MoreNames({ routine, once }: { routine: Routine; once: boolean }) {
   const [first = "", ...rest] = [
@@ -221,7 +226,7 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
           <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} className={selectCls} /></Row>
         </>
       )}
-      {hasClockTime(when) && (
+      {!routine.probe?.event && hasClockTime(when) && (
         <Row name="timing" label={t("routines.timing.label")} hint={timing === "around" && routine.runOn === "cloud" ? t("routines.timing.aroundHint") : undefined} error={saves.errors.timing}>
           <SelectPill aria-label={t("routines.timing.label")} value={timing} className={selectCls} onChange={pickTiming}
             options={[{ value: "exact", label: t("routines.timing.exact") }, { value: "around", label: t("routines.timing.around") }]} />

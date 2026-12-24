@@ -67,13 +67,14 @@ export function probeLine(probe: NonNullable<Routine["probe"]>): string {
     const apps = appsInCode(probe.code ?? "").map(appLabel).join(", ");
     return apps ? t("routines.probe.apps", { apps }) : t("routines.probe.appsUnnamed");
   }
+  if (probe.event) return probe.event.says;
   if (probe.kind === "script") {
     const line = probe.post ? t("routines.probe.scriptPost", { place: probe.command ?? "" }) : t("routines.probe.script", { place: probe.command ?? "" });
     return probe.access === "full" ? `${line}. ${t("routines.probe.scriptFullAccess")}` : line;
   }
   let place = probe.url;
   try { const url = new URL(probe.url); place = url.hostname + (url.pathname.length > 1 ? url.pathname : ""); } catch { /* as given */ }
-  return t(`routines.probe.${probe.kind}`, { place });
+  return t(`routines.probe.${probe.kind as "feed" | "page" | "price"}`, { place });
 }
 
 /** The strip from the runs the app holds, so it moves the moment a run ends; the server's own says which were free

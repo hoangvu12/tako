@@ -87,6 +87,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "section.delete": { section: "Desk" }, "section.rename": { section: "Desk", name: "Front desk" }, "section.set-members": { section: "Desk" },
   "custom-domain.set": { domain: "https://tako.example.com" },
   "config.set-local-vm-idle": { localVm: { idleTimeoutMinutes: 10 } },
+  "events.set-instant": { on: false },
   "computer-host.remove": { computerId: DEVICE },
   "team-computer.create": { requestId: FLOW },
   "config.set-browser-engine": { browserEngine: { engine: "chrome" } },

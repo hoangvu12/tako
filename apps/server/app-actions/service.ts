@@ -1,11 +1,11 @@
 import { join } from "node:path";
 
-import type { AppActionListing, AppListing } from "../../../packages/shared/connected-apps.ts";
+import type { AppActionListing, AppEventListing, AppListing } from "../../../packages/shared/connected-apps.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { accessFor } from "./access.ts";
 import { builtInCatalog, type Catalog, type CatalogApp } from "./catalog.ts";
-import type { AppActions, AppRunResult } from "./contract.ts";
-import { findActions } from "./find.ts";
+import type { AppActions, AppEventResult, AppRunResult } from "./contract.ts";
+import { findActions, findEvents } from "./find.ts";
 import { askPackage, type ProcessEnd } from "./package-process.ts";
 import { createPackageStore } from "./packages.ts";
 import type { OffLimits, RunnerRequest } from "./runner-protocol.ts";
@@ -26,7 +26,8 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
   const catalog = deps.catalog ?? builtInCatalog();
   const byId = new Map(catalog.apps.map((app) => [app.id, app]));
   const packages = createPackageStore(join(deps.dataDir, "providers", "app-packages"));
-  const schemas = new Map<string, Promise<Map<string, Record<string, unknown>>>>();
+  type Schemas = Record<"actions" | "events", Map<string, Record<string, unknown>>>;
+  const schemas = new Map<string, Promise<Schemas>>();
 
   const listing = ({ id, label, about, categories, website, ways, actions }: CatalogApp): AppListing => ({ id, label, about, categories, ...(website ? { website } : {}), ways, actions });
   const appOf = (id: string): CatalogApp => {
@@ -39,20 +40,34 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
     if (!action) throw new Error(`${appOf(app).label} has no action "${name}".`);
     return action;
   };
+  const eventOf = (app: string, name: string): AppEventListing => {
+    const event = catalog.events[app]?.find((one) => one.name === name);
+    if (!event) throw new Error(`${appOf(app).label} has no event "${name}".`);
+    return event;
+  };
   const start = (app: CatalogApp, folder: string, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> =>
     askPackage(app.main, folder, request, { signal, timeLimitMs: deps.timeLimitMs, offLimits: (deps.offLimits ?? takoItself)() });
   const ask = async (app: CatalogApp, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> => start(app, await packages.folder(app), request, signal);
   const failed = (end: ProcessEnd): Error => new Error(end.do === "ended" ? ENDED[end.how].message : end.do === "failed" ? end.message : "The app's package gave no answer.");
 
-  async function readSchemas(app: CatalogApp): Promise<Map<string, Record<string, unknown>>> {
+  async function readSchemas(app: CatalogApp): Promise<Schemas> {
     const end = await ask(app, { do: "describe" });
     if (end.do !== "describe") throw failed(end);
-    return new Map(end.actions.map((action) => [action.name, action.schema]));
+    const byName = (list: { name: string; schema: Record<string, unknown> }[]) => new Map(list.map((one) => [one.name, one.schema]));
+    return { actions: byName(end.actions), events: byName(end.events) };
+  }
+
+  async function schemaOf(id: string, kind: keyof Schemas, name: string): Promise<Record<string, unknown>> {
+    const reading = schemas.get(id) ?? readSchemas(appOf(id));
+    schemas.set(id, reading);
+    reading.catch(() => schemas.delete(id));
+    return (await reading)[kind].get(name)!;
   }
 
   return {
     apps: () => catalog.apps.map(listing),
     actions: (app) => catalog.actions[app] ?? [],
+    events: (app) => catalog.events[app] ?? [],
     version: (app) => byId.get(app)?.version,
     signInSpec(id) {
       const app = byId.get(id);
@@ -60,21 +75,41 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
     },
     accessFor: (app, credentials) => accessFor(appOf(app), credentials),
     find: (words, apps) => findActions(catalog, words, apps),
+    findEvents: (words, apps) => findEvents(catalog, words, apps),
 
     async describe(id, action) {
-      const app = appOf(id);
       actionOf(id, action);
-      const reading = schemas.get(id) ?? readSchemas(app);
-      schemas.set(id, reading);
-      reading.catch(() => schemas.delete(id));
-      return (await reading).get(action)!;
+      return schemaOf(id, "actions", action);
     },
 
-    async choices({ app, action, access, input, field, search, signal, beforeStart }) {
-      actionOf(app, action);
+    async describeEvent(id, event) {
+      eventOf(id, event);
+      return schemaOf(id, "events", event);
+    },
+
+    async runEvent({ app: id, signal, beforeStart, ...step }): Promise<AppEventResult> {
+      let app: CatalogApp, folder: string;
+      try {
+        app = appOf(id);
+        eventOf(id, step.event);
+        folder = await packages.folder(app);
+        signal?.throwIfAborted();
+        beforeStart?.();
+      } catch (error) {
+        return { ok: false, why: "not-started", message: messageOf(error) };
+      }
+      const end = await start(app, folder, { do: "event", ...step }, signal);
+      if (end.do === "event") return { ok: true, items: end.items, memory: end.memory, ...(end.reply ? { reply: end.reply } : {}) };
+      if (end.do === "failed") return { ok: false, why: end.why, message: end.message, ...(end.status === undefined ? {} : { status: end.status }) };
+      return { ok: false, ...ENDED[end.do === "ended" ? end.how : "crashed"] };
+    },
+
+    async choices({ app, action, access, input, field, search, of, signal, beforeStart }) {
+      if (of === "event") eventOf(app, action);
+      else actionOf(app, action);
       const folder = await packages.folder(appOf(app));
       beforeStart?.();
-      const end = await start(appOf(app), folder, { do: "choices", action, access, input, field, search }, signal);
+      const end = await start(appOf(app), folder, { do: "choices", action, access, input, field, search, ...(of ? { of } : {}) }, signal);
       if (end.do !== "choices") throw failed(end);
       return end.choices;
     },

@@ -19,6 +19,7 @@ import { MissingDevicesLine } from "../MissingDevicesLine";
 let handledFocus = 0;
 
 function whenLine(automation: Automation): string {
+  if (automation.startsWhen) return automation.startsWhen;
   return automation.schedule ? plainWhen(automation.schedule) : t("automations.newBox.whenApp");
 }
 

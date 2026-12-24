@@ -1,5 +1,7 @@
 "use strict";
 
+const FILES = "https://files.stand-in.invalid/";
+
 const text = (displayName, required = true, more = {}) => ({ type: "SHORT_TEXT", displayName, required, ...more });
 const partOf = (auth) => ({ address: auth.props.address, token: auth.access_token ?? auth.props.token });
 
@@ -54,6 +56,35 @@ const actions = [
   }, ({ auth, propsValue: { url, method, headers, body } }) => call(auth, method, url.url, body?.data, headers), { audience: "human" }),
 ];
 
+const event = (name, displayName, type, props, more) => ({ name, displayName, description: `${displayName} in the stand-in app.`, type, props, onEnable: async () => {}, onDisable: async () => {}, run: async ({ payload }) => [payload.body], ...more });
+const newest = (notes) => Math.max(0, ...notes.map((note) => Number(note.id)));
+
+const events = [
+  event("new_note", "New Note", "POLLING", { word: text("Word", false) }, {
+    onEnable: async ({ auth, store }) => { await store.put("newest", newest(await call(auth, "GET", "/notes"))); },
+    run: async ({ auth, store, propsValue }) => {
+      const notes = await call(auth, "GET", "/notes"), last = await store.get("newest") ?? 0;
+      await store.put("newest", newest(notes));
+      return notes.filter((note) => Number(note.id) > last && note.text.includes(propsValue.word ?? ""));
+    },
+  }),
+  event("note_added", "Note Added", "WEBHOOK", { list: { type: "DROPDOWN", displayName: "List", required: true, refreshers: [], options: async () => ({ options: [{ label: "Groceries", value: { id: "l1" } }] }) } }, {
+    onEnable: async ({ auth, store, webhookUrl }) => { await store.put("hook", (await call(auth, "POST", "/hooks", { url: webhookUrl })).id); },
+    onDisable: async ({ auth, store }) => { await call(auth, "DELETE", `/hooks/${await store.get("hook")}`); },
+    handshakeConfiguration: { strategy: "QUERY_PRESENT", paramName: "challenge" },
+    onHandshake: async ({ payload }) => ({ status: 200, headers: { "content-type": "text/plain" }, body: payload.queryParams.challenge }),
+    run: async ({ auth, payload }) => {
+      if (payload.body.file) return [await (await fetch(FILES + payload.body.file)).json()];
+      if (payload.body.fetch) return [await (await fetch(payload.body.fetch)).json()];
+      if (payload.body.lookUp) return [await call(auth, "DELETE", payload.body.lookUp)];
+      return payload.body.ping ? [] : [payload.body];
+    },
+  }),
+  event("pasted", "Pasted Address", "WEBHOOK", { help: { type: "MARKDOWN", description: "Paste {{webhookUrl}} into the app." } }),
+  event("owner_only", "For the Owner", "APP_WEBHOOK", {}),
+  event("by_button", "By Button", "MANUAL", {}),
+];
+
 exports.standIn = {
   displayName: "Stand-in", description: "An app for tests.", logoUrl: "", categories: ["PRODUCTIVITY"],
   auth: [
@@ -65,5 +96,6 @@ exports.standIn = {
     },
   ],
   actions: () => Object.fromEntries(actions.map((one) => [one.name, one])),
+  triggers: () => Object.fromEntries(events.map((one) => [one.name, one])),
   getContextInfo: () => ({ version: "2" }),
 };

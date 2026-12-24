@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
@@ -8,6 +11,7 @@ import type { DecisionRow } from "../decision-log.ts";
 import { signedOutApps } from "../host/routine-auth.ts";
 import type { Message } from "../store.ts";
 import { account, accountsForTests, appsForTests } from "../testing/fake-app-door.ts";
+import { startStandInApp } from "../testing/stand-in-app.ts";
 import { createConnectCards } from "./connect-cards.ts";
 import { createAppDoor, type DoorBot } from "./door.ts";
 import { createAppTools } from "./tools.ts";
@@ -71,6 +75,21 @@ describe("finding and reading about actions", () => {
     expect(await call("find_app_actions", { query: "note", app: "slack" })).toMatchObject({ failed: true });
     expect(await call("read_app_action", { app: "notes", action: "delete_note" })).toMatchObject({ failed: true });
     expect(await call("read_app_action", { app: "notes", action: "find_note" })).toMatchObject({ failed: false });
+  });
+
+  it("finds what can start an automation, how soon the app tells of it, and its settings", async () => {
+    const app = await startStandInApp(), dataDir = mkdtempSync(join(tmpdir(), "app-tools-"));
+    try {
+      const { call } = world({ accounts: [account("s1", "stand-in")], actions: createAppActions({ dataDir, catalog: app.catalog, offLimits: () => [] }) });
+      const found = JSON.parse((await call("find_app_actions", { query: "note added", events: true })).text);
+      expect(found).toContainEqual({ app: "stand-in", event: "new_note", about: "A note was added.", told: "Tako asks the app every minute", connected: true });
+      expect(JSON.parse((await call("read_app_action", { app: "stand-in", event: "new_note" })).text).input.properties).toHaveProperty("word");
+      expect((await call("read_app_action", { app: "stand-in", event: "note_added", field: "list" })).text).toContain('"Groceries"');
+      expect(await call("read_app_action", { app: "stand-in", event: "add_note" })).toMatchObject({ failed: true });
+    } finally {
+      await app.close();
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it("gives an action's input, and what a field can be set to", async () => {

@@ -1,4 +1,4 @@
-import { offeredApps, REPLACED_BY_EMAIL, type AppListing, type ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import { offeredApps, REPLACED_BY_EMAIL, type AppEventWay, type AppListing, type ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import type { AppActions, AppFile } from "../app-actions/contract.ts";
 import type { DecisionRow } from "../decision-log.ts";
@@ -12,7 +12,7 @@ import { appRefusal } from "./rules.ts";
 
 export interface AppToolsDeps {
   door: AppDoor;
-  actions: Pick<AppActions, "apps" | "actions" | "find" | "describe">;
+  actions: Pick<AppActions, "apps" | "actions" | "events" | "find" | "findEvents" | "describe" | "describeEvent">;
   accounts: Pick<AppAccounts, "list">;
   cards: Pick<ConnectCards, "show">;
   bot(id: string, threadId?: string): DoorBot | null | undefined;
@@ -29,6 +29,13 @@ const word = (value: unknown): string => typeof value === "string" ? value.trim(
 const said = (text: string): AppToolResult => ({ content: [{ type: "text", text }] });
 const refused = (text: string): AppToolResult => ({ content: [{ type: "text", text }], isError: true });
 
+const TOLD: Record<AppEventWay, string> = {
+  check: "Tako asks the app every minute",
+  push: "the app only calls an address: needs a script beside it",
+  "by-hand": "only at an address set in the app: use when=webhook",
+  owner: "not possible here",
+};
+
 const FOUND_MAX = 20, NAME_MAX = 64, CARDS_MAX = 12, ACCOUNTS_WAIT_MS = 3_000;
 const APP = { type: "string", description: "The app's id, as find_app_actions gives it." };
 const ACTION = { type: "string", description: "The action's exact name." };
@@ -39,9 +46,9 @@ const entry = (name: string, description: string, properties: Args, required: st
 
 export const APP_TOOLS = [
   entry("find_app_actions", "Find what you can do in the person's apps (mail, calendars, chat, documents, CRMs and hundreds more), connected or not. Answers with each action's app, name, what it does and whether it reads, writes or deletes.",
-    { query: { type: "string", description: "What you want to do, with the app's name if you know it." }, app: APP }, ["query"], true),
-  entry("read_app_action", "Read the input an action takes, before you run it. With field, list what that field can be set to in the person's account.",
-    { app: APP, action: ACTION, field: { type: "string" }, search: { type: "string", description: "Narrows the field's choices." }, account: ACCOUNT, input: { ...INPUT, description: "Fields already set, when the choices depend on them." } }, ["app", "action"], true),
+    { query: { type: "string", description: "What you want to do, with the app's name if you know it." }, app: APP, events: { type: "boolean", description: "True finds what can start an automation (trigger when=app_event) instead: a new email, a pull request, a payment." } }, ["query"], true),
+  entry("read_app_action", "Read the input an action takes, before you run it, or an event's settings. With field, list what that field can be set to in the person's account.",
+    { app: APP, action: ACTION, event: { type: "string", description: "Instead of action: an event's exact name." }, field: { type: "string" }, search: { type: "string", description: "Narrows the field's choices." }, account: ACCOUNT, input: { ...INPUT, description: "Fields already set, when the choices depend on them." } }, ["app"], true),
   entry("run_app_action", 'Run one action. For a file field give {"$file": "<path of one of your files>"}. Tako asks the person first where that is needed, so just make the call.',
     { app: APP, action: ACTION, account: ACCOUNT, input: INPUT }, ["app", "action", "input"], false),
   entry("connect_apps", "Show the person a card to connect apps you need. Your work goes on by itself once they did. To add another account of a connected app, give it a name.",
@@ -77,13 +84,37 @@ export function createAppTools(deps: AppToolsDeps) {
     if (app && !offered.some((one) => one.id === app.id)) return refused(USE_EMAIL);
     const open = new Map(offered.filter((one) => !appRefusal(bot, one)).map((one) => [one.id, door.open(bot, one)]));
     const have = new Set([...accounts.map((account) => account.app), ...offered.filter(needsNoAccount).map((one) => one.id)]);
+    if (args.events === true) return findEvents(query, app ? [app.id] : [...open.keys()], have);
     const found = actions.find(query, app ? [app.id] : [...open.keys()]).filter((one) => open.get(one.app)?.(one.action))
       .toSorted((a, b) => Number(have.has(b.app)) - Number(have.has(a.app))).slice(0, FOUND_MAX)
       .map(({ app: id, action }) => ({ app: id, action: action.name, about: action.about || action.label, effect: action.raw ? "depends on the call" : action.effect, connected: have.has(id) }));
     return said(found.length ? JSON.stringify(found) : `Nothing found for "${query}". Try other words, or do it on the app's website.`);
   }
 
+  function findEvents(query: string, apps: string[], have: ReadonlySet<string>): AppToolResult {
+    const found = actions.findEvents(query, apps).toSorted((a, b) => Number(have.has(b.app)) - Number(have.has(a.app))).slice(0, FOUND_MAX)
+      .map(({ app, event }) => ({ app, event: event.name, about: event.about || event.label, told: TOLD[event.way], connected: have.has(app) }));
+    return said(found.length ? JSON.stringify(found) : `No event found for "${query}". Try other words, or use a schedule with a check.`);
+  }
+
+  async function readEvent(turn: DoorTurn, bot: DoorBot, args: Args): Promise<AppToolResult> {
+    const id = word(args.app), name = word(args.event), field = word(args.field);
+    const app = door.listingOf(id), event = app && actions.events(id).find((one) => one.name === name);
+    if (!event) return refused(`Tako has no event "${name}" in "${id}". Look for it with find_app_actions and events true; names are exact.`);
+    const closed = appRefusal(bot, app);
+    if (closed) return refused(closed.text);
+    try {
+      if (!field) return said(JSON.stringify({ app: id, event: name, about: event.about || event.label, told: TOLD[event.way], input: await actions.describeEvent(id, name) }));
+      if (deps.unattended.confines(turn.threadId)) return refused("This bot may not look that up.");
+      const { account, input } = requestOf(args);
+      return said(recordsText(app.label, JSON.stringify(await door.eventChoices(bot.id, { app: id, name, account, input }, field, word(args.search) || undefined))));
+    } catch (error) {
+      return refused(`${app.label}'s events couldn't be read: ${(error as Error).message}`);
+    }
+  }
+
   async function read(turn: DoorTurn, bot: DoorBot, args: Args): Promise<AppToolResult> {
+    if (word(args.event)) return readEvent(turn, bot, args);
     const id = word(args.app), name = word(args.action), field = word(args.field);
     const app = door.listingOf(id), action = door.actionOf(id, name);
     if (!app || !action) return refused(`Tako has no action "${name}" in "${id}". Look for it with find_app_actions; names are exact.`);
