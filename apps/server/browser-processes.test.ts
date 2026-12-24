@@ -135,6 +135,7 @@ describe.skipIf(!posix)("a saved session's kept profile", () => {
     }
     return { root, dir, locked: () => { try { return lstatSync(join(dir, "SingletonLock")).isSymbolicLink(); } catch { return false; } } };
   }
+  const selfLockingChrome = (dir: string) => ["-e", `require("node:fs").symlinkSync(require("node:os").hostname() + "-" + process.pid, ${JSON.stringify(join(dir, "SingletonLock"))}); ${IDLE}`, "--", "--remote-debugging-port=0", `--user-data-dir=${dir}`];
   const signedIn = (dir: string) => readFileSync(join(dir, "Default", "Cookies"), "utf8") === "signed in";
 
   it("frees a lock that names another computer or a process that is gone, and keeps the sign-ins", async () => {
@@ -149,8 +150,8 @@ describe.skipIf(!posix)("a saved session's kept profile", () => {
 
   it("stops a Chrome whose daemon was killed under it, then frees its lock, and keeps the sign-ins", async () => {
     const profile = keptProfile();
-    const orphan = start(process.execPath, ["-e", IDLE, "--", "--remote-debugging-port=0", `--user-data-dir=${profile.dir}`], daemonEnv(profile.root, "bot-kept"));
-    symlinkSync(`${hostname()}-${orphan.pid}`, join(profile.dir, "SingletonLock"));
+    const orphan = start(process.execPath, selfLockingChrome(profile.dir), daemonEnv(profile.root, "bot-kept"));
+    await vi.waitFor(() => expect(profile.locked()).toBe(true), { timeout: 5_000 });
     await vi.waitFor(async () => {
       await releaseBrowserProfile(profile.dir);
       expect(gone(orphan.pid!)).toBe(true);
@@ -162,12 +163,11 @@ describe.skipIf(!posix)("a saved session's kept profile", () => {
   it("leaves a daemon's own Chrome running with its lock, until that daemon is killed", async () => {
     const profile = keptProfile();
     const servedPid = join(profile.root, "served.pid");
-    const chrome = ["-e", IDLE, "--", "--remote-debugging-port=0", `--user-data-dir=${profile.dir}`];
-    const daemon = start(process.execPath, ["-e", `const served = require('node:child_process').spawn(process.execPath, ${JSON.stringify(chrome)}, { stdio: 'ignore', detached: true }); require('node:fs').writeFileSync(${JSON.stringify(servedPid)}, String(served.pid)); ${IDLE}`], daemonEnv(profile.root, "bot-kept"));
+    const daemon = start(process.execPath, ["-e", `const served = require('node:child_process').spawn(process.execPath, ${JSON.stringify(selfLockingChrome(profile.dir))}, { stdio: 'ignore', detached: true }); require('node:fs').writeFileSync(${JSON.stringify(servedPid)}, String(served.pid)); ${IDLE}`], daemonEnv(profile.root, "bot-kept"));
     await vi.waitFor(() => expect(existsSync(servedPid) && readFileSync(servedPid, "utf8")).toBeTruthy());
     const served = Number(readFileSync(servedPid, "utf8"));
     groups.push(served);
-    symlinkSync(`${hostname()}-${served}`, join(profile.dir, "SingletonLock"));
+    await vi.waitFor(() => expect(profile.locked()).toBe(true), { timeout: 5_000 });
     await releaseBrowserProfile(profile.dir);
     await releaseBrowserProfile(profile.dir);
     expect(profile.locked()).toBe(true);
