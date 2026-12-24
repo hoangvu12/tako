@@ -296,6 +296,14 @@ describe("the bot panel in Simple mode", () => {
     expect(rendered.html).not.toContain(">Advanced features<");
   });
 
+  it("offers what the bot's coding threads use under Skills, its AI apps' skills unless chosen", () => {
+    expect(settingsPage(makeBot()).html).toMatch(/data-panel-page="skills".*data-panel-select="threads-use"[^>]*>.*?>AI apps(?:'|&#x27;) skills</);
+    const chosen = settingsPage(makeBot({ threadsUse: "bot" }));
+    expect(chosen.html).toMatch(/data-panel-select="threads-use"[^>]*>.*?>This bot(?:'|&#x27;)s skills</);
+    (find(chosen, "data-panel-select", "threads-use").props.onChange as (value: string) => void)("engine");
+    expect(patch).toHaveBeenLastCalledWith({ threadsUse: "engine" });
+  });
+
   it("leads Access with where the bot works", () => {
     const rendered = settingsPage(makeBot());
     expect(rendered.html).toContain("Where Scout works");

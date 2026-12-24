@@ -99,7 +99,7 @@ it.each(Object.keys(SETTINGS_SPOTS) as Array<keyof typeof SETTINGS_SPOTS>)("the 
 });
 
 it("names every row of a bot's settings as the bot's panel does", async () => {
-  await act(async () => root.render(createElement(BotEditorStore, { value: { state: start, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }, children: createElement(SettingsPage, { bot: start.bots[0]! }) })));
+  await act(async () => root.render(createElement(BotEditorStore, { value: { state: start, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }, children: createElement(SettingsPage, { bot: start.bots[0]!, derived: {} as never }) })));
   const rows = [...document.querySelectorAll("[data-panel-page] [data-row-title]")].map((row) => row.textContent);
   expect(rows.sort()).toEqual(Object.values(BOT_SETTINGS_LABELS).map((label) => en[label].replace("{name}", "Nova")).sort());
 });
