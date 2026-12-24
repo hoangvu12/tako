@@ -4,7 +4,8 @@ import type { PlaceLabel } from "../../packages/shared/app-places.ts";
 import type { ActionLabel } from "./action-catalog/labels.ts";
 import { byLanguage } from "./language.ts";
 
-export type ServerLineKey = Extract<keyof typeof en, `server.${string}` | PlaceLabel | SettingLabel | ActionLabel>;
+export type AppText = keyof typeof en;
+export type ServerLineKey = Extract<AppText, `server.${string}` | PlaceLabel | SettingLabel | ActionLabel>;
 type Pack = Partial<Record<string, string>>;
 
 const ENGLISH: Pack = en;

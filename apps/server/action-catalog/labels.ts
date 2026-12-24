@@ -1,8 +1,7 @@
 import type { ADVANCED_FEATURE_KEYS } from "../../../packages/shared/advanced-features.ts";
 import type { SyncedUiPref } from "../../../packages/shared/synced-prefs.ts";
-import type en from "../../web/src/locales/en.json";
+import type { AppText } from "../server-lines.ts";
 
-type AppText = keyof typeof en;
 export type Label<Text extends string = string> = Text | readonly [around: Text, ...rest: Text[]];
 interface NoControl { noControl: string }
 export type Control<Text extends string = string> = readonly Label<Text>[] | NoControl;
