@@ -18,10 +18,9 @@ import { systemDialogs } from "@/lib/system-dialog";
 import { ownsCloudDesktop } from "@/lib/place";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
-import type { BrowserNav } from "@/components/browser/ChromeRow";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/browser/StreamSurface";
 import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
-import { tabName, type StripTab } from "@/components/bot-panel/browser-strip";
+import { tabName, type BrowserNav, type StripTab } from "@/components/bot-panel/browser-strip";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../packages/shared/browser-held";
 import { haptic } from "./haptics";
 import { usePlatform } from "./platform";
@@ -157,7 +156,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       setError("");
       if (input.type === "releaseControl") { browserControl.current.handBack(); return true; }
       if (input.type === "takeControl") { browserControl.current.takeControl(); return true; }
-      if (input.type === "restart" || input.type === "dialog") return clientRef.current?.send(input) ?? false;
+      if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
       browserControl.current.interact(input);
       return true;
     }

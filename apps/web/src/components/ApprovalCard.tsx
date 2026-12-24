@@ -15,7 +15,7 @@ import { spellOutHiddenCharacters } from "../../../../packages/shared/hidden-cha
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
 import type { SkillsChange } from "../../../../packages/shared/skills-change";
 import { cardAutomation } from "@/lib/automations";
-import { yourComputerAsk } from "@/lib/your-computer";
+import { computerAnswerLine, yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "./TriggerCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
@@ -440,7 +440,7 @@ export function ApprovalCard({
     const done = !waiting && allowed && !ask && !outbound ? doneStepLine(displayTool) : null;
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
     const settledWords = waiting ? null : expired ? t("chat.line.didntRun") : allowed ? null : deniedLine(displayTool);
-    const header = settledWords ?? done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
+    const header = (waiting || expired ? undefined : computerAnswerLine(card, bot?.name ?? t("approval.someone"))) ?? settledWords ?? done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
       ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
       : bot
         ? t("approval.card.namedWantsTo", { name: bot.name, action: lowerFirst(toolLabel(displayTool)) })
@@ -449,7 +449,7 @@ export function ApprovalCard({
       <CompactApprovalRow
         header={header}
         summary={outbound?.summary || undefined}
-        detail={ask?.detail ?? card.subtitle}
+        detail={card.computer ? "" : card.subtitle}
         showDetailInline={waiting && !outbound && !appLine}
         outcome={outcome}
         byVoice={byVoice}

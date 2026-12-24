@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { APP_EXTENSION_KEY } from "../../packages/shared/app.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts";
-import { createLineSplitter } from "./mcp-bridge.ts";
+import { createLineSplitter } from "./line-splitter.ts";
 import { UI_EXTENSION, withUiExtension } from "./mcp-app-observer.ts";
 import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from "./mcp-http.ts";
 import { probeEnvironment } from "./mcp-probe.ts";

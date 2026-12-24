@@ -1,11 +1,7 @@
 // Reviewed vendor assets hashed on 2026-09-16: update all pins together and run each platform's packaged offline browser
 // smoke test. Chromium's headless shell, not full Chrome (which includes Widevine).
 import { join } from "node:path";
-import {
-  agentBrowserReleaseUrl,
-  agentBrowserReleaseVersion,
-  resolveAgentBrowserReleaseAsset,
-} from "./browser-engine-release.ts";
+import { AGENT_BROWSER_VERSION, agentBrowserReleaseUrl, resolveAgentBrowserReleaseAsset } from "./browser-engine-release.ts";
 
 export const CHROME_VERSION = "153.0.8010.47";
 export const SUPPORTED_BROWSER_TARGETS = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"] as const;
@@ -30,7 +26,7 @@ export function browserBundleSpec(target: string) {
     schemaVersion: 1,
     target,
     engine: {
-      version: agentBrowserReleaseVersion(engine),
+      version: AGENT_BROWSER_VERSION,
       asset: engine.asset,
       url: agentBrowserReleaseUrl(engine),
       bytes: engine.bytes,

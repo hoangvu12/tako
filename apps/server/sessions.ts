@@ -54,6 +54,8 @@ const sessionSchema = z.object({
   /** A browser sign-in (PairingCode `browser`): accepted only as its browser's cookie, never as a bearer token. */
   cookieOnly: z.literal(true).optional(),
   owner: z.string().max(254).optional(),
+  /** The host at which its browser last opened Tako, unless that was this computer itself. */
+  openedAt: z.string().optional(),
 });
 
 const fileSchema = z.object({ version: z.literal(1), sessions: z.array(sessionSchema) });
@@ -497,6 +499,18 @@ export class SessionRegistry {
       this.persist();
     }
     return record;
+  }
+
+  noteOpenedAt(sessionId: string, host: string): void {
+    const record = this.sessions.find((s) => s.id === sessionId);
+    if (!record || record.openedAt === host) return;
+    record.openedAt = host;
+    this.persist();
+  }
+
+  openedAt(): string[] {
+    this.prune();
+    return this.sessions.flatMap(({ openedAt }) => openedAt ?? []);
   }
 
   /** Call only after origin and scope checks pass; never revives an expired session. */

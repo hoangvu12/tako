@@ -17,7 +17,6 @@ import { REMOTE_MCP_STARTUP_MS, remoteMcpSpec } from "../mcp-http.ts";
 import { compileServerToolSchema, schemaProblems } from "../mcp-schema-validator.ts";
 import { argumentOutline, repairToolArguments } from "../tool-argument-repair.ts";
 import { fitToolList } from "../mcp-tool-schema.ts";
-import { listsComputerTool } from "../computer-tool-list.ts";
 import { capToolList, shareToolBudget, toolLimitFromEnv } from "../tool-count-limit.ts";
 import { harnessMcpRequest, parseHarnessMcpKind } from "../harness-mcp-request.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
@@ -70,7 +69,7 @@ export interface ChatToolSession {
 
 /** `box`: the paths it writes (and the bot whose folder it may use) where the bot box is on. */
 type Server = { command: string; args: string[]; env: Record<string, string>; box?: { rw: string[]; botId?: string } };
-type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; hostComputer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
+type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
 }
@@ -480,9 +479,6 @@ export function directServers(servers: ReadonlyArray<{ name: string; tools: numb
   return direct;
 }
 
-/** The order built-in servers take their share of the tool limit; configured servers fit in what is left. The agents
- * server keeps its whole list, then the shell and the browser theirs (short lists a turn cannot do without), then this
- * computer's screen driver, the longest list and in its own order main tools first, before connected apps. */
 export function builtInShareRank(origin: { server: string; agents?: boolean }): number {
   if (origin.agents) return 0;
   if (origin.server === HOST_SHELL_SERVER) return 1;
@@ -513,7 +509,6 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   if (integrations?.data && eligible("data")) servers.push(["data", integrations.data]);
   if (integrations?.email && eligible("email")) servers.push(["email", integrations.email]);
   const builtIns = servers.length;
-  const besideBrowser = servers.some(([, descriptor]) => descriptor === integrations?.browser);
   const skipped: SkippedChatMcpServer[] = [];
   for (const [name, server] of Object.entries(integrations?.custom ?? {})) {
     if (!eligible(name)) continue;
@@ -601,18 +596,15 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       const client = openPeer(descriptor, computerUse, index < builtIns);
       clients.push(client);
       started.set(name, client);
-      const computer = descriptor === integrations?.localComputer;
-      const keeps = (tool: unknown) => !computer || !object(tool) || typeof tool.name !== "string" || listsComputerTool(tool.name, besideBrowser);
-      const include = (tool: unknown) => keeps(tool) && (scope === undefined || (object(tool) && typeof tool.name === "string"
-        && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name }))));
+      const include = (tool: unknown) => scope === undefined || (object(tool) && typeof tool.name === "string"
+        && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name })));
       const tools = await client.tools(signal, include, searchable.has(name) ? REMOTE_MCP_STARTUP_MS : STARTUP_MS, observers.get(name));
       if (!tools.length && scope === undefined && descriptor === integrations?.localComputer) throw new Error("The Local VM listed no tools");
       // Harness mounts are known by descriptor, never by a name a configured server could claim. A grant
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
       const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer, asksInServer: descriptor === agentsServer || descriptor === integrations?.apps,
-        hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer,
-        hostComputer: descriptor === integrations?.localComputer && integrations?.localComputer?.scope === "local-computer", searched: searchable.has(name) };
+        hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer, searched: searchable.has(name) };
       return { origin, tools };
     }));
     const skip = async (server: string, error: unknown, builtIn = false) => {
@@ -742,9 +734,9 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   const viewOf = (tool: RegisteredTool, args: Record<string, unknown>, title: string): ChatToolCallView => {
     const runs = target(tool, args);
     if (runs === undefined || tool.asksInServer) return { title, input: args, ask: false };
-    const grant = !tool.hostComputer ? JSON.stringify([tool.server, tool.launch, runs]) : undefined;
-    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, ...(grant ? { grant } : {}) };
-    return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, ...(grant ? { grant } : {}) };
+    const grant = JSON.stringify([tool.server, tool.launch, runs]);
+    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant };
+    return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, grant };
   };
   const view = (calledName: string, calledArgs: Record<string, unknown>): ChatToolCallView => {
     const { name, args } = onShell(calledName, calledArgs);

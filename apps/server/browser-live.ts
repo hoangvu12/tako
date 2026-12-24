@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import type { PageSize } from "./browser-page-size.ts";
-import { attachesToChrome, browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
+import { browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
 import { requestedSize } from "./browser/viewers/viewport.ts";
 import { SELECTED_TEXT } from "./browser/viewers/popups.ts";
 import { threadOfTabLabel } from "./browser-thread-tabs.ts";
@@ -173,7 +173,7 @@ export function browserStreamPort(value: unknown): number {
   return data.port;
 }
 
-type Action = { type: "take" | "release" | "restart" | "copy" } | { type: "ack"; seq: number }
+type Action = { type: "take" | "release" | "copy" } | { type: "ack"; seq: number }
   | { type: "command"; args: string[] } | { type: "input"; message: ObjectValue } | { type: "inputs"; messages: ObjectValue[] }
   | { type: "dialog"; accept: boolean; promptText?: string }
   /** The panel's size in CSS pixels, which the page fills; null for a collapsed panel, which leaves the page as it is. */
@@ -192,7 +192,7 @@ export function parseBrowserLiveAction(value: unknown): Action {
   const body = object(value);
   const invalid = () => new BrowserLiveError("Invalid browser action.");
   if (!body) throw invalid();
-  if (body.type === "take" || body.type === "release" || body.type === "restart" || body.type === "copy") return { type: body.type };
+  if (body.type === "take" || body.type === "release" || body.type === "copy") return { type: body.type };
   if (body.type === "ack" && integer(body.seq, 1, Number.MAX_SAFE_INTEGER)) return { type: "ack", seq: body.seq };
   if (body.type === "resize") {
     if (!number(body.width, 0, 100_000) || !number(body.height, 0, 100_000)) throw invalid();
@@ -772,7 +772,7 @@ export class BrowserLive {
   }
 
   private async watchDialogs(viewer: Viewer): Promise<void> {
-    if (!this.devTools || !viewer.port || attachesToChrome(viewer.spec.env ?? {})) return;
+    if (!this.devTools || !viewer.port) return;
     const devTools = this.devTools;
     const port = viewer.port;
     const join = () => {
@@ -913,22 +913,6 @@ export class BrowserLive {
       throw new BrowserLiveError("This browser view is no longer available. Reopen the browser panel.", 404);
     }
     const action = parseBrowserLiveAction(body);
-    if (action.type === "restart") {
-      if (viewer.restarting) return { ok: true };
-      viewer.restarting = true;
-      try {
-        const restarting = this.runtime.restart(viewer.session, viewer.person, async () => {
-          if (!this.current(viewer)) throw new Error("stale viewer");
-          const env = browserRuntimeEnv({ ...viewer.spec.env, AGENT_BROWSER_SESSION: viewer.session });
-          if (!await closeBrowserSession(viewer.spec.command, env)) throw new Error("browser close failed");
-        });
-        this.control(viewer.session);
-        await restarting;
-        this.closeForSession(viewer.session);
-        return { ok: true };
-      } catch { throw new BrowserLiveError("The browser could not restart. Try again.", 503); }
-      finally { viewer.restarting = false; if (viewer.closed) this.runtime.release(viewer.session, viewer.person); this.control(viewer.session); }
-    }
     if (action.type === "ack") {
       this.rendered(viewer, action.seq);
       return { ok: true };

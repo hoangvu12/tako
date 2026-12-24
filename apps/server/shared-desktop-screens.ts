@@ -18,7 +18,6 @@ export interface IndependentScreenTarget {
   display: IndependentDisplay;
   viewerPort: number;
   cdpPort: number;
-  socket: string;
   runtimeDir: string;
   chromiumProfile: string;
   generation: string;
@@ -42,7 +41,7 @@ export function independentScreenTarget(botId: string, display: IndependentDispl
   if (!ID.test(botId) || !INDEPENDENT_DISPLAYS.includes(display) || !GENERATION.test(generation)) throw failure("Invalid independent screen target", 400);
   const botHash = createHash("sha256").update(botId).digest("hex");
   const runtimeDir = `/run/user/1000/omb-screens/${display}`;
-  return Object.freeze({ botId, botHash, display, viewerPort: 6900 + display, cdpPort: 9222 + display, runtimeDir, socket: `${runtimeDir}/cua.sock`,
+  return Object.freeze({ botId, botHash, display, viewerPort: 6900 + display, cdpPort: 9222 + display, runtimeDir,
     chromiumProfile: `/home/cua/.config/omb/screens/${botHash}/chromium`, generation });
 }
 

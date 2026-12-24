@@ -85,6 +85,8 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/live/device-revoked", reason: "the companion app's plumbing" },
   { route: "/api/computer/egress/agent", reason: "the link agent" },
   { prefix: "/api/screens/", reason: "watching and controlling another Device's screen, which only the person may do" },
+  { prefix: "/api/computer-use/", reason: "which bots may use a Device's screen, which only the person may decide" },
+  { route: "/api/bots/[\\w-]+/computer-use", reason: "shows the person which of their computers a chat's bot is using" },
   { prefix: "/api/desktop-viewer/", reason: "a live desktop's stream, opened after computer.join" },
   { route: "/api/events", reason: "the app's event stream" },
   { route: "/api/threads/([\\w-]+)/events", reason: "the app's event stream" },

@@ -8,7 +8,6 @@ import { writeFileAtomic } from "./atomic.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { engineFreePath } from "./testing/engine-free-path.ts";
-import { SANDBOX_DESKTOP_TOOLS_KEY } from "./cua-driver-tools.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 let child: ChildProcess;
@@ -19,7 +18,7 @@ let vpsStateFile = "";
 let dumpFile = "";
 let callsFile = "";
 let resultsFile = "";
-let driverLog = "";
+let askedLog = "";
 const readVpsState = (): { actions?: Array<{ action: string; ownerId: string }> } => JSON.parse(readFileSync(vpsStateFile, "utf8"));
 const vpsState = (state: Record<string, unknown> = {}) => writeFileAtomic(vpsStateFile, JSON.stringify(state));
 const api = async (method: string, path: string, body?: unknown) => {
@@ -31,7 +30,7 @@ const api = async (method: string, path: string, body?: unknown) => {
 const WAIT = { timeout: 30_000 };
 const idle = (botId: string) => expect.poll(async () => (await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.id === botId)?.busy, WAIT).toBeFalsy();
 const sentTurn = () => { try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; } };
-const driverCalls = () => existsSync(driverLog) ? readFileSync(driverLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+const asked = () => existsSync(askedLog) ? readFileSync(askedLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const toolResults = () => existsSync(resultsFile) ? readFileSync(resultsFile, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const messages = async (threadId: string): Promise<Array<{ role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean } }>> =>
   (await api("GET", `/api/threads/${threadId}/messages`)).messages;
@@ -60,16 +59,13 @@ beforeAll(async () => {
   dumpFile = join(home, "dump.json");
   callsFile = join(home, "calls.json");
   resultsFile = join(home, "results.jsonl");
-  driverLog = join(home, "driver.log");
+  askedLog = join(home, ".agent-desktop", "asked.jsonl");
   vpsState();
   writeFileAtomic(join(home, "vm.json"), "{}");
   mkdirSync(data);
   mkdirSync(join(ui, "assets"), { recursive: true });
   writeFileSync(join(ui, "index.html"), "<title>Computer on first call</title>");
   writeFileSync(join(ui, "assets", "test.css"), "body{}");
-  writeFileSync(join(data, "vps-computer-tools.json"), JSON.stringify({ [SANDBOX_DESKTOP_TOOLS_KEY]: [
-    { name: "screenshot", inputSchema: { type: "object", properties: {} } },
-  ] }));
   writeFileSync(join(data, "config.json"), JSON.stringify({ features: { llmThreadTitles: false }, vps: { sshAlias: "fixture-vps", mode: "per-bot" }, instances: { claude: {
     driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
     environment: { FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_TOOL_RESULTS: resultsFile },
@@ -82,7 +78,7 @@ beforeAll(async () => {
       PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui,
-      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_VPS_DRIVER_LOG: driverLog,
+      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -117,16 +113,16 @@ describe("a turn on a server the desktop app did not start", () => {
     expect(plain.mcpConfig.mcpServers.computer.url).toMatch(/\/api\/internal\/mcp-http\/computer$/);
     expect(readVpsState().actions ?? []).toEqual([]);
 
-    await turn(bot, "take a screenshot", [{ name: "screenshot", server: "computer", input: {} }]);
+    await turn(bot, "take a screenshot", [{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]);
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: bot.id }]);
-    expect(driverCalls().map((entry) => [entry.ownerId, entry.call.name])).toEqual([[bot.id, "screenshot"]]);
+    expect(asked().map((entry) => [entry.computer[1], entry.tool])).toEqual([[bot.id, "desktop_session_start"], [bot.id, "desktop_screenshot"]]);
   }, 60_000);
 
   it("puts a failed wake in that computer call's result, and the turn still answers", async () => {
     const bot = await botOn("Cinder fixture", "cloud");
     vpsState({ containers: { [bot.id]: "stopped" }, failStart: "the desktop image could not be pulled: disk full" });
-    await turn(bot, "check the release page for me", [{ name: "screenshot", server: "computer", input: {} }]);
-    expect(toolResults()).toMatchObject([{ server: "computer", name: "screenshot", ok: false }]);
+    await turn(bot, "check the release page for me", [{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]);
+    expect(toolResults()).toMatchObject([{ server: "computer", name: "desktop_observe", ok: false }]);
     expect(JSON.stringify(toolResults()[0].content)).toContain("disk full");
     const lines = await messages(bot.threadId);
     expect(lines.some((line) => line.role === "bot" && line.kind === "text")).toBe(true);

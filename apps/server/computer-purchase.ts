@@ -1,100 +1,97 @@
-// Security: a bot driving a computer (This Mac, a Local VM, a cloud computer) may not take a purchase's last step until
-// the person tapped "Confirm purchase". Each driver bridge keeps what its screen last showed (window titles, page
-// addresses, each element's label by index, from the driver's own answers) and marks a click or an Enter that would
-// finish a purchase; the harness refuses a marked call unless the conversation holds a confirmation. A click by point,
-// or on an element whose label was never seen, cannot be named, so on a checkout or payment page it counts as that step.
-import { CHECKOUT_PAGE, finishesPurchase, PURCHASE_BUTTON } from "../../packages/shared/purchase.ts";
+// Security: a bot driving a computer may not take a purchase's last step until the person tapped "Confirm purchase".
+// What agent-desktop last read in a conversation (window titles, page addresses, the name behind each ref) says whether a
+// click or an Enter would finish a purchase. A click by point, or on a ref nobody read, cannot be named, so on a checkout
+// or payment page it counts as that step, also when only the bot's browser tools know that such a page is open.
+import { CHECKOUT_PAGE, finishesPurchase } from "../../packages/shared/purchase.ts";
+import { programTool } from "./computers/device-control/desktop-tools.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
-export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen shows the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy.";
-
-/** The query flag a bridge adds to its control check for a call it marked. */
-export const PURCHASE_QUERY = "purchase";
+export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen or your browser is at the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy. If this step has nothing to do with it, open another page in your browser first.";
 
 type Args = Record<string, unknown>;
-const record = (value: unknown): Args => (value && typeof value === "object" && !Array.isArray(value) ? value as Args : {});
 
-const CLICKS = new Set(["click", "double_click", "left_click", "right_click", "tap"]);
-const KEYS = new Set(["press_key", "hotkey", "key"]);
-const URL_TEXT = /https?:\/\/[^\s"'<>)\]]+/gu;
-/** An element with its index in the driver's tree: `[12] AXButton "Place order"`, `12: button "Pay"`, `element_index 12 … "Buy"`. */
-const ELEMENT_LINE = /(?:\[(\d+)\]|^\s*(\d+)[:.)]|element_index["':=\s]+(\d+))[^\n"]*?(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'|\s([^\n]{1,120}))/gmu;
-const TITLE_LINE = /\b(?:title|window|tab)["':=\s]+("?)([^\n"]{1,200})\1/giu;
+const PRESSES = new Set(["click", "double-click", "triple-click", "mouse-click", "select", "toggle", "check"].map(programTool));
+const ADDRESS = /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#]\S*)?$/u;
+const ENTER = /(?:^|\+)(?:enter|return|kp_enter)$/iu;
+const KEPT_READS = 8;
 
-function textOf(result: unknown): string {
-  const content = record(result).content;
-  const structured = record(result).structuredContent;
-  const parts = Array.isArray(content) ? content.flatMap((part) => (record(part).type === "text" && typeof record(part).text === "string" ? [String(record(part).text)] : [])) : [];
-  return [...parts, structured === undefined ? "" : JSON.stringify(structured)].join("\n");
-}
+class ScreenRead {
+  #page = "";
+  readonly #names = new Map<string, Map<string, string>>();
 
-/** What one bridge's screen last showed, and whether a call would finish a purchase on it. */
-export class ComputerPurchaseWatch {
-  #context = "";
-  readonly #labels = new Map<string, string>();
-
-  /** A driver's answer: the page addresses and window titles it names, and each element's label by index. */
-  observe(result: unknown): void {
-    const text = textOf(result);
-    if (!text) return;
-    const urls = text.match(URL_TEXT) ?? [];
-    const titles = [...text.matchAll(TITLE_LINE)].map((match) => match[2]!.trim());
-    const labels = new Map<string, string>();
-    for (const match of text.matchAll(ELEMENT_LINE)) {
-      const index = match[1] ?? match[2] ?? match[3];
-      const label = (match[4] ?? match[5] ?? match[6] ?? "").trim();
-      if (index && label) labels.set(index, label);
-    }
-    if (labels.size) {
-      this.#labels.clear();
-      for (const [index, label] of labels) this.#labels.set(index, label);
-    }
-    if (urls.length || titles.length) this.#context = [...urls.slice(0, 3), ...titles.slice(0, 3)].join(" ");
-    // a page whose own words carry the last step's button counts as one, whatever its address
-    if (labels.size && [...labels.values()].some((label) => PURCHASE_BUTTON.test(label) && finishesPurchase(label, ""))) this.#context = `${this.#context} checkout`;
+  see(answer: unknown): void {
+    const page: string[] = [];
+    let lastStep = false;
+    const read = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(read);
+      if (!value || typeof value !== "object") return;
+      const { ref_id: ref, name, value: held, title, url, is_focused: focused, ...rest } = value as Args;
+      if (typeof ref === "string" && typeof name === "string") {
+        this.#remember(ref, name);
+        lastStep ||= finishesPurchase(name, "");
+      }
+      if (typeof title === "string" && focused !== false) page.push(title);
+      for (const address of [url, held]) if (typeof address === "string" && ADDRESS.test(address)) page.push(address);
+      Object.values(rest).forEach(read);
+    };
+    read(answer);
+    if (lastStep) page.push("checkout");
+    if (page.length) this.#page = page.join(" ");
   }
 
-  /** Whether this tools/call would take a purchase's last step on what the screen last showed. */
-  finishes(frame: unknown): boolean {
-    const params = record(record(frame).params);
-    const name = typeof params.name === "string" ? params.name : "";
-    const args = record(params.arguments);
-    const checkout = CHECKOUT_PAGE.test(this.#context);
-    if (KEYS.has(name)) return checkout && /^(?:enter|return|kp_enter|numpadenter)$/iu.test(String(args.key ?? args.keys ?? "").split("+").at(-1) ?? "");
-    if (name === "type_text") return checkout && /[\r\n]$/u.test(String(args.text ?? ""));
-    if (!CLICKS.has(name) && !/^browser_.*click/u.test(name)) return false;
-    const index = args.element_index ?? args.elementIndex ?? args.index;
-    const label = (index === undefined ? undefined : this.#labels.get(String(index))) ?? (typeof args.text === "string" ? args.text : undefined);
-    if (label !== undefined) return finishesPurchase(label, this.#context);
-    return checkout;
+  #remember(ref: string, name: string): void {
+    const [read] = ref.split(":") as [string];
+    const names = this.#names.get(read) ?? new Map<string, string>();
+    this.#names.set(read, names.set(ref, name));
+    if (this.#names.size > KEPT_READS) this.#names.delete(this.#names.keys().next().value!);
   }
 
-  /** The control check's query for this call: the purchase flag when it would finish one. */
-  query(frame: unknown): Record<string, string> {
-    return this.finishes(frame) ? { [PURCHASE_QUERY]: "1" } : {};
+  #nameOf(ref: unknown): string | undefined {
+    return typeof ref === "string" ? this.#names.get(ref.split(":")[0]!)?.get(ref) : undefined;
+  }
+
+  finishesPurchase({ command, ...args }: Args, page = this.#page): boolean {
+    const checkout = CHECKOUT_PAGE.test(page);
+    const does = programTool(String(command));
+    if (does === programTool("press")) return checkout && ENTER.test(String(args.combo));
+    if (does === programTool("type")) return checkout && /[\r\n]$/u.test(String(args.text));
+    if (!PRESSES.has(does)) return false;
+    const name = this.#nameOf(args.ref_id);
+    return name === undefined ? checkout : finishesPurchase(name, page);
   }
 }
 
-/** Per conversation, until when a confirmed purchase lets its computer take the last step. Clicks on a screen cannot be
- * told apart as surely as a page's controls, so a confirmation holds for its whole window rather than one step. */
-export class ComputerPurchasePasses {
-  readonly #until = new Map<string, number>();
-  readonly #now: () => number;
-
-  constructor(now: () => number = Date.now) {
-    this.#now = now;
-  }
-
-  grant(threadId: string, ms = PURCHASE_PASS_MS): void {
-    this.#until.set(threadId, this.#now() + ms);
-  }
-
-  /** The control answer that refuses a marked call in this conversation, or null to ask the control gate as usual. */
-  hold(threadId: string, query: URLSearchParams): { held: true; helpOpen: false; blockedReason: string } | null {
-    if (query.get(PURCHASE_QUERY) !== "1") return null;
-    const until = this.#until.get(threadId);
-    return until !== undefined && until > this.#now() ? null : { held: true, helpOpen: false, blockedReason: COMPUTER_PURCHASE_REFUSAL };
-  }
+function partsOf(answer: { content: readonly { type: string }[] }): unknown[] {
+  return answer.content.flatMap((part) => {
+    if (part.type !== "text") return [];
+    try { return [JSON.parse((part as { text?: string }).text ?? "")]; } catch { return []; }
+  });
 }
 
-export const computerPurchasePasses = new ComputerPurchasePasses();
+/** Clicks on a screen cannot be told apart as surely as a page's controls, so a confirmation holds for its whole window
+ * rather than one step. */
+export function createComputerPurchases(now: () => number = Date.now) {
+  const confirmedUntil = new Map<string, number>();
+  const screens = new Map<string, ScreenRead>();
+  const screenOf = (threadId: string) => {
+    const screen = screens.get(threadId) ?? new ScreenRead();
+    screens.set(threadId, screen);
+    return screen;
+  };
+  return {
+    confirm(threadId: string): void {
+      confirmedUntil.set(threadId, now() + PURCHASE_PASS_MS);
+    },
+    seen(threadId: string, answer: { content: readonly { type: string }[] }): void {
+      screenOf(threadId).see(partsOf(answer));
+    },
+    async refusal(threadId: string, args: Args, browserAtCheckout: () => Promise<boolean>): Promise<string | null> {
+      if ((confirmedUntil.get(threadId) ?? 0) > now()) return null;
+      const screen = screenOf(threadId);
+      const finishes = screen.finishesPurchase(args) || screen.finishesPurchase(args, "checkout") && await browserAtCheckout();
+      return finishes ? COMPUTER_PURCHASE_REFUSAL : null;
+    },
+  };
+}
+
+export const computerPurchases = createComputerPurchases();

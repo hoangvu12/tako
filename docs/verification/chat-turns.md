@@ -98,7 +98,7 @@ must say the setting is Off and that no computer and no built-in browser are
 mounted.
 
 Proving the browser server's own absence from `mcpConfig` needs a fixture with
-a real browser engine; see [Live browser and profiles](browser-live.md). The
+a real browser engine. The
 dump above proves what the model was told, not what a native browser would do.
 
 ### Last exercised

@@ -1,11 +1,11 @@
 export const BROWSER_UPLOAD_TOOL = "agent_browser_upload";
 export const BROWSER_HOVER_TOOL = "agent_browser_hover";
 export const BROWSER_DIALOG_TOOL = "agent_browser_dialog";
-/** agent-browser 0.37.0 offers upload, hover and dialog only in its 156-tool "all" profile, so dusk bot runs these through the daemon's relay. */
+/** agent-browser 0.45.1 offers upload and hover only in its "all" profile, and a dialog as three tools, so dusk bot runs these through the daemon's relay. */
 export const RELAYED_TOOL_SPECS = [
   {
     name: BROWSER_UPLOAD_TOOL,
-    description: "Put files into a file input (<input type=\"file\">), then submit its form as usual. files are absolute paths of files the person attached to this conversation or files in your own working folder; any other path is refused.",
+    description: "Put files into a file input (<input type=\"file\">), then submit its form as usual. files are absolute paths of files the person attached to this conversation, files in your own working folder, or ones you saved on the computer you work on (on the person's, in this turn); any other path is refused.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["selector", "files"],
       properties: {
@@ -38,7 +38,7 @@ export const RELAYED_TOOL_SPECS = [
 const RETRY_HINT = /Resolve it with `dialog accept` or `dialog dismiss`, then retry `([\w-]+)`\./gu;
 const OTHER_HINTS = /[Uu]se `dialog accept(?: \[text\])?` or `dialog dismiss` to resolve it|resolve it with `dialog accept`\/`dialog dismiss`/gu;
 
-/** agent-browser 0.37.0's advice on an open dialog names its CLI command; the bot answers one with agent_browser_dialog. */
+/** agent-browser 0.45.1's advice on an open dialog names its CLI command; the bot answers one with agent_browser_dialog. */
 export function withDialogTool(text: string): string {
   return text
     .replace(RETRY_HINT, (_all, call: string) => `Answer it with ${BROWSER_DIALOG_TOOL} (accept true or false), then call ${call.startsWith("agent_browser_") ? call : `agent_browser_${call}`} again.`)

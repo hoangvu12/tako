@@ -15,13 +15,8 @@ function fixture() {
   const appRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "dusk-deb-upgrade-"));
   temporaryDirectories.push(appRoot);
   const resources = path.join(appRoot, "resources");
-  const cuaRoot = path.join(resources, "cua-linux-x64");
-  fs.mkdirSync(cuaRoot, { recursive: true, mode: 0o775 });
-  for (const directory of [appRoot, resources, cuaRoot]) fs.chmodSync(directory, 0o775);
-  for (const executable of ["cua-driver", "cua-cursor-theme"]) {
-    fs.writeFileSync(path.join(cuaRoot, executable), "fixture", { mode: 0o664 });
-    fs.chmodSync(path.join(cuaRoot, executable), 0o664);
-  }
+  fs.mkdirSync(resources, { mode: 0o775 });
+  for (const directory of [appRoot, resources]) fs.chmodSync(directory, 0o775);
   const chromiumSandbox = path.join(appRoot, "chrome-sandbox");
   fs.writeFileSync(chromiumSandbox, "fixture", { mode: 0o664 });
   fs.chmodSync(chromiumSandbox, 0o664);
@@ -46,7 +41,7 @@ function fixture() {
   fs.writeFileSync(apparmorStatus, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   fs.writeFileSync(path.join(systemRoot, "apparmor_restrict_unprivileged_userns"), "1\n");
   fs.writeFileSync(path.join(systemRoot, "apparmor-profiles"), "duskbot-browser (unconfined)\n");
-  return { appRoot, resources, cuaRoot, chromiumSandbox, browserRoot, chromeRoot, systemRoot, apparmorDir, parser, apparmorStatus };
+  return { appRoot, resources, chromiumSandbox, browserRoot, chromeRoot, systemRoot, apparmorDir, parser, apparmorStatus };
 }
 
 function runHook(appRoot) {
@@ -108,16 +103,13 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
     expect(fs.existsSync(path.join(apparmorDir, "duskbot-browser"))).toBe(false);
   });
   it("repairs legacy directory and executable modes idempotently", () => {
-    const { appRoot, resources, cuaRoot, chromiumSandbox, browserRoot, chromeRoot, apparmorDir } = fixture();
+    const { appRoot, resources, chromiumSandbox, browserRoot, chromeRoot, apparmorDir } = fixture();
 
     for (let pass = 0; pass < 2; pass += 1) {
       const result = runHook(appRoot);
       expect(result.status, result.stderr).toBe(0);
-      for (const directory of [appRoot, resources, cuaRoot, browserRoot, path.dirname(chromeRoot), chromeRoot]) {
+      for (const directory of [appRoot, resources, browserRoot, path.dirname(chromeRoot), chromeRoot]) {
         expect(fs.lstatSync(directory).mode & 0o777).toBe(0o755);
-      }
-      for (const executable of ["cua-driver", "cua-cursor-theme"]) {
-        expect(fs.lstatSync(path.join(cuaRoot, executable)).mode & 0o777).toBe(0o755);
       }
       expect(fs.lstatSync(chromiumSandbox).mode & 0o7777).toBe(0o4755);
       for (const executable of [path.join(browserRoot, "agent-browser"), path.join(chromeRoot, "chrome-headless-shell"), path.join(chromeRoot, "chrome_crashpad_handler")]) {
@@ -144,8 +136,8 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
   });
 
   it("fails the install when a bundled executable is missing", () => {
-    const { appRoot, cuaRoot } = fixture();
-    fs.unlinkSync(path.join(cuaRoot, "cua-driver"));
+    const { appRoot, browserRoot } = fixture();
+    fs.unlinkSync(path.join(browserRoot, "agent-browser"));
 
     const result = runHook(appRoot);
     expect(result.status).not.toBe(0);

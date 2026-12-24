@@ -1,16 +1,20 @@
 import { t } from "@/lib/i18n";
 import { currentTaskBot, useStore } from "@/state/store";
 import { LocalBrowserSection } from "../bot-panel/LocalBrowser";
+import { BotOnDevice } from "../device-screen/BotOnDevice";
 import { Gone } from "./Gone";
 import type { TabOf } from "./tab-kinds";
 
 export function BrowserTab({ tab }: { tab: TabOf<"browser"> }) {
   const { state } = useStore();
-  const bot = state.bots.find((one) => one.id === tab.botId);
-  if (!bot) return state.hydrated && <Gone>{t("side.browser.gone")}</Gone>;
+  const found = state.bots.find((one) => one.id === tab.botId);
+  if (!found) return state.hydrated && <Gone>{t("side.browser.gone")}</Gone>;
+  const bot = currentTaskBot(found);
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-3 pb-3">
-      <LocalBrowserSection bot={currentTaskBot(bot)} wide />
-    </div>
+    <BotOnDevice bot={bot} wide>
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-3 pb-3">
+        <LocalBrowserSection bot={bot} wide />
+      </div>
+    </BotOnDevice>
   );
 }

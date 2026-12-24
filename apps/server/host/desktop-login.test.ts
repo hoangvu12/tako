@@ -33,7 +33,7 @@ describe("fill_login on the bot's VPS desktop", () => {
     expect(await desktop({ mounted: () => undefined }).login.openDesktopLogin(bot, turn)).toBeNull();
     expect(await desktop({ mounted: () => ({ generation: "older", botId: "b1" }) }).login.openDesktopLogin(bot, turn)).toBeNull();
     expect(await desktop({ boxChrome: async () => false }).login.openDesktopLogin(bot, turn)).toBeNull();
-    const held = desktop({ gate: async () => ({ held: true, helpOpen: false, reason: "person" }) });
+    const held = desktop({ gate: async () => ({ held: true, helpOpen: false }) });
     expect(await held.login.openDesktopLogin(bot, turn)).toEqual({ refusal: "The person is using your computer right now. Wait for them to hand it back, then call fill_login again." });
     expect(held.open).not.toHaveBeenCalled();
   });

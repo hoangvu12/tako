@@ -16,14 +16,14 @@ export type PageId =
   | "settings" | "where"
   | "setup" | "model" | "instructions" | "approvals" | "always" | "routines" | "apps"
   | "memory"
-  | "browser" | "folder" | "android"
+  | "folder" | "android"
   | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks" | "visibility"
   | "overview" | "prompt" | "history"
   | "backups" | "threads" | "api" | "library" | "files" | "document";
 
 /** The pages Simple mode draws; a link to any other page lands where its section does. Bot settings is an alias: it
  * lands on the Advanced tab, which holds its rows. Library is everything the bot made, opened from Advanced. */
-export const SIMPLE_PAGES = ["settings", "apps", "routines", "memory", "folder", "browser", "instructions", "backups", "threads", "api", "library", "files", "document"] as const satisfies readonly PageId[];
+export const SIMPLE_PAGES = ["settings", "apps", "routines", "memory", "folder", "instructions", "backups", "threads", "api", "library", "files", "document"] as const satisfies readonly PageId[];
 export type SimplePageId = (typeof SIMPLE_PAGES)[number];
 
 export function isSimplePage(page: PageId): page is SimplePageId {
@@ -46,7 +46,6 @@ export const PAGES: Record<PageId, PageMeta> = {
   routines: { title: "botPanel.ui.botSettingsSimpleRoutines", home: "details" },
   apps: { title: "botPanel.appsRow", home: "details", intro: "botPanel.apps.intro" },
   memory: { title: "botPanel.memoryRow", home: "advanced", intro: "botPanel.memory.intro" },
-  browser: { title: "botPanel.page.browser", home: "advanced" },
   folder: { title: "botPanel.page.folder", home: "advanced", intro: "botPanel.folder.intro" },
   android: { title: "botPanel.page.android", home: "advanced" },
   voice: { title: "botPanel.page.voice", home: "details" },

@@ -1,4 +1,4 @@
-// agent-browser's daemon (0.36/0.37, stream_http.rs) serves HTTP on 127.0.0.1 and relays `POST /api/command` over its
+// agent-browser's daemon (0.45.1, native/stream/http.rs) serves HTTP on 127.0.0.1 and relays `POST /api/command` over its
 // session socket. It runs one command per session at a time, so a read waits behind the bot's own command and a timed-out
 // read stays queued after the HTTP request is gone. A command outside its launch-free list relaunches a dead Chrome, so
 // every pass starts with `stream_status` and reads only when Chrome is connected.
@@ -9,7 +9,8 @@ import { join } from "node:path";
 
 import { browserDaemonFile, inRunningBrowser } from "./browser-engine.ts";
 import { processAlive } from "./browser-processes.ts";
-import { browserRuntimeEnv, type BrowserSpawnSpec } from "./browser-runtime.ts";
+import type { BrowserLiveDevTools } from "./browser-live.ts";
+import { browserRuntimeEnv, TransportError, type BrowserSpawnSpec, type RelayCommand } from "./browser-runtime.ts";
 
 export interface RelayTarget { session: string; binaryPath: string; env: NodeJS.ProcessEnv }
 
@@ -39,7 +40,7 @@ export async function relay(port: number, command: Record<string, unknown>, opti
   try {
     response = await fetch(`${origin}/api/command`, {
       method: "POST", redirect: "error", signal,
-      // The relay accepts only a same-origin request (stream_http.rs).
+      // The relay accepts only a same-origin request (native/stream/http.rs).
       headers: { "Content-Type": "application/json", Origin: origin },
       body: JSON.stringify(command),
     });
@@ -127,6 +128,19 @@ export class RelayPorts {
       if (error instanceof RelayTimeout) this.trip(target.session);
       else this.known.delete(target.session);
       return null;
+    }
+  }
+
+  /** The stream port of an engine attached to its browser now, or null; asking starts and attaches nothing. An engine too
+   * busy with the bot's command to answer is attached. */
+  async attachedPort(target: RelayTarget): Promise<number | null> {
+    const port = await this.port(target);
+    if (port === null) return null;
+    try {
+      const status = await relay(port, { action: "stream_status" }, { timeoutMs: PROBE_MS * 4, maxBytes: 65_536 });
+      return status.success && status.data?.connected === true ? port : null;
+    } catch (error) {
+      return error instanceof RelayTimeout ? port : null;
     }
   }
 
@@ -222,5 +236,8 @@ export function relayInput(spec: Pick<BrowserSpawnSpec, "command" | "env">, sess
     click: (selector: string) => act({ action: "click", selector }, "The browser did not take the click."),
   };
 }
-export const relayCommand = (spec: Pick<BrowserSpawnSpec, "command" | "env">, session: string, command: Record<string, unknown>, timeoutMs: number) =>
-  runCommand(relayPorts, relayTarget(spec, session), command, timeoutMs);
+export const relayCommand: RelayCommand = (spec, session, command, timeoutMs) => runCommand(relayPorts, relayTarget(spec, session), command, timeoutMs)
+  .catch((error: unknown) => { throw error instanceof RelayTimeout ? new TransportError(error.message) : error; });
+export const relayDevTools: BrowserLiveDevTools = {
+  url: (port) => relay(port, { action: "cdp_url" }, { timeoutMs: 5_000, maxBytes: 65_536 }).then((answer) => answer.data?.cdpUrl),
+};

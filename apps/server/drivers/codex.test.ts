@@ -2119,7 +2119,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       integrations: {
         localComputer: {
           command: process.execPath,
-          args: ["/tmp/container-mcp.js", "podman", "duskbot-computer", "/run/cua.sock"],
+          args: ["/tmp/container-mcp.js", "podman", "duskbot-computer", "/run/computer.sock"],
           env: { ELECTRON_RUN_AS_NODE: "1", DUSK_VM_TOKEN: "vm-secret" },
         },
       },
@@ -3174,34 +3174,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       permissions: {},
       scope: "turn",
     });
-  });
-
-  it("stamps approvalScope on cards only when the turn controls this Mac", async () => {
-    await create({ mode: "approval" });
-
-    await instance.adapter.sendTurn({
-      threadId: "t-host-scope",
-      text: "clean up",
-      integrations: {
-        localComputer: { command: "/cua-driver", args: ["mcp"], env: {}, platform: "darwin", scope: "local-computer" },
-      },
-    });
-    const host = await recorder.until((e) => e.type === "request.opened");
-    expect(host).toMatchObject({ approvalScope: "local-computer" });
-    await instance.adapter.respondToRequest("t-host-scope", host.requestId!, { behavior: "allow" });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    await instance.adapter.sendTurn({
-      threadId: "t-vm-scope",
-      text: "clean up",
-      integrations: {
-        localComputer: { command: process.execPath, args: ["/tmp/container-mcp.js"], env: {} },
-      },
-    });
-    const vm = await recorder.until((e) => e.type === "request.opened" && e.threadId === "t-vm-scope");
-    expect((vm as { approvalScope?: string }).approvalScope).toBeUndefined();
-    await instance.adapter.respondToRequest("t-vm-scope", vm.requestId!, { behavior: "allow" });
-    await recorder.until((e) => e.type === "turn.completed" && e.threadId === "t-vm-scope");
   });
 
   it("auto-approves commands in fullAuto without opening a request", async () => {

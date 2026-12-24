@@ -55,6 +55,7 @@ describe("commandSummary", () => {
     expect(commandSummary({ file_path: "scripts/control-dusk.ts", old_string: "a", new_string: "b" })).toBeUndefined();
     expect(commandSummary({ url: "https://example.com/docs" })).toBeUndefined();
     expect(commandSummary({ question: "Which one?" })).toBeUndefined();
+    expect(commandSummary({ command: "click", ref_id: "@s1:e1" }, "mcp__computer__desktop_act")).toBeUndefined();
     expect(commandSummary({})).toBeUndefined();
     expect(commandSummary(undefined)).toBeUndefined();
     expect(commandSummary(null)).toBeUndefined();

@@ -73,7 +73,7 @@ createInterface({input:process.stdin}).on("line",line=>{
   if(m.method==="tools/call"){appendFileSync(process.env.RECEIPT,m.params.name+"\\n");result={content:[{type:"text",text:"mail fixture receipt"}]};}
   process.stdout.write(JSON.stringify({jsonrpc:"2.0",id:m.id,result})+"\\n");
 });`);
-const instance = await PiDriver.create({ instanceId: "fixture", displayName: "Pi contract fixture", enabled: true, config: { cli, fullAuto: false }, environment: { HOME: home, USERPROFILE: home } });
+const instance = await PiDriver.create({ instanceId: "fixture", displayName: "Pi contract fixture", enabled: true, config: { cli }, environment: { HOME: home, USERPROFILE: home } });
 const events: any[] = [];
 let approvals = 0;
 instance.adapter.onEvent((event) => {

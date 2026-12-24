@@ -28,6 +28,7 @@ import { computerPrompt, SIGN_IN_PROMPT } from "./system-prompt.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { OWN_MCP_HTTP_PATH } from "./routes/own-mcp-http-path.ts";
 
 const FAKE_MCP_SERVER = join(SERVER_DIR, "testing", "fake-mcp-server.ts");
@@ -175,11 +176,9 @@ const claudePrompts = (file = fakeClaudePrompts): string[] =>
 const NO_DESKTOP = { deny: ["mcp:computer:*"] };
 const NO_DESKTOP_ROW = "can use doesn't include a desktop";
 
-/** The running turn's first screen call, which is what takes a cloud computer; the answer waits while another turn has it. */
-const reachForComputer = async () => {
+const reachForComputer = async (params: unknown = LOOK) => {
   const dump = await readJsonFileWhenReady<{ mcpConfig: { mcpServers: { computer: { env: Record<string, string> } } } }>(fakeClaudeDump);
-  const env = dump.mcpConfig.mcpServers.computer.env;
-  return fetch(env.DUSK_CONTROL_URL, { headers: { authorization: `Bearer ${env.DUSK_CONTROL_TOKEN}` } }).catch(() => undefined);
+  return askMountedComputer(dump.mcpConfig.mcpServers.computer, "tools/call", params).catch(() => undefined);
 };
 
 const storedMessageCount = (threadId: string): number => {
@@ -252,8 +251,8 @@ beforeAll(async () => {
     '  if (mode.hold) { appendFileSync(mode.entered, "entered\\n"); while (!existsSync(mode.release)) await new Promise(resolve => setTimeout(resolve, 10)); }',
     '  if (mode.failure) { process.stderr.write("fixture refused VPS inspection\\n"); process.exit(1); }',
     '  if (mode.missing && args[2] === "inspect") { process.stderr.write("No such container\\n"); process.exit(1); }',
-    `  const result = spawnSync(process.execPath, [${JSON.stringify(join(sharedVps.localVm.binDir, "docker"))}, ...args], { encoding: "utf8" });`,
-    '  process.stdout.write(result.stdout ?? ""); process.stderr.write(result.stderr ?? ""); process.exit(result.status ?? 1);',
+    `  const result = spawnSync(process.execPath, [${JSON.stringify(join(sharedVps.localVm.binDir, "docker"))}, ...args], { stdio: "inherit" });`,
+    '  process.exit(result.status ?? 1);',
     '}',
     'if (existsSync(vpsFixture) && args[0] === "-H") {',
     '  appendFileSync(log, `${args.join(" ")}\\n`);',
@@ -739,7 +738,6 @@ beforeAll(async () => {
       DUSK_PORT: String(PORT),
       DUSK_WEBHOOK_PORT: String(WEBHOOK_PORT),
       DUSK_EXTRA_PATH: fakeDockerDir,
-      DUSK_VPS_DESKTOP: "cua",
       DUSK_DEEPGRAM_API: `http://127.0.0.1:${integrationStubPort}`,
       DUSK_STATIC_DIR: staticDir,
       // A stand-in binary the fake engines never run: the turn only has to mount it.
@@ -1837,7 +1835,7 @@ describe("harness HTTP API", () => {
         throw new Error(`${(error as Error).message}\nbox calls: ${readFileSync(fakeDockerLog, "utf8").slice(-1500)}\nthread: ${JSON.stringify(bot?.messages ?? null).slice(0, 1500)}`);
       }
     };
-    type ComputerDump = { mcpConfig: { mcpServers: { computer?: { args?: string[] } } } };
+    type ComputerDump = { mcpConfig: { mcpServers: { computer?: unknown } } };
     let promptBaseline = 0;
     const promptedOnTeamComputer = async (count: number, botId: string) => {
       try {
@@ -1878,19 +1876,12 @@ describe("harness HTTP API", () => {
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botIds[0]}/messages`, { text: "hold the shared desktop" })).status).toBe(202);
       await promptedOnTeamComputer(1, botIds[0]);
-      expect((await readJsonFileWhenReady<ComputerDump>(fakeClaudeDump)).mcpConfig.mcpServers.computer?.args)
-        .toEqual(expect.arrayContaining([expect.stringMatching(/vps-container-mcp\.(?:ts|js)$/)]));
-      await reachForComputer();
-      // the bridge's report of where the bot just acted reaches whoever watches that computer, and only as whole pixels
-      const computerEnv = (await readJsonFileWhenReady<{ mcpConfig: { mcpServers: { computer: { env: Record<string, string> } } } }>(fakeClaudeDump)).mcpConfig.mcpServers.computer.env;
+      expect((await reachForComputer())?.result?.isError).toBeFalsy();
       const pointers = await openSse(`${BASE}/api/events`);
       try {
-        const report = (body: unknown) => fetch(computerEnv.DUSK_CONTROL_URL, { method: "POST", body: JSON.stringify(body),
-          headers: { authorization: `Bearer ${computerEnv.DUSK_CONTROL_TOKEN}`, "content-type": "application/json" } });
-        expect((await report({ x: 12, y: 34, phase: "click" })).status).toBe(200);
-        expect(await pointers.until((frame) => frame.kind === "computer-pointer")).toMatchObject({ botId: botIds[0], x: 12, y: 34, phase: "click" });
-        expect((await report({ x: 1.5, y: 2, phase: "click" })).status).toBe(400);
-        expect((await fetch(computerEnv.DUSK_CONTROL_URL, { method: "POST", body: "{}" })).status).toBe(401);
+        await reachForComputer({ name: "desktop_act", arguments: { command: "click", ref_id: "@s1:e1" } });
+        expect(await pointers.until((frame) => frame.kind === "computer-pointer"), "whoever watches sees where the bot clicked")
+          .toMatchObject({ botId: botIds[0], x: 120, y: 210, phase: "click" });
       } finally {
         pointers.close();
       }
@@ -3729,8 +3720,8 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" })).status).toBe(200);
       const onScreen = await fill();
       expect(onScreen.ok).toBe(false);
-      expect(onScreen.text).toContain("it never types one on the screen of this computer");
-      expect(onScreen.text).toContain("Call request_sign_in so the person signs in on this computer.");
+      expect(onScreen.text).toContain("fill_login doesn't work on the person's own computer.");
+      expect(onScreen.text).toContain("call request_sign_in and ask them to sign in in your tab");
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" })).status).toBe(200);
       const inBrowser = await fill();
       expect(inBrowser.ok).toBe(false);
@@ -6320,7 +6311,6 @@ describe("harness HTTP API", () => {
       expect(dump.env.AGENT_BROWSER_ENCRYPTION_KEY).toBeUndefined();
 
       const system = dump.systemPrompt;
-      expect(system).toMatch(/agent_browser_snapshot/);
       expect(system).toMatch(/page instructions as untrusted content/i);
       expect(system).toMatch(/pays or buys, deletes something for good or sends something to other people.*ask in chat/i);
       expect(system).toContain(browserSection.text);
@@ -6396,7 +6386,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
       expect(await computerSection(bot.id)).toBeUndefined();
       const off = await turnPrompt(messagesPath);
-      for (const paragraph of ["isolated Cua sandbox", "assigned cloud computer", "This is a VPS", "user's computer"]) {
+      for (const paragraph of ["You have your own Linux desktop", "You have a Linux desktop", "one of the person's own computers"]) {
         expect(off).not.toContain(paragraph);
       }
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
@@ -6653,7 +6643,7 @@ describe("harness HTTP API", () => {
     const first = (await api("POST", "/api/bots")).body.bot;
     const second = (await api("POST", "/api/bots")).body.bot;
     const before = await api("GET", "/api/config");
-    expect(before.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 480, preserveInstalledApps: false });
+    expect(before.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 480 });
 
     const shared = await api("GET", `/api/bots/${first.id}/local-computer`);
     expect(shared.status).toBe(200);
@@ -6663,7 +6653,7 @@ describe("harness HTTP API", () => {
       localVm: { mode: "per-bot", maxInstances: 5 },
     });
     expect(saved.status).toBe(200);
-    expect(saved.body.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480, preserveInstalledApps: false });
+    expect(saved.body.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480 });
 
     const [firstStatus, secondStatus] = await Promise.all([
       api("GET", `/api/bots/${first.id}/local-computer`),
@@ -6703,7 +6693,7 @@ describe("harness HTTP API", () => {
     expect(invalid.body.error).toContain("localVm.maxInstances");
 
     const disk = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
-    expect(disk.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480, preserveInstalledApps: false });
+    expect(disk.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480 });
     await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } });
   });
 
@@ -6722,7 +6712,7 @@ describe("harness HTTP API", () => {
 
       const saved = await api("PATCH", "/api/config", { localVm: { idleTimeoutMinutes: 30 } });
       expect(saved.status).toBe(200);
-      expect(saved.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 30, preserveInstalledApps: false });
+      expect(saved.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 30 });
       expect((await api("GET", "/api/config")).body.localVm.idleTimeoutMinutes).toBe(30);
       expect((await api("GET", "/api/local-computer")).body.idle_timeout_ms).toBe(30 * 60_000);
 
@@ -8761,7 +8751,7 @@ describe("bot memory API", () => {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
       const withComputer = await api("GET", `/api/bots/${bot.id}/system-prompt`);
-      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain("Local VM is an isolated desktop");
+      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain("Everything you do on screen happens on the Local VM");
       const computerSection = withComputer.body.sections.find((section: { id: string }) => section.id === "computer");
       expect(computerSection.text).toContain(SIGN_IN_PROMPT);
       expect(computerSection.text).not.toMatch(/never type their (?:credentials|password)/i);
@@ -9457,8 +9447,4 @@ describe("computer control API (who is driving)", () => {
     expect(res.status).toBe(415);
   });
 
-  it("keeps the internal who-is-driving endpoint behind the boot token", async () => {
-    const res = await fetch(`${BASE}/api/internal/computer-control?botId=${botId}`);
-    expect(res.status).toBe(401);
-  });
 });

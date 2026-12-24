@@ -1,7 +1,7 @@
-// What agent-browser 0.37.0 answers when a call names an element it cannot act on, and what the bot is told instead.
+// What agent-browser 0.45.1 answers when a call names an element it cannot act on, and what the bot is told instead.
 // It acts at once, so an element a page adds a moment later (a list that loads, a button after a fetch) is "Element not
 // found" where Playwright, which models expect, would have waited. And a ref from a snapshot the page has moved on from
-// is "Unknown ref: e9" or "Could not locate element with role=button name=Next", which says nothing of what to do next.
+// is one of STALE_REF's answers, without the page as it is now.
 
 type Args = Record<string, unknown>;
 
@@ -12,6 +12,7 @@ export const LATE_ELEMENT_MS = 5_000;
 const ELEMENT_CALLS: ReadonlySet<string> = new Set(["click", "fill", "type", "check", "uncheck", "select", "get_text", "scroll", "screenshot"]
   .map((name) => `agent_browser_${name}`));
 const REF = /^@?(e\d{1,6})$/u;
+const STALE_REF = /^(?:Unknown ref: e\d|Ref @e\d+ is from a document that is no longer loaded|Stale ref for role=|Could not locate element with role=)/u;
 
 const failedText = (result: unknown): string | null => {
   const record = result as { isError?: unknown; content?: unknown } | null;
@@ -36,7 +37,7 @@ export function staleRef(name: string, args: Args | undefined, result: unknown):
   const ref = typeof args?.selector === "string" ? REF.exec(args.selector.trim())?.[1] : undefined;
   if (!ref || !name.startsWith("agent_browser_")) return null;
   const text = failedText(result);
-  return text && (text.startsWith(`Unknown ref: ${ref}`) || text.startsWith("Could not locate element with role=")) ? ref : null;
+  return text && STALE_REF.test(text) ? ref : null;
 }
 
 /** `fresh`: the page's snapshot follows, with refs that apply now. */

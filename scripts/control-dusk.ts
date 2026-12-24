@@ -228,7 +228,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // The memory gate runs here too, on the memory a fixture file says this machine has.
   if (parentEnv.DUSK_TEST_MEMORY_GATE === "1") childEnv.DUSK_TEST_MEMORY_GATE = "1";
   if (parentEnv.DUSK_TEST_VPS_IDLE_CLOCK === "1") childEnv.DUSK_TEST_VPS_IDLE_CLOCK = "1";
-  if (parentEnv.DUSK_VPS_DESKTOP === "cua") childEnv.DUSK_VPS_DESKTOP = "cua";
   if (/^[1-9][0-9]?$/.test(parentEnv.DUSK_VPS_MAX_DESKTOPS ?? "")) childEnv.DUSK_VPS_MAX_DESKTOPS = parentEnv.DUSK_VPS_MAX_DESKTOPS;
   if (parentEnv.DUSK_TEST_LOCAL_BROWSER_GUARD === "1") childEnv.DUSK_TEST_LOCAL_BROWSER_GUARD = "1";
   // The first-reply rescue's delay in ms, so a check need not sit through 20 s of silence.
@@ -244,8 +243,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN = parentEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN;
     childEnv.DUSK_DESKTOP_PARENT = "1";
   }
-  // The driver record the app hands its own server: without it, no server may use this computer.
-  if (parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION) childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION = parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION;
   const worker = process.env.VITEST_POOL_ID;
   if (worker && /^\d+$/.test(worker)) childEnv.DUSK_SERVER_COMPILE_CACHE = join(ROOT, "node_modules", ".cache", "dusk-server", worker);
   return childEnv;
@@ -256,7 +253,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
   const hook = (file: string) => ["--import", pathToFileURL(join(ROOT, "apps", "server", "testing", file)).href];
   return [
     "--experimental-strip-types",
-    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION ? hook("desktop-parent.mjs") : []),
+    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_COMPUTER_USE ? hook("desktop-parent.mjs") : []),
     ...(childEnv.DUSK_TEST_APPROVAL_CLOCK === "1" ? hook("approval-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),
@@ -274,7 +271,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
 export async function launchVerificationServer(
   parentEnv: NodeJS.ProcessEnv = process.env,
   signal?: AbortSignal,
-  localVm?: { binDir: string; host: string; sshKey: string; staticDir: string; vpsDesktop?: "cua" },
+  localVm?: { binDir: string; host: string; sshKey: string; staticDir: string },
   browser?: { binaryPath: string; executablePath: string },
   room?: { scripted: boolean },
   /** Optional repository-owned fake providers for multi-engine setup checks. */
@@ -371,7 +368,6 @@ export async function launchVerificationServer(
     CONTAINER_HOST: localVm.host,
     CONTAINER_SSHKEY: localVm.sshKey,
     DUSK_STATIC_DIR: localVm.staticDir,
-    ...(localVm.vpsDesktop === "cua" ? { DUSK_VPS_DESKTOP: "cua" } : {}),
   });
   if (browser) Object.assign(childEnv, {
     DUSK_AGENT_BROWSER_PATH: browser.binaryPath,

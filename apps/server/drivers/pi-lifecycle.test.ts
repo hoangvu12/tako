@@ -25,7 +25,7 @@ beforeEach(async () => {
     instanceId: "pi-lifecycle",
     displayName: "Pi lifecycle fixture",
     enabled: true,
-    config: { cli: CLI, fullAuto: false },
+    config: { cli: CLI },
     environment: { FAKE_PI_LIFECYCLE_DUMP: join(dir, "rpc.jsonl") },
   });
   events = recordEvents(instance.adapter);

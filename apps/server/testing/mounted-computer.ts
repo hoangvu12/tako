@@ -1,5 +1,7 @@
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 
+export const LOOK = { name: "desktop_observe", arguments: { command: "list-windows" } };
+
 type MountedEnv = Record<string, string> | Array<{ name: string; value: string }>;
 type Mounted = { env: MountedEnv } | { url: string; headers?: Record<string, string> };
 

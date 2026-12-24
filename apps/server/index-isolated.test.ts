@@ -330,7 +330,6 @@ describe("harness HTTP API", () => {
         FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
 
         DUSK_EXTRA_PATH: vps.localVm.binDir,
-        DUSK_VPS_DESKTOP: "cua",
         DUSK_COMPUTER_WAIT_MAX_MS: "2000",
         DUSK_COMPUTER_CALL_WAIT_MS: "500",
       },

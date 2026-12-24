@@ -3,12 +3,12 @@ import { computerProblem } from "./computer-problem";
 
 describe("a bot computer's problem in plain words", () => {
   it("names an incompatible VPS desktop as an update, fixed by replacing it on its home volume", () => {
-    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true, desktop: "bot-desktop" } }))
+    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true, keepsFiles: true } }))
       .toEqual({ line: "botPanel.screen.updateReady", fix: "replace", keepsFiles: true });
   });
 
-  it("says when Fix would lose files: an older Cua desktop keeps nothing inside it", () => {
-    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true, desktop: "cua" } }))
+  it("says when Fix would lose files: a desktop from before the home volume keeps nothing", () => {
+    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true, keepsFiles: false } }))
       .toEqual({ line: "botPanel.screen.updateReady", fix: "replace", keepsFiles: false });
   });
 

@@ -73,7 +73,7 @@
 //   FAKE_CLAUDE_RESULT_USAGE  none: each result leaves out its own usage
 //   FAKE_CLAUDE_STREAM_CADENCE  "chars:ms" (happy mode): stream each scripted reply as
 //     text_delta chunks of `chars` chars every `ms` ms before its assistant message, after FAKE_CLAUDE_TOOL_CALLS_FILE's calls
-//   FAKE_CLAUDE_USES_CLOUD_COMPUTER  1: claim the mounted computer's control gate before continuing
+//   FAKE_CLAUDE_USES_CLOUD_COMPUTER  1: make one call on the mounted computer before continuing
 //   FAKE_CLAUDE_MCP_TOOLS  JSON [{server?, tool, arguments?}] each turn first calls on its launch's MCP servers (server
 //     default "agents", the card tools), e.g. request_credential or show_widget, so a run draws the real cards those tools post
 //   FAKE_CLAUDE_MCP_TOOLS_FILE  path of the same JSON, read again each turn; missing: none
@@ -721,21 +721,12 @@ const useCloudComputer = () => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }> } | null)
     ?.mcpServers?.computer;
-  if (server?.url) return streamMcpToolCall("computer", "get_screen_size", {});
+  if (server?.url) return streamMcpToolCall("computer", "desktop_observe", { command: "list-windows" });
   if (!server?.command) return;
-  const scopedGate = server.env?.DUSK_CONTROL_URL && server.env?.DUSK_CONTROL_TOKEN;
-  const harnessProxy = server.args?.at(-1) === "computer" && /harness-mcp-proxy/.test(server.args[0] ?? "");
-  if (!scopedGate && !harnessProxy) return;
-  const id = `tu-${process.pid}-${++toolUseCount}`;
-  out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "mcp__computer__screenshot", input: {} }] } });
-  const command = scopedGate ? process.execPath : server.command;
-  const args: string[] = scopedGate ? ["--input-type=module", "-e", `
-const response = await fetch(process.env.DUSK_CONTROL_URL, { headers: { authorization: 'Bearer ' + process.env.DUSK_CONTROL_TOKEN } });
-const state = await response.json();
-console.log(JSON.stringify({ result: { isError: !response.ok || state.held, content: [{ type: 'text', text: JSON.stringify(state) }] } }));
-`] : server.args ?? [];
-  const ran = spawnSync(command, args, {
-    input: `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "screenshot", arguments: {} } })}\n`,
+  const id = `tu-${process.pid}-${++toolUseCount}`, input = { command: "list-windows" };
+  out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "mcp__computer__desktop_observe", input }] } });
+  const ran = spawnSync(server.command, server.args ?? [], {
+    input: `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "desktop_observe", arguments: input } })}\n`,
     env: { ...process.env, ...server.env }, encoding: "utf8", timeout: 150_000,
   });
   let reply: { result?: { isError?: boolean; content?: unknown }; error?: { message?: string } } = {};

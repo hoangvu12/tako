@@ -4,12 +4,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const STARTED_FROM_A_WINDOWLESS_PROCESS = [
-  "apps/server/mcp-bridge.ts",
+  "apps/server/computers/device-control/desktop-session.ts",
   "apps/server/container-computer.ts",
-  "apps/server/local-vm-profiles.ts",
-  "apps/desktop/cua.mjs",
   "apps/server/device-link/network-addresses.ts",
-  "apps/server/vps-computer-relay.ts",
   "apps/server/drivers/pi-mcp-extension.ts",
 ];
 const STARTS_A_CHILD = /(?<![.\w])(?:spawn|spawnSync|execFile|execFileSync|execFileAsync|run)\(/gu;

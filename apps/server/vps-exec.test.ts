@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { independentScreenTarget } from "./shared-desktop-screens.ts";
 import type { VpsCommandRunner } from "./vps-computer.ts";
 import { pullVpsFile, VPS_PULL_MAX_BYTES, vpsContainerExec, vpsExecArgs, withVpsGuestFile } from "./vps-exec.ts";
 
@@ -11,10 +12,13 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 describe("vm_exec on a VPS desktop", () => {
-  it("passes the command as one argv entry inside the box, as its desktop user, in the workspace", () => {
+  it("passes the command as one argv entry inside the box, as its desktop user, in the workspace, on the bot's own screen", () => {
     const command = "echo $HOME; touch '/x y' && $(id) # not parsed here";
-    const args = vpsExecArgs("workspace-vps", id, command, { seconds: 30, display: 4, marker: "m:" });
-    expect(args.slice(0, 13)).toEqual(["-H", "ssh://workspace-vps", "exec", "-u", "cua", "-w", "/home/cua/workspace", "-e", "HOME=/home/cua", "-e", "DISPLAY=:4", id, "sh"]);
+    const args = vpsExecArgs("workspace-vps", id, command, { seconds: 30, screen: independentScreenTarget("screen-bot", 4), marker: "m:" });
+    const box = args.indexOf(id);
+    expect(args.slice(0, 7)).toEqual(["-H", "ssh://workspace-vps", "exec", "-w", "/home/cua/workspace", "-u", "cua"]);
+    expect(args.slice(7, box)).toEqual(expect.arrayContaining(["DISPLAY=:4", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/omb-screens/4/bus"]));
+    expect(args[box + 1]).toBe("sh");
     expect(args.slice(-4)).toEqual(["dusk-exec", "30", command, "m:"]);
   });
   it("reads the exit code from the in-box marker and keeps stderr clean", async () => {

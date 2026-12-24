@@ -78,7 +78,6 @@ suite("fill_login on the VPS desktop's Chromium", () => {
       builtInBrowserOn: () => true,
       browserSelectable: () => false,
       moveToBrowser: () => { throw new Error("a desktop fill never moves the conversation"); },
-      myChrome: () => false,
       target: async () => { throw new Error("a desktop fill never uses the host browser"); },
       claim: () => true,
       withSecretInput: (_session, _spec, fill) => fill(),

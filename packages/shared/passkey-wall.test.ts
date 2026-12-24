@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { passkeyWallAt, passkeyWallIn } from "./passkey-wall.ts";
+import { passkeyWallIn } from "./passkey-wall.ts";
 
 describe("Google's passkey step", () => {
   it("is known by its address, under every signin path Google uses", () => {
@@ -8,7 +8,7 @@ describe("Google's passkey step", () => {
       "https://accounts.google.com/v3/signin/challenge/pk?TL=abc",
       "https://accounts.google.com/signin/v2/challenge/pk/presend?flowName=GlifWebSignIn",
       "https://accounts.google.com/v3/signin/challenge/sk/webauthn?TL=abc",
-    ]) expect(passkeyWallAt(address), address).toBe("google");
+    ]) expect(passkeyWallIn(address), address).toBe("google");
   });
 
   it("is not another sign-in step, another host or no address", () => {
@@ -21,7 +21,7 @@ describe("Google's passkey step", () => {
       "https://accounts.google.com.evil.test/v3/signin/challenge/pk",
       "",
       "not a url",
-    ]) expect(passkeyWallAt(address), address).toBeNull();
+    ]) expect(passkeyWallIn(address), address).toBeNull();
   });
 
   it("is found in a page change or a snapshot, by address or by Google's own wording", () => {

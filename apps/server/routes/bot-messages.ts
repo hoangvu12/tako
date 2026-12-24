@@ -117,7 +117,7 @@ export interface BotMessageRouteDeps {
   cancelDirectTurnDispatch(botId: string, expectedThreadId?: string): unknown;
   revokeInternalCapabilitiesForThread(threadId: string): void;
   /** The outcome of a card the harness raised itself (a peer approval, a quota-switch offer); undefined for any other card. */
-  harnessCardOutcome(threadId: string, requestId: string, behavior: Behavior, message: unknown): Promise<string | undefined>;
+  harnessCardOutcome(threadId: string, requestId: string, behavior: Behavior, message: unknown, always?: boolean): Promise<string | undefined>;
   /** What a press on one of the bot's own server-built cards is about, from the server's records; null leaves the press the person's plain answer. */
   pressRecords(bot: BotRecord, action: WidgetAction): string | null;
   /** A press the server answers itself, with no turn: handled, refused (not the owner or an admin), or null for an ordinary press. */
@@ -135,6 +135,8 @@ export interface BotMessageRouteDeps {
 }
 
 const ONLY_PERSON_SENDS = "Only the person can send or change this email, on its card.";
+const ONLY_PERSON_LENDS = "Only the person can let a bot use their computer, on its card.";
+const ONLY_ADMIN_LENDS_FOR_GOOD = "Only the owner or an admin can always allow this. Allow it for this chat instead.";
 
 export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler {
   const {
@@ -154,8 +156,13 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const ownerReview = (auth: RequestAuth, req: IncomingMessage) => auth.kind === "loopback"
     ? DESKTOP_MANAGED || auth.trust !== "service" && Boolean(req.headers.origin) && !store.bots.some((bot) => bot.busy)
     : auth.scopes.includes("admin");
-  const emailWaitsForPerson = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown) =>
-    !madeByPerson(auth, DESKTOP_MANAGED) && !fromBrowser(req) && store.messagesFor(threadId).some(({ card }) => card?.waits && card.requestId === requestId);
+  const yesRefusal = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown, always: boolean): string | null => {
+    const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
+    if (card?.computer && always && !auth.scopes.includes("admin")) return ONLY_ADMIN_LENDS_FOR_GOOD;
+    if (madeByPerson(auth, DESKTOP_MANAGED)) return null;
+    if (card?.computer) return ONLY_PERSON_LENDS;
+    return card?.waits && !fromBrowser(req) ? ONLY_PERSON_SENDS : null;
+  };
   const sendIdOfPressInFlight = new Map<string, string | undefined>();
   const appMessageRate = new AppMessageRate();
   const route: RouteHandler = async (ctx) => {
@@ -564,7 +571,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const refusal = cardAnswerRefusal(auth, selected.threadId, String(body.requestId), behavior) ??
         (selected.threadId === bot.threadId ? null : cardAnswerRefusal(auth, bot.threadId, String(body.requestId), behavior));
       if (refusal) return json(res, 403, { error: refusal });
-      if (behavior !== "deny" && emailWaitsForPerson(ctx, bot.threadId, body.requestId)) return json(res, 403, { error: ONLY_PERSON_SENDS });
+      const noYes = behavior === "deny" ? null : yesRefusal(ctx, bot.threadId, body.requestId, body.always === true);
+      if (noYes) return json(res, 403, { error: noYes });
       if (body.rememberCommand === true) {
         const refusal = commandRememberRefusal(auth, bot.threadId, String(body.requestId), behavior);
         if (refusal) return json(res, 403, { error: refusal });
@@ -606,7 +614,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           reviewedSha256,
         }))) return;
         const requestId = String(body.requestId);
-        const own = await harnessCardOutcome(bot.threadId, requestId, behavior, body.message);
+        const own = await harnessCardOutcome(bot.threadId, requestId, behavior, body.message, body.always === true);
         if (own) return json(res, 200, { ok: true, outcome: own });
         const pending = store.messagesFor(bot.threadId).find((message) => message.card?.requestId === requestId);
         const dismissed = dismissQuestionCard(store, bot.threadId, pending, body);
@@ -636,7 +644,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = answeredIn(m[1], requestId);
       const refusal = cardAnswerRefusal(auth, m[1], requestId, behavior) ?? (threadId === m[1] ? null : cardAnswerRefusal(auth, threadId, requestId, behavior));
       if (refusal) return json(res, 403, { error: refusal });
-      if (behavior !== "deny" && emailWaitsForPerson(ctx, threadId, requestId)) return json(res, 403, { error: ONLY_PERSON_SENDS });
+      const noYes = behavior === "deny" ? null : yesRefusal(ctx, threadId, requestId, body.always === true);
+      if (noYes) return json(res, 403, { error: noYes });
       if (body.rememberCommand === true) {
         const refusal = commandRememberRefusal(auth, threadId, requestId, behavior);
         if (refusal) return json(res, 403, { error: refusal });
@@ -729,7 +738,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
             behavior,
           })) return;
         }
-        const own = await harnessCardOutcome(threadId, requestId, behavior, body.message);
+        const own = await harnessCardOutcome(threadId, requestId, behavior, body.message, body.always === true);
         if (own) {
           allowedHere = own === "allowed-once";
           return json(res, 200, { ok: true, outcome: own });

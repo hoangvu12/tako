@@ -278,10 +278,10 @@ const TOOL_DEFINITIONS = [
   {
     name: "select_computer",
     description:
-      "Choose where this conversation does computer work. Call with no arguments to see the real choices and the current place. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one. For a screen task, select the place the person asked for, or when they left it open a suitable one or auto, without asking them to use menus. Browser-only work can stay in the browser; work needing desktop apps or something the browser lacks gets an available desktop computer, unasked. Never move work from a computer they named to another one. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A pending result means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions, override Off, or switch a teammate, routine or channel.",
+      "Choose the computer this conversation works on. Call with no arguments to see which there are, whose each one is, whether it is on and whether the person lets you use it, and the current one. A computer the person named wins; never move that work to another one. Otherwise pick it yourself, and ask only when two fit and the difference matters to them. Work in their own apps, files or signed-in browser goes on their device that has them, by name; other screen work goes on a computer of your own, so theirs stays free, and web pages alone need only the browser. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one, and never picks one of the person's devices. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A pending result means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions, override Off, or switch a teammate, routine or channel.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
-      surface: { type: "string", enum: ["auto", "cloud", "local", "browser"],
-        description: "auto = suitable configured computer, cloud = the bot's sandboxed computer on your own VPS, local = user's own desktop, browser = built-in browser. Omit to list." }, computer: { type: "string", description: "One of the owner's computers, by name. Lasts for this conversation." },
+      surface: { type: "string", enum: ["auto", "cloud", "browser"],
+        description: "auto = suitable computer of your own, cloud = your sandboxed computer on the person's own VPS, browser = built-in browser. Omit to list." }, computer: { type: "string", description: "A listed computer, by name. Lasts for this conversation." },
     } },
   },
   {
@@ -320,7 +320,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "attach_file",
     description:
-      "Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Never paste a VM path as a link: chat cannot open it. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, and code files (py, sh, js, ts, sql and the like, as plain-text downloads up to 1 MB). Up to 100 MB (images 10 MB). Call it once the file is written: it errors if the file is missing, so never list the folder to check. Set screen true instead of a path to post a picture of your browser tab or computer screen as it is now.",
+      "Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), a file in your working folder, or the full path of one you saved this turn on the person's computer you work on. Never paste a VM path as a link: chat cannot open it. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, and code files (py, sh, js, ts, sql and the like, as plain-text downloads up to 1 MB). Up to 100 MB (images 10 MB). Call it once the file is written: it errors if the file is missing, so never list the folder to check. Set screen true instead of a path to post a picture of your browser tab or computer screen as it is now.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -435,7 +435,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "use_secret",
     description:
-      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
+      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device, and computer or browser typing. Not saved: request_credential.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -460,19 +460,6 @@ const TOOL_DEFINITIONS = [
         other_routes: { type: "string", maxLength: 400, description: "With human_check: what you tried instead, or why nothing else fits." },
       },
       required: ["site"],
-    },
-  },
-  {
-    name: "request_screen_access",
-    description:
-      "Only when a task truly needs this Mac's own desktop apps or screen, never for web work (your built-in browser does that): shows the person one way to let Tako control this Mac. Then carry on with what you can do without it, or say in one short line that you will go on once it is allowed.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        reason: { type: "string", minLength: 1, maxLength: 200, description: "One short line on what you need the screen for." },
-      },
-      required: ["reason"],
     },
   },
   {
@@ -856,7 +843,6 @@ function catalogTools(profile: CatalogProfile) {
     (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_NAMES.has(tool.name)) &&
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
     (profile.computerSelection === true || tool.name !== "select_computer") &&
-    (profile.screenAccess === true || tool.name !== "request_screen_access") &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));

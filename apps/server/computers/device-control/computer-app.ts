@@ -1,0 +1,54 @@
+import { z } from "zod";
+
+import { COMPUTER_STOPS, type ComputerUnavailable } from "../../../../packages/shared/computer-use.ts";
+import type { DesktopApp } from "../../desktop-app.ts";
+
+type Missing = Extract<ComputerUnavailable, "no-app" | "unsupported">;
+
+const begun = z.union([z.enum(["go", "busy", "locked"]), z.strictObject({ stopped: z.enum(COMPUTER_STOPS) })]);
+const appState = z.object({ unavailable: z.enum(["locked", "unsupported"]).nullable() });
+const defaultBrowser = z.object({ program: z.string().nullable() });
+
+export interface AppCall {
+  call: string;
+  chat: string;
+  turn: string;
+  bot: { id: string; name: string; color: string };
+  /** The real mouse and keyboard, not only messages to a window. */
+  real: boolean;
+}
+
+export type ComputerApp = ReturnType<typeof computerApp>;
+
+export function computerApp(app: Pick<DesktopApp, "ask" | "offers" | "onComputerUseStopped">) {
+  const missing = (): Missing | null => {
+    const offers = app.offers("computer-use/begin");
+    return offers === null ? "no-app" : offers ? null : "unsupported";
+  };
+
+  async function ask<T>(action: string, input: object, answer: z.ZodType<T>): Promise<T> {
+    const { body } = await app.ask(`computer-use/${action}`, input);
+    if ("error" in body) throw new Error(`This call can't be shown to the person: ${body.error}.`);
+    return answer.parse(body.state);
+  }
+
+  return {
+    async begin(call: AppCall): Promise<z.infer<typeof begun> | Missing> {
+      return missing() ?? await ask("begin", call, begun);
+    },
+    async end(call: string, stays: boolean): Promise<void> {
+      await ask("end", { call, stays }, z.unknown());
+    },
+    async done(chat: string): Promise<void> {
+      if (!missing()) await ask("done", { chat }, z.unknown());
+    },
+    async unavailable(): Promise<z.infer<typeof appState>["unavailable"] | Missing> {
+      return missing() ?? (await ask("state", {}, appState)).unavailable;
+    },
+    /** The program Windows opens links with. */
+    async defaultBrowser(): Promise<string | null> {
+      return missing() ? null : (await ask("default-browser", {}, defaultBrowser)).program;
+    },
+    onStopped: app.onComputerUseStopped,
+  };
+}

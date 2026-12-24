@@ -130,8 +130,8 @@ describe("the runtime router", () => {
       expect(chrome.service.agentRpc).toHaveBeenCalledTimes(OPENS_REDDIT.length);
     }
     const { runtime } = onHost("cloud");
-    const myChrome = { ...AGENT_BROWSER, env: { ...AGENT_BROWSER.env, AGENT_BROWSER_AUTO_CONNECT: "1" } };
-    await expect(runtime.agentRpc("s", myChrome, "tools/call", OPENS_REDDIT[0])).resolves.toBe("agent-browser");
+    const attached = { ...AGENT_BROWSER, env: { ...AGENT_BROWSER.env, AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } };
+    await expect(runtime.agentRpc("s", attached, "tools/call", OPENS_REDDIT[0])).resolves.toBe("agent-browser");
   });
 
   it("refusal and afterCall see the session", async () => {

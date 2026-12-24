@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { guestWorkspaceToHost } from "./bot-attachment.ts";
 import { VM_WORKSPACE_GUEST, type ContainerExecResult } from "./container-computer.ts";
+import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
+import { onScreen } from "./computers/virtual/virtual-screen.ts";
 import { EXEC_WRAPPER, execStop, parseExecMarker } from "./exec-outcome.ts";
+import type { IndependentScreenTarget } from "./shared-desktop-screens.ts";
 import { defaultRunner, vpsDockerArgs, type VpsCommandRunner } from "./vps-computer.ts";
 
 const CONTAINER_ID = /^[a-f0-9]{12,64}$/i;
@@ -21,15 +24,14 @@ function refusal(message: string, status: number): Error {
 }
 
 /** The argv for one shell command inside a bot's VPS desktop, as its desktop user, in its workspace. */
-export function vpsExecArgs(alias: string, containerId: string, command: string, opts: { seconds: number; display: number; marker: string }): string[] {
+export function vpsExecArgs(alias: string, containerId: string, command: string, opts: { seconds: number; marker: string; screen?: IndependentScreenTarget }): string[] {
   if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
-  return vpsDockerArgs(alias, [
-    "exec", "-u", "cua", "-w", VM_WORKSPACE_GUEST,
-    "-e", "HOME=/home/cua", "-e", `DISPLAY=:${opts.display}`,
-    containerId,
-    // the command runs as one argv entry inside the box: nothing the bot writes is parsed by a shell on the host
-    "sh", "-c", EXEC_WRAPPER, "dusk-exec", String(opts.seconds), command, opts.marker,
-  ]);
+  return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "dusk-exec", String(opts.seconds), command, opts.marker], ["-w", VM_WORKSPACE_GUEST]));
+}
+
+export function runOnVps(alias: string, containerId: string): RunOnComputer {
+  if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
+  return (command, options) => defaultRunner(vpsDockerArgs(alias, onScreen(containerId, undefined, command, ["-i"])), options);
 }
 
 /** Runs a bot's shell command on its own VPS desktop and reports the exit code; the limit is enforced inside the box. */
@@ -37,14 +39,14 @@ export async function vpsContainerExec(
   alias: string,
   containerId: string,
   command: string,
-  options: { timeoutSeconds?: number; display?: number; runner?: VpsCommandRunner; signal?: AbortSignal; now?: () => number } = {},
+  options: { timeoutSeconds?: number; screen?: IndependentScreenTarget; runner?: VpsCommandRunner; signal?: AbortSignal; now?: () => number } = {},
 ): Promise<ContainerExecResult> {
   if (typeof command !== "string" || !command.trim()) throw refusal("command is required", 400);
   if (command.length > MAX_COMMAND) throw refusal("command is too long", 400);
   if (options.timeoutSeconds !== undefined && !Number.isFinite(options.timeoutSeconds)) throw refusal("timeout_seconds must be finite", 400);
   const seconds = Math.min(Math.max(Math.floor(options.timeoutSeconds ?? DEFAULT_SECONDS), 1), MAX_SECONDS);
   const marker = `dusk-exit-${randomBytes(8).toString("hex")}:`;
-  const args = vpsExecArgs(alias, containerId, command, { seconds, display: options.display ?? 1, marker });
+  const args = vpsExecArgs(alias, containerId, command, { seconds, marker, screen: options.screen });
   const now = options.now ?? Date.now;
   const started = now();
   let out: { stdout: string; stderr: string };

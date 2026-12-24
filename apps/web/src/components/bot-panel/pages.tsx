@@ -13,7 +13,6 @@ import { useWorkingFolder } from "../bot-settings/AccessSection";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { BotRoutines } from "../routines/BotRoutines";
-import { BrowserLogins } from "./browser-logins";
 import { ApiPage, BackupsPage, InstructionsPage, SettingsPage, ThreadsPage } from "./SettingsPage";
 import { LibraryPage } from "./LibraryTab";
 import { FilesPage } from "../documents/FilesSection";
@@ -174,11 +173,6 @@ export function FolderPage({ bot }: PageContext) {
   );
 }
 
-export function BrowserPage({ bot, derived }: PageContext) {
-  const { state, dispatch } = useStore();
-  return <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => dispatch(state.rightSide ? { type: "openTab", tab: { kind: "browser", botId: bot.id } } : { type: "toggleComputer", open: true })} />;
-}
-
 export function PageBody({ page, onOpen, editingInstructions: _editing, onEditInstructions: _onEdit, ...context }: PageContext & {
   page: SimplePageId;
   onOpen?: (page: SimplePageId) => void;
@@ -196,8 +190,6 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
       return <MemoryPage {...context} />;
     case "folder":
       return <FolderPage {...context} />;
-    case "browser":
-      return <BrowserPage {...context} />;
     case "instructions":
       return <InstructionsPage {...context} />;
     case "backups":

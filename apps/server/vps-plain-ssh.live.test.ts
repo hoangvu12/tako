@@ -27,7 +27,7 @@ function onBox(...docker: string[]): { ok: boolean; out: string } {
   }
 }
 
-it.skipIf(!alias || !sshBinary || process.platform === "win32")("with DUSK_LIVE_SSH_BOX=<ssh alias with a known host key> (and DUSK_LIVE_SSH_CONFIG=<its ssh config>): creates a Desktop on that box, screenshots it through cua-driver, opens take control and removes all it made", async () => {
+it.skipIf(!alias || !sshBinary || process.platform === "win32")("with DUSK_LIVE_SSH_BOX=<ssh alias with a known host key> (and DUSK_LIVE_SSH_CONFIG=<its ssh config>): creates a Desktop on that box, takes a picture of its screen, opens take control and removes all it made", async () => {
   const imageWasThere = onBox("image", "inspect", "--format", "{{.Id}}", BOT_DESKTOP_IMAGE).ok;
   const networkWasThere = onBox("network", "inspect", "--format", "{{.Id}}", BOT_DESKTOP_NETWORK).ok;
   const here = mkdtempSync(join(tmpdir(), "dusk-live-ssh-"));
@@ -53,7 +53,7 @@ it.skipIf(!alias || !sshBinary || process.platform === "win32")("with DUSK_LIVE_
 
     const created = await timed("create", () => api("POST", `/api/bots/${bot.id}/computer/provision`, {}));
     expect(created.status, JSON.stringify(created.body)).toBe(200);
-    expect(created.body).toMatchObject({ ready: true, desktop: "bot-desktop", sshAlias: alias });
+    expect(created.body).toMatchObject({ ready: true, sshAlias: alias });
     const labels = onBox("inspect", "--format", "'{{json .Config.Labels}}'", containerName);
     expect(labels.ok, labels.out).toBe(true);
     const mode = (JSON.parse(labels.out) as Record<string, string>)[BOT_DESKTOP_MODE_LABEL];

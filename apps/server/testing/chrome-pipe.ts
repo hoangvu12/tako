@@ -27,6 +27,8 @@ export interface ChromePage {
 }
 
 export interface PipeChrome {
+  profile: string;
+  send(method: string, params?: Record<string, unknown>): Promise<any>;
   page(): Promise<ChromePage>;
   close(): Promise<void>;
 }
@@ -89,6 +91,8 @@ export async function launchPipeChrome(binary: string, args: string[]): Promise<
   });
   await send("Browser.getVersion");
   return {
+    profile,
+    send,
     async page() {
       const { targetId } = await send("Target.createTarget", { url: "about:blank" });
       const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });

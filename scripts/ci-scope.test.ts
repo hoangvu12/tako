@@ -126,12 +126,6 @@ describe("CI path scope", () => {
     expect(selectCiScope([file])).toEqual({ areas: ["server"], checks: checks("server") });
   });
 
-  it.each([["apps/desktop/cua.mjs"], ["apps/desktop/capabilities.cjs"], ["apps/desktop/paced-typing.mjs"]])(
-    "runs the Windows computer-control smokes too for %j, which they start as the installed app does", (file) => {
-      expect(selectCiScope([file])).toEqual({ areas: ["windows-computer-control"], checks: checks("server", "windows-computer-control") });
-      expect(selectCiScope([file]).checks).toContain("windows-cua");
-    });
-
   it.each([["apps/desktop/main.mjs"], ["build/icon.icns"], ["build/electron-builder.yml"], ["apps/web/index.html"], ["apps/web/src/windows/rail.html"], ["apps/web/src/windows/ambient.html"]])("runs the server's checks for the desktop's %j", (file) => {
     expect(selectCiScope([file])).toEqual({ areas: ["desktop"], checks: checks("server") });
   });
@@ -154,7 +148,7 @@ describe("CI path scope", () => {
     [], [""], ["docs/../server/file.md"], ["./src/App.tsx"],
     [".github/workflows/ci.yml"], ["scripts/ci-scope.mjs"], ["scripts/testing/host-e2e.ts"], [".gitattributes"],
     ["package.json"], ["pnpm-lock.yaml"], ["pnpm-workspace.yaml"], ["tsconfig.json"], ["vite.config.ts"], [".oxlintrc.json"],
-    ["third_party/browser/agent-browser-windows-stdio.patch"], ["scripts/testing/ci-retry-runner.ts"], ["unknown/file"], ["apps/web/src/App.tsx", "package.json"],
+    ["third_party/browser/LICENSE-axe-core.txt"], ["scripts/testing/ci-retry-runner.ts"], ["unknown/file"], ["apps/web/src/App.tsx", "package.json"],
   ])("runs everything for %j", (...files) => {
     expect(selectCiScope(files)).toEqual(FULL_SCOPE);
   });
@@ -216,17 +210,16 @@ describe("CI outputs", () => {
     expect(out).toEqual(mainLane());
     expect(out.vitest_matrix.include.map((entry: { os: string }) => entry.os)).toEqual([...Array(8).fill("ubuntu-latest"), ...Array(8).fill("windows-latest")]);
     expect(out.packaged_server_os).toEqual(MAIN);
-    for (const job of ["windows-cua", "package-linux", "browser-driver", "cloudflared-linux-arm64"]) expect(out.jobs, job).not.toContain(job);
+    for (const job of ["package-linux", "browser-driver", "cloudflared-linux-arm64"]) expect(out.jobs, job).not.toContain(job);
     expect(MAIN_SCOPE.checks.every((check) => FULL_SCOPE.checks.includes(check))).toBe(true);
   });
 
   it("leaves every Windows job out where the run's platforms leave Windows out", () => {
     const out = ciOutputs(FULL_SCOPE, LINUX);
-    expect(out.jobs).toEqual(SELECTABLE_JOBS.filter((job) => job !== "windows-cua"));
+    expect(out.jobs).toEqual(SELECTABLE_JOBS);
     expect(out.vitest_matrix).toEqual(vitestMatrix(LINUX));
     expect(out.packaged_server_os).toEqual(LINUX);
     expect(out.vitest_os).toEqual(LINUX);
-    expect(ciOutputs(FULL_SCOPE, WINDOWS_OS).jobs).toContain("windows-cua");
     expect(LINUX_OS).toEqual(LINUX);
     expect(WINDOWS_OS).toEqual(PR);
   });
@@ -309,10 +302,10 @@ describe("Windows on a pull request", () => {
   });
 
   it.each([
-    "apps/desktop/main.mjs", "build/installer.nsh", "build/electron-builder.yml", "scripts/build-cua-win.mjs",
-    "scripts/smoke-cua-win-embedded.mjs", "apps/server/win32-paths.ts", "apps/server/shell/windows.ts", "apps/server/foo.win32.test.ts",
+    "apps/desktop/main.mjs", "build/installer.nsh", "build/electron-builder.yml", "scripts/build-stop-guard.mjs",
+    "scripts/package-win.mjs", "apps/server/win32-paths.ts", "apps/server/shell/windows.ts", "apps/server/foo.win32.test.ts",
     ".github/workflows/package-win.yml", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".gitattributes", "apps/web/vite.config.ts",
-    "third_party/browser/agent-browser-windows-stdio.patch", ".github/workflows/ci.yml", "scripts/ci-scope.mjs",
+    "third_party/browser/LICENSE-axe-core.txt", ".github/workflows/ci.yml", "scripts/ci-scope.mjs",
     "scripts/testing/host-e2e.ts", "scripts/testing/vitest-shard-weights.json", "apps/server/testing/host-timeout.ts",
     "scripts/prepare-cloudflared.mjs", "scripts/after-pack.mjs", ...Object.keys(HOST_E2E),
   ])("runs for %s", (file) => {

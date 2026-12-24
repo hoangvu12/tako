@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { agentBrowserArguments, needsPageSelector, PAGE_SCRIPT_MS, pageScript, pageSelectorOf, pickPageSelector, PICK_ATTRIBUTE, resolveSelectorScript } from "./agent-browser-args.ts";
 import { agentBrowserStep } from "./agent-browser-batch.ts";
 
-describe("arguments as agent-browser 0.37.0 takes them", () => {
+describe("arguments as agent-browser 0.45.1 takes them", () => {
   // each of these was a JSON-RPC error from agent-browser in a real session ("selector must be a string", ...)
   it.each([
     ["agent_browser_click", { ref: "e12" }, { selector: "@e12" }],
@@ -125,7 +125,7 @@ describe("a call with a selector agent-browser cannot read", () => {
 });
 
 describe("a page script as models write it", () => {
-  // agent-browser 0.37.0 answered each of these with "Evaluation error: SyntaxError: ..." or `{}`, or waited 120 s
+  // agent-browser 0.45.1 answers each of these with "Evaluation error: SyntaxError: ..." or `{}`, or waits 120 s
   const run = (script: string, page: Record<string, unknown> = {}) =>
     Promise.resolve(runInNewContext(pageScript(script), { document: { title: "Form" }, setTimeout, Promise, ...page }));
 

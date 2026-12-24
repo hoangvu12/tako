@@ -1,12 +1,8 @@
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { gateDockerHost } from "./vps-docker-transport.ts";
 import { EventEmitter } from "node:events";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { createServer, type Server } from "node:net";
 
@@ -16,26 +12,16 @@ vi.mock("node:child_process", async () => ({
   spawn: spawnMock,
 }));
 
-import {
-  BASE_IMAGE,
-  BASE_IMAGE_DIGEST,
-  BASE_IMAGE_LABEL,
-  CUA_DRIVER_VERSION,
-  CUA_EXECUTABLE,
-  CUA_SOCKET,
-  DRIVER_LABEL,
-  DISPLAY,
-  IMAGE_LAYER_LABEL,
-  IMAGE_LAYER_VERSION,
-  MANAGED_LABEL,
-} from "./container-computer.ts";
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION } from "../../packages/shared/bot-desktop.ts";
+import { botDesktopVolume, STRICT_CAPABILITIES } from "./bot-desktop.ts";
+import { desktopProbeOn } from "./computers/virtual/virtual-screen.ts";
 import { PIDS_LIMIT } from "./container-limits.ts";
 import { resetVpsCapacityForTests, setVpsCapacityHost } from "./vps-capacity.ts";
 import type { AppConfig } from "./config.ts";
+import { THIS_SERVER_VPS } from "./vps-local.ts";
 import {
   VPS_CONTAINER_LABEL,
   VPS_ENVIRONMENT_LABEL,
-  VPS_IMAGE,
   VPS_MANAGED_LABEL,
   VPS_VIEWER_LABEL,
   vpsComputerAction,
@@ -45,12 +31,8 @@ import {
   closeAllVpsDesktopTunnels,
   vpsComputerScreenshot,
   vpsComputerStatus,
-  vpsDesktopProbeArgs,
-  vpsDesktopWaitProbeArgs,
-  vpsComputerMcp,
-  vpsContainerMcpArgs,
+  vpsDesktop,
   vpsContainerName,
-  vpsContainerRunArgs,
   vpsDockerArgs,
   vpsLifecycleBusy,
   vpsSshTunnelArgs,
@@ -59,27 +41,20 @@ import {
   inspectVpsForAuto,
   reuseVps,
   vpsTransportTiming,
+  type VpsCommandOptions,
   type VpsCommandRunner,
 } from "./vps-computer.ts";
 
-// these fixtures are the Cua XFCE desktop; the bot desktop has its own in bot-desktop.test.ts
-beforeAll(() => { vi.stubEnv("DUSK_VPS_DESKTOP", "cua"); vpsTransportTiming.retryDelays = [0, 0]; });
-afterAll(() => { vi.unstubAllEnvs(); });
+beforeAll(() => { vpsTransportTiming.retryDelays = [0, 0]; });
 
 const BOT_ID = "bot-1234-abcd";
 const CONFIG: AppConfig = { vps: { sshAlias: "production-vps" } };
 const IMAGE_ID = `sha256:${"a".repeat(64)}`;
 const CONTAINER_ID = "b".repeat(64);
-const screenshot = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(600),
-  Buffer.from("IEND", "ascii"),
-]);
-const hasPillow = (() => {
-  if (process.platform === "win32") return false;
-  try { execFileSync("python3", ["-I", "-c", "from PIL import Image"], { stdio: "ignore" }); return true; }
-  catch { return false; }
-})();
+const screenshot = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(600), Buffer.from([0xff, 0xd9])]);
+const probes = (args: string[]) => args.includes("tako-probe");
+const takesPicture = (args: string[]) => args.includes("/usr/bin/python3");
+const creates = (args: string[]) => args[2] === "run" && args[3] === "-d";
 
 let fixtureBootMs = Date.parse("2026-11-01T00:00:00Z");
 
@@ -92,23 +67,23 @@ function fixture({
   publicPorts = false,
   publishAllPorts = false,
   deviceRequests = false,
-  networkMode = "default",
+  networkMode = BOT_DESKTOP_NETWORK,
   containerImageId = IMAGE_ID,
   inspectedImageId = IMAGE_ID,
-  rebuiltImageId,
+  fetchedImageId,
   containerId = CONTAINER_ID,
   privileged = false,
   pidMode = "",
-  ipcMode,
-  capAdd = ["CAP_SETUID", "CAP_SETGID"],
+  ipcMode = "private",
+  capAdd = STRICT_CAPABILITIES.map((cap) => `CAP_${cap}`),
   screenshotValid = true,
   screenshotCaptureFails = false,
   desktopProbeFails = false,
-  securityOpt = [],
-  memory = 4 * 1024 * 1024 * 1024,
-  restartPolicyName = "unless-stopped",
+  securityOpt = ["no-new-privileges"],
+  restartPolicyName = "no",
   hostConfig = {},
-  cgroupnsMode,
+  cgroupnsMode = "private",
+  keepsFiles = true,
   imageLabelsMatch = true,
   environmentId = null,
   startedAt = new Date(++fixtureBootMs).toISOString(),
@@ -124,7 +99,7 @@ function fixture({
   networkMode?: string;
   containerImageId?: string;
   inspectedImageId?: string;
-  rebuiltImageId?: string;
+  fetchedImageId?: string;
   containerId?: string;
   privileged?: boolean;
   pidMode?: string;
@@ -134,37 +109,27 @@ function fixture({
   screenshotCaptureFails?: boolean;
   desktopProbeFails?: boolean;
   securityOpt?: string[];
-  memory?: number;
   restartPolicyName?: string;
   hostConfig?: Record<string, unknown>;
   cgroupnsMode?: string;
+  keepsFiles?: boolean;
   imageLabelsMatch?: boolean;
   environmentId?: string | null;
   startedAt?: unknown;
 } = {}) {
   const name = vpsContainerName(BOT_ID);
-  const provisioningArgs = vpsContainerRunArgs(name);
-  const argValue = (flag: string) => {
-    const index = provisioningArgs.indexOf(flag);
-    if (index >= 0) return provisioningArgs[index + 1] ?? "";
-    return provisioningArgs.find((arg) => arg.startsWith(`${flag}=`))?.slice(flag.length + 1) ?? "";
-  };
-  const calls: Array<{ args: string[]; options?: { input?: string; timeoutMs?: number } }> = [];
+  const home = { Type: "volume", Name: botDesktopVolume(name), Destination: "/home/cua", Driver: "local" };
+  const calls: Array<{ args: string[]; options?: VpsCommandOptions }> = [];
   const state = { image, container, running, imageLabelsMatch, inspectedImageId, containerImageId, startedAt };
   const runner: VpsCommandRunner = async (args, options) => {
     calls.push({ args, options });
     const command = args[2];
     if (command === "image") {
       // The real daemon phrases a clean absence this way; anything else reads as a transport failure.
-      if (!state.image) throw new Error(`Error: No such image: ${VPS_IMAGE}`);
+      if (!state.image) throw new Error(`Error: No such image: ${BOT_DESKTOP_IMAGE}`);
       return {
         stdout: JSON.stringify([{
-          Config: { Labels: state.imageLabelsMatch ? {
-             [MANAGED_LABEL]: "1",
-             [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-             [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-             [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
-          } : { [MANAGED_LABEL]: "0" } },
+          Config: { Labels: { [BOT_DESKTOP_LABEL]: state.imageLabelsMatch ? BOT_DESKTOP_VERSION : "1" } },
           Id: state.inspectedImageId,
         }]),
         stderr: "",
@@ -175,15 +140,12 @@ function fixture({
       return {
         stdout: JSON.stringify([{
           Config: {
-            Image: state.image ? VPS_IMAGE : "old-image",
-            Env: [`VNC_PW=${argValue("VNC_PW") || "viewer-secret"}`],
+            Image: state.image ? BOT_DESKTOP_IMAGE : "old-image",
+            Env: ["VNC_PW=viewer-secret", "DUSK_MODE=strict"],
             Labels: {
               [VPS_MANAGED_LABEL]: managed ? "1" : "0",
               [VPS_CONTAINER_LABEL]: managed ? name : "other-container",
-              [MANAGED_LABEL]: "1",
-              [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-              [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-              [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
+              ...(keepsFiles ? { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION, [BOT_DESKTOP_MODE_LABEL]: "strict" } : {}),
               [VPS_VIEWER_LABEL]: "1",
               ...(environmentId ? { [VPS_ENVIRONMENT_LABEL]: environmentId } : {}),
             },
@@ -196,66 +158,51 @@ function fixture({
             NetworkMode: networkMode,
             PortBindings: publicPorts ? { "6901/tcp": [{ HostIp: "0.0.0.0" }] } : {},
             PublishAllPorts: publishAllPorts,
-            Memory: memory,
-            MemorySwap: 4 * 1024 * 1024 * 1024,
-            NanoCpus: 2_000_000_000,
-            PidsLimit: 512,
+            ReadonlyRootfs: true,
+            Runtime: "runc",
+            PidsLimit: PIDS_LIMIT,
             CapDrop: ["ALL"],
             CapAdd: capAdd,
             Privileged: privileged,
             PidMode: pidMode,
-            IpcMode: ipcMode ?? argValue("--ipc"),
+            IpcMode: ipcMode,
             UTSMode: "",
-            ShmSize: 512 * 1024 * 1024,
             Devices: [],
             DeviceRequests: deviceRequests ? [{ Driver: "nvidia" }] : [],
             SecurityOpt: securityOpt,
             UsernsMode: "",
-            CgroupnsMode: cgroupnsMode ?? argValue("--cgroupns"),
-            OomKillDisable: false,
+            CgroupnsMode: cgroupnsMode,
             AutoRemove: false,
             RestartPolicy: { Name: restartPolicyName, MaximumRetryCount: 0 },
             ...hostConfig,
           },
           NetworkSettings: {
-            Networks: { [networkMode === "default" ? "bridge" : networkMode]: { IPAddress: "172.17.0.5" } },
+            Networks: { [networkMode]: { IPAddress: "172.17.0.5" } },
           },
-          Mounts: mounts ? [{ Source: "/host", Destination: "/container" }] : [],
+          Mounts: [...(keepsFiles ? [home] : []), ...(mounts ? [{ Type: "bind", Source: "/host", Destination: "/container" }] : [])],
           State: { Running: state.running, StartedAt: state.startedAt },
         }]),
         stderr: "",
       };
     }
     if (command === "exec") {
-      if (screenshotCaptureFails && args.includes("--screenshot-out-file")) throw new Error("capture failed");
-      if (args.includes("duskbot-preview")) return { stdout: screenshotValid ? screenshot.toString("base64") : "not-an-image", stderr: "" };
-      if (args.includes("tail")) {
-        return { stdout: "X display :1 did not become ready within 45 seconds\n", stderr: "" };
+      if (takesPicture(args)) {
+        if (screenshotCaptureFails) throw new Error("capture failed");
+        return { stdout: screenshotValid ? screenshot.toString("base64") : "not-an-image", stderr: "" };
       }
-      if (args.includes("dusk-desktop-probe")) {
-        if (desktopProbeFails) throw new Error("driver unavailable");
-        return { stdout: JSON.stringify({ schema_version: "1", overall: "ok", checks: [] }), stderr: "" };
-      }
-      if (args.at(-1) === "--version") {
-        if (desktopProbeFails) throw new Error("driver unavailable");
-        return { stdout: `cua-driver ${CUA_DRIVER_VERSION}\n`, stderr: "" };
-      }
-      if (args.includes("status")) return { stdout: "running\n", stderr: "" };
-      if ((args.includes("dusk-desktop-probe") || args.includes("health_report"))) {
-        return { stdout: JSON.stringify({ schema_version: "1", overall: "ok", checks: [] }), stderr: "" };
-      }
-      if ((args.includes("dusk-desktop-probe") || args.includes("get_desktop_state"))) return { stdout: "{}\n", stderr: "" };
-      return { stdout: "{}\n", stderr: "" };
+      if (probes(args) && desktopProbeFails) throw new Error("its screen did not start");
+      return { stdout: "", stderr: "" };
     }
-    if (command === "pull") return { stdout: "pulled\n", stderr: "" };
-    if (command === "build") {
+    if (command === "network" && args[3] === "inspect") throw new Error(`Error: No such network: ${BOT_DESKTOP_NETWORK}`);
+    if (["network", "info", "update"].includes(command!)) return { stdout: "", stderr: "" };
+    if (command === "pull") {
       state.image = true;
       state.imageLabelsMatch = true;
-      state.inspectedImageId = rebuiltImageId ?? state.inspectedImageId;
-      expect(options?.input).toContain(`FROM ${BASE_IMAGE}`);
-      return { stdout: "built\n", stderr: "" };
+      state.inspectedImageId = fetchedImageId ?? state.inspectedImageId;
+      return { stdout: "pulled\n", stderr: "" };
     }
     if (command === "run") {
+      if (!creates(args)) return { stdout: "", stderr: "" };
       state.container = true;
       state.running = true;
       state.containerImageId = args.at(-1) ?? state.containerImageId;
@@ -318,7 +265,6 @@ describe("VPS computer", () => {
     for (const alias of ["production-vps;touch", "ssh://production-vps", "-H", "--host=evil", "prod vps", "prod\n-v"] ) {
       expect(() => vpsDockerArgs(alias, ["info"])).toThrow(/alias/);
     }
-    expect(() => vpsContainerMcpArgs("production-vps", "not a container")).toThrow(/connection/);
   });
 
   it("keeps the live desktop behind a validated loopback SSH forward", () => {
@@ -334,7 +280,7 @@ describe("VPS computer", () => {
     expect(() => vpsSshTunnelArgs("production-vps", 45678, "203.0.113.8")).toThrow(/private/);
   });
 
-  it("reports a ready container only when image, labels, isolation, mounts, network, and Cua pass", async () => {
+  it("reports a ready container only when image, labels, isolation, mounts, network, and its screen pass", async () => {
     const fake = fixture();
     const status = await vpsComputerStatus(CONFIG, BOT_ID, fake.runner);
     expect(status).toMatchObject({
@@ -350,77 +296,17 @@ describe("VPS computer", () => {
       ready: true,
       problem: null,
     });
-    expect(fake.calls[0]?.args).toEqual(["-H", "ssh://production-vps", "image", "inspect", VPS_IMAGE]);
+    expect(fake.calls[0]?.args).toEqual(["-H", "ssh://production-vps", "image", "inspect", BOT_DESKTOP_IMAGE]);
     expect(fake.calls.some(({ args }) => args[2] === "info")).toBe(false);
-    const probes = fake.calls.filter(
-      ({ args }) =>
-        args[2] === "exec" &&
-        args.includes("dusk-desktop-probe"),
-    );
-    expect(probes).toHaveLength(1);
-    expect(probes.every(({ args }) => args.includes(CONTAINER_ID))).toBe(true);
-    expect(probes.every(({ args }) => !args.includes(fake.name))).toBe(true);
-    expect(probes.every(({ args }) => args.includes(`DISPLAY=${DISPLAY}`))).toBe(true);
-    expect(probes.every(({ args }) => args.includes("CUA_DRIVER_RS_TELEMETRY_ENABLED=0"))).toBe(true);
-    expect(fake.calls.some(({ args }) => args.includes("duskbot-preview"))).toBe(false);
-    expect(fake.calls.some(({ args }) => args.includes("--screenshot-out-file"))).toBe(false);
-  });
-
-  it.skipIf(process.platform === "win32")("runs every readiness check in one exec and stops at a failed check", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dusk-desktop-probe-"));
-    const driver = join(dir, "driver");
-    const log = join(dir, "calls");
-    const args = vpsDesktopProbeArgs(CONTAINER_ID);
-    const script = args[args.indexOf("-ec") + 1]!;
-    writeFileSync(driver, `#!/bin/sh
-printf '%s\\n' "$1 $2" >> "$PROBE_LOG"
-case "$1 $2" in
-  '--version ') [ "$PROBE_FAIL" != version ] || exit 1; echo 'cua-driver ${CUA_DRIVER_VERSION}' ;;
-  'status --socket') [ "$PROBE_FAIL" != status ] ;;
-  'call health_report') [ "$PROBE_FAIL" != health_report ] || exit 1; echo '{"schema_version":"1","overall":"ok","checks":[]}' ;;
-  'call get_desktop_state') [ "$PROBE_FAIL" != get_desktop_state ] ;;
-  *) exit 2 ;;
-esac
-`, { mode: 0o700 });
-    const run = (fail: string) => execFileSync("sh", ["-ec", script, "dusk-desktop-probe", driver, `cua-driver ${CUA_DRIVER_VERSION}`, "/run/fixture.sock"], {
-      encoding: "utf8", env: { PATH: process.env.PATH, PROBE_LOG: log, PROBE_FAIL: fail }, stdio: ["ignore", "pipe", "pipe"],
-    });
-    try {
-      expect(JSON.parse(run(""))).toMatchObject({ overall: "ok" });
-      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["--version ", "status --socket", "call health_report", "call get_desktop_state"]);
-      for (const [failure, count] of [["version", 1], ["status", 2], ["health_report", 3], ["get_desktop_state", 4]] as const) {
-        writeFileSync(log, "");
-        expect(() => run(failure)).toThrow();
-        expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(count);
-      }
-      const waitArgs = vpsDesktopWaitProbeArgs(CONTAINER_ID, 1_000);
-      const waitScript = waitArgs[waitArgs.indexOf("-ec") + 1]!;
-      // the wait runs in the desktop's Linux image, which has coreutils' timeout; a Mac has none, so stand one in
-      let path = process.env.PATH ?? "";
-      try { execFileSync("sh", ["-c", "command -v timeout"], { stdio: "ignore" }); } catch {
-        writeFileSync(join(dir, "timeout"), "#!/bin/sh\nexec perl -MTime::HiRes=ualarm -e 'ualarm(shift() * 1e6); exec @ARGV or exit 127' \"$@\"\n", { mode: 0o700 });
-        path = `${dir}:${path}`;
-      }
-      const runWait = (fail: string) => execFileSync("sh", ["-ec", waitScript, "dusk-desktop-probe", driver, `cua-driver ${CUA_DRIVER_VERSION}`, "/run/fixture.sock", waitArgs.at(-1)!], {
-        encoding: "utf8", env: { PATH: path, PROBE_LOG: log, PROBE_FAIL: fail }, stdio: ["ignore", "pipe", "pipe"],
-      });
-      writeFileSync(log, "");
-      expect(JSON.parse(runWait(""))).toMatchObject({ overall: "ok" });
-      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["status --socket", "--version ", "status --socket", "call health_report", "call get_desktop_state"]);
-      writeFileSync(log, "");
-      expect(() => runWait("status")).toThrow();
-      const attempts = readFileSync(log, "utf8").trim().split("\n");
-      expect(attempts.length).toBeGreaterThan(1);
-      expect(attempts.every(call => call === "status --socket")).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const execs = fake.calls.filter(({ args }) => args[2] === "exec");
+    expect(execs).toHaveLength(1);
+    expect(execs[0]!.args).toEqual(expect.arrayContaining([CONTAINER_ID, "DISPLAY=:1", "tako-probe"]));
   });
 
   it("needs two transport round trips to validate an already-running desktop", async () => {
     vi.useFakeTimers();
     try {
-      const fake = fixture({ hostConfig: { PidsLimit: PIDS_LIMIT } });
+      const fake = fixture();
       const runner: VpsCommandRunner = async (args, options) => {
         await new Promise((resolve) => setTimeout(resolve, 100));
         return fake.runner(args, options);
@@ -449,7 +335,7 @@ esac
   it("raises a VPS desktop made under the old 512 process cap in place, once, and leaves a chosen cap alone", async () => {
     const updates = (fake: ReturnType<typeof fixture>) => fake.calls.filter(({ args }) => args[2] === "update").map(({ args }) => args.slice(2));
     const settle = () => new Promise((resolve) => setImmediate(resolve));
-    const old = fixture({ containerId: "d".repeat(64) });
+    const old = fixture({ containerId: "d".repeat(64), hostConfig: { PidsLimit: 512 } });
     await vpsComputerStatus(CONFIG, BOT_ID, old.runner);
     await settle();
     await vpsComputerStatus(CONFIG, BOT_ID, old.runner);
@@ -510,7 +396,7 @@ esac
     const extraCapability = await vpsComputerStatus(
       CONFIG,
       BOT_ID,
-      fixture({ capAdd: ["CAP_SETUID", "CAP_SETGID", "CAP_SYS_ADMIN"] }).runner,
+      fixture({ capAdd: ["CAP_NET_ADMIN", "CAP_SETUID", "CAP_SETGID", "CAP_SYS_ADMIN"] }).runner,
     );
     expect(extraCapability.ready).toBe(false);
     expect(extraCapability.security).toBe("unsafe");
@@ -518,7 +404,7 @@ esac
     const unsafeProfile = await vpsComputerStatus(
       CONFIG,
       BOT_ID,
-      fixture({ securityOpt: ["seccomp=unconfined"], cgroupnsMode: "host" }).runner,
+      fixture({ securityOpt: ["no-new-privileges", "seccomp=unconfined"], cgroupnsMode: "host" }).runner,
     );
     expect(unsafeProfile.ready).toBe(false);
     expect(unsafeProfile.security).toBe("unsafe");
@@ -544,7 +430,7 @@ esac
     expect(unowned.managed).toBe(false);
   });
 
-  it("lets explicit provisioning build and run the pinned container, but Auto only reuses", async () => {
+  it("lets explicit provisioning fetch the image and make the computer, but Auto only reuses", async () => {
     const auto = fixture({ image: false, container: false });
     expect(await reuseVps(CONFIG, BOT_ID, auto.runner)).toBeNull();
     expect(auto.calls.some(({ args }) => ["run", "start", "build", "pull"].includes(args[2]!))).toBe(false);
@@ -552,41 +438,28 @@ esac
     const provision = fixture({ image: false, container: false });
     const status = await vpsComputerAction("provision", CONFIG, BOT_ID, provision.runner);
     expect(status.ready).toBe(true);
-    const run = provision.calls.find(({ args }) => args[2] === "run")?.args ?? [];
-    expect(run).toContain("--memory");
-    expect(run[run.indexOf("--pids-limit") + 1], "Firefox needs room for its threads").toBe(String(PIDS_LIMIT));
-    expect(run).toContain("--ipc");
-    expect(run[run.indexOf("--ipc") + 1]).toBe("private");
-    expect(run).toContain("--cgroupns");
-    expect(run[run.indexOf("--cgroupns") + 1]).toBe("private");
+    const run = provision.calls.find(({ args }) => creates(args))!.args;
     expect(run.at(-1)).toBe(IMAGE_ID);
     expect(run.join(" ")).toContain(`--label ${VPS_MANAGED_LABEL}=1`);
+    expect(run.join(" ")).toContain(`--label ${VPS_VIEWER_LABEL}=1`);
     expect(run.find((arg) => arg.startsWith(`${VPS_ENVIRONMENT_LABEL}=`)))
       .toMatch(new RegExp(`^${DOCKER_NAMES.label("environment").replaceAll(".", "\\.")}=[0-9a-f-]{36}$`, "i"));
-    expect(run.join(" ")).toContain(`--label ${IMAGE_LAYER_LABEL}=${IMAGE_LAYER_VERSION}`);
-    expect(run.join(" ")).toContain(`--label ${VPS_VIEWER_LABEL}=1`);
-    expect(run.join(" ")).toContain("--memory 1536m --memory-swap 1536m --cpu-shares 256 --oom-score-adj 500");
-    expect(run.join(" ")).toContain("--restart no");
-    expect(run).toContain("-e");
     expect(run.some((arg) => /^VNC_PW=[A-Za-z0-9_-]{8,}$/.test(arg))).toBe(true);
-    expect(run).not.toContain("--mount");
-    expect(run).not.toContain("-p");
-    expect(provision.calls.some(({ args }) => args[2] === "build")).toBe(true);
   });
 
-  it("uses the image id produced by a rebuild", async () => {
+  it("makes the computer from the image it fetched, not from the older one the host had", async () => {
     const staleImageId = `sha256:${"b".repeat(64)}`;
     const provision = fixture({
       image: true,
       imageLabelsMatch: false,
       container: false,
       inspectedImageId: staleImageId,
-      rebuiltImageId: IMAGE_ID,
+      fetchedImageId: IMAGE_ID,
     });
 
     const status = await vpsComputerAction("provision", CONFIG, BOT_ID, provision.runner);
     expect(status.ready).toBe(true);
-    const run = provision.calls.find(({ args }) => args[2] === "run")?.args ?? [];
+    const run = provision.calls.find(({ args }) => creates(args))?.args ?? [];
     expect(run.at(-1)).toBe(IMAGE_ID);
     expect(run.at(-1)).not.toBe(staleImageId);
   });
@@ -672,14 +545,14 @@ esac
       vpsComputerAction("provision", CONFIG, BOT_ID, fake.runner),
     ]);
     expect(results.every((status) => status.ready)).toBe(true);
-    expect(fake.calls.filter(({ args }) => args[2] === "run")).toHaveLength(1);
+    expect(fake.calls.filter(({ args }) => creates(args))).toHaveLength(1);
   });
 
   it("returns an already-ready provision after one fresh inspection", async () => {
     const fake = fixture();
     expect((await vpsComputerAction("provision", CONFIG, BOT_ID, fake.runner)).ready).toBe(true);
     expect(fake.calls.filter(({ args }) => args[2] === "image")).toHaveLength(1);
-    expect(fake.calls.filter(({ args }) => (args.includes("dusk-desktop-probe") || args.includes("get_desktop_state")))).toHaveLength(1);
+    expect(fake.calls.filter(({ args }) => probes(args))).toHaveLength(1);
   });
 
   it("shares a slow provision instead of rejecting its second caller after five seconds", async () => {
@@ -688,7 +561,7 @@ esac
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const fake = fixture({ image: false, container: false });
     const runner: VpsCommandRunner = async (args, options) => {
-      if (args[2] === "build") await gate;
+      if (args[2] === "pull") await gate;
       return fake.runner(args, options);
     };
     const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner);
@@ -700,8 +573,8 @@ esac
       release();
       const results = await Promise.all([first, second]);
       expect(results[0]).toEqual(results[1]);
-      expect(fake.calls.filter(({ args }) => args[2] === "run")).toHaveLength(1);
-      expect(fake.calls.filter(({ args }) => (args.includes("dusk-desktop-probe") || args.includes("get_desktop_state")))).toHaveLength(1);
+      expect(fake.calls.filter(({ args }) => creates(args))).toHaveLength(1);
+      expect(fake.calls.filter(({ args }) => probes(args))).toHaveLength(1);
     } finally {
       release();
       await Promise.allSettled([first, second]);
@@ -715,7 +588,7 @@ esac
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const fake = fixture();
     const runner: VpsCommandRunner = async (args, options) => {
-      if (args.includes("--screenshot-out-file")) await gate;
+      if (takesPicture(args)) await gate;
       return fake.runner(args, options);
     };
     const preview = vpsComputerScreenshot(CONFIG, BOT_ID, runner);
@@ -769,131 +642,55 @@ esac
     const config: AppConfig = { vps: { sshAlias: "original-vps" } };
     const runner: VpsCommandRunner = async (args, options) => {
       const result = await fake.runner(args, options);
-      if (args[2] === "run") config.vps!.sshAlias = "replacement-vps";
+      if (creates(args)) config.vps!.sshAlias = "replacement-vps";
       return result;
     };
 
     expect((await vpsComputerAction("provision", config, BOT_ID, runner)).ready).toBe(true);
-    expect(fake.calls.some(({ args }) => args[2] === "run")).toBe(true);
+    expect(fake.calls.some(({ args }) => creates(args))).toBe(true);
     expect(fake.calls.every(({ args }) => args[1] === "ssh://original-vps")).toBe(true);
   });
 
-  it("mounts the official Cua MCP server through the tiny remote exec bridge", () => {
-    const connection = vpsComputerMcp(CONFIG, BOT_ID);
-    expect(connection.command).toBe(process.execPath);
-    expect(connection.args.slice(-2)).toEqual(["production-vps", vpsContainerName(BOT_ID)]);
-    expect(connection.env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
-    expect(vpsComputerMcp(CONFIG, BOT_ID, CONTAINER_ID).args.slice(-2)).toEqual(["production-vps", CONTAINER_ID]);
+  it("runs agent-desktop in the container it was given, and tells a restarted one from the one before", () => {
+    const computer = vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T00:00:00Z" }, null);
+    const args = boxDockerArgs(computer.program.args);
+    expect(computer.program.command).toBe("ssh");
+    expect(args.slice(0, 6)).toEqual(["-H", "ssh://production-vps", "exec", "-i", "-u", "cua"]);
+    expect(args.slice(-2)).toEqual([CONTAINER_ID, "/usr/local/libexec/duskbot/agent-desktop"]);
+    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T00:00:00Z" }, null).runId).toBe(computer.runId);
+    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T01:00:00Z" }, null).runId).not.toBe(computer.runId);
+    expect(() => vpsDesktop("production-vps", { containerId: "not a container" }, null)).toThrow(/identity/);
   });
 
-  it("hands a local VPS's docker mode and gate socket to the computer proxy", () => {
+  it("reaches this server's own Docker through its gate, with no SSH", () => {
     vi.stubEnv("DUSK_VPS_DOCKER", "local");
     vi.stubEnv("DOCKER_HOST", "unix:///run/duskbot-docker/docker.sock");
     try {
-      expect(vpsComputerMcp(CONFIG, BOT_ID).env).toEqual({ ELECTRON_RUN_AS_NODE: "1", DUSK_VPS_DOCKER: "local", DOCKER_HOST: gateDockerHost("unix:///run/duskbot-docker/docker.sock") });
-    } finally { vi.stubEnv("DUSK_VPS_DOCKER", undefined); vi.stubEnv("DOCKER_HOST", undefined); }
-    expect(vpsContainerMcpArgs("production-vps", vpsContainerName(BOT_ID))).toEqual([
-      "-H",
-      "ssh://production-vps",
-      "exec",
-      "-i",
-      "-u",
-      "cua",
-      "-e",
-      "HOME=/home/cua",
-      "-e",
-      "DISPLAY=:1",
-      "-e",
-      "CUA_DRIVER_INSTALL_CHANNEL=python_package",
-      "-e",
-      "CUA_DRIVER_RS_TELEMETRY_ENABLED=0",
-      vpsContainerName(BOT_ID),
-      "/usr/local/libexec/duskbot/cua-driver",
-      "mcp",
-      "--socket",
-      "/run/user/1000/duskbot-cua.sock",
-    ]);
+      const { program } = vpsDesktop(THIS_SERVER_VPS, { containerId: CONTAINER_ID }, null);
+      expect([program.command, program.args[0]]).toEqual(["docker", "exec"]);
+      expect(program.env.DOCKER_HOST).toBe(gateDockerHost("unix:///run/duskbot-docker/docker.sock"));
+    } finally { vi.unstubAllEnvs(); }
   });
 
-  it("captures screenshots through Cua Driver and validates the returned image", async () => {
+  it("takes the picture of the first screen in one call and refuses one that arrived cut off", async () => {
     const fake = fixture();
-    const frame = await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner);
-    expect(frame).toEqual({ png: screenshot.toString("base64"), format: "png" });
-    expect(fake.calls.some(({ args }) => (args.includes("dusk-desktop-probe") || args.includes("get_desktop_state")))).toBe(true);
-    const transfer = fake.calls.find(({ args }) => args.includes("duskbot-preview"))!.args;
-    expect(transfer.slice(2)).toEqual([
-      "exec", "-u", "cua", "-e", "HOME=/home/cua", CONTAINER_ID,
-      "sh", "-c", expect.stringContaining('quality=70'), "duskbot-preview", "/tmp/duskbot-vps-preview.png",
-    ]);
-    expect(transfer[transfer.indexOf("-c") + 1]).toContain("image.thumbnail((1280, 1280))");
-    expect(fake.calls.some(({ args }) => args.includes("rm") && args.includes("-f"))).toBe(true);
+    expect(await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner)).toEqual({ png: screenshot.toString("base64"), format: "jpeg" });
+    const pictures = fake.calls.filter(({ args }) => takesPicture(args));
+    expect(pictures).toHaveLength(1);
+    expect(pictures[0]!.args).toEqual(expect.arrayContaining([CONTAINER_ID, "DISPLAY=:1"]));
 
     await expect(vpsComputerScreenshot(CONFIG, BOT_ID, fixture({ screenshotValid: false }).runner)).rejects.toThrow(/incomplete/);
-
-    const failedCapture = fixture({ screenshotCaptureFails: true });
-    await expect(vpsComputerScreenshot(CONFIG, BOT_ID, failedCapture.runner)).rejects.toThrow(/capture failed/);
-    expect(failedCapture.calls.some(({ args }) => args.includes("rm") && args.includes("-f"))).toBe(true);
+    await expect(vpsComputerScreenshot(CONFIG, BOT_ID, fixture({ screenshotCaptureFails: true }).runner)).rejects.toThrow(/capture failed/);
   });
 
-  it.skipIf(!hasPillow)("transfers real JPEG previews at quality 70, within 1280px without upscaling", async () => {
-    const fake = fixture();
-    await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner);
-    const transfer = fake.calls.find(({ args }) => args.includes("duskbot-preview"))!.args;
-    // The exact in-container script with only the local Pillow interpreter and a disposable image swapped in; no Docker or SSH.
-    const script = transfer[transfer.indexOf("-c") + 1].replace("/opt/venv/bin/python", "python3");
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-vps-preview-image-"));
-    try {
-      for (const [width, height, expected] of [[2560, 1600, [1280, 800]], [1600, 2560, [800, 1280]], [320, 200, [320, 200]]] as const) {
-        const original = execFileSync("python3", ["-I", "-c", `from PIL import Image; import sys; Image.effect_noise((${width}, ${height}), 64).convert("RGBA").save(sys.stdout.buffer, format="PNG")`], { maxBuffer: 32 * 1024 * 1024 });
-        const path = join(scratch, "preview.png");
-        writeFileSync(path, original);
-        const encoded = execFileSync("sh", ["-c", script, "duskbot-preview", path], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-        const jpeg = Buffer.from(encoded, "base64");
-        const decoded = execFileSync("python3", ["-I", "-c", [
-          "from PIL import Image",
-          "import io, json, sys",
-          "image = Image.open(io.BytesIO(sys.stdin.buffer.read()))",
-          "image.load()",
-          "reference = io.BytesIO()",
-          "Image.new('RGB', (1, 1)).save(reference, format='JPEG', quality=70)",
-          "print(json.dumps(dict(format=image.format, size=image.size, mode=image.mode, quality70=image.quantization == Image.open(reference).quantization)))",
-        ].join("\n")], { input: jpeg, encoding: "utf8" });
-        expect(JSON.parse(decoded)).toEqual({ format: "JPEG", size: expected, mode: "RGB", quality70: true });
-        expect(jpeg.length).toBeLessThan(original.length / 2);
-        expect(readFileSync(path).equals(original)).toBe(true);
-        const frame = await vpsComputerScreenshot(CONFIG, BOT_ID, async (args, options) => args.includes("duskbot-preview")
-          ? { stdout: encoded, stderr: "" }
-          : fake.runner(args, options));
-        expect(frame).toEqual({ png: encoded, format: "jpeg" });
-      }
-    } finally { rmSync(scratch, { recursive: true, force: true }); }
-  });
-
-  it.skipIf(process.platform === "win32")("falls back to the original PNG when conversion is unavailable or fails", async () => {
-    const fake = fixture();
-    await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner);
-    const transfer = fake.calls.find(({ args }) => args.includes("duskbot-preview"))!.args;
-    const originalScript = transfer[transfer.indexOf("-c") + 1];
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-vps-preview-fallback-"));
-    try {
-      const path = join(scratch, "preview.png");
-      writeFileSync(path, screenshot);
-      for (const interpreter of [join(scratch, "missing-python"), "false"]) {
-        const script = originalScript.replace("/opt/venv/bin/python", interpreter);
-        const encoded = execFileSync("sh", ["-c", script, "duskbot-preview", path], { encoding: "utf8" });
-        expect(encoded).toBe(screenshot.toString("base64"));
-      }
-    } finally { rmSync(scratch, { recursive: true, force: true }); }
-  });
-
-  it("shares overlapping captures of the same target through cleanup", async () => {
+  it("shares overlapping captures of the same target", async () => {
     const fake = fixture();
     let release!: () => void;
     let entered!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const capturing = new Promise<void>((resolve) => { entered = resolve; });
     const runner: VpsCommandRunner = async (args, options) => {
-      if (args.includes("--screenshot-out-file")) { entered(); await gate; }
+      if (takesPicture(args)) { entered(); await gate; }
       return fake.runner(args, options);
     };
     const first = vpsComputerScreenshot(CONFIG, BOT_ID, runner);
@@ -903,9 +700,7 @@ esac
     release();
     const frames = await Promise.all([first, second]);
     expect(frames[0]).toEqual(frames[1]);
-    expect(fake.calls.filter(({ args }) => args.includes("--screenshot-out-file"))).toHaveLength(1);
-    expect(fake.calls.filter(({ args }) => args.includes("duskbot-preview"))).toHaveLength(1);
-    expect(fake.calls.filter(({ args }) => args.includes("rm"))).toHaveLength(1);
+    expect(fake.calls.filter(({ args }) => takesPicture(args))).toHaveLength(1);
     expect(vpsLifecycleBusy()).toBe(false);
   });
 
@@ -917,7 +712,7 @@ esac
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const capturing = new Promise<void>((resolve) => { entered = resolve; });
     const runner: VpsCommandRunner = async (args, options) => {
-      if (args[1] === "ssh://first-preview-vps" && args.includes("--screenshot-out-file")) { entered(); await gate; }
+      if (args[1] === "ssh://first-preview-vps" && takesPicture(args)) { entered(); await gate; }
       return fake.runner(args, options);
     };
     const first = vpsComputerScreenshot(cfg, BOT_ID, runner);
@@ -927,45 +722,41 @@ esac
     release();
     await first;
     for (const alias of ["first-preview-vps", "second-preview-vps"]) {
-      expect(fake.calls.filter(({ args }) => args[1] === `ssh://${alias}` && args.includes("--screenshot-out-file"))).toHaveLength(1);
-      expect(fake.calls.filter(({ args }) => args[1] === `ssh://${alias}` && args.includes("duskbot-preview"))).toHaveLength(1);
+      expect(fake.calls.filter(({ args }) => args[1] === `ssh://${alias}` && takesPicture(args))).toHaveLength(1);
     }
   });
 
-  it("bounds the complete slow preview, holds its lock through timed-out cleanup, and recovers", async () => {
+  it("bounds the complete slow preview, holds its lock until the picture call has ended, and recovers", async () => {
     vi.useFakeTimers();
     try {
       const fake = fixture();
-      const calls: Array<{ args: string[]; timeoutMs: number }> = [];
+      const pictures: number[] = [];
       const runner: VpsCommandRunner = async (args, options) => {
         const timeoutMs = options?.timeoutMs ?? 120_000;
-        calls.push({ args, timeoutMs });
-        if (args.includes("duskbot-preview") || args.includes("rm")) {
+        if (takesPicture(args)) {
+          pictures.push(timeoutMs);
           // Like defaultRunner: time out, terminate, then wait its 6s kill grace before settling.
           await new Promise((resolve) => setTimeout(resolve, timeoutMs + 6_000));
           throw new Error("Docker-over-SSH command timed out");
         }
-        await new Promise((resolve) => setTimeout(resolve, args.includes("--screenshot-out-file") ? 4_000 : 2_000));
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
         return fake.runner(args, options);
       };
       const start = Date.now();
       let settled = false;
       const first = vpsComputerScreenshot(CONFIG, BOT_ID, runner).finally(() => { settled = true; });
       const rejected = expect(first).rejects.toMatchObject({ status: 504 });
-      await vi.advanceTimersByTimeAsync(35_000);
-      expect(calls.find(({ args }) => args.includes("duskbot-preview"))?.timeoutMs).toBe(21_000);
-      expect(calls.find(({ args }) => args.includes("rm"))?.timeoutMs).toBe(4_000);
+      await vi.advanceTimersByTimeAsync(30_000);
       expect(vpsLifecycleBusy()).toBe(true);
-      expect(settled).toBe(false);
       const joined = expect(vpsComputerScreenshot(CONFIG, BOT_ID, runner)).rejects.toMatchObject({ status: 504 });
-      await vi.advanceTimersByTimeAsync(9_999);
+      await vi.advanceTimersByTimeAsync(4_999);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       await Promise.all([rejected, joined]);
-      expect(Date.now() - start).toBe(45_000);
-      expect(calls.filter(({ args }) => args.includes("--screenshot-out-file"))).toHaveLength(1);
+      expect(Date.now() - start).toBe(35_000);
+      expect(pictures).toEqual([25_000]);
       expect(vpsLifecycleBusy()).toBe(false);
-      await expect(vpsComputerScreenshot(CONFIG, BOT_ID, fixture().runner)).resolves.toMatchObject({ format: "png" });
+      await expect(vpsComputerScreenshot(CONFIG, BOT_ID, fixture().runner)).resolves.toMatchObject({ format: "jpeg" });
     } finally { vi.useRealTimers(); }
   });
 
@@ -989,7 +780,7 @@ esac
         queueMicrotask(() => {
           void (async () => {
             const docker = boxDockerArgs(args);
-            if (docker.includes("--screenshot-out-file") && ++captures === 1) { entered(); await gate; }
+            if (takesPicture(docker) && ++captures === 1) { entered(); await gate; }
             const output = await fake.runner(docker);
             child.stdout.end(output.stdout);
             child.stderr.end(output.stderr);
@@ -1007,7 +798,7 @@ esac
       await vi.advanceTimersByTimeAsync(12_000);
       expect(fake.calls.filter(({ args }) => args[2] === "image")).toHaveLength(1);
       release();
-      await expect(frame).resolves.toMatchObject({ format: "png" });
+      await expect(frame).resolves.toMatchObject({ format: "jpeg" });
       await expect(status).resolves.toMatchObject({ ready: true });
       await vpsComputerScreenshot(cfg, BOT_ID);
       expect(captures).toBe(2);
@@ -1038,7 +829,7 @@ esac
       const results = await Promise.all([first, second, preview]);
       expect(results[0]).toMatchObject({ ready: true });
       expect(results[1]).toMatchObject({ ready: true });
-      expect(results[2]).toMatchObject({ format: "png" });
+      expect(results[2]).toMatchObject({ format: "jpeg" });
       expect(fake.calls.filter(({ args }) => args[2] === "image")).toHaveLength(1);
     } finally {
       release();
@@ -1047,13 +838,12 @@ esac
     }
   });
 
-  it("keeps a preview bounded when an independently owned status poll is slower", async () => {
+  it("keeps a preview bounded when the inspection it waits for used most of its time", async () => {
     vi.useFakeTimers();
     const cfg: AppConfig = { vps: { sshAlias: "slow-shared-status-vps" } };
     const fake = fixture();
     mockTransport(async (args, options) => {
-      // Every command is healthy, but the full inspection outlasts the preview's budget.
-      await new Promise((resolve) => setTimeout(resolve, 9_000));
+      await new Promise((resolve) => setTimeout(resolve, probes(args) ? 19_000 : 9_000));
       return fake.runner(args, options);
     });
     try {
@@ -1079,9 +869,9 @@ esac
     const gate = new Promise<void>((resolve) => { release = resolve; });
     let entered!: () => void;
     const probing = new Promise<void>((resolve) => { entered = resolve; });
-    let probes = 0;
+    let seen = 0;
     mockTransport(async (args, options) => {
-      if ((args.includes("dusk-desktop-probe") || args.includes("get_desktop_state")) && ++probes === 1) { entered(); await gate; }
+      if (probes(args) && ++seen === 1) { entered(); await gate; }
       return fake.runner(args, options);
     });
     const stale = vpsComputerStatus(cfg, BOT_ID);
@@ -1108,20 +898,19 @@ esac
     let releasePoll!: () => void;
     const pollGate = new Promise<void>((resolve) => { releasePoll = resolve; });
     let enteredPoll!: () => void;
-    const diagnosing = new Promise<void>((resolve) => { enteredPoll = resolve; });
-    let probes = 0;
+    const polling = new Promise<void>((resolve) => { enteredPoll = resolve; });
+    let seen = 0;
     mockTransport(async (args, options) => {
-      if ((args.includes("dusk-desktop-probe") || args.includes("get_desktop_state"))) {
-        if (++probes === 1) { enteredReady(); await readyGate; }
-        else if (probes === 2) throw new Error("desktop is still starting");
+      if (probes(args)) {
+        if (++seen === 1) { enteredReady(); await readyGate; }
+        else if (seen === 2) { enteredPoll(); await pollGate; throw new Error("its screen did not start"); }
       }
-      if (args.includes("tail")) { enteredPoll(); await pollGate; }
       return fake.runner(args, options);
     });
     const provision = vpsComputerAction("provision", cfg, BOT_ID);
     await readiness;
     const stale = vpsComputerStatus(cfg, BOT_ID);
-    await diagnosing;
+    await polling;
     try {
       releaseReady();
       expect((await provision).ready).toBe(true);
@@ -1152,7 +941,7 @@ esac
     expect(status.problem).toMatch(/production-vps didn't answer in time/);
 
     await expect(vpsComputerAction("provision", CONFIG, BOT_ID, flaky)).rejects.toThrow(/production-vps didn't answer in time/);
-    expect(fake.calls.some(({ args }) => args[2] === "run")).toBe(false);
+    expect(fake.calls.some(({ args }) => creates(args))).toBe(false);
 
     const imageFlaky: VpsCommandRunner = async (args, options) => {
       if (args[2] === "image") throw new Error("kex_exchange_identification: read: Connection reset by peer");
@@ -1232,17 +1021,16 @@ esac
     },
   );
 
-  it("removes a managed container even when its image is incompatible, then provisions fresh", async () => {
-    const stale = fixture({ containerImageId: `sha256:${"c".repeat(64)}` });
-    expect((await vpsComputerStatus(CONFIG, BOT_ID, stale.runner)).imageMatches).toBe(false);
-    await expect(vpsComputerAction("provision", CONFIG, BOT_ID, stale.runner)).rejects.toThrow(/incompatible|unsafe/);
+  it("never swaps or wakes a computer that has no home volume, says a new one is needed, and makes it once that one is removed", async () => {
+    const old = fixture({ keepsFiles: false, running: false });
+    expect(await vpsComputerStatus(CONFIG, BOT_ID, old.runner)).toMatchObject({ outdated: false, keepsFiles: false, problem: expect.stringMatching(/older image.*a new one is needed.*files stay/) });
+    for (const action of ["provision", "update"] as const) await vpsComputerAction(action, CONFIG, BOT_ID, old.runner).catch(() => {});
+    await expect(vpsComputerAction("provision", CONFIG, BOT_ID, old.runner)).rejects.toThrow(/a new one is needed/);
+    expect(old.calls.some(({ args }) => ["rename", "rm", "run", "start", "stop"].includes(args[2]!))).toBe(false);
 
-    const removed = await vpsComputerAction("remove", CONFIG, BOT_ID, stale.runner);
-    expect(removed.container).toBe("missing");
-    expect(stale.calls.some(({ args }) => args[2] === "rm" && args[3] === "-f" && args[4] === CONTAINER_ID)).toBe(true);
-
-    const rebuilt = await vpsComputerAction("provision", CONFIG, BOT_ID, stale.runner);
-    expect(rebuilt.ready).toBe(true);
+    expect((await vpsComputerAction("remove", CONFIG, BOT_ID, old.runner)).container).toBe("missing");
+    await vpsComputerAction("provision", CONFIG, BOT_ID, old.runner);
+    expect(old.calls.filter(({ args }) => creates(args))).toHaveLength(1);
   });
 
   it("never removes a container dusk bot did not create", async () => {
@@ -1261,21 +1049,17 @@ esac
     expect(absent.calls.some(({ args }) => args[2] === "rm")).toBe(false);
   });
 
-  it("surfaces the supervisor error log when the desktop probe fails", async () => {
-    const fake = fixture({ desktopProbeFails: true });
-    const status = await vpsComputerStatus(CONFIG, BOT_ID, fake.runner);
-    expect(status.desktopReady).toBe(false);
-    expect(status.desktop_error).toContain("did not become ready");
-    expect(status.problem).toContain("desktop failed to start");
-    expect(fake.calls.some(({ args }) => args[2] === "exec" && args.includes("tail"))).toBe(true);
+  it("says why the desktop did not start", async () => {
+    const status = await vpsComputerStatus(CONFIG, BOT_ID, fixture({ desktopProbeFails: true }).runner);
+    expect(status).toMatchObject({ desktopReady: false, problem: "The VPS desktop failed to start: its screen did not start" });
   });
 
-  it("provisions a stopped desktop with one wait and health exec, then reuses it for a fresh status", async () => {
+  it("provisions a stopped desktop with one waiting check, then reuses it for a fresh status", async () => {
     vi.useFakeTimers();
     try {
       const fake = fixture({ running: false });
       const runner: VpsCommandRunner = async (args, options) => {
-        if (args.includes("dusk-desktop-probe")) await new Promise(resolve => setTimeout(resolve, 2_000));
+        if (probes(args)) await new Promise(resolve => setTimeout(resolve, 2_000));
         return fake.runner(args, options);
       };
       const startedAt = Date.now();
@@ -1289,8 +1073,7 @@ esac
       const afterStart = fake.calls.slice(fake.calls.findIndex(({ args }) => args[2] === "start") + 1);
       const execs = afterStart.filter(({ args }) => args[2] === "exec");
       expect(execs).toHaveLength(1);
-      expect(execs[0]?.args).toEqual(["-H", "ssh://production-vps", ...vpsDesktopWaitProbeArgs(CONTAINER_ID, 3_000)]);
-      expect(afterStart.some(({ args }) => args.includes("status"))).toBe(false);
+      expect(execs[0]?.args).toEqual(["-H", "ssh://production-vps", ...desktopProbeOn(CONTAINER_ID, 3_000)]);
       expect(afterStart.filter(({ args }) => args[2] === "inspect")).toHaveLength(4);
     } finally { vi.useRealTimers(); }
   });
@@ -1301,7 +1084,7 @@ esac
       const fake = fixture({ running: false });
       let waits = 0;
       const runner: VpsCommandRunner = async (args, options) => {
-        if (args.includes("dusk-desktop-probe")) {
+        if (probes(args)) {
           waits++;
           await new Promise(resolve => setTimeout(resolve, 3_000));
           fake.state.running = false;
@@ -1316,80 +1099,45 @@ esac
     } finally { vi.useRealTimers(); }
   });
 
-  it.each([
-    { schema_version: "2", overall: "ok", checks: [] },
-    { schema_version: "1", overall: "ok", checks: {} },
-    { schema_version: "1", overall: "failed", checks: [] },
-  ])("rejects a bad wait health report %#", async report => {
-    vi.useFakeTimers();
-    try {
-      const fake = fixture({ running: false });
-      const runner: VpsCommandRunner = async (args, options) => {
-        const result = await fake.runner(args, options);
-        return args.includes("dusk-desktop-probe") ? { stdout: JSON.stringify(report), stderr: "" } : result;
-      };
-      const pending = vpsComputerAction("provision", CONFIG, BOT_ID, runner);
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(await pending).toMatchObject({ ready: false, desktopReady: false, desktop_error: expect.stringContaining("Cua health report") });
-    } finally { vi.useRealTimers(); }
-  });
-
   it("rechecks a restarted container instead of reusing its previous boot verification", async () => {
     const fake = fixture({ running: false });
     await vpsComputerAction("provision", CONFIG, BOT_ID, fake.runner);
     fake.state.startedAt = new Date(++fixtureBootMs).toISOString();
     const before = fake.calls.length;
     expect((await vpsComputerStatus(CONFIG, BOT_ID, fake.runner, { fresh: true })).ready).toBe(true);
-    expect(fake.calls.slice(before).filter(({ args }) => args.includes("dusk-desktop-probe"))).toHaveLength(1);
-  });
-
-  it("keeps wait probe values out of the script and validates its wait", () => {
-    const container = "fixture-$(touch-unsafe)";
-    const args = vpsDesktopWaitProbeArgs(container, 2_450);
-    const script = args[args.indexOf("-ec") + 1]!;
-    expect(args).toContain(container);
-    expect(args).toContain(CUA_SOCKET);
-    expect(args.at(-1)).toBe("2.4");
-    expect(script).not.toContain(container);
-    expect(script).not.toContain(CUA_SOCKET);
-    expect(script).not.toContain(CUA_EXECUTABLE);
-    expect(script).toContain('"$1" status --socket "$3"');
-    expect(script).toContain('timeout "$4"');
-    expect(script).toContain("sleep 0.05");
-    for (const wait of [0, -1, NaN, Infinity]) expect(() => vpsDesktopWaitProbeArgs(container, wait)).toThrow("invalid VPS desktop wait");
+    expect(fake.calls.slice(before).filter(({ args }) => probes(args))).toHaveLength(1);
   });
 
   it("opens a viewer right after a wake without repeating the desktop probe, and probes again once stale", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const fake = fixture();
-      const probes = () => fake.calls.filter(({ args }) => args.includes("dusk-desktop-probe")).length;
+      const checks = () => fake.calls.filter(({ args }) => probes(args)).length;
       expect((await vpsComputerStatus(CONFIG, BOT_ID, fake.runner)).ready).toBe(true);
-      expect(probes()).toBe(1);
+      expect(checks()).toBe(1);
       const status = await vpsComputerStatus(CONFIG, BOT_ID, fake.runner);
       expect(status.ready).toBe(true);
-      expect(probes()).toBe(1);
+      expect(checks()).toBe(1);
       await vpsComputerJoin(CONFIG, BOT_ID, fake.runner, true).catch(() => {});
-      expect(probes()).toBe(1);
+      expect(checks()).toBe(1);
       vi.setSystemTime(Date.now() + 10_001);
       await vpsComputerJoin(CONFIG, BOT_ID, fake.runner, true).catch(() => {});
-      expect(probes()).toBe(2);
+      expect(checks()).toBe(2);
     } finally { closeAllVpsDesktopTunnels(); vi.useRealTimers(); }
   });
 
-  it("bounds readiness checks including slow desktop failures and final diagnostics", async () => {
+  it("bounds readiness checks including slow desktop failures", async () => {
     vi.useFakeTimers();
     try {
       const fake = fixture({ container: false });
       const desktopTimeouts: number[] = [];
       const runner: VpsCommandRunner = async (args, options) => {
-        if ((args.includes("dusk-desktop-probe") || args.includes("get_desktop_state"))) {
+        if (probes(args)) {
           const timeoutMs = options?.timeoutMs ?? 120_000;
           desktopTimeouts.push(timeoutMs);
           await new Promise((resolve) => setTimeout(resolve, timeoutMs + 6_000));
           throw new Error("Docker-over-SSH command timed out");
         }
-        if (args.includes("tail")) await new Promise((resolve) => setTimeout(resolve, 10_000));
         return fake.runner(args, options);
       };
       const startedAt = Date.now();
@@ -1410,24 +1158,23 @@ esac
   it.each(["stop", "remove"] as const)("fails %s fast instead of queueing behind a long provision and drains the lock", async (action) => {
     vi.useFakeTimers();
     try {
-      let releaseBuild!: () => void;
-      const buildGate = new Promise<void>((resolve) => {
-        releaseBuild = resolve;
+      let releasePull!: () => void;
+      const pullGate = new Promise<void>((resolve) => {
+        releasePull = resolve;
       });
       const fake = fixture({ image: false, container: false });
       const slowRunner: VpsCommandRunner = async (args, options) => {
-        if (args[2] === "build") await buildGate;
+        if (args[2] === "pull") await pullGate;
         return fake.runner(args, options);
       };
       const first = vpsComputerAction("provision", CONFIG, BOT_ID, slowRunner);
-      // let the first action reach its (gated) docker build
       await vi.advanceTimersByTimeAsync(0);
       const second = vpsComputerAction(action, CONFIG, BOT_ID, slowRunner);
       const rejection = expect(second).rejects.toThrow(/being prepared/);
       await vi.advanceTimersByTimeAsync(5_000);
       await rejection;
 
-      releaseBuild();
+      releasePull();
       await vi.advanceTimersByTimeAsync(10_000);
       const status = await first;
       expect(status.ready).toBe(true);
@@ -1533,24 +1280,23 @@ describe("remote desktop tunnel ownership", () => {
 });
 
 describe("independent screen transport", () => {
-  it("pins MCP and screenshot to the canonical bot socket", async () => {
+  it("keeps the program and the picture on the bot's own screen", async () => {
     const target = independentScreenTarget("screen-bot", 21);
     const screen = { containerId: CONTAINER_ID, target };
-    const mcp = vpsComputerMcp(CONFIG, BOT_ID, CONTAINER_ID, screen);
-    expect(JSON.parse(mcp.args.at(-1)!)).toEqual(target);
-    expect(vpsContainerMcpArgs("production-vps", CONTAINER_ID, target)).toContain(target.socket);
-    expect(() => vpsContainerMcpArgs("production-vps", CONTAINER_ID, { ...target, socket: "/tmp/other.sock" })).toThrow(/identity changed/);
+    const own = ["DISPLAY=:21", `XDG_RUNTIME_DIR=${target.runtimeDir}`, `DBUS_SESSION_BUS_ADDRESS=unix:path=${target.runtimeDir}/bus`];
+    const computer = vpsDesktop("production-vps", { containerId: CONTAINER_ID }, null, screen);
+    expect(boxDockerArgs(computer.program.args)).toEqual(expect.arrayContaining(own));
+    const nextHolder = { containerId: CONTAINER_ID, target: independentScreenTarget("screen-bot", 21) };
+    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID }, null, nextHolder).runId).not.toBe(computer.runId);
     const fake = fixture();
     await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner, screen);
-    const call = fake.calls.find(({ args }) => args.includes("--screenshot-out-file"));
-    expect(call?.args).toContain(target.socket);
-    expect(call?.args).not.toContain("/run/user/1000/cua.sock");
+    expect(fake.calls.find(({ args }) => takesPicture(args))!.args).toEqual(expect.arrayContaining(own));
   });
 
   it("refuses a screen bound to a replaced container before capture", async () => {
     const fake = fixture();
     await expect(vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner, { containerId: "c".repeat(64), target: independentScreenTarget("screen-bot", 2) })).rejects.toMatchObject({ status: 409 });
-    expect(fake.calls.some(({ args }) => args.includes("--screenshot-out-file"))).toBe(false);
+    expect(fake.calls.some(({ args }) => takesPicture(args))).toBe(false);
   });
 });
 

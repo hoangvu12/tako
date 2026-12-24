@@ -20,10 +20,10 @@ function fixture(extra: Partial<SharedScreenHooks> = {}) {
 }
 
 describe("independent shared-computer screen targets", () => {
-  it("derives bounded ports, sockets and separate persistent profiles from a validated bot identity", () => {
+  it("derives bounded ports, runtime folders and separate persistent profiles from a validated bot identity", () => {
     const a = independentScreenTarget("bot-a", 2, "11111111-1111-4111-8111-111111111111");
     const b = independentScreenTarget("bot-b", 3, "22222222-2222-4222-8222-222222222222");
-    expect(a).toMatchObject({ viewerPort: 6902, cdpPort: 9224, socket: "/run/user/1000/omb-screens/2/cua.sock" });
+    expect(a).toMatchObject({ viewerPort: 6902, cdpPort: 9224, runtimeDir: "/run/user/1000/omb-screens/2" });
     expect(a.chromiumProfile).not.toBe(b.chromiumProfile);
     expect(independentScreenTarget("bot-a", 5).chromiumProfile).toBe(a.chromiumProfile);
     expect(independentScreenExecArgs(container.containerId, "ensure", a)).toEqual(["exec", "-u", "cua", container.containerId, "/usr/local/bin/omb-screen", "ensure", "2", a.botHash, "11111111-1111-4111-8111-111111111111"]);
@@ -36,7 +36,7 @@ describe("independent shared-computer screen targets", () => {
   it("rejects forged paths, generations, displays and container references", () => {
     const target = independentScreenTarget("bot-a", 2);
     expect(() => independentScreenExecArgs("short-id", "ensure", target)).toThrow();
-    expect(() => independentScreenExecArgs(container.containerId, "ensure", { ...target, socket: "/other/socket" })).toThrow();
+    expect(() => independentScreenExecArgs(container.containerId, "ensure", { ...target, runtimeDir: "/other" })).toThrow();
     expect(() => independentScreenTarget("bot-a", 1 as 2)).toThrow();
     expect(() => independentScreenTarget("bot-a", 2, "bad/generation")).toThrow();
   });

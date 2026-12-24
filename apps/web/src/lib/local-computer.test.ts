@@ -2,16 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 import en from "@/locales/en.json";
 import type { Bot, InstanceInfo } from "@/state/store";
 import {
-  autoSelectsLocalComputer,
   instanceSupportsLocalComputer,
   localComputerDisabledReason,
-  localComputerSelectable,
   persistedComputerSelectionMatches,
   shouldPollCloudPreview,
 } from "./local-computer";
 
 describe("local computer UI eligibility", () => {
-  it("requires the selected instance to advertise approval-capable local MCP", () => {
+  it("needs an AI that can use a computer", () => {
     const bot = {
       modelSelection: { instanceId: "claude", model: "test" },
     } satisfies Pick<Bot, "modelSelection">;
@@ -34,107 +32,6 @@ describe("local computer UI eligibility", () => {
         bot,
       ),
     ).toBe(true);
-  });
-
-  it("keeps This computer selectable on macOS before CUA is granted", () => {
-    const capabilities = {
-      host: { platform: "darwin" as const },
-      localComputer: { available: false },
-    } as DesktopCapabilities;
-    expect(localComputerSelectable({ capabilities, providerSupportsLocal: true })).toBe(true);
-    expect(localComputerSelectable({ capabilities, providerSupportsLocal: false })).toBe(false);
-    expect(
-      localComputerSelectable({
-        capabilities: {
-          host: { platform: "linux" as const },
-          localComputer: { available: false },
-        } as DesktopCapabilities,
-        providerSupportsLocal: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("never offers This computer on another server's page, whatever the platform", () => {
-    for (const platform of ["darwin", "win32", "linux"] as const) {
-      const capabilities = {
-        host: { platform },
-        localComputer: { available: false, reasonCode: "remote-server" },
-      } as DesktopCapabilities;
-      expect(localComputerSelectable({ capabilities, providerSupportsLocal: true })).toBe(false);
-      expect(localComputerDisabledReason({ capabilities, providerSupportsLocal: true })).toBe(en["computer.problem.localRemoteServer"]);
-    }
-  });
-
-  it("keeps This computer selectable on Windows before the driver is live", () => {
-    const capabilities = {
-      host: { platform: "win32" as const, label: "Windows" },
-      localComputer: { available: false, enabled: false, status: "unavailable" },
-    } as DesktopCapabilities;
-    expect(localComputerSelectable({ capabilities, providerSupportsLocal: true })).toBe(true);
-    expect(localComputerSelectable({ capabilities, providerSupportsLocal: false })).toBe(false);
-    expect(localComputerDisabledReason({ capabilities, providerSupportsLocal: true })).toBe(
-      "Bots can't use this PC right now. Restart Tako, and if that doesn't help, open settings → updates → save logs.",
-    );
-  });
-
-  it("on a PC that runs on winuse, has nothing against This PC once winuse is there, and says how to install it until then", () => {
-    const capabilities = {
-      host: { platform: "win32" as const, label: "Windows" },
-      localComputer: { available: false, enabled: false, status: "unavailable", reasonCode: "cua-driver-blocked" },
-    } as DesktopCapabilities;
-    expect(localComputerSelectable({ capabilities, providerSupportsLocal: true })).toBe(true);
-    expect(localComputerDisabledReason({ capabilities, providerSupportsLocal: true, winuse: { installed: true } })).toBeNull();
-    expect(localComputerDisabledReason({ capabilities, providerSupportsLocal: true, winuse: { installed: false } })).toBe(
-      "Bots use this PC through winuse, which isn't installed yet. To install it, run this in PowerShell: irm https://raw.githubusercontent.com/hoangvu12/winuse/main/install.ps1 | iex",
-    );
-    expect(localComputerDisabledReason({ capabilities, providerSupportsLocal: false, winuse: { installed: true } })).toBe(en["computer.problem.localAiCannot"]);
-  });
-
-  it("states that Linux Auto never selects this computer", () => {
-    expect(
-      autoSelectsLocalComputer({
-        platform: "linux",
-        computer: undefined,
-        capabilitiesReady: true,
-        localSelectable: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("explains the Wayland seat-safety block and names the supported session", () => {
-    const capabilities = {
-      host: { platform: "linux" as const },
-      localComputer: {
-        available: false,
-        enabled: false,
-        reasonCode: "linux-wayland-seat-safety-blocked",
-      },
-    } as DesktopCapabilities;
-
-    expect(
-      localComputerDisabledReason({ capabilities, providerSupportsLocal: true }),
-    ).toBe(
-      "Bots can't use this computer in this kind of desktop session yet. Sign out, choose “Ubuntu on Xorg” on the sign-in screen, and sign back in.",
-    );
-  });
-
-  it("preserves the ready local fallback on supported non-Linux hosts", () => {
-    expect(
-      autoSelectsLocalComputer({
-        platform: "darwin",
-        computer: undefined,
-        capabilitiesReady: true,
-        localSelectable: true,
-      }),
-    ).toBe(true);
-    expect(
-      autoSelectsLocalComputer({
-        platform: "darwin",
-        computer: "cloud",
-        capabilitiesReady: true,
-        localSelectable: true,
-      }),
-    ).toBe(false);
   });
 
   it("refuses cloud preview polling when a stale ready phase belongs to Auto or another destination", () => {
@@ -169,29 +66,29 @@ describe("local computer UI eligibility", () => {
 });
 
 describe("what the person reads about using this computer", () => {
-  const JARGON = /DevTools|CDP|profile[- ]access|grant\b|bind to|attach|endpoint|driver|\bCUA\b|Cua\b|\x42oat key|ACP|provider|Wayland|descriptor/i;
-  const host = (platform: DesktopCapabilities["host"]["platform"], label = "Desktop") => ({ platform, label }) as DesktopCapabilities["host"];
-  const reasons = [
-    localComputerDisabledReason({ capabilities: { host: host("darwin"), localComputer: { available: false } } as DesktopCapabilities, providerSupportsLocal: false }),
-    localComputerDisabledReason({ capabilities: { host: host("darwin"), localComputer: { available: false } } as DesktopCapabilities, providerSupportsLocal: true }),
-    localComputerDisabledReason({ capabilities: { host: host("win32"), localComputer: { available: false } } as DesktopCapabilities, providerSupportsLocal: true }),
-    localComputerDisabledReason({ capabilities: { host: host("other", "browser"), localComputer: { available: false } } as DesktopCapabilities, providerSupportsLocal: true }),
-    ...["linux-wayland-seat-safety-blocked", "wayland-compositor-unsupported", undefined].map((reasonCode) =>
-      localComputerDisabledReason({ capabilities: { host: host("linux"), localComputer: { available: false, enabled: reasonCode !== undefined, reasonCode } } as DesktopCapabilities, providerSupportsLocal: true })),
-    localComputerDisabledReason({ capabilities: { host: host("linux"), localComputer: { available: false, enabled: true } } as DesktopCapabilities, providerSupportsLocal: true }),
-  ];
+  const JARGON = /DevTools|CDP|profile[- ]access|grant\b|bind to|attach|endpoint|driver|\x42oat key|ACP|provider|Wayland|descriptor/i;
+  const app = { remote: false, host: { platform: "win32", label: "Windows" } } as DesktopCapabilities;
+  const browser = { host: { platform: "other", label: "browser" } } as DesktopCapabilities;
 
-  it("says what to do in plain words, never the parts underneath", () => {
-    expect(reasons.every((reason) => typeof reason === "string" && reason.length > 0)).toBe(true);
-    for (const reason of reasons) expect(reason, reason!).not.toMatch(JARGON);
-    expect(reasons[3]).toBe("Only the Tako app on this computer can let a bot use it. Open the app here to use it.");
+  it.each([
+    ["an AI that can't use a computer", { capabilities: app, providerSupportsLocal: false }, "This bot's AI can't use this computer. Pick another AI for it in the bot's settings."],
+    ["a page of another server", { capabilities: { ...app, remote: true }, providerSupportsLocal: true }, "Bots on your own server can't use this computer. Switch back to this computer to use it."],
+    ["a browser", { capabilities: browser, providerSupportsLocal: true }, "Only the Tako app on this computer can let a bot use it. Open the app here to use it."],
+  ])("says what to do in plain words, never the parts underneath: %s", (_, asked, said) => {
+    expect(localComputerDisabledReason(asked)).toBe(said);
+    expect(said).not.toMatch(JARGON);
+  });
+
+  it("has nothing against this computer in the app on it, nor against another device wherever it is shown", () => {
+    expect(localComputerDisabledReason({ capabilities: app, providerSupportsLocal: true })).toBeNull();
+    expect(localComputerDisabledReason({ capabilities: browser, providerSupportsLocal: true, device: { name: "desktop-d" } })).toBeNull();
   });
 
   it("keeps the same plain words in the questions and the place lines the app shows", () => {
     const shown = Object.entries(en as Record<string, string>).filter(([key]) =>
-      key.startsWith("approval.yourComputer.") || key.startsWith("computer.problem.local") || key.startsWith("place.view.") || key.startsWith("place.action."));
+      key.startsWith("computer.problem.local") || key.startsWith("place.view.") || key.startsWith("place.action."));
     expect(shown.length).toBeGreaterThan(40);
-    for (const [key, text] of shown) expect(text, key).not.toMatch(/DevTools|profile[- ]access|grant\b|bind to|\bCUA\b|Cua Driver|\x42oat key/i);
+    for (const [key, text] of shown) expect(text, key).not.toMatch(/DevTools|profile[- ]access|grant\b|bind to|\x42oat key/i);
     expect((en as Record<string, string>)["place.view.ccNeedsKey.line"]).toContain("your own machine");
     for (const [key, text] of shown) expect(text, key).not.toMatch(/\x42oat|credit|hours left/i);
   });

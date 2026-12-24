@@ -1,6 +1,6 @@
-// agent-browser runs AGENT_BROWSER_EXECUTABLE_PATH with its own arguments. It splits AGENT_BROWSER_ARGS at commas (0.37),
-// which cut the user agent at "(KHTML,", so the identity flags ride a generated launcher instead: a shell script that execs
-// Chrome (same process, same pid). On Windows a batch file is written too, but Chrome is started itself (launcher.ts `direct`).
+// agent-browser runs AGENT_BROWSER_EXECUTABLE_PATH with its own arguments. The identity flags ride a generated launcher, a
+// shell script that also sets Chrome's home, time zone and box, and execs Chrome (same process, same pid). On Windows a
+// batch file is written too, but Chrome is started itself (launcher.ts `direct`).
 import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -35,7 +35,7 @@ export interface LauncherBox {
 export const LAUNCHER_SECCOMP_FD = 9;
 
 /** Last on the command line, so they win over any switch of the same name: Chrome keeps the last value of a switch. A bot's
- * Chrome never touches the person's keychain or keyring (agent-browser 0.37 passes these too). */
+ * Chrome never touches the person's keychain or keyring (agent-browser 0.45.1 passes these too). */
 export function launcherFlags(settings: LauncherSettings, platform: NodeJS.Platform = process.platform): string[] {
   return [
     "--disable-blink-features=AutomationControlled",
@@ -79,7 +79,7 @@ export function launcherScript(settings: LauncherSettings, platform: NodeJS.Plat
 /** Chrome in its box: its profile (agent-browser's --user-data-dir=) bound back read-write, and nothing else of the home
  * or the data folder; HOME is the box's private /tmp. Without a profile it still runs boxed, on a throwaway one. The shell
  * stays bubblewrap's parent rather than exec'ing it: --die-with-parent ends the box with the thread that started it, and
- * agent-browser 0.37 starts Chrome from a worker thread that ends right after. */
+ * agent-browser 0.45.1 starts Chrome from a worker thread that ends right after. */
 function boxedLaunch(box: LauncherBox, chrome: string): string[] {
   return [
     "profile=",

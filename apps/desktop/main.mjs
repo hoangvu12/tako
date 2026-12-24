@@ -1,5 +1,5 @@
 import { carryLegacySafeStorageKey, DATA_DIR_NAMES, dataDirFor, devAppName, fromLegacyLink, LEGACY } from "./legacy-names.mjs";
-import { app, autoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
+import { app, autoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { buildErrorPage, desktopViewerErrorPage, RENDERER_CRASHES, serverPageAction, serverProblemReportUrl, windowCrashedPage } from "./error-pages.mjs";
 import { loadWithOneRetry, offerRestart } from "./recovery-prompts.mjs";
 import { pickServerPort, strandedServerOn } from "./server-port.mjs";
-import { startCua, stopCua, registerCuaIpc, setLinuxControl, setCuaStateListener, grantLocalComputer } from "./cua.mjs";
 import { finishSpeech, speechBusy, startSpeech, stopSpeech } from "./speech.mjs";
 import { installTalk, isTalkPanel } from "./talk-main.mjs";
 import { installVoiceInput } from "./voice-input-main.mjs";
@@ -31,7 +30,7 @@ import { bringToFront, windowToReveal } from "./single-instance.mjs";
 import { createWindowPlacement } from "./window-placement.mjs";
 import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TIMEOUT_MS, SERVER_LISTENING_GRACE_MS, SERVER_STARTING_GRACE_MS } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
-import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs";
+import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs"; import { addComputerUse, agentDesktopEnv } from "./computer-use/computer-use.mjs"; import { isInUseBar } from "./computer-use/bar.mjs";
 import { createBrowsersFlush, installSessionEndFlush } from "./browser-flush.mjs";
 import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHarnessProxy } from "./harness-proxy.mjs";
 import { waitForLocalStartup } from "./local-startup.mjs";
@@ -82,7 +81,6 @@ import { switchLocalEnvironment } from "./environment-switch.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, exitCodeText } from "./process-exit.mjs";
 import { colorDotIcons, placeKindIcons } from "./menu-icons.mjs";
 import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
-import { installMacPermissions } from "./mac-permissions.mjs";
 import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs"; import { repointDeadTaskbarPins, taskbarPinsFolder } from "./taskbar-pins.mjs";
 import { createOwnServers, handSaved, watchSessions } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; import { installUserPresence } from "./user-presence.mjs";
@@ -98,10 +96,6 @@ import { installOwnerResync, installServerSessions, reportOwnListeners } from ".
 const { desktopCapabilities, nativeDesktopActions } = capabilitiesModule;
 const nativeActions = nativeDesktopActions(process.platform);
 const require = createRequire(import.meta.url);
-const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource } = require(
-  "./screen-preview.cjs",
-);
-const { STAGE_PREFIX: APPIMAGE_CUA_STAGE_PREFIX } = require("./cua-linux-bundle.cjs");
 const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
 const { createDesktopWorkspaceManager } = require("./desktop-workspace.cjs");
 const { createTrustedApprovalModeCoordinator } = require("./approval-trusted-mode.cjs");
@@ -137,7 +131,7 @@ let desktopWorkspaceOwner = null;
 // a link with the old scheme opens like a new one
 process.argv.splice(0, process.argv.length, ...process.argv.map(fromLegacyLink));
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win) && !isInUseBar(win));
 }
 let pendingPackageInstallUrl = packageUrlFromCommandLine(process.argv);
 let pendingChatLink = chatLinkFromCommandLine(process.argv);
@@ -411,7 +405,7 @@ import { createLoopbackRelay } from "./auth-loopback-relay.mjs";
 
 /** Second wall after preload's reduced bridge: computer-controlling IPC answers only the local server's UI.
  * Declared before any handler registration (temporal dead zone). */
-const { isLocalSender: senderIsLocal, localOnly, localOnlySync, setLocalOrigin } = localOriginModule;
+const { isLocalSender: senderIsLocal, localOnly, setLocalOrigin } = localOriginModule;
 const companionWake = createCompanionWakeHold({ blocker: powerSaveBlocker, isOnBattery: () => app.isReady() && powerMonitor.isOnBatteryPower(), log: (line) => slog(line) });
 const syncCompanionKeepAwake = (companionEnabled, keepAwake) => companionWake.sync(companionEnabled, keepAwake);
 
@@ -695,7 +689,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     DUSK_USER_DATA: app.getPath("userData"),
     DUSK_PREINSTALL_FREE_BACKUP: "1",
     DUSK_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
-    ...workspaceCredentialEnv(secureCredentials),
+    ...workspaceCredentialEnv(secureCredentials), ...agentDesktopEnv,
   };
   delete childEnv.DUSK_BROWSER_CONNECTION;
   delete childEnv.DUSK_SERVER_COMPILE_CACHE;
@@ -730,12 +724,12 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     slog(`spawned pid=${proc.pid}`);
     if (!serverSupervisor.isCurrent(proc)) return;
     syncDesktopMutationToken(proc);
-    syncPhoneSecretKey(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, (child) => serverSupervisor.isCurrent(child));
+    syncPhoneSecretKey(proc); syncSavedSecretsKey(proc);
   });
   let exited = null;
   proc.once("exit", (code) => {
     exited = { code, problem: stderrTail.problem() }; lastServerExit = exited;
-    trustedApprovalMode.rejectProcess(proc);
+    trustedApprovalMode.rejectProcess(proc); computerUse.serverExited();
     resolveServerExit();
     slog(`exited code=${exitCodeText(code)}${exited.problem ? `: ${exited.problem}` : ""}`);
   });
@@ -795,9 +789,9 @@ async function startDevServer() {
   devServer = createDevServerChild({
     fork: (entry, args, options) => utilityProcess.fork(entry, args, options),
     entry: path.join(root, "apps", "server", "dev-server.ts"),
-    env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir() },
+    env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
     port: SERVER_PORT,
-    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, isCurrent); },
+    connectToApp: (proc) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -820,10 +814,6 @@ async function startDevServer() {
   return true;
 }
 
-let cuaReady = Promise.resolve({ mode: "unavailable", reason: "not-started" });
-const displayMediaGuard = createDisplayMediaGuard();
-let displayMediaRequestCount = 0;
-
 function rendererOrigin() {
   return new URL(app.isPackaged || desktopRemoteAccess ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL).origin;
 }
@@ -833,13 +823,6 @@ function confirmedRendererOrigin() {
 }
 
 const localOriginAnswer = createLocalOriginAnswer({ confirmed: confirmedRendererOrigin, expected: rendererOrigin }); ipcMain.on("desktop:local-origin", event => localOriginAnswer.answer(event)); function ownOriginSettled() { setLocalOrigin(confirmedRendererOrigin()); localOriginAnswer.settled(); }
-
-function respondToDisplayMediaRequest(callback, response) {
-  const error = invokeDisplayMediaCallback(callback, response);
-  if (error && response.video) {
-    console.error("[screen-preview] failed to deliver selected source:", error);
-  }
-}
 
 function notifyDesktopViewer(open) {
   if (!desktopViewerOwner?.isDestroyed()) {
@@ -990,14 +973,6 @@ function desktopWorkspaceForEvent(event, create = false) {
   return create ? ensureDesktopWorkspace(owner) : desktopWorkspaceManager;
 }
 
-ipcMain.on("screen:preview-intent", localOnlySync("screen:preview-intent", (event) => {
-  event.returnValue = displayMediaGuard.begin(event.senderFrame);
-}));
-
-// macOS only: there the display-media handler picks the screen itself; a Linux portal would pop its picker unasked.
-ipcMain.handle("screen:live-intent", localOnly("screen:live-intent", async (event) =>
-  process.platform === "darwin" && displayMediaGuard.begin(event.senderFrame, { live: true })));
-
 ipcMain.on("desktop:unread-count", (event, value, badgePng) => {
   const sender = BrowserWindow.fromWebContents(event.sender);
   if (!sender || sender !== mainWindow || sender.isDestroyed()) return;
@@ -1087,8 +1062,7 @@ function servePlaceFrom(url) {
 }
 
 const mainWindowAlive = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
-/** Once the main window is on screen; at once when there is none, and after `ms` when it does not show. */
-const mainWindowShown = ms => new Promise((resolve) => { const win = mainWindowAlive(); if (!win || win.isVisible()) return resolve(); const timer = setTimeout(resolve, ms); for (const event of ["show", "closed"]) win.once(event, () => { clearTimeout(timer); resolve(); }); });
+
 const workspaceSwitch = createWorkspaceSwitch({ window: mainWindowAlive, log: slog });
 installWorkspaceSwitchIpc({ ipcMain, workspaceSwitch, window: mainWindowAlive });
 
@@ -1587,23 +1561,8 @@ function createWindow() {
         const result = await win.webContents.executeJavaScript(`
           (async () => {
             if (!window.duskDesktop?.getCapabilities) throw new Error("desktop preload bridge is unavailable");
-            let crashPromise = null;
-            if (${JSON.stringify(process.env.DUSK_SMOKE_CUA === "1")}) {
-              crashPromise = new Promise((resolve, reject) => {
-                const timeout = setTimeout(() => {
-                  unsubscribe?.();
-                  reject(new Error("timed out waiting for CUA crash invalidation"));
-                }, 10000);
-                const unsubscribe = window.duskDesktop.onCapabilitiesChanged((next) => {
-                  if (next.localComputer.reasonCode !== "daemon-exited") return;
-                  clearTimeout(timeout);
-                  unsubscribe();
-                  resolve(next.localComputer.reasonCode);
-                });
-              });
-            }
-            const [initialCapabilities, healthResponse, ownerMutationResponse] = await Promise.all([
-              (async () => { for (const end = Date.now() + 20000; ; await new Promise((wait) => setTimeout(wait, 250))) { const next = await window.duskDesktop.getCapabilities(); if (!["starting", "checking"].includes(next.localComputer?.status) || Date.now() > end) return next; } })(),
+            const [capabilities, healthResponse, ownerMutationResponse] = await Promise.all([
+              window.duskDesktop.getCapabilities(),
               fetch("/api/health"),
               fetch("/api/auth/stream-ticket", { method: "POST" }),
             ]);
@@ -1616,22 +1575,8 @@ function createWindow() {
                 \`desktop mutation capability failed: \${ownerMutationResponse.status} \${ownerMutationResponse.statusText}\`,
               );
             }
-            let capabilities = initialCapabilities;
-            let cuaCrashReason = null;
-            let cuaRetryStatus = null;
-            if (crashPromise) {
-              if (!initialCapabilities.localComputer.available) {
-                throw new Error("CUA was not ready before the simulated crash");
-              }
-              cuaCrashReason = await crashPromise;
-              cuaRetryStatus = await window.duskDesktop.localControl.retry();
-              capabilities = await window.duskDesktop.getCapabilities();
-            }
             return {
-              initialCapabilities,
               capabilities,
-              cuaCrashReason,
-              cuaRetryStatus,
               health,
               location: window.location.href,
               title: document.title,
@@ -1644,40 +1589,7 @@ function createWindow() {
             `unexpected packaged renderer URL: ${result.location} (expected ${expectedLocation})`,
           );
         }
-        if (process.env.DUSK_SMOKE_BUNDLED_CUA === "1") {
-          const connection = await cuaReady;
-          const expectedDriver = path.join(
-            process.resourcesPath,
-            "cua-linux-x64",
-            "cua-driver",
-          );
-          let exactBundledPath = false;
-          try {
-            exactBundledPath =
-              Boolean(connection?.driver?.path) &&
-              fs.realpathSync(connection.driver.path) === fs.realpathSync(expectedDriver);
-          } catch {}
-          result.cuaRuntime = {
-            driverSource: connection?.driver?.source,
-            exactBundledPath,
-            appImagePrivateStage:
-              Boolean(process.env.APPIMAGE) &&
-              connection?.driver?.path !== expectedDriver &&
-              path.basename(path.dirname(connection?.driver?.path ?? "")).startsWith(
-                APPIMAGE_CUA_STAGE_PREFIX,
-              ),
-            driverPath: connection?.driver?.path,
-            driverVersion: connection?.driver?.version,
-            daemonPid: connection?.daemon?.pid,
-            socketPath: connection?.daemon?.socketPath,
-            pidFile: connection?.daemon?.socketPath
-              ? path.join(path.dirname(connection.daemon.socketPath), "driver.pid")
-              : undefined,
-            mcpEnv: connection?.mcp?.env,
-          };
-        }
         result.hardwareAccelerationEnabled = app.isHardwareAccelerationEnabled();
-        result.displayMediaRequests = displayMediaRequestCount;
         console.log(`[smoke] renderer-ready ${JSON.stringify(result)}`);
       } catch (error) {
         console.error(`[smoke] renderer-failed ${error?.stack ?? error}`);
@@ -1700,16 +1612,6 @@ function createWindow() {
   }
   return win;
 }
-
-// From main so macOS attributes the Screen Recording prompt to the app, not the server.
-ipcMain.handle("screen:frame", localOnly("screen:frame", async () => {
-  if (process.platform !== "darwin" && process.platform !== "win32") return null;
-  const sources = await desktopCapturer.getSources({
-    types: ["screen"],
-    thumbnailSize: { width: 1280, height: 800 },
-  });
-  return sources[0]?.thumbnail.toDataURL() ?? null;
-}));
 
 // Renderer-controlled text must never become a process argument: the user reviews and pastes it.
 ipcMain.handle("engine:open-terminal", localOnly("engine:open-terminal", async (_event, command) => {
@@ -1881,8 +1783,6 @@ ipcMain.handle("desktop-viewer:state-now", localOnly("desktop-viewer:state-now",
   contextId: desktopViewerContextId,
 })));
 
-// No Screen Recording request path: on macOS 15+ preflight caches per process, a helper is TCC-attributed
-// to itself on macOS 26, and Sequoia re-prompts anyway. The first real in-process capture prompts correctly.
 let appPermissions = null;
 ipcMain.handle("perm:status", (event) => ({
   mic:
@@ -1892,9 +1792,7 @@ ipcMain.handle("perm:status", (event) => ({
   pageMic: appPermissions?.pageMicrophone(event) ?? "refused",
 }));
 ipcMain.handle("perm:request-mic", localOnly("perm:request-mic", () => askForMicrophone({ available: nativeActions.appleMediaPermissions, systemPreferences })));
-const privacySettings = pane => openPrivacySettings(pane, { available: nativeActions.applePrivacySettings, openExternal: url => shell.openExternal(url) });
-ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => privacySettings(pane)));
-installMacPermissions({ ipcMain, guard: localOnly, platform: process.platform, systemPreferences, desktopCapturer, openSettings: privacySettings, computerUse: () => import("./cua.mjs").then((cua) => cua.requestComputerUse()), log: (line) => console.error(`[mac-permissions] ${line}`) });
+ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: nativeActions.applePrivacySettings, openExternal: url => shell.openExternal(url) })));
 
 ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
   requireMainWindowSender(event);
@@ -1917,7 +1815,6 @@ const pointAndChat = installPoint({ ipcMain, BrowserWindow, ambient: ambientSurf
   reveal: revealForLink, openLink: async url => { try { await shell.openExternal(externalLinkUrl(url)); } catch {} }, isPackaged: app.isPackaged, isDark: () => isSkinDark, log: slog });
 desktopCommands.add("island-and-dock", change => ambientSurfaces.setPrefs(change));
 if (process.platform === "darwin") desktopCommands.add("talk-shortcut", change => talk.setShortcut(change));
-if (process.platform === "linux") desktopCommands.add("local-control", ({ on }) => setLinuxControl(on === true));
 // ⌘Q waits for a hold while this computer's bots work, and the menu's Stop commands (desktop-bots.mjs)
 installReloadKeys({ app, fromContents: contents => BrowserWindow.fromWebContents(contents) });
 const desktopBots = installDesktopBots({ ipcMain, app, window: () => mainWindow, isLocal: contents => senderIsLocal({ sender: contents }) });
@@ -2132,14 +2029,13 @@ ipcMain.handle("workspaces:menu", workspaceOnly(async () => {
   }
 }));
 
-ipcMain.handle("desktop:capabilities", async (event) =>
+ipcMain.handle("desktop:capabilities", (event) =>
   desktopCapabilities({
     remote: !senderIsLocal(event),
     placeSpeech: Boolean(activePageOrigin(event)),
     platform: process.platform,
     env: process.env,
     packaged: app.isPackaged,
-    localConnection: await cuaReady,
   }),
 );
 
@@ -2204,32 +2100,6 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
   }
   return trustedApprovalMode.request(serverProc, botId, mode, options);
 }));
-
-async function broadcastDesktopCapabilities() {
-  const localConnection = await cuaReady;
-  const build = (remote, placeSpeech = false) =>
-    desktopCapabilities({ remote, placeSpeech, platform: process.platform, env: process.env, packaged: app.isPackaged, localConnection });
-  const local = build(false);
-  chromeRail.send("desktop:capabilities-changed", local);
-  const built = {};
-  for (const window of appWindows()) {
-    if (window.isDestroyed()) continue;
-    let isLocal = false;
-    try {
-      isLocal = new URL(window.webContents.getURL()).origin === confirmedRendererOrigin();
-    } catch {}
-    const page = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-    const kind = isLocal ? "local" : activePageOrigin(page) ? "place" : "remote";
-    window.webContents.send("desktop:capabilities-changed", kind === "local" ? local : (built[kind] ??= build(true, kind === "place")));
-  }
-}
-
-setCuaStateListener((connection) => {
-  cuaReady = Promise.resolve(connection);
-  void broadcastDesktopCapabilities().catch((error) => {
-    console.error("[desktop] capability broadcast failed:", error);
-  });
-});
 
 app.whenReady().then(async () => {
   if (await offerMoveToApplications({ app, ask: options => dialog.showMessageBox(options), memory: jsonFile(path.join(app.getPath("userData"), "move-to-applications.json")), home: os.homedir(), execPath: process.execPath,
@@ -2326,55 +2196,6 @@ app.whenReady().then(async () => {
   savedSecretsKey = await ensureSavedSecretsKey(() => secureCredentialState?.read() ?? secureCredentials, (derive) => updateSecureCredentialDocument(derive));
   desktopRemoteAccess = desktopCompanionAccess(secureCredentials);
   startupTrace.mark("credentials");
-  // Display capture needs a one-shot renderer intent from the same frame/origin, no audio, and a user gesture.
-  if (process.platform === "darwin" || process.platform === "linux") {
-    session.defaultSession.setDisplayMediaRequestHandler(
-      (request, callback) => {
-        displayMediaRequestCount += 1;
-        if (!displayMediaGuard.consume(request, confirmedRendererOrigin())) {
-          respondToDisplayMediaRequest(callback, {});
-          return;
-        }
-
-        const capabilities = desktopCapabilities({
-          platform: process.platform,
-          env: process.env,
-          packaged: app.isPackaged,
-        });
-        const captureHost =
-          process.platform === "darwin" ? "darwin" : capabilities.host.session;
-        if (!capabilities.screenPreview.available) {
-          respondToDisplayMediaRequest(callback, {});
-          return;
-        }
-
-        desktopCapturer
-          .getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } })
-          .then((sources) => {
-            const source = selectCaptureSource({
-              sources,
-              host: captureHost,
-              primaryDisplayId:
-                process.platform === "linux" && captureHost === "x11"
-                  ? screen.getPrimaryDisplay().id
-                  : null,
-            });
-            if (!source) {
-              console.warn(
-                `[screen-preview] rejected ${captureHost} source set (${sources.length} candidates)`,
-              );
-            }
-            respondToDisplayMediaRequest(callback, source ? { video: source } : {});
-          })
-          .catch((error) => {
-            console.warn("[screen-preview] source discovery failed:", error);
-            respondToDisplayMediaRequest(callback, {});
-          });
-      },
-      { useSystemPicker: false },
-    );
-  }
-  registerCuaIpc();
   desktopPrefs = createDesktopPrefs(jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")));
   registerDesktopPrefs({ ipcMain, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read,
     languageChanged: (language, sender) => {
@@ -2395,10 +2216,6 @@ app.whenReady().then(async () => {
   }); if (app.isPackaged) appImageMenuEntry.sync(); if (!app.isPackaged) startDemoUpdates(); else startAppUpdates(createUpdateNotice({ request: localServerRequest, open: url => void shell.openExternal(url), memory: jsonFile(path.join(app.getPath("userData"), "update-notice.json")), held: noticePolicy().held, log: slog, notify: ({ title, body, click }) => { if (!Notification.isSupported()) return; const note = new Notification({ title, body }); note.on("click", click); note.show(); } }));
   session.defaultSession.setPermissionRequestHandler(appPermissions.request);
   session.defaultSession.setPermissionCheckHandler(appPermissions.check);
-  // The driver starts once the window shows (30 s at the latest), so it does not slow the server's start; capabilities wait for it meanwhile. A failed start never starts it.
-  const cuaWanted = Promise.withResolvers(), cuaLatest = setTimeout(() => cuaWanted.resolve(true), 30_000), skipCua = () => { clearTimeout(cuaLatest); cuaWanted.resolve(false); }; cuaReady = !desktopRemoteAccess && (process.platform === "darwin" || process.platform === "linux" || process.platform === "win32")
-    ? cuaWanted.promise.then((wanted) => wanted ? startCua() : { mode: "unavailable", reason: "startup-failed" }).catch((e) => { console.error("[cua] start failed:", e); return { mode: "unavailable", reason: String(e) }; })
-    : Promise.resolve({ mode: "unavailable", reason: "unsupported-platform" });
   if (app.isPackaged && !desktopRemoteAccess) prepareMainWindow();
   if (desktopRemoteAccess) {
     try {
@@ -2416,7 +2233,7 @@ app.whenReady().then(async () => {
     }
   } else if (devOwnServerWanted(process.env, app.isPackaged)) {
     if (!(await startDevServer())) {
-      skipCua(); app.quit();
+      app.quit();
       return;
     }
   } else if (app.isPackaged) {
@@ -2461,10 +2278,9 @@ app.whenReady().then(async () => {
     };
     localRuntimeStarting = startLocal();
     try { await localRuntimeStarting; }
-    catch (error) { skipCua(); throw error; }
     finally { localRuntimeStarting = null; }
   }
-  startupTrace.mark(serverReady ? "server" : "server-failed"); if (!serverReady) skipCua();
+  startupTrace.mark(serverReady ? "server" : "server-failed");
   if (desktopShutdownStarted) return;
   if (!desktopRemoteAccess && serverReady && companionEnabledAtRest()) {
     // Retries stop once the person turns the phone off, starts it by hand or quits.
@@ -2474,7 +2290,6 @@ app.whenReady().then(async () => {
   ownOriginSettled();
   if (loginItem.settle()) refreshApplicationMenu(); if (app.isPackaged && process.platform === "win32") repointDeadTaskbarPins({ shell, folder: taskbarPinsFolder(app.getPath("appData")), execPath: process.execPath });
   if (!hiddenStart) createWindow();
-  void mainWindowShown(10_000).then(() => cuaWanted.resolve(true));
   refreshApplicationMenu();
   openWindowForLink = () => {
     if (!mainWindow || mainWindow.isDestroyed()) createWindow();
@@ -2491,9 +2306,8 @@ const allWindowsClosedQuit = createAllWindowsClosedQuit({
   allWindows: () => appWindows(), stayOpen: () => hiddenStart,
 });
 
-// The embedded CUA daemon's async cleanup cannot run after the host exits, so the first quit waits for it (capped).
-const CUA_STOP_TIMEOUT_MS = 2500;
-let cuaCleanedUp = false;
+const COMPANION_STOP_TIMEOUT_MS = 2500;
+let cleanedUp = false;
 let signalQuitRequested = false;
 
 // Linux package managers and watchdogs stop apps with SIGTERM/SIGINT: the first becomes a normal quit,
@@ -2556,7 +2370,7 @@ ipcMain.handle("app-update:download", localOrAppPage("app-update:download", down
 desktopCommands.add("app-update/restart", restartToUpdate);
 desktopCommands.add("app-update/download", downloadUpdate);
 if (process.platform === "win32" && app.isPackaged) addFirewallCommands(desktopCommands);
-if (process.platform === "win32") addScreens(desktopCommands, { prefs: () => desktopPrefs, log: slog });
+if (process.platform === "win32") addScreens(desktopCommands, { prefs: () => desktopPrefs, log: slog }); const computerUse = addComputerUse(desktopCommands, { prefs: () => desktopPrefs, server: () => serverProc, log: slog });
 ipcMain.handle("app-update:open", localOrAppPage("app-update:open", () => { void shell.openExternal(releaseLinkOrDownloadPage(appUpdater?.state().manual?.url)); return true; }));
 ipcMain.handle("app-update:move", localOrAppPage("app-update:move", () => { try { return app.moveToApplicationsFolder(); } catch (error) { slog(`app update: could not move to Applications (${error instanceof Error ? error.message : String(error)})`); void shell.openExternal(DOWNLOAD_PAGE); return false; } }));
 ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (appUpdatedTo) { appUpdatedTo = null; tellAppUpdate(); } }));
@@ -2565,11 +2379,11 @@ ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (
 void app.whenReady().then(() => { companionWake.watchPower(powerMonitor); });
 void app.whenReady().then(() => installSessionEndFlush({ app, windows: () => BrowserWindow.getAllWindows(), powerMonitor, flusher: browsersFlush, quit: () => app.quit(), log: slog, onSessionEnd: () => { windowsSessionEnding = true; } }));
 app.on("before-quit", (e) => {
-  talk.close(); pointAndChat.close(); ambientSurfaces.close();
+  talk.close(); pointAndChat.close(); ambientSurfaces.close(); computerUse.appQuits();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
   ownServers.close();
-  if (cuaCleanedUp) return;
+  if (cleanedUp) return;
   e.preventDefault();
   // Cancel a scheduled recovery before yielding.
   const browsersQuit = process.platform === "win32" ? browsersFlush.flush() : Promise.resolve(true);
@@ -2580,22 +2394,19 @@ app.on("before-quit", (e) => {
     desktopCompanionRelay?.close?.();
   } catch {}
   stopSpeech();
-  const ownedHelperCleanup = Promise.race([
-    Promise.all([
-      stopCua().catch(() => {}),
-      stopDesktopCompanion({ remember: false }).catch(() => {}),
-    ]),
-    new Promise((resolve) => setTimeout(resolve, CUA_STOP_TIMEOUT_MS).unref()),
+  const companionStopped = Promise.race([
+    stopDesktopCompanion({ remember: false }).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, COMPANION_STOP_TIMEOUT_MS).unref()),
   ]);
   const cleanup = Promise.all([
-    ownedHelperCleanup,
+    companionStopped,
     app.isReady() && session.defaultSession.cookies.flushStore().catch((error) => slog(`sign-ins not saved before quitting: ${error?.message ?? error}`)),
     stoppingServer.then((stopped) => {
       if (!stopped) slog("server child did not stop before desktop exit; retaining the data-directory lease");
     }),
   ]);
   cleanup.then(() => {
-    cuaCleanedUp = true;
+    cleanedUp = true;
     app.quit();
   });
 });

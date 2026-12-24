@@ -8,8 +8,8 @@ passphrase, and never runs an agent remotely.
 
 ## What works
 
-- A per-bot Linux desktop in a managed container on your VPS (the bot desktop image, `deploy/bot-desktop`), driven
-  through the official Cua tools. If its image cannot be pulled yet, the app builds the Cua XFCE desktop instead.
+- A per-bot Linux desktop in a managed container on your VPS (the bot desktop image, `deploy/bot-desktop`), with
+  the same tools a bot has on every other computer. If its image cannot be pulled, the server builds it from the folder it ships with.
 - Live screen preview in the Computer panel and in transcripts, same as a cloud desktop.
 - Explicit **Cloud** with the **Self-hosted VPS** backend provisions or starts the container. **Auto** reuses
   a ready container by default; an off-by-default **Start VPS automatically** switch lets that bot prepare
@@ -142,15 +142,14 @@ A bot can never take its own VPS down:
   (`docker update`) before it next starts; a running one keeps its settings until then.
 
 - **Provision** (choosing **Cloud** for the bot, or the panel's button): pulls the bot desktop image on
-  the VPS if needed (or builds the pinned Cua image when it cannot), creates the container if missing, starts it if stopped, and waits until the desktop answers.
+  the VPS if needed (or builds it there when it cannot), creates the container if missing, starts it if stopped, and waits until the desktop answers.
 - **Start** only wakes an existing stopped container; it never creates one.
 - **Sleep** stops the container. The VPS stops spending CPU on it; the filesystem stays put.
 - **Remove** is yours, done by hand when a bot no longer needs the server:
   `ssh my-vps docker rm -f <container>`. dusk bot never deletes a container on its own.
 
-What survives what: sleep/start preserves the container's filesystem; removal — including the recreate that
-follows an image upgrade, since a container pinned to an old image is refused rather than reused — wipes
-it. A bot desktop keeps the bot's home (`/home/cua`: saved files, browser profile) in the named volume
+What survives what: sleep/start preserves the container's filesystem; removal, including the replacement by a
+newer image, wipes it. A bot desktop keeps the bot's home (`/home/cua`: saved files, browser profile) in the named volume
 `<container>-home`, which outlives removal until you `docker volume rm` it. Treat the rest as **disposable**: anything a bot must keep should leave the VPS (pushed,
 uploaded, or pasted back into chat) before the container is removed.
 
@@ -168,7 +167,7 @@ the moment the engine launches them. Turns that start together share one check i
 
 Each bot has one container, but the container is not the bottleneck — the desktop inside it is. Any number of
 the bot's threads (chats, tasks, routines) can run with the VPS mounted at the same time. The desktop goes to
-the first thread that calls a computer tool (a screenshot, a click, a command through the Cua driver) and stays
+the first thread that calls a computer tool (a screenshot, a click, a command) and stays
 with that turn until it ends; threads that never touch the computer tools are never held up. A thread that
 reaches for the screen while another holds it shows
 
@@ -201,7 +200,7 @@ Work up the same path the app takes, cheapest signal first:
 2. **Docker over SSH reaches the daemon:** `ssh my-vps docker info` prints server details. A permission
    error means the SSH user is not in the `docker` group.
 3. **Provision:** choose **Cloud** with the **Self-hosted VPS** backend where the bot works (its settings, Advanced). The
-   first provision pulls and builds the Cua image on the VPS, which can take minutes; later ones are fast.
+   first provision pulls the desktop image on the VPS, which can take minutes; later ones are fast.
 4. **Read the status states.** The panel surfaces exactly what the server found, in check order: alias not
    configured → daemon unreachable → image missing → container missing / stopped → container unmanaged or
    unsafe (ports, mounts, hardening) → desktop not ready. Each message names the step to fix.

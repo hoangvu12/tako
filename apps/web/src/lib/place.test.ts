@@ -45,7 +45,7 @@ describe("where a conversation works", () => {
     expect(toolSurfaceKind("agent_browser_open")).toBe("browser");
     expect(toolSurfaceKind("browser__snapshot")).toBe("browser");
     expect(toolSurfaceKind("computer__click")).toBe("computer");
-    expect(toolSurfaceKind("hotkey")).toBe("computer");
+    expect(toolSurfaceKind("desktop_observe")).toBe("computer");
     expect(toolSurfaceKind("Bash")).toBeNull();
     expect(toolSurfaceKind("mcp__agents__list_bots")).toBeNull();
   });

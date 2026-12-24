@@ -95,7 +95,7 @@ function filled(language: string | undefined, key: ServerLineKey, name: string, 
 
 const WEB_SEARCH = /web.?search|search.?(?:the.?)?web|google.?search|brave|bing|tavily|exa.?search|duckduckgo|perplexity|x_search|research_search/i;
 const BROWSER = /browser|navigate|playwright|open_url|goto|new_tab|tab_new/i;
-const COMPUTER = /computer|screenshot|screen|click|type_text|press_key|keypress|scroll|mouse|keyboard/i;
+const COMPUTER = /computer|desktop_|run_script|screenshot|screen|click|type_text|press_key|keypress|scroll|mouse|keyboard/i;
 const MEMORY = /memory|session_search|session_read|recall|notes?_search|knowledge/i;
 const SEARCH = /search|lookup|look_up|query/i;
 const FILES_SEARCH = /^(?:grep|glob|find|search_files|list_files|ls)$/i;

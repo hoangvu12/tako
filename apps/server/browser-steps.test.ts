@@ -111,7 +111,7 @@ describe("what the geometry script reads from a page", () => {
 });
 
 describe("the refs a bot holds", () => {
-  // Snapshot text as agent-browser 0.37.0 writes it, compact and full.
+  // Snapshot text as agent-browser 0.45.1 writes it, compact and full.
   const snapshot = '- textbox "Email " [ref=e4]\n- textbox "Password " [ref=e5]\n- button "Sign up" [ref=e1]\n- Iframe [ref=e2]\n  - button "Inner button" [ref=e6]\n- button "Far button" [ref=e3]';
   it("knows which refs sit inside an iframe, whose boxes are frame-relative", () => {
     const refs = new RefIndex();

@@ -1,4 +1,4 @@
-import type { ComputerPromptKind } from "./system-prompt.ts";
+import type { ComputerPromptKind } from "./computers/computer-page.ts";
 
 export type AboutYouFacts = {
   name: string;
@@ -19,7 +19,7 @@ const WHERE: Record<AboutYouFacts["home"], string> = {
 };
 
 const COMPUTER: Record<ComputerPromptKind, string> = {
-  local: "you can use the person's computer through the computer tools",
+  local: "you work on one of the person's own computers",
   "vm-private": "you have your own sandboxed desktop computer",
   "vm-shared": "you have a sandboxed desktop computer on this machine",
   vps: "you have your own Linux desktop on the person's VPS",

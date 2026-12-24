@@ -74,8 +74,8 @@ vi.mock("./ModelPicker", async (importOriginal) => ({
   ModelPicker: (props: Record<string, unknown>) => createElement("div", { "data-stub-model-picker": true, "data-thread": props.threadId, "data-contained": props.contained }),
   ModelVariantRow: () => createElement("div", { "data-stub-variants": true }),
 }));
-vi.mock("./PlaceChip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./PlaceChip")>()),
+vi.mock("@/lib/use-place-views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/use-place-views")>()),
   usePlaceViews: () => Object.fromEntries(Object.entries(fixture.places).map(([place, [offered, reachable, short]]) =>
     [place, { offered, reachable, view: { state: reachable ? "ready" : "blocked", params: {}, short, line: `${short}.`, action: null } }])),
 }));
@@ -108,8 +108,7 @@ const { LibraryPage, LibrarySection, libraryEmptyLine } = await import("./bot-pa
 const { ComputerTab } = await import("./bot-panel/ComputerTab");
 const { OwnComputer } = await import("./bot-panel/OwnComputer");
 const { WhereModal } = await import("./bot-panel/modals/WhereModal");
-const { PageBody, AppsPage, RoutinesPage, MemoryPage, FolderPage, BrowserPage } = await import("./bot-panel/pages");
-const { BrowserLogins } = await import("./bot-panel/browser-logins");
+const { PageBody, AppsPage, RoutinesPage, MemoryPage, FolderPage } = await import("./bot-panel/pages");
 const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./bot-panel/panel-link");
@@ -117,7 +116,6 @@ const { SegmentedTabs } = await import("./ui/SegmentedTabs");
 const { VOICE_LANGUAGES, VOICE_SPEEDS } = await import("./bot-panel/voice-prefs");
 const { LocalComputerAutoWarning } = await import("./LocalComputerAutoWarning");
 const { BotRoutines } = await import("./routines/BotRoutines");
-const { SignedInSites } = await import("./SignedInSites");
 const { LocalBrowserSection } = await import("./bot-panel/LocalBrowser");
 
 afterAll(() => vi.unstubAllGlobals());
@@ -785,46 +783,6 @@ describe("the phone's Computer tab", () => {
   });
 });
 
-describe("the Computer tab on This Mac without screen permission", () => {
-  const SCREEN_OFF = { host: { platform: "darwin", label: "This Mac", session: "unknown", packaged: true }, windowChrome: "mac-inset",
-    screenPreview: { available: false, interaction: "none" }, dictation: { available: false, engine: "none", onDevice: false },
-    localComputer: { available: false, support: "supported", enabled: true, status: "unavailable", reasonCode: "permission-denied" } };
-  const macPermissions = { status: () => Promise.resolve({ supported: true, screen: "missing", accessibility: "missing" }), request: () => Promise.resolve({ supported: false }) };
-  const tab = (bot: Bot) => {
-    fixture.otherServer = null;
-    fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } };
-    fixture.capabilities = SCREEN_OFF;
-    const shell = window as unknown as { duskDesktop?: unknown };
-    shell.duskDesktop = { platform: "darwin", macPermissions };
-    try {
-      const rendered = computer(bot);
-      const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
-      return { rendered, section };
-    } finally {
-      fixture.capabilities = undefined;
-      delete shell.duskDesktop;
-    }
-  };
-
-  it("leads with the browser, with no screen or permission words", () => {
-    const { rendered, section } = tab(makeBot({ computer: "local" }));
-    expect(rendered.nodes.some((node) => node.type === OwnComputer), "never this Mac's screen").toBe(false);
-    for (const gone of ['data-asleep-mascot=""', "Bots can&#x27;t use this Mac yet", "Your dusk cloud has its own computer", "Screen control", 'data-panel-screen-off']) {
-      expect(rendered.html, gone).not.toContain(gone);
-    }
-    expect(section?.type).toBe(LocalBrowserSection);
-  });
-
-  it("starts a This Mac bot's browser by hand without asking for Screen Recording or Accessibility, which only using this Mac's screen needs", () => {
-    for (const bot of [makeBot({ computer: "local" }), makeBot()]) {
-      const { section } = tab(bot);
-      expect(section?.type).toBe(LocalBrowserSection);
-      expect(section?.props, "no Mac permission gate on Start browser").not.toHaveProperty("askFirst");
-    }
-  });
-
-});
-
 describe("the Where it works sheet", () => {
   const where = (bot: Bot) => capture(() => WhereModal({ bot, derived: derived(), onClose }));
   const choices = (rendered: Rendered) => rendered.nodes.filter((node) => node.props["data-panel-choice"] !== undefined)
@@ -920,7 +878,7 @@ describe("the Where it works sheet", () => {
 
 describe("the drill-in pages", () => {
   const PAGE = {
-    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage, browser: BrowserPage,
+    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage,
   } as const;
   // The walker reads only what a component returns, so each page is called as the function PageBody picks.
   const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);
@@ -1021,23 +979,6 @@ describe("the drill-in pages", () => {
     change(nodes(form.props.children).find((node) => node.type === "input")!, "/tmp/work");
     submit(find(body("folder"), "data-panel-form", "folder-path"));
     expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/tmp/work" }) });
-  });
-
-  it("shows only the signed-in sites on the browser page, with no browser or record-steps switch", () => {
-    fixture.ownerOrAdmin = true;
-    const page = body("browser");
-    expect(ofType(page, BrowserLogins)!.props).toMatchObject({ bot: expect.objectContaining({ id: "scout" }), browserEnabled: true });
-    const rendered = capture(() => BrowserLogins({ bot: makeBot(), browserEnabled: true, onOpenBrowser: vi.fn() }));
-    expect(ofType(rendered, SignedInSites)!.props).toMatchObject({ bare: true, target: { bot: "scout" }, sharedBy: ["Scout"], disabled: false });
-    expect(switches(rendered.html)).toBe(0);
-    expect(rendered.html).not.toContain("Record");
-    expect(rendered.html).not.toContain(">logins<");
-    const onOpenBrowser = vi.fn();
-    click(find(capture(() => BrowserLogins({ bot: makeBot(), browserEnabled: true, onOpenBrowser })), "data-panel-action", "add-login"));
-    expect(onOpenBrowser).toHaveBeenCalled();
-    fixture.derived.browserEnabled = false;
-    expect(ofType(body("browser"), BrowserLogins)!.props.browserEnabled).toBe(false);
-    expect(capture(() => BrowserLogins({ bot: makeBot(), browserEnabled: false, onOpenBrowser: vi.fn() })).html).toContain("Scout&#x27;s browser is off.");
   });
 });
 

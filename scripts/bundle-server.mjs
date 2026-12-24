@@ -50,18 +50,15 @@ const ENTRY_POINTS = [
   "office-text.worker.ts",
   "designs/block.worker.ts",
   "designs/picture.worker.ts",
+  "computers/code-mode/script.worker.ts",
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
-  "local-computer.ts",
-  "local-computer-proxy.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/dusk-hook.ts",
   "hooks/own-hook.ts",
   "secret-run.ts",
   "tako-cli.ts",
-  "container-mcp.ts",
-  "vps-container-mcp.ts",
   "e2b-ssh-bridge.ts",
   "mcp-gate.ts",
   "dry-run-mcp.ts",
@@ -80,6 +77,8 @@ const ENTRY_POINTS = [
   "jobs/dusk-notify.ts",
   "jobs/telegram-watch.ts",
   "app-actions/runner.ts",
+  // started by the person's browser, for the bots' own tabs in it
+  "browser/open-browser/relay.ts",
 ];
 
 /** The values of the env names packages/shared/native-connectors.json lists, the ones this build's environment has. */
@@ -149,6 +148,9 @@ const appCatalog = join(root, "dist-server", "app-actions", "catalog");
 mkdirSync(appCatalog, { recursive: true });
 for (const file of ["apps.json", "actions.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
 copyFileSync(join(root, "third_party", "activepieces", "LICENSE"), join(appCatalog, "LICENSE"));
+
+const extension = join("browser", "open-browser", "extension");
+cpSync(join(server, extension), join(root, "dist-server", extension), { recursive: true });
 
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });

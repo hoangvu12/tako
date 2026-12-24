@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 // vitest job's parts: "linux-tests", "host-tests" (Windows, and macOS where the
 // event runs it), and the subsets in VITEST_SUBSETS.
 export const SELECTABLE_JOBS = [
-  "vitest", "behavior-evals", "packaged-server", "windows-cua", "electron-smokes", "cloudflared-linux-arm64",
+  "vitest", "behavior-evals", "packaged-server", "electron-smokes", "cloudflared-linux-arm64",
   "control-plane", "ui-smoke", "browser-identity", "package-linux", "browser-driver",
 ];
 
@@ -20,7 +20,7 @@ const SERVER_CHECKS = [
   "build", "linux-tests", "host-tests", "behavior-evals", "packaged-server", "electron-smokes",
   "ui-smoke", "browser-identity", "browser-driver", "package-linux",
 ];
-const EVERY_CHECK = [...SERVER_CHECKS, "windows-cua", "cloudflared-linux-arm64", "control-plane"];
+const EVERY_CHECK = [...SERVER_CHECKS, "cloudflared-linux-arm64", "control-plane"];
 
 /** What a pull request's change in each area can affect. */
 export const AREA_CHECKS = {
@@ -30,8 +30,6 @@ export const AREA_CHECKS = {
   "script-tests": ["linux-tests", "host-tests", "ui-smoke", "browser-identity"],
   server: SERVER_CHECKS,
   desktop: SERVER_CHECKS,
-  // The Windows CUA job starts these the way the installed app does.
-  "windows-computer-control": [...SERVER_CHECKS, "windows-cua"],
   "control-plane": ["control-plane"],
   everything: EVERY_CHECK,
 };
@@ -96,7 +94,6 @@ const AREAS = [
   [/^apps\/web\/src\/windows\/[^/]+\.html$/, "desktop"],
   [/^(?:apps\/web\/src|apps\/web\/public)\//, "web"],
   [/^(?:apps\/server|packages\/shared|apps\/companion|evals|skills|deploy)\//, "server"],
-  [/^apps\/desktop\/(?:cua|cua-failure|cua-connection|capabilities|paced-typing)\.[cm]js$/, "windows-computer-control"],
   [/^(?:apps\/desktop|build)\/|^apps\/web\/index\.html$/, "desktop"],
   [/^cloudflare\/control-plane\//, "control-plane"],
 ];
@@ -111,9 +108,6 @@ export function areaOf(file) {
 
 export const FULL_SCOPE = { areas: ["everything"], checks: [...EVERY_CHECK].sort() };
 
-/** A push to main and a merge group: the build, every test file on Linux and the Windows shards, the macOS smokes and
- * the Linux checks no longer than a shard. The macOS shards, the Windows CUA smoke, the Linux package, the browser driver
- * and the ARM installer run in the full lane only: nightly, manual runs and the release lane. */
 export const MAIN_SCOPE = {
   areas: ["main"],
   checks: [
@@ -252,8 +246,7 @@ export function ciOutputs({ checks }, oses) {
       });
     }
   }
-  const jobs = SELECTABLE_JOBS.filter((job) => (job === "vitest" ? include.length > 0
-    : job === "windows-cua" ? checks.includes(job) && oses.includes("windows-latest") : checks.includes(job)));
+  const jobs = SELECTABLE_JOBS.filter((job) => (job === "vitest" ? include.length > 0 : checks.includes(job)));
   return {
     build: checks.includes("build"),
     jobs,
