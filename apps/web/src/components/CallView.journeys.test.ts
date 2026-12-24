@@ -37,7 +37,6 @@ const { LiveCallBar } = await import("./LiveCallBar");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
 const { callMode, setCallMode } = await import("@/lib/call-mode");
 const { currentCall, endCall } = await import("@/lib/call");
-const { setVoicePrefs: setBotVoicePrefs } = await import("./bot-panel/voice-prefs");
 const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 const { cacheDesktopCapabilities, initialDesktopCapabilities } = await import("@/lib/desktop");
 
@@ -141,13 +140,13 @@ const createPeer = () => ({
   setLocalDescription: async () => {}, setRemoteDescription: async () => {}, close() {},
 }) as unknown as RTCPeerConnection;
 
-function chat(config: AppState["config"]) {
+function chat(config: AppState["config"], bot = ada) {
   flushSync(() => root.render(createElement(Page, {
     config,
     children: [
-      createElement(CallButton, { key: "call", bot: ada }),
-      createElement(LiveCallBar, { key: "bar", bot: ada }),
-      createElement(CallOverlay, { key: "overlay", bot: ada }),
+      createElement(CallButton, { key: "call", bot }),
+      createElement(LiveCallBar, { key: "bar", bot }),
+      createElement(CallOverlay, { key: "overlay", bot }),
     ],
   })));
 }
@@ -403,11 +402,9 @@ describe("calling a bot wherever it runs", () => {
   it("listens in the bot's own call language, as dictation would, when the panel names one", async () => {
     const server = chosenServer("darwin");
     open(server);
-    setBotVoicePrefs("ada", { language: "pt-BR" });
-    chat(SERVER);
+    chat(SERVER, { ...ada, voiceLanguage: "pt-BR" });
     press(callButton());
     await vi.waitFor(() => expect(invoked).toContainEqual({ channel: "speech:start", args: [{ endpointMs: 1_200, locale: "pt-BR" }] }));
-    setBotVoicePrefs("ada", { language: "auto" });
   });
 
   it("on a page no one chose, Take turns stays off and nothing listens", () => {

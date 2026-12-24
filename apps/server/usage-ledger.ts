@@ -1,4 +1,5 @@
 // Append-only usage rows under <data>/usage/ (0600): bookkeeping never fails the turn, and rows never carry message text.
+import { listChanged } from "./list-changes.ts";
 import { personOf } from "./usage-attribution.ts";
 import { readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
@@ -138,6 +139,7 @@ export function appendUsage(dataDir: string, row: Omit<UsageRow, "at"> & { at?: 
 async function write(dataDir: string, record: UsageRow): Promise<void> {
   await mkdir(join(dataDir, DIR), { recursive: true, mode: 0o700 });
   await appendFile(usageFileFor(dataDir, new Date(record.at)), JSON.stringify(record) + "\n", { mode: 0o600 });
+  listChanged("usage");
 }
 
 export async function flushUsageLedger(dataDir: string): Promise<void> {

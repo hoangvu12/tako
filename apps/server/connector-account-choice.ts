@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "./list-changes.ts";
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { DATA_DIR } from "./config.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
@@ -40,6 +41,7 @@ export function writeAccountChoices(choices: AccountChoices, dir: string): void 
   const temporary = `${file(dir)}.${process.pid}.tmp`;
   writeFileSync(temporary, JSON.stringify(choices, null, 2), { mode: 0o600 });
   renameSync(temporary, file(dir));
+  listChanged("connected-apps");
   for (const listener of listeners) { try { listener(); } catch {} }
 }
 

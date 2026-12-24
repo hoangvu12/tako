@@ -14,7 +14,7 @@ import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
 import { UsageMeterRow } from "../native/UsageMeter";
 import { answeringModel, ownModel, useThreadBackup } from "@/lib/thread-backup";
-import { setVoicePrefs, useVoicePrefs, VOICE_LANGUAGES, VOICE_SPEEDS } from "./voice-prefs";
+import { VOICE_LANGUAGES, VOICE_SPEEDS } from "../../../../../packages/shared/voice-chat";
 import { useCallPrefs } from "@/lib/voice-call/prefs";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
@@ -80,9 +80,8 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   const { state } = useStore();
   const tts = state.config?.tts;
   const voices = useVoiceOptions(bot, Boolean(tts?.configured)) ?? [];
-  const prefs = useVoicePrefs(bot.id);
   const globalSpeed = useCallPrefs().speed;
-  const speed = prefs.speed ?? String(globalSpeed);
+  const speed = bot.voiceSpeed ?? String(globalSpeed);
   const speeds = (VOICE_SPEEDS as readonly string[]).includes(speed) ? VOICE_SPEEDS : [...VOICE_SPEEDS, speed].sort((a, b) => Number(a) - Number(b));
   // grok names the voice a bot speaks with by default, so the default row wears that voice's name
   const fallback = tts?.voice ? voices.find((entry) => entry.id === tts.voice) : undefined;
@@ -103,16 +102,16 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           aria-label={t("botPanel.voice.speed")}
           value={speed}
           options={speeds.map((value) => ({ value, label: `${value}x` }))}
-          onChange={(next: string) => setVoicePrefs(bot.id, { speed: next })}
+          onChange={(next: string) => patch({ voiceSpeed: next })}
         />
       </PillRow>
       <PillRow row="language" label={t("botPanel.voice.language")}>
         <SelectPill
           data-panel-select="language"
           aria-label={t("botPanel.voice.language")}
-          value={prefs.language ?? "auto"}
+          value={bot.voiceLanguage ?? "auto"}
           options={VOICE_LANGUAGES.map(([code, name]) => ({ value: code, label: name }))}
-          onChange={(language: string) => setVoicePrefs(bot.id, { language })}
+          onChange={(language: string) => patch({ voiceLanguage: language })}
         />
       </PillRow>
     </Card>

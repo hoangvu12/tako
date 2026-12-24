@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "./list-changes.ts";
 import { HELD_SECRET_MASK } from "../../packages/shared/redact.ts";
 import { LOGIN_FIELD_MAX, LOGIN_HOSTS_MAX, loginMatchesHost, loginSite, loginUsableBy, type LoginBots, type LoginPlace, type LoginSummary } from "../../packages/shared/logins.ts";
 import { writeFileAtomic } from "./atomic.ts";
@@ -163,6 +164,7 @@ export class LoginStore {
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = { ...parsed, logins: parsed.logins.map(fromDisk) };
     this.version++;
+    listChanged("logins");
   }
 
   exportAll(): DiskFile { const data = this.read(); return { ...data, logins: data.logins.map(toDisk) }; }

@@ -31,7 +31,8 @@ export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived;
   );
 }
 
-type ProfileField = "name" | "title" | "description";
+const PROFILE_FIELDS = ["name", "title", "description"] as const;
+type ProfileField = (typeof PROFILE_FIELDS)[number];
 
 export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
   const { state, dispatch } = useStore();
@@ -71,13 +72,17 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
   onSave: (patch: Partial<Pick<Bot, ProfileField>>) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(bot.name);
-  const [title, setTitle] = useState(bot.title ?? "");
-  const [description, setDescription] = useState(bot.description ?? "");
-  const patch: Partial<Pick<Bot, ProfileField>> = {};
-  if (name.trim() && name !== bot.name) patch.name = name;
-  if (title !== (bot.title ?? "")) patch.title = title;
-  if (description !== (bot.description ?? "")) patch.description = description;
+  const [opened] = useState({ name: bot.name, title: bot.title ?? "", description: bot.description ?? "" });
+  const [name, setName] = useState(opened.name);
+  const [title, setTitle] = useState(opened.title);
+  const [description, setDescription] = useState(opened.description);
+  const changed = (values: Partial<Record<ProfileField, string>>) => Object.fromEntries(
+    PROFILE_FIELDS.flatMap((field) => {
+      const value = values[field] ?? "";
+      return value === opened[field] || (field === "name" && !value.trim()) ? [] : [[field, value]];
+    }),
+  );
+  const patch = changed({ name, title, description });
   return (
     <FormDialog
       data-panel-modal="identity-form"
@@ -90,7 +95,7 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
           {
             id: "name",
             label: t("botPanel.ui.botSettingsIdentityName"),
-            value: bot.name,
+            value: opened.name,
             required: true,
             maxLength: BOT_PROFILE_LIMITS.name,
             autoFocus: focus === "name",
@@ -98,7 +103,7 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
           {
             id: "title",
             label: t("botPanel.ui.botSettingsIdentityTitle"),
-            value: bot.title ?? "",
+            value: opened.title,
             placeholder: t("botPanel.ui.botSettingsIdentityTitlePlaceholder"),
             maxLength: BOT_PROFILE_LIMITS.title,
             autoFocus: focus === "title",
@@ -106,7 +111,7 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
           {
             id: "description",
             label: t("botPanel.sheet.blurb"),
-            value: bot.description ?? "",
+            value: opened.description,
             placeholder: t("botPanel.sheet.blurbHint"),
             kind: "multiline",
             maxLength: BOT_PROFILE_LIMITS.description,
@@ -114,13 +119,7 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
           },
         ],
         onSaved: (values) => {
-          const nextName = values.name ?? "";
-          const nextTitle = values.title ?? "";
-          const nextDescription = values.description ?? "";
-          const nextPatch: Partial<Pick<Bot, ProfileField>> = {};
-          if (nextName.trim() && nextName !== bot.name) nextPatch.name = nextName;
-          if (nextTitle !== (bot.title ?? "")) nextPatch.title = nextTitle;
-          if (nextDescription !== (bot.description ?? "")) nextPatch.description = nextDescription;
+          const nextPatch = changed(values);
           if (Object.keys(nextPatch).length > 0) onSave(nextPatch);
         },
       }}
