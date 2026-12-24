@@ -11,10 +11,12 @@ import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
 import { uploadableFiles } from "../../browser-upload.ts";
 import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
+import type { WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
 import { agentBrowserProgram } from "../agent-browser-program.ts";
+import { REFUSAL_TEXT } from "../egress/policy.ts";
 import type { PersonsDesktop } from "../extension-setup/extension-setup.ts";
 import { botAddress, type OpenBrowser } from "./address.ts";
 import type { TabAction, TabView } from "./device-tab-view.ts";
@@ -22,6 +24,7 @@ import { uploadsOf } from "./device-uploads.ts";
 
 const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
+const NEW_ADDRESSES_MS = 1_000;
 const CLOSE_TOOL = "agent_browser_close";
 const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
 
@@ -32,31 +35,38 @@ const CLOSED = "Your tabs in the person's browser are closed.";
 const NOT_THERE = "The bot isn't working in this browser now.";
 
 class NothingRan extends Error {}
+const nothingRan = (error: Error): never => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); };
 
 interface Engine { spec: BrowserSpawnSpec; tabs: Cdp }
-interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean; downloads: ReturnType<typeof downloadsOf> }
+interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean; news: ReturnType<typeof newsOf> }
 
 const shortHash = (text: string, length: number) => createHash("sha256").update(text).digest("hex").slice(0, length);
 
-/** What a chat's tabs download, for the chat's next answer. */
-function downloadsOf() {
+/** What happened in a chat's tabs, for the chat's next answer. */
+function newsOf() {
   const running = new Map<unknown, unknown>();
   const ended: string[] = [];
   return {
     hear({ method, params = {} }: CdpEvent): void {
+      if (method === "Tako.notOpened") {
+        const line = `${new URL(String(params.url)).host} wasn't opened (blocked: ${REFUSAL_TEXT.dusk}).`;
+        if (!ended.includes(line)) ended.push(line);
+      }
       if (method === "Browser.downloadWillBegin") running.set(params.guid, params.suggestedFilename);
       if (method !== "Browser.downloadProgress" || params.state === "inProgress") return;
       ended.push(params.filePath ? `Downloaded on this computer: ${params.filePath}. attach_file gives it to the person.` : `The download of ${running.get(params.guid)} didn't finish.`);
       running.delete(params.guid);
     },
-    news: () => [...ended.splice(0), ...[...running.values()].map((name) => `${name} is still downloading.`)],
+    tell: () => [...ended.splice(0), ...[...running.values()].map((name) => `${name} is still downloading.`)],
   };
 }
 
 /** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
  * extension's relay. */
-export function createDeviceBrowser({ dataDir, personsBrowser }: {
+export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }: {
   dataDir: string;
+  /** As they are now: some come and go with the programs Tako runs. */
+  takosAddresses(): WebAddresses;
   personsBrowser: {
     /** The browser the person uses, when it is open and has the extension. */
     connected(desktop: PersonsDesktop): Promise<OpenBrowser | null>;
@@ -90,6 +100,9 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
   const closeEngine = (session: string, { command, env }: BrowserSpawnSpec) => closeBrowserSession(command, browserRuntimeEnv({ ...env, AGENT_BROWSER_SESSION: session }), CLOSE_MS);
   const tabsOf = async ({ tabs }: Engine) => (await tabs.send("Target.getTargets")).targetInfos as Array<{ targetId: string }>;
 
+  /** Security: a page of Tako takes orders from whoever shows it, so no bot's tab gets to one. */
+  const keepFromTako = ({ tabs }: Engine) => tabs.send("Tako.closeAddresses", takosAddresses());
+
   async function closeTabs(engine: Engine): Promise<void> {
     for (const { targetId } of await tabsOf(engine)) await engine.tabs.send("Target.closeTarget", { targetId });
   }
@@ -109,7 +122,7 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
     const tabs = await connectCdp(address, CONNECT_MS, {
       event: (event) => {
         if (event.method === "Tako.stopped") tellStopped([work.chat]);
-        work.downloads.hear(event);
+        work.news.hear(event);
       },
       closed: () => void letGo(work),
     });
@@ -125,7 +138,7 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
     const session = sessionOf(chat);
     const known = works.get(session);
     if (known) return known;
-    const work = { chat, session, began: false, downloads: downloadsOf() } as Work;
+    const work = { chat, session, began: false, news: newsOf() } as Work;
     work.engine = start(work, botName);
     works.set(session, work);
     work.engine.catch(() => { if (works.get(session) === work) works.delete(session); });
@@ -166,16 +179,18 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
       if ("error" in files) return inWords(files.error);
     }
     const work = workOf(chat, botName);
-    const engine = await work.engine.catch((error: Error) => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); });
+    const engine = await work.engine.catch(nothingRan);
     if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
     if (tool === CLOSE_TOOL || tool === RESTART_TOOL) {
       await closeChat(chat);
       return { content: [{ type: "text", text: CLOSED }], isError: false };
     }
     work.began = true;
-    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: args }, () => signal.throwIfAborted());
+    await keepFromTako(engine).catch(nothingRan);
+    const keeping = setInterval(() => { keepFromTako(engine).catch(() => {}); }, NEW_ADDRESSES_MS);
+    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: args }, () => signal.throwIfAborted()).finally(() => clearInterval(keeping));
     const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
-    const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.downloads.news()];
+    const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.news.tell()];
     return { content: [...content, ...news.map((text) => ({ type: "text" as const, text }))], isError: isError === true };
   }
 

@@ -651,6 +651,8 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     }
     // Redeeming a stream ticket does not renew: an unattended open stream must not keep a session alive.
     if (via !== "ticket") options.sessions.renew(session.id);
+    const origin = via === "cookie" ? requestOrigin(req) : null;
+    if (origin && URL.canParse(origin) && !isLoopbackHost(new URL(origin).host)) options.sessions.noteOpenedAt(session.id, new URL(origin).host);
     return { auth: { kind: "session", session, via, scopes: session.scopes }, status: 401, error: "" };
   }
 

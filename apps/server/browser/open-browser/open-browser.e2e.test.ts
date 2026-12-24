@@ -1,12 +1,12 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, get, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
-import { browserEngineStatus } from "../../browser-engine.ts";
+import { agentBrowserStreamPorts, browserEngineStatus } from "../../browser-engine.ts";
 import { findChrome, launchPipeChrome, type PipeChrome } from "../../testing/chrome-pipe.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
@@ -59,7 +59,10 @@ async function answerSite(): Promise<void> {
       sent.push({ name: String(form.get("name")), city: String(form.get("city")), file: paper.name, text: await paper.text() });
       return void res.writeHead(303, { location: "/sent" }).end();
     }
-    const page = PAGES[req.url ?? ""];
+    const { pathname, searchParams } = new URL(req.url!, origin);
+    const to = searchParams.get("to");
+    if (pathname === "/redirect") return void res.writeHead(302, { location: to! }).end();
+    const page = pathname === "/frame" ? `<title>Frame</title><iframe src="${to}"></iframe>` : pathname === "/opener" ? `<title>Opener</title><button onclick="open('${to}')">Open</button>` : PAGES[pathname];
     res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(page);
   });
   await new Promise<void>((listening) => site.listen(0, "127.0.0.1", listening));
@@ -220,6 +223,35 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect((await tabs()).map(({ url }) => new URL(url).pathname).sort()).toEqual(expect.arrayContaining(["/person", "/sent"]));
     expect((await second.use("get_title")).text).toContain("Sent");
     await Promise.all([first.end(), second.end()]);
+  });
+
+  it("gets to no page of Tako, whatever leads there", async () => {
+    const [ira, jo] = [await botOnDesk("Ira"), await botOnDesk("Jo")];
+    const { use, end } = await startTurn(ira, "Look around");
+    const notOpened = (address: string) => expect.stringContaining(`${new URL(address).host} wasn't opened (blocked: Tako's own service).`);
+    await afterTheYes(ira, use("open", { url: `${origin}/form` }));
+
+    const before = agentBrowserStreamPorts({ XDG_RUNTIME_DIR: scratch });
+    const other = await startTurn(jo, "Look at the form");
+    await afterTheYes(jo, other.use("open", { url: `${origin}/form` }));
+    const [started] = agentBrowserStreamPorts({ XDG_RUNTIME_DIR: scratch }).filter((port) => !before.includes(port));
+    const engineOfJo = `http://localhost:${started}/`;
+
+    for (const address of [`${home.url}/`, engineOfJo]) expect((await use("open", { url: address })).text).toEqual(notOpened(address));
+    for (const way of ["redirect", "frame"]) expect((await use("open", { url: `${origin}/${way}?to=${engineOfJo}` })).text, way).toEqual(notOpened(engineOfJo));
+    await use("open", { url: `${origin}/opener?to=${engineOfJo}` });
+    let told = (await use("click", { selector: "button" })).text;
+    await soon(async () => (told += (await use("tab_list")).text)).toEqual(notOpened(engineOfJo));
+    expect((await use("eval", { script: `fetch("${engineOfJo}", { mode: "no-cors" }).then(() => "reached", () => "failed")` })).text).toContain("failed");
+
+    const front = "tako-front.localhost:4321";
+    const paired = (await api("POST", "auth/pairing", { label: "Browser", scopes: ["admin", "client"] })).body.code;
+    const signedIn = await fetch(`${home.url}/api/auth/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: paired, label: "Browser", cookie: true }) });
+    const [cookie] = signedIn.headers.getSetCookie()[0]!.split(";");
+    get(`${home.url}/api/bots`, { headers: { host: front, cookie } }, (response) => response.resume());
+    await soon(async () => (await use("open", { url: `http://${front}/` })).text).toEqual(notOpened(`http://${front}/`));
+    expect(await use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
+    await Promise.all([end(), other.end()]);
   });
 
   it("goes on after a page that shows an alert", async () => {

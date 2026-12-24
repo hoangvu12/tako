@@ -160,6 +160,8 @@ export class BotConnection {
       case "Target.closeTarget":
         await this.#requireOwn(params.targetId);
         return this.#ask(method, { targetId: params.targetId });
+      case "Tako.closeAddresses":
+        return this.#ask(method, { ports: params.ports, hosts: params.hosts });
       default:
         throw new Refusal(`${method} is not available in the person's browser`);
     }

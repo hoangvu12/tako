@@ -13,6 +13,7 @@ import { startDeviceControl, type DeviceBrowser } from "./device-control.ts";
 const BOT = { id: "ada", name: "Ada", color: "#c4a1ff" };
 const OPEN = { bot: BOT, chat: "letters", turn: "turn-1", tool: "agent_browser_open", arguments: { url: "https://example.com" } };
 const done = { content: [{ type: "text" as const, text: "done" }], isError: false };
+const takosAddresses = () => ({ ports: [], hosts: [] });
 const { signal } = new AbortController();
 
 let dataDir: string;
@@ -110,7 +111,7 @@ describe("the extension's setup before a call", () => {
   function deviceThatSetsUp(add: (signal: AbortSignal) => Promise<unknown>) {
     const connected = async () => openBrowsers(addresses())[0] ?? null;
     const setUp = async (signal: AbortSignal) => { await add(signal); return (await connected())!; };
-    const browser = createDeviceBrowser({ dataDir, personsBrowser: { connected, setUp } });
+    const browser = createDeviceBrowser({ dataDir, takosAddresses, personsBrowser: { connected, setUp } });
     const call: DeviceBrowser["call"] = async (turn, ...more) => await connected() ? { content: [{ type: "text", text: `worked for ${turn.chat}` }], isError: false } : browser.call(turn, ...more);
     return { ...device(call, browser.setupFor), turnOver: browser.done };
   }
@@ -141,7 +142,7 @@ describe("the extension's setup before a call", () => {
   it("isn't needed to go on in a later turn with a tab that is still open", async () => {
     browserConnects();
     const connected = async () => openBrowsers(addresses())[0] ?? null;
-    const { setupFor, call } = createDeviceBrowser({ dataDir, personsBrowser: { connected, setUp: () => Promise.reject(new Error("not asked for")) } });
+    const { setupFor, call } = createDeviceBrowser({ dataDir, takosAddresses, personsBrowser: { connected, setUp: () => Promise.reject(new Error("not asked for")) } });
     const { control } = device(call, setupFor);
     await control.allow("pc", BOT.id, OPEN.chat, "chat");
     const title = await control.call("pc", { ...OPEN, tool: "agent_browser_get_title", arguments: {} }, signal);

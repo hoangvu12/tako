@@ -29,6 +29,8 @@ const kept = new Map();
 const opening = new Map();
 const looked = new Map();
 const lastAct = new Map();
+let takosAddresses = [];
+let lastBlocking = Promise.resolve();
 
 class Refusal extends Error {
   constructor(code, message) {
@@ -42,7 +44,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const restored = restore();
 
 async function restore() {
-  const saved = await chrome.storage.session.get(["owners", "groups"]);
+  const saved = await chrome.storage.session.get(["owners", "groups", "takosAddresses"]);
+  takosAddresses = saved.takosAddresses ?? [];
   for (const [targetId, owner] of saved.owners ?? []) owners.set(targetId, owner);
   for (const [bot, byWindow] of saved.groups ?? []) groups.set(bot, byWindow);
   // The browser keeps an ended service worker's debugger attached, and refuses to attach the same extension twice.
@@ -50,7 +53,7 @@ async function restore() {
 }
 
 function save() {
-  chrome.storage.session.set({ owners: [...owners], groups: [...groups] });
+  chrome.storage.session.set({ owners: [...owners], groups: [...groups], takosAddresses });
   showState();
 }
 
@@ -195,6 +198,8 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
     case "Target.closeTarget":
       await closeTab(owners.get(params.targetId).tabId);
       return { success: true };
+    case "Tako.closeAddresses":
+      return closeAddresses(params);
   }
 }
 
@@ -202,7 +207,7 @@ const stoppedByPerson = () => new Refusal(STOPPED, "The person pressed Cancel on
 
 async function tabsOf(bot) {
   return (await chrome.debugger.getTargets())
-    .filter(({ id, type, tabId }) => type === "page" && tabId !== undefined && owners.get(id)?.bot === bot)
+    .filter(({ id, type, tabId }) => type === "page" && tabId !== undefined && owners.get(id)?.bot === bot && !owners.get(id).unchecked)
     .map(({ id, type, title, url, attached: isAttached }) => ({ targetId: id, type, title, url, attached: isAttached, canAccessOpener: false }));
 }
 
@@ -216,9 +221,12 @@ async function targetOfTab(tabId) {
 }
 
 async function createTab({ url, group }, bot) {
-  const tab = await chrome.tabs.create({ url, active: false });
+  // A rule names the tabs it is for, so a tab goes to its address once the rules know it.
+  const tab = await chrome.tabs.create({ url: "about:blank", active: false });
   const targetId = await targetOfTab(tab.id);
   owners.set(targetId, { tabId: tab.id, bot });
+  await blockTakoInBotsTabs();
+  if (url !== "about:blank") await chrome.tabs.update(tab.id, { url });
   // Chrome refuses to group tabs while the person drags one.
   await joinGroup(tab, group, bot).catch(() => {});
   save();
@@ -265,10 +273,67 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId,
     if (tab.active) showPersonsTab(tab.windowId, tabId);
   }
   const targetId = await targetOfTab(tabId);
-  owners.set(targetId, { tabId, bot: opener.bot });
+  const own = { tabId, bot: opener.bot, unchecked: true };
+  owners.set(targetId, own);
+  await blockTakoInBotsTabs();
+  if (await closeIfItShowsTako(own)) return;
+  delete own.unchecked;
   save();
   tellOwner("Target.targetCreated", targetId);
   if (!personIsThere) await putBeside(tab, openerTab);
+});
+
+const isTakos = (url) => takosAddresses.some((address) => new RegExp(address).test(url));
+const ownerOf = (tabId) => [...owners.values()].find((owner) => owner.tabId === tabId);
+
+async function closeAddresses({ ports, hosts }) {
+  const now = [
+    ...ports.map((port) => `^(http|ws)s?://[^/]*:${port}/`),
+    ...hosts.map((host) => `^(http|ws)s?://([^/]*@)?${host.replace(/[.[\]]/g, "\\$&")}/`),
+  ];
+  if (String(now) === String(takosAddresses)) return;
+  takosAddresses = now;
+  save();
+  await blockTakoInBotsTabs();
+  for (const own of owners.values()) await closeIfItShowsTako(own);
+}
+
+function blockTakoInBotsTabs() {
+  lastBlocking = lastBlocking.catch(() => {}).then(async () => {
+    const tabIds = [...owners.values()].map(({ tabId }) => tabId);
+    const resourceTypes = Object.values(chrome.declarativeNetRequest.ResourceType);
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: (await chrome.declarativeNetRequest.getSessionRules()).map(({ id }) => id),
+      addRules: tabIds.length === 0 ? [] : takosAddresses.map((regexFilter, i) => ({ id: i + 1, action: { type: "block" }, condition: { regexFilter, tabIds, resourceTypes } })),
+    });
+  });
+  return lastBlocking;
+}
+
+async function closeIfItShowsTako(own) {
+  const shown = (await chrome.webNavigation.getAllFrames({ tabId: own.tabId }))?.find(({ url, errorOccurred }) => !errorOccurred && isTakos(url));
+  if (shown) await closeForTako(own, shown.url);
+  return shown !== undefined;
+}
+
+async function closeForTako(own, url) {
+  tellNotOpened(own, url);
+  await closeTab(own.tabId).catch(() => {});
+}
+
+const tellNotOpened = ({ bot }, url) => tellEveryone({ method: "Tako.notOpened", params: { url }, bot });
+
+// A page can be on its way in a new tab before the tab has its rule.
+chrome.webNavigation.onCommitted.addListener(async ({ tabId, url }) => {
+  await restored;
+  const own = ownerOf(tabId);
+  if (own && isTakos(url)) await closeForTako(own, url);
+});
+
+chrome.webNavigation.onErrorOccurred.addListener(async ({ tabId, url, error }) => {
+  await restored;
+  const own = ownerOf(tabId);
+  if (own && error === "net::ERR_BLOCKED_BY_CLIENT" && isTakos(url)) tellNotOpened(own, url);
 });
 
 async function putBeside(tab, opener) {
