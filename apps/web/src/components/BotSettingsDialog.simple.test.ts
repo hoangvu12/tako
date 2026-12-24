@@ -483,17 +483,29 @@ describe("the avatar editor", () => {
     expect(rendered.html).not.toContain("Silver character color");
   });
 
-  it("switches back to the mascot when a look is picked over a picture", () => {
+  describe("on a bot with its own picture", () => {
     const bot = makeBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "circle" });
-    pickLook(editor(bot), "cape");
-    expect(patch).toHaveBeenLastCalledWith({ look: "cape", avatarCrop: "mascot" });
-  });
+    const noPicture = { avatarUrl: null, avatarCrop: "mascot", avatarZoom: 1, avatarFocusX: 0.5, avatarFocusY: 0.5 };
 
-  it("shows only the character shapes and colors: no tabs, generator, upload or reset", () => {
-    const rendered = editor(makeBot());
-    expect(rendered.html).not.toContain("data-avatar-tab");
-    expect(rendered.html).not.toContain("data-avatar-reset");
-    expect(rendered.html).not.toContain("data-avatar-drop");
+    it("keeps the picture until a picked look is set", () => {
+      expect(find(editor(bot), "data-avatar-set").props.disabled).toBe(true);
+      pickLook(editor(bot), "cape");
+      expect(patch).not.toHaveBeenCalled();
+      click(find(editor(bot), "data-avatar-set"));
+      expect(patch).toHaveBeenLastCalledWith({ look: "cape", ...noPicture });
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("keeps the picture when the color changes", () => {
+      click(find(editor(bot), "aria-label", "Blue character color"));
+      expect(patch).toHaveBeenLastCalledWith({ color: "blue" });
+    });
+
+    it("takes only the picture away with Remove picture", () => {
+      click(find(editor(bot), "data-avatar-remove"));
+      expect(patch).toHaveBeenLastCalledWith(noPicture);
+      expect(has(editor(makeBot()), "data-avatar-remove")).toBe(false);
+    });
   });
 
   it("closes on Escape without letting the dialog close settings", () => {

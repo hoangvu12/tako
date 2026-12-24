@@ -11,6 +11,7 @@ export function isKeyForChat(pane: Element | null, target: EventTarget | null): 
 }
 
 export function isDropForChat(pane: Element | null, target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest("[data-takes-drops]")) return false;
   if (!pane) return true;
   const under = chatAt(target);
   return under ? under === pane : isMainChat(pane);

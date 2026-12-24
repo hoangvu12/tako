@@ -91,7 +91,7 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#f5f5f5] opacity-0 transition-opacity duration-[140ms] ease-[ease] group-hover:opacity-100 group-focus-visible:opacity-100 group-focus-within:opacity-100 group-aria-expanded:opacity-100 touch:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#f5f5f5] opacity-0 transition-opacity duration-[140ms] ease-[ease] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100 touch:opacity-100 motion-reduce:transition-none"
         >
           <Icon name="pencil" size={14} />
         </span>

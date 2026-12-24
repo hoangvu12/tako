@@ -217,7 +217,7 @@ export function BotMark({ bot, size, state, animated, awake = false, shown, inde
   }, [cheer, alive, index]);
 
   const face = bot.avatar
-    ? <img className="amb-photo" src={bot.avatar} alt="" width={size} height={size} draggable={false} style={{ borderRadius: Math.round(size * 0.3) }} />
+    ? <img className="amb-photo" src={bot.avatar} alt="" width={size} height={size} draggable={false} style={{ borderRadius: "50%" }} />
     : (
       <MausAvatar
         ref={mark}

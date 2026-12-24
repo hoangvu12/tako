@@ -52,7 +52,7 @@ export function framingOnPicture(size: PictureSize, framing: PhotoFraming): Phot
   return { x: within(framing.x, size.naturalWidth), y: within(framing.y, size.naturalHeight), zoom };
 }
 
-export async function storeProfilePhoto({ picture, framing }: ProfilePhoto): Promise<string> {
+export async function storeProfilePhoto({ picture, framing }: ProfilePhoto, { type = "image/webp", threadId }: { type?: "image/webp" | "image/png"; threadId?: string } = {}): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = PHOTO_STORED_SIDE;
   canvas.height = PHOTO_STORED_SIDE;
@@ -60,10 +60,10 @@ export async function storeProfilePhoto({ picture, framing }: ProfilePhoto): Pro
   if (!context) throw new Error("canvas-unavailable");
   const { left, top, side } = keptSquare(picture, framing);
   context.drawImage(picture, left, top, side, side, 0, 0, PHOTO_STORED_SIDE, PHOTO_STORED_SIDE);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.9));
   if (!blob) throw new Error("image-encode-failed");
   // Safari encodes no WebP and answers with a PNG, so the type is the blob's own
-  const stored = await imageAttachmentFromFile(new File([blob], "profile-photo", { type: blob.type }));
+  const stored = await imageAttachmentFromFile(new File([blob], "profile-photo", { type: blob.type }), undefined, { threadId });
   const url = stored && botAvatarUrlFromStoredPath(stored.path);
   if (!url) throw new Error("photo-not-stored");
   return url;

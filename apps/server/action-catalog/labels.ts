@@ -72,7 +72,7 @@ export const ACTION_LABELS = {
   "bot.soul-discard-file": ["botIdentity.soul.keepSaved"],
   "bot.history-rollback": { noControl: "no screen lists earlier instructions" },
   "bot.set-color": ["botPanel.avatar.colors", ["botPanel.avatar.edit", "botPanel.avatar.colour"]],
-  "bot.set-avatar": { noControl: "the card that uploads or crops a picture is no longer opened" },
+  "bot.set-avatar": [["botPanel.avatar.edit", "botPanel.avatar.tabUpload"], "botPanel.avatar.remove"],
   "bot.set-look": [["botPanel.avatar.edit", "botPanel.avatar.item"], ["botPanel.avatar.edit", "botPanel.avatar.body"]],
   "bot.avatar-generate": { noControl: "the card that generates an avatar is no longer opened" },
   "bot.set-reply-style": { noControl: "the page with the reply style is no longer opened" },
