@@ -164,7 +164,7 @@ export function appliedLines(card: OptionCardData): EventLine[] {
     const operation = routine.operation;
     const name = routine.undo?.name ?? (operation.action === "create" ? operation.routine.name : "");
     const when = routine.undo?.schedule && operation.action !== "pause" && operation.action !== "delete" && operation.action !== "run_now"
-      ? plainWhen(routine.undo.schedule) : "";
+      ? (operation.action === "create" && operation.routine.probe?.event?.says) || plainWhen(routine.undo.schedule) : "";
     return [forBot(quiet(glyph("clock"), routineWords(operation.action, name), when), operation.forBot)];
   }
   const wait = card.waitRequest;

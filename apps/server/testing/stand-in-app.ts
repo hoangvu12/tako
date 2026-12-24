@@ -17,6 +17,7 @@ export interface StandInApp {
   key: { address: string; token: string };
   notes: { id: string; text: string }[];
   mails: Record<string, unknown>[];
+  hooks: { id: string; url: string }[];
   requests: { method: string; path: string; headers: IncomingMessage["headers"] }[];
   acceptOnlyToken(token: string): void;
   close(): Promise<void>;
@@ -34,6 +35,7 @@ export async function startStandInApp(): Promise<StandInApp> {
   const notes: StandInApp["notes"] = [{ id: "1", text: "First note" }];
   const mails: StandInApp["mails"] = [];
   const requests: StandInApp["requests"] = [];
+  const hooks: StandInApp["hooks"] = [];
   const server = createServer(async (request, response) => {
     const path = request.url ?? "/";
     const answer = (status: number, body: unknown) => { response.writeHead(status, { "content-type": "application/json" }); response.end(JSON.stringify(body)); };
@@ -52,6 +54,9 @@ export async function startStandInApp(): Promise<StandInApp> {
     if (path === "/mails") { mails.push(body); return answer(200, { id: `mail-${mails.length}` }); }
     if (path === "/notes" && request.method === "GET") return answer(200, notes);
     if (path === "/notes") { const note = { id: String(notes.length + 1), ...body } as StandInApp["notes"][number]; notes.push(note); return answer(200, note); }
+    if (path === "/hooks") { const hook = { id: `hook-${hooks.length + 1}`, url: String(body.url) }; hooks.push(hook); return answer(200, hook); }
+    const hookAt = hooks.findIndex((hook) => path === `/hooks/${hook.id}`);
+    if (hookAt >= 0) { hooks.splice(hookAt, 1); return answer(200, { ok: true }); }
     const at = notes.findIndex((note) => path === `/notes/${note.id}`);
     if (at < 0) return answer(404, { error: { message: "There is no such thing." } });
     if (request.method === "DELETE") notes.splice(at, 1);
@@ -75,6 +80,14 @@ export async function startStandInApp(): Promise<StandInApp> {
       { name: "custom_api_call", label: "Custom API Call", about: "Calls any path of the service.", effect: "write", raw: true },
     ],
   };
+  const events: Catalog["events"] = {
+    "stand-in": [
+      { name: "new_note", label: "New Note", about: "A note was added.", way: "check" },
+      { name: "note_added", label: "Note Added", about: "The app says a note was added.", way: "push" },
+      { name: "pasted", label: "Pasted Address", about: "The person pastes the address.", way: "by-hand" },
+      { name: "owner_only", label: "For the Owner", about: "Goes to the app's owner.", way: "owner" },
+    ],
+  };
   const addressField = { name: "address", label: "Address", kind: "text", required: true } as const;
   const catalog: Catalog = {
     apps: [{
@@ -84,13 +97,14 @@ export async function startStandInApp(): Promise<StandInApp> {
       signIn: { authorizeUrl: "{address}/authorize", tokenUrl: "{address}/token", scopes: ["notes"], pkce: true, parameters: { access_type: "offline", prompt: "consent" } },
       files: [{ unpackInto: "", url: `${address}/package.tgz`, integrity: `sha512-${createHash("sha512").update(archive).digest("base64")}` }],
     }],
-    actions,
+    actions, events,
   };
   writeFileSync(join(folder, "apps.json"), JSON.stringify(catalog.apps));
   writeFileSync(join(folder, "actions.json"), JSON.stringify(actions));
+  writeFileSync(join(folder, "events.json"), JSON.stringify(events));
 
   return {
-    catalog, catalogDir: folder, key: { address, token: TOKEN }, notes, mails, requests,
+    catalog, catalogDir: folder, key: { address, token: TOKEN }, notes, mails, hooks, requests,
     acceptOnlyToken: (next) => { token = next; },
     async close() {
       server.closeAllConnections();

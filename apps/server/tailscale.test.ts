@@ -8,7 +8,7 @@ describe("tailscale helpers", () => {
       BackendState: "Running",
       Self: { DNSName: "mini.tail1234.ts.net.", TailscaleIPs: ["100.64.0.7", "fd7a:115c:a1e0::7"] },
     }));
-    expect(status).toEqual({ cli: "/usr/bin/tailscale", dnsName: "mini.tail1234.ts.net", addresses: ["100.64.0.7", "fd7a:115c:a1e0::7"], backendState: "Running" });
+    expect(status).toEqual({ cli: "/usr/bin/tailscale", dnsName: "mini.tail1234.ts.net", addresses: ["100.64.0.7", "fd7a:115c:a1e0::7"], backendState: "Running", online: true });
     expect(parseTailscaleStatus("t", "{}")?.dnsName).toBeNull();
     expect(parseTailscaleStatus("t", "not json")).toBeNull();
   });

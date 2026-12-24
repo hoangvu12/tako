@@ -55,6 +55,7 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["DELETE /api/routines/:id", owner(routine)],
   ["POST /api/routines/:id/run", owner(routine)],
   ["GET /api/routines/:id/forecast", owner(routine)],
+  ["GET /api/routines/:id/event-choices", owner(routine)],
   ["POST /api/routine-runs/seen-all", several("seen-all")],
   ["POST /api/routine-runs/:id/cancel", owner(path("run", "id"))],
   ["* /api/routine-runs/:id/seen", owner(path("run", "id"))],

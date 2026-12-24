@@ -95,6 +95,7 @@ export async function startFakeApps(): Promise<FakeApps> {
     .map(([name, [label, effect]]) => ({ name, label, about: label, effect, ...(name === RAW ? { raw: true as const } : {}) }))]));
   writeFileSync(join(folder, "apps.json"), JSON.stringify(apps));
   writeFileSync(join(folder, "actions.json"), JSON.stringify(actions));
+  writeFileSync(join(folder, "events.json"), "{}");
 
   return Object.assign(fake, {
     catalogDir: folder, key: { address },

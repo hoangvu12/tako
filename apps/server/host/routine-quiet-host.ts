@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { createAllowance } from "../allowance.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { ledgerCost } from "../model-prices.ts";
-import { runAppScript, type ReadApp } from "../routine-app-script.ts";
+import { appsProbe, runAppScript, type ReadApp } from "../routine-app-script.ts";
+import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../routine-events.ts";
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
 import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
@@ -16,6 +17,7 @@ import { nextOccurrence } from "../routine-schedules.ts";
 import { createRoutineSelfCap } from "../routine-self-cap.ts";
 import { shapeNewRoutine, useWakingWindow } from "../routine-shape.ts";
 import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
+import type { PreparedEvent } from "../routine-event-request.ts";
 import type { Spend } from "../spend.ts";
 import { fetchPublicPage } from "../wait-probes.ts";
 import { createWakingHours } from "../waking-hours.ts";
@@ -47,6 +49,7 @@ export interface RoutineHostDeps {
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
   readApp: ReadApp;
+  appEvents: Pick<RoutineEventsDeps, "runEvent" | "wayOf" | "appName" | "instant">;
   /** Only a verification fixture sets this (control-dusk): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
 }
@@ -103,6 +106,17 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     },
   });
 
+  const events = createRoutineEvents({
+    dataDir: deps.dataDir, ...deps.appEvents,
+    routine: (id) => list().find((one) => one.id === id),
+    wake: (id) => { deps.routines()?.deferNextRun(id, Date.now(), true); },
+    scriptStartsOver: probes.startOver,
+    stuck: (routine, app, reason, count) => {
+      const thread = resultsThread(routine);
+      deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "could-not-check", name: routine.name }, deps.language(thread), "server.routine.eventStuck", { routine: routine.name, app, count, reason }));
+    },
+  });
+
   const selfCap = createRoutineSelfCap({
     run: (threadId) => deps.routines()?.runForThread(threadId) ?? null,
     usual: (routineId) => deps.spend.usualRunUsd(routineId),
@@ -126,11 +140,26 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     allowance,
     selfCap,
     wakingHours,
-    checks: (inner: RoutineChecks | undefined): RoutineChecks => withProbes(inner, probes),
+    checks: (inner: RoutineChecks | undefined): RoutineChecks => withEvents(withProbes(inner, probes), events, deps.appEvents.wayOf),
+    events,
+    recheckPushedRoutines(): void {
+      for (const { id, probe } of list()) if (probe?.event && deps.appEvents.wayOf(probe.event.app, probe.event.name) === "push") deps.routines()?.deferNextRun(id, Date.now(), true);
+    },
+    async listenForEvent(botId: string, routineId: string, { event, started, starts, hooksBase }: PreparedEvent): Promise<string> {
+      try {
+        if (started) await events.keepStart(routineId, event, started);
+        if (hooksBase) await events.signUp(routineId, botId, event, hooksBase);
+        return starts;
+      } catch (error) {
+        return `${deps.appEvents.appName(event.app)} didn't take Tako's address: ${(error as Error).message} The automation is saved, and Tako tries again every few minutes. ${list().find((one) => one.id === routineId)?.probe?.code ? "Until then your script reads it about once a minute." : "Until then it can't start."}`;
+      } finally {
+        deps.routines()?.deferNextRun(routineId, Date.now() + 60_000, true);
+      }
+    },
     tryAppScript: (botId: string, code: string) => runAppScript(botId, code, deps.readApp),
     keepTrialAsBaseline(routineId: string, output: string): void {
       const routine = list().find((one) => one.id === routineId);
-      if (routine?.probe?.kind === "apps") probes.keepBaseline(routine, output);
+      if (routine?.probe?.code) probes.keepBaseline({ ...routine, probe: appsProbe(routine.probe.code) }, output);
     },
     shape: <T>(input: T): T => shapeNewRoutine(input as never) as T,
     /** The person's quiet hours, which the waking hours new routines are shaped to leave out. */

@@ -14,6 +14,7 @@ export type ProcessEnd = RunnerAnswer | { do: "ended"; how: "stopped" | "too-lon
 export function askPackage(main: string, folder: string, request: RunnerRequest, options: { signal?: AbortSignal; timeLimitMs?: number; offLimits?: OffLimits[] } = {}): Promise<ProcessEnd> {
   return new Promise((resolve) => {
     if (options.signal?.aborted) return resolve({ do: "ended", how: "not-started" });
+    const asked = JSON.stringify({ ...request, offLimits: options.offLimits ?? [] } satisfies RunnerInput);
     const runner = realpathSync(RUNNER);
     const readable = [realpathSync(folder) + sep, runner, join(dirname(runner), "package.json"), join(realpathSync(SERVER_ROOT), "package.json")];
     const child = spawn(process.execPath, [
@@ -48,6 +49,6 @@ export function askPackage(main: string, folder: string, request: RunnerRequest,
     };
     child.once("error", () => { if (!started) settle(); });
     child.once("close", settle);
-    child.stdin.end(JSON.stringify({ ...request, offLimits: options.offLimits ?? [] } satisfies RunnerInput));
+    child.stdin.end(asked);
   });
 }

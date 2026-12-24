@@ -26,8 +26,10 @@ export function tailscaleCli(dataDir: string): string | null {
   return tailscaleCandidates().find((cli) => !isAbsolute(cli) || existsSync(cli)) ?? null;
 }
 
+export const cliCommand = (cli: string, args: string[]): [file: string, args: string[]] => /\.(?:ts|mjs|js)$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
+
 function runJson(cli: string, args: string[]): Promise<unknown> {
-  const [file, argv] = /\.(?:ts|mjs|js)$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
+  const [file, argv] = cliCommand(cli, args);
   return new Promise((resolve) => {
     execFile(file, argv, { timeout: 5_000, killSignal: "SIGKILL", windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: tailscaleEnvironment() }, (error, stdout) => {
       if (error) return resolve(NO_ANSWER);

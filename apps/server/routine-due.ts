@@ -23,7 +23,7 @@ export const missedError = (routine: CatchUp) => {
     : `This computer could not start the run within ${minutes} minutes of the scheduled time`;
 };
 
-type Due = Pick<Routine, "enabled" | "nextRunAt" | "checks" | "wakeAt" | "checkedAt"> & Partial<Pick<Routine, "timing" | "schedule">>;
+type Due = Pick<Routine, "enabled" | "nextRunAt" | "checks" | "wakeAt" | "checkedAt"> & Partial<Pick<Routine, "timing" | "schedule" | "probe">>;
 /** The latest a run may start: its time, or the end of its window when it may move. */
 const latestOf = (routine: Due): number | null => routine.nextRunAt == null ? null : routine.nextRunAt + (routine.schedule ? flexOf(routine as Pick<Routine, "timing" | "schedule" | "checks">) : 0);
 type Run = Pick<RoutineRun, "status" | "retryAt">;
@@ -34,13 +34,14 @@ const dueTimes = (routines: readonly Due[], runs: readonly Run[], now: number, c
   [...routines.filter((routine) => routine.enabled).map((routine) => routine.checks ? checksDue(routine) : at(routine)),
     ...runs.filter((run) => startsLater(run, now)).map((run) => run.retryAt)].filter((at): at is number => typeof at === "number");
 
+const onTime = (routine: Due) => routine.probe?.kind === "event" ? undefined : routine.wakeAt;
 /** On the desktop, plain checks run whenever the computer is awake and never keep it awake. */
-const meetingsDue = (routine: Due) => routine.wakeAt;
+const meetingsDue = onTime;
 /** A Cloud home wakes for its routines' checks exactly on their schedule (the routine's next check), or sooner when a
  * check has something to do on time. One already past stays due until the scheduler runs it. */
 const cloudChecksDue = (_now: number) => (routine: Due) => {
-  if (routine.nextRunAt == null || !routine.checks?.length) return routine.wakeAt;
-  return Math.min(routine.wakeAt ?? Infinity, routine.nextRunAt);
+  if (routine.nextRunAt == null || !routine.checks?.length) return onTime(routine);
+  return Math.min(onTime(routine) ?? Infinity, routine.nextRunAt);
 };
 
 /** Hold the desktop awake: a run that started (or waits on a person), or one due within the horizon. */

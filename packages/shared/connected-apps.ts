@@ -33,6 +33,17 @@ export interface AppActionListing {
   raw?: true;
 }
 
+/** How Tako hears of an event: `check` asks the app again and again; `push` signs an address up at the app; `by-hand` needs
+ * the person to paste that address into the app; `owner` goes only to whoever owns the app's sign-in. */
+export type AppEventWay = "check" | "push" | "by-hand" | "owner";
+
+export interface AppEventListing {
+  name: string;
+  label: string;
+  about: string;
+  way: AppEventWay;
+}
+
 export interface ConnectedAccount {
   id: string;
   app: string;
