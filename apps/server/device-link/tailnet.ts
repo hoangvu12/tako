@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { isAbsolute } from "node:path";
 
 import { searchPath, tailscaleCandidates, tailscaleEnvironment } from "./network-addresses.ts";
 import { findCliCandidates, throwawayWorkspace } from "../env-path.ts";
@@ -23,7 +22,7 @@ export function tailscaleCli(dataDir: string): string | null {
   const named = process.env.DUSK_TAILSCALE_CLI?.trim();
   if (named) return named;
   if (throwawayWorkspace(dataDir)) return null;
-  return tailscaleCandidates().find((cli) => !isAbsolute(cli) || existsSync(cli)) ?? null;
+  return tailscaleCandidates().find((cli) => existsSync(cli)) ?? "tailscale";
 }
 
 export const cliCommand = (cli: string, args: string[]): [file: string, args: string[]] => /\.(?:ts|mjs|js)$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
