@@ -71,6 +71,7 @@ function fixture(options: { threadLanguage?: (threadId: string) => string | unde
   const create = () => createAutomationReports({
     store, routines: () => manager, busy: (_botId, threadId) => busy.has(threadId),
     wrote: (_bot: BotRecord, threadId) => wrote.push(threadId),
+    ask: () => {},
     notify: (kind, _bot, threadId, detail) => notified.push({ kind, threadId, detail }),
     ...(options.threadLanguage ? { threadLanguage: options.threadLanguage } : {}),
   });

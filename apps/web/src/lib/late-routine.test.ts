@@ -27,7 +27,7 @@ describe("a routine that ran late or not at all on this computer", () => {
   });
 
   it("ignores a routine that is off, held, runs on the Cloud or waits for a limit reset", () => {
-    for (const patch of [{ enabled: false }, { heldFor: "no_engine" }, { runOn: "cloud" }, { schedule: { type: "limit_reset" } }]) {
+    for (const patch of [{ enabled: false }, { runOn: "cloud" }, { schedule: { type: "limit_reset" } }]) {
       expect(lateRoutineRun([{ ...routine, ...patch } as never], [run()], NOW), JSON.stringify(patch)).toBeNull();
     }
   });

@@ -21,7 +21,7 @@ export function routineSleep(
   runs: readonly SleepRun[],
   now: number,
 ): RoutineSleep | null | undefined {
-  if (!routines.some((routine) => routine.enabled && !routine.heldFor && routine.runOn === "maus")) return null;
+  if (!routines.some((routine) => routine.enabled && routine.runOn === "maus")) return null;
   if (wake === undefined) return undefined;
   if (!wake || wake.pluggedIn) return null;
   if (typeof wake.sleptAt === "number" && now - wake.sleptAt >= 0 && now - wake.sleptAt < SLEPT_FRESH_MS) return { reason: "slept" };

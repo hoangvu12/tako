@@ -23,7 +23,7 @@ const webhook: WebhookTrigger = { id: "h1", endpointId: "wh_abc", name: "Sales l
 const run = (id: string, status: RoutineRun["status"], extra: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning summary", target: "bot", botId: "scout", runOn: "maus",
   scheduledFor: now - 60_000, startedAt: now - 60_000, status, manual: false, threadId: "work", createdAt: now - 60_000, ...extra });
 
-const forecast = { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], runCosts: {}, spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } };
+const forecast = { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } };
 
 type Answer = (body: Record<string, unknown>) => unknown;
 let root: Root;
@@ -206,8 +206,20 @@ describe("a routine's tab", () => {
     expect(sent).toContainEqual({ type: "markRoutineRunSeen", runId: "bad" });
   });
 
+  it("lists the last three past runs as a time and a line nobody can press, and the rest behind Show all", async () => {
+    answers["GET /api/routines/r1/forecast"] = () => ({ ...forecast, usage: { week: { runs: 5, usd: 0.75, tokens: 1 }, month: { runs: 5, usd: 0.75, tokens: 1 } } });
+    const old = Array.from({ length: 5 }, (_, i) => run(`old-${i}`, "completed", { output: `Report ${i}.`, startedAt: now - (i + 1) * 60_000 }));
+    await open({ routineRuns: [run("busy", "running", { startedAt: now }), ...old] });
+    const rows = () => [...document.querySelectorAll<HTMLElement>("[data-routine-run]")];
+    expect(rows().map((row) => row.querySelector("time")!.nextSibling!.textContent)).toEqual(["Report 0.", "Report 1.", "Report 2."]);
+    expect(rows().some((row) => row.closest("button, a") || row.querySelector("button, a") || row.textContent!.includes("$"))).toBe(false);
+    await press("Show all 5");
+    expect(rows()).toHaveLength(5);
+    expect(text()).not.toContain("Show all");
+  });
+
   it("warns about a routine that uses far more than usual, and slows it with one press", async () => {
-    answers["GET /api/routines/r1/forecast"] = () => ({ runsPerWeek: 168, perRunUsd: 0.02, weekUsd: 3.4, shareOfWeek: null, warnings: ["spike"], runCosts: {}, spentUsd: 2, usage: { week: { runs: 96, usd: 1.92, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } } });
+    answers["GET /api/routines/r1/forecast"] = () => ({ runsPerWeek: 168, perRunUsd: 0.02, weekUsd: 3.4, shareOfWeek: null, warnings: ["spike"], spentUsd: 2, usage: { week: { runs: 96, usd: 1.92, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } } });
     await open({ routines: [hourly], routineRuns: [run("good", "completed", { output: "Three new emails." })] });
     expect(document.querySelector("[role=status]")!.textContent).toContain("Used far more today than it usually does.");
     expect(text()).toContain("$1.92");

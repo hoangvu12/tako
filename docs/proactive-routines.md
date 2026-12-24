@@ -17,6 +17,13 @@ There is no second bot and no separate watcher: the
 routine engine (`apps/server/routines.ts`) runs it like any other routine, on the
 desktop, headless and on a Cloud.
 
+## While the person is away
+
+After 7 days in which no device opened the app and the person wrote nothing,
+the main bot asks once, with a card, whether to keep the routines on. With no
+answer in 3 days it pauses every routine that is on and says so, and offers to
+turn them back on when the person returns (`apps/server/host/away-guard.ts`).
+
 ## Who owns it
 
 - **A new install.** Its first bot is Dusk, which is also its Chief. The

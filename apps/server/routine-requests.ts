@@ -8,6 +8,7 @@ import { normalizeCronSchedule, nextCronRuns } from "../../packages/shared/routi
 import { newId } from "./contracts.ts";
 import { UNDO_STALE, type DirectApply, type DirectApplyCheck } from "./direct-apply.ts";
 import { redactSecretsInText } from "./redact.ts";
+import type { ResolveRoutineRequestResult, UndoRoutineRequestResult } from "./routine-request-receipt.ts";
 import { appsInCode, MAX_CATCH_UP_MINUTES, runMinutesOf } from "../../packages/shared/routines.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import {
@@ -129,6 +130,7 @@ export interface ProposeRoutineRequestArgs {
   proposal: unknown;
   from?: { botId: string; name: string; color: string };
   suggested?: true;
+  fromOutside?: boolean;
   /** Caller/turn lease, checked synchronously right before the durable card append. */
   canCommit?: () => boolean;
 }
@@ -150,33 +152,6 @@ interface RoutineCardCopy {
   nextRunAt: number | null;
   tool: "schedule_routine" | "manage_routine";
 }
-
-export type ResolveRoutineRequestResult =
-  | { claimed: false; state: "not_found" }
-  | { claimed: true; state: "invalid"; error: string; status: number }
-  | { claimed: true; state: "already_settled"; behavior: string }
-  | { claimed: true; state: "denied" }
-  | {
-      claimed: true;
-      state: "applied";
-      action: RoutineRequestOperation["action"];
-      resultId: string;
-      settlementPending?: true;
-      message?: string;
-    };
-
-export type UndoRoutineRequestResult =
-  | { claimed: false }
-  | { claimed: true; state: "already_undone" }
-  | { claimed: true; state: "invalid"; error: string; status: number; stale?: true }
-  | {
-      claimed: true;
-      state: "undone";
-      action: RoutineRequestOperation["action"];
-      routineId: string;
-      restoredId?: string;
-      ownersBefore?: boolean;
-    };
 
 export class RoutineRequestError extends Error {
   readonly status: number;
@@ -1011,7 +986,7 @@ export class RoutineRequestService {
     if (!automatic) return proposal;
     let result: ResolveRoutineRequestResult;
     try {
-      result = this.resolve({ botId, threadId, requestId, behavior: "allow" });
+      result = this.resolve({ botId, threadId, requestId, behavior: "allow", fromOutside: args.fromOutside });
     } catch (error) {
       result = { claimed: true, state: "invalid", error: error instanceof Error ? error.message : String(error), status: error instanceof RoutineRequestError ? error.status : 400 };
     }
@@ -1178,6 +1153,7 @@ export class RoutineRequestService {
     threadId: string;
     requestId: string;
     behavior: string | undefined;
+    fromOutside?: boolean;
   }): ResolveRoutineRequestResult {
     const message = this.store
       .messagesFor(args.threadId)
@@ -1273,7 +1249,7 @@ export class RoutineRequestService {
         const refusal = this.validateTarget(payload.botId, payload.operation.forBot, args.threadId);
         if (refusal) throw new RoutineRequestError(refusal, 404, { terminal: true });
       }
-      const resultId = this.apply(payload, message.id, fingerprint);
+      const resultId = this.apply(payload, message.id, fingerprint, args.fromOutside === true);
       return this.settleApplied(args.threadId, message.id, card, payload, resultId);
     } catch (error) {
       const status = error instanceof RoutineRequestError ? error.status : 400;
@@ -1359,7 +1335,7 @@ export class RoutineRequestService {
     }
   }
 
-  private apply(payload: RoutineRequestCardData, messageId: string, fingerprint: string): string {
+  private apply(payload: RoutineRequestCardData, messageId: string, fingerprint: string, fromOutside: boolean): string {
     const operation = payload.operation;
     const confirmationAt = this.now();
     switch (operation.action) {
@@ -1376,7 +1352,7 @@ export class RoutineRequestService {
           action: "create",
           fingerprintVersion: ROUTINE_REQUEST_FINGERPRINT_VERSION,
           fingerprint,
-        }).id;
+        }, { fromOutside }).id;
       case "update": {
         const current = verifyManageSnapshot(operation, this.routines, operation.forBot?.botId ?? payload.botId);
         const updated = this.routines.update(
@@ -1391,6 +1367,7 @@ export class RoutineRequestService {
             fingerprintVersion: ROUTINE_REQUEST_FINGERPRINT_VERSION,
             fingerprint,
           },
+          { fromOutside },
         );
         if (!updated) throw new RoutineRequestError("That routine no longer exists", 404);
         return updated.id;

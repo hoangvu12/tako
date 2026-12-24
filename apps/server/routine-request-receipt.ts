@@ -24,3 +24,32 @@ export interface RoutineRequestCommit {
 
 export type RoutineRequestCommitFor<Action extends RoutineRequestOperation["action"]> =
   Omit<RoutineRequestCommit, "action"> & { action: Action };
+
+export type RoutineChangeSource = { fromOutside: boolean };
+
+export type ResolveRoutineRequestResult =
+  | { claimed: false; state: "not_found" }
+  | { claimed: true; state: "invalid"; error: string; status: number }
+  | { claimed: true; state: "already_settled"; behavior: string }
+  | { claimed: true; state: "denied" }
+  | {
+      claimed: true;
+      state: "applied";
+      action: RoutineRequestOperation["action"];
+      resultId: string;
+      settlementPending?: true;
+      message?: string;
+    };
+
+export type UndoRoutineRequestResult =
+  | { claimed: false }
+  | { claimed: true; state: "already_undone" }
+  | { claimed: true; state: "invalid"; error: string; status: number; stale?: true }
+  | {
+      claimed: true;
+      state: "undone";
+      action: RoutineRequestOperation["action"];
+      routineId: string;
+      restoredId?: string;
+      ownersBefore?: boolean;
+    };

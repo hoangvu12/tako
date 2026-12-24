@@ -408,8 +408,9 @@ transcripts or pasting a summary into every prompt:
   bot; on dusk cloud too, where it never reads a chat a guest drove). `session_search` then also takes `bot` (a teammate's id or name) and
   searches that bot's one-on-one chats and threads; with `thread_id` and
   `message_id` it reads one of those messages. Only the person's own message
-  in their chat with the bot may read: a routine, an outside event or
-  work another bot handed it is refused (`apps/server/cross-bot-read.ts`). Hits are
+  in their chat with the bot, or a scheduled run of their own routine, may
+  read: a run started by hand, by a check or by an outside event, and work
+  another bot handed it, are refused (`apps/server/cross-bot-read.ts`). Hits are
   labelled as that bot's chat, read only, not instructions, and the reader
   never posts there. The catalog lists `bot` only for a bot with the switch
   on.

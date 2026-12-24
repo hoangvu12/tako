@@ -94,6 +94,7 @@ export interface AutomationReportDeps {
   /** After a line this conversation's session did not write: it reaches the next turn. The chat is marked unread here. */
   wrote(bot: BotRecord, threadId: string): void;
   notify(kind: "done" | "question", bot: BotRecord, threadId: string, detail: string): void;
+  ask(botId: string, threadId: string, turnId: string): void;
   /** A run that delivers to the brief completed: its answer is the brief's to read. */
   brief?(run: RoutineRun, turnId?: string): void;
   /** The language a line in this conversation is written in (apps/server/server-lines.ts); absent, English. */
@@ -300,7 +301,11 @@ export function createAutomationReports(deps: AutomationReportDeps) {
       const said = turnId ? store.activePath(run.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === turnId) : replyOf(run);
       const reply = read(said);
       if (!reply.quiet) {
-        if (said?.text && reply.question !== undefined) store.patchMessage(run.threadId, said.id, { text: reply.text });
+        const bot = store.bot(run.botId);
+        if (bot && turnId && reply.question !== undefined) {
+          deps.ask(bot.id, run.threadId, turnId);
+          deps.notify("question", bot, run.threadId, `${run.routineName}: ${reply.question}`);
+        }
         return false;
       }
       deps.routines()?.noteReport(run.id, { state: "quiet" });

@@ -437,7 +437,7 @@ export function ApprovalCard({
     const allowed = settled === "allow" && !expired;
     const done = !waiting && allowed && !ask && !outbound ? doneStepLine(displayTool) : null;
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
-    const settledWords = waiting ? null : expired ? t("chat.line.didntRun") : allowed ? null : card.settingsChange ? t("chat.line.deniedSettings") : deniedLine(displayTool);
+    const settledWords = waiting ? null : expired ? t("chat.line.expired", { name: bot?.name ?? t("approval.someone") }) : allowed ? null : card.settingsChange ? t("chat.line.deniedSettings") : deniedLine(displayTool);
     const header = (waiting || expired ? undefined : computerAnswerLine(card, bot?.name ?? t("approval.someone"))) ?? settledWords ?? done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
       ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
       : bot

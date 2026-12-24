@@ -13,13 +13,13 @@ import { AskingLine } from "./TeamOwner";
 
 /**
  * A settled card that grok keeps in the chat: an answered or dismissed question (its title greys, the answer stays) and
- * a decided permission (one centred grey line). A stopped one, a quiz and an applied change leave no row of their own.
+ * a decided or expired permission (one centred grey line). A stopped one, a quiz and an applied change leave no row of their own.
  */
 export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
   const applied: boolean = showsSettledChange(card);
   if (card.stopped || applied) return false;
   if (isQuestionCard(card)) return !card.expired && (card.answered === "answer" || card.dismissed === true || Boolean(card.answeredText));
-  return Boolean(card.requestId && card.tool) && !card.dismissed;
+  return Boolean(card.requestId && card.tool) && (!card.dismissed || card.expired === true);
 }
 
 /** A settled card the chat drops. Dusk's intro is a card only for its asks: a typed message dismisses it

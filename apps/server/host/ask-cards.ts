@@ -68,9 +68,8 @@ function beforeQuestion(text: string): string {
   return lines.slice(0, Math.max(0, lines.findLastIndex((line) => NEEDS_INPUT_LINE.test(line.trim())))).join("\n").trim();
 }
 
-/** A question card's own message, not an inbox copy of one. */
 const ownQuestionCard = (message: Message): boolean =>
-  Boolean(message.card?.requestId && !message.inbox && !message.card.tool && isPersistentQuestionCard(message.card));
+  Boolean(message.card?.requestId && !message.inbox && !message.card.tool && !message.card.fixedOptions && isPersistentQuestionCard(message.card));
 
 const parkedNodeId = (requestId: string): string =>
   requestId.startsWith(OPEN_QUESTION) ? requestId.slice(OPEN_QUESTION.length).replace(/-\d+$/, "") : "";

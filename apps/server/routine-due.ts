@@ -58,9 +58,8 @@ export function withHeldTurn(hold: { hold: boolean; reason?: "running" | "due"; 
   return { hold: true, reason: "due", at: turnWakesAt };
 }
 
-/** Enabled routines that run on this machine and are not held: what the desktop's keep-awake while plugged in waits on. */
-export const enabledHereOf = (routines: readonly Pick<Routine, "enabled" | "runOn" | "heldFor">[]) =>
-  routines.filter((routine) => routine.enabled && !routine.heldFor && (routine.runOn ?? "maus") === "maus").length;
+export const enabledHereOf = (routines: readonly Pick<Routine, "enabled" | "runOn">[]) =>
+  routines.filter((routine) => routine.enabled && (routine.runOn ?? "maus") === "maus").length;
 
 /** A Cloud home's sleep check: a run queued to start now, or running, keeps it awake. One waiting for a person does
  * not: their answer wakes the home. */

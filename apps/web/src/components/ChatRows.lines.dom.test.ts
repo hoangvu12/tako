@@ -72,3 +72,10 @@ describe("a notice about an AI that is signed out", () => {
     expect(lines).toEqual(["The reply was cut short."]);
   });
 });
+
+describe("an approval nobody answered in time", () => {
+  it("stays in the chat as a line that says it expired and the bot didn't do it", () => {
+    const expired = row({ kind: "options", card: { title: "Approval needed", subtitle: "pnpm publish", options: ["Allow", "Deny"], requestId: "ask-1", tool: "Bash", answered: "deny", dismissed: true, expired: true } });
+    expect(linesOf([said("Publishing needs your OK."), expired])).toEqual([expect.stringContaining("Expired: Otto didn't do it")]);
+  });
+});

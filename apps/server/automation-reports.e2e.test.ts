@@ -180,6 +180,30 @@ it("asks a run's question in the main chat, and the answer given there carries t
   expect((await s.messages(s.main)).some((message) => message.automation)).toBe(false);
 }, 120_000);
 
+it("turns the question a scheduled run ends on into a card that keeps needing the person until they answer, and then goes on", async () => {
+  const s = await server();
+  s.script([
+    { key: "run", match: [`Scheduled routine ${JSON.stringify("Refund check")}, do this now:`], reply: "Two refunds came in.\nNEEDS INPUT: Refund both?" },
+    { key: "answer", match: ["Yes, both."], reply: "Both are refunded." },
+  ]);
+  const { routine } = await s.api("POST", "/api/routines", { name: "Refund check", prompt: "Check the refunds.", botId: s.bot.id, enabled: true, schedule: { type: "once", at: Date.now() + 1_500 } }, 201);
+  await expect.poll(async () => (await s.runs()).find((run) => run.routineId === routine.id), { timeout: 30_000 }).toMatchObject({ status: "completed", triggerSource: "schedule" });
+  const chat = async () => (await s.messages(s.main)).filter((message) => message.role === "bot" && ["text", "options"].includes(message.kind)).map((message) => [message.kind, message.text]);
+  expect((await chat()).slice(-2)).toEqual([["text", "Two refunds came in."], ["options", "Refund both?"]]);
+  const task = async () => (await s.savedBot()).tasks.find((each: any) => each.threadId === s.main);
+  await expect.poll(task, { timeout: 20_000 }).toMatchObject({ unread: true, activity: "waiting-on-you" });
+  expect(s.notified().filter((notification) => notification.threadId === s.main).map(({ kind, body }) => [kind, body])).toEqual([["question", "Refund check: Refund both?"]]);
+
+  await s.api("POST", `/api/bots/${s.bot.id}/read`, { threadId: s.main });
+  expect(await task()).toMatchObject({ unread: false, activity: "waiting-on-you" });
+
+  const card = (await s.messages(s.main)).findLast((message) => message.kind === "options").card;
+  expect(card).toMatchObject({ requestType: "question", subtitle: "Refund both?" });
+  await s.api("POST", `/api/threads/${s.main}/respond`, { requestId: card.requestId, behavior: "answer", message: "Yes, both." });
+  await expect.poll(async () => (await chat()).at(-1), { timeout: 30_000 }).toEqual(["text", "Both are refunded."]);
+  await expect.poll(async () => (await task()).activity ?? "idle", { timeout: 20_000 }).toBe("idle");
+}, 120_000);
+
 it("reports an outside event's run into the main chat too, from a conversation of its own that stays out of the way", async () => {
   const s = await server();
   s.script([{ key: "lead", match: ["Draft a follow-up"], reply: "Drafted a follow-up for Ada.", repeat: true }]);

@@ -30,7 +30,6 @@ const MONTH_DAYS = 30;
 const MONTH_MS = MONTH_DAYS * DAY_MS;
 const FORECAST_RUNS = 5;
 const USUAL_RUNS = 3;
-const RUN_COSTS_SHOWN = 20;
 /** A schedule that fires every minute all week, the most a forecast counts. */
 const MAX_OCCURRENCES = 7 * 24 * 60;
 
@@ -375,7 +374,6 @@ export function createSpend(deps: SpendDeps) {
           ...(shareOfWeek !== null && shareOfWeek > COSTLY_SHARE ? ["costly" as const] : []),
           ...(spikeOf(routine.id) ? ["spike" as const] : []),
         ],
-        runCosts: Object.fromEntries(recent.slice(0, RUN_COSTS_SHOWN).map(([id, run]) => [id, run.usd])),
         ...(capUsd !== undefined ? { capUsd } : {}),
         spentUsd,
         usage: { week: periodOf(mine), month: periodOf(monthWindow().filter((entry) => entry.routineId !== undefined && ids.has(entry.routineId))) },
