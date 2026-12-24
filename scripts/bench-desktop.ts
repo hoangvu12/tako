@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --experimental-strip-types
 // The desktop app's performance baseline, on isolated fixtures only: a temporary HOME and data folder per server, the
 // fake engine, and a headless Chrome with its own profile. Prints one JSON object, so a change can show before/after.
-//   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines]
+//   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines,interactions]
 //     [--chrome PATH] [--idle-seconds 30] [--bots 150] [--threads 300] [--messages 2000] [--advanced] [--out FILE] [--keep]
 //     [--screenshots DIR]
 // bundle: the production build's first-load JavaScript and which libraries it pulls in eagerly.
@@ -247,7 +247,7 @@ async function buildUi(outDir: string, profiling: boolean) {
   await build({
     configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production",
     build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, ...(profiling ? { rolldownOptions: { output: { keepNames: true } } } : {}) },
-    ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] }, esbuild: { keepNames: true } } : {}),
+    ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] } } : {}),
     plugins: [{
       name: "bench-stats",
       generateBundle(_options: unknown, bundle: Record<string, any>) {
@@ -658,25 +658,29 @@ async function main() {
     await fixture.close();
   }
 
-  if (chrome && (only.has("big") || only.has("interactions"))) {
+  function seedWorkspace() {
     log("seeding the big workspace");
     const dataDir = newDataDir();
     const seedOut = execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "testing", "bench-desktop-seed.ts"), values.bots!, values.threads!, values.messages!], {
       cwd: ROOT, encoding: "utf8", env: { ...platformEnv(), PATH: dirname(process.execPath), HOME: dataDir, DUSK_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
     });
     const seeded = JSON.parse(seedOut.trim().split("\n").at(-1)!) as { bigBotId: string; bigThreadId: string; bigLastMessageId: string; otherBotId: string; otherThreadId: string; otherSideThreadId: string; bots: number; threads: number; bigMessages: number };
-    if (only.has("interactions")) {
-      const sample = await startFixture({ dataDir, staticDir: profileDist, fake: STREAM_ENV });
-      const browser = await chrome.newPage({ storage: STORAGE });
-      await pageLoad(browser, sample.url);
-      result.interactions = await interactions(browser, seeded, async () => {
-        const reply = await streamTurn(chrome!, browser, sample, seeded.bigBotId);
-        if (!reply.drawn) throw new Error("Stream not drawn");
-      });
-      await browser.close();
-      await sample.close(only.has("big"));
-    }
-    if (only.has("big")) {
+    return { dataDir, seeded };
+  }
+  if (chrome && only.has("interactions")) {
+    const { dataDir, seeded } = seedWorkspace();
+    const sample = await startFixture({ dataDir, staticDir: profileDist, fake: STREAM_ENV });
+    const browser = await chrome.newPage({ storage: STORAGE });
+    await pageLoad(browser, sample.url);
+    result.interactions = await interactions(browser, seeded, async () => {
+      const reply = await streamTurn(chrome!, browser, sample, seeded.bigBotId);
+      if (!reply.drawn) throw new Error("Stream not drawn");
+    });
+    await browser.close();
+    await sample.close();
+  }
+  if (chrome && only.has("big")) {
+    const { dataDir, seeded } = seedWorkspace();
     const fixture = await startFixture({ dataDir, staticDir: dist, fake: STREAM_ENV });
     const booted = await fixture.tally();
     const big: Record<string, unknown> = { seeded: { bots: seeded.bots, threads: seeded.threads, messages: seeded.bigMessages, botsJsonKb: kb(statSync(join(dataDir, "bots.json")).size), messagesDbKb: kb(statSync(join(dataDir, "messages.db")).size) }, serverReadyMs: Math.round(fixture.readyMs) };
@@ -807,7 +811,6 @@ async function main() {
     await preview.close();
     await fixture.close();
     result.big = big;
-    }
   }
 
   if (only.has("routines")) {
