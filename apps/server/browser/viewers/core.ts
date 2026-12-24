@@ -453,6 +453,7 @@ export class ViewerHub {
   /** The page size last applied, which viewers map their input with. */
   #shown: { width: number; height: number } | null = null;
   #emulated = false;
+  #pageHidden = false;
   #applying: Promise<void> = Promise.resolve();
   readonly #hold: ViewerHold;
 
@@ -548,7 +549,7 @@ export class ViewerHub {
       await this.host.running();
       if (viewer.closed) return viewer;
       await this.#hold.carryOn(viewer);
-      await viewer.hide(this.#hold.hides(viewer));
+      await viewer.hide(this.#unseen(viewer));
       void this.#resizeForViewers().catch(() => undefined);
       viewer.push(this.controlFor(viewer));
       viewer.push({ type: "viewport", ...(this.#shown ?? this.viewport()) });
@@ -604,9 +605,19 @@ export class ViewerHub {
     };
   }
 
+  #unseen(viewer: Viewer): boolean {
+    return this.#hold.hides(viewer) || (this.#pageHidden && !this.#hold.owns(viewer));
+  }
+
+  async hidePage(hidden: boolean): Promise<void> {
+    if (hidden === this.#pageHidden) return;
+    this.#pageHidden = hidden;
+    await Promise.all([...this.viewers].map((viewer) => viewer.hide(this.#unseen(viewer))));
+  }
+
   broadcastControl(): void {
     for (const viewer of this.viewers) {
-      void viewer.hide(this.#hold.hides(viewer));
+      void viewer.hide(this.#unseen(viewer));
       viewer.push(this.controlFor(viewer));
     }
     void this.offerFileChooser();

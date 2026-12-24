@@ -118,7 +118,7 @@ describe("1Password logins", () => {
       candidates: async (host) => [...[saved].filter((login) => login.hosts.includes(host)), ...source.candidates(host, "pepper")],
       available: async () => [{ ...saved }, ...source.sitesFor("pepper")],
     }, {
-      engine: (args) => page!.engine(args), insertText: (text) => page!.insertText(text), press: (key) => page!.press(key), click: (selector) => page!.click(selector),
+      engine: (args) => page!.engine(args), insertText: (text) => page!.insertText(text), press: (key) => page!.press(key), click: (selector) => page!.click(selector), reloadIfBotsScriptRan: async () => false,
       remember: (value) => { remembered.push(value); }, now: () => now, sleep: async () => undefined,
     });
     const outcome = await fill();

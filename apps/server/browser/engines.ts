@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { BrowserLive } from "../browser-live.ts";
 import { browserRefusal, type BrowserRuntime, type BrowserSpawnSpec } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";
-import type { FillLoginDeps } from "../login-fill.ts";
+import type { SecretHold } from "../browser-secret-hold.ts";
 import { LocalBackend } from "./backends.ts";
 import { purchaseGate, purchaseRefusal } from "../purchase-gate.ts";
 import { toolNameOf } from "../browser-runtime-results.ts";
@@ -186,7 +186,7 @@ export class ChromeEngine {
   }
 
   /** fill_login's reads and typing on the new engine. */
-  loginDeps(session: string): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> | null {
+  loginDeps(session: string): ReturnType<BrowserService["loginDeps"]> | null {
     const target = this.target(session);
     return target ? this.service.loginDeps(target) : null;
   }
@@ -258,6 +258,10 @@ export class RuntimeRouter {
   withSecretInput<T extends { ok: boolean; text: string; held?: { url: string; ms: number } }>(session: string, spec: Spec, fn: () => Promise<T>, ctx?: StepContext): Promise<T> {
     const target = chromeTarget(session, spec);
     return target ? this.#chrome.service.withSecretInput(target, fn) : this.#old.withSecretInput(session, spec, fn, ctx);
+  }
+
+  leftOnBoxPage(session: string, held: SecretHold): Promise<void> {
+    return this.#old.leftOnPage(session, held);
   }
 
   /** A finished conversation's tabs; the new browser keeps its own tabs and is not asked. */

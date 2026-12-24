@@ -3672,7 +3672,7 @@ describe("harness HTTP API", () => {
       expect(await save({ threadId: bot.threadId, username: "alice@example.com", password, totp: twoFactorKey }))
         .toMatchObject({ status: 200, body: { done: true, resumed: true, saved: true, site: "example.com" } });
       const resumed = await readJsonFileWhenReady<{ prompt: unknown }>(fakeClaudeDump);
-      expect(JSON.stringify(resumed.prompt)).toContain("the person saved a login for example.com. Open its login page in your browser and call fill_login there");
+      expect(JSON.stringify(resumed.prompt)).toContain("the person saved a login for example.com. Open its login page where you work and call fill_login there");
       expect((await card()).signIn).toMatchObject({ done: true, savedLogin: "example.com", resumed: true });
       expect((await save({ threadId: bot.threadId, username: "bob", password: "fake-other-pass" })).status).toBe(409);
 
@@ -3717,11 +3717,6 @@ describe("harness HTTP API", () => {
         return await response.json() as { ok: boolean; text: string };
       };
       expect(await fill()).toEqual({ ok: false, text: "fill_login works in the built-in browser, and this conversation has none. Call request_sign_in instead." });
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" })).status).toBe(200);
-      const onScreen = await fill();
-      expect(onScreen.ok).toBe(false);
-      expect(onScreen.text).toContain("fill_login doesn't work on the person's own computer.");
-      expect(onScreen.text).toContain("call request_sign_in and ask them to sign in in your tab");
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" })).status).toBe(200);
       const inBrowser = await fill();
       expect(inBrowser.ok).toBe(false);

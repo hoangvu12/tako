@@ -10,6 +10,11 @@ export interface TotpKey {
   period: number;
 }
 
+export interface OneTimeCode {
+  code: string;
+  until: number;
+}
+
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 /** RFC 4648 base32, case-insensitive; spaces, dashes and padding ignored. */
@@ -64,6 +69,17 @@ export function hotp(key: Buffer, counter: number, digits: number, algorithm: To
   const offset = mac[mac.length - 1]! & 0x0f;
   const binary = ((mac[offset]! & 0x7f) << 24) | (mac[offset + 1]! << 16) | (mac[offset + 2]! << 8) | mac[offset + 3]!;
   return String(binary % 10 ** digits).padStart(digits, "0");
+}
+
+const endOfPeriod = (key: TotpKey, nowMs: number) => (Math.floor(nowMs / 1000 / key.period) + 1) * key.period * 1000;
+
+export function codeAt(source: TotpKey | OneTimeCode[], nowMs: number): OneTimeCode | null {
+  if (Array.isArray(source)) return source.find(({ until }) => until > nowMs) ?? null;
+  return { code: totpCode(source, nowMs), until: endOfPeriod(source, nowMs) };
+}
+
+export function codeNowAndNext(source: TotpKey | OneTimeCode[], nowMs: number): OneTimeCode[] {
+  return Array.isArray(source) ? source : [nowMs, endOfPeriod(source, nowMs)].map((at) => codeAt(source, at)!);
 }
 
 /** The code a key shows at `nowMs` (RFC 6238, T0 = 0). */

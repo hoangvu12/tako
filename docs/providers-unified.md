@@ -90,7 +90,7 @@ Every provider gets one entry in a provider table with a `connect` method. The U
 
 Rules for all of them:
 
-- **Where tokens live.** The same rule as keys today: on the server the bots run on (this computer, dusk cloud, or the person's server), sealed in transit, never logged, never returned to the app. New server-side state goes to MongoDB per `docs/mongodb.md`, encrypted at rest; on This Mac the OS keychain is the better store.
+- **Where tokens live.** The same rule as keys today: on the server the bots run on (this computer, dusk cloud, or the person's server), sealed in transit, never logged, never returned to the app. New server-side state is encrypted at rest; on This Mac the OS keychain is the better store.
 - **Refresh.** One refresher for every OAuth provider: refresh at a margin before expiry, serialize per credential, persist the rotated refresh token before using the new access token, quarantine on terminal errors (`invalid_grant`, revoked) and show one "sign in again" prompt. Hermes' spent-rotation handling is the model to copy.
 - **Remote servers.** Device code where the provider offers it. Where it only offers loopback (ChatGPT plan usage), finish OAuth on the person's computer and move the sealed credential to the server with that server's own host ID, which is exactly OpenAI's self-hosted VM guidance.
 - **No borrowing.** dusk bot never reads `~/.claude`, `~/.codex`, `~/.grok` or Keychain entries of other apps. Imports from another CLI are where accounts get banned and where Anthropic's "collect, store, or intermediate" clause applies.

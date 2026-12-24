@@ -1699,7 +1699,7 @@
     },
     {
       "name": "fill_login",
-      "description": "Sign in with a login the person saved in Tako or in their connected 1Password. Call it on the login page, in your browser or desktop Chromium: Tako types the username, password and any one-time code itself, submits each step, and says where the page went; you never see the password. A login fills only on its own site. A desktop app or another device: use_secret instead. None saved: request_credential login first.",
+      "description": "Sign in with a login the person saved in Tako or in their connected 1Password. Call it on the login page, in your browser, desktop Chromium or your tab in the person's browser, where they are often signed in already: Tako types the username, password and any one-time code itself, submits each step, and says where the page went; you never see the password. A login fills only on its own site. A desktop app or another device: use_secret instead. None saved: request_credential login first.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

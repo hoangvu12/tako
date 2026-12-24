@@ -18,7 +18,8 @@ export async function fakeAgentBrowser(url: string) {
     const reply = (data: unknown) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
     try {
       if (req.url === "/api/command") {
-        const command = JSON.parse(raw) as { action?: string; subaction?: string; text?: string; key?: string; selector?: string };
+        const command = JSON.parse(raw) as { action?: string; subaction?: string; text?: string; key?: string; selector?: string; script?: string };
+        if (command.action === "evaluate") return reply({ success: true, data: await page.engine(["eval", command.script ?? ""]) });
         if (command.action === "keyboard" && command.subaction === "insertText" && typeof command.text === "string") await page.insertText(command.text);
         else if (command.action === "press" && typeof command.key === "string") await page.press(command.key);
         else if (command.action === "click" && typeof command.selector === "string") await page.click(command.selector);

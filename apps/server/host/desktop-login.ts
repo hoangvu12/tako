@@ -3,12 +3,15 @@
 // starts that Chromium as soon as a turn takes the desktop, so a page, the browser tools and fill_login never race its launch.
 import type { ControlState } from "../control-client.ts";
 import { boxChromeSocket, openBoxLoginPage } from "../box-login-page.ts";
+import type { SecretHold } from "../browser-secret-hold.ts";
 import type { BotRecord } from "../store.ts";
 import { DESKTOP_TAKEN, type DesktopLogin } from "./fill-login-turn.ts";
 
 type Turn = { botId: string; threadId: string; generation: string; teamComputerId?: string };
 
 export const DESKTOP_FILL_BUSY = "Tako is typing a saved login on this computer, so this call was not performed. Look at the screen again once fill_login has answered.";
+
+export const DESKTOP_SHOWS_SECRET = "A filled password or one-time code stands on this computer's screen, so this call, which could show it, was not performed. Send the form with your browser tools (agent_browser_press with Enter, or agent_browser_click). What was not sent is cleared a minute after it was filled.";
 
 export interface DesktopLoginDeps<T extends Turn> {
   /** The VPS desktop this turn mounted, if it is this bot's turn's. */
@@ -20,12 +23,14 @@ export interface DesktopLoginDeps<T extends Turn> {
   personHolds(botId: string, teamComputerId?: string): boolean;
   active(turn: T): boolean;
   touched(turn: T): void;
+  holdInBrowserTools(turn: T, held: SecretHold): Promise<void>;
   open?: typeof openBoxLoginPage;
   log?: (line: string) => void;
 }
 
 export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
   const filling = new Set<string>();
+  const standing = new Map<string, () => Promise<boolean>>();
   const open = deps.open ?? openBoxLoginPage;
 
   async function openDesktopLogin(bot: BotRecord, turn: T): Promise<DesktopLogin | { refusal: string } | null> {
@@ -56,9 +61,16 @@ export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
       finish: (held) => {
         filling.delete(threadId);
         deps.touched(turn);
+        if (held) void deps.holdInBrowserTools(turn, { url: held.url, ms: held.ms, unsentStands: held.unsentStands });
         if (!held?.clear) { opened.close(); return; }
-        const clear = held.clear;
-        setTimeout(() => { void clear().catch(() => undefined).finally(() => opened.close()); }, held.ms).unref();
+        const { clear, unsentStands } = held;
+        if (unsentStands) standing.set(threadId, unsentStands);
+        setTimeout(() => {
+          void clear().catch(() => undefined).finally(() => {
+            if (standing.get(threadId) === unsentStands) standing.delete(threadId);
+            opened.close();
+          });
+        }, held.ms).unref();
       },
     };
   }
@@ -70,5 +82,5 @@ export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
       .catch((error: unknown) => (deps.log ?? console.warn)(`vps ${botId}: the desktop's Chromium did not start ahead of use (${error instanceof Error ? error.message : String(error)})`));
   }
 
-  return { openDesktopLogin, prewarm, filling: (threadId: string) => filling.has(threadId) };
+  return { openDesktopLogin, prewarm, filling: (threadId: string) => filling.has(threadId), showsSecret: async (threadId: string) => await standing.get(threadId)?.() ?? false };
 }

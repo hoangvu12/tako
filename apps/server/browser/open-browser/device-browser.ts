@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { resolve } from "node:path";
 
-import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, prepareBrowserSessionState } from "../../browser-engine.ts";
+import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, inRunningBrowser, prepareBrowserSessionState } from "../../browser-engine.ts";
 import { BrowserLive } from "../../browser-live.ts";
-import { relayCommand, relayDevTools, relayPorts, relayTarget } from "../../browser-relay.ts";
+import { relayCommand, relayDevTools, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
 import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
@@ -14,6 +14,7 @@ import { inWords, type DesktopAnswer } from "../../computers/device-control/desk
 import type { WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
+import type { FillLoginDeps } from "../../login-fill.ts";
 import { isPointNameScript } from "../../purchase-gate.ts";
 import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
 import { agentBrowserArguments } from "../agent-browser-args.ts";
@@ -21,6 +22,7 @@ import { agentBrowserProgram } from "../agent-browser-program.ts";
 import { REFUSAL_TEXT } from "../egress/policy.ts";
 import type { PersonsDesktop } from "../extension-setup/extension-setup.ts";
 import { botAddress, type OpenBrowser } from "./address.ts";
+import { DEVICE_LOGIN_TOOL, fillUnlessStopped, loginToFill } from "./device-login.ts";
 import type { TabAction, TabView } from "./device-tab-view.ts";
 import { uploadsOf } from "./device-uploads.ts";
 
@@ -42,7 +44,15 @@ class NothingRan extends Error {}
 const nothingRan = (error: Error): never => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); };
 
 interface Engine { spec: BrowserSpawnSpec; tabs: Cdp }
-interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean; news: ReturnType<typeof newsOf> }
+interface Work {
+  chat: string;
+  session: string;
+  engine: Promise<Engine>;
+  began: boolean;
+  news: ReturnType<typeof newsOf>;
+  filling?: Promise<unknown>;
+  clearPassword?: () => Promise<void>;
+}
 
 const shortHash = (text: string, length: number) => createHash("sha256").update(text).digest("hex").slice(0, length);
 
@@ -72,9 +82,10 @@ function newsOf() {
 
 /** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
  * extension's relay. */
-export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }: {
+export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, remember }: {
   dataDir: string;
   takosAddresses(): WebAddresses;
+  remember: FillLoginDeps["remember"];
   personsBrowser: {
     /** The browser the person uses, when it is open and has the extension. */
     connected(desktop: PersonsDesktop): Promise<OpenBrowser | null>;
@@ -89,6 +100,8 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
   /** Why there is no browser for a chat, until its turn is over: the setup isn't tried twice in one turn. */
   const notSetUp = new Map<string, string>();
   const hearAboutEdge = new Set<string>();
+  /** Sessions whose tabs may still hold a password: the person's Cancel and a lost connection leave no way to clear it. */
+  const unclean = new Set<string>();
   let lastFailure: Error | null = null;
   let tellStopped: (chats: string[]) => void = () => {};
 
@@ -115,6 +128,23 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     for (const { targetId } of await tabsOf(engine)) await engine.tabs.send("Target.closeTarget", { targetId });
   }
 
+  /** A tab that doesn't answer is closed, so nothing a script should have cleared stays in it. */
+  async function inEveryTab(session: string, engine: Engine, script: string): Promise<void> {
+    try {
+      for (const { targetId } of await tabsOf(engine)) {
+        try {
+          const { sessionId } = await engine.tabs.send("Target.attachToTarget", { targetId, flatten: true });
+          const { exceptionDetails } = await engine.tabs.send("Runtime.evaluate", { expression: script }, String(sessionId));
+          if (exceptionDetails) throw new Error("The script failed in the page.");
+        } catch {
+          await engine.tabs.send("Target.closeTarget", { targetId });
+        }
+      }
+    } catch {
+      unclean.add(session);
+    }
+  }
+
   async function start(work: Work, botName: string): Promise<Engine> {
     await lettingGo.get(work.session);
     const browser = browserOf.get(work.chat);
@@ -134,12 +164,16 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
       },
       closed: () => void letGo(work),
     });
-    try { await tabs.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }); }
-    catch (error) {
+    const engine = { spec, tabs };
+    try {
+      await tabs.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+      if (unclean.has(work.session)) await closeTabs(engine);
+      unclean.delete(work.session);
+    } catch (error) {
       tabs.close();
       throw error;
     }
-    return { spec, tabs };
+    return engine;
   }
 
   function workOf(chat: string, botName: string): Work {
@@ -153,9 +187,12 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     return work;
   }
 
-  async function end({ session, engine }: Work, stopped: boolean): Promise<void> {
-    const started = await engine.catch(() => null);
+  async function end(work: Work, stopped: boolean): Promise<void> {
+    const { session } = work;
+    const started = await work.engine.catch(() => null);
     if (!started) return;
+    await work.filling;
+    await work.clearPassword?.();
     if (stopped) await started.tabs.send("Tako.stop").catch(() => undefined);
     await started.tabs.send("Browser.close").catch(() => undefined);
     await closeEngine(session, started.spec);
@@ -182,6 +219,20 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     return true;
   }
 
+  async function fillLogin(work: Work, engine: Engine, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
+    const { spec } = engine, { env } = relayTarget(spec, work.session);
+    const input = { engine: (command: string[]) => inRunningBrowser(spec.command, env, command), ...relayInput(spec, work.session), remember, inEveryTab: (script: string) => inEveryTab(work.session, engine, script) };
+    const filling = runtime.withSecretInput(work.session, spec, async () => {
+      await work.clearPassword?.();
+      const outcome = await fillUnlessStopped(loginToFill.parse(args), input, signal);
+      work.clearPassword = outcome.held?.clear;
+      return outcome;
+    });
+    work.filling = filling.catch(() => undefined).finally(() => { work.filling = undefined; });
+    const { held: _held, ...outcome } = await filling;
+    return { content: [{ type: "text", text: outcome.text }], isError: !outcome.ok, structuredContent: outcome };
+  }
+
   async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
     if (tool === BROWSER_UPLOAD_TOOL) {
       const files = uploadableFiles(args.files, [uploadsOf(dataDir, chat)]);
@@ -197,7 +248,9 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
     work.began = true;
     await keepFromTako(engine).catch(nothingRan);
     const keeping = setInterval(() => { keepFromTako(engine).catch(() => {}); }, NEW_ADDRESSES_MS);
-    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: tool === SCRIPT_TOOL ? asBotsScript(args) : args }, () => signal.throwIfAborted()).finally(() => clearInterval(keeping));
+    const letUp = () => clearInterval(keeping);
+    if (tool === DEVICE_LOGIN_TOOL) return fillLogin(work, engine, args, signal).finally(letUp);
+    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: tool === SCRIPT_TOOL ? asBotsScript(args) : args }, () => signal.throwIfAborted()).finally(letUp);
     const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
     const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.news.tell()];
     return { content: [...content, ...news.map((text) => ({ type: "text" as const, text }))], isError: isError === true };
@@ -246,6 +299,10 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
       await letGo(works.get(sessionOf(chat)), stopped);
     },
     onStopped(listener) { tellStopped = listener; },
+    async showsSecret() {
+      const shown = await Promise.all([...works.keys()].map((session) => runtime.hidesPage(session)));
+      return shown.includes(true);
+    },
   };
 
   return {
@@ -265,6 +322,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }:
       await live.open({ ...view, botId: chat, session, spec, res, isCurrent: () => works.get(session) === work });
     },
     act: (chat: string, action: Omit<TabAction, "chat">) => live.action({ ...action, botId: chat }),
+    letGoOfAll: async () => { await Promise.all([...works.values()].map((work) => letGo(work))); },
     /** Closes the chat's tabs and lets go of the browser; false when it wasn't working there. */
     close: closeChat,
   };

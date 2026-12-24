@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Surface } from "../../../packages/shared/wire.ts";
+import type { LoginToFill } from "../browser/open-browser/device-login.ts";
 import type { BotRecord } from "../store.ts";
 import { FakeLoginPage, LOGIN_FORM } from "../testing/fake-login-page.ts";
+import { parseTotpKey, totpCode, type TotpKey } from "../totp.ts";
 import { createFillLoginTurn, DESKTOP_TAKEN, type FillLoginTurnDeps } from "./fill-login-turn.ts";
 
 const turn = { botId: "b1", threadId: "t1", generation: "g1" };
@@ -21,14 +23,18 @@ function harness(over: Partial<FillLoginTurnDeps> & { at?: Surface | null } = {}
     withSecretInput: (_session, _spec, fill) => fill(),
     logins: { sitesFor: async () => [BANK], candidates: async () => [], markUsed: async () => {} },
     onePasswordTrouble: async () => undefined,
-    loginInput: () => ({ engine: async () => null, insertText: async () => {}, press: async () => {}, click: async () => {} }),
+    loginInput: () => ({ engine: async () => null, insertText: async () => {}, press: async () => {}, click: async () => {}, reloadIfBotsScriptRan: async () => false }),
     remember: () => {},
     stepContext: () => ({ botId: "b1", botName: "Statements", threadId: "t1", generation: "g1", turnId: () => null, record: false }),
+    theirComputer: async () => ({ refusal: "This turn has no computer, so nothing ran." }),
+    requireActive: () => {},
     ...over,
     moveToBrowser,
     target,
   };
-  return { fill: createFillLoginTurn(deps).fillLoginForTurn, moveToBrowser, target };
+  const { fillLoginForTurn } = createFillLoginTurn(deps);
+  const fill = (...args: [BotRecord, typeof turn, unknown, unknown]) => fillLoginForTurn(...args, new AbortController().signal);
+  return { fill, moveToBrowser, target };
 }
 
 describe("fill_login outside the bot's own browser", () => {
@@ -42,13 +48,6 @@ describe("fill_login outside the bot's own browser", () => {
     expect(answer.text).toContain("moving this conversation to your own browser");
     expect(answer.text).toContain("End this turn now");
     expect(answer.text).not.toContain("request_sign_in");
-  });
-
-  it("asks for a sign-in in the browser the person has open when the request is on their computer", async () => {
-    const { fill, moveToBrowser } = harness({ at: "local" });
-    const answer = await fill(bot, turn, undefined, undefined);
-    expect(moveToBrowser).not.toHaveBeenCalled();
-    expect(answer).toMatchObject({ ok: false, text: expect.stringContaining("call request_sign_in and ask them to sign in in your tab") });
   });
 
   it("asks for a sign-in on the screen when this run cannot move, without moving it", async () => {
@@ -85,6 +84,58 @@ describe("fill_login outside the bot's own browser", () => {
   });
 });
 
+describe("fill_login on the person's own computer", () => {
+  const PASSWORD = "fake-Desk!pass";
+  const login = { ...BANK, id: "l1", source: "card" as const };
+  const says = (text: string, more: object = {}) => ({ content: [{ type: "text" as const, text }], isError: false, ...more });
+
+  function onTheirs(address: string, filled: object = {}, totp: TotpKey | null = null) {
+    const calls: Array<{ tool: string; args: object }> = [];
+    const read = vi.fn(async () => ({ password: PASSWORD, totp }));
+    const markUsed = vi.fn(async () => {});
+    const h = harness({
+      at: "local",
+      logins: { sitesFor: async () => [BANK], candidates: async (_bot, host) => (host === "bank.test" ? [{ ...login, secrets: read }] : []), markUsed },
+      theirComputer: async () => ({ call: async (tool, args) => { calls.push({ tool, args }); return tool === "agent_browser_get_url" ? says(address) : says("Filled it.", filled); } }),
+    });
+    return { ...h, calls, read, markUsed };
+  }
+
+  it("sends that computer the login saved for the page its tab shows, and tells the bot how it went", async () => {
+    const { fill, calls, markUsed, moveToBrowser } = onTheirs("https://bank.test/sign-in", { structuredContent: { ok: true, text: "Signed in.", loginId: "l1" } });
+    expect(await fill(bot, turn, undefined, undefined)).toEqual({ ok: true, text: "Signed in." });
+    expect(calls.at(-1)!.args).toEqual({ login: { ...login, secrets: { password: PASSWORD, codes: null } }, submit: true });
+    expect(markUsed).toHaveBeenCalledWith("l1");
+    expect(moveToBrowser).not.toHaveBeenCalled();
+  });
+
+  it("sends the one-time codes of now and next, never the authenticator key", async () => {
+    const key = parseTotpKey("JBSWY3DPEHPK3PXP")!;
+    const { fill, calls } = onTheirs("https://bank.test/sign-in", { structuredContent: { ok: true, text: "Signed in." } }, key);
+    const before = Date.now();
+    await fill(bot, turn, undefined, undefined);
+    const { codes } = (calls.at(-1)!.args as LoginToFill).login.secrets;
+    const [now, next] = codes!;
+    expect([totpCode(key, before), totpCode(key, before + 30_000)]).toContain(now!.code);
+    expect(now!.leftMs).toBeLessThanOrEqual(30_000);
+    expect(next!.leftMs - now!.leftMs).toBe(30_000);
+    expect(JSON.stringify(calls)).not.toContain(key.secret);
+  });
+
+  it("reads and sends no login for a page of another site, and asks for one", async () => {
+    const { fill, calls, read } = onTheirs("https://bank.test.evil.test/sign-in");
+    expect(await fill(bot, turn, undefined, undefined)).toMatchObject({ ok: false, text: expect.stringMatching(/^No saved login for bank\.test\.evil\.test\..*call request_credential with credential_id "login"/u) });
+    expect(read).not.toHaveBeenCalled();
+    expect(calls.map(({ tool }) => tool)).toEqual(["agent_browser_get_url"]);
+  });
+
+  it("passes on in words that the person stopped it there", async () => {
+    const { fill, markUsed } = onTheirs("https://bank.test/sign-in");
+    expect(await fill(bot, turn, undefined, undefined)).toEqual({ ok: false, text: "Filled it." });
+    expect(markUsed).not.toHaveBeenCalled();
+  });
+});
+
 describe("fill_login in the bot's own browser", () => {
   it("fills there and never asks to move", async () => {
     const { fill, moveToBrowser, target } = harness({ at: "browser" });
@@ -98,7 +149,7 @@ describe("fill_login in the bot's own browser", () => {
     const { fill } = harness({
       at: "browser",
       target: async () => ({ session: "bot-b1", spec: { command: "agent-browser", env: {} }, env: {} }),
-      loginInput: () => ({ engine: async () => ({ url: "https://bank.test/sign-in" }), insertText: async () => {}, press: async () => {}, click: async () => {} }),
+      loginInput: () => ({ engine: async () => ({ url: "https://bank.test/sign-in" }), insertText: async () => {}, press: async () => {}, click: async () => {}, reloadIfBotsScriptRan: async () => false }),
       onePasswordTrouble: async () => "1Password is limiting requests right now. Try again in a few minutes.",
     });
     const answer = await fill(bot, turn, undefined, undefined);
@@ -120,7 +171,7 @@ describe("fill_login on the bot's own VPS desktop", () => {
     const finish = vi.fn();
     const markUsed = vi.fn(async () => {});
     const desktop = vi.fn(async () => ({
-      input: { engine: (args: string[]) => current.engine(args), insertText: (text: string) => current.insertText(text), press: (key: string) => current.press(key), click: (selector: string) => current.click(selector) },
+      input: { engine: (args: string[]) => current.engine(args), insertText: (text: string) => current.insertText(text), press: (key: string) => current.press(key), click: (selector: string) => current.click(selector), reloadIfBotsScriptRan: async () => false },
       finish,
     }));
     const h = harness({
@@ -165,7 +216,7 @@ describe("fill_login on the bot's own VPS desktop", () => {
     const { page: shown, finish } = onDesktop();
     let typed = 0;
     const desktop = async () => ({
-      input: { engine: (args: string[]) => shown.engine(args), insertText: async (text: string) => { if (++typed > 1) throw new Error(DESKTOP_TAKEN); await shown.insertText(text); }, press: (key: string) => shown.press(key), click: (selector: string) => shown.click(selector) },
+      input: { engine: (args: string[]) => shown.engine(args), insertText: async (text: string) => { if (++typed > 1) throw new Error(DESKTOP_TAKEN); await shown.insertText(text); }, press: (key: string) => shown.press(key), click: (selector: string) => shown.click(selector), reloadIfBotsScriptRan: async () => false },
       finish,
     });
     const taken = harness({ at: "cloud", logins: { sitesFor: async () => [BANK], candidates: async () => [{ ...BANK, id: "l1", source: "card", secrets: async () => ({ password: PASSWORD, totp: null }) }], markUsed: async () => {} }, desktop });

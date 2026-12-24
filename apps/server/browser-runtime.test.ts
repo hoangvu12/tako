@@ -6,7 +6,9 @@ import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../packages/shared/r
 import { BROWSER_VIEWPORT } from "./browser-page-size.ts";
 import { pageRecords } from "./browser-tool-shape.ts";
 import { recordsBody } from "./records-block.ts";
-import { BROWSER_CALL_DEFAULTS, BROWSER_HOVER_TOOL, BROWSER_RESTART_TOOL, BROWSER_UPLOAD_TOOL, BrowserRuntime, PERSON_ACTED, PERSON_TYPED_ON_PAGE, TransportError, browserRuntimeEnv, formatBrowserTiming, type BrowserSpawnSpec, type BrowserTiming } from "./browser-runtime.ts";
+import { BROWSER_CALL_DEFAULTS, BROWSER_HOVER_TOOL, BROWSER_RESTART_TOOL, BROWSER_UPLOAD_TOOL, BrowserRuntime, TransportError, browserRuntimeEnv, formatBrowserTiming, type BrowserSpawnSpec, type BrowserTiming } from "./browser-runtime.ts";
+import { PERSON_ACTED } from "./browser-runtime-results.ts";
+import { PERSON_TYPED_ON_PAGE } from "./browser-secret-hold.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { browserIdleMs } from "./browser-lifecycle-cleanup.ts";
 import { BROWSER_GUIDE_TOOL } from "./browser/guide.ts";
@@ -1563,6 +1565,24 @@ describe("a password fill_login left on a page", () => {
       const unreadable = runtime();
       await unreadable.withSecretInput("s", daemon.spec, filled({ url: "http://fixture.test/elsewhere", ms: 60_000 }));
       expect((await evaluate(unreadable, daemon)).isError).toBe(true);
+    } finally { daemon.cleanup(); }
+  });
+
+  it("takes no picture while what was filled stands there unsent, for the bot or a preview, and one again once it is sent", async () => {
+    let stands = true;
+    const value = runtime();
+    const daemon = daemonSpec();
+    const screenshot = () => value.agentRpc("s", daemon.spec, "tools/call", { name: "agent_browser_screenshot", arguments: {} });
+    const preview = () => value.previewFrame("s", async () => ({ png: "AAAA" }));
+    try {
+      await value.withSecretInput("s", daemon.spec, async () => ({ ok: true, text: "Filled the password.", filled: ["password"], held: { url: "http://fixture.test/after", ms: 60_000, unsentStands: async () => stands } }));
+      expect(await screenshot()).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringMatching(/^A filled password or one-time code stands on this page/u) }] });
+      expect(daemon.calls()).not.toContain("agent_browser_screenshot");
+      await expect(preview()).rejects.toThrow(/filled secret/u);
+      stands = false;
+      await screenshot();
+      expect(daemon.calls()).toContain("agent_browser_screenshot");
+      await expect(preview()).resolves.toEqual({ png: "AAAA" });
     } finally { daemon.cleanup(); }
   });
 

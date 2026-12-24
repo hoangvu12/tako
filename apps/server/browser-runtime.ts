@@ -7,7 +7,8 @@ export { BROWSER_CONTROL_REFUSAL, BROWSER_RESTART_TOOL, browserRefusal };
 export { formatBrowserTiming, type BrowserTiming } from "./browser-runtime-results.ts";
 import { trail } from "./trail.ts";
 import { PageSizes, type PageSize } from "./browser-page-size.ts";
-import { SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
+import { withMarkedScript } from "./browser-bots-script.ts";
+import { NO_PICTURE, PERSON_TYPED_ON_PAGE, SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
 import type { BrowserSteps, StepCall, StepContext } from "./browser-steps.ts";
 import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
@@ -19,7 +20,7 @@ import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts
 
 import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
 import { agentBrowserTypeInLines, runAgentBrowserTypeInLines } from "./line-break-typing.ts";
-import { asToolResult, firstText, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
+import { asToolResult, firstText, idleClosedNote, PERSON_ACTED, PERSON_RESTARTED, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
 import { withDuskTools } from "./browser/offered-tools.ts";
@@ -34,13 +35,7 @@ export interface BrowserSpawnSpec {
   env: Record<string, string | undefined>;
 }
 
-/** Told to the bot when a page script is refused on a page the person typed into beside it. */
-export const PERSON_TYPED_ON_PAGE = "The person typed on this page while you worked, maybe a password, so agent_browser_eval is refused here for now. Read the page with agent_browser_snapshot or agent_browser_get_text instead.";
-/** The bot's next answer after the person used its browser beside it. */
-export const PERSON_ACTED = "The person also used this browser since your last browser call (they can click and type in it while you work), so the page may have changed: check it before relying on earlier @eN refs, and do not undo what they did.";
 export { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL };
-const idleClosedNote = (saves: boolean) => `Your browser sat unused and was closed to free memory; this call opened it again. Pages you had open are gone (${saves ? "saved sign-ins are kept" : "it is a temporary browser, so its sign-ins are gone too"}), so open the page you need again before using earlier @eN refs.`;
-const PERSON_RESTARTED = "The person restarted your browser; this call ran in the fresh browser. Pages you had open are gone, so open the page you need again before using earlier @eN refs, and check whether an interrupted action already happened before repeating it.";
 /** One bot call, lane wait included, answers within `callBudgetMs`; the engine's action keeps `followUpReserveMs` of it for the reads after. */
 export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
 const LATE = Symbol("late"), HOLD_POLL_MS = 500;
@@ -302,7 +297,8 @@ export class BrowserRuntime {
     lane: (session, work) => this.lanes.run(session, work, this.options.laneWaitMs, "page_size"),
     watched: (session) => { const gate = this.gates.get(session); return Boolean(gate && gate.watchers > 0 && !gate.closing); },
   });
-  private holds = new SecretHolds((session, clear) => this.lanes.run(session, () => this.agentAction(session, clear, false), this.options.laneWaitMs, "secret_clear").then((ran) => ran !== null));
+  private holds = new SecretHolds((session, clear) => this.lanes.run(session, () => this.agentAction(session, clear, false), this.options.laneWaitMs, "secret_clear").then((ran) => ran !== null), { hide: (session, hidden) => this.pageHidden(session, hidden) });
+  private pageHidden: (session: string, hidden: boolean) => void = () => {};
   /** Strips held secrets (a filled password, a one-time code) from every tool result before the bot reads it. */
   private scrub: (text: string) => string;
   private onTiming?: (timing: BrowserTiming) => void;
@@ -420,9 +416,7 @@ export class BrowserRuntime {
   async withSecretInput<T extends { ok: boolean; text: string; host?: string; filled?: string[]; held?: SecretHold }>(session: string, spec: Pick<BrowserSpawnSpec, "command" | "env">, fn: () => Promise<T>, ctx?: StepContext): Promise<T> {
     const outcome = await this.lanes.run(session, async () => {
       const value = await this.withAgentAction(session, async () => {
-        const filled = await fn();
-        if (filled.held) this.holds.hold(session, filled.held);
-        return filled;
+        return this.holds.whileTyping(session, fn);
       });
       const step = await this.steps?.signIn({ session, spec, ctx }, value).catch(() => null);
       return step ? { ...value, text: `${value.text} Recorded as step ${step}.` } : value;
@@ -437,6 +431,7 @@ export class BrowserRuntime {
     if (this.gate(session).agents > 0 || this.lanes.held(session)) throw new Error("The browser is busy with an agent action.");
     const phases: Partial<BrowserTiming> = {};
     return this.timed(session, "preview_frame", phases, () => this.agentAction(session, async () => {
+      if (await this.holds.hidesPage(session)) throw new Error("a filled secret is on the page");
       const frame = (this.steps?.recentFrame(session) as T | null | undefined) ?? await capture();
       const png = (frame as { png?: unknown } | null)?.png;
       if (typeof png === "string") phases.chars = png.length;
@@ -556,6 +551,7 @@ export class BrowserRuntime {
           .then((result) => firstText(result).trim(), (error: unknown) => { if (error instanceof TransportError) throw error; return ""; });
         const heldNote = this.holds.note(session);
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
+        if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
         // Launch and session parameters dusk bot owns never reach the engine from a call.
         const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutDialogAnswer(params))) : params;
         const labelled = toolName === "agent_browser_tab_new" && ctx
@@ -564,13 +560,14 @@ export class BrowserRuntime {
         const picked = method === "tools/call" ? await pickPageSelector(prepared, (name, pickArgs, ms) => entry.client.rpc("tools/call", { name, arguments: pickArgs }, ms), followUpMs) : { params: prepared };
         if ("refusal" in picked) return { isError: true, content: [{ type: "text", text: picked.refusal }] };
         beforeDispatch?.();
-        const request = picked.params;
-        const args = (request as { arguments?: unknown } | null)?.arguments;
+        const args = (picked.params as { arguments?: unknown } | null)?.arguments;
+        const request = toolName === "agent_browser_eval" ? withMarkedScript(picked.params) : picked.params;
         const call: StepCall | null = this.steps && method === "tools/call" && toolName !== undefined ? {
           session, spec, tool: toolName, args: args && typeof args === "object" ? args as Record<string, unknown> : {}, ctx,
           stopped: () => gate.owner !== null || gate.uncertain || gate.closing,
           alive: () => { try { beforeDispatch?.(); return true; } catch { return false; } },
           resize: () => this.pageSizes.again(session),
+          hidesPage: () => this.holds.hidesPage(session),
           aliveBefore,
         } : null;
         const stepsStarted = performance.now();
@@ -946,6 +943,18 @@ export class BrowserRuntime {
     if (acted) { gate.personActed = true; this.steps?.personTook(session); }
     gate.lastUsed = Date.now();
     try { return await fn(); } finally { gate.lastUsed = Date.now(); }
+  }
+
+  hidesPage(session: string): Promise<boolean> {
+    return this.holds.hidesPage(session);
+  }
+
+  leftOnPage(session: string, held: SecretHold): Promise<void> {
+    return this.holds.leftOnPage(session, held);
+  }
+
+  onPageHidden(listener: (session: string, hidden: boolean) => void): void {
+    this.pageHidden = listener;
   }
 
   /** The person typed on `url` beside the bot: page scripts there are refused for a while, as after a saved password. */
