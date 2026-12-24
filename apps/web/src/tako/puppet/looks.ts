@@ -118,8 +118,8 @@ const LOOKS: Partial<Record<TakoLookId, Look>> = {
     body: (ink) => ({ heldPastTheSides: both((side) => `<g transform="translate(${side * 31.5} -3.5) rotate(${side * 14})"><rect x="-2.7" y="-12" width="5.4" height="17" rx="2.7" style="fill:${mixInk(ink, "#ffffff", 0.7)}" stroke="${DARK}" stroke-width="1.9"/><rect x="-2.7" y="5" width="5.4" height="6.5" rx="1.6" fill="${DARK}"/></g>`)
       + nub(ink, -27.2, 7, 35) + nub(ink, 29.6, 7, -35) }),
   },
-  laptop: { body: (ink) => ({ held: `<path d="M -15.5 16.5 L 15.5 16.5 Q 17.5 16.5 17.5 18.5 L 17.5 33 L -17.5 33 L -17.5 18.5 Q -17.5 16.5 -15.5 16.5 Z" fill="#dcdae4" stroke="${DARK}" stroke-width="2.2" stroke-linejoin="round"/>`
-    + `<rect x="-21.5" y="32.4" width="43" height="3.8" rx="1.9" fill="#bdbac8" stroke="${DARK}" stroke-width="2"/><circle cx="0" cy="24.5" r="2.7" style="fill:${mixInk(ink, "#ffffff", 0.35)}"/>` }) },
+  laptop: { body: (ink) => ({ held: `<rect x="-16.5" y="30" width="33" height="7" rx="2.2" fill="#a9a5b8" stroke="${DARK}" stroke-width="2"/>`
+    + `<rect x="-18" y="15.2" width="36" height="17.8" rx="2.6" fill="#dcdae4" stroke="${DARK}" stroke-width="2.2"/><circle cx="0" cy="24" r="2.9" style="fill:${mixInk(ink, "#ffffff", 0.35)}"/>` }) },
   book: { body: (ink) => {
     const cover = mixInk(ink, DARK, 0.5), page = "M -14.6 17.4 Q -8 15.6 0 18.2 Q 8 15.6 14.6 17.4";
     return { held: line(page, 3.6) + line(page, 1.6, CREAM) + shape("M 0 19.5 Q -8 17 -15.5 18.5 L -15.5 30.5 Q -8 29 0 31.5 Z", cover) + shape("M 0 19.5 Q 8 17 15.5 18.5 L 15.5 30.5 Q 8 29 0 31.5 Z", cover)
