@@ -196,10 +196,9 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     const shown = seen.filter(({ event }) => event === "tabs").flatMap(({ data }) => data.tabs.map(({ url }: { url: string }) => url));
     expect([...new Set(shown)]).toEqual([`${origin}/sent`]);
 
-    await use("click", { selector: "#report" });
-    let news = "";
-    await soon(async () => (news = (await use("get_title")).text)).toEqual(expect.stringContaining("Downloaded on this computer: "));
-    const path = /Downloaded on this computer: (.+)\. attach_file/.exec(news)![1];
+    let told = (await use("click", { selector: "#report" })).text;
+    await soon(async () => (told += (await use("get_title")).text)).toEqual(expect.stringContaining("Downloaded on this computer: "));
+    const path = /Downloaded on this computer: (.+)\. attach_file/.exec(told)![1];
     const attached = await fetch(`${agents.DUSK_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ path }) });
     expect(await attached.json()).toMatchObject({ name: "report.txt" });
     const [file] = ((await api("GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages as WireMessage[]).flatMap(({ attachments = [] }) => attachments);
