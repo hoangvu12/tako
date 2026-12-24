@@ -1,0 +1,127 @@
+import type { ComputerAnswer, ComputerInUse, ComputerQuestion, ComputerUnavailable } from "../../../packages/shared/computer-use.ts";
+import { settledWithin } from "../auto-vm-claims.ts";
+import { CONTROL_WAIT_MS } from "../control-client.ts";
+import type { ToolResult } from "./code-mode/script-tool.ts";
+import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
+
+export type ComputerRefusal = "ask" | "never" | "stopped" | ComputerUnavailable;
+
+export interface DeviceCall {
+  chat: string;
+  turn: string;
+  bot: { id: string; name: string; color: string };
+  tool: string;
+  arguments: Record<string, unknown>;
+}
+
+/** A device runs a call or refuses it; a refused call never ran. */
+export interface DeviceControl {
+  call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<ToolResult | { refused: ComputerRefusal }>;
+  allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
+  turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn">): void;
+}
+
+export interface DeviceComputersDeps {
+  control: DeviceControl;
+  nameOf(deviceId: string): string;
+  bot(botId: string): DeviceCall["bot"];
+  /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
+  ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
+  changed(turn: ComputerTurn, using: ComputerInUse | null): void;
+  waitMs?: number;
+}
+
+const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
+const SAID_NO = "The person said no to using this computer, so nothing ran.";
+
+function inWords(refusal: Exclude<ComputerRefusal, "ask">, name: string): string {
+  switch (refusal) {
+    case "never": return `The person doesn't let you use ${name}, so nothing ran.`;
+    case "stopped": return `The person stopped you on ${name}. Nothing more runs there in this turn.`;
+    case "locked": return `${name} is locked, so nothing ran.`;
+    case "offline": return `${name} is offline, so nothing ran.`;
+    case "no-app": return `The Tako app isn't open on ${name}, so nothing ran.`;
+    case "older-version": return `Tako on ${name} needs an update before you can use it, so nothing ran.`;
+    case "unsupported": return `Bots can't use ${name}'s screen, so nothing ran.`;
+  }
+}
+
+const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true, endsScript: true });
+
+interface OpenTurn {
+  turn: ComputerTurn;
+  computer: ComputerQuestion;
+  asking?: Promise<string | null>;
+  watch?: ComputerInUse["watch"];
+}
+
+export function createDeviceComputers(deps: DeviceComputersDeps) {
+  const open = new Map<string, OpenTurn>();
+  const waitMs = deps.waitMs ?? CONTROL_WAIT_MS;
+  const of = (turn: ComputerTurn) => {
+    const entry = open.get(turn.threadId);
+    return entry?.turn.generation === turn.generation ? entry : undefined;
+  };
+
+  function noteUse(entry: OpenTurn, tool: string): void {
+    const watch = tool.startsWith("agent_browser_") && entry.watch !== "screen" ? "tab" : "screen";
+    if (entry.watch === watch) return;
+    entry.watch = watch;
+    deps.changed(entry.turn, { ...entry.computer, watch });
+  }
+
+  /** A yes is used up once the device has it: whoever takes it back there later is asked again. A no counts for the turn. */
+  async function question(entry: OpenTurn): Promise<string | null> {
+    try {
+      const answer = await deps.ask(entry.turn, entry.computer);
+      if (answer === "deny") return SAID_NO;
+      await deps.control.allow(entry.computer.deviceId, entry.turn.botId, entry.turn.threadId, answer);
+      entry.asking = undefined;
+      return null;
+    } catch (error) {
+      entry.asking = undefined;
+      return `${error instanceof Error ? error.message : String(error)} Nothing ran.`;
+    }
+  }
+
+  async function saidNo(entry: OpenTurn, signal: AbortSignal): Promise<string | null> {
+    let no: string | null = STILL_ASKING;
+    await settledWithin((entry.asking ??= question(entry)).then((answer) => { no = answer; }), waitMs, signal);
+    return no;
+  }
+
+  async function call(entry: OpenTurn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
+    const { turn, computer } = entry;
+    const asked: DeviceCall = { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId), tool: name, arguments: args };
+    let answer = await deps.control.call(computer.deviceId, asked, signal);
+    if ("refused" in answer && answer.refused === "ask") {
+      const no = await saidNo(entry, signal);
+      if (no) return refuse(no);
+      answer = await deps.control.call(computer.deviceId, asked, signal);
+    }
+    if ("refused" in answer) return refuse(answer.refused === "ask" ? STILL_ASKING : inWords(answer.refused, computer.name));
+    noteUse(entry, name);
+    return answer;
+  }
+
+  return {
+    open(turn: ComputerTurn, deviceId: string): void {
+      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) } });
+    },
+    target(turn: ComputerTurn): ComputerTarget | null {
+      const entry = of(turn);
+      return entry ? { call: (name, args, signal) => call(entry, name, args, signal) } : null;
+    },
+    inUse(threadId: string): ComputerInUse | null {
+      const entry = open.get(threadId);
+      return entry?.watch ? { ...entry.computer, watch: entry.watch } : null;
+    },
+    close(turn: ComputerTurn): void {
+      const entry = of(turn);
+      if (!entry) return;
+      open.delete(turn.threadId);
+      deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation });
+      if (entry.watch) deps.changed(turn, null);
+    },
+  };
+}
