@@ -185,7 +185,7 @@ export const ACTION_LABELS = {
   "thread.set-model-reset-approval": ["model.providerSwitch.confirm"],
   "thread.follow-model": ["model.switchThemToo", "model.switchItToo"],
   "thread.set-fallback": ["model.backup.thisChat"],
-  "thread.set-surface": ["place.chipTitle"],
+  "thread.set-surface": { noControl: "no screen chooses where one conversation works" },
   "thread.set-approval-mode": ["approvalMode.question"],
   "thread.refresh-permissions": { noControl: "the thread menu that refreshes permissions is no longer opened" },
   "device-thread.start": ["deviceMenu.newThread"],
@@ -236,7 +236,7 @@ export const ACTION_LABELS = {
   "browser.upload": ["browser.stream.chooseFiles"],
   "browser.close": ["localBrowser.close"],
   "config.set-browser-profiles": { noControl: "the page with browser profiles is no longer opened" },
-  "browser-sites.sign-out": [["settings.sites.title", "settings.sites.signOut"], ["settings.sites.title", "settings.sites.signOutAll"]],
+  "browser-sites.sign-out": { noControl: "no screen lists the sites a bot is signed in to" },
   "mobile.pairing": ["mobile.desktop.linkAnother", "settings.phone.linkAndroid"],
   "mobile.unpair": ["mobile.desktop.removePhone"],
   "pairing.create": ["settings.simple.computer.createCode"],
@@ -392,7 +392,6 @@ export const ACTION_LABELS = {
   "desktop.open-workspace": [["settings.docs.ws.title", "connectedWorkspaces.switch"]],
   "desktop.remove-workspace": [["settings.docs.ws.title", "vm.desktop.removeNamed"]],
   "desktop.set-workspace-color": { noControl: "no screen has this colour" },
-  "desktop.set-local-control": { noControl: "no screen has this switch" },
 } as const satisfies ActionLabels<AppText>;
 
 type TextsOf<Entry> = Entry extends { choices: infer Choices } ? TextsOf<Choices[keyof Choices]>
