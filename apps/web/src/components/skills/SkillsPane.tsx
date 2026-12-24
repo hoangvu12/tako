@@ -10,7 +10,7 @@ import { useStore, type api, type Bot } from "@/state/store";
 import { projectSwitchedOn, switchIsOn, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
 import { Card, NavRow, NoteRow, OpenRow, pillCls, SwitchRow, useSubPage } from "../ListRows";
 import { OfflineText } from "../OfflineDevice";
-import { ArtState } from "../ui/Art";
+import { EmptyNote } from "../ui/TakoPicture";
 import { rowPrimaryCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { SelectPill } from "../ui/SelectPill";
@@ -69,10 +69,10 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   if (!deviceId && !skills.length && !project.length) {
     return list.value && projectKnown && (found.value || found.failed) && (
       <Card>
-        <ArtState data-art-state="skills" art="cap" title={t("appSkills.none.title")} className="py-6" action={<>
+        <EmptyNote tako={{ look: "book" }} title={t("appSkills.none.title")} className="py-6" action={<>
           {apps.length > 0 && <button type="button" className={rowPrimaryCls} onClick={goImport}>{t("appSkills.import.row")}</button>}
           <button type="button" className={apps.length ? pillCls : rowPrimaryCls} onClick={() => setAdding(true)}>{t("appSkills.link.row")}</button>
-        </>}>{t(apps.length ? "appSkills.none.import" : "appSkills.none.link")}</ArtState>
+        </>}>{t(apps.length ? "appSkills.none.import" : "appSkills.none.link")}</EmptyNote>
         {link}
       </Card>
     );

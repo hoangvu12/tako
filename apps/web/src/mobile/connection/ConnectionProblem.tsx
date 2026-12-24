@@ -11,7 +11,7 @@ import { isGlassDark, useGlassPill } from "../native-glass";
 import { PlatformContext, usePlatform } from "../platform";
 import { useOffline } from "../network";
 import { refreshSnapshot } from "../refresh";
-import { Art } from "@/components/ui/Art";
+import { TakoPicture } from "@/components/ui/TakoPicture";
 import { LoadingMascot } from "../Illustration";
 import { spring } from "../motion";
 import { ActiveConnection } from "./active";
@@ -169,7 +169,7 @@ export function ConnectionProblemCard({ notice, place, trying, onRetry }: { noti
           className="overflow-hidden"
         >
           <div className="mx-3 mb-3 flex items-start gap-3 rounded-[20px] bg-ink/[0.05] px-4 py-4">
-            <Art name="computer" size={44} className="mt-0.5 shrink-0" />
+            <span className="mt-0.5 flex shrink-0"><TakoPicture look="laptop" state="sad" size={48} /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[16px] font-semibold leading-[22px] text-ink">{copy.title}</p>
               <p className="mt-0.5 text-[14px] leading-[20px] text-ink-secondary">{copy.body}</p>
