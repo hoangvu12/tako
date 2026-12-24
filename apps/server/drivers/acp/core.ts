@@ -77,7 +77,7 @@ import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limi
 /** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
 export interface AcpSupport {
   questionRequests?: Readonly<Record<string, AcpQuestionRequest>>; askTool?: string;
-  /** Applied before both new and restored sessions; with a narrowed tool scope, the verified native catalog too. */
+  selectsNativeTools?: true;
   sessionParams?(turn: SendTurnInput, initializeResult: unknown, hasMcp: boolean,
     context: { config: AcpConfig; env: Record<string, string | undefined>; cwd: string }): Record<string, unknown>;
   /** Existing native restrictions also participate in scoped session reuse. */
@@ -1027,7 +1027,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         const parsedScope = parseToolScope(turn.toolScope);
         if (!parsedScope.ok) throw new Error(parsedScope.error);
         turn = { ...turn, toolScope: parsedScope.scope };
-        if (narrowsNativeTools(turn.toolScope) && !support.sessionParams) {
+        if (narrowsNativeTools(turn.toolScope) && !support.selectsNativeTools) {
           throw new Error(`${support.displayName}: native tool selection is not supported by this engine. Keep native:* in the selection or choose a supported engine.`);
         }
         const { threadId } = turn;

@@ -7245,9 +7245,9 @@ async function beginTurn(
           ? store.pinTaskCwd(bot.id, threadId, privateWorkspace, { privateOnly: lockedThread(threadId) })
           : null;
       const cwd = pinnedCwd ?? undefined; const checkpointCwd = cwd && cwd !== privateWorkspace ? cwd : undefined;
-      const laterSystemMessages = instance.models.options.some((option) => option.id === model && option.laterSystemMessages);
+      const systemMessagesMidConversation = instance.models.options.some((option) => option.id === model && option.systemMessagesMidConversation);
       const ownSkills = carried || privateWorkspace || agentsMounted
-        ? skillsHost.turnSkills(store.bot(bot.id) ?? bot, threadId, instance, { ownEngineSetup, inPrivateFolder: cwd === privateWorkspace, laterSystemMessages }, carried?.skills) : { list: "", changes: "", linked: [] };
+        ? skillsHost.turnSkills(store.bot(bot.id) ?? bot, threadId, instance, { ownEngineSetup, inPrivateFolder: cwd === privateWorkspace, systemMessagesMidConversation }, carried?.skills) : { list: "", changes: "", linked: [] };
       if (privateWorkspace) linkTurnSkills(privateWorkspace, takesPluginCopies(instance.driverKind) ? [] : ownSkills.linked);
       const dwebUrl = process.env.DWEB_URL?.trim();
       if (dwebUrl) integrations.dweb = { url: dwebUrl };

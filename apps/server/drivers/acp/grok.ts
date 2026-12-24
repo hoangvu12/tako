@@ -497,6 +497,7 @@ const support: AcpSupport = {
     "stdio",
   ],
 
+  selectsNativeTools: true,
   sessionParams: (turn, init, hasMcp, { config, env, cwd }) => {
     const plugin = turn.ownSkills ? { pluginDirs: [skillPlugin(turn.threadId)] } : {};
     if (!narrowsNativeTools(turn.toolScope)) return { _meta: plugin };

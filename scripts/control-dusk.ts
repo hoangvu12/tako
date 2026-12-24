@@ -275,7 +275,7 @@ export async function launchVerificationServer(
   localVm?: { binDir: string; host: string; sshKey: string; staticDir: string },
   browser?: { binaryPath: string; executablePath: string },
   room?: { scripted: boolean },
-  /** Optional repository-owned fake providers for multi-engine setup checks. DUSK_TEST_INSTANCES, as JSON, adds or replaces instances. */
+  /** Optional repository-owned fake providers for multi-engine setup checks. */
   extraProviders: Array<"codex" | "cline" | "copilot" | "customAcp" | "cursorLogin" | "hermes"> = [],
   /** Programmatic web UI qualification against the fixture's static server. */
   staticDir?: string,

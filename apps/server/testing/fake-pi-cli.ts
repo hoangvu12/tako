@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Fake of the pi coding agent's `--mode rpc` stdio surface for pi.ts tests. As in Pi 1.11.0, only get_state names the
-// session's file, and with --no-session there is none. Env knobs:
+// As in Pi 1.11.0, only get_state names the session's file, and with --no-session there is none.
+// Env knobs:
 //   FAKE_PI_MODE  happy (default) | tooluse | priced | priced-stop | permission | confirm | interleave | question-select | question-input
 //     | turn-error | no-models | exit-early | compaction | compaction-recovery
 //     | compaction-recovery-upstream | prompt-reject | omp-chunk

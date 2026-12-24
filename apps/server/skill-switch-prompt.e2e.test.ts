@@ -4,29 +4,24 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
+import { LOCAL_HOSTS } from "./drivers/local-inject.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { requestParts, startModelStandIn, type ModelStandIn } from "./testing/model-stand-in.ts";
 
-// The real engines run too when this names a folder with their CLIs, each in `<name>/node_modules/.bin`. They talk to the
-// stand-in provider only, so they need no sign-in:
-// (DUSK_LIVE_ENGINES=codexReal,piReal runs only those.)
-//   DUSK_LIVE_SKILLS=/opt/engines pnpm exec vp test run apps/server/skill-switch-prompt.e2e.test.ts
-const engines = process.env.DUSK_LIVE_SKILLS;
-/** What Tako says itself about a switched skill: nothing, that it is off, both ways, or its own list and both ways, which
- * is what an engine that lists the skills of its own folder only gets when it works elsewhere. */
-const ALL_REAL: { id: string; model: string; tako: null | "off" | "both" | "lists"; ownFolder?: true; elsewhere?: true }[] = [
-  { id: "claudeReal", model: "claude-opus-5-6", tako: "off" },
-  { id: "codexReal", model: "standin::gpt-5.6", tako: null },
-  { id: "piReal", model: "standin/flagged", tako: null },
-  { id: "piReal", model: "standin/plain", tako: "both" },
-  { id: "deepseekReal", model: "deepseek-v4-pro", tako: null, ownFolder: true },
-  { id: "kimiReal", model: "exo::stand-in", tako: null, ownFolder: true },
-  { id: "copilotReal", model: "stand-in", tako: "both", ownFolder: true },
-  { id: "geminiReal", model: "gemini-2.5-pro", tako: "both", ownFolder: true },
-  { id: "opencodeReal", model: "standin/stand-in", tako: "both", ownFolder: true },
-  { id: "qwenReal", model: "stand-in(openai)", tako: "both", ownFolder: true },
-  { id: "grokReal", model: "exo::stand-in", tako: null },
+const engineFolder = process.env.DUSK_LIVE_ENGINE_FOLDER;
+const ALL_REAL: { id: string; model: string; takoSays: null | "off" | "both" | "lists"; ownFolder?: true; elsewhere?: true }[] = [
+  { id: "claudeReal", model: "claude-opus-5-6", takoSays: "off" },
+  { id: "codexReal", model: "standin::gpt-5.6", takoSays: null },
+  { id: "piReal", model: "standin/flagged", takoSays: null },
+  { id: "piReal", model: "standin/plain", takoSays: "both" },
+  { id: "deepseekReal", model: "deepseek-v4-pro", takoSays: null, ownFolder: true },
+  { id: "kimiReal", model: "exo::stand-in", takoSays: null, ownFolder: true },
+  { id: "copilotReal", model: "stand-in", takoSays: "both", ownFolder: true },
+  { id: "geminiReal", model: "gemini-2.5-pro", takoSays: "both", ownFolder: true },
+  { id: "opencodeReal", model: "standin/stand-in", takoSays: "both", ownFolder: true },
+  { id: "qwenReal", model: "stand-in(openai)", takoSays: "both", ownFolder: true },
+  { id: "grokReal", model: "exo::stand-in", takoSays: null },
 ];
 const REAL = ALL_REAL.filter(({ id }) => process.env.DUSK_LIVE_ENGINES?.split(",").includes(id) ?? true);
 const ALPHA = "alpha-skill", BETA = "beta-skill";
@@ -42,7 +37,7 @@ function realInstances(url: string) {
       mkdirSync(dirname(join(home, path)), { recursive: true });
       writeFileSync(join(home, path), typeof content === "string" ? content : JSON.stringify(content));
     }
-    return { driver, config: { cli: join(engines!, name, "node_modules", ".bin", name) }, environment: { HOME: home, ...env } };
+    return { driver, config: { cli: join(engineFolder!, name, "node_modules", ".bin", name) }, environment: { HOME: home, ...env } };
   };
   const piModel = (id: string, compat?: object) => ({ id, name: id, reasoning: false, input: ["text"], contextWindow: 200_000, maxTokens: 8_000, ...(compat ? { compat } : {}) });
   const all: Record<string, object> = {
@@ -76,8 +71,7 @@ async function api(method: string, path: string, body?: unknown): Promise<any> {
   return result;
 }
 
-/** The stand-in never calls send_message, so Tako runs one more turn to ask for the reply; the next message has to wait for that. */
-async function settled(botId: string) {
+async function settledAfterReplyReminder(botId: string) {
   let seen = -1, quiet = 0;
   await expect.poll(async () => {
     const busy = (await api("GET", "/api/bots?messages=0")).bots.find((row: { id: string }) => row.id === botId).busy;
@@ -96,7 +90,7 @@ async function conversation(instance: string, model: string, cwd?: string) {
     const from = provider.requests.length, text = `message number ${++messages}`;
     await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", fixture.info.url]);
     await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", fixture.info.url]);
-    await settled(bot.id);
+    await settledAfterReplyReminder(bot.id);
     const parts = provider.requests.slice(from).filter((body) => (body.tools || body.contents) && [text, name].every((said) => JSON.stringify(body).includes(said))).map(requestParts);
     return parts[0] ?? [];
   };
@@ -104,8 +98,7 @@ async function conversation(instance: string, model: string, cwd?: string) {
   return { turn, set };
 }
 
-/** What each message's request adds to the one before it, or where the start they share breaks. */
-async function switchedAround(instance: string, model: string, cwd?: string) {
+async function requestGrowthAcrossSwitches(instance: string, model: string, cwd?: string) {
   const { turn, set } = await conversation(instance, model, cwd);
   await set(ALPHA, true);
   let before = await turn();
@@ -125,9 +118,9 @@ async function switchedAround(instance: string, model: string, cwd?: string) {
 }
 
 beforeAll(async () => {
-  // Tako gives Kimi and Grok a model server only at the fixed address of one it knows, here EXO's.
-  provider = await startModelStandIn(engines && REAL.some(({ model }) => model.startsWith("exo::")) ? 52415 : 0);
-  fixture = await launchVerificationServer(engines ? { ...process.env, DUSK_ALLOW_REAL_ENGINES: "1", DUSK_QUOTA_SWITCH: "0", DUSK_TEST_INSTANCES: JSON.stringify(realInstances(provider.url)) } : process.env);
+  const exoPort = Number(new URL(LOCAL_HOSTS.find(({ id }) => id === "exo")!.baseUrl).port);
+  provider = await startModelStandIn(engineFolder && REAL.some(({ model }) => model.startsWith("exo::")) ? exoPort : 0);
+  fixture = await launchVerificationServer(engineFolder ? { ...process.env, DUSK_ALLOW_REAL_ENGINES: "1", DUSK_QUOTA_SWITCH: "0", DUSK_TEST_INSTANCES: JSON.stringify(realInstances(provider.url)) } : process.env);
   await api("PATCH", "/api/config", { openaiCompat: { key: "stand-in", url: `${provider.url}/v1`, model: "stand-in" } });
   for (const name of [ALPHA, BETA]) await api("POST", "/api/app-skills", { text: skillMd(name) });
 }, 120_000);
@@ -139,7 +132,7 @@ afterAll(async () => {
 });
 
 it("a plain model keeps the start of its requests when a skill is switched, and is told in the same message", async () => {
-  const { first, same, on, off } = await switchedAround("openaiCompat", "stand-in");
+  const { first, same, on, off } = await requestGrowthAcrossSwitches("openaiCompat", "stand-in");
   expect(first.split(`Does ${ALPHA}.`)).toHaveLength(2);
   expect([same.kept, on.kept, off.kept]).toEqual([true, true, true]);
   expect(on.added).toMatch(/now on too:\\n- beta-skill: Does beta-skill\./);
@@ -164,17 +157,17 @@ it("Claude Code keeps its instructions and its process when a skill is switched,
   expect(await launch()).toEqual({ ...start, linked: [BETA], off: ALPHA });
 }, 240_000);
 
-describe.skipIf(!engines)("the real engine", () => {
+describe.skipIf(!engineFolder)("the real engine", () => {
   const listed = (text: string, name: string) => text.split(`Does ${name}.`).length - 1;
-  it.each(REAL.flatMap((row) => [row, { ...row, elsewhere: true as const, ...(row.ownFolder ? { tako: "lists" as const } : {}) }]))("$id with $model (elsewhere: $elsewhere)", async ({ id, model, elsewhere, tako }) => {
-    const { first, same, on, off } = await switchedAround(id, model, elsewhere && mkdtempSync(join(scratch, "project-")));
+  it.each(REAL.flatMap((row) => [row, { ...row, elsewhere: true as const, ...(row.ownFolder ? { takoSays: "lists" as const } : {}) }]))("$id with $model (elsewhere: $elsewhere)", async ({ id, model, elsewhere, takoSays }) => {
+    const { first, same, on, off } = await requestGrowthAcrossSwitches(id, model, elsewhere && mkdtempSync(join(scratch, "project-")));
     const step = ({ kept, added }: typeof on) => `start kept: ${kept}, told: ${added.match(/.{0,90}beta-skill.{0,40}/g)?.at(-1)}`;
     console.info(`### ${id} ${model} ${elsewhere ? "elsewhere" : "home"}\non: ${step(on)}\noff: ${step(off)}`);
     expect([same.kept, on.kept, off.kept]).toEqual([true, true, true]);
     expect(listed(first, ALPHA)).toBeLessThanOrEqual(1);
     expect(first).toContain(ALPHA);
     expect(on.added).toContain(BETA);
-    expect(on.added.includes("Skills now on too")).toBe(tako !== "off" && tako !== null);
-    expect(off.added).toMatch(tako ? /now off: beta-skill/ : /(alpha|beta)-skill/);
+    expect(on.added.includes("Skills now on too")).toBe(takoSays !== "off" && takoSays !== null);
+    expect(off.added).toMatch(takoSays ? /now off: beta-skill/ : /(alpha|beta)-skill/);
   }, 240_000);
 });

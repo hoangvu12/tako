@@ -32,6 +32,5 @@ export function botsWithSkills(deps: Omit<AppSkillsHostDeps, "store" | "device">
   };
 }
 
-/** The skills a bot's next turn has. */
 export const switchedOn = (skills: ReturnType<typeof createAppSkillsHost>, bot: BotRecord): LinkedSkill[] =>
   skills.turnSkills(bot, bot.threadId, { instanceId: "claude", driverKind: "claudeAgent" }, {}).linked.map(({ name, folder }) => ({ name, folder }));

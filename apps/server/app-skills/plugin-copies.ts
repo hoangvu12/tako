@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 
 import { DATA_DIR } from "../config.ts";
 
-/** Grok (1.0.41 to 1.0.116) takes skills beside the turn's folder only from a plugin folder, and skips linked ones there. */
+/** Grok (1.0.116) skips skills that are linked into a plugin folder. */
 export const takesPluginCopies = (driverKind: string): boolean => driverKind === "grokAgent";
 
 const pluginFolder = (threadId: string) => join(DATA_DIR, "skill-plugins", threadId);

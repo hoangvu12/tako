@@ -27,7 +27,7 @@ export function piCatalogFromFrame(frame: unknown, fallbackDefault: string): Mod
   for (const m of res.data?.models ?? []) {
     if (!m?.provider || !m?.id) continue;
     const id = `${m.provider}/${m.id}`;
-    options.push({ id, label: m.name ?? m.id, custom: true, provider: m.provider, ...(m.compat?.supportsMidConvoSystemMessages ? { laterSystemMessages: true as const } : {}) });
+    options.push({ id, label: m.name ?? m.id, custom: true, provider: m.provider, ...(m.compat?.supportsMidConvoSystemMessages ? { systemMessagesMidConversation: true as const } : {}) });
   }
   return { default: fallbackDefault || (options[0]?.id ?? ""), options };
 }

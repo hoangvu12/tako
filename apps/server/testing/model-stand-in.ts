@@ -1,5 +1,3 @@
-// A model provider that speaks the Anthropic, OpenAI Responses, OpenAI chat and Gemini protocols, answers "ok" to everything
-// and keeps every request a real engine sends it.
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -69,8 +67,6 @@ export async function startModelStandIn(port = 0): Promise<ModelStandIn> {
   };
 }
 
-/** A request cut into the parts a provider reads in order: tools, instructions, then each block of the conversation.
- * Two requests share a cached start as far as these are the same; the cache marks themselves don't count. */
 export function requestParts(body: Json): string[] {
   const unmarked = (value: unknown) => JSON.stringify(value, (key, inner) => (key === "cache_control" ? undefined : inner));
   const blocks = ((body.messages ?? body.input ?? body.contents ?? []) as Json[]).flatMap(({ role, content, parts, ...rest }) =>

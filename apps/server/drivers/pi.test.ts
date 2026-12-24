@@ -44,7 +44,7 @@ describe("parsePiCatalog", () => {
     const row = (id: string, compat?: object) => ({ provider: "standin", id, ...(compat ? { compat } : {}) });
     const { options } = parsePiCatalog(JSON.stringify({ type: "response", command: "get_available_models", success: true,
       data: { models: [row("yes", { supportsMidConvoSystemMessages: true }), row("no", { supportsMidConvoSystemMessages: false }), row("unset")] } }));
-    expect(options.filter((option) => option.laterSystemMessages).map((option) => option.id)).toEqual(["standin/yes"]);
+    expect(options.filter((option) => option.systemMessagesMidConversation).map((option) => option.id)).toEqual(["standin/yes"]);
   });
 
   it("uses the fallback default when the response omits one and a settings file is absent", () => {

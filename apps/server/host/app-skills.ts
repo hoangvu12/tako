@@ -9,7 +9,7 @@ import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, acceptFou
 import { takeInFolderSkills } from "../app-skills/folder-skills.ts";
 import { personalSkills, projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
 import { editableBy } from "../app-skills/written.ts";
-import { engineSkillNews, type SkillNews } from "../app-skills/engine-lists.ts";
+import { announcedByEngine } from "../app-skills/engine-lists.ts";
 import { skillPlugin, takesPluginCopies } from "../app-skills/plugin-copies.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
 import { thisMachine } from "../setup-import.ts";
@@ -41,7 +41,7 @@ type TurnInstance = { instanceId: string; driverKind: string };
 interface SkillSetup {
   ownEngineSetup?: boolean;
   inPrivateFolder?: boolean;
-  laterSystemMessages?: boolean;
+  systemMessagesMidConversation?: boolean;
 }
 
 type OwnSkill = IndexEntry & LinkedSkill;
@@ -199,8 +199,8 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       ? readableSkills(bot, threadId).filter((skill) => skill.readOnDemand)
         .map((skill) => `\n\nBuilt-in skill ${skill.name} (open it with read_skill, name ${skill.name}): ${skill.description}`).join("")
       : "";
-  const newsOf = (instance: TurnInstance | undefined, { inPrivateFolder = true, laterSystemMessages = false }: SkillSetup) =>
-    instance ? engineSkillNews(instance.driverKind, inPrivateFolder, laterSystemMessages) : null;
+  const newsOf = (instance: TurnInstance | undefined, { inPrivateFolder = true, systemMessagesMidConversation = false }: SkillSetup) =>
+    instance ? announcedByEngine(instance.driverKind, inPrivateFolder, systemMessagesMidConversation) : "not-listed";
   const ownSkills = (bot: BotRecord, instance: TurnInstance | undefined): OwnSkill[] => {
     const stale = skillCurator.stale(bot.id), uses = usesOf(bot.id);
     return inUse(bot).filter((skill) => !skill.personOnly).sort((a, b) => Number(stale.has(a.name)) - Number(stale.has(b.name))).map((skill) => ({
@@ -224,16 +224,16 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       skills.map((skill) => ({ name: skill.name, description: skill.description, howToOpen: "", uses: uses(skill.name) })));
   };
   const skillsIndex = (bot: BotRecord, threadId: string | undefined, instance?: TurnInstance, setup: SkillSetup = {}): string =>
-    onDemandSkillLines(bot, threadId) + (setup.ownEngineSetup || newsOf(instance, setup) ? "" : ownSkillsPrompt(ownSkills(bot, instance), instance))
+    onDemandSkillLines(bot, threadId) + (setup.ownEngineSetup || newsOf(instance, setup) !== "not-listed" ? "" : ownSkillsPrompt(ownSkills(bot, instance), instance))
       + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId, setup.ownEngineSetup === true));
 
   const conversations = new Map<string, SkillsToldOf>();
-  const skillChanges = (told: SkillsToldOf, now: readonly OwnSkill[], news: SkillNews | null, instance: TurnInstance): string => {
-    if (news === "changes") return "";
+  const skillChanges = (told: SkillsToldOf, now: readonly OwnSkill[], news: ReturnType<typeof newsOf>, instance: TurnInstance): string => {
+    if (news === "on-and-off") return "";
     const on = new Set(now.map((skill) => skill.name)), off = [...told.names].filter((name) => !on.has(name));
     for (const name of on) told.names.add(name);
     for (const name of off) told.wentOff.add(name);
-    const added = news === "additions" ? [] : now.filter((skill) => !told.atStart.some((old) => old.folder === skill.folder && old.description === skill.description));
+    const added = news === "on-only" ? [] : now.filter((skill) => !told.atStart.some((old) => old.folder === skill.folder && old.description === skill.description));
     const again = now.filter((skill) => told.wentOff.has(skill.name) && !added.includes(skill)).map((skill) => skill.name);
     return skillIndexBlock("Skills now on too", `Before a task one covers, ${skillReadingHow(readingFor(instance))} and follow it.`, added)
       + (again.length ? `\n\nSkills on again: ${again.join(", ")}.` : "")
@@ -285,7 +285,6 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
 
     skillsIndex,
 
-    /** The skills a turn starts with: the list and the changes to it for the prompt, and the folders for an engine that lists skills itself. */
     turnSkills(bot: BotRecord, threadId: string, instance: TurnInstance, setup: SkillSetup, carried?: string): TurnSkills {
       if (carried !== undefined) return carriedSkills(threadId, setup.ownEngineSetup ? "" : carried);
       const now = setup.ownEngineSetup ? [] : ownSkills(bot, instance), news = newsOf(instance, setup), toldFor = JSON.stringify([bot.id, instance.driverKind, setup]);
@@ -293,7 +292,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       const told = held?.for === toldFor ? held
         : { for: toldFor, list: skillsIndex(bot, threadId, instance, setup), atStart: now, names: new Set<string>(), wentOff: new Set<string>() };
       conversations.set(threadId, told);
-      return { list: told.list, changes: skillChanges(told, now, news, instance), linked: news === null ? [] : news === "nothing" ? told.atStart : now };
+      return { list: told.list, changes: skillChanges(told, now, news, instance), linked: news === "not-listed" ? [] : news === "neither" ? told.atStart : now };
     },
     listAfresh: (threadId: string): void => void conversations.delete(threadId),
 

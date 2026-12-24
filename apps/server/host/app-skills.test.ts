@@ -189,7 +189,7 @@ describe("the start of a conversation", () => {
       return { linked: linked(bot, turn, setup), says: { on: changes.includes("- pdf: Does pdf."), off: changes.includes("now off: travel.") } };
     };
     const pi = engine("piAgent"), claude = engine("claudeAgent");
-    for (const [turn, setup] of [[engine("codex")], [engine("grokAgent")], [engine("deepseekAgent")], [engine("kimiAgent")], [pi, { laterSystemMessages: true }]] as const) {
+    for (const [turn, setup] of [[engine("codex")], [engine("grokAgent")], [engine("deepseekAgent")], [engine("kimiAgent")], [pi, { systemMessagesMidConversation: true }]] as const) {
       expect(after(turn, setup), turn.driverKind).toEqual({ linked: ["pdf"], says: { on: false, off: false } });
     }
     expect(after(claude)).toEqual({ linked: ["pdf"], says: { on: false, off: true } });

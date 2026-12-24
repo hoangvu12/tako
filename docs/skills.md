@@ -59,8 +59,9 @@ that skill by name, the bot opens it with `read_skill` and follows it for that j
 and it stays off.
 
 `skill-switch-prompt.e2e.test.ts` compares the requests before and after a switch.
-With `DUSK_LIVE_SKILLS` set it does so for the real engines too, against a
-stand-in provider.
+`DUSK_LIVE_ENGINE_FOLDER` names a folder with the real engines, each in
+`<name>/node_modules/.bin`, and has it try those too, against a stand-in provider
+and without a sign-in. `DUSK_LIVE_ENGINES=codexReal,piReal` picks some.
 
 ## The AI tools' own folders
 
