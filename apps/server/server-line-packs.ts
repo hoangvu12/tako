@@ -1,6 +1,3 @@
-// Every other language's server lines, from the app's packs (server-lines.ts reads English). The server loads this when
-// it starts (apps/server/index.ts), and so does a test that checks a line in another language; before that, a line reads in
-// English. Only tests that load this read a translation, so only they run with the locale tests (scripts/ci-scope.mjs).
 import de from "../web/src/locales/de.json" with { type: "json" };
 import es from "../web/src/locales/es.json" with { type: "json" };
 import fr from "../web/src/locales/fr.json" with { type: "json" };
