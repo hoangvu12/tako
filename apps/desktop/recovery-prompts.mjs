@@ -3,7 +3,7 @@ const RETRY_LOAD_MS = 2000;
 /** The background server could not come back by itself: one plain sentence, and one button restarts dusk bot. */
 export function offerRestart({ dialog, app }) {
   return dialog.showMessageBox({
-    type: "error",
+    title: "Tako", type: "error",
     message: "The bot server stopped",
     detail: "Restart Tako to bring it back.",
     buttons: ["Restart Tako", "Not now"],
