@@ -20,6 +20,6 @@ try {
 }
 try {
   execFileSync("git", ["config", "core.hooksPath", "scripts/git-hooks"], { cwd: root, stdio: "ignore" });
-  console.log("git hooks: core.hooksPath -> scripts/git-hooks (pre-push checks the changed files in seconds; DUSK_SKIP_HOOKS=1 or --no-verify to skip)");
+  console.log("git hooks: core.hooksPath -> scripts/git-hooks (--no-verify to skip)");
 } catch {
 }

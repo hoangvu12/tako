@@ -11,6 +11,7 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-auto-start-vps"), fields("autoStartVps")],
   [action("bot.set-cloud-backend"), fields("cloudBackend")],
   [action("bot.set-limit-mode"), fields("limitMode")],
+  [action("bot.set-threads-use"), fields("threadsUse")],
   [action("bot.set-main-thread"), fields("mainThreadChoice")],
   [action("bot.set-peers"), fields("peers approvePeerComms")],
   [action("bot.set-reads-other-chats"), fields("readsOtherChats")],

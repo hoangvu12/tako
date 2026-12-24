@@ -32,7 +32,7 @@ function tasksText({ tasks, links }: BotLedger): string {
   return tasks.map((task) => [`## ${task.key} ${task.title}`, `Status: ${task.status}`, task.body, ...links.filter((link) => link.key === task.key).map((link) => link.url)].filter(Boolean).join("\n\n")).join("\n\n");
 }
 
-const SETTINGS = [...new Set([...Object.values(BOT_PARTS).flat(), ...MOVE_BOT_FIELDS, "limitMode", "readsOtherChats", "suggestions", "mascotFaceColor", "autoStartVps"])].filter((name) => name !== "soul");
+const SETTINGS = [...new Set([...Object.values(BOT_PARTS).flat(), ...MOVE_BOT_FIELDS, "limitMode", "threadsUse", "readsOtherChats", "suggestions", "mascotFaceColor", "autoStartVps"])].filter((name) => name !== "soul");
 
 export async function stageMainBot(deps: {
   bot: BotRecord;

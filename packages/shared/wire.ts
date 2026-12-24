@@ -404,6 +404,9 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   /** What a turn does when its AI's usage limit refuses it and no backup can take over: "wait" (absent) holds it and
    * carries on by itself at the reset, "ask" offers the free model or the wait on a card, "free" moves to the free model. */
   limitMode?: LimitMode;
+  /** What the coding threads this bot opens work with: "engine" (absent) is the engine's own skills and plugins on the
+   * device the thread runs on, "bot" the skills switched on for the bot. */
+  threadsUse?: ThreadsUse;
   /** Whether this bot gets the app's built-in browser. */
   browser?: boolean;
   /** Record a screenshot and a short note of each browser action, kept with the conversation. Off unless true. */
@@ -703,6 +706,9 @@ export function orderedThreadList<T extends { pinned?: boolean; lastThreadOrderA
 
 /** 0 is the "until new activity" sentinel. The event stream never drops an expired snooze, so check the clock too. */
 export const isSnoozed = (task: Pick<WireTask, "snoozedUntil">, now = Date.now()): boolean => task.snoozedUntil !== undefined && (task.snoozedUntil === 0 || task.snoozedUntil > now);
+
+export const THREADS_USE = ["engine", "bot"] as const;
+export type ThreadsUse = (typeof THREADS_USE)[number];
 
 export const betweenBots = (task: { openedBy?: { kind?: unknown } }): boolean => task.openedBy?.kind !== undefined;
 

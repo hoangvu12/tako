@@ -307,6 +307,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   outbound?: { policy: "ask" | "allow"; dailyCap: number };
   fallback?: Array<{ instanceId: string; model: string }>;
   limitMode?: WireBot["limitMode"];
+  threadsUse?: WireBot["threadsUse"];
   browser?: boolean;
   recordBrowserSteps?: boolean;
   readsOtherChats?: boolean;

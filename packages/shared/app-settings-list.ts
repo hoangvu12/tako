@@ -42,6 +42,7 @@ export const BOT_SETTINGS = {
   modelSelection: { label: "botPanel.sheet.mainAi", shows: "model" },
   fallback: { label: "botPanel.backups.title", shows: "model", whenUnset: null, emptyLabel: "botPanel.backupModel.automatic" },
   limitMode: { label: "botPanel.limitMode.title", shows: { wait: "botPanel.limitMode.wait", ask: "botPanel.limitMode.ask", free: "botPanel.limitMode.free" }, whenUnset: "wait" },
+  threadsUse: { label: "appSkills.threads.title", shows: { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" }, whenUnset: "engine" },
   color: { label: "botPanel.avatar.colour", shows: {
     green: "mascotColor.green", blue: "mascotColor.blue", red: "mascotColor.red", orange: "mascotColor.orange", purple: "mascotColor.purple", cyan: "mascotColor.cyan",
     pink: "mascotColor.pink", yellow: "mascotColor.yellow", teal: "mascotColor.teal", coral: "mascotColor.coral", brown: "mascotColor.brown", silver: "mascotColor.silver",

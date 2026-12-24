@@ -6408,6 +6408,7 @@
       "server.moves.stays.goalRoutine": "3200e634d4380a73d431f8f1b849d7a749833bb76154f83aefffc4365314e52a",
       "server.moves.stays.job": "0ec1d8fb869125d11187299d95e28295d49c439458d920c08a20d86e0be1c007",
       "server.moves.stays.wait": "68a86b7bebd2e858f7574d911cb71c2c5146faf5e2676964132995ac8064e3c0",
+      "server.moves.stays.otherWait": "8af7844fbb65c0ad52271c1c452051d3072381f7d1d012c39f7525edd18fcc37",
       "server.moves.stays.limitTurn": "fcb8cb4bdbf86789f7d50bbe450bca483bb935b97a5908b67dc318c403656a0b",
       "server.moves.stays.laterRun": "1ec5809025bf9ae9603578caa92cd69903f5af8a9492bb13b8fe42cea3e43688",
       "server.moves.stays.waitingEmail": "fb6aa0f9b150edca05b0c0a088c40193749a0a40aa95365e56564bd4166e32fc",
@@ -6897,7 +6898,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -13677,7 +13682,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -16371,7 +16380,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -19064,7 +19077,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -23391,7 +23408,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -27857,7 +27878,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -32591,7 +32616,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -37037,7 +37066,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -41414,7 +41447,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -45865,7 +45902,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -49742,7 +49783,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -52669,7 +52714,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -56546,7 +56595,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -61925,7 +61978,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -66370,7 +66427,11 @@
       "computerCard.ownBrowser": "46be85b165c45322c2db997ed77ae4e544119c92f0536495e7e83312624c7bd8",
       "computerCard.waiting": "9f760ab207394414e76655e20267a56573691f5c5df523dd663ae13420656378",
       "computerCard.stopping": "bbe8574175aba84f29afa398a91f00ad7598ff0b98e3ae1ddc5473d1b8c0b0ee",
-      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57"
+      "computerCard.stopFailed": "cbc52e3841545765711b98b8ebe4210f2b7f422161c47a8260c727b8ce1a0c57",
+      "appSkills.threads.title": "3668af711caab96cbcf564ee4ed5397c05bb61170478c0ad81fac067c9a8a17b",
+      "appSkills.threads.hint": "c21dd773325c7158b9d4b740eba73fb0d45c7c4961186cae296060409ffe8c85",
+      "appSkills.threads.engine": "43a3746258bd3cc65dc3c50c970b503d3065e90aa4cb5d5dd729ed58c6e9ae95",
+      "appSkills.threads.bot": "3437193732f93c290128d544cebb1409f624e2db2d4d184c332e4d71eac63da8"
     }
   }
 }

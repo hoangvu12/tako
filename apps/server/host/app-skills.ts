@@ -7,7 +7,7 @@ import { readFileNoFollow, skillFolder } from "../app-skills/files.ts";
 import type { LinkedSkill } from "../app-skills/links.ts";
 import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, acceptFoundSkill, removeAppSkill, type AppSkill, type NewSkill } from "../app-skills/list.ts";
 import { takeInFolderSkills } from "../app-skills/folder-skills.ts";
-import { projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
+import { personalSkills, projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
 import { editableBy } from "../app-skills/written.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
 import { thisMachine } from "../setup-import.ts";
@@ -186,11 +186,11 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       howToOpen: reading === "files" ? `Read ${JSON.stringify(fileOf(skillFolder(skill)))}.` : "",
     })));
   };
-  const threadSkillsPrompt = (bot: BotRecord, threadId: string): string => {
+  const threadSkillsPrompt = (bot: BotRecord, threadId: string, ownEngineSetup: boolean): string => {
     const named = new Set(threadSkills(bot.id, threadId));
     if (!named.size) return "";
     const uses = usesOf(bot.id);
-    const notInItsPromptYet = (skill: ReadableSkill) => !skill.on && !skill.project;
+    const notInItsPromptYet = (skill: ReadableSkill) => (ownEngineSetup || !skill.on) && !skill.project;
     const skills = readableSkills(bot, threadId).filter((skill) => named.has(skill.name) && notInItsPromptYet(skill));
     return skillIndexBlock("Skills for this thread", "This thread was opened with these skills for its job. Before a task one covers, load it with read_skill (its name) and follow it.",
       skills.map((skill) => ({ name: skill.name, description: skill.description, howToOpen: "", uses: uses(skill.name) })));
@@ -222,11 +222,11 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
 
     turnSkills: (bot: BotRecord): LinkedSkill[] => inUse(bot).filter((skill) => !skill.personOnly).map((skill) => ({ name: skill.name, folder: skillFolder(skill) })),
 
-    projectSkills(bot: BotRecord, threadId: string, instance: TurnInstance): { name: string; file: string; on: boolean }[] {
+    projectSkills(bot: BotRecord, threadId: string, instance: TurnInstance, ownEngineSetup = false): { name: string; file: string; on: boolean }[] {
       const kept = new Set(threadSkills(bot.id, threadId));
       // Codex (0.179.0) does not know `disable-model-invocation`.
       const hides = instance.driverKind !== "codex";
-      return projectOf(bot, threadId, instance).map(({ name, file, personOnly }) => ({ name, file, on: (kept.has(name) || !projectOff(bot, name)) && (hides || !personOnly) }));
+      return projectOf(bot, threadId, instance).map(({ name, file, personOnly }) => ({ name, file, on: (ownEngineSetup || kept.has(name) || !projectOff(bot, name)) && (hides || !personOnly) }));
     },
 
     notInPool(bot: BotRecord, threadId: string, names: readonly string[]): string[] {
@@ -234,8 +234,8 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       return names.filter((name) => !reachable.has(name));
     },
 
-    skillsIndex: (bot: BotRecord, threadId: string | undefined, instance?: TurnInstance): string =>
-      onDemandSkillLines(bot, threadId) + ownSkillsPrompt(bot, readingFor(instance)) + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId)),
+    skillsIndex: (bot: BotRecord, threadId: string | undefined, instance?: TurnInstance, ownEngineSetup = false): string =>
+      onDemandSkillLines(bot, threadId) + (ownEngineSetup ? "" : ownSkillsPrompt(bot, readingFor(instance))) + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId, ownEngineSetup)),
 
     async readSkillTool(bot: BotRecord, threadId: string, request: { name?: string; file?: string; query?: string }): Promise<{ text: string; isError?: true }> {
       if (request.query) return searchPool(bot, threadId, request.query);
@@ -253,7 +253,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       return { text: `${body}${files}\n\nIts folder, with any scripts it names: ${skill.folder}${off}` };
     },
 
-    expandSkillCommand(bot: BotRecord, threadId: string, text: string, instance?: TurnInstance, personLines: ReadonlyArray<{ sendId?: string; text?: string }> = [], ownStart = false): string {
+    expandSkillCommand(bot: BotRecord, threadId: string, text: string, instance?: TurnInstance, personLines: ReadonlyArray<{ sendId?: string; text?: string }> = [], ownStart = false, ownEngineSetup = false): string {
       const typed = typedWords(threadId, personLines);
       const mentioned = skillCalls(text, typed, ownStart);
       if (!mentioned.length) return text;
@@ -262,6 +262,10 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
         for (const skill of projectOf(bot, threadId, instance)) {
           if (mentioned.includes(skill.name) && !appSkill(skill.name) && !projectOff(bot, skill.name)) files.set(skill.name, skill.file);
         }
+      }
+      const engine = ownEngineSetup ? engineOf(instance) : undefined;
+      for (const skill of engine ? personalSkills(engine) : []) {
+        if (mentioned.includes(skill.name)) files.set(skill.name, skill.file);
       }
       return skillCommandTurnText(text, files, typed, ownStart, readingFor(instance) === "tool");
     },

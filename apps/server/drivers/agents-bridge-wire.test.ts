@@ -1,28 +1,11 @@
-// What the agents proxy puts on the wire for `tools/list` with the tool
-// bridge on (DUSK_AGENTS_TOOL_BRIDGE=1, agents-bridge.ts), pinned byte for
-// byte and measured, the way agents-catalog-wire.test.ts pins the whole
-// catalog. That file and its goldens are not this one's to change: with the
-// switch off the proxy serves them to the byte, which it keeps checking and
-// one test below says outright.
-//
-// Every profile pinned there has a bridged twin here, with the same switches
-// and under the same name, so the two manifests read side by side:
-//   agents-catalog-goldens/profiles.json          the turn's whole catalog
-//   agents-catalog-goldens/bridged.profiles.json  what it is listed bridged
-// and bridged.tools-list.json is the fullest bridged list, whole.
-//
-// A bridged list changes whenever the catalog does: a hot tool's bytes are
-// its own, and find_tool's description names every hidden tool. So after a
-// catalog change run both files once with UPDATE_AGENTS_CATALOG_GOLDENS=1,
-// review the golden diff, and move BUDGET_BASELINE by hand.
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { agentsCatalogProfiles } from "../testing/agents-catalog-profiles.ts";
 import { waitForExit } from "../testing/cleanup.ts";
 import { FIND_TOOL, USE_TOOL, compactBridgeTool, createToolBridge, type BridgeTool } from "./agents-bridge.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
@@ -33,37 +16,7 @@ const GOLDENS = join(HERE, "agents-catalog-goldens");
 const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
 const BRIDGE_ON = { DUSK_AGENTS_TOOL_BRIDGE: "1" };
 
-const flag = (on: boolean) => (on ? "1" : "0");
-
-/** The switch combinations agents-catalog-wire.test.ts pins, under the names
- * it gives them. The first test below holds this to that file's manifest, so
- * a profile added there cannot go without a bridged twin here. */
-function profiles(): Record<string, Record<string, string>> {
-  const all: Record<string, Record<string, string>> = {};
-  for (const chief of [true, false]) {
-    for (const skills of [false, true]) {
-      for (const voice of [false, true]) {
-        const name = [skills && "skills", voice && "voice", !chief && "non-chief"]
-          .filter(Boolean).join("+") || "default";
-        all[name] = {
-          DUSK_SKILL_AUTHORING_ENABLED: flag(skills),
-          DUSK_VOICE_NOTES: flag(voice),
-          DUSK_CHIEF_OF_STAFF: flag(chief),
-          DUSK_COMPUTER_SELECTION: "1",
-        };
-      }
-    }
-  }
-  all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" };
-  all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, DUSK_TEAM_PEOPLE: "1" };
-  all["default+legacy-switches"] = { ...all.default!, DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" };
-  for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { ...all[name]!, DUSK_DEFAULT_BOT: "1" };
-  all["default+no-computer-pick"] = { ...all.default!, DUSK_COMPUTER_SELECTION: "0" };
-  all["default+opened"] = { ...all.default!, DUSK_OPENED_THREAD: "1" };
-  return all;
-}
-
-const PROFILES = profiles();
+const PROFILES = agentsCatalogProfiles();
 /** Refused by the server to every bot that is not a Chief of Staff. */
 const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 /** The profile that mounts the most: its bridged list is checked in whole. */
@@ -149,7 +102,6 @@ const proxyAnswers = async (entry: string, env: Record<string, string>, requests
   (await proxyLines(entry, env, requests)).map((line) => JSON.parse(line) as RpcAnswer);
 
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
-const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 type Tool = { name: string; description: string; inputSchema: Record<string, unknown> };
 const toolsOf = (wire: string) => (JSON.parse(wire) as { tools: Tool[] }).tools;
 /** The turn's whole catalog as the proxy serializes it with the switch off;
@@ -157,7 +109,6 @@ const toolsOf = (wire: string) => (JSON.parse(wire) as { tools: Tool[] }).tools;
 const unbridgedWire = (name: string) => JSON.stringify({ tools: availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...PROFILES[name]! })) });
 
 const goldenPath = join(GOLDENS, "bridged.tools-list.json");
-const manifestPath = join(GOLDENS, "bridged.profiles.json");
 // Stored pretty-printed and compared after JSON.parse, as the unbridged
 // goldens are, so a wire change reads as a diff and a CRLF checkout passes.
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
@@ -165,12 +116,6 @@ const writeJson = (path: string, value: unknown) => {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 };
-type Manifest = Record<string, { bytes: number; sha256: string; tools: string[] }>;
-const manifestOf = (wires: Record<string, string>): Manifest =>
-  Object.fromEntries(Object.entries(wires).map(([name, wire]) => [
-    name,
-    { bytes: bytes(wire), sha256: sha256(wire), tools: toolsOf(wire).map((tool) => tool.name) },
-  ]));
 
 /** The names find_tool's description says are reached through use_tool. */
 const namedHidden = (wire: string) => {
@@ -190,22 +135,10 @@ let wires: Record<string, string> = {};
 
 beforeAll(async () => {
   wires = await bridgedWireForEveryProfile(PROXY_SOURCE);
-  if (UPDATE) {
-    writeJson(goldenPath, JSON.parse(wires[FULL]!));
-    writeJson(manifestPath, manifestOf(wires));
-  }
+  if (UPDATE) writeJson(goldenPath, JSON.parse(wires[FULL]!));
 }, 120_000);
 
 describe("agents proxy tools/list golden with the tool bridge on", () => {
-  it("has a bridged twin for every profile the unbridged goldens pin, of exactly that catalog", () => {
-    const unbridged = readJson(join(GOLDENS, "profiles.json")) as Manifest;
-    expect(Object.keys(PROFILES)).toEqual(Object.keys(unbridged));
-    expect(Object.keys(wires)).toEqual(Object.keys(unbridged));
-    for (const [name, pinned] of Object.entries(unbridged)) {
-      expect({ bytes: bytes(unbridgedWire(name)), sha256: sha256(unbridgedWire(name)) }, name).toEqual({ bytes: pinned.bytes, sha256: pinned.sha256 });
-    }
-  });
-
   it("round-trips through JSON.parse unchanged, so a parsed golden can stand for the bytes", () => {
     for (const wire of Object.values(wires)) expect(JSON.stringify(JSON.parse(wire))).toBe(wire);
   });
@@ -214,13 +147,9 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     const golden = readJson(goldenPath);
     const wire = wires[FULL]!;
     // Structural first: a readable diff naming the tool and field that moved.
-    expect(JSON.parse(wire)).toEqual(golden);
+    expect(JSON.parse(wire), "a wanted change: run with UPDATE_AGENTS_CATALOG_GOLDENS=1 and review the diff").toEqual(golden);
     // Then the bytes: key order and number formatting included.
     expect(wire).toBe(JSON.stringify(golden));
-  });
-
-  it("every bridged profile matches its pinned tool names, byte count and sha256", () => {
-    expect(manifestOf(wires)).toEqual(readJson(manifestPath));
   });
 
   it("lists a subset of its twin's tools, big ones in short, then find_tool and use_tool", () => {

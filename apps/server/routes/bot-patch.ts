@@ -4,7 +4,7 @@ import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../pac
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
-import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, type LimitMode, type WireBot } from "../../../packages/shared/wire.ts";
+import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import { accessFromVisibility } from "../../../packages/shared/bot-access.ts";
@@ -221,6 +221,10 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.limitMode !== undefined) {
         if (body.limitMode !== null && !(LIMIT_MODES as readonly unknown[]).includes(body.limitMode)) return json(res, 400, { error: "limitMode must be wait, ask or free" });
         patch.limitMode = body.limitMode === null || body.limitMode === "wait" ? undefined : body.limitMode as LimitMode;
+      }
+      if (body.threadsUse !== undefined) {
+        if (!(THREADS_USE as readonly unknown[]).includes(body.threadsUse)) return json(res, 400, { error: "threadsUse must be engine or bot" });
+        patch.threadsUse = body.threadsUse === "engine" ? undefined : body.threadsUse as ThreadsUse;
       }
       // null clears back to every connected app.
       if (body.connectorScopes !== undefined) {
