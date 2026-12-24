@@ -563,7 +563,7 @@ export const MessagesList = memo(function MessagesList({
         const dividerRow = dividerAbove(item.kind === "message" ? [item.message] : item.messages);
         const card = computerCardUnderId && (item.kind === "message" ? [item.message] : item.messages).some(({ id }) => id === computerCardUnderId) ? <ComputerCardSlot key="computer-card" /> : null;
         if (item.kind === "turn" || item.kind === "run") {
-          if (!showToolCalls) return (dividerRow || card) && <div key={item.id} className="contents" data-mid={card ? computerCardUnderId : undefined}>{dividerRow}{card}</div>;
+          if (!showToolCalls) return (dividerRow || card) && <div key={card ? computerCardUnderId : item.id} className="contents" data-mid={card ? computerCardUnderId : undefined}>{dividerRow}{card}</div>;
           const forceOpen = item.messages.some((step) => step.id === focusedId);
           const steps = item.messages.map((step) => <div key={step.id} className="contents" data-mid={step.id}><ActivityChip message={step} place={place} /></div>);
           return (

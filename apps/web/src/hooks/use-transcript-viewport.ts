@@ -360,7 +360,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     appliedFocus.current = focus.nonce;
     const range = focusWindowRange(viewportMessages.length, targetIndex, windowSize);
     setBottomFollow(false);
-    setTranscriptWindow({ key: transcriptKey, start: range.start, end: range.end });
+    setTranscriptWindow({ key: transcriptKey, start: range.start, end: range.end < viewportMessages.length ? range.end : null });
   }, [threadId, messages, viewportMessages, visibleIndices, setBottomFollow, state.focusMessage, transcriptKey, windowSize]);
   useFocusMessage(threadId, messages.length > 0);
 

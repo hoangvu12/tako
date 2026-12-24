@@ -114,10 +114,12 @@ it("takes a picture after a step, five seconds apart at most, and none while the
   await draw([done("s1", 100)]);
   expect(pictures).toBe(1);
   expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
+  const shown = card();
   await pass(20_000);
   expect(pictures).toBe(1);
   await draw([done("s1", 100), done("s2", 7_000)]);
   expect(pictures).toBe(2);
+  expect(card()).toBe(shown);
   await draw([done("s1", 100), done("s2", 7_000), done("s3", 8_000)]);
   expect(pictures).toBe(2);
   await pass(5_000);
