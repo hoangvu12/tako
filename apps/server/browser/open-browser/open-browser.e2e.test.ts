@@ -1,5 +1,3 @@
-// A bot at home works in the browser the person has open on another of their devices: two real servers over the device link,
-// a real Chrome with the extension and a real agent-browser, with a stand-in for the app that shows the bot at work.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -121,6 +119,11 @@ async function startTurn(bot: Bot, text: string) {
   };
 }
 
+async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T>): Promise<T> {
+  await Promise.race([answerYourComputer(home.url, bot.threadId), call.then(({ text }) => { throw new Error(`Answered without the question: ${text}`); })]);
+  return call;
+}
+
 const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
 const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), String(Date.now()));
 
@@ -148,7 +151,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     scratch = mkdtempSync(join(tmpdir(), "dusk-open-browser-"));
     await answerSite();
     linked = await launchLinkedServers(["home", "desk"], {
-      env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", ...(engine.kind === "ready" ? { DUSK_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
+      env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { DUSK_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {
         driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
         environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
@@ -166,9 +169,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
   it("is told when no browser there has the extension", async () => {
     const bot = await botOnDesk("Ada");
     const { use, end } = await startTurn(bot, "Look up the opening hours");
-    const opened = use("open", { url: `${origin}/form` });
-    await answerYourComputer(home.url, bot.threadId);
-    expect(await opened).toEqual({ failed: true, text: "No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there." });
+    expect(await afterTheYes(bot, use("open", { url: `${origin}/form` }))).toEqual({ failed: true, text: "No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there." });
     await end();
   });
 
@@ -183,8 +184,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     const opened = use("open", { url: `${origin}/form` });
     await openYourComputerCard(home.url, bot.threadId);
     expect((await tabs()).map(({ url }) => url)).toEqual([`${origin}/person`]);
-    await answerYourComputer(home.url, bot.threadId);
-    expect(await opened).toMatchObject({ failed: false, text: expect.stringContaining('textbox "Name"') });
+    expect(await afterTheYes(bot, opened)).toMatchObject({ failed: false, text: expect.stringContaining('textbox "Name"') });
 
     for (const [tool, args] of [["fill", { selector: "[name=name]", text: "Trần Thị Bưởi" }], ["select", { selector: "[name=city]", values: ["Huế"] }], ["upload", { selector: "[name=paper]", files: [paper] }], ["click", { selector: "button" }]] as const) {
       expect(await use(tool, args)).toMatchObject({ failed: false });
@@ -213,9 +213,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     const [cy, di] = [await botOnDesk("Cy"), await botOnDesk("Di")];
     const [first, second] = [await startTurn(cy, "Open the form for Cy"), await startTurn(di, "Open the form for Di")];
     for (const [turn, bot, page] of [[first, cy, "form"], [second, di, "sent"]] as const) {
-      const opened = turn.use("open", { url: `${origin}/${page}` });
-      await answerYourComputer(home.url, bot.threadId);
-      expect((await opened).failed).toBe(false);
+      expect(await afterTheYes(bot, turn.use("open", { url: `${origin}/${page}` }))).toMatchObject({ failed: false });
     }
     const listed = (await first.use("tab_list")).text;
     expect([listed.includes("/form"), listed.includes("/sent"), listed.includes("/person")]).toEqual([true, false, false]);
@@ -228,9 +226,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
   it("ends at the person's Stop, and works again after the next yes", async () => {
     const bot = await botOnDesk("Eli");
     const { use, end } = await startTurn(bot, "Wait on the page");
-    const opened = use("open", { url: `${origin}/form` });
-    await answerYourComputer(home.url, bot.threadId);
-    await opened;
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
     const waiting = use("wait_for_text", { text: "never there" });
     setTimeout(pressStop, 1_000);
     expect((await waiting).text).toContain("The person stopped you on this computer during this call.");
@@ -239,9 +235,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await end();
 
     const next = await startTurn(bot, "Carry on with the page");
-    const title = next.use("get_title");
-    await answerYourComputer(home.url, bot.threadId);
-    expect(await title).toMatchObject({ failed: false, text: expect.stringContaining("Form") });
+    expect(await afterTheYes(bot, next.use("get_title"))).toMatchObject({ failed: false, text: expect.stringContaining("Form") });
     await next.end();
   });
 });
