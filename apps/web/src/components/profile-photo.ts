@@ -1,9 +1,8 @@
 import { IMAGE_MAX_BYTES, imageAttachmentFromFile, isImageFile } from "@/lib/composer-attachments";
 import type { LocaleKey } from "@/locales";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarUrlFromStoredPath, clampAvatarZoom } from "../../../../packages/shared/bot-avatar";
+import { AVATAR_MAX_SIDE, AVATAR_MIN_SIDE } from "../../../../packages/shared/upload-limits";
 
-const PHOTO_MIN_SIDE = 64;
-const PHOTO_MAX_SIDE = 8192;
 /** What is stored is always this square, drawn fresh: the original's metadata (location, camera) never leaves the picker. */
 const PHOTO_STORED_SIDE = 512;
 
@@ -20,8 +19,8 @@ export function profilePhotoFileProblem(file: { type: string; size: number }): L
 }
 
 export function profilePhotoSizeProblem(width: number, height: number): LocaleKey | null {
-  if (width < PHOTO_MIN_SIDE || height < PHOTO_MIN_SIDE) return "settings.profile.avatar.tooSmall";
-  if (width > PHOTO_MAX_SIDE || height > PHOTO_MAX_SIDE) return "settings.profile.avatar.tooLargeDimensions";
+  if (width < AVATAR_MIN_SIDE || height < AVATAR_MIN_SIDE) return "settings.profile.avatar.tooSmall";
+  if (width > AVATAR_MAX_SIDE || height > AVATAR_MAX_SIDE) return "settings.profile.avatar.tooLargeDimensions";
   return null;
 }
 

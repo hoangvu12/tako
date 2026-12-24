@@ -43,10 +43,9 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     if (window.duskDesktop?.remoteClient?.active) { dispatch({ type: "newBot", onCreated: onAdded, onError: (reason) => fail(id, reason) }); return; }
     setMaking(id);
     dispatch({ type: "botCreationPending", on: true });
-    let draft: BotCreationDraft | undefined;
     try {
       const defaults = startingTemplate(await readBotDefaults(), true);
-      draft = new BotCreationDraft(readyBotTemplate(defaults, ready), () => {});
+      const draft = new BotCreationDraft(readyBotTemplate(defaults, ready), () => {});
       // auto approvals on this computer need an explicit yes
       if (draft.bot.approvalMode === "auto" && draft.bot.computer === "local") {
         if (!allowLocalAuto) { ask(id); return; }
@@ -59,7 +58,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     } catch (cause) {
       fail(id, friendlyError(cause));
     } finally {
-      draft?.dispose();
       dispatch({ type: "botCreationPending", on: false });
       setMaking(null);
     }

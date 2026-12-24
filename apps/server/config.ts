@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { advancedFeatureOn } from "../../packages/shared/advanced-features.ts"; export { advancedStatus } from "../../packages/shared/advanced-features.ts";
-import { normalizeImageGenerationUrl, type ImageGenerationConfig } from "../../packages/shared/image-generation.ts";
 import { botAvatarUrlSchema } from "../../packages/shared/bot-avatar.ts"; import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../../packages/shared/person-profile.ts";
 import type { SyncedAccountFace } from "../../packages/shared/user-avatar.ts"; import { TALKING_STYLES, type TalkingStyle } from "../../packages/shared/talking-style.ts"; import { SPOKEN_PROGRESS, type SpokenProgress } from "../../packages/shared/spoken-progress.ts"; import { syncedVoiceInputSchema, type SyncedVoiceInput } from "../../packages/shared/voice-input-sync.ts";
 import { accountFaceSchema, storedAccountFaceSchema } from "./account-face-schema.ts";
@@ -334,23 +333,6 @@ const appConfigSchema = z.object({
     fishModel: z.enum(FISH_TTS_MODELS).optional(),
   }).optional(),
   live: liveConfigSchema.optional(),
-  /** Avatar provider credentials stay separate; choosing a router never reuses a cloud key. */
-  imageGen: z.object({
-    provider: z.enum(["openai", "xai", "custom"]).optional(),
-    key: optionalText,
-    customApiKey: optionalText,
-    customUrl: z.string().trim().max(2048).transform((value, ctx) => {
-      if (!value) return "";
-      try { return normalizeImageGenerationUrl(value); } catch (error) {
-        ctx.addIssue({ code: "custom", message: (error as Error).message });
-        return z.NEVER;
-      }
-    }).optional(),
-    customModel: z.string().trim().max(200).refine(
-      (value) => !["\r", "\n", "\0"].some((character) => value.includes(character)),
-      "Use a model ID without control characters",
-    ).optional(),
-  }).optional(),
   /** Non-secret profile details; aboutMe is shared with every bot. `accountName` and `accountFace`: the dusk cloud
    * account's name and avatar last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText, accountFace: accountFaceSchema.nullable().optional() }).optional(),
@@ -434,7 +416,6 @@ export interface AppConfig extends HelperConfig {
   opencodeGo?: { apiKey?: string; providerKeys?: Record<string, string> };
   tts?: { key?: string; fishKey?: string; geminiKey?: string; deepgramKey?: string; cartesiaKey?: string; assemblyAiKey?: string; voice?: string;
     provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepgram" | "cartesia"; baseUrl?: string; model?: string; fishModel?: FishTtsModel };
-  imageGen?: ImageGenerationConfig;
   live?: LiveConfig;
   profile?: { name?: string; email?: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: SyncedAccountFace | null };
   mcp?: { callTimeoutMinutes?: number };
@@ -697,9 +678,6 @@ export function loadConfig(): AppConfig {
   if (process.env.DUSK_CARTESIA_API_KEY !== undefined) cfg.tts.cartesiaKey = process.env.DUSK_CARTESIA_API_KEY;
   if (process.env.DUSK_ASSEMBLYAI_API_KEY !== undefined) cfg.tts.assemblyAiKey = process.env.DUSK_ASSEMBLYAI_API_KEY;
   cfg.live = liveConfigWithEnv(cfg.live);
-  cfg.imageGen = { ...cfg.imageGen };
-  if (process.env.DUSK_OPENAI_IMAGE_KEY !== undefined) cfg.imageGen.key = process.env.DUSK_OPENAI_IMAGE_KEY;
-  if (process.env.DUSK_CUSTOM_IMAGE_KEY !== undefined) cfg.imageGen.customApiKey = process.env.DUSK_CUSTOM_IMAGE_KEY;
   return cfg;
 }
 
@@ -736,8 +714,6 @@ export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "ne
     [patch.tts?.deepgramKey, "DUSK_DEEPGRAM_API_KEY"],
     [patch.tts?.cartesiaKey, "DUSK_CARTESIA_API_KEY"],
     [patch.tts?.assemblyAiKey, "DUSK_ASSEMBLYAI_API_KEY"],
-    [patch.imageGen?.key, "DUSK_OPENAI_IMAGE_KEY"],
-    [patch.imageGen?.customApiKey, "DUSK_CUSTOM_IMAGE_KEY"],
     [patch.live?.key, "DUSK_OPENAI_LIVE_KEY"],
   ];
   for (const [value, name] of secrets) {
@@ -830,7 +806,7 @@ export function saveConfig(
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
   for (const name of RETIRED_SECTIONS) delete disk[name];
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "imageGen", "live", "profile", "mcp", "threads", "context", "memory", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "live", "profile", "mcp", "threads", "context", "memory", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

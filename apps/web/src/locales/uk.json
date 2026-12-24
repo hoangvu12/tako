@@ -1121,7 +1121,6 @@
   "keys.groq.desc": "Для моделей, які надає Groq. Додає Groq до ваших варіантів ШІ з уже налаштованою адресою API.",
   "keys.meta.desc": "Для моделей Muse від Meta, зокрема Muse Wonder. Додає Meta Muse до ваших варіантів ШІ; нові моделі Muse з’являються самі.",
   "keys.xai.label": "API-ключ xAI",
-  "keys.xai.desc": "Для моделей Grok від xAI та генерації зображень xAI.",
   "keys.xai.link": "Консоль xAI",
   "keys.test": "Тест",
   "keys.testing": "Тестуємо…",

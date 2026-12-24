@@ -21,7 +21,6 @@ vi.mock("../DesktopCapabilities", async (importOriginal) => ({
   useCaptionChrome: () => ({ dragProps: {}, padClass: "" }),
 }));
 vi.mock("../Avatar", () => ({ BotAvatar: () => null, MausAvatar: () => null }));
-vi.mock("../AvatarImageGenerator", () => ({ AvatarImageGenerator: () => null }));
 const stub = (name: string) => (props: Record<string, unknown>) =>
   createElement("div", { [`data-stub-${name}`]: true, "data-editing-instructions": props.editingInstructions === true ? "true" : undefined });
 vi.mock("./DetailsTab", () => ({

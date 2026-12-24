@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
@@ -26,9 +28,19 @@ const computers = async () => ((await api(serverA, "GET", "/api/computers")).bod
 const openCard = async () => ((await api(serverA, "GET", `/api/threads/${duskBot.threadId}/messages?limit=200`)).body.messages as Array<{ card?: Card }>)
   .map((message) => message.card).find((card) => card?.tool === DUSK_ACTION_CARD && !card.answered);
 
-async function duskBotTurn(key: string, steps: unknown[]): Promise<string[]> {
+function png(side: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]), framed = Buffer.alloc(body.length + 8);
+    framed.writeUInt32BE(data.length, 0); body.copy(framed, 4); framed.writeUInt32BE(crc32(body), body.length + 4);
+    return framed;
+  };
+  const header = Buffer.alloc(13); header.writeUInt32BE(side, 0); header.writeUInt32BE(side, 4); header[8] = 8;
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.alloc((side + 1) * side))), chunk("IEND", Buffer.alloc(0))]);
+}
+
+async function duskBotTurn(key: string, steps: unknown[], says = "over to you."): Promise<string[]> {
   writeFileSync(serverA.planPath, JSON.stringify({ [duskBot.id]: { script: [{ key, match: [key], steps, reply: `${key} done.`, timeoutMs: 90_000 }] } }));
-  const sent = await api(serverA, "POST", `/api/bots/${duskBot.id}/messages`, { text: `${key}: over to you.`, threadId: duskBot.threadId });
+  const sent = await api(serverA, "POST", `/api/bots/${duskBot.id}/messages`, { text: `${key}: ${says}`, threadId: duskBot.threadId });
   expect(sent.status, JSON.stringify(sent.body)).toBeLessThan(300);
   const evidence = `${serverA.planPath}.evidence.jsonl`;
   const turn = () => existsSync(evidence)
@@ -168,6 +180,46 @@ describe("tako_action", () => {
     expect(stopped).toContain("Stop every bot using this computer: done.\n{\"ok\":true}");
   }, 120_000);
 
+  describe("sets a bot's avatar", () => {
+    const pictureOf = async (server: LinkedServer, id: string) => {
+      const bot = (await ownBots(server)).find((one) => one.id === id) as { avatarUrl?: string | null; avatarCrop?: string } | undefined;
+      return { crop: bot?.avatarCrop, bytes: bot?.avatarUrl ? Buffer.from(await (await fetch(`${server.url}${bot.avatarUrl}`)).arrayBuffer()) : null };
+    };
+    const setAvatar = (input: Record<string, unknown>, refused?: true) => ({ tool: "tako_action", arguments: { action: "bot.set-avatar", input }, ...(refused ? { expectError: true } : {}) });
+    const inFolder = (name: string, bytes: Buffer) => {
+      const folder = join(serverA.dataDir, "workspaces", duskBot.id);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, name), bytes);
+      return join(folder, name);
+    };
+    const newBot = async (name: string): Promise<string> => (await api(serverA, "POST", "/api/bots", { name })).body.bot.id;
+
+    it("from an image file it has, for a bot here and one on another Device", async () => {
+      const here = await newBot("Painter"), picture = png(96), path = inFolder("face.png", picture);
+      await duskBotTurn("T44-FILE", [setAvatar({ id: here, imagePath: "face.png" }), setAvatar({ id: scout.id, imagePath: path, avatarCrop: "rounded" })]);
+      expect(await pictureOf(serverA, here)).toEqual({ crop: "circle", bytes: picture });
+      expect(await pictureOf(laptopC, scout.id)).toEqual({ crop: "rounded", bytes: picture });
+      expect(await openCard()).toBeUndefined();
+    }, 120_000);
+
+    it("from the picture the person just sent", async () => {
+      const here = await newBot("Sitter"), picture = png(80);
+      const { path } = await (await fetch(`${serverA.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png" }, body: new Uint8Array(picture) })).json() as { path: string };
+      await duskBotTurn("T44-SENT", [setAvatar({ id: here, lastChatImage: true })], `use this one.\n\n<attached-image path="${path}" />`);
+      expect(await pictureOf(serverA, here)).toEqual({ crop: "circle", bytes: picture });
+    }, 120_000);
+
+    it("never from a file that is no picture, one too small, or one outside its folder", async () => {
+      const here = await newBot("Plain");
+      inFolder("notes.png", Buffer.from("Not a picture."));
+      inFolder("dot.png", png(8));
+      writeFileSync(join(serverA.dataDir, "outside.png"), png(96));
+      const answers = await duskBotTurn("T44-REFUSED", ["notes.png", "dot.png", join(serverA.dataDir, "outside.png")].map((imagePath) => setAvatar({ id: here, imagePath }, true)));
+      expect(answers).toEqual([expect.stringContaining("not a PNG, JPEG, GIF or WebP picture"), expect.stringContaining("this one is 8 by 8"), expect.stringContaining("Copy it into your working folder")]);
+      expect(await pictureOf(serverA, here)).toMatchObject({ bytes: null });
+    }, 120_000);
+  });
+
   it("gives each route the fields it reads", async () => {
     const own = (method: string, path: string, body?: unknown) => api(serverA, method, path, body);
     const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -185,7 +237,6 @@ describe("tako_action", () => {
       ["bot.history-rollback", { botId: clerk.id, id: rows.find((row) => row.field === "soul")!.id, expectedRevision: revision }, /done\./],
       ["bot.command-allowlist-add", { id: clerk.id, command: "ls", cwd: "/tmp", providerInstanceId: "claude" }, /done\./],
       ["bot.create", { name: "Ada", soul: "Be brief." }, /done\./],
-      ["bot-defaults.avatar", { profile: { name: "Ada" } }, /image API key/],
       ["section.set-members", { section: "Desk", addBotIds: [clerk.id] }, /done\./],
       ["webhook.create", { name: "Parcels", prompt: "Track it.", botId: clerk.id, maxPendingRuns: 7 }, /"prompt":"Track it\."[\s\S]*"maxPendingRuns":7/],
       ["webhook.set-signing", { id: hook, scheme: "github" }, /"signingSecret":"/],

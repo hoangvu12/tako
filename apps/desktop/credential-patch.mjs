@@ -8,8 +8,6 @@ export const CREDENTIAL_PATCH = {
   deepgramKey: (value) => ({ tts: { deepgramKey: value } }),
   cartesiaKey: (value) => ({ tts: { cartesiaKey: value } }),
   assemblyAiKey: (value) => ({ tts: { assemblyAiKey: value } }),
-  openaiImageApiKey: (value) => ({ imageGen: { key: value } }),
-  customImageApiKey: (value) => ({ imageGen: { customApiKey: value } }),
   openaiLiveKey: (value) => ({ live: { key: value } }),
   tregApiKey: (value) => ({ treg: { key: value } }),
 };

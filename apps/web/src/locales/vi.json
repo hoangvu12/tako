@@ -1645,7 +1645,6 @@
   "keys.meta.desc": "Dành cho các mô hình Muse của Meta, bao gồm Muse Wonder. Thêm Meta Muse vào các lựa chọn AI của bạn; các mô hình Muse mới sẽ tự động xuất hiện.",
   "keys.meta.link": "Meta Model API",
   "keys.xai.label": "Khóa API xAI",
-  "keys.xai.desc": "Dành cho các mô hình Grok của xAI và tạo hình ảnh bằng xAI.",
   "keys.xai.link": "Bảng điều khiển xAI",
   "keys.test": "Kiểm tra",
   "keys.testing": "Đang kiểm tra…",

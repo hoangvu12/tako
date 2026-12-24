@@ -1589,7 +1589,6 @@
               "ttsKey",
               "geminiTtsKey",
               "fishAudioKey",
-              "openaiImageApiKey",
               "onePasswordToken",
               "openaiApiKey",
               "anthropicApiKey",

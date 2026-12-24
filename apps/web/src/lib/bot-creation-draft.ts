@@ -1,5 +1,5 @@
 import type { NewBotDefaults, BotDefaultsProfile, BotRoutineTemplate } from "../../../../packages/shared/new-bot-defaults";
-import { api, type Bot, type ModelSelection } from "@/state/store";
+import type { api, Bot, ModelSelection } from "@/state/store";
 import type { BotUpdatePatch } from "@/state/bot-patch-queue";
 import type { Routine, RoutineInput } from "./routines";
 import type { ChosenPreset } from "./bot-presets";
@@ -20,10 +20,8 @@ export class BotCreationDraft {
   consent: Pick<BotUpdatePatch, "acknowledgeLocalAuto"> & { acknowledgePeerScope?: boolean } = {};
   routines: Routine[];
   preset?: ChosenPreset;
-  avatarFile?: File;
-  private avatarObjectUrl?: string;
 
-  constructor(defaults: NewBotDefaults, readonly changed: () => void, private network: typeof api = api) {
+  constructor(defaults: NewBotDefaults, readonly changed: () => void) {
     this.template = structuredClone(defaults);
     this.routines = defaults.routines.map(routine => this.routine({ ...routine, botId: this.id }));
   }
@@ -58,17 +56,6 @@ export class BotCreationDraft {
 
   export(): NewBotDefaults { return structuredClone({ ...this.template, routines: this.routines.map(routineTemplate) }); }
 
-  uploadAvatar = async (file: File): Promise<string> => {
-    if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type)) throw new Error("Choose a PNG, JPEG, GIF, or WebP image");
-    if (file.size > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MiB");
-    if (this.avatarObjectUrl) URL.revokeObjectURL(this.avatarObjectUrl);
-    this.avatarFile = file;
-    this.avatarObjectUrl = URL.createObjectURL(file);
-    return this.avatarObjectUrl;
-  };
-
-  dispose() { if (this.avatarObjectUrl) URL.revokeObjectURL(this.avatarObjectUrl); }
-
   private routine(input: RoutineInput, previous?: Routine): Routine {
     const { resultsThreadId: _results, checks: _checks, access: _access, deliver: _deliver, chain: _chain, probe, timing, schedule, ...fields } = input;
     const normalizedSchedule = schedule.type === "interval" ? {
@@ -97,14 +84,6 @@ export class BotCreationDraft {
       this.patch(body); result = { bot: this.bot };
     } else if (path === `${base}/soul` && method === "GET") {
       result = { soul: this.bot.soul, revision: "draft", bytes: new TextEncoder().encode(this.bot.soul).length, limit: 24000, file: "", drift: false };
-    } else if (path === `${base}/avatar/generate` && method === "POST") {
-      const { name, title, description } = this.bot;
-      const { dataUrl } = await this.network<{ dataUrl: string }>("/api/bot-defaults/avatar", {
-        method: "POST", body: JSON.stringify({ profile: { name, title, description }, prompt: body.prompt }),
-      });
-      const blob = await (await fetch(dataUrl)).blob();
-      const avatarUrl = await this.uploadAvatar(new File([blob], "avatar.png", { type: blob.type }));
-      result = { avatarUrl, bot: { ...this.bot, avatarUrl, avatarCrop: "circle" } };
     } else if ((path === "/api/routines" && method === "POST") || (path.startsWith("/api/routines/draft-") && method === "PATCH")) {
       if (body.target && body.target !== "bot") throw new Error("A new bot's routine must target that bot");
       if (body.botId !== this.id) throw new Error("Routine belongs to another bot");

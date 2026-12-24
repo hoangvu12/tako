@@ -55,6 +55,10 @@ describe("an Action's labels", () => {
     expect(notFoundByLabel(ACTION_LABELS, language)).toEqual([]);
   }, 60_000);
 
+  it.each(["upload avatar", "use this image as avatar", "profile picture"])("find the Action that sets a bot's picture by \"%s\"", (words) => {
+    expect(searchActions(words).slice(0, FIRST).map(({ action }) => action.id)).toContain("bot.set-avatar");
+  });
+
   it("tell the bot which preference a label stands for, in its conversation's language", () => {
     const found = (words: string, language?: string) => {
       const [first] = searchActions(words, language);

@@ -66,7 +66,7 @@ export const CONFIG_SECRET_PATHS = [
   "xai.key", "mistral.key", "cerebras.key", "treg.key", "groq.key", "greenference.key", "meta.key", "deepseek.key",
   "anthropic.key", "openaiCompat.key", "openai.key", "openrouter.key", "opencodeGo.apiKey",
   "tts.key", "tts.fishKey", "tts.geminiKey",
-  "imageGen.key", "imageGen.customApiKey", "live.key",
+  "live.key",
 ] as const;
 export const CONFIG_SECRET_MAPS = ["opencodeGo.providerKeys"] as const;
 

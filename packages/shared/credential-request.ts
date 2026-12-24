@@ -34,12 +34,6 @@ export const CREDENTIAL_TARGETS = {
     placeholder: "Paste your Fish Audio API key",
     helpUrl: "https://fish.audio/app/api-keys/",
   },
-  openaiImageApiKey: {
-    label: "OpenAI API key",
-    description: "Used only to generate custom bot avatar images.",
-    placeholder: "sk-…",
-    helpUrl: "https://platform.openai.com/api-keys",
-  },
   onePasswordToken: {
     label: "1Password service account token",
     description: "Lets bots sign in with the website logins in the 1Password vault this token can read, the way Settings → Vault does.",
@@ -115,7 +109,6 @@ export type CredentialConfig = {
   xai?: { key?: string };
   opencodeGo?: { apiKey?: string };
   tts?: { key?: string; fishKey?: string; geminiKey?: string };
-  imageGen?: { key?: string };
   openai?: { key?: string };
   anthropic?: { key?: string; everyClaudeBot?: boolean };
   openrouter?: { key?: string };
@@ -177,8 +170,6 @@ export function credentialConfigPatch(id: ConfigCredentialTargetId, value: strin
       return { tts: { geminiKey: value } };
     case "fishAudioKey":
       return { tts: { fishKey: value } };
-    case "openaiImageApiKey":
-      return { imageGen: { key: value } };
     case "openaiApiKey":
       return { openai: { key: value } };
     // Settings' first Anthropic key leaves every bot signed in to Claude on its sign-in; a card appears only while none is set.
@@ -214,8 +205,6 @@ export function credentialIsConfigured(config: CredentialConfig, id: CredentialT
       return Boolean(config.tts?.geminiKey);
     case "fishAudioKey":
       return Boolean(config.tts?.fishKey);
-    case "openaiImageApiKey":
-      return Boolean(config.imageGen?.key);
     case "onePasswordToken":
       return Boolean(config.onePassword?.connected);
     case "openaiApiKey":

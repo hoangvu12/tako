@@ -87,7 +87,7 @@ describe("a bot's cards answer in grok's ink", () => {
   it("saves a key, takes over a sign-in and connects an app in ink", () => {
     const secret: Message = {
       id: "secret-1", role: "bot", kind: "secret", at: 1, text: "",
-      secret: { target: "openaiImageApiKey", label: "OpenAI API key", description: "", placeholder: "sk-…", requestKey: "key-1" } as Message["secret"],
+      secret: { target: "fishAudioKey", label: "OpenAI API key", description: "", placeholder: "sk-…", requestKey: "key-1" } as Message["secret"],
     };
     expectInk(button(renderToStaticMarkup(createElement(SecretRequestCard, { botId: "scout", color: "blue", threadId: "t", message: secret })), "Save securely"));
 

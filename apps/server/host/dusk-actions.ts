@@ -65,6 +65,7 @@ export interface DuskActionsContext {
   generation: string;
   readBody: () => Promise<unknown>;
   ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
+  withStoredAvatar: (auth: RequestAuth, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
 const shown = (name: string, value: unknown) => `${name}: ${HIDDEN_FIELDS.has(name) ? "(hidden)" : JSON.stringify(value).slice(0, 300)}`;
@@ -89,6 +90,14 @@ export function createDuskActions(deps: DuskActionsDeps) {
     if (call.device !== undefined && !device) return { status: 404, error: `No device "${call.device}": list them with the device.list Action.` };
     const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.writesInstructions(input.data), acting.person);
     if (refused) return { status: 403, error: refused };
+    if (action.id === "bot.set-avatar") {
+      try {
+        input.data = await ctx.withStoredAvatar(acting.auth, input.data);
+      } catch (error) {
+        const { status = 500, message } = error as Error & { status?: number };
+        return { status, error: `${action.id}: ${message}` };
+      }
+    }
     const planAction = findAction(PLAN_SHOWN_FIRST[action.id] ?? "");
     const plan = planAction ? await deps.answer(acting.auth, routeCall(planAction, input.data, device?.id)) : null;
     if (plan && plan.status !== 200) return { status: plan.status, error: `${action.title}: ${errorOf(plan)}` };

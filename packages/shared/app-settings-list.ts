@@ -186,7 +186,7 @@ export const CONFIG_SETTINGS = {
   localVm: { notOnCard: "how private desktops run, with its own card" },
   vps: { notOnCard: "how the server's desktops run, with its own card" },
   xai: KEY, mistral: KEY, cerebras: KEY, treg: KEY, groq: KEY, greenference: KEY, meta: KEY, deepseek: KEY, openai: KEY, openrouter: KEY,
-  openaiCompat: KEY, opencodeGo: KEY, live: KEY, imageGen: KEY,
+  openaiCompat: KEY, opencodeGo: KEY, live: KEY,
   instances: OWN_ACTIONS,
   voiceInput: { notOnCard: "what listens on each device, chosen there" },
   mcpServers: OWN_ACTIONS,

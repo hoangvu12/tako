@@ -20,7 +20,6 @@ const MAPPINGS: Array<[ConfigCredentialTargetId, CredentialConfig]> = [
   ["ttsKey", { tts: { key: "secret" } }],
   ["fishAudioKey", { tts: { fishKey: "secret" } }],
   ["geminiTtsKey", { tts: { geminiKey: "secret" } }],
-  ["openaiImageApiKey", { imageGen: { key: "secret" } }],
   ["openaiApiKey", { openai: { key: "secret" } }],
   ["anthropicApiKey", { anthropic: { key: "secret", everyClaudeBot: false } }],
   ["openrouterApiKey", { openrouter: { key: "secret" } }],
@@ -72,13 +71,13 @@ describe("credential request allowlist", () => {
     expect(credentialIsConfigured({ tts: { key: "" } }, "ttsKey")).toBe(false);
     expect(credentialIsConfigured({ tts: { fishKey: "secret" } }, "fishAudioKey")).toBe(true);
     expect(credentialIsConfigured({ tts: { fishKey: "" } }, "fishAudioKey")).toBe(false);
-    expect(Object.keys(CREDENTIAL_TARGETS)).toHaveLength(16);
+    expect(Object.keys(CREDENTIAL_TARGETS)).toHaveLength(15);
   });
 
   // The desktop's encrypted store has a slot only for these; a provider key goes to the server's config, as Settings does.
   it("names the desktop slot a key is saved in, and none for a provider key or the 1Password token", () => {
     expect(Object.keys(CREDENTIAL_TARGETS).filter((id) => desktopCredentialSlot(id as never)).sort()).toEqual(
-      ["fishAudioKey", "geminiTtsKey", "openaiImageApiKey", "opencodeGoApiKey", "ttsKey", "xaiApiKey"],
+      ["fishAudioKey", "geminiTtsKey", "opencodeGoApiKey", "ttsKey", "xaiApiKey"],
     );
     expect(desktopCredentialSlot("anthropicApiKey")).toBeNull();
     expect(desktopCredentialSlot("onePasswordToken")).toBeNull();
