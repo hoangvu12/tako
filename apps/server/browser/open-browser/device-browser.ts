@@ -25,6 +25,7 @@ const CLOSE_MS = 5_000;
 const CLOSE_TOOL = "agent_browser_close";
 const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
 
+const EDGE_ASKS = 'When Edge starts, it may ask the person to turn off developer mode. Tell them now to choose "Not now": "Turn off" switches off Tako\'s extension, and you can\'t work in their browser without it.';
 const SETUP_CUT_OFF = "Adding Tako's extension to the person's browser was cut off, so nothing ran.";
 const NO_TAB = "You have no tab open in the person's browser, so nothing ran. Tabs from earlier close some minutes after you stop using them. Open the page you need with agent_browser_open.";
 const CLOSED = "Your tabs in the person's browser are closed.";
@@ -69,6 +70,7 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
   const browserOf = new Map<string, OpenBrowser>();
   /** Why there is no browser for a chat, until its turn is over: the setup isn't tried twice in one turn. */
   const notSetUp = new Map<string, string>();
+  const hearAboutEdge = new Set<string>();
   let lastFailure: Error | null = null;
   let tellStopped: (chats: string[]) => void = () => {};
 
@@ -173,7 +175,8 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
     work.began = true;
     const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: args }, () => signal.throwIfAborted());
     const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
-    return { content: [...content, ...work.downloads.news().map((text) => ({ type: "text" as const, text }))], isError: isError === true };
+    const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.downloads.news()];
+    return { content: [...content, ...news.map((text) => ({ type: "text" as const, text }))], isError: isError === true };
   }
 
   const deviceBrowser: DeviceBrowser = {
@@ -191,8 +194,10 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
         if (lastFailure === failedBefore) {
           notSetUp.set(chat, SETUP_CUT_OFF);
           try {
-            browserOf.set(chat, await personsBrowser.setUp(signal, desktop));
+            const browser = await personsBrowser.setUp(signal, desktop);
+            browserOf.set(chat, browser);
             notSetUp.delete(chat);
+            if (browser.browser === "edge") hearAboutEdge.add(chat);
             return;
           } catch (error) {
             signal.throwIfAborted();
