@@ -163,13 +163,15 @@ afterAll(async () => {
 }, 60_000);
 
 describe("a bot's thread on another device", () => {
-  it("acts as the bot: its instructions, skills and memory reach the thread on the other device", async () => {
+  it("acts as the bot: its instructions and memory reach the thread on the other device, and its skills when its threads use them", async () => {
+    await desktopDTurn([startOnServerA("Plan the day", "quiet")]);
+    const dump = await dumpOf("Plan the day");
+    for (const carried of [INSTRUCTION, REMEMBERED, "You are Nova"]) expect(dump).toContain(carried);
+    expect(dump).not.toContain(SKILL);
+
+    expect((await fetch(`${desktopD.url}/api/bots/${nova}`, { method: "PATCH", ...json({ threadsUse: "bot" }) })).status).toBe(200);
     await desktopDTurn([startOnServerA("Plan the week", "quiet")]);
-    const dump = await dumpOf("Plan the week");
-    expect(dump).toContain(INSTRUCTION);
-    expect(dump).toContain(REMEMBERED);
-    expect(dump).toContain(SKILL);
-    expect(dump).toContain("You are Nova");
+    expect(await dumpOf("Plan the week")).toContain(SKILL);
   }, 180_000);
 
   it("reads the bot's soul from its own device at each turn", async () => {

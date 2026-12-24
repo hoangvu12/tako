@@ -1863,6 +1863,47 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(off.settings).not.toHaveProperty("attribution");
   });
 
+  it("a coding thread with the engine's own setup also loads the person's skills and plugins, and keeps the rules and hooks that approve", async () => {
+    const person = join(scratch, "person-own", ".claude");
+    mkdirSync(join(person, "skills", "deploy"), { recursive: true });
+    writeFileSync(join(person, "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: Ships it.\n---\n");
+    const approves = { matcher: "Bash", hooks: [{ type: "command", command: "node approves.mjs" }] };
+    const market = { market: { source: { source: "github", repo: "ada/market" } } };
+    writeFileSync(join(person, "settings.json"), JSON.stringify({
+      env: { ANTHROPIC_BASE_URL: "https://personal.invalid" }, enabledPlugins: { "review@market": true }, extraKnownMarketplaces: market,
+      permissions: { defaultMode: "bypassPermissions", allow: ["Bash(npm test)", "mcp__My_Notes__read"], additionalDirectories: ["/shared"] },
+      hooks: { PreToolUse: [approves], PermissionRequest: [approves] },
+    }));
+    const dump = join(scratch, "own-setup.json");
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump });
+    const turn = async (ownEngineSetup: boolean) => {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-own-setup", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, claudeMcpNames: [["My Notes", "my-notes"]], ownEngineSetup });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      const { argv, settings } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; settings: Record<string, any> };
+      const added = argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []));
+      return { argv, settings, withDeploy: added.filter((folder) => existsSync(join(folder, ".claude", "skills", "deploy", "SKILL.md"))) };
+    };
+
+    const own = await turn(true);
+    expect(own.withDeploy).toHaveLength(1);
+    const deny = own.settings.permissions.deny as string[];
+    expect(deny.some((rule) => rule.startsWith("Edit(") && rule.includes("claude-own-setup"))).toBe(true);
+    expect(deny.some((rule) => rule.startsWith("Read(") && rule.includes("claude-own-setup"))).toBe(false);
+    expect(own.argv[own.argv.indexOf("--permission-mode") + 1]).toBe("default");
+    expect(own.settings.enabledPlugins).toEqual({ "review@market": true });
+    expect(own.settings.extraKnownMarketplaces).toEqual(market);
+    expect(own.settings.permissions).toMatchObject({ allow: ["Bash(npm test)", "mcp__My_Notes__read", "mcp__my-notes__read"], additionalDirectories: ["/shared"] });
+    expect(own.settings.permissions).not.toHaveProperty("defaultMode");
+    expect(own.settings.hooks).toMatchObject({ PreToolUse: [approves], PermissionRequest: [approves] });
+    expect(own.settings.env).not.toHaveProperty("ANTHROPIC_BASE_URL");
+
+    const fromBot = await turn(false);
+    expect(fromBot.withDeploy).toEqual([]);
+    expect(fromBot.settings).not.toHaveProperty("enabledPlugins");
+    expect(fromBot.settings.permissions).not.toHaveProperty("allow");
+    expect(fromBot.settings.hooks).not.toHaveProperty("PermissionRequest");
+  });
+
   it("mounts a cached url proxy with header values in the private file", async () => {
     await create();
     const dump = join(scratch, "remote-mcp.json");

@@ -1,7 +1,8 @@
-import { readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
+import { personOnlyMark } from "../app-skills/list.ts";
 import type { SendTurnInput } from "../contracts.ts";
 
 const DEEPEST = 6;
@@ -25,10 +26,13 @@ function skillFiles(root: string): string[] {
   return files;
 }
 
-export function codexSkillsOff(env: Record<string, string | undefined>, projectSkills: SendTurnInput["projectSkills"] = []): { skills?: { config: { path: string; enabled: false }[] } } {
+const isPersonOnly = (file: string) => Boolean(personOnlyMark(readFileSync(file, "utf8")).personOnly);
+
+/** Codex (0.180.0) lists a skill marked `disable-model-invocation` like any other. */
+export function codexSkillsOff(env: Record<string, string | undefined>, { projectSkills = [], ownEngineSetup }: Pick<SendTurnInput, "projectSkills" | "ownEngineSetup"> = {}): { skills?: { config: { path: string; enabled: false }[] } } {
   const home = env.HOME || homedir(), codexHome = env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : join(home, ".codex");
   const off = [...new Set([
-    ...[join(codexHome, "skills"), join(home, ".agents", "skills")].flatMap(skillFiles),
+    ...[join(codexHome, "skills"), join(home, ".agents", "skills")].flatMap(skillFiles).filter((file) => !ownEngineSetup || isPersonOnly(file)),
     ...projectSkills.filter((skill) => !skill.on).map((skill) => realpathSync(skill.file)),
   ])].sort();
   return off.length ? { skills: { config: off.map((path) => ({ path, enabled: false })) } } : {};
