@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { localIso } from "./local-time.ts";
 import { listTriggers, parseTriggerRequest, timelessName, triggerTarget } from "./trigger-tools.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookTrigger } from "./webhooks.ts";
@@ -156,8 +157,8 @@ describe("a routine's proof of life", () => {
     expect(first).not.toHaveProperty("lastOutcomes");
     expect(first).not.toHaveProperty("lastCheckedQuiet");
     expect(second).toMatchObject({
-      lastCheckedQuiet: new Date(now - 60_000).toISOString(), checkProblem: "Couldn't read Gmail. I'll try again soon.",
-      lastOutcomes: [`${new Date(now - 120_000).toISOString()} quiet`, `${new Date(now - 60_000).toISOString()} ok`], chain: { after: ["plain"] },
+      lastCheckedQuiet: localIso(now - 60_000), checkProblem: "Couldn't read Gmail. I'll try again soon.",
+      lastOutcomes: [`${localIso(now - 120_000)} quiet`, `${localIso(now - 60_000)} ok`], chain: { after: ["plain"] },
     });
   });
 });

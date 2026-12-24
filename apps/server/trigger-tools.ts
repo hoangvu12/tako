@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localIso } from "./local-time.ts";
 import { canManage, peerAllowed, resolveTeammate, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
@@ -12,7 +13,7 @@ const INSTRUCTIONS_SHOWN = 2_000;
 const FIRES_SHOWN = 10;
 
 const timestamp = (value: number | undefined | null) =>
-  value !== undefined && value !== null && Number.isFinite(value) ? new Date(value).toISOString() : null;
+  value !== undefined && value !== null && Number.isFinite(value) ? localIso(value) : null;
 
 function agentRun(run: RoutineRun) {
   return {
@@ -49,7 +50,7 @@ function agentSchedule(schedule: Routine["schedule"]) {
       anchorAt: new Date(schedule.anchorAt).toISOString(),
       ...(schedule.weekdays === undefined ? {} : { weekdays: schedule.weekdays.map((day) => WEEKDAY_NAMES[day]) }),
       ...(schedule.window === undefined ? {} : { window: { ...schedule.window } }),
-      ...(schedule.endsAt === undefined ? {} : { endsAt: new Date(schedule.endsAt).toISOString() }),
+      ...(schedule.endsAt === undefined ? {} : { endsAt: localIso(schedule.endsAt) }),
     };
   }
   return { type: "weekly" as const, time: schedule.time, weekdays: schedule.weekdays.map((day) => WEEKDAY_NAMES[day]) };

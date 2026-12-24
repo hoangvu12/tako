@@ -775,7 +775,7 @@ curl -H "Authorization: Bearer $TOKEN" -o usage.csv \
   "https://maus.example.com/api/usage.csv?from=2026-09-01&to=2026-09-30"
 ```
 
-Dates are inclusive, UTC, at most a year apart; without them you get the
+Dates are inclusive, in the server's time zone (yours, unless `TZ` fixes another), at most a year apart; without them you get the
 current month to date.
 
 ### When an engine runs out

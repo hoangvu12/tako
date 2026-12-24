@@ -638,7 +638,7 @@ addHeldSecretScrubber((text) => heldSaved.scrub(text));
 const botLogins = new BotLogins(vault);
 const vaultPlaceholders = createVaultPlaceholders({ vault, logins: botLogins, maskEverywhere: (value) => heldSecrets.remember(value, "password"), postUsedLines: (owner, names) => { for (const secret of names) store.appendMessage(owner.threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(owner.threadId), "server.vault.used", { bot: store.bot(owner.botId)?.name ?? "", secret, device: deviceLink.name }), ok: true } }); } });
 const SESSION_COOKIE = sessionCookieName(PORT, ENVIRONMENT_ID), DESKTOP_MANAGED = process.env.DUSK_DESKTOP_PARENT === "1";
-const personZone = createPersonZone({ dataDir: DATA_DIR, setsServerClock: !DESKTOP_MANAGED && !process.env.TZ, changed: (from) => routines?.rescheduleLocalTimes(from) });
+const personZone = createPersonZone({ dataDir: DATA_DIR, setsServerClock: !DESKTOP_MANAGED && !process.env.TZ, changed: () => routines?.rescheduleLocalTimes() });
 const thisComputerHere = () => DESKTOP_MANAGED || desktopComputer.granted();
 const LOOPBACK = resolveLoopbackTrust({ desktopManaged: DESKTOP_MANAGED, fromSource: import.meta.url.endsWith(".ts") });
 // The CLI's per-launch secret comes on stdin, never an env var: every engine this server starts inherits its environment.

@@ -842,11 +842,12 @@ export class RoutineManager {
     return updated.map(cloneRun);
   }
 
-  rescheduleLocalTimes(from: string): void {
+  rescheduleLocalTimes(): void {
     const now = this.now();
     const moved = this.routines.filter((routine) => {
       if (!routine.enabled || routine.nextRunAt == null) return false;
-      const next = occurrenceAfterZoneMove(routine.schedule, routine.nextRunAt, from, now);
+      const ran = [...(routine.ticks ?? []).map((tick) => tick.at), ...this.runs.filter((run) => run.routineId === routine.id && !run.manual).map((run) => run.scheduledFor)];
+      const next = occurrenceAfterZoneMove(routine.schedule, routine.nextRunAt, ran.length ? Math.max(...ran) : null, now);
       if (next === routine.nextRunAt) return false;
       routine.nextRunAt = next;
       return true;

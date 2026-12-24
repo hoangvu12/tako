@@ -223,17 +223,17 @@ export function nextOccurrence(schedule: RoutineSchedule, after: number): number
   return null;
 }
 
-export function occurrenceAfterZoneMove(schedule: RoutineSchedule, pending: number, from: string, now: number): number | null {
+export function occurrenceAfterZoneMove(schedule: RoutineSchedule, pending: number, lastRan: number | null, now: number): number | null {
   if (schedule.type === "interval" && intervalHasRestrictions(schedule)) return nextOccurrence(schedule, now);
-  return schedule.type === "daily" ? sameDayAfterZoneMove(schedule.time, pending, from, now) : pending;
+  return schedule.type === "daily" ? onePerDayAfterZoneMove(schedule, pending, lastRan, now) : pending;
 }
 
-function sameDayAfterZoneMove(dailyTime: string, pending: number, from: string, now: number): number {
-  const [day, time] = new Intl.DateTimeFormat("sv-SE", { timeZone: from, dateStyle: "short", timeStyle: "short" }).format(pending).split(" ");
-  const wasDeferred = time !== dailyTime;
-  const moved = new Date(`${day}T${dailyTime}`).getTime();
-  const alreadyPassed = moved <= now;
-  return wasDeferred || alreadyPassed ? pending : moved;
+function onePerDayAfterZoneMove(schedule: Extract<RoutineSchedule, { type: "daily" }>, pending: number, lastRan: number | null, now: number): number {
+  const ranOnDayOf = (at: number) => lastRan !== null && isSameLocalDay(lastRan, at);
+  const upcoming = nextOccurrence(schedule, now)!;
+  const next = ranOnDayOf(upcoming) ? nextOccurrence(schedule, upcoming)! : upcoming;
+  const pendingHasItsDayAlone = !isSameLocalDay(pending, next) && !ranOnDayOf(pending);
+  return pending < next && pendingHasItsDayAlone ? pending : next;
 }
 
 export function mergeScheduleUpdate(

@@ -41,7 +41,7 @@ export interface PersonZone {
 export function createPersonZone({ dataDir, setsServerClock, changed, now = Date.now, env = process.env }: {
   dataDir: string;
   setsServerClock: boolean;
-  changed(from: string): void;
+  changed(): void;
   now?(): number;
   env?: NodeJS.ProcessEnv;
 }): PersonZone {
@@ -52,15 +52,14 @@ export function createPersonZone({ dataDir, setsServerClock, changed, now = Date
 
   function take(next: NonNullable<Saved>): void {
     writeFileAtomic(file, `${JSON.stringify(next)}\n`, { mode: 0o600 });
-    const from = env.TZ || hostTimeZone();
     saved = next;
-    if (!setsServerClock || sameZone(from, next.timeZone)) return;
+    if (!setsServerClock || sameZone(env.TZ || hostTimeZone(), next.timeZone)) return;
     env.TZ = next.timeZone;
-    changed(from);
+    changed();
   }
 
   return {
-    zone: () => saved?.timeZone,
+    zone: () => knownTimeZone(env.TZ) ?? saved?.timeZone,
     ownerActiveIn(timeZone) {
       const usedAt = now();
       if (!saved) return take({ timeZone, usedAt });
@@ -75,7 +74,7 @@ export function createPersonZone({ dataDir, setsServerClock, changed, now = Date
       read: () => saved,
       write(value) {
         const next = savedSchema.parse(value);
-        if (next) take(next);
+        if (next) take({ ...next, usedAt: Math.min(next.usedAt, now()) });
       },
       merge(home, theirs) {
         const [ours, sent] = [savedSchema.parse(home), savedSchema.parse(theirs)];

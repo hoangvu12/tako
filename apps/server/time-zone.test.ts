@@ -33,7 +33,7 @@ function server(start: string, { dataDir = tempDir(), setsServerClock = true } =
   let at = Date.parse(start);
   const now = () => at;
   const routines = manager(dataDir, now);
-  const zone = createPersonZone({ dataDir, setsServerClock, now, changed: (from) => routines.rescheduleLocalTimes(from) });
+  const zone = createPersonZone({ dataDir, setsServerClock, now, changed: () => routines.rescheduleLocalTimes() });
   const daily = (time: string) => routines.create({ prompt: "Look at my day", botId: "bot-1", name: `Daily ${time}`, schedule: { type: "daily", time, weekdays: EVERY_DAY } }).id;
   const next = (id: string) => new Date(routines.listRoutines().find((routine) => routine.id === id)!.nextRunAt!).toISOString();
   return { dataDir, zone, routines, daily, next, wait: (ms: number) => { at += ms; }, hour: () => new Date(at).getHours() };
@@ -47,7 +47,7 @@ it("takes only IANA zone names the runtime knows", () => {
 describe("the zone a server tells time in", () => {
   it("is the server's own until the owner uses an app, then the owner's, also after a restart", () => {
     const s = server("2026-12-24T00:30:00Z");
-    expect(s.zone.zone()).toBeUndefined();
+    expect(s.zone.zone()).toBe("UTC");
     expect(s.hour()).toBe(0);
     s.zone.ownerActiveIn(HOME);
     expect(s.zone.zone()).toBe(HOME);
@@ -60,13 +60,21 @@ describe("the zone a server tells time in", () => {
     expect(restarted.hour()).toBe(7);
   });
 
-  it("keeps a clock that is already right, and still knows the person's zone", () => {
+  it("stays the one TZ names on purpose, for routines and for the bots' clock", () => {
     const s = server("2026-12-24T00:30:00Z", { setsServerClock: false });
     const id = s.daily("08:00");
     s.zone.ownerActiveIn(HOME);
-    expect(s.zone.zone()).toBe(HOME);
+    expect(s.zone.zone()).toBe("UTC");
     expect(s.hour()).toBe(0);
     expect(s.next(id)).toBe("2026-12-24T08:00:00.000Z");
+  });
+
+  it("is not the desktop app's to set, and it still knows where the person is", () => {
+    vi.stubEnv("TZ", "");
+    const s = server("2026-12-24T00:30:00Z", { setsServerClock: false });
+    s.zone.ownerActiveIn(HOME);
+    expect(s.zone.zone()).toBe(HOME);
+    expect(process.env.TZ).toBe("");
   });
 
   it("does not move back and forth between two devices in two zones", () => {
@@ -105,8 +113,9 @@ describe("the zone a server tells time in", () => {
     const dataDir = tempDir();
     writeFileSync(join(dataDir, TIME_ZONE_FILE), JSON.stringify({ version: 1, timeZone: HOME }));
     expect(server("2026-12-24T00:30:00Z", { dataDir }).zone.zone()).toBe(HOME);
+    vi.stubEnv("TZ", "UTC");
     writeFileSync(join(dataDir, TIME_ZONE_FILE), JSON.stringify({ timeZone: "Mars/Olympus_Mons" }));
-    expect(server("2026-12-24T00:30:00Z", { dataDir }).zone.zone()).toBeUndefined();
+    expect(server("2026-12-24T00:30:00Z", { dataDir }).zone.zone()).toBe("UTC");
   });
 
   it("reaches a linked server the app never talks to, and the zone used last wins", () => {
@@ -115,7 +124,7 @@ describe("the zone a server tells time in", () => {
     const id = linked.daily("08:00");
     const sync = () => linked.zone.shared.write(linked.zone.shared.merge(linked.zone.shared.read(), desktop.zone.shared.read()));
     sync();
-    expect(linked.zone.zone()).toBeUndefined();
+    expect(linked.zone.zone()).toBe("UTC");
     desktop.zone.ownerActiveIn(HOME);
     sync();
     expect(linked.zone.zone()).toBe(HOME);
@@ -126,6 +135,15 @@ describe("the zone a server tells time in", () => {
     sync();
     expect(linked.zone.zone()).toBe(AWAY);
   });
+});
+
+it("is not stuck on the zone of a linked computer whose clock runs ahead", () => {
+  const s = server("2026-12-24T00:30:00Z");
+  s.zone.shared.write({ timeZone: AWAY, usedAt: Date.parse("2036-01-01T00:00:00Z") });
+  expect(s.zone.zone()).toBe(AWAY);
+  s.wait(IDLE_BEFORE_OTHER_ZONE_WINS_MS);
+  s.zone.ownerActiveIn(HOME);
+  expect(s.zone.zone()).toBe(HOME);
 });
 
 describe("routines when the server takes the person's zone", () => {
@@ -144,10 +162,13 @@ describe("routines when the server takes the person's zone", () => {
     expect(s.next(id)).toBe("2026-12-24T08:00:00.000Z");
   });
 
-  it("does not run a second time on a day that already had its run", () => {
-    const s = server("2026-12-24T09:00:00Z");
+  it("does not run a second time on a day that already had its run", async () => {
+    const s = server("2026-12-24T07:59:00Z");
     const id = s.daily("08:00");
+    s.wait(60_000);
+    await s.routines.tick();
     expect(s.next(id)).toBe("2026-12-25T08:00:00.000Z");
+    s.wait(3_600_000);
     s.zone.ownerActiveIn("America/New_York");
     expect(s.next(id)).toBe("2026-12-25T13:00:00.000Z");
   });

@@ -12,7 +12,7 @@ it("passes a use of the app on to the device that holds the open chat only when 
   } as unknown as Parameters<typeof createAnswers>[0]);
   const use = (auth: RequestAuth) => presence({
     req: Readable.from([Buffer.from(JSON.stringify({ threadId: "t1", timeZone: "Europe/London" }))]), auth, method: "POST", path: "/api/presence/active",
-  } as never, new Map());
+  } as never);
   await use({ kind: "loopback", scopes: ["client"], trust: "service" });
   expect(asked).toEqual([]);
   await use({ kind: "loopback", scopes: ["admin", "client"] });
