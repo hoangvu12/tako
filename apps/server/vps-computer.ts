@@ -626,8 +626,8 @@ function vpsOwnershipLabels(containerName: string): string[] {
   return [`${VPS_MANAGED_LABEL}=1`, `${VPS_CONTAINER_LABEL}=${containerName}`, `${VPS_ENVIRONMENT_LABEL}=${vpsEnvironmentId()}`, `${VPS_VIEWER_LABEL}=${VIEWER_VERSION}`];
 }
 
-export function vpsDesktopReplaceable(status: Pick<VpsComputerStatus, "keepsFiles" | "managed" | "container" | "imageMatches" | "network" | "mounts" | "security">): boolean {
-  return status.keepsFiles && status.managed && status.container !== "missing" && !status.imageMatches &&
+function vpsDesktopReplaceable(status: Pick<VpsComputerStatus, "managed" | "container" | "imageMatches" | "network" | "mounts" | "security">): boolean {
+  return status.managed && status.container !== "missing" && !status.imageMatches &&
     status.network === "private" && status.mounts === "none" && status.security === "hardened";
 }
 
