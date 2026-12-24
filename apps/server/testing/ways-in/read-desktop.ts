@@ -103,7 +103,7 @@ function linksIn(source: Source): string[] {
     const written = ts.isStringLiteralLike(node) ? node.text : ts.isRegularExpressionLiteral(node) ? node.text.slice(1) : "";
     const host = OUR_LINK.exec(written)?.[1];
     if (host) hosts.push(host);
-    if (ts.isBinaryExpression(node) && /\.hostname$/.test(node.left.getText()) && ts.isStringLiteralLike(node.right) && /^[a-z][\w-]*$/.test(node.right.text)) hosts.push(node.right.text);
+    if (ts.isBinaryExpression(node) && node.left.getText().endsWith(".hostname") && ts.isStringLiteralLike(node.right) && /^[a-z][\w-]*$/.test(node.right.text)) hosts.push(node.right.text);
   });
   return hosts.map((host) => `link duskbot://${host}`);
 }
