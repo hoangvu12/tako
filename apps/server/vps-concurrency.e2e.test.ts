@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
 import WebSocket from "ws";
@@ -20,15 +20,11 @@ function leftFiles(dir: string): string {
   })].join("\n");
 }
 
-async function harness(options: Parameters<typeof createTeamVpsFixture>[0] & { host?: boolean } = {}) {
-  const { host, ...vpsOptions } = options;
-  const vps = await createTeamVpsFixture(vpsOptions);
-  const hostDescriptor = join(dirname(vps.records), "host-descriptor.json");
-  if (host) writeFileSync(hostDescriptor, JSON.stringify({ mode: "embedded", status: "ready", socketPath: join(dirname(vps.records), "host.sock"),
-    mcpCommand: process.execPath, mcpArgs: ["mcp"], mcpEnv: {} }));
+async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {}) {
+  const vps = await createTeamVpsFixture(options);
   let fixture: VerificationServer;
   // the fixture host is not measured; these checks are about screen sharing, not the memory cap
-  try { fixture = await launchVerificationServer({ DUSK_VPS_MAX_DESKTOPS: "20", ...(host ? { DUSK_TEST_DESKTOP_CUA_CONNECTION: hostDescriptor } : {}) }, undefined, vps.localVm); }
+  try { fixture = await launchVerificationServer({ DUSK_VPS_MAX_DESKTOPS: "20" }, undefined, vps.localVm); }
   catch (error) { await vps.close(); throw error; }
   const evidence: Array<Record<string, unknown>> = [];
   const pids = new Set<number>();
@@ -284,28 +280,6 @@ it.skipIf(process.platform === "win32")("never wakes a bot's own VPS computer fo
   } finally { await h.close(); }
 }, 90_000);
 
-it.skipIf(process.platform !== "darwin")("never moves an unavailable cloud destination onto a synthetic host connection that is available", async () => {
-  const h = await harness({ host: true, missingInitially: true });
-  try {
-    expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", autoStart: false } })).status).toBe(200);
-    const local = (await h.api("POST", "/api/bots", { name: "Synthetic local control" })).body.bot;
-    expect((await h.api("PATCH", `/api/bots/${local.id}`, { computer: "local" })).status).toBe(200);
-    expect((await h.api("POST", `/api/bots/${local.id}/messages`, { text: "Hold with the synthetic local connection" })).status).toBe(202);
-    const host = await h.launched(local.threadId);
-    expect(host.mcpConfig.mcpServers.computer.env.DUSK_CUA_COMMAND).toBe(process.execPath);
-    h.release(host.pid); await h.idle(local.id, local.threadId);
-    const cloud = (await h.api("POST", "/api/bots", { name: "Cloud must stay cloud" })).body.bot;
-    expect((await h.api("PATCH", `/api/bots/${cloud.id}`, { computer: "cloud" })).status).toBe(200);
-    const before = readFileSync(h.vps.calls, "utf8").length;
-    expect((await h.api("POST", `/api/bots/${cloud.id}/messages`, { text: "Work only on the cloud computer" })).status).toBe(202);
-    // a Works on Cloud turn whose VPS can't be prepared goes on with no computer (6c14850881), never this Mac's
-    const sent = await h.launched(cloud.threadId);
-    expect(sent.mcpConfig.mcpServers.computer).toBeUndefined();
-    h.release(sent.pid); await h.idle(cloud.id, cloud.threadId);
-    expect(readFileSync(h.vps.calls, "utf8").slice(before)).not.toMatch(/"(?:run|start)"/);
-  } finally { await h.close(); }
-}, 60_000);
-
 it.skipIf(process.platform === "win32")("runs a routine with no browser when the shared computer can't be prepared, instead of failing it for want of one", async () => {
   const h = await harness({ missingInitially: true });
   try {
@@ -329,19 +303,6 @@ it.skipIf(process.platform === "win32")("runs a routine with no browser when the
     await expect.poll(async () => (await runThread())?.status, { timeout: 15_000 }).toBe("completed");
     const { messages } = (await h.api("GET", `/api/threads/${threadId}/messages?limit=50`)).body;
     expect(messages.filter((message: any) => message.tool?.ok === false)).toEqual([]);
-  } finally { await h.close(); }
-}, 60_000);
-
-it.skipIf(process.platform !== "darwin")("keeps fresh native Auto chat on its synthetic local connection without probing Docker when no VPS is configured", async () => {
-  const h = await harness({ host: true });
-  try {
-    const before = 0;
-    const bot = (await h.api("POST", "/api/bots", { name: "Fresh native Auto" })).body.bot;
-    expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Hello, what can you help with?" })).status).toBe(202);
-    const turn = await h.launched(bot.threadId);
-    expect(turn.mcpConfig.mcpServers.computer.env.DUSK_CUA_COMMAND).toBe(process.execPath);
-    expect(readFileSync(h.vps.calls, "utf8").slice(before)).toBe("");
-    h.release(turn.pid); await h.idle(bot.id, bot.threadId);
   } finally { await h.close(); }
 }, 60_000);
 

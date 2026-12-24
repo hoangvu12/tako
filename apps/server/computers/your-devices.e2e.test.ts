@@ -1,0 +1,211 @@
+// A bot at home works on another of the person's devices: two real servers over the device link, with a stand-in for the app
+// and for agent-desktop on each.
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
+import type { WireBot } from "../../../packages/shared/wire.ts";
+import { removeTempDir } from "../testing/cleanup.ts";
+import { launchDumps } from "../testing/launch-dumps.ts";
+import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
+import { askMountedComputer } from "../testing/mounted-computer.ts";
+import { soon } from "../testing/scripted-bots.ts";
+import { answerYourComputer, openYourComputerCard } from "../testing/your-computer.ts";
+
+const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
+const CLICK = { name: "desktop_act", arguments: { command: "click", ref_id: "@s1:e1" } };
+const WAIT = { name: "desktop_observe", arguments: { command: "wait" } };
+
+let scratch: string;
+let linked: LinkedServers;
+let home: LinkedServer;
+let desk: LinkedServer;
+
+type Headers = Record<string, string>;
+async function api(server: LinkedServer, method: string, path: string, body?: unknown, headers: Headers = {}): Promise<{ status: number; body: any }> {
+  const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return { status: response.status, body: await response.json() };
+}
+async function signIn(): Promise<Headers> {
+  const { code } = (await api(home, "POST", "auth/pairing", { label: "The person", scopes: ["admin"] })).body;
+  const { token } = (await api(home, "POST", "auth/pair", { code, label: "The person" })).body;
+  return { authorization: `Bearer ${token}` };
+}
+
+const lines = (file: string): any[] => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
+const askedFile = (server: LinkedServer) => join(server.dataDir, ".agent-desktop", "asked.jsonl");
+const app = (server: LinkedServer, file: string) => join(server.dataDir, "stand-in-app", file);
+const asked = (server: LinkedServer) => lines(askedFile(server));
+const tools = (server: LinkedServer) => asked(server).map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
+const shown = (server: LinkedServer) => lines(app(server, "told.jsonl")).filter((told) => !told.state);
+const keptSessions = (server: LinkedServer) => readdirSync(join(server.dataDir, ".agent-desktop", "sessions"));
+const pressStop = (server: LinkedServer) => writeFileSync(app(server, "stop"), String(Date.now()));
+
+type Bot = Pick<WireBot, "id" | "name" | "color" | "threadId">;
+type Computer = Parameters<typeof askMountedComputer>[0];
+
+async function botHere(name: string): Promise<Bot> {
+  const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
+  expect((await api(home, "PATCH", `bots/${bot.id}/tasks/${bot.threadId}`, { surface: "local" })).status).toBe(200);
+  return bot;
+}
+async function botOn(device: LinkedServer, name: string): Promise<Bot> {
+  const bot = await botHere(name);
+  const choices = join(home.dataDir, "thread-computers.json");
+  writeFileSync(choices, JSON.stringify({ ...(existsSync(choices) ? JSON.parse(readFileSync(choices, "utf8")) : {}), [`${bot.id} ${bot.threadId}`]: device.id }));
+  return bot;
+}
+async function turn(bot: Bot, text: string): Promise<Computer> {
+  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
+  const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers;
+  await soon(() => Boolean(mounted())).toEqual(true);
+  return mounted()!.computer;
+}
+async function endTurn(bot: Bot): Promise<void> {
+  expect((await api(home, "POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
+  await soon(async () => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.tasks!.find((task) => task.threadId === bot.threadId)!.busy ?? false).toEqual(false);
+}
+async function call(computer: Computer, tool: { name: string; arguments: object }): Promise<{ text: string; failed: boolean }> {
+  const { result, error } = await askMountedComputer(computer, "tools/call", tool);
+  if (!result) throw new Error(error);
+  return { text: result.content[0].text, failed: result.isError === true };
+}
+const done = { text: '{"ok":true,"data":{}}', failed: false };
+const refused = (text: string) => ({ text, failed: true });
+const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
+
+beforeAll(async () => {
+  scratch = mkdtempSync(join(tmpdir(), "dusk-your-devices-"));
+  linked = await launchLinkedServers(["server-a", "desktop-d"], {
+    env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts") },
+    instances: { claude: {
+      driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
+      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
+    } },
+  });
+  [home, desk] = linked.servers as [LinkedServer, LinkedServer];
+}, 120_000);
+afterAll(async () => {
+  await linked?.close();
+  if (scratch) await removeTempDir(scratch);
+}, 60_000);
+beforeEach(() => { for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true }); });
+
+describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
+  it("works there once the person allowed it, shown by the app there, and leaves nothing behind", async () => {
+    const bot = await botOn(desk, "Ada");
+    const computer = await turn(bot, "Press the button on my computer");
+    const { result } = await askMountedComputer(computer, "tools/list");
+    expect(result.tools.map(({ name }: { name: string }) => name)).toEqual(["desktop_observe", "desktop_act", "run_script"]);
+
+    const first = call(computer, CLICK);
+    await openYourComputerCard(home.url, bot.threadId);
+    expect([asked(desk), shown(desk)]).toEqual([[], []]);
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await first).toEqual(done);
+    expect(await call(computer, { name: "desktop_act", arguments: { command: "hover", ref_id: "@s1:e2" } })).toEqual(done);
+
+    const color = MASCOT_INK[bot.color];
+    expect(asked(desk)).toEqual([
+      { tool: "desktop_session_start", arguments: { name: `tako-${desk.id}`, no_trace: true } },
+      { tool: "desktop_cursor_overlay_enable", arguments: { label: "Ada", accent: color } },
+      { tool: "desktop_click", arguments: { ref_id: "@s1:e1" } },
+      { tool: "desktop_hover", arguments: { ref_id: "@s1:e2" } },
+    ]);
+    expect(asked(home)).toEqual([]);
+    const begin = { call: expect.any(String), chat: bot.threadId, turn: expect.any(String), bot: { id: bot.id, name: "Ada", color }, real: false };
+    expect(shown(desk)).toEqual([{ begin }, { end: { call: expect.any(String), stays: false } }, { begin }, { end: { call: expect.any(String), stays: true } }]);
+    expect(await using(bot)).toEqual({ deviceId: desk.id, name: "desktop-d", watch: "screen" });
+
+    await endTurn(bot);
+    await soon(() => shown(desk).at(-1)).toEqual({ done: { chat: bot.threadId } });
+    await soon(() => keptSessions(desk)).toEqual([]);
+    expect(await using(bot)).toBeNull();
+  });
+
+  it("stops at the person's Stop there, a script in its steps too, and asks again in the next turn", async () => {
+    const bot = await botOn(desk, "Bo");
+    const computer = await turn(bot, "Go through the list on my computer");
+    const script = call(computer, { name: "run_script", arguments: { script: `
+      await desktop("click", { ref_id: "@s1:e1" });
+      try { await desktop("wait", {}); } catch {}
+      await desktop("click", { ref_id: "@s1:e2" });` } });
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    pressStop(desk);
+    const stopped = "The person stopped you on desktop-d. Nothing more runs there in this turn.";
+    expect((await script).text).toContain(stopped);
+    expect(await call(computer, CLICK)).toEqual(refused(stopped));
+    await soon(() => tools(desk)).toEqual(["desktop_session_start", "desktop_cursor_overlay_enable", "desktop_click", "desktop_wait", "cancelled desktop_wait", "desktop_session_end"]);
+
+    await endTurn(bot);
+    const next = call(await turn(bot, "Carry on with the list"), CLICK);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    expect(await next).toEqual(refused("The person said no to using this computer, so nothing ran."));
+    expect(tools(desk)).toHaveLength(6);
+    await endTurn(bot);
+  });
+
+  it("ends what it is doing there when its turn is stopped at home", async () => {
+    const bot = await botOn(desk, "Cy");
+    const computer = await turn(bot, "Wait for the download on my computer");
+    const waiting = call(computer, WAIT).catch(() => null);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    await endTurn(bot);
+    await waiting;
+    await soon(() => tools(desk).slice(-2)).toEqual(["cancelled desktop_wait", "desktop_session_end"]);
+    await soon(() => shown(desk).map((told) => Object.keys(told)[0])).toEqual(["begin", "end", "done"]);
+  });
+
+  it("follows what the person set for it on that device, which only a person can change", async () => {
+    const bot = await botOn(desk, "Di");
+    const computer = await turn(bot, "Read my screen");
+    const person = await signIn();
+    const set = (may: string, headers?: Headers) => api(home, "PUT", `computer-use/${desk.id}/bots/${bot.id}`, { may }, headers);
+    expect(await set("always")).toEqual({ status: 403, body: { error: "Only a person can change which bots may use a computer." } });
+    expect((await set("never", person)).body).toEqual({ unavailable: null, bots: [{ botId: bot.id, may: "never" }] });
+    expect(await call(computer, CLICK)).toEqual(refused("The person doesn't let you use desktop-d, so nothing ran."));
+    await set("always", person);
+    expect(await call(computer, CLICK)).toEqual(done);
+    expect((await api(desk, "GET", `computer-use/${desk.id}`)).body.bots).toEqual([{ botId: bot.id, may: "always" }]);
+    await endTurn(bot);
+  });
+
+  it("is told that a locked computer can't be used, without a question to the person", async () => {
+    const bot = await botOn(desk, "Eli");
+    const computer = await turn(bot, "Close the window");
+    writeFileSync(app(desk, "locked"), "");
+    expect(await call(computer, CLICK)).toEqual(refused("desktop-d is locked, so nothing ran."));
+    expect((await api(home, "GET", `computer-use/${desk.id}`)).body.unavailable).toBe("locked");
+    rmSync(app(desk, "locked"));
+    await endTurn(bot);
+  });
+
+  it("works the same way on the device its own server runs on", async () => {
+    const bot = await botOn(home, "Fay");
+    const click = call(await turn(bot, "Press the button here"), CLICK);
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await click).toEqual(done);
+    expect([tools(home).at(-1), tools(desk)]).toEqual(["desktop_click", []]);
+    await endTurn(bot);
+  });
+
+  it("has none in a chat nobody chose one for, where no app started the server", async () => {
+    const bot = await botHere("Hal");
+    expect(await turn(bot, "Tell me about my week")).toBeUndefined();
+    await endTurn(bot);
+  });
+
+  it("is told when that device is offline", async () => {
+    const bot = await botOn(desk, "Gus");
+    const computer = await turn(bot, "Look at the report on my computer");
+    await desk.stop();
+    expect(await call(computer, CLICK)).toEqual(refused("desktop-d is offline, so nothing ran."));
+    expect((await api(home, "GET", `computer-use/${desk.id}`)).body).toEqual({ unavailable: "offline", bots: [] });
+    await endTurn(bot);
+  });
+});
