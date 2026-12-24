@@ -38,6 +38,8 @@ export interface BotConnectionDeps {
   userAgent: string;
   toBot(message: object): void;
   toBrowser(command: object): void;
+  /** Ends every connection of the bot, whatever its program is waiting for on them. */
+  endAll(): void;
 }
 
 /** One agent-browser connection: the browser as if it held only the bot's own tabs. */
@@ -128,6 +130,9 @@ export class BotConnection {
       }
       case "Browser.setDownloadBehavior":
       case "Target.activateTarget":
+        return {};
+      case "Browser.close":
+        this.#deps.endAll();
         return {};
       case "Target.setDiscoverTargets":
         for (const targetInfo of await this.#ownTabs()) this.#deps.toBot({ method: "Target.targetCreated", params: { targetInfo } });

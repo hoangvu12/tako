@@ -120,6 +120,16 @@ it("ends a connection that sends something else than commands, and only that one
   for (const { call } of [broken, other]) expect((await call("Browser.getVersion")).result).toMatchObject({ product: "Chrome/159.0.0.0" });
 });
 
+it("ends all of a bot's connections when one of them closes the browser, and no other bot's", async () => {
+  const { address } = await openBrowserIn(folderForAddresses());
+  const [engine, watch, other] = [await connect(botAddress(address, PAINTER)), await connect(botAddress(address, PAINTER)), await connect(botAddress(address, WRITER))];
+  const ended = [engine, watch].map(({ socket }) => once(socket, "close"));
+
+  void watch.call("Browser.close");
+  await Promise.all(ended);
+  expect((await other.call("Browser.getVersion")).result).toMatchObject({ product: "Chrome/159.0.0.0" });
+});
+
 it("attaches a bot's tabs, open ones and new ones, to a connection that asks for it", async () => {
   const { address, tell } = await openBrowserIn(folderForAddresses());
   const { call, events } = await connect(botAddress(address, PAINTER));

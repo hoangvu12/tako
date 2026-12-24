@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
-import { WebSocketServer } from "ws";
+import { WebSocketServer, type WebSocket } from "ws";
 import { z } from "zod";
 
 import { botOf, newSecret, savedAddress, saveAddress, type OpenBrowser } from "./address.ts";
@@ -16,7 +16,7 @@ const hello = z.object({ browser: z.string(), instance: z.string(), userAgent: z
 const folder = process.env.BROWSER_RELAY_DIR;
 if (!folder) throw new Error("BROWSER_RELAY_DIR names the folder for the relay's address");
 
-const connections = new Map<number, BotConnection>();
+const connections = new Map<number, { bot: string; ws: WebSocket; connection: BotConnection }>();
 let address: OpenBrowser | null = null;
 
 function commandIn(data: string): BotCommand | null {
@@ -55,8 +55,11 @@ async function serve({ browser, instance, userAgent }: z.output<typeof hello>): 
     if (!bot || request.headers.origin !== undefined) return void socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     sockets.handleUpgrade(request, socket, head, (ws) => {
       const id = ++lastConnection;
-      const connection = new BotConnection({ bot, userAgent, toBot: (message) => ws.send(JSON.stringify(message)), toBrowser: (command) => extension.sendCommand(id, command) });
-      connections.set(id, connection);
+      const connection = new BotConnection({
+        bot, userAgent, toBot: (message) => ws.send(JSON.stringify(message)), toBrowser: (command) => extension.sendCommand(id, command),
+        endAll: () => { for (const other of connections.values()) if (other.bot === bot.id) other.ws.terminate(); },
+      });
+      connections.set(id, { bot: bot.id, ws, connection });
       ws.on("message", (data) => {
         const command = commandIn(String(data));
         if (command) void connection.fromBot(command);
@@ -84,7 +87,7 @@ function greet(extensionSays: z.output<typeof hello>): void {
 const extension = new NativeMessages(process.stdin, process.stdout, (message) => {
   if (message.hello) greet(hello.parse(message.hello));
   else if (message.ping) extension.send({ pong: message.ping });
-  else for (const id of message.to as number[]) connections.get(id)?.fromBrowser(message.m as BrowserAnswer | BrowserEvent);
+  else for (const id of message.to as number[]) connections.get(id)?.connection.fromBrowser(message.m as BrowserAnswer | BrowserEvent);
 });
 
 function leave(): void {

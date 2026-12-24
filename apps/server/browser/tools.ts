@@ -8,6 +8,7 @@ import { z } from "zod";
 
 export const RESTART_TOOL = "restart_browser";
 export const BATCH_TOOL = "agent_browser_batch";
+export const isBrowserTool = (name: string) => name.startsWith("agent_browser_") || name === RESTART_TOOL;
 
 /** The tools a batch step can run, each as `agent_browser_<do>` with that tool's own arguments. */
 export const BATCH_ACTIONS = ["open", "navigate", "click", "fill", "type", "press", "select", "check", "hover", "scroll", "wait", "read", "snapshot", "screenshot"] as const;

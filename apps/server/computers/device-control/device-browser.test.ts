@@ -87,6 +87,12 @@ describe("a call in the browser the person has open", () => {
     await expect.poll(() => told).toEqual([{ begin: "letters", real: false }, { tabsClosed: "letters" }, "end", { done: "letters" }]);
   });
 
+  it("is where the bot's restart_browser goes too", async () => {
+    const { control } = device(async (_turn, tool) => ({ content: [{ type: "text", text: tool }], isError: false }));
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    expect(await control.call("pc", { ...OPEN, tool: "restart_browser", arguments: {} }, signal)).toMatchObject({ content: [{ text: "restart_browser" }] });
+  });
+
   it("can't be used on a device without one", async () => {
     const { control } = device(null);
     expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "unsupported" });

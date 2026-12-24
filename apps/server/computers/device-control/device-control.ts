@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { COMPUTER_MAY, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
+import { isBrowserTool } from "../../browser/tools.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
@@ -207,7 +208,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   function runHere(call: z.infer<typeof deviceCall>, from: string): Promise<Answer | DeviceRefusal> {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
-    const run = call.tool.startsWith("agent_browser_") ? inBrowser : onDesktop;
+    const run = isBrowserTool(call.tool) ? inBrowser : onDesktop;
     const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));

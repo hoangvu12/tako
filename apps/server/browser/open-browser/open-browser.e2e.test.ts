@@ -102,7 +102,7 @@ async function startTurn(bot: Bot, text: string) {
   return {
     agents: agentsEnv(agents),
     async use(tool: string, args: object = {}): Promise<{ text: string; failed: boolean }> {
-      const { result, error } = await connection.request("tools/call", { name: `agent_browser_${tool}`, arguments: args });
+      const { result, error } = await connection.request("tools/call", { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: args });
       if (!result) throw new Error(error?.message);
       return { text: result.content!.map((part) => part.text ?? `[${part.type}]`).join("\n"), failed: result.isError === true };
     },
@@ -235,12 +235,16 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     const waiting = use("wait_for_text", { text: "never there" });
     setTimeout(pressStop, 1_000);
     expect((await waiting).text).toContain("The person stopped you on this computer during this call.");
+    const stoppedAt = Date.now();
     expect(await use("get_title")).toEqual({ failed: true, text: "The person stopped you on desk. Nothing more runs there in this turn." });
     await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+    expect(Date.now() - stoppedAt).toBeLessThan(5_000);
     await end();
 
     const next = await startTurn(bot, "Carry on with the page");
     expect(await afterTheYes(bot, next.use("get_title"))).toMatchObject({ failed: false, text: expect.stringContaining("Form") });
+    expect(await next.use("restart_browser")).toEqual({ failed: false, text: "Your tabs in the person's browser are closed." });
+    expect(await next.use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
     await next.end();
   });
 });

@@ -13,7 +13,7 @@ import type { DeviceBrowser } from "../../computers/device-control/device-contro
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
-import { BATCH_TOOL } from "../tools.ts";
+import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
 import { botAddress, openBrowsers } from "./address.ts";
 import type { TabAction, TabView } from "./device-tab-view.ts";
 import { uploadsOf } from "./device-uploads.ts";
@@ -127,7 +127,7 @@ export function createDeviceBrowser({ addresses, dataDir, setUp }: {
   async function end({ session, engine }: Work): Promise<void> {
     const started = await engine.catch(() => null);
     if (!started) return;
-    started.tabs.close();
+    await started.tabs.send("Browser.close").catch(() => undefined);
     await closeEngine(session, started.spec);
     await runtime.close(session);
   }
@@ -159,7 +159,7 @@ export function createDeviceBrowser({ addresses, dataDir, setUp }: {
     const work = workOf(chat, botName);
     const engine = await work.engine.catch((error: Error) => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); });
     if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
-    if (tool === CLOSE_TOOL) {
+    if (tool === CLOSE_TOOL || tool === RESTART_TOOL) {
       await closeChat(chat);
       return { content: [{ type: "text", text: CLOSED }], isError: false };
     }

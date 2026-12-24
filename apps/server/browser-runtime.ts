@@ -13,7 +13,7 @@ import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SETTLED_READS, type AgentBrowserCall } from "./browser/agent-browser-batch.ts";
 import { runSteps } from "./browser/batch.ts";
-import { BotDialogs, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
+import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -609,7 +609,7 @@ export class BrowserRuntime {
         const inLines = method === "tools/call" && toolName !== undefined ? agentBrowserTypeInLines(toolName, args) : null;
         const engineEnd = Date.now() + engineTimeoutMs;
         const devTools = method === "tools/call" && this.relayCommand
-          ? () => this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000).then((answer) => answer.data?.cdpUrl as string | undefined ?? null) : null;
+          ? async () => localDevToolsUrl(spec.env.AGENT_BROWSER_CDP) ?? (await this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000)).data?.cdpUrl as string | undefined ?? null : null;
         let result = method !== "tools/call" ? await entry.client.rpc(method, request, engineTimeoutMs) : await this.dialogs.during(session, params, devTools, async () => relayed
           ? this.relayTool(session, spec, relayed, args, engineTimeoutMs)
           : inLines

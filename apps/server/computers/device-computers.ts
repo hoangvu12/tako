@@ -1,5 +1,6 @@
 import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, ComputerUnavailable, ComputerUseView } from "../../../packages/shared/computer-use.ts";
 import { settledWithin } from "../auto-vm-claims.ts";
+import { isBrowserTool } from "../browser/tools.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
@@ -69,7 +70,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
   };
 
   function noteUse(entry: OpenTurn, tool: string): void {
-    const watch = tool.startsWith("agent_browser_") && entry.watch !== "screen" ? "tab" : "screen";
+    const watch = isBrowserTool(tool) && entry.watch !== "screen" ? "tab" : "screen";
     if (entry.watch === watch) return;
     entry.watch = watch;
     deps.changed(entry.turn, { ...entry.computer, watch });
