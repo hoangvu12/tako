@@ -68,7 +68,6 @@ export function createBrowserControl(options: {
   let buffer: PreviewStreamInput[] = [];
   let flushing = false;
   let closed = false;
-  let pinned = false;
   let kept = false;
   let soon = false;
   let ownedBefore = false;
@@ -87,7 +86,7 @@ export function createBrowserControl(options: {
     if (isPress(input) && heldUntilReleased(input)) held.add(inputId(input));
     else if (isRelease(input)) held.delete(inputId(input));
   };
-  const quiet = () => !closed && !pinned && (soon || !kept) && !flushing && !held.size
+  const quiet = () => !closed && (soon || !kept) && !flushing && !held.size
     && (state === "held" || (state === "bot" && options.owned()));
   const arm = () => {
     clearTimeout(idle);
@@ -210,11 +209,6 @@ export function createBrowserControl(options: {
       if (state === "bot" && !options.owned() && options.mine?.()) { release(); return; }
       soon = true;
       arm();
-    },
-    hold(on: boolean) {
-      if (closed || pinned === on) return;
-      pinned = on;
-      if (!on) arm();
     },
     leave() {
       if (!quiet() || transport.size()) return;

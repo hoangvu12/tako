@@ -21,12 +21,14 @@ const using = (watch: ComputerInUse["watch"]): ComputerInUse => ({ deviceId: "d1
 
 let root: Root;
 let now: ComputerInUse | null;
+let watched: string[];
 beforeEach(() => {
   setLocale("en");
   vi.useFakeTimers();
   now = using("tab");
+  watched = [];
   window.duskDesktop = {} as typeof window.duskDesktop;
-  vi.stubGlobal("EventSource", class { close() {} addEventListener() {} removeEventListener() {} });
+  vi.stubGlobal("EventSource", class { constructor(address: string) { watched.push(address); } close() {} addEventListener() {} removeEventListener() {} });
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const path = String(input);
     if (path === "/api/bots/nova/computer-use?threadId=t1") return Response.json({ using: now });
@@ -68,6 +70,12 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     await hears(using("screen"));
     expect(browser()).toBeNull();
     expect(screen()).not.toBeNull();
+  });
+
+  it("watches the browser of this chat, since each chat can work on another computer", async () => {
+    await showTab();
+    const view = watched.map((address) => new URL(address, "http://localhost")).find(({ pathname }) => pathname === "/api/bots/nova/browser/live");
+    expect(view?.searchParams.get("threadId")).toBe("t1");
   });
 
   it("waits with the change while the person types in the view", async () => {

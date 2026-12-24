@@ -9,10 +9,20 @@ import { systemDialogs } from "@/lib/system-dialog";
 import { popoverClosesOnKey, popoverClosesOnPointer } from "@/hooks/use-popover-dismiss";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
-import type { BrowserNav, BrowserTab } from "../browser/ChromeRow";
 import { confirmCancelCls, mdPrimaryCls } from "../ui/GrokDialog";
 
-export interface StripTab extends BrowserTab {
+export interface BrowserNav {
+  url: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
+export interface StripTab {
+  tabId: string;
+  title: string;
+  url: string;
+  active: boolean;
   /** The person holds this tab: the bot waits on it and keeps working in the others. */
   held?: boolean;
 }

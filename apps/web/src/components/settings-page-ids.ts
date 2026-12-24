@@ -2,6 +2,4 @@
 
 /** The phone connection's own settings: on, awake, Tailscale, Wi-Fi, account and routes (Phone). */
 export const PHONE_ADVANCED_PAGE = "phone-advanced";
-/** One shared browser profile, by id after the prefix (Computer > Browser profiles). */
-export const PROFILE_PAGE = "profile:";
 export const PLACE_SERVER_PAGE = "add-place:server";

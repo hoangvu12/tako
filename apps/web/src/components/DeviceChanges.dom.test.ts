@@ -12,7 +12,6 @@ import { configSecrets, sealKeySigningInput, type CardSealKey } from "../../../.
 import { CREDENTIAL_TARGETS, credentialSaveRequest, desktopCredentialSlot, type CredentialTargetId } from "../../../../packages/shared/credential-request";
 import { ArchivedBotsPanel, botConfirmProps } from "./ArchivedBotsPanel";
 import { useAskOnBotDevice } from "./AskConfirm";
-import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
@@ -87,21 +86,10 @@ async function type(field: HTMLInputElement, value: string) {
   await settle();
 }
 
-it("saves a shared browser profile, and reads its sign-ins, on the device of the bot it was opened from", async () => {
-  answers["GET /api/config"] = { browserProfiles: [{ id: "work", name: "Work" }] };
-  answers["PUT /api/config"] = answers["GET /api/config"];
-  answers["GET /api/browser-sites"] = { running: false, sites: [] };
-  await show(createElement(OnBotDevice, { of: juniper, children: createElement(BrowserProfilesManager, { bot: { ...juniper, browserProfile: "work" } }) }), { bots: [{ ...juniper, browserProfile: "work" }] });
-  asked = [];
-  await type(document.querySelector<HTMLInputElement>("form input")!, "Research");
-  await press("Create profile");
-  expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual(["PUT /api/config?onDevice=laptop-c"]);
-  await act(async () => { for (const one of document.querySelectorAll("details")) { one.open = true; one.dispatchEvent(new Event("toggle")); } });
-  await settle();
-  const sites = asked.filter((ask) => ask.includes("/api/browser-sites"));
-  expect(sites.length).toBeGreaterThan(0);
-  for (const ask of sites) expect(ask).toContain("onDevice=laptop-c");
-});
+function Asks({ heard }: { heard: (confirmed: boolean) => void }) {
+  const ask = useAskOnBotDevice();
+  return createElement("button", { onClick: () => void ask({ title: "Start over?", confirmLabel: "Start over" }).then(heard) }, "Ask");
+}
 
 describe("settings saved from a bot's screen", () => {
   const inScreen = (children: ReactNode) => createElement(OnBotDevice, { of: juniper, children });
@@ -193,30 +181,9 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
-  it("deleting a shared browser profile can be called off but not confirmed", async () => {
-    answers["GET /api/config"] = { browserProfiles: [{ id: "work", name: "Work" }, { id: "spare", name: "Spare" }] };
-    const profiles = (bot: Bot) => createElement(OnBotDevice, { of: bot, children: createElement(OffWhileOffline, { children: createElement(BrowserProfilesManager, { bot }) }) });
-    await show(profiles(juniper));
-    await press("Delete Spare");
-    await show(profiles(away), { bots: [away] });
-    asked = [];
-    const question = document.querySelector("[role=alertdialog]")!;
-    const [cancel, confirm] = question.querySelectorAll("button");
-    expect(question.textContent).toContain("laptop-c is offline");
-    await click(confirm!);
-    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([]);
-    await click(cancel!);
-    await vi.waitFor(async () => { await settle(50); expect(document.querySelector("[role=alertdialog]")).toBeNull(); });
-    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([]);
-  });
-
   it("a question is called off when the screen moves to another device's bot", async () => {
     const heard = vi.fn();
-    function Asks() {
-      const ask = useAskOnBotDevice();
-      return createElement("button", { onClick: () => void ask({ title: "Start over?", confirmLabel: "Start over" }).then(heard) }, "Ask");
-    }
-    const screen = (of: Bot) => createElement(OnBotDevice, { of, children: createElement(Asks) });
+    const screen = (of: Bot) => createElement(OnBotDevice, { of, children: createElement(Asks, { heard }) });
     await show(screen(juniper));
     await press("Ask");
     expect(text()).toContain("Start over?");
@@ -495,34 +462,32 @@ describe("a key a bot asks for in chat", () => {
 });
 
 describe("a question open in a bot's screen", () => {
-  const spare = { browserProfiles: [{ id: "work", name: "Work" }, { id: "spare", name: "Spare" }] };
-  const profiles = (bot: Bot) => createElement(OnBotDevice, { of: bot, children: createElement(BrowserProfilesManager, { bot }) });
+  const heard = vi.fn();
+  const screen = (of: Bot) => createElement(OnBotDevice, { of, children: createElement(Asks, { heard }) });
+  beforeEach(() => heard.mockClear());
   const changes: [string, Bot, ReactNode][] = [
-    ["moves to another device", atlas, profiles({ ...atlas, device: LAPTOP })],
-    ["moves here", juniper, profiles({ ...juniper, device: undefined })],
-    ["moves between other devices", juniper, profiles({ ...juniper, device: SERVER })],
-    ["is deleted and another one is shown", atlas, profiles(sage)],
+    ["moves to another device", atlas, screen({ ...atlas, device: LAPTOP })],
+    ["moves here", juniper, screen({ ...juniper, device: undefined })],
+    ["moves between other devices", juniper, screen({ ...juniper, device: SERVER })],
+    ["is deleted and another one is shown", atlas, screen(sage)],
     ["is deleted and nothing is shown", juniper, null],
     ["on this device is deleted and nothing is shown", atlas, null],
   ];
-  it.each(changes)("closes and saves nothing when the bot %s", async (_, bot, after) => {
-    answers["GET /api/config"] = spare;
-    const state = { config: spare as AppState["config"] };
-    await show(profiles(bot), state);
-    await press("Delete Spare");
+  it.each(changes)("closes unconfirmed when the bot %s", async (_, bot, after) => {
+    await show(screen(bot));
+    await press("Ask");
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!;
-    await show(after, state);
+    await show(after);
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
     await click(confirm);
-    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([]);
+    expect(heard).not.toHaveBeenCalledWith(true);
   });
 
-  it("still does what was confirmed for a bot on this device", async () => {
-    answers["GET /api/config"] = answers["PUT /api/config"] = spare;
-    await show(profiles(atlas), { config: spare as AppState["config"] });
-    await press("Delete Spare");
-    await click([...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!);
-    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual(["PUT /api/config"]);
+  it("is confirmed for a bot on this device", async () => {
+    await show(screen(atlas));
+    await press("Ask");
+    await press("Start over");
+    expect(heard.mock.calls).toEqual([[true]]);
   });
 });
 

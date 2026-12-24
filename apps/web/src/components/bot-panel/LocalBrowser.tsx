@@ -16,11 +16,10 @@ import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../../packages/shared/browser-held";
 import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
-import type { BrowserNav } from "../browser/ChromeRow";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "../browser/StreamSurface";
 import { SignInBanner } from "../SignInRequestCard";
 import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
-import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, tabName, type StripTab } from "./browser-strip";
+import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, tabName, type BrowserNav, type StripTab } from "./browser-strip";
 import { buttonCls } from "./rows";
 
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
@@ -103,7 +102,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const { state, dispatch } = useStore();
   const [fallback, setFallback] = useState(false);
   const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;
-  const scopedThread = browserScope(state.config?.team, bot.threadId).threadId;
+  const scopedThread = onComputer ? bot.threadId : browserScope(state.config?.team, bot.threadId).threadId;
   const key = keptKey(bot.id, bot.threadId);
   const fixture = localBrowserFixture();
   const [attempt, setAttempt] = useState(0);

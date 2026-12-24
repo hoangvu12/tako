@@ -156,10 +156,6 @@ retired provider settings.
 The [VPS recovery fixtures](vps-recovery.md) reproduce preview/startup contention
 and Docker-over-SSH timeout cleanup without contacting a real server.
 
-The [live browser fixture](browser-live.md) mounts the real Browser panel with
-an explicitly selected native engine and Chrome in a disposable home, covering
-watching, takeover, input, and profile switching.
-
 The [page health and recorded browser steps check](browser-steps.md) drives the
 real engine against a fixture page with failing requests and page errors, and
 reads the recorded steps back through the server.
