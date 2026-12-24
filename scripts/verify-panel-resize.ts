@@ -1,5 +1,5 @@
 // The right side's resizable edge in the full app: a real pointer drag, a double-click and the arrow keys against a
-// disposable fake-engine server, photographed at its least, its default and a wide width in light and dark with a headless Chrome in a
+// disposable fake-engine server, photographed narrow, default and wide in light and dark with a headless Chrome in a
 // throwaway profile. Run: node --experimental-strip-types scripts/verify-panel-resize.ts <dir>
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
