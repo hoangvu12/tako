@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { LINE_SPECS, WORKING_LINE, type WorkingLinePick } from "@/lib/working-line";
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
 import { phraseAt, phraseHoldMs, rotationHoldMs } from "@/lib/live-activity";
+import { keepPress } from "@/lib/keep-press";
 import { quietText } from "@/lib/now-steps";
 import { t } from "@/lib/i18n";
 import { plainWord, startsAnywhere, TYPING_PHASE, workingWord } from "@/lib/friendly-activity";
@@ -380,7 +381,7 @@ export function TurnPresence({
             <ChevronDown aria-hidden="true" size={12} strokeWidth={2} className={cn("turn-now-chevron", open && "rotate-180")} />
           </button>
         ) : opens && simpleStatus && step ? (
-          <button type="button" data-turn-opens="" aria-label={opens.label} aria-describedby={statusId} title={opens.label} onClick={opens.open} className="turn-now-toggle">
+          <button type="button" data-turn-opens="" aria-label={opens.label} aria-describedby={statusId} title={opens.label} onPointerDown={keepPress} onClick={opens.open} className="turn-now-toggle">
             {status}
             <ChevronRight aria-hidden="true" size={12} strokeWidth={2} className="turn-now-chevron" />
           </button>

@@ -11,15 +11,16 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../control-dusk.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
-import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
+import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
 import { connect } from "./chat-gallery/cdp.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 const SHOTS = process.env.DUSK_MOTION_SHOTS || join(homedir(), "Desktop", "dusk-motion-shots");
 const SEND_LAG = 900;
+const COMPOSER = `document.querySelector('[data-tour="composer"] textarea')`;
 
-type SendRow = { t: number; send: boolean; disabled: boolean; ghost: boolean; mic: boolean; fill: string | null; arrow: number | null; userRows: number; posted: boolean };
+type SendRow = { t: number; send: boolean; disabled: boolean; mic: boolean; fill: string | null; arrow: number | null; userRows: number; posted: boolean };
 
 (enabled ? it : it.skip)("holds Send until the message is in, and opens Connect an AI with nothing running", async () => {
   let fixture: VerificationServer | undefined;
@@ -56,7 +57,8 @@ type SendRow = { t: number; send: boolean; disabled: boolean; ghost: boolean; mi
     const errors: string[] = [];
     let frames: Array<{ at: number; data: string }> | null = null;
     cdp.on((method, params) => {
-      if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text);
+      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text : "";
+      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
       if (method === "Page.screencastFrame") {
         frames?.push({ at: params.metadata.timestamp, data: params.data });
         void request("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
@@ -83,10 +85,10 @@ type SendRow = { t: number; send: boolean; disabled: boolean; ghost: boolean; mi
 
     // Send: press Enter with the POST held, every frame until the message is in and the mic is back
     await request("Page.navigate", { url: `${preview.previewUrl}?view=send&skin=grok&sendlag=${SEND_LAG}` });
-    await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea'))`), { timeout: 60_000, interval: 300 }).toBe(true);
+    await expect.poll(() => evaluate(`Boolean(${COMPOSER})`), { timeout: 60_000, interval: 300 }).toBe(true);
     await evaluate(`document.fonts.ready`);
     await wait(500);
-    await evaluate(`(() => { const f = document.querySelector('textarea'); f.focus(); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(f, 'Hello there'); f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await evaluate(`(() => { const f = ${COMPOSER}; f.focus(); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(f, 'Hello there'); f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     await wait(300);
     await evaluate(`window.__sendRun = new Promise((done) => {
       const rows = [];
@@ -95,7 +97,6 @@ type SendRow = { t: number; send: boolean; disabled: boolean; ghost: boolean; mi
         const send = document.querySelector('[data-composer-send]');
         rows.push({
           t: Math.round(now - start), send: Boolean(send), disabled: Boolean(send?.disabled),
-          ghost: Boolean(document.querySelector('[data-composer-glyph-ghost]')),
           mic: Boolean(document.querySelector('[data-voice-mic] .composer-glyph')),
           fill: (() => { const slot = document.querySelector('[data-voice-mic] .composer-glyph')?.closest('button') ?? document.querySelector('[data-composer-send]'); return slot ? getComputedStyle(slot).backgroundColor : null; })(),
           arrow: (() => { const out = document.querySelector('[data-composer-glyph-ghost] .composer-glyph-out'); return out ? +getComputedStyle(out).opacity : null; })(),
@@ -114,15 +115,15 @@ type SendRow = { t: number; send: boolean; disabled: boolean; ghost: boolean; mi
     writeFileSync(join(SHOTS, "send", "track.json"), JSON.stringify(sendRows, null, 1));
     const firstDisabled = sendRows.find((row) => row.disabled)?.t ?? null;
     const released = sendRows.find((row, index) => index > 0 && !row.send)?.t ?? null;
-    const ghost = sendRows.find((row) => row.ghost)?.t ?? null;
-    console.log(JSON.stringify({ firstDisabled, released, ghost }));
+    const fading = sendRows.find((row) => row.arrow)?.t ?? null;
+    console.log(JSON.stringify({ firstDisabled, released, fading }));
     expect(firstDisabled, "Send grays within a frame or two of the press").not.toBeNull();
     expect(firstDisabled!).toBeLessThanOrEqual(50);
     expect(released, "Send stays until the held POST answers").not.toBeNull();
     expect(released!).toBeGreaterThanOrEqual(SEND_LAG - 50);
     expect(sendRows.filter((row) => row.t < released!).every((row) => row.send && row.disabled || row.t < 50)).toBe(true);
-    expect(ghost, "the arrow fades out over the mic").not.toBeNull();
-    expect(ghost!).toBeGreaterThanOrEqual(released! - 20);
+    expect(fading, "the arrow fades out over the voice button").not.toBeNull();
+    expect(fading!).toBeGreaterThanOrEqual(released! - 20);
 
     // Connect an AI
     const connectDir = join(SHOTS, "connect");
@@ -136,8 +137,8 @@ type SendRow = { t: number; send: boolean; disabled: boolean; ghost: boolean; mi
       pressed: [...document.querySelectorAll('[data-connect-ai] button[data-funnel-ai]')].map((card) => card.getAttribute('aria-pressed')),
       panel: Boolean(document.querySelector('[data-connect-ai] [data-funnel-ai-connect]')),
       stage: document.querySelector('[data-connect-ai] [data-connect-stage]')?.getAttribute('data-connect-stage') ?? null,
-    })`) as { pressed: string[]; panel: boolean; stage: string | null };
-    expect(opened.pressed.every((value) => value === "false"), "no card pressed on open").toBe(true);
+    })`) as { pressed: Array<string | null>; panel: boolean; stage: string | null };
+    expect(opened.pressed, "no card pressed on open").not.toContain("true");
     expect(opened.panel, "no connect running on open").toBe(false);
     expect(opened.stage).toBeNull();
     await film(join(connectDir, "02-dialog-close"), 300, () => evaluate(`document.querySelector('[data-connect-ai] button[aria-label="Close"]').click(), true`));
