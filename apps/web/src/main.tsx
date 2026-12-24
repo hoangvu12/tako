@@ -32,7 +32,6 @@ import { endedBeforeReload, forgetEndedSession, SESSION_ENDED_REASON } from "./l
 import "./font-faces.css";
 import "./styles.css";
 import "./styles/overlays.css";
-import "./styles/pull-request.css";
 import "./styles/motion.css";
 import "./styles/desktop-motion.css";
 

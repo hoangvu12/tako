@@ -23,6 +23,7 @@ describe.skipIf(!enabled)("the right side", () => {
 
   const shot = async (name: string) => { if (evidence) await app.shot(join(evidence, "right-side", `${name}.png`)); };
   const ask = (path: string, init?: object): Promise<any> => app.evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify(init ?? {})}).then((one) => one.json())`);
+  const send = (method: string, path: string, body: object) => ask(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const press = async (selector: string) => { await app.until(`document.querySelector(${JSON.stringify(selector)})`, selector); await app.click(selector); await app.settled(); };
   const widthOf = async (selector: string) => Math.round((await app.box(selector)).width);
   const bring = async (kind: string) => {
@@ -69,7 +70,7 @@ describe.skipIf(!enabled)("the right side", () => {
     if (!research) {
       const { bots } = await ask("/api/bots");
       research = bots.find((bot: { name: string }) => bot.name === "Research");
-      const made = await ask(`/api/bots/${app.botId}/tasks`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Build the trip app", select: false }) });
+      const made = await send("POST", `/api/bots/${app.botId}/tasks`, { title: "Build the trip app", select: false });
       work = made.task?.threadId ?? made.threadId;
       await app.reload();
     }
@@ -310,13 +311,16 @@ describe.skipIf(!enabled)("the right side", () => {
     await using("mcp__browser__agent_browser_open", "look it up again");
     expect(await tabs()).toEqual({ all: ["bot", "browser"], front: "bot" });
     await finish();
+    await send("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
+    await send("PATCH", `/api/bots/${app.botId}`, { computer: "cloud" });
     await using("mcp__computer__screenshot", "use your computer");
-    await press(tab("browser"));
     await press("[data-turn-opens]");
-    expect(await tabs()).toEqual({ all: ["bot", "browser"], front: "bot" });
-    expect(await isThere("[data-panel-tabpanel=computer]")).toBe(true);
+    expect(await tabs()).toEqual({ all: ["bot", "browser", "computer"], front: "computer" });
     await shot("computer-from-the-line-1440-light");
     await finish();
+    await press(CLOSE);
+    await send("PATCH", `/api/bots/${app.botId}`, { computer: null });
+    await send("PUT", "/api/config", { vps: { sshAlias: "" } });
     rmSync(calls);
     expect(app.errors).toEqual([]);
   }, 120_000);
@@ -343,6 +347,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("wide-page-1440-light");
     await press(CLOSE);
     await press(PLUS);
+    await app.until(`document.querySelectorAll("[data-side-offer]").length > 1`, "what can be opened");
     expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file", "tasks"]);
     await shot("plus-file-1440-light");
     await press("[data-side-offer=file]");

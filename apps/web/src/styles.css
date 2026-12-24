@@ -3,6 +3,8 @@
 /* the composer's live height (apps/web/src/lib/composer-dock.ts): set on each element that reads it, never inherited, so a change
    restyles those elements alone instead of the whole transcript under the scroller */
 @property --composer-dock { syntax: "*"; inherits: false; }
+@property --side-w { syntax: "*"; inherits: false; }
+@property --sidebar-width { syntax: "*"; inherits: false; }
 
 /* Phones and tablets have no hover, and Tailwind only applies `hover:` and
    `group-hover:` under `@media (hover: hover)`. A control revealed on hover

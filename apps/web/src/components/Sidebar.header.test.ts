@@ -30,7 +30,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 import { Sidebar } from "./Sidebar";
 
 const render = () => renderToStaticMarkup(
-  createElement(StoreProvider, null, createElement(Sidebar, { open: true, onClose: () => {} })),
+  createElement(StoreProvider, null, createElement(Sidebar, { beside: 300, open: true, onClose: () => {} })),
 );
 
 beforeEach(() => {

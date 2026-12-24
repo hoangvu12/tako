@@ -60,7 +60,8 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   const bot = state.bots.find((candidate) => candidate.id === botId);
   if (closed || message.setupOffer !== true || !bot) return null;
   const selection = bot.tasks?.find((task) => task.threadId === threadId)?.modelSelection ?? bot.modelSelection;
-  const capable = state.instances.find((instance) => instance.instanceId === selection?.instanceId)?.capabilities?.agentsMcp === true;
+  const listArrived = state.instances.length > 0;
+  const capable = !listArrived || state.instances.find((instance) => instance.instanceId === selection?.instanceId)?.capabilities?.agentsMcp === true;
   // The first line written here settles the card; it is the card's answer when it set the bot up.
   const first = transcript.find((line) => line.role === "user");
   // a phone has no room for a card the person skipped by writing something else

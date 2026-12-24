@@ -45,18 +45,25 @@ export function writeFileDurably(file, data, files = fs) {
 const parseChat = value => value && typeof value === "object" && typeof value.botId === "string" && typeof value.threadId === "string"
   && CHAT_ID.test(value.botId) && CHAT_ID.test(value.threadId) ? { botId: value.botId, threadId: value.threadId } : null;
 
+function parsePointChatSize(value) {
+  const { width, height } = value && typeof value === "object" ? value : {};
+  return { ...(width > 0 && Number.isFinite(width) ? { width } : {}), ...(height > 0 && Number.isFinite(height) ? { height } : {}) };
+}
+
 function parse(raw) {
   const record = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const seen = Array.isArray(record.seen) ? DESKTOP_NOTICES.filter(id => record.seen.includes(id)) : [];
   const quickAsks = record.quickAsks && typeof record.quickAsks === "object" && !Array.isArray(record.quickAsks)
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
+  const pointChatSize = parsePointChatSize(record.pointChatSize);
   return { seen, ...(typeof record.analytics === "boolean" ? { analytics: record.analytics } : {}),
     ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
     ...(typeof record.pointShortcut === "boolean" ? { pointShortcut: record.pointShortcut } : {}),
     ...(isPointKey(record.pointKey) ? { pointKey: record.pointKey } : {}),
+    ...(Object.keys(pointChatSize).length ? { pointChatSize } : {}),
     ...(typeof record.screensShared === "boolean" ? { screensShared: record.screensShared } : {}),
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
 }
@@ -100,6 +107,8 @@ export function createDesktopPrefs({ read, write }) {
     setPointKey(id) {
       if (isPointKey(id)) save({ ...current(), pointKey: id });
     },
+    pointChatSize: () => ({ ...current().pointChatSize }),
+    setPointChatSize(size) { save({ ...current(), pointChatSize: parsePointChatSize(size) }); },
     quickAsksChat(server) {
       const quickAsks = current().quickAsks;
       return quickAsks && Object.hasOwn(quickAsks, server) ? { ...quickAsks[server] } : null;

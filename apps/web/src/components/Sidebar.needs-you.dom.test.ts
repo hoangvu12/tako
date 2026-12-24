@@ -52,7 +52,7 @@ function dispatch(action: Action) {
 }
 function draw() {
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  act(() => root.render(createElement(BotEditorStore, { value, children: createElement(Sidebar, { open: true, onClose: () => {} }) })));
+  act(() => root.render(createElement(BotEditorStore, { value, children: createElement(Sidebar, { beside: 300, open: true, onClose: () => {} }) })));
 }
 function change(next: (bots: Bot[]) => Bot[]) {
   state = { ...state, bots: next(state.bots) };
@@ -144,6 +144,23 @@ describe("Needs you in the sidebar", () => {
     act(() => row("planner").click());
     expect(needsYou()).toBeNull();
     expect(ids(group("Work"))).toEqual(["planner", "helper", "scribe"]);
+  });
+
+  it("pressing a bot in Needs you leaves the list where it is, and opening one from elsewhere still scrolls to its row", () => {
+    const scrolledTo: string[] = [];
+    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) { scrolledTo.push(this.dataset.sidebarBotRow!); });
+    const press = { click: (id: string) => row(id).click(), Enter: (id: string) => row(id).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })) };
+    for (const [id, how] of [["planner", "click"], ["scribe", "Enter"]] as const) {
+      change(patchTask(id, { unread: true }));
+      act(() => press[how](id));
+      expect(state.selectedId).toBe(id);
+      expect(needsYou()).toBeNull();
+    }
+    expect(scrolledTo).toEqual([]);
+
+    dispatch({ type: "select", id: "scout" });
+    expect(scrolledTo).toEqual(["scout"]);
+    vi.restoreAllMocks();
   });
 
   it("a bot asked by another bot quotes its question for the person, and pressing the row opens their chat at that question", () => {

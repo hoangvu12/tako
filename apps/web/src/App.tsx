@@ -21,6 +21,7 @@ import { useMacEmpty } from "@/lib/bots-elsewhere";
 import { openPlaceSetup } from "@/lib/place-setup";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { parseComputerHelp } from "@/lib/computer-control";
+import { FrameMeter } from "@/components/FrameMeter";
 import { Sidebar } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -35,7 +36,6 @@ import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
-import { LiveConnectionStrip } from "@/components/LiveConnectionStrip";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
@@ -248,13 +248,12 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   }, [dispatch]);
 
   const strips = <>
-    <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
     <EgressFallbackNotice />
   </>;
   return (
-    <div className="flex h-full flex-col" style={{ ...roomForWindowButtons(capabilities.windowChrome), "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
+    <div className="flex h-full flex-col" style={roomForWindowButtons(capabilities.windowChrome)}>
       <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>
       <div className="relative flex min-h-0 flex-1">
       <button
@@ -270,6 +269,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       </button>
       <div data-app-behind-welcome className="contents" {...behindWelcome}>
       <Sidebar
+        beside={minWidthBesideSidebar(sideOpen)}
         open={drawerOpen}
         onClose={() => {
           setDrawerOpen(false);
@@ -336,6 +336,7 @@ function Application({ children }: { children?: ReactNode }) {
       <StoreProvider>
         <ThreadRefsProvider>
           <Shell viewer={viewer} />
+          <FrameMeter />
         </ThreadRefsProvider>
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />

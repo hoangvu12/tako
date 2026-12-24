@@ -82,7 +82,7 @@ describe("the sidebar's Archived section", () => {
     state = { ...state, bots: structuredClone(bots) };
     const sidebar = (density: SidebarDensity) => {
       fixture.density = density;
-      return renderToStaticMarkup(store(createElement(Sidebar, { open: true, onClose: () => {} })));
+      return renderToStaticMarkup(store(createElement(Sidebar, { beside: 300, open: true, onClose: () => {} })));
     };
     expect(sidebar("comfortable")).toContain('data-section="Archived"');
     expect(sidebar("icons")).not.toContain('data-section="Archived"');

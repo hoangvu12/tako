@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ChevronDown, ChevronRight } from "../../icons";
 import { botBytes, cleanChatFolder, filesKey, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
@@ -13,7 +13,7 @@ import { AdminOnly } from "../AdminOnly";
 import { AttachmentStorageSettings } from "../AttachmentStorageSettings";
 import { BotAvatar } from "../Avatar";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
+import { Card as RowsCard, RowText, rowCls } from "../ListRows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
 import { SettingsGroup, SettingsRows } from "../SettingsPrimitives";
@@ -23,6 +23,7 @@ import { LoadFailedRow } from "../usage/LoadFailedRow";
 const CHATS_SHOWN = 3;
 const REMOVED_BOT_INK = "color-mix(in srgb, var(--color-ink) 35%, transparent)";
 const rowButtonFocusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const trackCls = "flex h-2 gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]";
 const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
 const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
 const arrowSlotCls = "flex min-w-3 shrink-0 items-center justify-end";
@@ -58,7 +59,7 @@ function Size({ bytes, quiet = false }: { bytes: number | undefined; quiet?: boo
 function ShareBar({ bots, inkOf }: { bots: readonly BotFiles[]; inkOf: (bot: BotFiles) => string }) {
   const shown = bots.filter((bot) => botBytes(bot) > 0);
   return (
-    <div aria-hidden="true" className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]">
+    <div aria-hidden="true" className={trackCls}>
       {shown.map((bot) => <span key={filesKey(bot)} className="min-w-0.5 basis-0" style={{ flexGrow: botBytes(bot), background: inkOf(bot) }} />)}
     </div>
   );
@@ -160,6 +161,56 @@ function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: 
   );
 }
 
+function ScratchFiles({ bytes }: { bytes: number | undefined }) {
+  return (
+    <RowsCard label={t("storage.auto.title")}>
+      <div className={rowCls}>
+        <RowText title={t("storage.scratch.title")} hint={t("storage.scratch.hint")} />
+        <span className={trailingCls}>
+          <Size bytes={bytes} />
+          <span className={arrowSlotCls} />
+        </span>
+      </div>
+    </RowsCard>
+  );
+}
+
+function Measuring({ rows }: { rows: number }) {
+  return (
+    <>
+      <RowsCard label={t("storage.total.title")} data-settings-block="storage">
+        <div className="flex flex-col gap-3 px-[var(--row-x,8px)] pb-2.5 pt-2">
+          <p role="status" className="m-0 text-[13px] leading-8 text-ink-secondary">{t("storage.loading")}</p>
+          <div className={trackCls} />
+        </div>
+      </RowsCard>
+      {rows > 0 && <RowsCard label={t("storage.bots.title")}>
+        <ul aria-hidden="true" className="contents">
+          {Array.from({ length: rows }, (_, row) => (
+            <li key={row} data-storage-waiting="">
+              <div className={cn(rowCls, "motion-safe:animate-pulse")}>
+                <span className="size-6 shrink-0 rounded-full bg-ink/[0.06]" />
+                <span className="h-3 w-24 rounded-md bg-ink/[0.06]" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </RowsCard>}
+      <ScratchFiles bytes={undefined} />
+    </>
+  );
+}
+
+const ROWS_LAST_SHOWN = "dusk-storage-rows";
+
+function rowsLastShown(): number | null {
+  try { return Number(localStorage.getItem(ROWS_LAST_SHOWN)) || null; } catch { return null; }
+}
+
+function rememberRows(count: number): void {
+  try { localStorage.setItem(ROWS_LAST_SHOWN, String(count)); } catch {}
+}
+
 function BotFilesPage() {
   const { state } = useStore();
   const { report, failed, reload } = useBotFiles();
@@ -170,6 +221,7 @@ function BotFilesPage() {
   const [freed, setFreed] = useState("");
   const openedRow = useRef<HTMLButtonElement>(null);
   const reveal = revealBridge();
+  useEffect(() => { if (report) rememberRows(report.bots.length); }, [report]);
 
   const botOf = (files: BotFiles): Bot | undefined => state.bots.find((bot) => bot.id === files.botId);
   const inkOf = (files: BotFiles) => { const bot = botOf(files); return bot ? MASCOT_INK[bot.color] ?? MASCOT_INK.blue : REMOVED_BOT_INK; };
@@ -192,11 +244,11 @@ function BotFilesPage() {
 
   const status = <p role="status" data-storage-status="" className="sr-only">{freed}</p>;
   if (!report) {
-    return (
+    return failed ? (
       <RowsCard label={t("storage.total.title")} data-settings-block="storage">
-        {failed ? <LoadFailedRow text={t("storage.failed")} onRetry={reload} /> : <NoteRow>{t("storage.loading")}</NoteRow>}
+        <LoadFailedRow text={t("storage.failed")} onRetry={reload} />
       </RowsCard>
-    );
+    ) : <Measuring rows={rowsLastShown() ?? state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length} />;
   }
 
   const severalDevices = report.missingDevices !== undefined;
@@ -259,15 +311,7 @@ function BotFilesPage() {
         )}
       </RowsCard>
 
-      <RowsCard label={t("storage.auto.title")}>
-        <div className={rowCls}>
-          <RowText title={t("storage.scratch.title")} hint={t("storage.scratch.hint")} />
-          <span className={trailingCls}>
-            <Size bytes={report.scratchBytes} />
-            <span className={arrowSlotCls} />
-          </span>
-        </div>
-      </RowsCard>
+      <ScratchFiles bytes={report.scratchBytes} />
       {status}
 
       {asked && (

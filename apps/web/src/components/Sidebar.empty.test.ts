@@ -73,7 +73,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("a sidebar with no bot in it", () => {
-  const sidebar = () => render(() => Sidebar({ open: false, onClose: () => {} }));
+  const sidebar = () => render(() => Sidebar({ beside: 300, open: false, onClose: () => {} }));
   const empty = () => sidebar().filter((node) => node.type === SidebarEmpty);
 
   it("says so when every bot is hidden or archived, instead of an empty column", () => {

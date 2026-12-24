@@ -38,11 +38,12 @@ interface Kind<Tab> {
   offers?: { under: (typeof OFFER_GROUPS)[number]; Rows: LazyScreen<{ bot: Bot }> };
 }
 
-const KINDS: { [K in TabKind]: Kind<TabOf<K>> } = {
+type KindOf<Tab extends SideTab> = Tab extends TabOf<"bot"> ? Omit<Kind<SideTab>, "Draw"> : Kind<SideTab>;
+
+const KINDS: { [K in Exclude<TabKind, "bot">]: Kind<TabOf<K>> } & { bot: Omit<Kind<TabOf<"bot">>, "Draw"> } = {
   bot: {
     belongsTo: "bot", expands: () => false, identity: [], named: false,
     icon: () => "face", title: (_, bot) => bot?.name ?? "",
-    Draw: lazyScreen("BotTab", async () => (await import("./BotTab")).BotTab),
   },
   design: {
     belongsTo: "bot", expands: () => true, identity: ["botId", "designId"], named: true,
@@ -104,7 +105,7 @@ const KINDS: { [K in TabKind]: Kind<TabOf<K>> } = {
   },
 };
 
-export const kindOf = (tab: SideTab): Kind<SideTab> => KINDS[tab.kind] as unknown as Kind<SideTab>;
+export const kindOf = <Tab extends SideTab>(tab: Tab) => KINDS[tab.kind] as unknown as KindOf<Tab>;
 export const BOT_TAB: SideTab = { kind: "bot" };
 
 export const OFFERS = Object.values(KINDS).flatMap(({ offers }) => offers ?? []);

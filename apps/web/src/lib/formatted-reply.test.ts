@@ -36,3 +36,38 @@ describe("splitReplyBlocks", () => {
     expect(blocks.map((block) => block.text)).toEqual(["![first](/workspace/a.png)", "| a | b |\r\n|---|---|\r\n| 1 | 2 |", "![second](/workspace/b.png)"]);
   });
 });
+
+describe("a pull request in a reply", () => {
+  const link = "https://github.com/birch/tide-times/pull/118";
+  const named = `[Show low tide times](${link})`;
+  const cards = new Set(["birch/tide-times#118", "birch/harbour#7"]);
+  const parts = (text: string) => splitReplyBlocks(text, cards).map((block) => block.kind === "pull" ? `card ${block.pull.repo}#${block.pull.number}` : `${block.kind} ${block.text}`);
+
+  it("stands on its own between the words above and below it", () => {
+    expect(parts(`${named}\n\nIt went in on Friday.\n\nNothing else changed.`)).toEqual(["card tide-times#118", "prose It went in on Friday.\n\nNothing else changed."]);
+    expect(parts(`Here it is:\n${link}\nWant the next one?`)).toEqual(["prose Here it is:", "card tide-times#118", "prose Want the next one?"]);
+    expect(parts(`${named}\n\nand the harbour one:\n\nhttps://github.com/birch/harbour/pull/7`)).toEqual(["card tide-times#118", "prose and the harbour one:", "card harbour#7"]);
+    expect(parts(`| a | b |\n|---|---|\n| 1 | 2 |\n\n${link}`).map((part) => part.split(" ")[0])).toEqual(["table", "card"]);
+  });
+
+  it.each([link, `<${link}>`, named, `**${named}**`, `## ${named}`, `${named}\n---`, `${link}\r`])("is a card when it is all there is on its line: %j", (line) => {
+    expect(parts(`Done.\n\n${line}\n\nAnything else?`)).toEqual(["prose Done.", "card tide-times#118", "prose Anything else?"]);
+  });
+
+  it.each([
+    `See ${named} for the rest.`, `${link}.`, `- ${link}\n- another`, `- the fix\n${link}`, `- the fix\n\n  ${link}`, `> ${link}`, `> the fix\n${link}`, `1. ${named}`,
+    `${link}\nhttps://github.com/birch/harbour/pull/7`, `${named}\nhttps://example.com/notes`, `\`\`\`\n${link}\n\`\`\``, `    ${link}`, `| Pull request |\n|---|\n| ${link} |`,
+    "https://github.com/birch/tide-times/issues/118",
+  ])("stays a small link in %j", (text) => {
+    expect(parts(text).filter((part) => part.startsWith("card"))).toEqual([]);
+  });
+
+  it("leaves a reply whole when that pull request has no card, and keeps every part's place in it", () => {
+    const words = `Two of them.\n\n${named}\n\nhttps://github.com/birch/private/pull/9\n\nThat is all.`;
+    expect(splitReplyBlocks(words)).toEqual([{ kind: "prose", text: words, start: 0 }]);
+    const text = `| a | b |\n|---|---|\n| 1 | 2 |\n\n${words}`;
+    const blocks = splitReplyBlocks(text, cards);
+    expect(blocks.map((block) => block.kind)).toEqual(["table", "prose", "pull", "prose"]);
+    for (const block of blocks) expect(text.slice(block.start, block.start + block.text.length)).toBe(block.text);
+  });
+});

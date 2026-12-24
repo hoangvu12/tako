@@ -1,4 +1,4 @@
-import { contains, isSameBox } from "./placement.mjs";
+import { contains, isSameBox } from "./boxes.mjs";
 
 export const MOST_PICKS = 5;
 const LOOK_AGAIN_MS = 250;
