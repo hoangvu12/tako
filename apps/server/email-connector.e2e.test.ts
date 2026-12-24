@@ -1,7 +1,7 @@
-// The Email connector end to end against a real mail server (Postfix and Dovecot in Docker), so not in CI: a real server and
+// The Email connector end to end against a real mail server (Postfix and Dovecot in Docker): a real server and
 // its tools with the fake engine. A bot asks for the mailbox, the person types on its one card, the next turn's own proxy
 // lists and reads real mail and sends a real message. Every recognisable value is then searched for in everything the
-// server wrote and said. Run it as apps/server/email/real-server.test.ts says.
+// server wrote and said. `pnpm test:mail` starts that mail server and runs this file.
 import { randomBytes } from "node:crypto";
 import { type ChildProcess, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -149,7 +149,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(allowed).not.toContain("mcp__email__EMAIL_SEND_MESSAGE");
 
     const mail = await proxy("email");
-    expect((await mail.list()).tools.map((tool: { name: string }) => tool.name)).toEqual(["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAGES", "EMAIL_SEARCH_MESSAGES", "EMAIL_READ_MESSAGE", "EMAIL_SEND_MESSAGE"]);
+    expect((await mail.list()).tools.map((tool: { name: string }) => tool.name)).toEqual(["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAGES", "EMAIL_SEARCH_MESSAGES", "EMAIL_READ_MESSAGE", "EMAIL_MOVE_MESSAGES", "EMAIL_ARCHIVE_MESSAGES", "EMAIL_MARK_MESSAGES", "EMAIL_SEND_MESSAGE"]);
     const listed = await mail.call("EMAIL_LIST_MESSAGES", { limit: 50 });
     expect(listed.isError, listed.text).toBe(false);
     const messages = JSON.parse(listed.text).messages as Array<{ uid: number; subject: string }>;
@@ -161,6 +161,9 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(read.attachments[0]).toMatchObject({ contentType: "application/pdf" });
     expect(readFileSync(read.attachments[0].savedTo).subarray(0, 4).toString()).toBe("%PDF");
     expect((await mail.call("EMAIL_READ_MESSAGE", { uid: 999_999 })).isError).toBe(true);
+    const invoice = async () => (JSON.parse((await mail.call("EMAIL_SEARCH_MESSAGES", { subject: "Rechnung März" })).text).messages as Array<{ uid: number; unread: boolean; flagged: boolean }>).find((one) => one.uid === withPdf.uid);
+    expect((await mail.call("EMAIL_MARK_MESSAGES", { uids: [withPdf.uid], read: true, flagged: true })).isError).toBe(false);
+    expect(await invoice(), "marked without asking the person").toMatchObject({ unread: false, flagged: true });
     const sending = mail.call("EMAIL_SEND_MESSAGE", { to: [ADDRESS], subject: "From the bot ✓", text: "Grüße", reply_to_uid: withPdf.uid });
     const reviewCard = async () => (await api("GET", `/api/threads/${task.threadId}/messages`)).body.messages.find((message: { card?: { email?: unknown; answered?: unknown } }) => message.card?.email && !message.card.answered);
     await expect.poll(async () => Boolean(await reviewCard()), { timeout: 20_000, interval: 200 }).toBe(true);

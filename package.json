@@ -60,6 +60,7 @@
     "test:watch": "vp test",
     "test:cua": "pnpm build:cua && node scripts/smoke-cua.mjs",
     "test:cua-container": "node scripts/smoke-cua-container.mjs",
+    "test:mail": "bash scripts/testing/mail-server/test.sh",
     "check:electron": "node scripts/check-electron.mjs",
     "preview": "vp preview",
     "build:server": "node scripts/clean-server-build.mjs && tsc -p apps/server/tsconfig.build.json && node scripts/bundle-server.mjs",
