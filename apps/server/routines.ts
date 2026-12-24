@@ -10,8 +10,8 @@ import { withoutEchoedPrompt } from "../../packages/shared/failed-turn.ts"; impo
 import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, nextDueOf, schedulerDueOf, wakeHoldOf } from "./routine-due.ts"; import { dropQuietFields, quietPatch, recordCheck, stripOf } from "./routine-quiet.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts";
-import { intervalHasRestrictions, latestIntervalOccurrence } from "./routine-intervals.ts";
-import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, RoutineScheduleError, type RoutineSchedule, type RoutineScheduleInput } from "./routine-schedules.ts";
+import { latestIntervalOccurrence } from "./routine-intervals.ts";
+import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, occurrenceAfterZoneMove, RoutineScheduleError, type RoutineSchedule, type RoutineScheduleInput } from "./routine-schedules.ts";
 import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts";
 import {
   isRoutineProblemRun, type RoutineQuietFields, type RoutineQuietInput, type RoutineAccess, type RoutineChain, type RoutineCheck, type RoutineContextAttachment, type RoutineDelivery, type RoutineIntervalWindow, type RoutineRetryCause,
@@ -842,22 +842,18 @@ export class RoutineManager {
     return updated.map(cloneRun);
   }
 
-  /** The computer's clock moved to another time zone (a Cloud took its owner's): a daily or weekly time, or an interval
-   * kept to some days or hours, now falls at another instant. A cron rule names its own zone, a one-time run is an
-   * instant and a plain interval counts elapsed time, so those keep theirs. Returns how many moved. */
-  rescheduleLocalTimes(): number {
+  rescheduleLocalTimes(): void {
     const now = this.now();
     const moved = this.routines.filter((routine) => {
-      const local = routine.schedule.type === "daily" || (routine.schedule.type === "interval" && intervalHasRestrictions(routine.schedule));
-      if (!routine.enabled || routine.nextRunAt == null || !local) return false;
-      const next = nextOccurrence(routine.schedule, now);
+      if (!routine.enabled || routine.nextRunAt == null) return false;
+      const ran = [...(routine.ticks ?? []).map((tick) => tick.at), ...this.runs.filter((run) => run.routineId === routine.id && !run.manual).map((run) => run.scheduledFor)];
+      const next = occurrenceAfterZoneMove(routine.schedule, routine.nextRunAt, ran.length ? Math.max(...ran) : null, now);
       if (next === routine.nextRunAt) return false;
       routine.nextRunAt = next;
       return true;
     });
     if (moved.length) this.saveLater();
     for (const routine of moved) this.emitRoutine(routine);
-    return moved.length;
   }
 
   /** The engines' reset times changed: each limit-reset routine that is on takes its engine's new time. */

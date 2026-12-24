@@ -46,6 +46,4 @@ export const DEVICES: readonly Action[] = [
   action("setup-import.apply", "POST /api/setup-import", "Bring in instructions or memory", { instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { risk: "approval", writesInstructions: (input) => input.instructions !== undefined }),
   action("setup-import.channels", "POST /api/setup-import/channels", "Reconnect a moved bot to its Telegram or Discord", { ref: z.string(), botId: z.string() }, { risk: "approval" }),
   action("setup-import.notes", "GET /api/setup-import/notes", "Pick up notes another AI saved", { since: z.string() }, { risk: "everyday" }),
-  action("time-zone", "GET /api/time-zone", "See the server's time zone", {}, { risk: "everyday" }),
-  action("time-zone.set", "PUT /api/time-zone", "Set the server's time zone", { timeZone: z.string() }, { risk: "everyday" }),
 ];

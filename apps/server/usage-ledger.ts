@@ -8,6 +8,7 @@ import type { TraceParent, TraceStatus, TraceUsageStatus } from "../../packages/
 import type { UsageFailure } from "../../packages/shared/usage-signals.ts";
 import type { ResolvedSender } from "../../packages/shared/wire.ts";
 import type { CostSource } from "./model-prices.ts";
+import { localDay, localIso } from "./local-time.ts";
 import { billableFor, type PriceList } from "./prices.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
@@ -223,11 +224,11 @@ export function parseUsageRange(from: string | null | undefined, to: string | nu
   const parse = (value: string, endOfDay: boolean): Date | null => {
     const match = day.exec(value);
     if (!match) return null;
-    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0));
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
     // Reject 2026-02-31 style rollovers.
-    return date.getUTCMonth() === Number(match[2]) - 1 && date.getUTCDate() === Number(match[3]) ? date : null;
+    return date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[3]) ? date : null;
   };
-  const start = from ? parse(from, false) : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const start = from ? parse(from, false) : new Date(now.getFullYear(), now.getMonth(), 1);
   const end = to ? parse(to, true) : now;
   if (!start || !end || start.getTime() > end.getTime()) return null;
   if (end.getTime() - start.getTime() > MAX_RANGE_DAYS * DAY_MS) return null;
@@ -291,8 +292,10 @@ function groupOf(row: UsageRow, groupBy: UsageGroupBy): { key: string; label: st
       const email = personOf(row.trigger);
       return email ? { key: `user:${email.toLowerCase()}`, label: email } : { key: triggerKey(row.trigger), label: triggerLabel(row.trigger) };
     }
-    case "day":
-      return { key: `day:${row.at.slice(0, 10)}`, label: row.at.slice(0, 10) };
+    case "day": {
+      const day = localDay(Date.parse(row.at));
+      return { key: `day:${day}`, label: day };
+    }
     case "routine":
       return row.trigger.kind === "routine"
         ? { key: triggerKey(row.trigger), label: row.trigger.label ?? row.trigger.routineId ?? "unknown" }
@@ -365,7 +368,7 @@ export function usageCsv(rows: UsageRow[], prices: PriceList | null = null): str
   const lines = [header.join(",")];
   for (const row of rows) {
     lines.push([
-      row.at,
+      localIso(Date.parse(row.at)),
       row.botName || row.botId,
       row.model,
       row.driverKind,

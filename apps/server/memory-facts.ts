@@ -299,7 +299,7 @@ export function parseAboutHistory(history: readonly HistoryEntry[]): ParsedFact[
     const ident = factIdentity(entry.fact);
     if (!ident) return [];
     const date = /^\s*-\s*(\d{4}-\d{2}-\d{2}) · /.exec(entry.line)?.[1] ?? null;
-    const left = new Date(entry.at).toISOString().slice(0, 10);
+    const left = memoryDate(new Date(entry.at));
     const status: FactStatus = entry.reason === "trimmed" ? "active" : entry.reason === "duplicate" ? "merged" : "superseded";
     return [{ ident, text: entry.fact, keys: "", date, until: null, supersededOn: status === "active" ? null : left, status, typed: date === null, learnedBy: null }];
   });

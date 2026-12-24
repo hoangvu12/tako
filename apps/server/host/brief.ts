@@ -15,7 +15,7 @@ import { recordsBlock, clean } from "../records-block.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { RoutineRun } from "../routines.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
-import { answered, localDate, qualifies, validZone } from "./check-plan.ts";
+import { answered, localDate, qualifies } from "./check-plan.ts";
 import { parseWatchResult } from "./check-prompts.ts";
 import { clockTime, DISMISS_ACTION, DRAFT_ACTION, prepCard, reminderCard, type BuiltCard } from "./brief-cards.ts";
 import { briefMessage, type BriefEmail, type BriefFacts, type BriefRow, type BuiltMessage, type NeedRow } from "./brief-message.ts";
@@ -40,7 +40,6 @@ const at = z.number().finite().nonnegative();
 const id = z.string().min(1).max(512);
 const stateSchema = z.object({
   version: z.literal(1),
-  timeZone: z.string().max(128).optional(),
   /** The language the person's app shows, from their last open. */
   language: z.string().max(35).optional(),
   lastActiveAt: at.optional(),
@@ -70,8 +69,7 @@ export interface BriefDeps {
   runs(): RoutineRun[];
   needsYou(): NeedsYouItem[];
   engineName(instanceId: string): string;
-  /** The computer's own zone; undefined on a Cloud home, whose zone of record comes from the person's device. */
-  hostTimeZone(): string | undefined;
+  timeZone(): string;
   /** The server's configured language, for a brief no app has opened with a language yet. */
   language(): string | undefined;
   /** Reads for the brief's own follow-ups: an email's sender and subject after a restart, a reply already sent. */
@@ -134,7 +132,7 @@ export function createBrief(deps: BriefDeps) {
   let dirty = false;
   let rendering = false;
 
-  const timeZone = (): string | undefined => validZone(state.timeZone) ?? deps.hostTimeZone();
+  const { timeZone } = deps;
   const today = (): string => localDate(now(), timeZone());
   /** The person's local midnight, to the minute. */
   const dayStart = (): number => {
@@ -237,7 +235,7 @@ export function createBrief(deps: BriefDeps) {
     const dreamt = deps.ideas?.(chiefBot.id);
     const ideas = (dreamt?.ideas ?? []).map((idea): BriefRow => ({ text: idea, note: "" }));
     return {
-      now: at, ...(zone ? { timeZone: zone } : {}), ...(language ? { language } : {}), intro: state.introducedOn === undefined || state.introducedOn === day,
+      now: at, timeZone: zone, ...(language ? { language } : {}), intro: state.introducedOn === undefined || state.introducedOn === day,
       needs: [...troubleRows, ...failed, ...clashRows, ...needsYouRows(w), ...unfencedRows],
       meetings, emails, ...(waiting !== undefined ? { waiting } : {}), routines: done, ...(ideas.length ? { ideas } : {}),
     };
@@ -409,9 +407,8 @@ export function createBrief(deps: BriefDeps) {
 
   /** The person arrived: the first open of a day, or a return after 3 hours away, shows today's brief when it has anything
    * in it. Any other ping only records the time, so the brief never takes the screen from a chat in use. */
-  async function active(source: "desktop" | "phone", zone?: string, language?: string): Promise<PresenceAnswer> {
+  async function active(source: "desktop" | "phone", language?: string): Promise<PresenceAnswer> {
     const at = now();
-    if (zone && validZone(zone) && zone !== state.timeZone) state.timeZone = zone;
     const relabel = language !== undefined && language !== state.language;
     if (relabel) state.language = language;
     const previous = state.lastActiveAt;

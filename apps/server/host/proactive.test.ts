@@ -32,7 +32,7 @@ function setup(options: { driver?: string; accounts?: ConnectedAccount[]; busy?:
     reads,
     registry: { get: () => ({ driverKind: options.driver ?? "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: options.busy ?? (() => false), notify: () => {}, engineName: () => "Claude", needsYou: () => [],
-    hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
+    timeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
   });
   const proactive = make();
   routines = new RoutineManager({ file: join(dir, "routines.json"), botState: options.botState ?? (() => "ready"), createTask: () => ({ threadId: "t" }), startTurn: async () => {}, checks: proactive.checks });

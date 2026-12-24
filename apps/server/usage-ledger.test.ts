@@ -22,6 +22,9 @@ vi.mock("node:fs/promises", async (original) => {
   return { ...real, readFile: async (path: string, encoding: BufferEncoding) => readFileSync(path, encoding) };
 });
 
+beforeEach(() => { vi.stubEnv("TZ", "UTC"); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
 function row(overrides: Partial<UsageRow> = {}): Omit<UsageRow, "at"> & { at?: string } {
   return {
     botId: "b1",
@@ -139,6 +142,15 @@ describe("usage ranges", () => {
     expect(range.to.toISOString()).toBe("2026-08-31T23:59:59.999Z");
   });
 
+  it("counts days on the person's clock", () => {
+    vi.stubEnv("TZ", "Asia/Ho_Chi_Minh");
+    const range = parseUsageRange("2026-09-02", "2026-09-02", now)!;
+    expect([range.from.toISOString(), range.to.toISOString()]).toEqual(["2026-09-01T17:00:00.000Z", "2026-09-02T16:59:59.999Z"]);
+    const early = { ...row({}), at: "2026-09-01T18:00:00.000Z" } as UsageRow;
+    expect(summarizeUsage([early], "day").groups.map((group) => group.label)).toEqual(["2026-09-02"]);
+    expect(usageCsv([early]).split("\n")[1]).toMatch(/^2026-09-02T01:00:00\+07:00,/);
+  });
+
   it("rejects malformed, impossible, reversed, or year-long ranges", () => {
     expect(parseUsageRange("2026-8-1", undefined, now)).toBeNull();
     expect(parseUsageRange("2026-02-31", undefined, now)).toBeNull();
@@ -239,7 +251,7 @@ describe("usage summaries", () => {
     expect(summarizeUsage([helper], "bot").groups.map((group) => group.label)).toEqual(["Clerk"]);
     expect(summarizeUsage([helper], "engine").groups.map((group) => group.label)).toEqual(["claudeAgent"]);
     expect(summarizeUsage([helper], "routine").groups.map((group) => group.key)).toEqual(["manual"]);
-    expect(usageCsv([helper]).split("\n")[1]).toBe("2026-09-02T11:00:00.000Z,Clerk,claude-haiku-4-5,claudeAgent,Helper model,1200,300,900,0.002,reported,memory-1,");
+    expect(usageCsv([helper]).split("\n")[1]).toBe("2026-09-02T11:00:00+00:00,Clerk,claude-haiku-4-5,claudeAgent,Helper model,1200,300,900,0.002,reported,memory-1,");
   });
 
   it("exports spreadsheet-safe CSV with one line per turn", () => {
@@ -249,7 +261,7 @@ describe("usage summaries", () => {
     ]);
     const lines = csv.trim().split("\n");
     expect(lines[0]).toBe("time,bot,model,engine,triggered_by,input_tokens,output_tokens,cached_input_tokens,cost_usd,cost_source,thread,person");
-    expect(lines[1]).toBe("2026-09-01T10:00:00.000Z,Scout,claude-sonnet-5,claudeAgent,ada@example.test,1200,300,900,0.012,reported,t1,ada@example.test");
+    expect(lines[1]).toBe("2026-09-01T10:00:00+00:00,Scout,claude-sonnet-5,claudeAgent,ada@example.test,1200,300,900,0.012,reported,t1,ada@example.test");
     expect(lines[2]).toContain("\"'=HYPERLINK(\"\"x\"\")\"");
     expect(lines[2]).toContain('"a,b@example.test"');
     expect(lines[2]).toMatch(/,,,t1,"a,b@example.test"$/);

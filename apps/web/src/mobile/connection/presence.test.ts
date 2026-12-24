@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { PRESENCE_BEAT_MS, reportPresence, setPresenceThread } from "./presence";
+import { PRESENCE_BEAT_MS, reportPresence, reportTimeZone, setPresenceThread } from "./presence";
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -41,4 +41,21 @@ it("says which conversation is on screen at once, and none while away", async ()
   expect(said).toEqual([{ away: false, threadId: null }, { away: false, threadId: "t1" }, { away: false, threadId: "t1" }, { away: true, threadId: null }]);
   stop();
   setPresenceThread(null);
+});
+
+it("says which time zone the phone is in each time the app opens, and not from the background", () => {
+  const said: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit) => { said.push(`${init.method} ${path} ${JSON.parse(String(init.body)).timeZone}`); return new Response("{}"); }));
+  let changed!: () => void;
+  const doc = { visibilityState: "visible" as DocumentVisibilityState, addEventListener: (_name: string, listener: unknown) => { changed = listener as () => void; }, removeEventListener: vi.fn() };
+  const stop = reportTimeZone({}, doc);
+  const once = `PUT /api/time-zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
+  expect(said).toEqual([once]);
+  doc.visibilityState = "hidden";
+  changed();
+  expect(said).toEqual([once]);
+  doc.visibilityState = "visible";
+  changed();
+  expect(said).toEqual([once, once]);
+  stop();
 });

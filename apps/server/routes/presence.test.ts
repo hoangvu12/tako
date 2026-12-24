@@ -23,7 +23,7 @@ describe("POST /api/presence/active", () => {
     expect(owner.answers).toEqual([[200, { ok: true, returned: true }]]);
     const odd = call({ kind: "loopback", scopes: ["admin", "client"] }, { timeZone: "Not/A Zone; drop", language: "<script>" });
     await odd.done;
-    expect(odd.active).toHaveBeenCalledWith("desktop", undefined, undefined);
+    expect(odd.active).toHaveBeenCalledWith("desktop", null, undefined);
   });
 
   it("answers a guest without recording anything", async () => {

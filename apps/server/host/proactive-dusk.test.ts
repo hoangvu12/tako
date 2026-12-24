@@ -33,7 +33,7 @@ function start(options: { frozen?: boolean } = {}) {
     reads,
     registry: { get: () => ({ driverKind: "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: () => false, notify: (notification) => { if (notification) notified.push(notification); },
-    engineName: () => "Claude", needsYou: () => [], hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
+    engineName: () => "Claude", needsYou: () => [], timeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
   });
   routines = new RoutineManager({ file: join(DATA_DIR, "routines.json"), botState: () => "ready", createTask: () => ({ threadId: "t" }), startTurn: async () => {}, checks: proactive.checks });
   const manager = routines;
@@ -231,7 +231,7 @@ describe("Dusk keeps an eye on the day", () => {
     expect(briefCards(after.store, hidden)[0]!.text).toContain("Tell me if you'd like me to stop, or what to watch for.");
     expect(briefCards(after.store, after.store.bot(clive.id)!), "today's earlier card stays with the Chief").toHaveLength(1);
     expect(after.notified.at(-1)).toMatchObject({ kind: "brief", botId: maus.id, threadId: hidden.threadId });
-    expect(await after.proactive.brief.active("desktop", "UTC")).toMatchObject({ open: { botId: maus.id, threadId: hidden.threadId } });
+    expect(await after.proactive.brief.active("desktop")).toMatchObject({ open: { botId: maus.id, threadId: hidden.threadId } });
     expect(watch.id).toBe(moved.id);
   });
 

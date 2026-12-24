@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localIso } from "./local-time.ts";
 import { canManage, peerAllowed, resolveTeammate, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
@@ -12,7 +13,7 @@ const INSTRUCTIONS_SHOWN = 2_000;
 const FIRES_SHOWN = 10;
 
 const timestamp = (value: number | undefined | null) =>
-  value !== undefined && value !== null && Number.isFinite(value) ? new Date(value).toISOString() : null;
+  value !== undefined && value !== null && Number.isFinite(value) ? localIso(value) : null;
 
 function agentRun(run: RoutineRun) {
   return {
@@ -76,7 +77,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?:
     nextRunAt: timestamp(routine.nextRunAt),
     ...(routine.checkedAt ? { lastCheckedQuiet: timestamp(routine.checkedAt) } : {}),
     ...(routine.checkTrouble ? { checkProblem: redactSecretsInText(routine.checkTrouble) } : {}),
-    ...(routine.strip?.length ? { lastOutcomes: routine.strip.map((entry) => `${new Date(entry.at).toISOString()} ${entry.outcome}`) } : {}),
+    ...(routine.strip?.length ? { lastOutcomes: routine.strip.map((entry) => `${localIso(entry.at)} ${entry.outcome}`) } : {}),
     ...(routine.chain ? { chain: routine.chain } : {}),
     ...(concern ? { concern } : {}),
     latestRun: latestRun ? agentRun(latestRun) : null,
@@ -149,7 +150,7 @@ export function listTriggers(input: {
     if (run.botId === input.botId && !latest.has(ownerOf(run))) latest.set(ownerOf(run), run);
   }
   const webhooks = input.webhooks.filter((webhook) => webhook.botId === input.botId && !linked.has(webhook.id));
-  const header = { now: new Date(input.now).toISOString(), timeZone: input.timeZone };
+  const header = { now: localIso(input.now), timeZone: input.timeZone };
   if (input.triggerId) {
     const routine = routines.find((candidate) => candidate.id === input.triggerId);
     const webhook = webhooks.find((candidate) => candidate.id === input.triggerId);

@@ -6,6 +6,7 @@ import { READ_MS, within } from "./reads.ts";
 import { changeSections } from "./sections.ts";
 import { whyNotOnline } from "../device-link/link.ts";
 import { onJsonBody, peekBody } from "../harness/http.ts";
+import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
 import { mergeAccountChoices, mergeBattery, mergeBotFiles, mergeCsv, mergeDaily, mergeSearch, mergeTraces, mergeUsage, type DeviceName, type From } from "./merge.ts";
 import type { TraceList } from "../../../packages/shared/usage-trace.ts";
@@ -193,7 +194,7 @@ export function createAnswers(deps: {
 
     presence: async (ctx) => {
       const { threadId } = await bodyOf(ctx.req);
-      const holder = typeof threadId === "string" ? deps.threadElsewhere(threadId) : undefined;
+      const holder = typeof threadId === "string" && ownerOrAdmin(ctx.auth) ? deps.threadElsewhere(threadId) : undefined;
       if (holder) void deps.ask(holder, ctx.method, ctx.path, await peekBody(ctx.req)).catch(() => {});
       return PASS;
     },
