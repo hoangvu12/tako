@@ -145,11 +145,21 @@ export function readSkillFolder(folder: string): SkillText | null {
 
 export const readKeptText = (skill: { name: string; revision: string }): SkillText | null => (filesIntact(skill) ? readSkillFolder(skillFolder(skill)) : null);
 
+function namesIn(folder: string): string[] {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
+export function textKeptUnderAnyName(revision: string): SkillText | null {
+  const folder = join(FILES_DIR, revision.slice(0, 16));
+  const name = namesIn(folder).find((one) => revisionOnDisk(join(folder, one)) === revision);
+  return name === undefined ? null : readSkillFolder(join(folder, name));
+}
+
 export function dropFilesExcept(kept: ReadonlyArray<{ revision: string }>): void {
   const names = new Set(kept.map((skill) => skill.revision.slice(0, 16)));
-  let folders: string[] = [];
-  try {
-    folders = readdirSync(FILES_DIR);
-  } catch {}
-  for (const folder of folders) if (!names.has(folder)) rmSync(join(FILES_DIR, folder), { recursive: true, force: true });
+  for (const folder of namesIn(FILES_DIR)) if (!names.has(folder)) rmSync(join(FILES_DIR, folder), { recursive: true, force: true });
 }
