@@ -27,7 +27,11 @@
     "bot field avatarFocusX",
     "bot field avatarFocusY",
     "bot field avatarZoom",
-    "bot field mascotFaceColor"
+    "bot field mascotFaceColor",
+    "setting.features.compactIdleChats",
+    "setting.features.skillAuthoring",
+    "setting.newBots.effort",
+    "setting.spokenProgress"
   ],
   "desktop": [
     "appUpdate.move",

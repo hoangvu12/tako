@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { z } from "zod";
 
 import { DOORS, type Answer, type Door } from "../../../../packages/shared/ways-in.ts";
 import { findAction } from "../../action-catalog/index.ts";
@@ -12,6 +13,7 @@ import { intentsIn } from "./read-phone-native.ts";
 import { messageBoxIn, chatAppIn, headlessIn, terminalIn } from "./read-typed.ts";
 import { fieldsOf, kindsOf } from "./read-types.ts";
 import { FIRST_GAPS, HOW_TO_ANSWER, NOTHING_WRONG, OPEN_GAPS, rollCall } from "./roll-call.ts";
+import { settingsActionsChange } from "./settings.ts";
 
 const counted = countDoors();
 const doors = Object.keys(DOORS) as Door[];
@@ -60,6 +62,9 @@ const route = (check: string) => `if (${check}) return json(res, 200, {});\n`;
 
 const SHELF_ACTIONS = ["fill", "clear"].map((word) => ({ method: "POST", path: `/api/shelf/${word}` }));
 
+const setting = (fields: Record<string, z.ZodType>) => ({ method: "PATCH" as const, path: "/api/config", personOnly: null, input: z.strictObject(fields) });
+const notChanged = (ways: string[]) => { const changed = settingsActionsChange(ways, [setting({ lamp: z.strictObject({ on: z.boolean().optional() }).optional() })]); return ways.filter((way) => !changed.has(way)); };
+
 const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; added: string }> = {
   "a route": {
     door: "api",
@@ -78,6 +83,12 @@ const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; 
     before: addressesIn([{ file: "a.ts", text: `const m = path === "/api/shelf";\n${route('m && method === "POST"')}` }], []).counted,
     after: addressesIn([{ file: "a.ts", text: `const m = path === "/api/shelf";\n${route('m && method === "POST"')}${"work();\n".repeat(200)}${route('m && method === "DELETE"')}` }], []).counted,
     added: "DELETE /api/shelf",
+  },
+  "a setting": {
+    door: "api",
+    before: notChanged(["setting.lamp.on"]),
+    after: notChanged(["setting.lamp.on", "setting.lamp.colour"]),
+    added: "setting.lamp.colour",
   },
   "an address outside /api/": {
     door: "other-addresses",

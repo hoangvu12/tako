@@ -10,6 +10,7 @@ import { PHONE_ANSWERS, phoneWays } from "./phone.ts";
 import { liveWays } from "./read-live.ts";
 import { typedWays } from "./read-typed.ts";
 import { SAVED_ANSWERS, savedWays } from "./saved.ts";
+import { SETTING_ANSWERS, settingWays, settingsActionsChange } from "./settings.ts";
 
 export interface Counted {
   ways: readonly string[];
@@ -19,7 +20,13 @@ export interface Counted {
 
 const api = (): Counted => {
   const { counted, done } = apiWays(ACTION_CATALOG);
-  return { ways: [...counted, ...botFieldWays()], answers: { ...API_ANSWERS, ...BOT_FIELD_ANSWERS }, byAnActionsOwnRoute: done };
+  const settings = settingWays();
+  const changed = settingsActionsChange(settings, ACTION_CATALOG);
+  return {
+    ways: [...counted, ...botFieldWays(), ...settings.filter((way) => !changed.has(way))],
+    answers: { ...API_ANSWERS, ...BOT_FIELD_ANSWERS, ...SETTING_ANSWERS },
+    byAnActionsOwnRoute: new Map([...done, ...changed]),
+  };
 };
 
 export const countDoors = (): Record<Door, Counted> => ({
