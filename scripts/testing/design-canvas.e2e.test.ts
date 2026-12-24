@@ -107,11 +107,11 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
       return seen.filter((one) => one > from * 1.002 && one < target * 0.998);
     };
 
-    it("glides where a mouse's notches lead, and follows a trackpad's pinch at once", async () => {
+    it("glides where a mouse's notches lead, and follows a trackpad's quick pinch at once", async () => {
       const notched = first * Math.exp(0.66);
       expect(await zoomsOnTheWayTo(notched, -300)).not.toEqual([]);
       await delay(400);
-      expect(await zoomsOnTheWayTo(notched * Math.exp(0.05), -5)).toEqual([]);
+      expect(await zoomsOnTheWayTo(notched * Math.exp(0.2), -20)).toEqual([]);
     }, 120_000);
 
     it("takes a small step into a glide", async () => {

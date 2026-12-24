@@ -8,7 +8,7 @@ export const DRAG_FROM = 4;
 const ARROW_STEP = 64;
 const ZOOM_STEP = 1.35;
 const SCREEN_ZOOM = 1.5;
-const LARGEST_STEP_AT_ONCE = 0.1;
+const LARGEST_PINCH_STEP = 25;
 
 const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
@@ -77,7 +77,7 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
       if (event.ctrlKey || event.metaKey) {
         // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
         const step = -dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022);
-        if (glide.current || Math.abs(step) > LARGEST_STEP_AT_ONCE) zoomBy(Math.exp(step), at(event));
+        if (glide.current || Math.abs(dy) > LARGEST_PINCH_STEP) zoomBy(Math.exp(step), at(event));
         else move((now) => zoomAt(now, at(event), Math.exp(step)));
       } else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
     };
