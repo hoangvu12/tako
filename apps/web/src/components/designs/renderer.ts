@@ -9,6 +9,7 @@ import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import { bringFiles, type HeldFiles, type SizedImage } from "./renderer-files";
 import type { Tuning } from "./renderer-frames";
 import type { ImageSizer } from "./renderer-images";
+import type { createLayouts } from "./renderer-layouts";
 
 export interface DesignView { x: number; y: number; zoom: number }
 
@@ -40,6 +41,7 @@ type FileContent = Uint8Array | SizedImage;
 interface Engine extends Pick<typeof import("./renderer-frames"), "openFrames" | "TUNING"> {
   CK: CanvasKit;
   texts: Texts;
+  layouts: ReturnType<typeof createLayouts>;
   partsOf: typeof partsOf;
   held: HeldFiles<FileContent>;
   read(botId: string, file: string, pixelWidth: number): Promise<FileContent>;
@@ -70,22 +72,23 @@ function createReader({ size }: ImageSizer): Engine["read"] {
 }
 
 async function loadEngine(): Promise<Engine> {
-  const [CK, { createTexts }, { createFiles }, { openFrames, TUNING }, { createImageSizer, holdSharpness }, { partsOf }, inter] = await Promise.all([
+  const [CK, { createTexts }, { createFiles }, { openFrames, TUNING }, { createHeldFiles, createImageSizer }, { createLayouts }, { partsOf }, inter] = await Promise.all([
     import("canvaskit-wasm").then(({ default: start }) => start({ locateFile: () => canvaskitWasm })),
     import("../../../../../packages/shared/design-drawing/text"),
     import("../../../../../packages/shared/design-drawing/files"),
     import("./renderer-frames"),
     import("./renderer-images"),
+    import("./renderer-layouts"),
     import("../../../../../packages/shared/design-drawing/parts"),
     bytesOf(FONT_URLS[NODE_MODULES + INTER]!),
     import("taffy-layout/wasm").then(({ default: start }) => start()),
   ]);
   const files = createFiles(CK);
   files.add(INTER, inter);
-  const texts = createTexts(CK, files), sizer = createImageSizer();
+  const texts = createTexts(CK, files), layouts = createLayouts(texts), sizer = createImageSizer();
   return {
-    CK, texts, openFrames, TUNING, partsOf,
-    held: holdSharpness(CK, files),
+    CK, texts, layouts, openFrames, TUNING, partsOf,
+    held: createHeldFiles(CK, files, layouts.forget),
     read: createReader(sizer),
     close() {
       sizer.close();
@@ -113,12 +116,12 @@ function returnEngine(): void {
 export const openRenderer = (canvas: HTMLCanvasElement, options?: RendererOptions): Promise<DesignRenderer> => openTunedRenderer(canvas, {}, options);
 
 export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Partial<Tuning>, { onScreenBoxesChanged }: RendererOptions = {}): Promise<DesignRenderer> {
-  const { CK, texts, openFrames, TUNING, partsOf, held, read } = await borrowEngine().catch((error: unknown) => {
+  const { CK, texts, layouts, openFrames, TUNING, partsOf, held, read } = await borrowEngine().catch((error: unknown) => {
     returnEngine();
     throw error;
   });
   const files = bringFiles(held, read, (arrived) => frames.drawAgainWith(arrived));
-  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, { onImages: files.bringImages, onScreenBoxesChanged });
+  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, { placeNodes: layouts.of, onImages: files.bringImages, onScreenBoxesChanged });
   return {
     screens(design) {
       const plain = plainDesign(design);
@@ -130,7 +133,11 @@ export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Parti
       files.bringFonts(plain);
       frames.draw(plain, view);
     },
-    parts: (design, screen) => partsOf(CK, texts, plainDesign(design), screen),
+    parts(design, screen) {
+      const placed = layouts.of(plainDesign(design), screen);
+      texts.freeParagraphs();
+      return partsOf(CK, placed);
+    },
     close() {
       files.close();
       frames.close();

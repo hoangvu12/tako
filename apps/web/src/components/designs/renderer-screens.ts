@@ -9,6 +9,7 @@ import { nodesOf, sameNode } from "../../../../../packages/shared/design-drawing
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { DesignValues } from "../../../../../packages/shared/design-drawing/values";
 import type { DesignBox } from "./renderer";
+import type { PlaceNodes } from "./renderer-layouts";
 import { areaShown, LARGEST_SMALL_PICTURE_SCALE, touch, type PixelSize, type Place } from "./renderer-place";
 
 const LARGEST_MARGIN = 512;
@@ -47,7 +48,7 @@ function notesImages(texts: Texts, canvas: Canvas, images: Map<string, number>):
   return { ...texts, files: { ...texts.files, image } };
 }
 
-export function createScreens(CK: CanvasKit, texts: Texts) {
+export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNodes) {
   const smooth = new CK.Paint();
   smooth.setAntiAlias(true);
   let screens = new Map<string, Screen>();
@@ -55,10 +56,10 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
   let changed: DesignBox[] = [];
   let boxesChanged = false;
 
-  function lookOf(design: Design, id: string): Look {
+  function lookOf(design: Design, id: string, place = placeNodes): Look {
     const recorder = new CK.PictureRecorder();
     try {
-      const placed = layOut(design, id, texts.measure);
+      const placed = place(design, id);
       const { left: x = 0, top: y = 0 } = placed.node as { left?: number; top?: number };
       const canvas = recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), images = new Map<string, number>();
       drawScreen(CK, canvas, design, placed, notesImages(texts, canvas, images));
@@ -70,7 +71,7 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
   }
 
   const backgroundOf = (design: Design, id: string): Look =>
-    ({ ...lookOf({ ...design, nodes: { [id]: { ...design.nodes[id]!, children: [] } } }, id), isComplete: false });
+    ({ ...lookOf({ ...design, nodes: { [id]: { ...design.nodes[id]!, children: [] } } }, id, (empty) => layOut(empty, id, texts.measure)), isComplete: false });
 
   function free({ picture, small }: Look): void {
     picture.delete();

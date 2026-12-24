@@ -38,12 +38,15 @@ export function createImageSizer(): ImageSizer {
   };
 }
 
-export function holdSharpness(CK: CanvasKit, files: DrawingFiles): HeldFiles<Uint8Array | SizedImage> {
+export function createHeldFiles(CK: CanvasKit, files: DrawingFiles, onFont: () => void): HeldFiles<Uint8Array | SizedImage> {
   const sharpUpTo = new Map<string, number>();
   return {
     isSharpAt: (file, pixelWidth) => files.has(file) && (sharpUpTo.get(file) ?? Infinity) >= pixelWidth,
     hold(file, content) {
-      if (content instanceof Uint8Array) return files.add(file, content);
+      if (content instanceof Uint8Array) {
+        files.add(file, content);
+        return onFont();
+      }
       const { pixels, width, height, isWhole } = content;
       files.hold(file, CK.MakeImage({ width, height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Premul, colorSpace: CK.ColorSpace.SRGB }, pixels, 4 * width));
       sharpUpTo.set(file, isWhole ? Infinity : width);
