@@ -296,8 +296,8 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
     </li>
   );
 
-  const steps = (failed && unreachable) ? null : (
-    <ol data-phone-steps="" className="m-0 flex w-full list-none flex-col p-0 px-2">
+  const steps = (
+    <ol data-phone-steps="" className={cn("m-0 flex w-full list-none flex-col p-0 px-2", failed && unreachable && "invisible")}>
       {step(1, t("settings.phone.getAndroid"), apkBadge)}
       {step(2, t("settings.phone.open"))}
     </ol>
@@ -306,7 +306,7 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
   // the one card on the page: the qr, what to do with it, and the wait. Every state keeps its rows, so a code that
   // lands, renews, ends or fails changes what is in them and never the card's size
   const card = (tile: ReactNode, actions: ReactNode, status: ReactNode) => (
-    <div data-phone-card="" className="flex min-h-[384px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
+    <div data-phone-card="" className="flex min-h-[408px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
       {failed ? failedBlock : expired ? expiredBlock : <>
         {tile}
         <div className="mt-4 flex min-h-11 items-center justify-center">{actions}</div>
@@ -434,7 +434,7 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
       <div data-phone-link="" data-phone-direct="" className="flex w-full flex-col">
         <p className="m-0 mb-3 text-pretty text-[13px] leading-[18px] tracking-[-0.08px] text-ink/68">{t("settings.phone.whichSub")}</p>
         {linkCard()}
-        {steps && <div className="mt-4">{steps}</div>}
+        <div className="mt-4">{steps}</div>
       </div>
     );
   };

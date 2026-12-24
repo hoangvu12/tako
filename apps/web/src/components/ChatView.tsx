@@ -60,6 +60,7 @@ import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
 import { RIGHT_SIDE_ID } from "./bot-panel/side-panel"; import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
+import { LiveConnectionStrip } from "./LiveConnectionStrip";
 import { ModelPicker } from "./ModelPicker";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
 import { useChatFindRequests } from "@/lib/chat-find";
@@ -582,7 +583,9 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
           dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { pinnedMessageId: "" } })
         }
       />
-
+      {!besideTheChat && !phoneApp() && <div className="pointer-events-none relative h-0">
+        <div className="absolute inset-x-4 top-1 flex justify-center"><LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} /></div>
+      </div>}
       </GlassBar>
 
       <div
