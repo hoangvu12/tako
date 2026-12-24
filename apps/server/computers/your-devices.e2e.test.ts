@@ -290,18 +290,12 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it("works the same way on the device its own server runs on", async () => {
-    const bot = await botOn(home, "Fay");
-    const click = call(await turn(bot, "Press the button here"), CLICK);
+  it.each([["chosen for the chat", (name: string) => botOn(home, name), "Fay"], ["with nothing chosen for the chat", botHere, "Hal"]] as const)("works the same way on the device its own server runs on, %s", async (_, made, name) => {
+    const bot = await made(name);
+    const click = call(await turn(bot, `Press the button here, ${name}`), CLICK);
     await answerYourComputer(home.url, bot.threadId);
     expect(await click).toEqual(done);
     expect([tools(home).at(-1), tools(desk)]).toEqual(["desktop_click", []]);
-    await endTurn(bot);
-  });
-
-  it("has none in a chat nobody chose one for, where no app started the server", async () => {
-    const bot = await botHere("Hal");
-    expect(await turn(bot, "Tell me about my week")).toBeUndefined();
     await endTurn(bot);
   });
 
