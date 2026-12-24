@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { BrowserLive } from "../browser-live.ts";
+import { relayPorts, relayTarget } from "../browser-relay.ts";
 import { browserRefusal, type BrowserRuntime, type BrowserSpawnSpec } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";
 import type { FillLoginDeps } from "../login-fill.ts";
@@ -317,7 +318,12 @@ export class LiveRouter {
     this.#chrome = chrome;
   }
 
-  open(options: OpenOptions): Promise<void> {
+  async open({ personsOwn, ...options }: OpenOptions & { personsOwn: boolean }): Promise<void> {
+    if (personsOwn && await relayPorts.attachedPort(relayTarget({ command: options.spec.command, env: { ...options.spec.env } }, options.session)) === null) {
+      options.res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      options.res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message: "The bot isn't working in this browser now." })}\n\n`);
+      return;
+    }
     if (chromeTarget(options.session, options.spec)) {
       const { spec: _spec, ...rest } = options;
       return this.#chrome.live.open(rest);

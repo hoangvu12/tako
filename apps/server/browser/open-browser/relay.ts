@@ -1,0 +1,74 @@
+import { createServer, type Server } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
+import { WebSocketServer } from "ws";
+import { z } from "zod";
+
+import { botOf, newSecret, savedAddress, saveAddress, type OpenBrowser } from "./address.ts";
+import { BotConnection, type BotCommand, type BrowserAnswer, type BrowserEvent } from "./bot-connection.ts";
+import { NativeMessages } from "./native-messages.ts";
+
+const LARGEST_COMMAND_BYTES = 64 << 20;
+const PORT_TRIES = 10;
+const PORT_RETRY_MS = 200;
+
+const hello = z.object({ browser: z.string(), instance: z.string(), userAgent: z.string() });
+
+const folder = process.env.BROWSER_RELAY_DIR;
+if (!folder) throw new Error("BROWSER_RELAY_DIR names the folder for the relay's address");
+
+const connections = new Map<number, BotConnection>();
+let address: OpenBrowser | null = null;
+
+const listenOn = (server: Server, port: number) => new Promise<boolean>((resolve, reject) => {
+  const failed = (error: NodeJS.ErrnoException) => (error.code === "EADDRINUSE" || error.code === "EACCES" ? resolve(false) : reject(error));
+  server.once("error", failed);
+  server.listen(port, "127.0.0.1", () => {
+    server.off("error", failed);
+    resolve(true);
+  });
+});
+
+async function listen(server: Server, saved: OpenBrowser | null): Promise<Pick<OpenBrowser, "port" | "secret">> {
+  for (let tries = 0; saved && tries < PORT_TRIES; tries++) {
+    if (await listenOn(server, saved.port)) return saved;
+    await sleep(PORT_RETRY_MS);
+  }
+  await listenOn(server, 0);
+  return { port: (server.address() as { port: number }).port, secret: newSecret() };
+}
+
+async function serve({ browser, instance, userAgent }: z.output<typeof hello>): Promise<void> {
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: LARGEST_COMMAND_BYTES });
+  const server = createServer((_request, response) => response.writeHead(404).end());
+  let lastConnection = 0;
+  server.on("upgrade", (request, socket, head) => {
+    const bot = address && request.headers.host === `127.0.0.1:${address.port}` ? botOf(request.url ?? "", address.secret) : null;
+    // Security: a browser always names the page's origin, so a web page never gets through, not even with the right key.
+    if (!bot || request.headers.origin !== undefined) return void socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    sockets.handleUpgrade(request, socket, head, (ws) => {
+      const id = ++lastConnection;
+      const connection = new BotConnection({ bot, userAgent, toBot: (message) => ws.send(JSON.stringify(message)), toBrowser: (command) => extension.sendCommand(id, command) });
+      connections.set(id, connection);
+      ws.on("message", (data) => void connection.fromBot(JSON.parse(String(data)) as BotCommand));
+      ws.on("error", () => ws.terminate());
+      ws.on("close", () => {
+        connections.delete(id);
+        extension.send({ c: id, close: true });
+      });
+    });
+  });
+  const which = { browser, instance };
+  address = { ...which, ...await listen(server, savedAddress(folder!, which)), pid: process.pid };
+  saveAddress(folder!, address);
+}
+
+const extension = new NativeMessages(process.stdin, process.stdout, (message) => {
+  if (message.hello) void serve(hello.parse(message.hello));
+  else if (message.ping) extension.send({ pong: message.ping });
+  else connections.get(message.c as number)?.fromBrowser(message.m as BrowserAnswer | BrowserEvent);
+});
+
+process.stdin.on("end", () => {
+  if (address && savedAddress(folder, address)?.pid === process.pid) saveAddress(folder, { ...address, pid: null });
+  process.exit(0);
+});
