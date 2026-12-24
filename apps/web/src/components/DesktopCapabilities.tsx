@@ -63,11 +63,10 @@ const NO_DRAG_STYLE = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
 export type WindowDragProps = { "data-window-drag"?: ""; style?: CSSProperties };
 
-export function roomForWindowButtons(windowChrome: DesktopCapabilities["windowChrome"]): CSSProperties | undefined {
-  // SAFETY: CSS custom properties are not in React's CSSProperties type; React writes them as they are.
-  if (windowChrome === "mac-inset") return { "--narrow-button-x": `${MAC_TRAFFIC_LIGHT_CLEAR_X - 4}px`, "--narrow-lead": `${MAC_TRAFFIC_LIGHT_CLEAR_X + 44}px` } as CSSProperties;
-  if (windowChrome === "win-caption") return { "--caption-room": "136px" } as CSSProperties;
-  return undefined;
+export function roomForWindowButtons(windowChrome: DesktopCapabilities["windowChrome"]): Record<string, string> {
+  if (windowChrome === "mac-inset") return { "--narrow-button-x": `${MAC_TRAFFIC_LIGHT_CLEAR_X - 4}px`, "--narrow-lead": `${MAC_TRAFFIC_LIGHT_CLEAR_X + 44}px` };
+  if (windowChrome === "win-caption") return { "--caption-room": "136px", "--caption-top": "60px" };
+  return {};
 }
 
 /** A window with no title bar of its own: the page's headers drag it. */
@@ -87,5 +86,5 @@ export function captionChrome(windowChrome: DesktopCapabilities["windowChrome"] 
 export function WindowDragStrip() {
   const { dragProps } = useCaptionChrome();
   if (!dragProps.style) return null;
-  return <div aria-hidden data-window-drag-strip {...dragProps} className="pointer-events-none absolute inset-x-0 top-0 h-[52px]" />;
+  return <div aria-hidden data-window-drag-strip {...dragProps} className="pointer-events-none absolute left-0 right-[var(--caption-room,0px)] top-0 h-[52px]" />;
 }

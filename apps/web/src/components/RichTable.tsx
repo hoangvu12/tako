@@ -9,6 +9,7 @@ import { copyText } from "@/lib/copy-text";
 import { columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { cn } from "@/lib/cn";
 import { phoneBridge } from "@/lib/phone-bridge";
+import { WindowCaptionButtons } from "./WindowCaptionButtons";
 
 export interface TableCell { text: string; content?: ReactNode; align?: TableAlign; vAlign?: "top" | "middle" | "bottom" }
 export type TableAlign = "left" | "center" | "right" | "start" | "end";
@@ -47,12 +48,13 @@ function ModalTableDialog({ title, closeLabel = t("table.close"), onClose, child
   return createPortal(
     <dialog ref={ref} aria-labelledby={id} onCancel={onClose} onClose={() => { if (!ref.current?.open) onClose(); }}
       onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
-      className="m-auto flex max-h-[94dvh] w-[min(96vw,1400px)] max-w-none flex-col overflow-hidden rounded-2xl border border-transparent bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/55">
+      className="m-auto flex max-h-[min(94dvh,calc(100dvh-2*var(--caption-top,0px)))] w-[min(96vw,1400px)] max-w-none flex-col overflow-hidden rounded-2xl border border-transparent bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/55">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 py-3">
         <h2 id={id} className="min-w-0 truncate text-sm font-medium">{title}</h2>
         <button type="button" autoFocus onClick={onClose} className="table-action" aria-label={closeLabel}><X size={16} /></button>
       </header>
       <div className="min-h-0 overflow-auto p-3 sm:p-5">{children}</div>
+      <WindowCaptionButtons />
     </dialog>, document.body,
   );
 }

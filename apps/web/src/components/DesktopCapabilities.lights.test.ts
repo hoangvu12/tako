@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { MAC_TRAFFIC_LIGHT_CLEAR_X, roomForWindowButtons } from "./DesktopCapabilities";
 
 const room = (windowChrome: DesktopCapabilities["windowChrome"]) => {
-  const style = (roomForWindowButtons(windowChrome) ?? {}) as Record<string, string>;
+  const style = roomForWindowButtons(windowChrome);
   return Object.fromEntries(Object.entries(style).map(([name, px]) => [name, parseInt(px, 10)]));
 };
 
@@ -18,7 +18,7 @@ describe("the room a page leaves for the window's own buttons", () => {
   });
 
   it("ends before minimize, maximize and close on Windows", () => {
-    expect(room("win-caption")).toEqual({ "--caption-room": 136 });
+    expect(room("win-caption")).toEqual({ "--caption-room": 136, "--caption-top": 60 });
   });
 
   it("is none where the system draws a title bar, and in a browser", () => {

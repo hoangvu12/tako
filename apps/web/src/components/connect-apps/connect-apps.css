@@ -33,7 +33,7 @@
   flex-direction: column;
   box-sizing: border-box;
   width: min(900px, 100vw - 32px);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 2 * var(--dialog-edge, 16px));
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 14px;
@@ -55,7 +55,7 @@
 }
 /* an app page is as tall as what it says: the top stays where the full window's top is, so back and close never move */
 @media (min-width: 640px) {
-  .ca-scrim:has(.ca-layout[data-fit]) { align-items: flex-start; padding-top: calc((100vh - min(700px, 100vh - 34px) - 2px) / 2); }
+  .ca-scrim:has(.ca-layout[data-fit]) { align-items: flex-start; padding-top: max(var(--dialog-edge, 16px), (100vh - 702px) / 2); }
   .ca-layout[data-fit] { height: auto; max-height: min(700px, 100vh - 34px); }
 }
 

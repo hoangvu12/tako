@@ -150,7 +150,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
         aria-busy={loading || Boolean(saving) || undefined}
         tabIndex={-1}
         data-settings-look="simple"
-        className={cn(formSheetCls, phone ? "max-h-full!" : "max-h-[85dvh]", "max-w-[520px]", "focus-visible:outline-none!")}
+        className={cn(formSheetCls, phone ? "max-h-full!" : "max-h-[min(85dvh,calc(100dvh-2*var(--dialog-edge,16px)))]", "max-w-[520px]", "focus-visible:outline-none!")}
       >
         <header className={formHeaderCls}>
           <h2 id={titleId} className={formTitleCls}>{t("commandAllowlist.title")}</h2>

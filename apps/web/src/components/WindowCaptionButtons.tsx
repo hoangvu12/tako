@@ -2,9 +2,12 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Minus, Square, Copy, X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useDesktopCapabilities } from "./DesktopCapabilities";
 
-/** Drawn by the renderer because the WCO overlay API cannot style hover. */
-export function WindowCaptionButtons({ visible }: { visible: boolean }) {
+/** Drawn by the renderer because the WCO overlay API cannot style hover. A native modal <dialog> makes the rest of the
+ * page inert, so each one draws its own. */
+export function WindowCaptionButtons() {
+  const { capabilities } = useDesktopCapabilities();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -21,8 +24,8 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
     };
   }, []);
 
-  if (!visible) return null;
   const controls = window.duskDesktop?.windowControls;
+  if (capabilities.windowChrome !== "win-caption" || !controls) return null;
 
   // SAFETY: Electron's -webkit-app-region is not in React's CSSProperties type; the renderer accepts it as an inline
   // style.
@@ -35,15 +38,15 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
       aria-hidden
       data-window-buttons=""
       style={noDrag}
-      // z-40: above docked panels (z-20/z-40, earlier in the DOM); centre-screen modals (z-50) still paint over.
-      className="absolute right-0 top-0 z-40 flex h-[60px]"
+      onMouseDown={(event) => event.preventDefault()}
+      className="fixed right-0 top-0 z-[110] flex h-[60px]"
     >
       <button
         type="button"
         aria-label={t("window.minimize")}
         title={t("window.minimize")}
         className={captionButton}
-        onClick={() => void controls?.minimize()}
+        onClick={() => void controls.minimize()}
       >
         <span className={face}><Minus size={14} /></span>
       </button>
@@ -52,7 +55,7 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
         aria-label={maximized ? t("window.restore") : t("window.maximize")}
         title={maximized ? t("window.restore") : t("window.maximize")}
         className={captionButton}
-        onClick={() => void controls?.toggleMaximize()}
+        onClick={() => void controls.toggleMaximize()}
       >
         <span className={face}>{maximized ? <Copy size={11} /> : <Square size={11} />}</span>
       </button>
@@ -61,7 +64,7 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
         aria-label={t("window.close")}
         title={t("window.close")}
         className={cn(captionButton, "w-12 pe-2 hover:text-danger")}
-        onClick={() => void controls?.close()}
+        onClick={() => void controls.close()}
       >
         <span className={cn(face, "group-hover:bg-danger/25 group-active:bg-danger/25")}><X size={15} /></span>
       </button>

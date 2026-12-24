@@ -247,13 +247,17 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     });
   }, [dispatch]);
 
+  useLayoutEffect(() => {
+    for (const [name, room] of Object.entries(roomForWindowButtons(capabilities.windowChrome))) document.documentElement.style.setProperty(name, room);
+  }, [capabilities.windowChrome]);
+
   const strips = <>
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
     <EgressFallbackNotice />
   </>;
   return (
-    <div className="flex h-full flex-col" style={roomForWindowButtons(capabilities.windowChrome)}>
+    <div className="flex h-full flex-col">
       <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>
       <div className="relative flex min-h-0 flex-1">
       <button
@@ -321,9 +325,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       />
       </div>
       {/* Last child on purpose: Blink resolves -webkit-app-region in DOM order, so no-drag buttons must follow every drag region. */}
-      <WindowCaptionButtons
-        visible={capabilities.windowChrome === "win-caption" && Boolean(window.duskDesktop?.windowControls)}
-      />
+      <WindowCaptionButtons />
     </div>
   );
 }

@@ -147,7 +147,7 @@ export function PageFullScreen(props: PageToolsProps & {
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={props.title} data-page-fullscreen={props.doc.messageId}
       className="fixed inset-0 z-50 flex flex-col bg-panel">
-      <div ref={closer} className="flex flex-col gap-2 border-b border-transparent px-4 pb-3 pt-3">
+      <div ref={closer} className="flex flex-col gap-2 border-b border-transparent px-4 pb-3 pt-[max(0.75rem,var(--caption-top,0px))]">
         <div className="truncate text-[15px] font-semibold text-ink" title={props.title}><bdi dir="auto">{props.title}</bdi></div>
         <PageToolbar {...props} />
         <PageNotes point={point} />
