@@ -64,8 +64,8 @@ export function createHeldFiles(CK: CanvasKit, files: DrawingFiles, onFont: () =
   const held = new Map<string, Array<{ image: Image; isWhole: boolean }>>();
 
   function nearest(file: string, pixelWidth: number) {
-    const sizes = held.get(file) ?? [], tooLarge = 2 * widthToHold(pixelWidth);
-    return sizes.findLast(({ image }) => image.width() < tooLarge) ?? sizes[0];
+    const sizes = held.get(file) ?? [], step = widthToHold(pixelWidth);
+    return sizes.find(({ image }) => image.width() >= step) ?? sizes.at(-1);
   }
 
   return {

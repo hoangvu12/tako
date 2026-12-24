@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../packages/shared/design-drawing/fonts.ts";
 import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
@@ -88,25 +88,48 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
 
   }, 120_000);
 
-  it("glides to the zoom a notch of a mouse wheel asks for, and follows a trackpad's pinch at once", async () => {
-    await app.load();
-    await open();
-    const { x, y, width, height } = await app.box(SURFACE), middle = { x: x + width / 2, y: y + height / 2 };
-    const zoomsSeen = async (deltaY: number) => {
+  describe("zooming with a wheel", () => {
+    let middle: { x: number; y: number };
+    let first: number;
+    beforeEach(async () => {
+      await app.load();
+      await open();
+      const { x, y, width, height } = await app.box(SURFACE);
+      middle = { x: x + width / 2, y: y + height / 2 };
+      first = await zoom();
+    });
+    const zoomsOnTheWayTo = async (target: number, deltaY: number) => {
       const from = await zoom();
       await app.evaluate(`{ const left = (id) => document.querySelector("[data-canvas-screen=" + id + "]").getBoundingClientRect().left, zooms = window.__zooms = [], look = () => { zooms.push((left("trip") - left("today")) / ${TODAY_TO_TRIP}); if (window.__zooms === zooms) requestAnimationFrame(look); }; look(); }`);
       await app.wheel(middle, { y: deltaY }, true);
-      await delay(600);
-      const to = await zoom(), seen: number[] = await app.evaluate("window.__zooms");
-      return { grewBy: to / from, onTheWay: seen.filter((one) => one > from * 1.02 && one < to * 0.98).length };
+      await expect.poll(zoom).toBeCloseTo(target, 3);
+      const seen: number[] = await app.evaluate("window.__zooms");
+      return seen.filter((one) => one > from * 1.002 && one < target * 0.998);
     };
-    const notch = await zoomsSeen(-100);
-    expect(notch.grewBy).toBeGreaterThan(1.2);
-    expect(notch.onTheWay).toBeGreaterThan(0);
-    const pinch = await zoomsSeen(-20);
-    expect(pinch.grewBy).toBeGreaterThan(1.2);
-    expect(pinch.onTheWay).toBe(0);
-  }, 120_000);
+
+    it("glides where a mouse's notches lead, and follows a trackpad's pinch at once", async () => {
+      const notched = first * Math.exp(0.66);
+      expect(await zoomsOnTheWayTo(notched, -300)).not.toEqual([]);
+      await delay(400);
+      expect(await zoomsOnTheWayTo(notched * Math.exp(0.05), -5)).toEqual([]);
+    }, 120_000);
+
+    it("takes a small step into a glide", async () => {
+      await app.wheel(middle, { y: -100 }, true);
+      await app.wheel(middle, { y: -5 }, true);
+      await expect.poll(zoom).toBeCloseTo(first * Math.exp(0.22 + 0.05), 3);
+    }, 120_000);
+
+    it("moves all the while large steps keep coming", async () => {
+      const steps: Promise<void>[] = [];
+      for (let sent = 0; sent < 30; sent++) {
+        steps.push(app.wheel(middle, { y: -60 }, true));
+        await delay(16);
+      }
+      await Promise.all(steps);
+      expect(await zoom()).toBeGreaterThan(first * 2);
+    }, 120_000);
+  });
 
   it.each([["comfortable", 288], ["avatars", 80]] as const)("takes half of the room the sidebar leaves, and leaves the sidebar as the person has it: %s", async (sidebar, own) => {
     await app.load({ sidebar });

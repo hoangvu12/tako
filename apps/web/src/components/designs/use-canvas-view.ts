@@ -8,7 +8,7 @@ export const DRAG_FROM = 4;
 const ARROW_STEP = 64;
 const ZOOM_STEP = 1.35;
 const SCREEN_ZOOM = 1.5;
-const PINCH_BELOW = 40;
+const LARGEST_STEP_AT_ONCE = 0.1;
 
 const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
@@ -20,7 +20,7 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   const live = useRef<DesignView | null>(null);
   const size = useRef({ width: 0, height: 0 });
   const frame = useRef(0);
-  const heading = useRef<DesignView | null>(null);
+  const glide = useRef<{ target: DesignView; shownAt: number } | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const pressed = useRef<{ x: number; y: number } | null>(null);
 
@@ -30,28 +30,27 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   };
   const stop = () => {
     cancelAnimationFrame(frame.current);
-    heading.current = null;
+    glide.current = null;
   };
   const move = (change: (view: DesignView) => DesignView) => {
     stop();
     if (live.current) show(change(live.current));
   };
   const glideTo = (target: DesignView) => {
+    const from = live.current, began = glide.current?.shownAt ?? performance.now();
     stop();
-    const from = live.current;
     if (!from || motionReduced()) { show(target); return; }
-    heading.current = target;
-    const began = performance.now();
+    glide.current = { target, shownAt: began };
     const step = (now: number) => {
       const t = Math.min(1, Math.max(0, (now - began) / GLIDE_MS));
       show(t < 1 ? between(from, target, easeOutQuart(t)) : target);
+      glide.current = t < 1 ? { target, shownAt: Math.max(began, now) } : null;
       if (t < 1) frame.current = requestAnimationFrame(step);
-      else heading.current = null;
     };
     frame.current = requestAnimationFrame(step);
   };
   const zoomBy = (factor: number, point = { x: size.current.width / 2, y: size.current.height / 2 }) => {
-    const from = heading.current ?? live.current;
+    const from = glide.current?.target ?? live.current;
     if (from) glideTo(zoomAt(from, point, factor));
   };
   const at = (event: { clientX: number; clientY: number }) => {
@@ -75,12 +74,12 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
       event.preventDefault();
       const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const dx = event.deltaX * pixels, dy = event.deltaY * pixels;
-      const isZoom = event.ctrlKey || event.metaKey;
-      // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
-      const isPinch = isZoom && Math.abs(dy) < PINCH_BELOW;
-      if (isPinch) move((now) => zoomAt(now, at(event), Math.exp(-dy * 0.01)));
-      else if (isZoom) zoomBy(Math.exp(-dy * 0.0022), at(event));
-      else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
+      if (event.ctrlKey || event.metaKey) {
+        // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
+        const step = -dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022);
+        if (glide.current || Math.abs(step) > LARGEST_STEP_AT_ONCE) zoomBy(Math.exp(step), at(event));
+        else move((now) => zoomAt(now, at(event), Math.exp(step)));
+      } else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {

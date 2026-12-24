@@ -128,6 +128,8 @@ describe.skipIf(!enabled).each([
   });
 
   describe("a large image", () => {
+    const picture = async () => (await chrome.capture({ x: 0, y: 0, width: 1200, height: 900 })).toString("base64");
+
     beforeEach(async () => {
       await call("close");
       await call("open");
@@ -154,8 +156,20 @@ describe.skipIf(!enabled).each([
       expect(await call("differenceFromLargeLogoOpenedAt", 0.7)).toBeLessThan(0.0005);
     });
 
+    it("stays sharp after zooming out while its smaller size is on its way", async () => {
+      for (const zoom of [0.16, 1]) {
+        await call("zoomLargeLogo", zoom);
+        await call("settled");
+      }
+      const letCome = holdFiles();
+      await call("zoomLargeLogo", 0.5);
+      const meanwhile = await picture();
+      letCome();
+      await call("settled");
+      expect(await call("difference", meanwhile, await picture())).toBeLessThan(0.002);
+    });
+
     it("comes by itself after its worker could not be loaded", async () => {
-      const picture = async () => (await chrome.capture({ x: 0, y: 0, width: 1200, height: 900 })).toString("base64");
       await call("zoomLargeLogo", 1);
       await call("settled");
       const whole = await picture();
