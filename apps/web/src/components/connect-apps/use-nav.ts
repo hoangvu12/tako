@@ -3,9 +3,6 @@ import { useChrome } from "@/mobile/chrome";
 import { useNativeTrail } from "@/mobile/native-push";
 import { HOME, type ConnectAppsPage } from "./open";
 
-/** The window's page and the pages under it. An app's page goes over the list it was opened from, and `stacked` lists go
- * over the first one; on a phone that pushes pages the system's way, the system slides them in and its back swipe takes
- * them off. */
 export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number, stacked: boolean) {
   const [page, setPage] = useState<ConnectAppsPage>(requested);
   const [trail, setTrail] = useState<ConnectAppsPage[]>([]);

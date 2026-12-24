@@ -39,14 +39,11 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
   );
 }
 
-/** A sign-in from its first press to its end in one row, whose button never leaves its place: Connect, then the page
- * again while it waits, then Try again when the app said no. */
 export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
   listing: AppListing;
   target?: ConnectTarget;
   connections: SignInConnections;
   mark?: ReactNode;
-  /** Beside Try again, for a row that has something to go back to. */
   onStop?: () => void;
 }) {
   const name = listing.label;
@@ -117,7 +114,6 @@ function KeyForm({ listing, target, onDone }: { listing: AppListing; target: Con
   return <AppFieldsForm app={listing.id} fields={way.fields} top={way.help && <KeyHelp text={way.help} />} busyLabel={t("tokenApps.checking")} busy={busy} problem={problem} onSubmit={(values) => void submit(values)} onCancel={onDone} />;
 }
 
-/** One way into an app of the list, inside a card: its sign-in, its own fields, or that it needs neither. */
 export function ConnectWay({ listing, way, target = {}, connections, mark, onDone }: {
   listing: AppListing;
   way: "sign-in" | "key" | "none";

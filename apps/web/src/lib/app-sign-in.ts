@@ -27,7 +27,6 @@ export interface AppSignInRequest {
 
 export interface AppSignInFlow {
   request: AppSignInRequest;
-  /** The device that keeps the account: every step of the sign-in is asked of it. */
   device: string;
   step: "opening" | "waiting" | "finishing" | "connected" | "failed";
   askAddress: boolean;
@@ -60,13 +59,13 @@ function keep(): void {
 
 const place = (): "desktop" | "phone" | "browser" => opensPagesExternally() ? "desktop" : externalOpener() ? "phone" : "browser";
 
-/** The one-button page answers on this device only; another device's sign-in goes to the app itself, and its address is pasted. */
-const takesCodeItself = (device: string) => place() === "browser" || (place() === "desktop" && device === THIS_DEVICE);
+const opensOneButtonPage = (device: string) => place() === "desktop" && device === THIS_DEVICE;
+const takesCodeItself = (device: string) => place() === "browser" || opensOneButtonPage(device);
 
 const openWindow = (url: string) => window.open(url, "dusk-app-sign-in", "popup,width=520,height=720");
 
 function addressToOpen(start: Attempt, page: "one-button" | "provider"): string | null {
-  if (place() !== "desktop" || page === "provider" || start.device !== THIS_DEVICE) return mcpSignInLink(start.url);
+  if (page === "provider" || !opensOneButtonPage(start.device)) return mcpSignInLink(start.url);
   const oneButton = new URL(start.page, window.location.origin);
   return oneButton.protocol === "https:" || oneButton.protocol === "http:" ? oneButton.href : null;
 }
@@ -226,7 +225,6 @@ const subscribe = (watch: () => void) => {
 };
 const snapshot = () => flow;
 
-/** The sign-in under way on the device whose bot or settings this is drawn for. */
 export function useAppSignIn(): AppSignInFlow | null {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const shown = useSyncExternalStore(subscribe, snapshot, snapshot);

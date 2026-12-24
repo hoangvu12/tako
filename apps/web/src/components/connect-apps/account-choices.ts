@@ -22,7 +22,6 @@ const publish = (device: string, answer: Partial<AccountChoices> | null | undefi
   known.set(device, { defaults: answer?.defaults ?? {}, bots: answer?.bots ?? {}, missingDevices: answer?.missingDevices });
   for (const watch of watchers) watch();
 };
-/** Read again for every page that shows them: they are picked on other devices too. */
 function read(device: string): void {
   if (reading.has(device)) return;
   const asked = changes;

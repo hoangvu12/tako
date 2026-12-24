@@ -26,9 +26,7 @@ export function EmailServerInputs({ value, onChange, className }: { value: Email
   );
 }
 
-/** Tako's own mail: any mailbox on any mail host, connected with an address and a password. Guided, it is Gmail's app
- * password form and lists the Gmail addresses only. */
-export function EmailCard({ mailboxes, guided = false }: { mailboxes: Mailboxes; guided?: boolean }) {
+export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailboxes; gmailOnly?: boolean }) {
   const { status, failed, reload, show } = mailboxes;
   const request = useDeviceApi();
   const [adding, setAdding] = useState(false);
@@ -72,7 +70,7 @@ export function EmailCard({ mailboxes, guided = false }: { mailboxes: Mailboxes;
       </Group>
     );
   }
-  const accounts = guided ? gmailBoxes(status.accounts) : status.accounts;
+  const accounts = gmailOnly ? gmailBoxes(status.accounts) : status.accounts;
   const formShown = adding || !accounts.length;
   const full = status.accounts.length >= EMAIL_ACCOUNTS_MAX;
 
@@ -93,9 +91,9 @@ export function EmailCard({ mailboxes, guided = false }: { mailboxes: Mailboxes;
           <form data-email-form="" onSubmit={(event) => { event.preventDefault(); void connect(); }}>
             <div className="ca-form">
               <FormField label={t("email.address")} type="email" dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} />
-              <FormField label={t(guided ? "connectApps.way.appPassword" : "email.password")} type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
+              <FormField label={t(gmailOnly ? "connectApps.way.appPassword" : "email.password")} type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
               {needsServer && <div className="ca-form-field"><EmailServerInputs value={server} onChange={setServer} className="ca-input" /></div>}
-              {!needsServer && !guided && <button type="button" className="ca-link" onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</button>}
+              {!needsServer && !gmailOnly && <button type="button" className="ca-link" onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</button>}
             </div>
             <SubmitRow hint={t("email.help")} problem={error} busy={busy} busyHint={t("email.checking")} label={t("connectors.action.connect")} onCancel={adding ? () => { setAdding(false); setError(null); } : undefined} />
           </form>

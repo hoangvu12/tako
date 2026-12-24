@@ -8,7 +8,6 @@ import "./connect-apps.css";
 
 type Marks = Record<`data-${string}`, string | undefined>;
 
-/** A row of an app's page: what it is, then the buttons that act on it. */
 export function ActionRow({ mark, name, hint, tone, children, ...rest }: { mark?: ReactNode; name: ReactNode; hint?: ReactNode; tone?: HintTone; children?: ReactNode } & Marks) {
   return (
     <div className="ca-row" data-one={hint ? undefined : ""} {...rest}>
@@ -23,7 +22,6 @@ export function AccountMark({ add = false }: { add?: boolean }) {
   return <span className="ca-who" data-add={add ? "" : undefined} aria-hidden="true"><Icon name={add ? "plus" : "person"} size={16} /></span>;
 }
 
-/** An account with its way out: Disconnect asks once more in the same row, with what it does in place of the address. */
 export function AccountRow({ name, hint, tone, leaving, disconnectLabel, busy = false, onDisconnect, children, ...rest }: {
   name: string;
   hint?: string;
@@ -58,7 +56,6 @@ export function AccountRow({ name, hint, tone, leaving, disconnectLabel, busy = 
   );
 }
 
-/** The row that is always there for one more account; `named` asks for its name in place first. */
 export function AddRow({ name, hint, value, inputLabel, busy = false, onAdd }: { name: string; hint?: string; value?: string; inputLabel?: string; busy?: boolean; onAdd: (label: string) => void }) {
   const [naming, setNaming] = useState(false);
   const [label, setLabel] = useState("");
@@ -89,13 +86,11 @@ export function AddRow({ name, hint, value, inputLabel, busy = false, onAdd }: {
   );
 }
 
-/** A labelled field of a form in a card; `narrow` shares the line with the field before it. */
 export function FormField({ label, help, problem, narrow = false, id: given, children, ...input }: {
   label: string;
   help?: ReactNode;
   problem?: string;
   narrow?: boolean;
-  /** The control, when it is not a one-line input. */
   children?: (field: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "children">) {
   const own = useId();
@@ -111,7 +106,6 @@ export function FormField({ label, help, problem, narrow = false, id: given, chi
   );
 }
 
-/** The last row of a form: what happens on the way, or why it didn't, and the button that sends it. */
 export function SubmitRow({ hint, problem, busy, busyHint, label, onCancel }: { hint?: ReactNode; problem?: string | null; busy: boolean; busyHint?: string; label: string; onCancel?: () => void }) {
   return (
     <div className="ca-row">

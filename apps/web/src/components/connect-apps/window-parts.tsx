@@ -8,7 +8,6 @@ import type { AppListPage } from "./open";
 
 export const formatCount = (count: number) => new Intl.NumberFormat(activeLocale()).format(count);
 
-/** A card of rows under its small heading; `tight` sits closer to the card above, which it belongs to. */
 export function Group({ title, tight = false, children, ...rest }: { title?: string; tight?: boolean; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
   const id = useId();
   return (
@@ -21,10 +20,9 @@ export function Group({ title, tight = false, children, ...rest }: { title?: str
 
 const samePage = (a: AppListPage, b: AppListPage | null) => b !== null && a.kind === b.kind && (a.kind !== "category" || a.category === (b as { category?: Category }).category);
 
-export function AppsRail({ at, connected, total, categories, onPick, onTemplates }: {
+export function AppsRail({ at, connectedCount, total, categories, onPick, onTemplates }: {
   at: AppListPage | null;
-  /** null while the connected apps can't be read. */
-  connected: number | null;
+  connectedCount: number | null;
   total: number;
   categories: ReadonlyArray<{ category: Category; count: number }>;
   onPick: (page: AppListPage) => void;
@@ -39,7 +37,7 @@ export function AppsRail({ at, connected, total, categories, onPick, onTemplates
   );
   return (
     <nav className="settings-nav ca-rail" aria-label={t("connectApps.section.apps")}>
-      {item({ kind: "home" }, t("connectApps.yourApps"), connected ?? undefined, "plug")}
+      {item({ kind: "home" }, t("connectApps.yourApps"), connectedCount ?? undefined, "plug")}
       {item({ kind: "popular" }, t("connectApps.popular"), undefined, "star")}
       {item({ kind: "all" }, t("connectApps.allApps"), total, "layout-grid")}
       <div role="group" aria-labelledby="ca-rail-categories" className="settings-nav-group">
@@ -76,7 +74,6 @@ export function SearchField({ query, total, onQuery, onKeyDown }: {
   );
 }
 
-/** What a list says when it has no rows of its own. */
 export function EmptyList({ icon, title, hint }: { icon?: IconName; title: string; hint: string }) {
   return (
     <div className="ca-empty">
@@ -87,7 +84,6 @@ export function EmptyList({ icon, title, hint }: { icon?: IconName; title: strin
   );
 }
 
-/** A card folded to its one line; `forced` holds it open while something inside is under way. */
 export function Fold({ label, value, forced = false, children, ...rest }: { label: string; value?: string; forced?: boolean; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
   const [pressed, setPressed] = useState(false);
   const id = useId();

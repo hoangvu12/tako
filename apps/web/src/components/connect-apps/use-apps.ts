@@ -27,17 +27,13 @@ import { formatCount } from "./window-parts";
 
 export type WayKey = "own" | "token" | "remote" | "sign-in" | "key" | "none";
 
-// the longest the window waits for what it has not read yet before it draws its rows anyway
-const READY_WAIT_MS = 1_200;
+const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
 const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 
-// what the last open learned, so the next one draws its first frame with it instead of filling in
-const memory = { hosted: new Map<string, HostedConnections>(), onePassword: new Map<string, OnePasswordStatus>() };
-// a row keeps the place it was first drawn in for the whole session, whichever source answers later
-const rowOrder = new Map<string, number>();
+const lastKnownByDevice = { hosted: new Map<string, HostedConnections>(), onePassword: new Map<string, OnePasswordStatus>() };
+const sessionRowOrder = new Map<string, number>();
 
-/** The merged list in the order its rows were first drawn, new rows after. */
-export function stableOrder(entries: readonly AppEntry[], order: Map<string, number> = rowOrder): AppEntry[] {
+export function stableOrder(entries: readonly AppEntry[], order: Map<string, number> = sessionRowOrder): AppEntry[] {
   for (const entry of entries) if (!order.has(entry.id)) order.set(entry.id, order.size);
   return [...entries].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
 }
@@ -48,8 +44,6 @@ function decodeImage(src: string): Promise<void> {
   return image.decode().catch(() => {});
 }
 
-/** What the window's first frame shows, read ahead: the catalog, what is connected and every bundled logo, so it opens
- * complete instead of filling in. */
 export function prepareConnectApps(): Promise<void> {
   const icons = (entries: readonly AppEntry[]) => Promise.all(entries.flatMap(({ icon }) => (icon.image ? [decodeImage(icon.image)] : [])));
   return Promise.allSettled([
@@ -57,7 +51,7 @@ export function prepareConnectApps(): Promise<void> {
     loadAppListings().then((listings) => icons(listings.map(listingEntry))),
     preloadConnectedApps(),
     prefetchRemoteApps(),
-    memory.onePassword.has(THIS_DEVICE) ? null : listLogins().then((answer) => { if (!memory.onePassword.has(THIS_DEVICE)) memory.onePassword.set(THIS_DEVICE, answer.onePassword ?? { connected: false }); }),
+    lastKnownByDevice.onePassword.has(THIS_DEVICE) ? null : listLogins().then((answer) => { if (!lastKnownByDevice.onePassword.has(THIS_DEVICE)) lastKnownByDevice.onePassword.set(THIS_DEVICE, answer.onePassword ?? { connected: false }); }),
   ]).then(() => {});
 }
 
@@ -65,9 +59,7 @@ export const accountCount = (count: number): string => t(count === 1 ? "connectA
 
 export interface Apps {
   entries: AppEntry[];
-  /** By any of the ids a row folds in. */
   byId: ReadonlyMap<string, AppEntry>;
-  /** Everything the first frame needs has answered, or had its time. */
   ready: boolean;
   connections: AppConnections;
   remote: RemoteApps;
@@ -76,13 +68,10 @@ export interface Apps {
   onePassword: OnePasswordStatus | null;
   setOnePassword: (status: OnePasswordStatus) => void;
   setHosted: (connections: HostedConnections) => void;
-  /** How many servers of their own the person added. */
-  ownServers: number;
-  /** A refused token account the app's page opens on, ready to sign in again in its place. */
+  ownServerCount: number;
   replacing: { app: string; id: string } | null;
   connection: (entry: AppEntry) => Connection;
   ownConnected: (entry: AppEntry) => boolean;
-  /** Connected, or was and needs the person: what Your apps lists. */
   isMine: (entry: AppEntry) => boolean;
   listingOf: (entry: AppEntry) => AppListing | undefined;
   vendorOf: (entry: AppEntry) => DirectoryApp | undefined;
@@ -94,7 +83,6 @@ export interface Apps {
 
 const onOneLine = (description: string) => description.replace(/[.。]$/u, "");
 
-/** Every app the window lists, whichever system connects it, and where each stands. */
 export function useApps({ forBot, open, openServers }: { forBot: boolean; open: (id: string) => void; openServers: () => void }): Apps {
   const { state } = useStore();
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
@@ -104,18 +92,18 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
   const mailboxes = useMailboxes();
   const remote = useRemoteApps({ needsPanel: () => window.duskDesktop?.remoteClient?.active === true, openPanel: openServers });
   const mcpServers = useMcpServers().servers;
-  const [hosted, setHosted] = useState<HostedConnections | null>(() => memory.hosted.get(device) ?? null);
-  const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => memory.onePassword.get(device) ?? null);
+  const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownByDevice.hosted.get(device) ?? null);
+  const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => lastKnownByDevice.onePassword.get(device) ?? null);
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   const [waited, setWaited] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), READY_WAIT_MS);
+    const timer = setTimeout(() => setWaited(true), MAX_WAIT_BEFORE_DRAWING_MS);
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (hosted) memory.hosted.set(device, hosted);
-    if (onePassword) memory.onePassword.set(device, onePassword);
+    if (hosted) lastKnownByDevice.hosted.set(device, hosted);
+    if (onePassword) lastKnownByDevice.onePassword.set(device, onePassword);
   }, [device, hosted, onePassword]);
   useEffect(() => {
     let alive = true;
@@ -153,7 +141,6 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     const accounts = mailboxes.status?.accounts ?? [];
     return entry.id === EMAIL ? accounts : entry.id === GMAIL ? gmailBoxes(accounts) : [];
   };
-  /** How the row's own way in stands, before the other ways it folds in. */
   const ownConnection = (entry: AppEntry): Connection => {
     const { id, kind } = entry;
     const known = (value: boolean | null | undefined): Connection => value == null ? "unknown" : value ? "connected" : "disconnected";
@@ -216,7 +203,7 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
 
   const connectWords = [t("connectors.action.connect"), t("common.cancel"), t("connectApps.retry")];
   const connectPill = (entry: AppEntry, label: string, onClick: () => void): PillAction =>
-    ({ label, words: connectWords, "aria-label": label === connectWords[0] ? t("connectApps.connectAria", { name: entry.label }) : `${label}, ${entry.label}`, onClick });
+    ({ label, widthReservedFor: connectWords, "aria-label": label === connectWords[0] ? t("connectApps.connectAria", { name: entry.label }) : `${label}, ${entry.label}`, onClick });
   const waiting = (entry: AppEntry, onCancel: () => void): RowState =>
     ({ hint: t("connectApps.signIn.finishHere"), action: connectPill(entry, t("common.cancel"), onCancel) });
   const startConnect = (entry: AppEntry) => {
@@ -227,7 +214,6 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     open(entry.id);
   };
 
-  /** Signing in again, for a row none of whose accounts works any more. */
   const againOf = (entry: AppEntry): (() => void) | null => {
     if (connection(entry) === "connected" && !(entry.kind === "token" && !listConnected(entry))) return null;
     if (entry.kind === "token") {
@@ -292,6 +278,6 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
 
   return {
     entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, setHosted, replacing,
-    ownServers: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, tokenCardConnects, waysOf, rowOf,
+    ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, tokenCardConnects, waysOf, rowOf,
   };
 }

@@ -3,7 +3,6 @@ import { useSyncExternalStore } from "react";
 import type { Bot } from "@/state/store";
 import type { Category } from "./catalog";
 
-/** Where the Connect Apps window opens: your apps, a list of apps to connect, or one app's page. */
 export type AppListPage = { kind: "home" } | { kind: "popular" } | { kind: "all" } | { kind: "category"; category: Category };
 export type ConnectAppsPage =
   | AppListPage
@@ -12,7 +11,6 @@ export type ConnectAppsPage =
 export interface ConnectAppsState {
   open: boolean;
   page: ConnectAppsPage;
-  /** The device whose apps it shows; none is this one. */
   device?: Bot["device"];
   /** A new number for every open, so opening the same page again starts it fresh. */
   nonce: number;
@@ -40,7 +38,6 @@ export function connectAppLinkId(link: string): string | null {
   return APP_LINK.exec(link.trim())?.[1]?.toLowerCase() ?? null;
 }
 
-/** Opens the Connect Apps window, on its home or on `page`, for this device or for the one a bot lives on. */
 export function openConnectApps(page: ConnectAppsPage = HOME, device?: Bot["device"]): void {
   publish({ open: true, page, device, nonce: current.nonce + 1 });
 }

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { api } from "@/state/store";
 import type { HomeView } from "../../../../packages/shared/home";
 
-/** The home device all devices share their apps through, null when there is none, undefined until that is known. */
 export function useHome(): string | null | undefined {
   const [home, setHome] = useState<string | null>();
   useEffect(() => {

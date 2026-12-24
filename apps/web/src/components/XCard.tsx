@@ -76,7 +76,7 @@ export function XCard() {
       {ownConfigured ? (
         <Group title={t("connectApps.accounts")}>
           <AccountRow name={t("apps.x.own")} hint={verdict ?? t("connectApps.x.billed")} busy={busy !== null} leaving={t("connectApps.x.leaving")} disconnectLabel={t("apps.x.remove")} onDisconnect={remove}>
-            <Pill label={busy === "test" ? t("common.checking") : t("keys.test")} words={[t("common.checking"), t("keys.test")]} disabled={busy !== null} onClick={() => void test()} />
+            <Pill label={busy === "test" ? t("common.checking") : t("keys.test")} widthReservedFor={[t("common.checking"), t("keys.test")]} disabled={busy !== null} onClick={() => void test()} />
           </AccountRow>
         </Group>
       ) : (

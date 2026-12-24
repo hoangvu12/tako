@@ -88,7 +88,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
               placeholder={t(FIELD_LABEL[field.key])} value={values[field.key] ?? ""} aria-invalid={error ? true : undefined}
               onChange={(event) => { setValues((now) => ({ ...now, [field.key]: event.target.value })); setError(null); setOpened(true); }} />
           ))}
-          <Pill type="submit" tone="primary" label={busy ? t("tokenApps.checking") : t("connectors.action.connect")} words={[t("tokenApps.checking"), t("connectors.action.connect")]} disabled={busy || !filled} aria-busy={busy || undefined} />
+          <Pill type="submit" tone="primary" label={busy ? t("tokenApps.checking") : t("connectors.action.connect")} widthReservedFor={[t("tokenApps.checking"), t("connectors.action.connect")]} disabled={busy || !filled} aria-busy={busy || undefined} />
         </form>
       ) },
   ];
@@ -142,7 +142,6 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   );
 }
 
-/** Gmail with an app password: the steps to one, then the mailbox form that takes it. */
 export function GmailPassword({ mailboxes }: { mailboxes: Mailboxes }) {
   const [opened, setOpened] = useState(false);
   const connected = gmailBoxes(mailboxes.status?.accounts ?? []).length > 0;
@@ -158,7 +157,7 @@ export function GmailPassword({ mailboxes }: { mailboxes: Mailboxes }) {
           ]} />
         </Group>
       )}
-      <EmailCard mailboxes={mailboxes} guided />
+      <EmailCard mailboxes={mailboxes} gmailOnly />
       {!connected && <p className="ca-foot">{t("tokenApps.gmail.work")}</p>}
     </>
   );

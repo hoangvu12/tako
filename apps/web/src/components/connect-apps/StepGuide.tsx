@@ -13,8 +13,6 @@ export interface GuideStep {
   attrs?: Record<`data-${string}`, string>;
 }
 
-/** Numbered steps, each one plain line with the one thing to click or type under it. The first step not done is the
- * current one. */
 export function StepGuide({ steps, label }: { steps: readonly GuideStep[]; label: string }) {
   const current = steps.findIndex((step) => !step.done);
   return (

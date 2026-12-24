@@ -21,8 +21,6 @@ import { phoneApp } from "@/lib/store-app";
 
 interface Choice { id: string; name: string }
 
-/** Which account every bot uses for an app: each bot's own pick, and what the bots made after this start with. A bot
- * without a pick follows that last one, so changing it first pins the bots that were following. */
 function useBotAccounts(slug: string, accounts: readonly Choice[], usual: string | undefined, bots: readonly Bot[]) {
   const { choices, choose } = useAccountChoices();
   const [failed, setFailed] = useState(false);
@@ -41,10 +39,8 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], usual: string
     lost: (bot: Bot) => pickOf(bot) !== undefined && !holds(pickOf(bot)),
     anyLost: bots.some((bot) => pickOf(bot) !== undefined && !holds(pickOf(bot))),
     pick: (bot: Bot, id: string) => void save([[id, bot.id]]),
-    pickForNew: (id: string) => void save([...bots.filter((bot) => !bot.deviceOffline && !pickOf(bot) && usual).map((bot): [string, string] => [usual!, bot.id]), [id]]),
-    /** Keeps the account there now as everyone's when a second one joins it. */
+    pinFollowersThenSetDefault: (id: string) => void save([...bots.filter((bot) => !bot.deviceOffline && !pickOf(bot) && usual).map((bot): [string, string] => [usual!, bot.id]), [id]]),
     keepUsual: () => { if (!choices.defaults[slug] && usual) void save([[usual]]); },
-    /** What happens to the bots on an account that goes. */
     leaving: (id: string) => {
       const next = id === usual ? accounts.find((account) => account.id !== id)?.id : usual;
       const picked = bots.filter((bot) => pickOf(bot) === id);
@@ -53,8 +49,7 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], usual: string
       if (id === usual) return t("connectApps.account.leaving.usual", words);
       return picked.length ? t(picked.length === 1 ? "connectApps.account.leaving.one" : "connectApps.account.leaving.many", words) : "";
     },
-    /** Once it is gone: its bots follow the usual account again, and that is one of those left. */
-    left: (id: string) => {
+    moveBotsOff: (id: string) => {
       const next = accounts.find((account) => account.id !== id)?.id;
       return save([...bots.filter((bot) => pickOf(bot) === id).map((bot): [null, string] => [null, bot.id]), ...(id === usual && next ? [[next] as [string]] : [])]);
     },
@@ -77,7 +72,7 @@ function BotAccountRows({ service, accounts, bots, use }: { service: string; acc
         );
       })}
       <ActionRow data-account-new-bots="" mark={<span className="ca-face" data-new="" aria-hidden="true"><Icon name="plus" size={12} /></span>} name={t("connectApps.botsUse.new")}>
-        <SelectPill value={use.usual} options={options} aria-label={t("connectApps.botsUse.newAria", { service })} onChange={use.pickForNew} />
+        <SelectPill value={use.usual} options={options} aria-label={t("connectApps.botsUse.newAria", { service })} onChange={use.pinFollowersThenSetDefault} />
       </ActionRow>
       <MissingDevicesLine devices={use.missingDevices} />
     </Group>
@@ -95,7 +90,6 @@ function AccountsCard({ children, use }: { children: ReactNode; use: BotAccounts
   );
 }
 
-/** The accounts of an app of the list, and which one each bot uses. */
 export function ListAccounts({ listing, accounts, bots, connections }: { listing: AppListing; accounts: ConnectedAccount[]; bots: Bot[]; connections: AppConnections }) {
   const service = listing.label;
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
@@ -128,7 +122,7 @@ export function ListAccounts({ listing, accounts, bots, connections }: { listing
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : account.identity !== account.label ? account.identity : undefined} tone={account.needsReconnect ? "warn" : undefined}
               leaving={sentences(account.needsReconnect ? "" : use.leaving(account.id), t(account.way === "key" ? "connectApps.account.leaving.key" : "connectApps.account.leaving.signIn", { name: service }))}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
-              onDisconnect={() => disconnectAccount(account.id, device).then(() => use.left(account.id))}>
+              onDisconnect={() => disconnectAccount(account.id, device).then(() => use.moveBotsOff(account.id))}>
               {account.needsReconnect && <Pill label={t("connectApps.signInAgain")} aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
             </AccountRow>
           ))}
@@ -140,9 +134,7 @@ export function ListAccounts({ listing, accounts, bots, connections }: { listing
   );
 }
 
-/** The accounts signed in at an app's own server, each an entry of its own there, and which one each bot uses. */
 export function RemoteAccounts({ appId, name, accounts, bots, busy, onReconnect, onAdd, onDisconnect }: {
-  /** Its directory id: account picks are kept under `mcp-<id>`. */
   appId: string;
   name: string;
   accounts: RemoteAccount[];
@@ -165,7 +157,7 @@ export function RemoteAccounts({ appId, name, accounts, bots, busy, onReconnect,
           <AccountRow key={account.name} data-remote-account={account.name} name={account.title} busy={busy}
             hint={account.stale ? t("connectApps.account.ranOut") : undefined} tone={account.stale ? "warn" : undefined}
             leaving={sentences(account.stale ? "" : use.leaving(account.name), t("connectApps.account.leaving.server", { name }))} disconnectLabel={t("connectors.disconnectAria", { account: account.title, service: name })}
-            onDisconnect={() => onDisconnect(account.name).then(() => use.left(account.name))}>
+            onDisconnect={() => onDisconnect(account.name).then(() => use.moveBotsOff(account.name))}>
             {account.stale && <Pill label={t("connectApps.signInAgain")} disabled={busy} aria-label={t("connectApps.signInAgain.account", { service: name, account: account.title })} onClick={() => onReconnect(account.name)} />}
           </AccountRow>
         ))}

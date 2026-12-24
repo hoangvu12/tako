@@ -22,7 +22,6 @@
   line-height: 18px;
   letter-spacing: normal;
 }
-/* the same forms inside a card in the chat, on the card's own 16px edge */
 .ca-embed { padding-bottom: 6px; }
 .ca-embed :is(.ca-row, .ca-form, .ca-help) { padding-inline: 16px; }
 .ca-dialog {
@@ -132,7 +131,6 @@
   flex-direction: column;
   min-height: 0;
 }
-/* a page comes in from the side it came from, at settings' pace (240ms slide, 180ms fade); reduced motion fades */
 .ca-pane[data-nav] { animation: ca-nav-slide 240ms var(--dusk-ease-out) backwards, dusk-fade-in 180ms var(--dusk-ease-out) backwards; }
 .ca-pane[data-nav="pop"] { --ca-nav-from: -16px; }
 .ca-pane[data-nav="swap"] { --ca-nav-from: 0px; }
@@ -304,7 +302,6 @@
 .ca-who[data-add],
 .ca-face[data-new] { border: 1px dashed var(--color-hairline); background: none; }
 
-/* the widest thing a button can say sizes it, so it keeps one width while its word changes */
 .ca-pill {
   position: relative;
   display: inline-grid;
@@ -347,8 +344,6 @@
 }
 .ca-dialog .ca-row [data-select-pill]:is(:enabled:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--color-ink) 6%, var(--ca-control)); }
 
-/* a long list draws only the rows in view: the box keeps the whole list's height. Chromium's scroll anchoring would
-   otherwise pin a drawn row and pull the scroller back each time the window drops the rows above it */
 .ca-window { position: relative; overflow-anchor: none; }
 .ca-window > div { position: absolute; inset-inline: 0; top: 0; will-change: transform; }
 .ca-window .ca-row { height: var(--ca-row); }
@@ -536,7 +531,6 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-card { border-radius: 16px; }
 .ca-dialog[data-compact] .ca-row { gap: 16px; padding: 10px 16px; }
 .ca-dialog[data-compact] .ca-row-open { gap: 16px; }
-/* two buttons leave no room for the words beside them, so they take a line of their own */
 .ca-dialog[data-compact] .ca-row:has(> .ca-pill ~ .ca-pill) { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
 .ca-dialog[data-compact] .ca-row:has(> .ca-pill ~ .ca-pill) > :is(.ca-row-main, .ca-input) { flex-basis: calc(100% - 56px); }
 .ca-dialog[data-compact] :is(.ca-note, .ca-abilities, .ca-foot, .ca-form, .ca-help, .ca-guide-step) { padding-inline: 16px; }

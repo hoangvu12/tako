@@ -135,8 +135,6 @@ export function matchRank(text: string, query: string, scattered = true): number
   return 3;
 }
 
-/** The apps a search finds: the exact name, then names that hold the query, then what the apps do, the well-known ones
- * and Tako's own first in each. Names that only have its letters in order show when nothing else does. */
 export function searchApps(entries: readonly AppEntry[], query: string): AppEntry[] {
   const wanted = query.trim().toLowerCase();
   const hits = entries.flatMap((entry, index) => {

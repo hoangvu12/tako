@@ -15,7 +15,6 @@ const MAIL_LABELS: FormWords["labels"] = {
   host: "connectApps.mail.server", port: "email.port", username: "connectApps.mail.user", email: "connectApps.mail.user", password: "connectApps.mail.password",
   tls: "connectApps.mail.tls", TLS: "connectApps.mail.requireTls", validateCertificates: "connectApps.mail.certificate",
 };
-/** The mail apps ask in the words Tako's own Email uses, and IMAP starts on the port and encryption nearly every host has. */
 const MAIL_FORMS: Partial<Record<string, FormWords>> = {
   imap: { labels: MAIL_LABELS, placeholders: { password: "connectApps.mail.passwordHint" }, start: { port: "993", tls: true, validateCertificates: true }, hint: "connectApps.mail.checked" },
   smtp: { labels: MAIL_LABELS, placeholders: { password: "connectApps.mail.passwordHint" }, hint: "connectApps.mail.checked" },
@@ -58,7 +57,6 @@ export function HelpText({ text }: { text: string }) {
   );
 }
 
-/** The app's fields in the order they are drawn: a port sits beside its host, switches come last. */
 function inOrder(fields: readonly AppField[]): AppField[] {
   const port = fields.some((field) => field.name === "host") ? fields.find((field) => field.name === "port") : undefined;
   const typed = fields.filter((field) => field.kind !== "yes-no" && field !== port).flatMap((field) => field.name === "host" && port ? [field, port] : [field]);

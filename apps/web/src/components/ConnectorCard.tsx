@@ -278,8 +278,6 @@ const CONNECTOR_PRIMARY = cn(CONNECTOR_BUTTON, "bg-ink text-app hover:bg-[color-
 const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:bg-ink/10");
 const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
-/** Grok's in-chat connector card: a 24px-round white sheet on a half-pixel ring, the app's 44px tile, its name and what
- * it is for, the action at the end, and a 12px note. */
 function ConnectorFrame({ state, label, tile, name, title, description, actions, note, children }: {
   state: "pending" | "settled";
   label: string;

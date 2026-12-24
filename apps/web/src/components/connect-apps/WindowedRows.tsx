@@ -4,16 +4,12 @@ const OVERSCAN = 4;
 
 export interface RowWindow { first: number; last: number }
 
-/** Which of `count` rows, each `pitch` tall, show in a scroller `viewport` tall, the list starting `top` px below its top edge. */
 export function rowWindow(count: number, pitch: number, top: number, viewport: number): RowWindow {
   const first = Math.min(count, Math.max(0, Math.floor(-top / pitch) - OVERSCAN));
   const last = Math.min(count, Math.max(first, Math.ceil((viewport - top) / pitch) + OVERSCAN));
   return { first, last };
 }
 
-/** A long list of rows of one height that draws only those in view plus a few either side; the box keeps the whole list's
- * height, so the scrollbar and everything after it stay put. A row already drawn is the same element on the next frame,
- * so scrolling renders only the rows that come into view. */
 export function WindowedRows<T extends { id: string }>({ items, pitch, scroller, render }: {
   items: readonly T[];
   pitch: number;

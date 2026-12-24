@@ -16,7 +16,6 @@ export interface Mailboxes {
 
 export const gmailBoxes = (accounts: readonly EmailAccountView[]): EmailAccountView[] => accounts.filter(({ address }) => GMAIL_ADDRESS.test(address));
 
-/** The mailboxes connected to Tako's own Email, which are Gmail's too when they are Gmail addresses. */
 export function useMailboxes(): Mailboxes {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();

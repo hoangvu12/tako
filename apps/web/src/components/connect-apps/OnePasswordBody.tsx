@@ -11,7 +11,6 @@ import { LinkRow, Pill } from "./AppRow";
 import { AccountRow, FormField, Note, SubmitRow } from "./detail-kit";
 import { Group } from "./window-parts";
 
-/** 1Password on its page: a service account token for one vault, then the vaults it reaches. */
 export function OnePasswordBody({ status, onChange, onManage }: {
   status: OnePasswordStatus | null;
   onChange: (status: OnePasswordStatus) => void;
@@ -43,7 +42,7 @@ export function OnePasswordBody({ status, onChange, onManage }: {
       <Group title={t("connectApps.accounts")} data-onepassword="">
         <AccountRow name="1Password" hint={problem ?? onePasswordSummary(status)} tone={problem ? "danger" : undefined} busy={busy !== null}
           leaving={t("settings.logins.onePassword.disconnectBody")} disconnectLabel={t("tokenApps.disconnect", { name: "1Password" })} onDisconnect={() => disconnectOnePassword(request).then(onChange)}>
-          <Pill label={busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")} words={[t("common.checking"), t("settings.logins.onePassword.refresh")]} disabled={busy !== null} onClick={() => void run("refresh", () => refreshOnePassword(request))} />
+          <Pill label={busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")} widthReservedFor={[t("common.checking"), t("settings.logins.onePassword.refresh")]} disabled={busy !== null} onClick={() => void run("refresh", () => refreshOnePassword(request))} />
         </AccountRow>
         {!phoneApp() && !elsewhere && <LinkRow label={t("connectApps.onePassword.manage")} onOpen={onManage} />}
       </Group>

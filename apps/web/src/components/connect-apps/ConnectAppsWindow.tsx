@@ -32,8 +32,7 @@ import "./connect-apps.css";
 export { prepareConnectApps } from "./use-apps";
 
 const NARROW = "(max-width: 639.98px)";
-// a card this long draws only the rows in view
-const WINDOW_FROM = 40;
+const WINDOWED_ROWS_MIN = 40;
 const TOAST_MS = 5_000;
 const isServersPage = (page: ConnectAppsPage) => page.kind === "detail" && (page.id === MCP_SERVERS_ID || page.id === CUSTOM_MCP);
 const isListed = (entry: AppEntry) => entry.kind !== "custom";
@@ -44,9 +43,22 @@ function listTitle(page: AppListPage, device?: string): string {
   return page.kind === "all" ? t("connectApps.allApps") : t(CATEGORY_LABEL[page.category]);
 }
 
-/** A list's rows by id, fixed when it is first drawn: later answers change a row's button, never its place. */
-interface Layout { key: string; mine: string[]; rest: string[] }
+interface FrozenRowOrder { key: string; mine: string[]; rest: string[] }
 interface Toast { kind: "success" | "error"; text: string }
+
+function useEscapeWhenFocusIsLost(onEscape: () => void) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const at = document.activeElement;
+      if (at && at !== document.body && at !== document.documentElement) return;
+      event.preventDefault();
+      onEscape();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onEscape]);
+}
 
 export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates }: {
   page: ConnectAppsPage;
@@ -68,12 +80,11 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const dialog = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const scrim = useDialogExit<HTMLDivElement>(".ca-dialog");
-  const layout = useRef<Layout | null>(null);
+  const layout = useRef<FrozenRowOrder | null>(null);
   const scrollOf = useRef(new WeakMap<ConnectAppsPage, number>());
   // back from Templates' arrow: the same window going back a page, so the dim stays and the page slides in from the left
   const [returning] = useState(takeConnectAppsReturn);
-  // the slide plays once, on arrival; a page swapped in later stays still
-  const [slideIn, setSlideIn] = useState(returning);
+  const [slidesOnArrival, setSlidesOnArrival] = useState(returning);
 
   const listPage: AppListPage = page.kind !== "detail" ? page : trail.findLast((past): past is AppListPage => past.kind !== "detail") ?? HOME;
   const trimmed = query.trim();
@@ -123,13 +134,11 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   }, [toast]);
 
   useEffect(() => setQuery(""), [nonce]);
-  // a page asked for by an id this catalog does not have (a link from the website) searches for it instead
   const missingId = page.kind === "detail" && ready && !detail && !isServersPage(page) ? page.id : null;
   useEffect(() => {
     if (!missingId) return;
     setQuery(missingId);
     go(HOME);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missingId]);
 
   const pick = (next: AppListPage) => { setQuery(""); go(next); };
@@ -167,7 +176,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     return { hint, tone, value, ...(action ? { action: { ...action, disabled: offline || action.disabled } } : {}) };
   };
   const row = (entry: AppEntry) => <AppRow key={entry.id} entry={entry} tile={compact ? 40 : 32} state={stateOf(entry)} dimmed={offline} onOpen={() => openEntry(entry)} />;
-  const rows = (list: AppEntry[]) => list.length > WINDOW_FROM ? <WindowedRows items={list} pitch={compact ? 66 : 52} scroller={scroller} render={row} /> : list.map(row);
+  const rows = (list: AppEntry[]) => list.length > WINDOWED_ROWS_MIN ? <WindowedRows items={list} pitch={compact ? 66 : 52} scroller={scroller} render={row} /> : list.map(row);
 
   const onListKey = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -191,21 +200,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     }
   };
 
-  // focus can drop to the page (the button pressed is gone, or the sign-in page took the window away and gave it back):
-  // Escape still closes the window then; inside it, onDialogKey answers
-  const closeNow = useRef(onClose);
-  closeNow.current = onClose;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const at = document.activeElement;
-      if (at && at !== document.body && at !== document.documentElement) return;
-      event.preventDefault();
-      closeNow.current();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useEscapeWhenFocusIsLost(onClose);
   const onDialogKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     if (event.key === "Escape") {
@@ -256,7 +251,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
         {unreadCard}
         {home && !connected.length && !unread && <EmptyList icon="plug" title={t("connectApps.nothingYet")} hint={t("connectApps.nothingYet.hint")} />}
         {connected.length > 0 && <Group title={t("apps.connected")} data-list="connected">{rows(connected)}</Group>}
-        {home && <Group tight={connected.length > 0}><LinkRow label={t("connectApps.ownServers")} value={apps.ownServers ? formatCount(apps.ownServers) : undefined} onOpen={openServers} data-own-servers="" /></Group>}
+        {home && <Group tight={connected.length > 0}><LinkRow label={t("connectApps.ownServers")} value={apps.ownServerCount ? formatCount(apps.ownServerCount) : undefined} onOpen={openServers} data-own-servers="" /></Group>}
         {rest.length > 0 && <Group title={home ? t("connectApps.popular") : appCount(rest.length)} data-list="apps">{rows(rest)}</Group>}
         {home && compact && (
           <Group title={t("connectApps.categories")}>
@@ -304,8 +299,8 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div ref={dialog} data-tour="apps-panel" role="dialog" aria-modal="true" aria-label={t("connectApps.title")} tabIndex={-1} className="ca-dialog"
-        data-compact={compact ? "" : undefined} data-wipe-in={slideIn ? "pop" : undefined} onKeyDown={onDialogKey}
-        onAnimationEnd={(event) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlideIn(false); }}>
+        data-compact={compact ? "" : undefined} data-wipe-in={slidesOnArrival ? "pop" : undefined} onKeyDown={onDialogKey}
+        onAnimationEnd={(event) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); }}>
         <div className="ca-layout">
           {nativeBar && (
             <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+10px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
@@ -314,7 +309,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             <Icon name="close" size={16} />
           </button>
           {!compact && (
-            <AppsRail at={searching ? null : listPage} connected={unread ? null : mine.length} total={listed.length} categories={categories} onPick={pick} onTemplates={onTemplates} />
+            <AppsRail at={searching ? null : listPage} connectedCount={unread ? null : mine.length} total={listed.length} categories={categories} onPick={pick} onTemplates={onTemplates} />
           )}
           <div className="ca-panel">
             <header className="ca-title">

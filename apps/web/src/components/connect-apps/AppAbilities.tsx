@@ -17,7 +17,6 @@ export const EFFECT_LABEL: Record<AppEffect, LocaleKey> = {
 
 const SHOWN = 12;
 
-/** What bots can do with an app: one folded line with its count, opening to a search and the list. */
 export function AppAbilities({ app, name }: { app: string; name: string }) {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [actions, setActions] = useState<AppActionListing[] | null>(null);

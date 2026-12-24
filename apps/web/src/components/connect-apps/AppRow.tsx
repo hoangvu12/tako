@@ -18,24 +18,22 @@ function GlyphTile({ name, paint, size }: { name: IconName; paint: string; size:
   );
 }
 
-/** `words`: what else the button can say, so it is as wide as the longest of them from the start. */
 export interface PillAction extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   label: string;
-  words?: readonly string[];
+  widthReservedFor?: readonly string[];
   tone?: "primary" | "danger" | "quiet";
 }
 
-export function Pill({ label, words = [], tone, ...button }: PillAction) {
+export function Pill({ label, widthReservedFor = [], tone, ...button }: PillAction) {
   return (
     <button type="button" className="ca-pill" data-tone={tone} {...button}>
-      {[...new Set([label, ...words])].map((word) => <span key={word} aria-hidden={word === label ? undefined : true}>{word}</span>)}
+      {[...new Set([label, ...widthReservedFor])].map((word) => <span key={word} aria-hidden={word === label ? undefined : true}>{word}</span>)}
     </button>
   );
 }
 
 export type HintTone = "warn" | "danger";
 
-/** Where an app stands: the line under its name, a value, and the one thing to do. */
 export interface RowState { hint?: string; tone?: HintTone; value?: string; action?: PillAction }
 
 export function RowWords({ name, hint, tone, hintId }: { name: ReactNode; hint?: ReactNode; tone?: HintTone; hintId?: string }) {
@@ -64,7 +62,6 @@ export function AppRow({ entry, state, tile, dimmed = false, onOpen }: { entry: 
   );
 }
 
-/** A one-line row that leads somewhere. */
 export function LinkRow({ label, value, onOpen, ...rest }: { label: string; value?: string; onOpen: () => void } & Record<`data-${string}`, string | undefined>) {
   return (
     <button type="button" className="ca-row ca-row-link" data-one="" onClick={onOpen} {...rest}>

@@ -21,11 +21,10 @@ function logoIcon(...names: string[]): AppEntry["icon"] {
   return logo ? { image: logo.src, padded: logo.padded } : {};
 }
 
-/** Their pictures are these letters set small, which our tile draws at a readable size. */
-const LETTERS = new Set(["imap", "smtp"]);
+const DRAWN_AS_LETTERS = new Set(["imap", "smtp"]);
 
 export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website">): AppEntry["icon"] {
-  if (LETTERS.has(listing.id)) return {};
+  if (DRAWN_AS_LETTERS.has(listing.id)) return {};
   const known = logoIcon(listing.id, listing.label);
   return known.image ? known : { logo: appLogoAddress(listing.id), domain: listingDomain(listing.website), padded: true };
 }

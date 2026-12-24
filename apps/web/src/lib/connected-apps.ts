@@ -69,7 +69,6 @@ const subscribe = (watch: () => void) => {
   return () => { watchers.delete(watch); };
 };
 
-/** The accounts of the device whose bot or settings this is drawn for. */
 export function useConnectedApps(of?: string): ConnectedApps {
   const shown = useOtherDevice()?.id ?? THIS_DEVICE;
   const device = of ?? shown;
