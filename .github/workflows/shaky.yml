@@ -1,0 +1,44 @@
+name: shaky
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shaky
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      files: ${{ steps.files.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: files
+        run: echo "files=$(node scripts/testing/repeat-listed.mjs)" >> "$GITHUB_OUTPUT"
+
+  repeat:
+    needs: list
+    name: ${{ matrix.file }}
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        file: ${{ fromJSON(needs.list.outputs.files) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/nightly-tree
+      - working-directory: src
+        env:
+          DUSK_VITEST_E2E: all
+          FILE: ${{ matrix.file }}
+        run: node scripts/testing/repeat-listed.mjs "$FILE"

@@ -177,13 +177,22 @@ regression that breaks a whole fixture (six listed tests share
 Linux shard past its 25-minute cap, and a timed-out job loses the failing
 tests' annotations and this summary. The cost: a real flake listed after a
 broken test in the same file is not retried in that run. A listed
-test that needed a retry is written to the vitest job's summary and raised as
-a warning annotation (`scripts/testing/ci-retry-summary.mjs`), so a flake
-that passed is still seen. Fix the test, then delete its entry;
+test that needed a retry is written to the job's summary as SHAKY with its
+first error and raised as a warning annotation
+(`scripts/testing/ci-retry-summary.mjs`), so a flake that passed is still seen.
+An expired entry gives no retry. Fix the test, then delete its entry;
 `scripts/testing/ci-retry-list.test.ts` fails on an entry whose test no longer
 exists, and on an entry past its `expires` date, so the list cannot grow
 forever: fix the test, or renew the entry with new evidence and new dates.
-New entries get 60 days. To find candidates, run
+New entries get 14 days.
+
+A red test that is not listed keeps its job red. The job runs what was red once
+more (`vp test run --last-failed`) and says SHAKY in its summary when that is
+green: a sign to look for the cause, never a pass. Once a day the `shaky`
+workflow runs every listed test 20 times on main without retries and writes
+how often each was red.
+
+To find candidates, run
 `node scripts/testing/ci-retry-candidates.mjs --repo <owner/repo> --since <date> --until <date>`
 (read-only, through `gh api`): it reads every rerun's earlier attempts and
 lists the tests that failed and then passed on a later attempt of the same
