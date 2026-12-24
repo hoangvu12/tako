@@ -24,6 +24,8 @@ function createComputerUse({ prefs, server, log }) {
   let use = null;
   let lastGuardGone = Promise.resolve();
 
+  const tellServer = (chats) => { try { server()?.postMessage({ type: COMPUTER_USE_STOPPED, chats }); } catch {} };
+
   function startUse() {
     const closing = new AbortController();
     const guard = startGuard({
@@ -35,7 +37,7 @@ function createComputerUse({ prefs, server, log }) {
         working.clear();
         finish();
         log(`computer use: stopped (${by})`);
-        try { server()?.postMessage({ type: COMPUTER_USE_STOPPED, chats }); } catch {}
+        tellServer(chats);
       },
     });
     const bar = showInUseBar({
@@ -65,10 +67,13 @@ function createComputerUse({ prefs, server, log }) {
   const stop = () => use?.guard.stop();
   powerMonitor.on("lock-screen", stop);
   powerMonitor.on("suspend", stop);
-  app.on("before-quit", stop);
 
   return {
     stop,
+    quit() {
+      tellServer([...working.keys()]);
+      stop();
+    },
     state: () => ({ unavailable: isLocked() ? "locked" : null }),
     async begin({ call, chat, turn, bot, real }) {
       await lastGuardGone;
@@ -101,10 +106,11 @@ function createComputerUse({ prefs, server, log }) {
   };
 }
 
-/** `stop` is for the end of the server's process, whose bots nobody else would stop. */
+/** `stop` is for the end of the server's process, whose bots nobody else would stop. `quit` is for the app's end, before it
+ * ends the server, which still has to write down that these chats are asked again. */
 export function addComputerUse(commands, deps) {
   let computerUse = null;
   const ready = () => (computerUse ??= createComputerUse(deps));
   if (isSupported) for (const action of ["state", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
-  return { stop: () => computerUse?.stop() };
+  return { stop: () => computerUse?.stop(), quit: () => computerUse?.quit() };
 }

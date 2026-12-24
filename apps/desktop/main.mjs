@@ -2568,7 +2568,7 @@ ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (
 void app.whenReady().then(() => { companionWake.watchPower(powerMonitor); });
 void app.whenReady().then(() => installSessionEndFlush({ app, windows: () => BrowserWindow.getAllWindows(), powerMonitor, flusher: browsersFlush, quit: () => app.quit(), log: slog, onSessionEnd: () => { windowsSessionEnding = true; } }));
 app.on("before-quit", (e) => {
-  talk.close(); pointAndChat.close(); ambientSurfaces.close();
+  talk.close(); pointAndChat.close(); ambientSurfaces.close(); computerUse.quit();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
   ownServers.close();
