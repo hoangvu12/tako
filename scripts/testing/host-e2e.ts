@@ -12,7 +12,6 @@ export const HOST_E2E: Readonly<Record<string, string>> = {
   "apps/server/headless-cli.e2e.test.ts": "the dusk command line as a real process on each OS",
   "apps/server/setup-import.e2e.test.ts": "importing through links, which Windows makes as junctions",
   "apps/server/voice-notes.e2e.test.ts": "the built-in Mac voices",
-  "apps/server/winuse.e2e.test.ts": "whether winuse is installed on this PC, which only Windows can answer",
   "scripts/testing/local-browser.e2e.test.ts": "native Mac browsing without a VPS or container commands, with opt-in headless binaries",
 };
 

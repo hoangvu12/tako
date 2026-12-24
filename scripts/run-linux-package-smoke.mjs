@@ -5,7 +5,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const prefixName = "dusk-linux-smoke-runtime-";
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function cleanupRuntime(directory) {
@@ -26,124 +25,28 @@ const appImages = readdirSync(path.join(root, "release")).filter((name) => name.
 if (appImages.length !== 1) {
   throw new Error(`[run-linux-package-smoke] expected exactly one AppImage, found ${appImages.length}`);
 }
-const [appImage] = appImages;
+const unpacked = path.join(root, "release", "linux-unpacked", "duskbot");
+const appImage = path.join(root, "release", appImages[0]);
+const installedDeb = process.env.DUSK_SMOKE_INSTALLED_DEB === "1" ? ["/opt/dusk-bot/duskbot"] : [];
 
-const executables = [
-  path.join(root, "release", "linux-unpacked", "duskbot"),
-  path.join(root, "release", appImage),
+const lanes = [
+  ...[unpacked, appImage, ...installedDeb].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
+  // a desktop watchdog or package manager sends SIGTERM to Electron itself, not a window close
+  { name: "SIGTERM", executable: appImage, env: { DUSK_SMOKE_SIGNAL_SHUTDOWN: "1" } },
+  // SIGKILL bypasses Electron's quit hooks: a stale data-directory lease must not strand the next launch
+  { name: "hard-death", executable: unpacked, env: { DUSK_SMOKE_HARD_DEATH: "1" } },
+  { name: "wayland", executable: unpacked, env: { DUSK_SMOKE_WAYLAND: "1" } },
 ];
-if (process.env.DUSK_SMOKE_INSTALLED_DEB === "1") {
-  executables.push("/opt/dusk-bot/duskbot");
-}
 
-for (const executable of executables) {
-  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), prefixName));
-  chmodSync(runtimeDirectory, 0o700);
-  const bundled = spawnSync(
-    "dbus-run-session",
-    ["--", "xvfb-run", "-a", process.execPath, path.join(root, "scripts", "smoke-linux-package.mjs")],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        XDG_RUNTIME_DIR: runtimeDirectory,
-        DUSK_SMOKE_BUNDLED_CUA: "1",
-        DUSK_SMOKE_EXECUTABLE: executable,
-      },
-      stdio: "inherit",
-    },
-  );
-  if (bundled.error) throw bundled.error;
-  if (bundled.status !== 0) {
-    console.error(`[run-linux-package-smoke] bundled runtime kept at ${runtimeDirectory}`);
-    process.exitCode = bundled.status ?? 1;
-    break;
-  }
-  await cleanupRuntime(runtimeDirectory);
-}
-
-// A desktop watchdog or package manager sends SIGTERM to Electron itself,
-// not a synthetic window close. Exercise that path against the real bundled
-// AppImage and require the same descriptor/runtime cleanup.
-if (process.exitCode === undefined) {
-  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), prefixName));
-  chmodSync(runtimeDirectory, 0o700);
-  const signalShutdown = spawnSync(
-    "dbus-run-session",
-    ["--", "xvfb-run", "-a", process.execPath, path.join(root, "scripts", "smoke-linux-package.mjs")],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        XDG_RUNTIME_DIR: runtimeDirectory,
-        DUSK_SMOKE_BUNDLED_CUA: "1",
-        DUSK_SMOKE_SIGNAL_SHUTDOWN: "1",
-        DUSK_SMOKE_EXECUTABLE: path.join(root, "release", appImage),
-      },
-      stdio: "inherit",
-    },
-  );
-  if (signalShutdown.error) throw signalShutdown.error;
-  if (signalShutdown.status !== 0) {
-    console.error(`[run-linux-package-smoke] SIGTERM runtime kept at ${runtimeDirectory}`);
-    process.exitCode = signalShutdown.status ?? 1;
-  } else {
-    await cleanupRuntime(runtimeDirectory);
-  }
-}
-
-// SIGKILL bypasses Electron's quit hooks. Exercise a real packaged restart so
-// stale parent/utility-process data leases cannot strand the next launch.
-if (process.exitCode === undefined) {
-  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), prefixName));
-  chmodSync(runtimeDirectory, 0o700);
-  const hardDeath = spawnSync(
-    "dbus-run-session",
-    ["--", "xvfb-run", "-a", process.execPath, path.join(root, "scripts", "smoke-linux-package.mjs")],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        XDG_RUNTIME_DIR: runtimeDirectory,
-        DUSK_SMOKE_HARD_DEATH: "1",
-        DUSK_SMOKE_EXECUTABLE: path.join(root, "release", "linux-unpacked", "duskbot"),
-      },
-      stdio: "inherit",
-    },
-  );
-  if (hardDeath.error) throw hardDeath.error;
-  if (hardDeath.status !== 0) {
-    console.error(`[run-linux-package-smoke] hard-death runtime kept at ${runtimeDirectory}`);
-    process.exitCode = hardDeath.status ?? 1;
-  } else {
-    await cleanupRuntime(runtimeDirectory);
-  }
-}
-
-if (process.exitCode === undefined) for (const lane of [
-  { name: "x11-overlay-free-crash-retry", wayland: false, blocked: false },
-  { name: "wayland-safety-block", wayland: true, blocked: true },
-]) {
-  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), prefixName));
-  if (
-    path.dirname(runtimeDirectory) !== path.resolve(tmpdir()) ||
-    !path.basename(runtimeDirectory).startsWith(prefixName)
-  ) {
-    throw new Error(`[run-linux-package-smoke] unexpected temporary path: ${runtimeDirectory}`);
-  }
-
+for (const lane of lanes) {
+  const runtimeDirectory = mkdtempSync(path.join(tmpdir(), "dusk-linux-smoke-runtime-"));
   chmodSync(runtimeDirectory, 0o700);
   const result = spawnSync(
     "dbus-run-session",
     ["--", "xvfb-run", "-a", process.execPath, path.join(root, "scripts", "smoke-linux-package.mjs")],
     {
       cwd: root,
-      env: {
-        ...process.env,
-        XDG_RUNTIME_DIR: runtimeDirectory,
-        DUSK_SMOKE_WAYLAND: lane.wayland ? "1" : "0",
-        DUSK_SMOKE_LINUX_CUA_BLOCKED: lane.blocked ? "1" : "0",
-      },
+      env: { ...process.env, ...lane.env, XDG_RUNTIME_DIR: runtimeDirectory, DUSK_SMOKE_EXECUTABLE: lane.executable },
       stdio: "inherit",
     },
   );

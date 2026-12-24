@@ -48,21 +48,14 @@ test("an empty child frame never inherits the native main frame's local origin",
 
 test("localOnly answers the local page and refuses a remote one by name", async () => {
   lo.setLocalOrigin("http://127.0.0.1:8799");
-  const handler = lo.localOnly("screen:frame", async (_event, x) => `frame:${x}`);
-  assert.equal(await handler(from("http://127.0.0.1:8799/"), 1), "frame:1");
-  assert.throws(() => handler(from("https://mini.example/"), 1), /screen:frame is only available while using the local server/);
-  const sync = lo.localOnlySync("screen:preview-intent", (event) => { event.returnValue = "ok"; });
-  const remote = from("https://mini.example/");
-  sync(remote);
-  assert.equal(remote.returnValue, false);
-  const local = from("http://127.0.0.1:8799/");
-  sync(local);
-  assert.equal(local.returnValue, "ok");
+  const handler = lo.localOnly("desktop:pick-folder", async (_event, x) => `folder:${x}`);
+  assert.equal(await handler(from("http://127.0.0.1:8799/"), 1), "folder:1");
+  assert.throws(() => handler(from("https://mini.example/"), 1), /desktop:pick-folder is only available while using the local server/);
 
   const openExternal = lo.localOnly("desktop:open-external", async (_event, url) => `opened:${url}`);
-  assert.equal(await openExternal(local, "https://example.com"), "opened:https://example.com");
+  assert.equal(await openExternal(from("http://127.0.0.1:8799/"), "https://example.com"), "opened:https://example.com");
   assert.throws(
-    () => openExternal(remote, "https://example.com"),
+    () => openExternal(from("https://mini.example/"), "https://example.com"),
     /desktop:open-external is only available while using the local server/,
   );
 });

@@ -16,8 +16,8 @@ directories:
   buildResources: build
   output: release
 
-# electron-builder makes copied directories group-writable by default. The
-# Linux CUA trust boundary requires root-owned package ancestors to be 0755.
+# electron-builder makes copied directories group-writable by default; the
+# folders of programs the app starts must be 0755.
 afterPack: ./scripts/after-pack.mjs
 
 files:
@@ -113,13 +113,6 @@ mac:
   extraResources:
     - from: apps/desktop/resources/Tako Speech.app
       to: Tako Speech.app
-    # CUA must live outside ASAR. prepare-cua stages the signed executable and
-    # a self-contained JS/native SDK bundle selected for macOS arm64.
-    # ${arch} resolves per built arch — each bundle carries its own natives
-    - from: dist-native/${arch}/cua-driver
-      to: cua-driver
-    - from: dist-native/${arch}/cua-sdk
-      to: cua-sdk
     - from: dist-native/cloudflared/darwin-${arch}/cloudflared
       to: cloudflared/cloudflared
     # The bots' browser is not in the Mac installer: scripts/pack-browser-part.mjs signs and zips it for the release
@@ -136,9 +129,7 @@ mac:
   extendInfo:
     NSMicrophoneUsageDescription: The microphone is used for voice dictation into the composer.
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
-    NSAccessibilityUsageDescription: Accessibility is used when you let a bot control this Mac.
-    NSScreenCaptureUsageDescription: Screen Recording lets bots see this Mac before acting.
-    NSAppleEventsUsageDescription: Automation lets Tako open Terminal and lets bots control the apps you allow.
+    NSAppleEventsUsageDescription: Automation lets Tako open Terminal.
     NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (dusk-bot-notes.json), so it comes in by itself.
   # Notarization runs manually after the build (notarytool + staple),
   # mirroring the BlueyLite ship_release.sh flow.
@@ -227,11 +218,7 @@ linux:
   maintainer: Tako <hoangvu12@users.noreply.github.com>
   vendor: Tako
   syncDesktopName: true
-  # The reviewed x64 CLI runtime is staged before packaging and remains
-  # outside ASAR so executable modes and adjacent sidecars are preserved.
   extraResources:
-    - from: dist-native/cua-linux-x64
-      to: cua-linux-x64
     - from: dist-native/cloudflared/linux-x64/cloudflared
       to: cloudflared/cloudflared
     - from: dist-native/browser/linux-x64
@@ -258,7 +245,7 @@ deb:
   # default shared-library dependencies.
   fpm: ["--depends", "apparmor"]
   # dpkg can preserve legacy directory modes during an upgrade. This
-  # idempotent hook repairs only the exact package-owned CUA path.
+  # idempotent hook repairs only the package's own folders.
   afterInstall: build/linux-after-install.sh
   afterRemove: build/linux-after-remove.sh
 

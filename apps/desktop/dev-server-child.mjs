@@ -2,7 +2,7 @@ import net from "node:net";
 import { UTILITY_NAMES } from "./utility-names.mjs";
 
 // `pnpm dev:app` (DUSK_DEV_OWN_SERVER=1): a source checkout runs the harness as this app's own utility child, the way
-// the packaged app does, so the local computer grant reaches it over the child's private port and nowhere else.
+// the packaged app does, so what only the app's own server gets reaches it over the child's private port and nowhere else.
 export const DEV_OWN_SERVER = "DUSK_DEV_OWN_SERVER";
 const QUICK_EXIT_MS = 10_000;
 const MAX_QUICK_EXITS = 5;
@@ -30,14 +30,14 @@ export async function portTaken(port, host = "127.0.0.1") {
 
 export function devServerConflictMessage(port) {
   return `127.0.0.1:${port} already has a server on it, most likely a separate \`pnpm dev:server\`. ` +
-    "That server is not this app's own child, so it cannot use This Mac, and the app will not attach to it.\n\n" +
-    "Stop it and run `pnpm dev:app` again, or keep it and use `pnpm dev:desktop` (This Mac stays unavailable there).";
+    "That server is not this app's own child, so bots can't use this computer's apps through it, and the app will not attach to it.\n\n" +
+    "Stop it and run `pnpm dev:app` again, or keep it and use `pnpm dev:desktop` (bots can't use this computer's apps there).";
 }
 
-/** `fork(entry, args, options)` is Electron's utilityProcess.fork; `grant(proc, isCurrent)` hands a spawned child this
- * computer. A child that dies is started again; one that keeps dying right away stops after a few tries (`gaveUp`). */
+/** `fork(entry, args, options)` is Electron's utilityProcess.fork; `spawned(proc)` hands a child what only the
+ * app's own server gets. A child that dies is started again; one that keeps dying right away stops after a few tries (`gaveUp`). */
 export function createDevServerChild({
-  fork, entry, env, grant, taken = portTaken, port, conflict = () => {}, gaveUp = () => {}, log = () => {},
+  fork, entry, env, spawned, taken = portTaken, port, conflict = () => {}, gaveUp = () => {}, log = () => {},
   restartDelayMs = 1_000, stopTimeoutMs = 6_500, now = Date.now,
 }) {
   let current = null;
@@ -57,7 +57,7 @@ export function createDevServerChild({
     exited = new Promise((resolve) => { markExited = resolve; });
     proc.once("spawn", () => {
       log(`dev server pid=${proc.pid} port=${port}`);
-      if (proc === current) grant(proc, (child) => child === current);
+      if (proc === current) spawned(proc);
     });
     proc.once("exit", (code) => {
       markExited();

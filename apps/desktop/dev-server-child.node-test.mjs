@@ -4,13 +4,9 @@ import net from "node:net";
 import test from "node:test";
 
 import { createDevServerChild, devOwnServerWanted, portTaken, watchServerSource } from "./dev-server-child.mjs";
-import { createLocalComputerGrant, LOCAL_COMPUTER_GRANT } from "./local-computer-grant.mjs";
-
-const READY = { mode: "standalone", socketPath: "/x.sock", mcpCommand: "/cua-driver", mcpArgs: ["mcp"], mcpEnv: {} };
 
 function harness({ taken = false, ...options } = {}) {
   const forked = [];
-  const grant = createLocalComputerGrant({ connection: () => READY });
   const fork = (entry, args, forkOptions) => {
     const proc = Object.assign(new EventEmitter(), {
       pid: 100 + forked.length, entry, forkOptions, sent: [], killed: false,
@@ -23,9 +19,9 @@ function harness({ taken = false, ...options } = {}) {
   };
   const child = createDevServerChild({
     fork, entry: "/repo/server/dev-server.ts", env: { DUSK_PORT: "8871" }, port: 8871,
-    grant: (proc, isCurrent) => grant.attach(proc, isCurrent), taken: async () => taken, restartDelayMs: 1, ...options,
+    spawned: (proc) => proc.postMessage("the app's keys"), taken: async () => taken, restartDelayMs: 1, ...options,
   });
-  return { child, forked, grant };
+  return { child, forked };
 }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -35,23 +31,20 @@ test("only in a source checkout that asked for it", () => {
   assert.equal(devOwnServerWanted({}, false), false);
 });
 
-test("the dev server child the app forks is granted this computer, and a restarted one takes over the grant", async () => {
-  const { child, forked, grant } = harness();
+test("the dev server child the app forks is handed what only the app's own server gets, and so is a restarted one", async () => {
+  const { child, forked } = harness();
   assert.equal(await child.start(), true);
   await tick();
   const [first] = forked;
   assert.equal(first.entry, "/repo/server/dev-server.ts");
   assert.deepEqual(first.forkOptions.execArgv, ["--experimental-strip-types"]);
-  assert.deepEqual(first.sent, [{ type: LOCAL_COMPUTER_GRANT, connection: READY }]);
+  assert.deepEqual(first.sent, ["the app's keys"]);
 
   first.emit("exit", 1);
   await tick();
   const second = forked[1];
   assert.ok(second, "a child that died is started again");
-  assert.deepEqual(second.sent, [{ type: LOCAL_COMPUTER_GRANT, connection: READY }]);
-  grant.changed();
-  assert.equal(first.sent.length, 1, "the dead child hears nothing more");
-  assert.equal(second.sent.length, 2);
+  assert.deepEqual(second.sent, ["the app's keys"]);
   assert.equal(child.current(), second);
 });
 

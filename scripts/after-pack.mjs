@@ -1,6 +1,5 @@
 import { chmod, lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { LICENSE_FILES } from "./cua-linux-release.mjs";
 import {
   executableTarget,
   verifyCloudflaredExecutable,
@@ -45,9 +44,9 @@ async function validateCloudflared(resources, platform, required) {
   try {
     await lstat(root);
   } catch (error) {
-    // Unit fixtures for the older CUA-only hook do not carry every packaged
-    // resource. A real electron-builder context must fail closed because its
-    // copier only warns when an extraResources `from` path is missing.
+    // Unit fixtures do not carry every packaged resource. A real
+    // electron-builder context must fail closed because its copier only warns
+    // when an extraResources `from` path is missing.
     if (error?.code === "ENOENT" && !required) return;
     throw error;
   }
@@ -129,16 +128,5 @@ export default async function afterPack(context) {
 
   if (context.electronPlatformName !== "linux") return;
 
-  const cuaRoot = path.join(resources, "cua-linux-x64");
-  const licenses = path.join(cuaRoot, "licenses");
-  for (const directory of [context.appOutDir, resources, cuaRoot, licenses]) {
-    await requireRealDirectory(directory);
-  }
-  for (const executable of ["cua-driver", "cua-cursor-theme"]) {
-    await requireRegularFile(path.join(cuaRoot, executable), 0o755);
-  }
-  await requireRegularFile(path.join(cuaRoot, "release.json"), 0o644);
-  for (const license of LICENSE_FILES) {
-    await requireRegularFile(path.join(licenses, license), 0o644);
-  }
+  for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
 }

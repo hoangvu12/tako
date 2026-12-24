@@ -128,7 +128,7 @@ describe("the pin", () => {
 
   it("stages both mac arches and x64 elsewhere", () => {
     expect(targetsFor("darwin", {})).toEqual([{ platform: "darwin", arch: "arm64" }, { platform: "darwin", arch: "x64" }]);
-    expect(targetsFor("darwin", { DUSK_CUA_ARCHES: "arm64", DUSK_CUA_ARCHES_PARTIAL: "1" })).toEqual([{ platform: "darwin", arch: "arm64" }]);
+    expect(targetsFor("darwin", { DUSK_MAC_ARCHES: "arm64", DUSK_MAC_ARCHES_PARTIAL: "1" })).toEqual([{ platform: "darwin", arch: "arm64" }]);
     expect(targetsFor("linux", {})).toEqual([{ platform: "linux", arch: "x64" }]);
     // The Docker build stages the image's CPU, which need not be the build host's (linux/arm64 under buildx).
     expect(targetsFor("linux", { DUSK_DUCKDB_ARCH: "arm64" })).toEqual([{ platform: "linux", arch: "arm64" }]);

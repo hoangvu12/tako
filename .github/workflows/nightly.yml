@@ -370,14 +370,13 @@ jobs:
         env:
           ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          DUSK_CUA_ARCHES: arm64
-          DUSK_CUA_ARCHES_PARTIAL: "1"
+          DUSK_MAC_ARCHES: arm64
+          DUSK_MAC_ARCHES_PARTIAL: "1"
         run: |
           node .github/nightly/skip-static-gates.mjs
           pnpm package:prepare
           node scripts/prepare-browser.mjs --target darwin-arm64
           pnpm build:speech
-          pnpm build:cua
           node scripts/pack-browser-part.mjs --target darwin-arm64 ${{ steps.published.outputs.reuse }}
           pnpm exec electron-builder --config build/electron-builder.yml --mac dmg:arm64 zip:arm64 --publish never \
             -c.mac.identity=- -c.dmg.sign=false
