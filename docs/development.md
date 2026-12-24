@@ -257,7 +257,7 @@ out of its commits and screenshots.
 
 See [CI](ci.md) for the workflows and how to reproduce a failing test job.
 
-A `pre-push` hook installed by `pnpm install` checks the files a push changes, in seconds: lint, the locale check when a catalog changed, and the size and vocabulary guards when a source they read changed. Typecheck and the suite stay in CI. A checkout without dependencies checks nothing and lets the push go. `git push --no-verify` skips it once; `DUSK_SKIP_HOOKS=1` skips it for a session.
+A `pre-push` hook refuses a push that leaves a conflict marker, a missing German server line, a source file over its size or source hashes recorded before a release (`scripts/guards.mjs`). It needs no installed packages. `git push --no-verify` skips it once.
 
 Provider fakes under `apps/server/testing/fake-*.ts` must stay dependency-free: they run as bare subprocesses and at least one is copied out of the repo by a test, so a relative import from the repo dies at link time. `apps/server/testing/fakes-self-contained.test.ts` enforces it.
 
@@ -280,7 +280,7 @@ By contributing you agree your contributions are licensed under the
 
 The host is being split into modules under `apps/server/host/` (rules in
 `apps/server/host/README.md`) and `apps/server/routes/` (`apps/server/routes/README.md`).
-Two tests keep it from growing back: `scripts/testing/file-size-ratchet.test.ts`
+Two tests keep it from growing back: `scripts/file-size-limits.mjs`
 lists every source file over 1,000 lines and only lets a count go down, and
 `scripts/testing/index-route-ratchet.test.ts` counts the route guards left in
 index.ts. A move changes no behaviour (review it with

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const ROOT = new URL("../", import.meta.url);
-const SIZES = "scripts/testing/file-size-ratchet.test.ts";
+const SIZES = "scripts/file-size-limits.mjs";
 const ROUTES = "scripts/testing/index-route-ratchet.test.ts";
 const LISTED_FROM = 1000;
 

@@ -1,0 +1,55 @@
+// The checks that need no installed packages, on what a commit changes since it left main:
+//   node scripts/guards.mjs <main> <commit>
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { isCounted, sizeProblem } from "./file-size-limits.mjs";
+
+const LOCALES = "apps/web/src/locales";
+const HASHES = `${LOCALES}/source-hashes.json`;
+const options = { encoding: "utf8", maxBuffer: 1 << 28 };
+const git = (...args) => execFileSync("git", args, options);
+
+function leftoverMarkers(base, commit) {
+  const { stdout } = spawnSync("git", ["diff", "--check", base, commit], options);
+  return stdout.split("\n").filter((line) => line.endsWith(": leftover conflict marker"));
+}
+
+function missingGerman(read) {
+  const german = JSON.parse(read(`${LOCALES}/de.json`));
+  return Object.keys(JSON.parse(read(`${LOCALES}/en.json`)))
+    .filter((key) => key.startsWith("server.") && !Object.hasOwn(german, key))
+    .map((key) => `${LOCALES}/de.json: no German line for ${key}`);
+}
+
+function earlyHashes(readBase, read) {
+  const version = (text) => JSON.parse(text).version;
+  if (version(readBase("package.json")) !== version(read("package.json"))) return [];
+  const [before, after] = [readBase(HASHES), read(HASHES)].map((text) => JSON.parse(text).locales);
+  const english = JSON.parse(read(`${LOCALES}/en.json`));
+  const current = (key) => createHash("sha256").update(english[key] ?? "").digest("hex");
+  const refreshed = (code, key) => before[code]?.[key] !== undefined && before[code][key] !== current(key) && after[code]?.[key] === current(key);
+  const early = [...new Set([...Object.keys(before), ...Object.keys(after)])].some((code) =>
+    [...new Set([...Object.keys(before[code] ?? {}), ...Object.keys(after[code] ?? {})])]
+      .some((key) => before[code]?.[key] !== after[code]?.[key] && !refreshed(code, key)));
+  return early ? [`${HASHES}: hashes are recorded at a release only; take main's file back (git checkout <main> -- ${HASHES})`] : [];
+}
+
+export function problemsOf(main, commit) {
+  const base = git("merge-base", main, commit).trim();
+  const changed = git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, commit).split("\0").filter(Boolean);
+  const reader = (rev) => (file) => git("show", `${rev}:${file}`);
+  const read = reader(commit);
+  const problems = leftoverMarkers(base, commit);
+  if (problems.length > 0) return problems;
+  return [
+    ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
+    ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
+    ...(changed.includes(HASHES) ? earlyHashes(reader(base), read) : []),
+  ];
+}
+
+if (import.meta.main) {
+  const problems = problemsOf(process.argv[2], process.argv[3]);
+  for (const problem of problems) console.error(problem);
+  if (problems.length > 0) process.exitCode = 1;
+}
