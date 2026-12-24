@@ -115,8 +115,8 @@ describe("a default account chosen on another device reaches Laptop C", () => {
 
   it("where a bot keeps the app's own server it used, until that server is removed", async () => {
     for (const name of ["linear", "linear-2"]) {
-      const { status, body } = await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.linear.app/mcp", enabled: true } });
-      expect(status, JSON.stringify(body)).toBeLessThan(300);
+      expect((await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.linear.app/mcp" } })).status).toBe(201);
+      expect((await api(laptopC, `/api/mcp/servers/${name}`, { method: "PATCH", body: { enabled: true } })).status).toBe(200);
     }
     await takeDefault("mcp-linear", "linear-2");
     expect(await writersPick("mcp-linear")).toBe("linear");
