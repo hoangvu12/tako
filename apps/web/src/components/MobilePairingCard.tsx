@@ -3,6 +3,7 @@ import { ChevronLeft, CircleAlert, Clock, Globe, Laptop, Link, Smartphone } from
 import { PairingQr } from "./PairingQr";
 
 import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../../../packages/shared/mobile-link";
+import { useRereadOn } from "@/lib/list-changes";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
 import { copyText, useCopyFeedback } from "@/lib/copy-text";
@@ -125,6 +126,8 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
     void loadDevices(epoch);
     return () => { generation.current += 1; };
   }, [loadDevices, remote]);
+
+  useRereadOn(["phones"], () => void loadDevices(generation.current));
 
   // the link screen makes its code as soon as it is up, the first time included
   useEffect(() => {

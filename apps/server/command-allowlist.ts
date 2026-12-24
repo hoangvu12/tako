@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, sep } from "node:path";
 
+import { listChanged } from "./list-changes.ts";
 import type { CommandAllowlistCandidate, CommandAllowlistRule } from "../../packages/shared/command-allowlist.ts";
 import { hasHiddenCharacters } from "../../packages/shared/hidden-characters.ts";
 import { writeFileAtomic } from "./atomic.ts";
@@ -171,5 +172,6 @@ export class CommandAllowlistStore {
     mkdirSync(dirname(this.filename), { recursive: true, mode: 0o700 });
     writeFileAtomic(this.filename, json, { mode: 0o600 });
     this.rules = rules;
+    listChanged("allowed-commands");
   }
 }

@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "./list-changes.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { defuse } from "./records-block.ts";
@@ -242,6 +243,7 @@ export class BotApiManager {
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, JSON.stringify({ version: 1, bots: this.bots, attempts: this.attempts }, null, 2), { mode: 0o600 });
+    listChanged("bot-api");
   }
 }
 

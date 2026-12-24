@@ -6,6 +6,7 @@ import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "../list-changes.ts";
 import {
   MOBILE_GRANT_TTL_MS,
   MOBILE_LINK_VERSION,
@@ -335,6 +336,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify({ v: 1, devices }), { mode: 0o600 });
     renameSync(tmp, file);
+    listChanged("phones");
   }
 
   function forgetDevice(id: string) {

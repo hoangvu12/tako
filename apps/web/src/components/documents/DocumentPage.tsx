@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -112,9 +113,11 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
     setTrouble(null);
     documentApi.get(bot.id, id)
       .then((next) => { if (live) { setDoc(next); setDraft(null); setError(null); } })
-      .catch((reason) => { if (live) setTrouble(reason instanceof ApiError && reason.status === 404 ? "gone" : "load"); });
+      .catch((reason) => { if (!live) return; if (reason instanceof ApiError && reason.status === 404) setTrouble("gone"); else if (doc?.id !== id) setTrouble("load"); });
     return () => { live = false; };
   }, [bot.id, id, attempt, kept]);
+
+  useRereadOn(["files"], () => { if (id && !draft && mode === "view" && !busy) setAttempt((n) => n + 1); });
 
   const title = doc?.title;
   const said = useRef(onTitle);

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { listChanged } from "./list-changes.ts";
 import {
   DOCUMENT_ID, DOCUMENT_MAX_BYTES, DOCUMENT_TITLE_MAX, DOCUMENT_VERSIONS_KEPT, DOCUMENTS_PER_BOT, documentShape, isDocumentKind,
   type DocumentAuthor, type DocumentKind, type DocumentMeta, type DocumentWithContent,
@@ -69,6 +70,7 @@ export class BotDocuments {
     const folder = this.folder(stored.botId)!;
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     writeFileAtomic(join(folder, `${stored.id}.json`), JSON.stringify(stored), { mode: 0o600 });
+    listChanged("files");
   }
 
   private ids(botId: string): string[] {
@@ -167,6 +169,7 @@ export class BotDocuments {
     const folder = this.folder(botId);
     if (!folder || !this.read(botId, id)) return false;
     rmSync(join(folder, `${id}.json`), { force: true });
+    listChanged("files");
     return true;
   }
 }

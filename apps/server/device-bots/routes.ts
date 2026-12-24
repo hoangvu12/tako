@@ -23,6 +23,8 @@ import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
 import { SKILLS_FRAME } from "../../../packages/shared/app-skills.ts";
+import { LIST_CHANGED_FRAME } from "../../../packages/shared/list-changes.ts";
+import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
@@ -34,9 +36,20 @@ import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
 import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
-interface Chat { bots?: Wire[]; sections?: string[] }
+interface Chat { bots?: Wire[]; sections?: string[]; computerControl?: Record<string, unknown> }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "computer-use", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME, SKILLS_FRAME]);
+type Relay = "passed on" | "handled by relay()" | "stays on its device";
+const RELAY_OF: Record<ServerFrame["kind"], Relay> = {
+  message: "passed on", "message.patch": "passed on", thread: "passed on", runtime: "passed on", "bot.deleted": "passed on",
+  "notifications.read": "passed on", "design.changed": "passed on", "design.deleted": "passed on", data: "passed on",
+  computer: "passed on", "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on",
+  "mcp.changed": "passed on", [TRACKED_TASKS_FRAME]: "passed on", [SKILLS_FRAME]: "passed on", [LIST_CHANGED_FRAME]: "passed on",
+  bot: "handled by relay()", notify: "handled by relay()", config: "handled by relay()", "bot.queued": "handled by relay()", waits: "handled by relay()",
+  routine: "handled by relay()", "routine.deleted": "handled by relay()", "routine.run": "handled by relay()",
+  webhook: "handled by relay()", "webhook.attempt": "handled by relay()", "webhook.deleted": "handled by relay()",
+  sections: "stays on its device", sharedList: "stays on its device", "bots.order": "stays on its device", "ui-prefs": "stays on its device",
+  "automations.stale": "stays on its device", "lists.stale": "stays on its device", screen: "stays on its device", "live.call": "stays on its device",
+};
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;
@@ -228,12 +241,12 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   function relay(deviceId: string, payload: Record<string, unknown>): void {
     const kind = String(payload.kind);
     if (GONE_FROM_A_LIST.has(kind)) mayBeOnAnotherDevice(deviceId);
-    if (kind === "waits") reads.changedThere(deviceId);
+    if (kind === "waits" || kind === LIST_CHANGED_FRAME) reads.changedThere(deviceId);
     const automation = automations.relayed(deviceId, payload);
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });
     if (kind === "notify") return relayNotify(deviceId, payload);
-    if (!RELAYED_KINDS.has(kind)) return;
+    if (kind === "config") return broadcast({ kind: LIST_CHANGED_FRAME, list: "settings", [RELAYED_FIELD]: deviceId });
     if (kind === "bot") {
       const bot = payload.bot as Wire & Pick<BotRecord, "movedTo">;
       if (here(bot.id) || !runsOn(bot, deviceId)) return;
@@ -242,6 +255,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       broadcast({ ...payload, bot: { ...elsewhere(bot, deviceId), chiefOfStaff: undefined, deviceOffline: false, deviceId }, [RELAYED_FIELD]: deviceId });
       return;
     }
+    if (RELAY_OF[kind as ServerFrame["kind"]] !== "passed on") return;
     const listedOwner = kind === "bot.deleted" ? owners.bots.get(String(payload.botId)) : undefined;
     if (listedOwner && listedOwner !== deviceId) return;
     const hostedThere = typeof payload.threadId === "string" && hostedRows.get(payload.threadId)?.owner === deviceId;
@@ -469,6 +483,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         sections: view?.sections ?? chat.sections,
         sharedList: listGap(),
         botQueuedMessages: automations.queued(),
+        computerControl: { ...automations.computerControl(), ...chat.computerControl },
       };
     });
     return PASS;
