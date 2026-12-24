@@ -50,7 +50,7 @@ import { buildMcpServers } from "./pi-mcp-servers.ts";
 
 import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages, withoutImageBytes } from "./pi-rpc.ts";
 import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
-import { PiRunUsage, type PiUsage, type TurnUsage } from "./pi-usage.ts";
+import { PiRunUsage, piPromptTokens, type PiUsage, type TurnUsage } from "./pi-usage.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
 export { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
 
@@ -685,9 +685,13 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             for (const update of piCompactionUpdates(evt as PiCompactionFrame)) emit({ ...base(threadId, turnId), ...update });
             return;
           }
-          case "message_end":
-            if (evt.message?.role === "assistant") runUsage.add(evt.message.usage);
+          case "message_end": {
+            if (evt.message?.role !== "assistant") return;
+            runUsage.add(evt.message.usage);
+            const contextTokens = piPromptTokens(evt.message.usage);
+            if (contextTokens) emit({ ...base(threadId, turnId), type: "thread.token-usage.updated", input: 0, output: 0, contextTokens });
             return;
+          }
           case "turn_end":
           {
             // A killed child can still flush one buffered frame after the turn settled.

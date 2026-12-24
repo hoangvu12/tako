@@ -116,8 +116,8 @@ export interface TaskUsage {
   turns: number;
   /** the most recent settled turn on its own */
   lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
-  /** what filled the model's window on the last model call, and the window's size when known */
-  context?: { tokens: number; window?: number };
+  /** what filled the model's window on the last model call, and the window's size; each absent while not known */
+  context?: { tokens?: number; window?: number };
 }
 
 export interface BotMovedTo {
