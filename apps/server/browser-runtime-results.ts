@@ -79,3 +79,8 @@ export function resultChars(result: unknown): number {
   }
   return chars;
 }
+
+/** The bot's next answer after the person used its browser beside it. */
+export const PERSON_ACTED = "The person also used this browser since your last browser call (they can click and type in it while you work), so the page may have changed: check it before relying on earlier @eN refs, and do not undo what they did.";
+export const idleClosedNote = (saves: boolean) => `Your browser sat unused and was closed to free memory; this call opened it again. Pages you had open are gone (${saves ? "saved sign-ins are kept" : "it is a temporary browser, so its sign-ins are gone too"}), so open the page you need again before using earlier @eN refs.`;
+export const PERSON_RESTARTED = "The person restarted your browser; this call ran in the fresh browser. Pages you had open are gone, so open the page you need again before using earlier @eN refs, and check whether an interrupted action already happened before repeating it.";

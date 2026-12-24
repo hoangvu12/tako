@@ -7,9 +7,8 @@ export { BROWSER_CONTROL_REFUSAL, BROWSER_RESTART_TOOL, browserRefusal };
 export { formatBrowserTiming, type BrowserTiming } from "./browser-runtime-results.ts";
 import { trail } from "./trail.ts";
 import { PageSizes, type PageSize } from "./browser-page-size.ts";
-import { markedBotsScript } from "./browser-bots-script.ts";
-import { isPointNameScript } from "./purchase-gate.ts";
-import { NO_PICTURE, SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
+import { withMarkedScript } from "./browser-bots-script.ts";
+import { NO_PICTURE, PERSON_TYPED_ON_PAGE, SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
 import type { BrowserSteps, StepCall, StepContext } from "./browser-steps.ts";
 import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
@@ -21,7 +20,7 @@ import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts
 
 import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
 import { agentBrowserTypeInLines, runAgentBrowserTypeInLines } from "./line-break-typing.ts";
-import { asToolResult, firstText, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
+import { asToolResult, firstText, idleClosedNote, PERSON_ACTED, PERSON_RESTARTED, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
 import { withDuskTools } from "./browser/offered-tools.ts";
@@ -36,23 +35,11 @@ export interface BrowserSpawnSpec {
   env: Record<string, string | undefined>;
 }
 
-/** Told to the bot when a page script is refused on a page the person typed into beside it. */
-export const PERSON_TYPED_ON_PAGE = "The person typed on this page while you worked, maybe a password, so agent_browser_eval is refused here for now. Read the page with agent_browser_snapshot or agent_browser_get_text instead.";
-/** The bot's next answer after the person used its browser beside it. */
-export const PERSON_ACTED = "The person also used this browser since your last browser call (they can click and type in it while you work), so the page may have changed: check it before relying on earlier @eN refs, and do not undo what they did.";
 export { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL };
-const idleClosedNote = (saves: boolean) => `Your browser sat unused and was closed to free memory; this call opened it again. Pages you had open are gone (${saves ? "saved sign-ins are kept" : "it is a temporary browser, so its sign-ins are gone too"}), so open the page you need again before using earlier @eN refs.`;
-const PERSON_RESTARTED = "The person restarted your browser; this call ran in the fresh browser. Pages you had open are gone, so open the page you need again before using earlier @eN refs, and check whether an interrupted action already happened before repeating it.";
 /** One bot call, lane wait included, answers within `callBudgetMs`; the engine's action keeps `followUpReserveMs` of it for the reads after. */
 export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
 const LATE = Symbol("late"), HOLD_POLL_MS = 500;
 const WAIT_MS_TOOL = "agent_browser_wait_ms";
-
-function withMarkedScript(params: unknown): unknown {
-  const call = params as { arguments: Record<string, unknown> };
-  const { script } = call.arguments;
-  return typeof script !== "string" || isPointNameScript(script) ? params : { ...call, arguments: { ...call.arguments, script: markedBotsScript(script) } };
-}
 
 const PAGE_ACTIONS: ReadonlySet<string> = new Set([
   "agent_browser_click", "agent_browser_fill", "agent_browser_type", "agent_browser_press",

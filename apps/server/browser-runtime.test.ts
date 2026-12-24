@@ -6,7 +6,9 @@ import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../packages/shared/r
 import { BROWSER_VIEWPORT } from "./browser-page-size.ts";
 import { pageRecords } from "./browser-tool-shape.ts";
 import { recordsBody } from "./records-block.ts";
-import { BROWSER_CALL_DEFAULTS, BROWSER_HOVER_TOOL, BROWSER_RESTART_TOOL, BROWSER_UPLOAD_TOOL, BrowserRuntime, PERSON_ACTED, PERSON_TYPED_ON_PAGE, TransportError, browserRuntimeEnv, formatBrowserTiming, type BrowserSpawnSpec, type BrowserTiming } from "./browser-runtime.ts";
+import { BROWSER_CALL_DEFAULTS, BROWSER_HOVER_TOOL, BROWSER_RESTART_TOOL, BROWSER_UPLOAD_TOOL, BrowserRuntime, TransportError, browserRuntimeEnv, formatBrowserTiming, type BrowserSpawnSpec, type BrowserTiming } from "./browser-runtime.ts";
+import { PERSON_ACTED } from "./browser-runtime-results.ts";
+import { PERSON_TYPED_ON_PAGE } from "./browser-secret-hold.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { browserIdleMs } from "./browser-lifecycle-cleanup.ts";
 import { BROWSER_GUIDE_TOOL } from "./browser/guide.ts";
