@@ -74,7 +74,6 @@ function newsOf() {
  * extension's relay. */
 export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser }: {
   dataDir: string;
-  /** As they are now: some come and go with the programs Tako runs. */
   takosAddresses(): WebAddresses;
   personsBrowser: {
     /** The browser the person uses, when it is open and has the extension. */

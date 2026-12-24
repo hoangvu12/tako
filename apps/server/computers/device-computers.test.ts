@@ -172,7 +172,7 @@ describe("a bot on one of the person's own computers", () => {
   it("tells the computer that a turn was cut off, not that the one after it was", async () => {
     const pc = studioPc(["chat"]);
     await pc.use();
-    pc.computers.stopping("chat");
+    pc.computers.turnCutOff("chat");
     pc.computers.close(TURN);
     const next = { ...TURN, generation: "two" };
     pc.computers.open(next, "pc");

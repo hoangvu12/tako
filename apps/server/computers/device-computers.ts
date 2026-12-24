@@ -156,8 +156,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     open(turn: ComputerTurn, deviceId: string): void {
       open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), stopped: false });
     },
-    /** The turn is being cut off, by the person or a limit. */
-    stopping(threadId: string): void {
+    turnCutOff(threadId: string): void {
       const entry = open.get(threadId);
       if (entry) entry.stopped = true;
     },
