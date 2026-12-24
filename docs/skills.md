@@ -20,11 +20,47 @@ that list, for all bots or for one; a bot's Skills row opens it on that bot.
 - **Changed on disk:** the app's copies are read-only; one whose files changed
   outside the app reaches no bot.
 
-A turn lists the skills that are on in about 4,000 bytes of descriptions, the
-least used cut first, and links them into the conversation folder's `.claude`,
-`.agents` and `.grok` skills. A bot is not told about one that is off. When the
-person asks for that skill by name, the bot opens it with `read_skill` and
-follows it for that job, and it stays off.
+## What a turn is told
+
+A skill switched on or off counts from the bot's next turn, and the start of the
+conversation stays exactly as it was, so the provider's prompt cache keeps
+working. Using a skill, or time passing, changes nothing there either.
+
+The engine lists the skills itself wherever it can. The app links them into the
+conversation folder's `.claude/skills` and `.agents/skills`; for Pi it names each
+folder, and for Grok it copies them into a plugin folder of its own
+(`<data>/skill-plugins`). Who tells the model about a switch:
+
+| Engine (version checked) | On | Off |
+|---|---|---|
+| Claude Code (2.1.354) | the engine, after `reload_skills` | the app |
+| Codex (0.179.0) | the engine, after `skills/list` with `forceReload` | the engine |
+| Grok (1.0.116) | the engine, after `_x.ai/internal/reload_skills` | the engine |
+| DeepSeek (0.3.0), Kimi (2.11.0) | the engine | the engine |
+| Pi (1.11.0), model with `supportsMidConvoSystemMessages` | the engine | the engine |
+| Pi, any other model | the app | the app |
+| Copilot (1.0.129), Gemini (0.74.1), OpenCode (1.19.6), Qwen (0.31.1) | the app | the app |
+| A model without an engine | the app | the app |
+
+Where the app tells it, one short line goes with the newest message: "Skills now
+on too", "Skills on again" or "Skills now off". An engine that would put a changed
+list into its start keeps the folders the conversation began with. That list is
+renewed when the conversation is compacted, when the bot, engine or folder
+changes, and when the app restarts.
+
+DeepSeek, Kimi, Copilot, Gemini, OpenCode and Qwen list only the skills of the
+folder they work in. In a project folder they get the app's own list instead, as
+a model without an engine does. So do Antigravity, Cline, Cursor, Droid, Hermes
+and Muse Code, which could not be tried. That list holds about 4,000 bytes of
+descriptions, the least used cut first.
+
+A bot is not told about a skill that was never on for it. When the person asks for
+that skill by name, the bot opens it with `read_skill` and follows it for that job,
+and it stays off.
+
+`skill-switch-prompt.e2e.test.ts` compares the requests before and after a switch.
+With `DUSK_LIVE_SKILLS` set it does so for the real engines too, against a
+stand-in provider.
 
 ## The AI tools' own folders
 

@@ -166,10 +166,10 @@ it("Claude Code keeps its instructions and its process when a skill is switched,
 
 describe.skipIf(!engines)("the real engine", () => {
   const listed = (text: string, name: string) => text.split(`Does ${name}.`).length - 1;
-  it.each(REAL.flatMap((row) => (row.tako === "lists" ? [row] : [row, { ...row, elsewhere: true as const, ...(row.ownFolder ? { tako: "lists" as const } : {}) }])))("$id with $model (elsewhere: $elsewhere)", async ({ id, model, elsewhere, tako }) => {
+  it.each(REAL.flatMap((row) => [row, { ...row, elsewhere: true as const, ...(row.ownFolder ? { tako: "lists" as const } : {}) }]))("$id with $model (elsewhere: $elsewhere)", async ({ id, model, elsewhere, tako }) => {
     const { first, same, on, off } = await switchedAround(id, model, elsewhere && mkdtempSync(join(scratch, "project-")));
-    const step = ({ kept, added }: typeof on) => `kept ${kept}, added ${added.length} characters: ${added.match(/.{0,300}(?:alpha|beta)-skill.{0,300}/g)?.join("\n    | ")}`;
-    console.info(`### ${id} ${model} ${elsewhere ? "elsewhere" : "home"}\nfirst: ${first.match(/.{0,120}alpha-skill.{0,120}/g)?.join("\n    | ")}\nsame: ${step(same)}\non: ${step(on)}\noff: ${step(off)}`);
+    const step = ({ kept, added }: typeof on) => `start kept: ${kept}, told: ${added.match(/.{0,90}beta-skill.{0,40}/g)?.at(-1)}`;
+    console.info(`### ${id} ${model} ${elsewhere ? "elsewhere" : "home"}\non: ${step(on)}\noff: ${step(off)}`);
     expect([same.kept, on.kept, off.kept]).toEqual([true, true, true]);
     expect(listed(first, ALPHA)).toBeLessThanOrEqual(1);
     expect(first).toContain(ALPHA);
