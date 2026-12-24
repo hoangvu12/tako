@@ -2668,7 +2668,8 @@
                   "page",
                   "feed",
                   "price",
-                  "script"
+                  "script",
+                  "apps"
                 ]
               },
               "url": {
@@ -2705,6 +2706,10 @@
                 "enum": [
                   "append"
                 ]
+              },
+              "code": {
+                "type": "string",
+                "description": "apps: JavaScript that only reads connected apps, as the automations skill shows."
               }
             },
             "required": [
