@@ -67,12 +67,21 @@ function filesUnder(dir: string): string[] {
   });
 }
 
+function textStillAt(path: string): string {
+  try {
+    return readFileSync(path, "latin1");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
+}
+
 async function neverStored(secret: string): Promise<void> {
   for (const server of [desktopD, serverA, laptopC]) {
     expect(JSON.stringify(await api(server, "/api/computers")).includes(secret)).toBe(false);
     expect(JSON.stringify(await api(server, "/api/saved-secrets")).includes(secret)).toBe(false);
     for (const path of [...filesUnder(dirname(server.dataDir)), server.logPath]) {
-      expect(readFileSync(path).toString("latin1").includes(secret), path).toBe(false);
+      expect(textStillAt(path).includes(secret), path).toBe(false);
     }
   }
 }
