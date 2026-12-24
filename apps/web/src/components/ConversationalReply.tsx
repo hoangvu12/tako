@@ -42,6 +42,7 @@ export function ConversationalReply({ segments, firstNew, renderSegment, join }:
       ) : (
         <div
           key={index}
+          data-chat-bubble="simple"
           data-reply-segment
           dir="auto"
           className={cn(
