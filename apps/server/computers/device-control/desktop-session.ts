@@ -28,9 +28,16 @@ function wholeFrame(line: string): Frame | null {
   try { return JSON.parse(line) as Frame; } catch { return null; }
 }
 
-const outcome = <T>({ content: [answer] }: DesktopAnswer) => JSON.parse(answer?.type === "text" ? answer.text : "{}") as { data?: T; error?: { message: string } };
+interface Refusal { message: string; details?: { kind?: string }; disposition?: { delivery: string } }
+
+function outcome<T>({ content }: DesktopAnswer): { data?: T; error?: Refusal } {
+  const answer = content.find((part) => part.type === "text");
+  try { return JSON.parse(answer!.text) as { data?: T; error?: Refusal }; } catch { return {}; }
+}
 
 export const inWords = (text: string): DesktopAnswer => ({ content: [{ type: "text", text }], isError: true });
+
+type ToolServer = ReturnType<typeof openServer>;
 
 function openServer(program: DesktopProgram, flags: string[] = []) {
   const child = spawn(program.command, [...program.args, "mcp", ...flags], { env: program.env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
@@ -83,6 +90,16 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
   };
 }
 
+const nothingHappened = ({ error }: { error?: Refusal }) => error?.disposition?.delivery === "not_delivered";
+
+/** On Windows agent-desktop 1.4.1 types with the real keyboard only into a field that already has the focus. */
+async function typeInFocus(server: ToolServer, args: ProgramCall["arguments"], signal: AbortSignal): Promise<DesktopAnswer> {
+  const atOnce = await server.call("desktop_type", args, signal);
+  if (!nothingHappened(outcome(atOnce))) return atOnce;
+  const focused = await server.call("desktop_focus", { ref_id: args.ref_id }, signal);
+  return focused.isError ? atOnce : server.call("desktop_type", args, signal);
+}
+
 export type DesktopSession = ReturnType<typeof openDesktopSession>;
 
 /** One agent-desktop session. `--headed` counts for a whole tool server in 1.4.1, so where the real mouse and keyboard are
@@ -104,7 +121,7 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
       const session = await started;
       if (!realMouse) return first.call(name, args, signal);
       headed ??= openServer(program, ["--headed", `--session=${session}`]);
-      return headed.call(name, args, signal);
+      return name === "desktop_type" ? typeInFocus(headed, args, signal) : headed.call(name, args, signal);
     },
     async close(): Promise<void> {
       const session = await started.catch(() => null);
