@@ -138,7 +138,6 @@
   "server.moves.stays.goalRoutine": "Routinen mit Ziel",
   "server.moves.stays.job": "Hintergrundaufgaben",
   "server.moves.stays.wait": "Wartet auf",
-  "server.moves.stays.otherWait": "Andere Bots, die auf ihn warten",
   "server.moves.stays.limitTurn": "Wartet auf ein Nutzungslimit",
   "server.moves.stays.laterRun": "Für später angesetzte Läufe",
   "server.moves.stays.waitingEmail": "E-Mails, die auf dein OK warten",

@@ -28,6 +28,7 @@ import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
+import type { NotificationsElsewhere } from "../routes/dusk-notifications.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
@@ -76,8 +77,8 @@ export interface HostedHere {
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
-  hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; sawBusy(botId: string): void; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
+  { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -252,6 +253,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       if (here(bot.id) || !runsOn(bot, deviceId)) return;
       owners.bots.set(bot.id, deviceId);
       for (const id of threadIds(bot)) { owners.threads.set(id, deviceId); threadBots.set(id, bot.id); }
+      if (bot.busy) deps.sawBusy(bot.id);
       broadcast({ ...payload, bot: { ...elsewhere(bot, deviceId), chiefOfStaff: undefined, deviceOffline: false, deviceId }, [RELAYED_FIELD]: deviceId });
       return;
     }
@@ -534,6 +536,21 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return PASS;
   }
 
+  const notificationsElsewhere: NotificationsElsewhere = {
+    async recent() {
+      const read = await Promise.all(automations.onlineOrHolding().map(async (device) => ({
+        device, view: device.online ? await askJson<{ notifications: NotificationLogEntry[] }>(device.id, "/api/notifications").catch(() => null) : null,
+      })));
+      for (const { device, view } of read) for (const { id } of view?.notifications ?? []) ownedNotification(id, device.id);
+      return { entries: read.flatMap(({ view }) => view?.notifications ?? []), missing: read.filter(({ view }) => !view).map(({ device }) => device.name) };
+    },
+    async markRead(id) {
+      const owner = notificationOwners.get(id);
+      const answer = owner ? await ask(owner, "POST", `/api/notifications/${encodeURIComponent(id)}/read`).catch(() => null) : null;
+      return answer?.status === 200;
+    },
+  };
+
   async function readAllElsewhere(path: string): Promise<typeof PASS> {
     await Promise.all([...onlineOthers()].map((deviceId) => ask(deviceId, "POST", path).catch(() => null)));
     return PASS;
@@ -782,5 +799,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
     return livesElsewhere(ctx);
   };
-  return { routes, index, shapeFrame, copyAttachmentHere, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
+  function busyElsewhere(botId: string): boolean | "not known" | undefined {
+    const row = remoteBots(index.lastRead()).find((bot) => bot.id === botId);
+    return row ? row.busy === true : listsIncomplete() || deps.movedOut.get(botId) ? "not known" : undefined;
+  }
+  return { routes, index, shapeFrame, busyElsewhere, notificationsElsewhere, copyAttachmentHere, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
 }

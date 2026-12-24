@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { MausAvatar } from "@/components/Avatar";
+import { NewBotDevice } from "@/components/DeviceMenu";
 import { BodyGrid, LookGrid } from "@/components/LookGrid";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { t } from "@/lib/i18n";
@@ -32,15 +33,17 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
   const [look, setLook] = useState<TakoLookId>(() => pick(TAKO_LOOK_IDS));
   const [color, setColor] = useState<MausColor>(() => pick(COLORS));
   const [body, setBody] = useState<TakoBodyId>(() => pick(TAKO_BODY_IDS));
+  const [device, setDevice] = useState<string>();
   const [error, setError] = useState(false);
   const nameId = useId();
   const pending = state.botCreationPending === true;
-  useEffect(() => { if (open) { setName(""); setError(false); setLook(pick(TAKO_LOOK_IDS)); setColor(pick(COLORS)); setBody(pick(TAKO_BODY_IDS)); } }, [open]);
+  useEffect(() => { if (open) { setName(""); setDevice(undefined); setError(false); setLook(pick(TAKO_LOOK_IDS)); setColor(pick(COLORS)); setBody(pick(TAKO_BODY_IDS)); } }, [open]);
   const create = () => {
     if (!name.trim() || pending) return;
     setError(false);
     dispatch({
       type: "newBot",
+      device,
       choices: { name: name.trim(), color, look, body },
       preserveSelection: true,
       onCreated: (bot) => { haptic("success"); onClose(); onOpenChat(bot.id); },
@@ -75,6 +78,7 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
           <LookGrid color={color} selected={look} onPick={(id) => { if (id !== look) { setLook(id); haptic("pick"); } }} />
         </div>
+        {open && <NewBotDevice device={device} disabled={pending} onChange={setDevice} />}
         <div className="mt-auto pt-2">
           <button type="submit" disabled={!name.trim() || pending} aria-busy={pending} aria-describedby={!name.trim() ? `${nameId}-hint` : undefined} className="mobile-press flex h-12 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-app disabled:opacity-40">
             {pending ? <><WorkingDots size={4} /><span className="sr-only">{t("mobile.create.creating")}</span></> : t("mobile.create.submit")}

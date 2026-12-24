@@ -205,11 +205,11 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
           {editing ? (
             <>
               <button type="button" disabled={busy} onClick={() => { setDraft(null); setError(null); if (kept) setAttempt((n) => n + 1); }} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-              <button type="button" data-document-save="" disabled={busy || !dirty} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
+              <button type="button" data-document-save="" disabled={busy || !dirty || bot.deviceOffline} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
             </>
           ) : (
             <>
-              <button type="button" data-document-edit="" onClick={() => setDraft(draftOf(doc))} className={quietPill}>
+              <button type="button" data-document-edit="" disabled={bot.deviceOffline} onClick={() => setDraft(draftOf(doc))} className={quietPill}>
                 <Pencil size={14} aria-hidden="true" />{t("documents.edit")}
               </button>
               <SidebarPopoverMenu
@@ -219,7 +219,7 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
                 ariaLabel={t("documents.menu", { title: doc.title })}
                 triggerClassName="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink/[0.06] text-ink hover:bg-ink/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11"
                 renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />}
-                items={menu}
+                items={bot.deviceOffline ? menu.filter(({ key }) => key === "download") : menu}
               />
             </>
           )}

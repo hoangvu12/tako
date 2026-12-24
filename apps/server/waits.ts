@@ -59,7 +59,7 @@ export interface WaitManagerOptions {
   sourceAlive(botId: string, threadId: string): boolean;
   onItsWayElsewhere?(botId: string): boolean;
   /** Undefined once that bot no longer exists. */
-  botBusy(botId: string): boolean | undefined;
+  botBusy(botId: string): boolean | "not known" | undefined;
   /** False while a turn runs in the chat: try again next tick. */
   post(wait: WaitRecord, notice: WaitNotice): boolean;
   followUp(wait: WaitRecord & { followUp: string }): void;
@@ -437,6 +437,7 @@ export class WaitManager {
       case "bot_idle": {
         const busy = this.options.botBusy(condition.botId);
         if (busy === undefined) return { met: false, gone: true };
+        if (busy === "not known") return { met: false };
         if (busy) { condition.sawBusy = true; return { met: false }; }
         return { met: condition.sawBusy };
       }

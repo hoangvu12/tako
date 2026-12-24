@@ -66,11 +66,10 @@ describe("crossReadTarget", () => {
   const scout: Bot = { id: "b-scout", name: "Scout" };
   const hidden: Bot = { id: "b-hid", name: "Hidden", hidden: true };
   const bots: Bot[] = [planner, scout, hidden];
-  const deps = { bots, bot: (id: string) => bots.find((bot) => bot.id === id), turn: own,
-    readable: (id: string) => id !== "th_guest", threads: () => ["th_main", "th_task", "th_guest"] };
+  const deps = { bots, turn: own };
 
-  it("finds a teammate by name and keeps its own chats, never one a dusk cloud guest drove", () => {
-    expect(crossReadTarget("Scout", planner, deps)).toEqual({ bot: scout, threads: ["th_main", "th_task"] });
+  it("finds a teammate by name, and nobody when none is named", () => {
+    expect(crossReadTarget("Scout", planner, deps)).toEqual({ bot: scout });
     expect(crossReadTarget(null, planner, deps)).toBeNull();
   });
 

@@ -16,13 +16,13 @@ import type { WaitRecord } from "../waits.ts";
 
 const OWN_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
-export function waitTravels(wait: Pick<WaitRecord, "condition">, livesThere: (botId: string) => boolean): boolean {
+export function waitTravels(wait: Pick<WaitRecord, "condition">): boolean {
   const { condition } = wait;
   switch (condition.kind) {
-    case "time": return true;
+    case "time":
+    case "bot_idle": return true;
     case "url_contains":
     case "url_missing": return !OWN_MACHINE.has(new URL(condition.url).hostname);
-    case "bot_idle": return livesThere(condition.botId);
     default: return false;
   }
 }
@@ -31,7 +31,6 @@ const SHOWN_IN_ORDER: readonly StaysBehindKind[] = [...STOPS_WORKING, ...SET_UP_
 interface Named { name: string }
 export interface StaysBehindDeps {
   waits(): readonly WaitRecord[];
-  waitTravels(wait: WaitRecord, deviceId: string): boolean;
   webhooks(botId: string): readonly Named[];
   goalRoutines(botId: string): readonly Named[];
   jobs(botId: string): readonly string[];
@@ -103,8 +102,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   named("webhook", names(deps.webhooks(bot.id)));
   named("goalRoutine", names(deps.goalRoutines(bot.id)));
   named("job", deps.jobs(bot.id));
-  named("wait", waits.filter((wait) => wait.botId === bot.id && !deps.waitTravels(wait, deviceId)).map((wait) => wait.label));
-  named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
+  named("wait", waits.filter((wait) => wait.botId === bot.id && !waitTravels(wait)).map((wait) => wait.label));
   named("toolServer", Object.entries(deps.toolServers()).filter(([, server]) => ownedBy(server, bot.id)).map(([name]) => name));
   const ready = await deps.enginesReady(deviceId);
   named("limitTurn", deps.heldTurns(bot.id).filter(({ engine }) => joinsMainBot || !ready.has(engine)).map(({ request, engineName }) => shortened(request ?? engineName)));
@@ -152,7 +150,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   goalRoutine: "server.moves.stays.goalRoutine",
   job: "server.moves.stays.job",
   wait: "server.moves.stays.wait",
-  otherWait: "server.moves.stays.otherWait",
   limitTurn: "server.moves.stays.limitTurn",
   laterRun: "server.moves.stays.laterRun",
   waitingEmail: "server.moves.stays.waitingEmail",

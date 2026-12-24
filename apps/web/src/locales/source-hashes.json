@@ -6408,7 +6408,6 @@
       "server.moves.stays.goalRoutine": "3200e634d4380a73d431f8f1b849d7a749833bb76154f83aefffc4365314e52a",
       "server.moves.stays.job": "0ec1d8fb869125d11187299d95e28295d49c439458d920c08a20d86e0be1c007",
       "server.moves.stays.wait": "68a86b7bebd2e858f7574d911cb71c2c5146faf5e2676964132995ac8064e3c0",
-      "server.moves.stays.otherWait": "8af7844fbb65c0ad52271c1c452051d3072381f7d1d012c39f7525edd18fcc37",
       "server.moves.stays.limitTurn": "fcb8cb4bdbf86789f7d50bbe450bca483bb935b97a5908b67dc318c403656a0b",
       "server.moves.stays.laterRun": "1ec5809025bf9ae9603578caa92cd69903f5af8a9492bb13b8fe42cea3e43688",
       "server.moves.stays.waitingEmail": "fb6aa0f9b150edca05b0c0a088c40193749a0a40aa95365e56564bd4166e32fc",
