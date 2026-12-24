@@ -48,14 +48,17 @@ describe("transcript pages on bot frames", () => {
   }
 
   async function longBot(): Promise<{ id: string; threadId: string }> {
-    const source = (await api("POST", "/api/bots", { name: "Long Source" })).body.bot;
-    const backup = (await api("POST", "/api/teams/export", { format: "backup", name: "Fixture" })).body;
-    const bot = backup.bots.find((candidate: { name: string }) => candidate.name === source.name);
-    bot.tasks = [{ key: "long", title: "Long thread", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }];
-    bot.activeTask = "long";
-    const imported = await api("POST", "/api/teams/import", { ...backup, bots: [bot], routines: [] });
+    let imported!: Awaited<ReturnType<typeof api>>;
+    await framesDuring(async () => {
+      imported = await api("POST", "/api/teams/import", {
+        format: "dusk.backup", version: 1, name: "Fixture", exportedAt: 1, routines: [],
+        bots: [{
+          key: "long", name: "Long", title: "", description: "", color: "green", chiefOfStaff: false, hidden: false, playbooks: [], activeTask: "main",
+          tasks: [{ key: "main", title: "Long thread", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }],
+        }],
+      });
+    });
     expect(imported.status, JSON.stringify(imported.body)).toBe(201);
-    expect((await api("DELETE", `/api/bots/${source.id}`)).status).toBe(200);
     return imported.body.bots[0];
   }
 

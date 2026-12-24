@@ -73,32 +73,18 @@ provider-specific execution of elevated approval modes.
 
 ## Creation drafts and defaults
 
-The same isolated fixture also exposes **New bot** and **New bot defaults →
-Edit**. **New bot** makes a bot at once from the saved defaults, with no
-dialog. The defaults editor must open immediately, keep a fixed size while
-switching sections, and retain edits between sections. Identity → View full
-must appear above it; Escape closes only that inner layer.
-
-In the defaults editor, click both random-name buttons repeatedly. Each
-suggestion must replace the editable name, avoid an immediate repeat and
-existing names, and survive switching away from Identity and back. Type a
-custom name, then randomize again. Cancelling must leave the server
-unchanged. These buttons also appear in a ready-made bot's review (Templates →
-Add) but not in an existing bot's profile. Dataset provenance
-and licenses are in `apps/web/src/data/given-names/`; `apps/web/src/lib/random-bot-name.test.ts`
-checks the pools and selection behavior without a network or model request.
-
-Save defaults containing a title, model, memory topic, skill, and paused
-routine. Read the fixture API to confirm no bot or live routine was created.
-Press **New bot** and confirm the new bot carries those settings and files
-and its routine stays paused. Edit the bot afterward to verify that its
-settings still save normally.
-Use only the fixture's harmless skills and routines.
+The same isolated fixture also has **New bot**, which makes a bot at once from
+the saved defaults, with no dialog. Save defaults with a title, model, memory
+topic, skill and paused routine through the fixture's `PATCH /api/config`
+(`newBotDefaults`), and confirm no bot or live routine was created. Press **New
+bot** and confirm the new bot carries those settings and files and its routine
+stays paused. Edit the bot afterward to verify that its settings still save
+normally. Use only the fixture's harmless skills and routines.
 
 Automated coverage:
 
 ```sh
-pnpm exec vp test run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts apps/web/src/lib/bot-creation-draft.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/new-bot.test.ts apps/web/src/state/bot-creation.test.ts apps/web/src/components/NewBotDialog.test.ts
+pnpm exec vp test run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts apps/web/src/lib/bot-creation-draft.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/new-bot.test.ts apps/web/src/state/bot-creation.test.ts
 node --test apps/desktop/approval-trusted-mode.node-test.mjs
 ```
 

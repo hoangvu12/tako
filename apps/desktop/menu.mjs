@@ -1,13 +1,10 @@
 // Electron has no role for the macOS Settings… item, so it is built explicitly.
 import { Menu, app, shell } from "electron";
 
-/** A local environment has a folder and no address. */
-const whereItLives = (environment) => (environment.kind === "local" ? environment.dataDir : new URL(environment.origin).host);
-
 /**
  * @param {object} input
- * @param {({ id: string, name: string, origin: string } | { id: string, name: string, kind: "local", dataDir: string })[]} input.environments
- * @param {string} input.activeId  "local" or an environment id
+ * @param {{ id: string, name: string, origin: string }[]} input.environments
+ * @param {string} input.activeId  "local" or a saved server's id
  * @param {(id: string) => void} input.onSwitch
  * @param {() => void} input.onAddFromClipboard
  * @param {() => void} input.onConnect
@@ -46,7 +43,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     submenu: [
       { label: "This computer", type: "radio", checked: !active, click: () => onSwitch("local") },
       ...environments.map((e) => ({
-        label: `${e.name} · ${whereItLives(e)}`,
+        label: `${e.name} · ${new URL(e.origin).host}`,
         type: "radio",
         checked: e.id === activeId,
         click: () => onSwitch(e.id),

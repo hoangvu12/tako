@@ -39,7 +39,6 @@ export const DESKTOP_APP_COMMANDS = {
   sharedFilesDeletes: { method: "POST", path: "/api/desktop-app/shared-files/deletes", fields: { folderId: z.string().regex(/^[\w-]{1,200}$/), remove: z.boolean() } },
   workspaceList: { method: "POST", path: "/api/desktop-app/workspaces/list", fields: {} },
   workspaceAdd: { method: "POST", path: "/api/desktop-app/workspaces/add", fields: { pairingLink: z.string().min(1).max(4096), name: z.string().max(60).optional() } },
-  workspaceCreate: { method: "POST", path: "/api/desktop-app/workspaces/create", fields: { name: z.string().min(1).max(60) } },
   workspaceRecolor: { method: "POST", path: "/api/desktop-app/workspaces/recolor", fields: { id: z.string().min(1).max(200), swatch: z.enum(CLOUD_SWATCHES).nullable() } },
   workspaceOpen: { method: "POST", path: "/api/desktop-app/workspaces/open", fields: { id: z.string().min(1).max(200) } },
   workspaceRemove: { method: "POST", path: "/api/desktop-app/workspaces/remove", fields: { id: z.string().min(1).max(200) } },

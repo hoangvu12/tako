@@ -174,171 +174,25 @@ test("a version 1 file parses as all-remote with kind stamped and activeId prese
   assert.deepEqual(env.parseEnvironments(env.serializeEnvironments(parsed)), parsed);
 });
 
-test("version 2 keeps locals with an absolute dataDir and drops relative, dir-less and unknown-version ones", () => {
-  const parsed = env.parseEnvironments(JSON.stringify({
-    version: 2,
-    environments: [
-      { id: "l1", kind: "local", name: "APRS Chat", dataDir: "/Users/me/.duskbot-aprs" },
-      { id: "l2", kind: "local", name: "relative", dataDir: "bots/relative" },
-      { id: "l3", kind: "local", name: "no dir at all" },
-      { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
-      { id: "l4", kind: "local", name: "same dir again", dataDir: "/Users/me/.duskbot-aprs" },
-    ],
-    activeId: "l1",
-  }));
-  assert.deepEqual(parsed, {
-    environments: [
-      { id: "l1", kind: "local", name: "APRS Chat", dataDir: "/Users/me/.duskbot-aprs" },
-      { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
-    ],
-    activeId: "l1",
-  });
+test("a file from a newer version reads as no saved servers", () => {
   const future = { version: 3, environments: [{ id: "a1", kind: "remote", name: "x", origin: "https://x.example" }], activeId: "a1" };
   assert.deepEqual(env.parseEnvironments(future), { environments: [], activeId: "local" });
 });
 
-test("withLocalEnvironment registers absolute, non-default, non-nested directories only", () => {
-  const DEFAULT = "/Users/me/.duskbot";
-  const added = env.withLocalEnvironment({ environments: [], activeId: "local" }, { name: "APRS Chat", dataDir: "/Users/me/.duskbot-aprs" }, () => "id1", DEFAULT);
-  assert.equal(added.ok, true);
-  assert.deepEqual(added.state.environments, [{ id: "id1", kind: "local", name: "APRS Chat", dataDir: "/Users/me/.duskbot-aprs" }]);
-  assert.equal(added.state.activeId, "local");
-  const error = (name, dataDir) => env.withLocalEnvironment(added.state, { name, dataDir }, () => "unused", DEFAULT).error;
-  assert.equal(error("APRS", "bots/relative"), "path");
-  assert.equal(error("   ", "/Users/me/.duskbot-x"), "name");
-  assert.equal(error("x".repeat(61), "/Users/me/.duskbot-x"), "name");
-  assert.equal(error("Same as default", DEFAULT), "nested");
-  assert.equal(error("Inside default", `${DEFAULT}/nested`), "nested");
-  assert.equal(error("Same as entry", "/Users/me/.duskbot-aprs"), "duplicate");
-  assert.equal(error("Same entry with a slash", "/Users/me/.duskbot-aprs/"), "duplicate");
-  assert.equal(error("Inside the entry", "/Users/me/.duskbot-aprs/sub"), "nested");
-  assert.equal(error("Almost a sibling", "/Users/me/.duskbot-aprsx"), undefined);
-});
-
-test("activeLocalDataDir reports only an active local environment's directory", () => {
-  const DEFAULT = "/Users/me/.duskbot";
-  const state = {
-    environments: [
-      { id: "l1", kind: "local", name: "APRS", dataDir: "/Users/me/.duskbot-aprs" },
-      { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
-    ],
-    activeId: "l1",
-  };
-  assert.equal(env.activeLocalDataDir(state, DEFAULT), "/Users/me/.duskbot-aprs");
-  assert.equal(env.activeLocalDataDir({ ...state, activeId: "local" }, DEFAULT), null);
-  assert.equal(env.activeLocalDataDir({ ...state, activeId: "r1" }, DEFAULT), null);
-});
-
-test("startupEnvironmentDir boots on the active local dir and falls back to the default", () => {
-  const DEFAULT = "/Users/me/.duskbot";
-  const state = {
-    environments: [
-      { id: "l1", kind: "local", name: "APRS", dataDir: "/Users/me/.duskbot-aprs" },
-      { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
-    ],
-    activeId: "l1",
-  };
-  assert.equal(env.startupEnvironmentDir(state, DEFAULT), "/Users/me/.duskbot-aprs");
-  assert.equal(env.startupEnvironmentDir({ ...state, activeId: "r1" }, DEFAULT), DEFAULT);
-  assert.equal(env.startupEnvironmentDir({ environments: [], activeId: "local" }, DEFAULT), DEFAULT);
-});
-
-test("bootEnvironmentDir refuses to boot onto a missing named env dir: the default dir instead, flagged", () => {
-  const DEFAULT = "/Users/me/.duskbot";
-  const gone = { environments: [{ id: "l1", kind: "local", name: "APRS", dataDir: "/Volumes/gone/.duskbot-aprs", missing: true }], activeId: "l1" };
-  assert.deepEqual(env.bootEnvironmentDir(gone, DEFAULT), { dataDir: DEFAULT, fellBack: true, missingDir: "/Volumes/gone/.duskbot-aprs" });
-  const present = { environments: [{ ...gone.environments[0], missing: false }], activeId: "l1" };
-  assert.deepEqual(env.bootEnvironmentDir(present, DEFAULT), { dataDir: "/Volumes/gone/.duskbot-aprs", fellBack: false, missingDir: null });
-  assert.deepEqual(env.bootEnvironmentDir({ environments: [], activeId: "local" }, DEFAULT), { dataDir: DEFAULT, fellBack: false, missingDir: null });
-  const remote = { environments: [{ id: "r1", kind: "remote", name: "Office", origin: "https://box.example", missing: false }], activeId: "r1" };
-  assert.deepEqual(env.bootEnvironmentDir(remote, DEFAULT), { dataDir: DEFAULT, fellBack: false, missingDir: null });
-});
-
-test("data dirs are absolute in POSIX, drive-letter and UNC shape; relative and drive-relative are refused", () => {
-  const kept = (dataDir) => env.parseEnvironments(JSON.stringify({
-    version: 2,
-    environments: [{ id: "l1", kind: "local", name: "n", dataDir }],
-    activeId: "local",
-  })).environments.length;
-  for (const good of ["/Users/me/.duskbot-aprs", "C:\\Users\\me\\.duskbot-aprs", "D:/envs/aprs", "\\\\nas\\share\\.duskbot-x"]) {
-    assert.equal(kept(good), 1, good);
-  }
-  for (const bad of ["bots/relative", "C:bots", "~/.duskbot-x", "\\single\\backslash", "./x", ""]) {
-    assert.equal(kept(bad), 0, bad);
-  }
-});
-
-test("withLocalEnvironment rejects a candidate that contains a registered local dir, accepts siblings", () => {
-  const DEFAULT = "/Users/me/.duskbot";
-  const added = env.withLocalEnvironment({ environments: [], activeId: "local" }, { name: "APRS", dataDir: "/Users/me/bots/aprs" }, () => "id1", DEFAULT);
-  assert.equal(added.ok, true);
-  const error = (dataDir) => env.withLocalEnvironment(added.state, { name: "x", dataDir }, () => "unused", DEFAULT).error;
-  assert.equal(error("/Users/me/bots"), "nested");
-  assert.equal(error("/Users/me"), "nested");
-  assert.equal(error("/"), "nested");
-  assert.equal(error("/Users/me/bots/other"), undefined);
-  assert.equal(error("/Users/me/botsx"), undefined);
-  const sibling = env.withLocalEnvironment(added.state, { name: "Other", dataDir: "/Users/me/bots/other" }, () => "id2", DEFAULT);
-  assert.equal(sibling.ok, true);
-});
-
-test("a named local environment is this computer with its path, and gets its own menu row", () => {
-  const localEntry = { id: "l1", kind: "local", name: "APRS Chat", dataDir: "/Users/me/.duskbot-aprs" };
-  const state = { environments: [localEntry, { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" }], activeId: "l1" };
-  assert.deepEqual(env.workspaceSummary(state), { local: true, name: "APRS Chat", localPath: "/Users/me/.duskbot-aprs", missing: false });
-  assert.deepEqual(env.workspaceSummary({ ...state, environments: [{ ...localEntry, missing: true }, ...state.environments.slice(1)] }),
-    { local: true, name: "APRS Chat", localPath: "/Users/me/.duskbot-aprs", missing: true });
-  assert.deepEqual(env.workspaceSummary({ ...state, activeId: "local" }), { local: true, name: "This computer" });
-  assert.deepEqual(env.workspaceSummary({ ...state, activeId: "r1" }), { local: false, name: "Office", origin: "https://box.example" });
-  const calls = [];
-  const items = env.workspaceMenuTemplate(state, { onSwitch: (id) => calls.push(id), onConnect: () => {}, onForget: () => {} });
-  assert.equal(items[0].id, "workspace-local");
-  const row = items.find((item) => item.id === "workspace-l1");
-  assert.equal(row.label, "APRS Chat");
-  assert.equal(row.type, "radio");
-  assert.equal(row.checked, true);
-  assert.equal(items.find((item) => item.id === "workspace-r1").checked, false);
-  row.click();
-  assert.deepEqual(calls, ["l1"]);
-});
-
-
-test("withLocalEnvironment compares Windows-shaped paths by separators and case", () => {
-  const winDefault = "C:\\Users\\me\\.duskbot";
-  const state = env.withLocalEnvironment({ environments: [], activeId: "local" }, { name: "Site", dataDir: "C:\\Bots\\Site" }, () => "site", winDefault);
-  assert.equal(state.ok, true);
-  const again = (name, dataDir) => env.withLocalEnvironment(state.state, { name, dataDir }, () => "x", winDefault).error;
-  assert.equal(again("Copy", "c:/bots/site/"), "duplicate");
-  assert.equal(again("Child", "C:\\Bots\\Site\\sub"), "nested");
-  assert.equal(again("Child2", "C:/BOTS/SITE/sub"), "nested");
-  assert.equal(again("Inside default", "c:\\users\\me\\.duskbot\\envs\\x"), "nested");
-  const unc = env.withLocalEnvironment({ environments: [], activeId: "local" }, { name: "Share", dataDir: "\\\\NAS\\dusk" }, () => "share", "\\\\nas\\other");
-  assert.equal(unc.ok, true);
-  assert.equal(env.withLocalEnvironment(unc.state, { name: "Under", dataDir: "\\\\NAS\\dusk\\deep" }, () => "x", "\\\\NAS\\elsewhere").error, "nested");
-});
-
-test("parseEnvironments dedups local dirs on the same normalized key", () => {
-  const parse = (entries) => env.parseEnvironments(JSON.stringify({ version: 2, environments: entries, activeId: "local" })).environments;
-  assert.deepEqual(parse([
-    { id: "l1", kind: "local", name: "A", dataDir: "/Users/me/.duskbot-aprs" },
-    { id: "l2", kind: "local", name: "B", dataDir: "/Users/me/.duskbot-aprs/" },
-  ]).map((entry) => entry.id), ["l1"]);
-  assert.deepEqual(parse([
-    { id: "l1", kind: "local", name: "A", dataDir: "C:\\Bots\\Site" },
-    { id: "l2", kind: "local", name: "B", dataDir: "c:/bots/site" },
-  ]).map((entry) => entry.id), ["l1"]);
-  assert.equal(parse([
-    { id: "l1", kind: "local", name: "A", dataDir: "/Users/me/.duskbot-a" },
-    { id: "l2", kind: "local", name: "B", dataDir: "/Users/me/.duskbot-b" },
-  ]).length, 2);
+test("a saved second folder on this computer is left out, and This computer opens when it was the open one", () => {
+  const saved = { version: 2, activeId: "l1", environments: [
+    { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/.duskbot-work" },
+    { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
+  ] };
+  assert.deepEqual(env.parseEnvironments(saved), { environments: [{ id: "r1", kind: "remote", name: "Office", origin: "https://box.example" }], activeId: "local" });
 });
 
 test("the places popup wears each place's kind as its icon where main has them (macOS template images), else its colour's dot", () => {
-  const state = { environments: [{ id: "l", kind: "local", name: "Lab", dataDir: "/lab", color: "teal" }, { id: "p", kind: "remote", name: "Plain", origin: "https://plain.example" },
+  const state = { environments: [{ id: "l", kind: "remote", name: "Lab", origin: "https://lab.example", color: "teal" }, { id: "p", kind: "remote", name: "Plain", origin: "https://plain.example" },
     { id: "o", kind: "remote", name: "Office", origin: "https://office.example", color: "red" }], activeId: "o", localColor: "blue" };
   const base = { onSwitch() {}, onConnect() {}, onForget() {}, iconFor: (color) => `dot:${color}` };
   const kinds = env.workspaceMenuTemplate(state, { ...base, kindIcon: (kind) => `kind:${kind}` }).filter((item) => item.type === "radio");
-  assert.deepEqual(kinds.map((item) => [item.label, item.icon, item.checked]), [["This computer", "kind:computer", false], ["Lab", "kind:computer", false], ["Plain", "kind:server", false], ["Office", "kind:server", true]]);
+  assert.deepEqual(kinds.map((item) => [item.label, item.icon, item.checked]), [["This computer", "kind:computer", false], ["Lab", "kind:server", false], ["Plain", "kind:server", false], ["Office", "kind:server", true]]);
   const dots = env.workspaceMenuTemplate(state, base).filter((item) => item.type === "radio");
   assert.deepEqual(dots.map((item) => item.icon), ["dot:blue", "dot:teal", undefined, "dot:red"]);
 });

@@ -27,7 +27,6 @@ vi.mock("./EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
 vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKeys"), KeyCatalogRow: marker("keyRow") }));
 vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("remoteClient") }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
-vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
 vi.mock("./LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));

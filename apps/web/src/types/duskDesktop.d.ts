@@ -162,8 +162,8 @@ const __APP_VERSION__: string;
        * the page beside it comes from main), and the button on the page beside it that hides and shows it. */
       rail?: import("../../../desktop/chrome-rail.mjs").ChromeRailBridge;
       workspaces?: {
-        /** `color`: a saved server's colour name; `localPath`: a local workspace's folder, absent for This computer's own. */
-        state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string; localPath?: string }>;
+        /** `color`: a saved server's colour name. */
+        state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string }>;
         /** The native server menu; resolves when it closes. `from: "howto"`: the Show me how tip opened it. */
         menu: (options?: { from?: "howto" }) => Promise<void>;
         /** The list of places, for this app's page only (empty elsewhere, and with fewer than two
@@ -195,36 +195,8 @@ const __APP_VERSION__: string;
         /** Whether a switch of place opened this page just now; absent on an older app. */
         arrived?: () => boolean;
       };
-      /** Saved servers and the active one (desktop Server menu). Present on
-       * the local server's UI; a remote server's page sees a reduced bridge. */
+      /** Present on this app's own page only; a remote server's page sees a reduced bridge. */
       environments?: {
-        state: () => Promise<{
-          localOrigin: string;
-          remote: boolean;
-          /** Named local environments exist only in a packaged build. */
-          packaged: boolean;
-          activeId: string;
-          environments: Array<{
-            id: string;
-            kind?: "local" | "remote";
-            name: string;
-            origin?: string;
-            dataDir?: string;
-            missing?: boolean;
-            /** One of the six colours (environments.cjs ENTRY_COLORS). */
-            color?: string;
-          }>;
-        }>;
-        /** Local targets answer {ok, error?} (error strings are an open set); remote ones answer nothing. */
-        switch: (id: string) => Promise<{ ok: boolean; error?: string } | void>;
-        addFromLink: (link: string, name?: string) => Promise<boolean | void>;
-        /** Register a named local environment; an omitted dataDir lands beside the app's own. */
-        create: (name: string, dataDir?: string) => Promise<{ ok: boolean; error?: string; state: unknown }>;
-        /** Native folder chooser for the create form; { ok: false } on cancel. */
-        pickDir: () => Promise<{ ok: boolean; path?: string }>;
-        /** {ok:false} when main refused (active local, failed folder delete); a
-         * cancelled remote confirm and remote success answer nothing. */
-        forget: (id: string, purge?: boolean) => Promise<{ ok: boolean; error?: string } | void>;
         onOpenSettings?: (callback: (computerId?: string | null) => void) => () => void;
       };
       confirm(message: string): Promise<boolean>;

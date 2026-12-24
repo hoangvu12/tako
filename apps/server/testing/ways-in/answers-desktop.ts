@@ -1,9 +1,8 @@
 import { action, answers, each, no, person, tool } from "./answers.ts";
 
 export const DESKTOP_ANSWERS = answers(
-  [action("desktop.open-workspace"), ["workspaces.open", "elsewhere.open", "environments.switch"]],
-  [action("desktop.add-workspace"), ["workspaces.add", "environments.addFromLink"]],
-  [action("desktop.create-workspace"), ["environments.create"]],
+  [action("desktop.open-workspace"), ["workspaces.open", "elsewhere.open"]],
+  [action("desktop.add-workspace"), ["workspaces.add"]],
   [action("desktop.recolor-workspace"), ["workspaces.recolor"]],
   [action("desktop.set-point-shortcut"), ["point.setShortcut"]],
   [action("desktop.phone-access-on"), ["companion.start"]],
@@ -20,7 +19,7 @@ export const DESKTOP_ANSWERS = answers(
   [person({ place: "voice" }, "voice settings are the person's to choose"), ["voiceInput.keys.clear", "voiceInput.prefs.write"]],
   [no("a developer tool; the installed app has no button for it"), ["startFresh.finish", "startFresh.retry", "startFresh.run"]],
   [action("desktop.set-workspace-color"), ["workspaces.color"]],
-  [action("desktop.remove-workspace"), ["workspaces.remove", "environments.forget"]],
+  [action("desktop.remove-workspace"), ["workspaces.remove"]],
   [action("desktop.set-island-and-dock"), ["ambient.set"]],
   [action("desktop.set-keep-awake"), ["routines.keepAwake", "routines.keepAwakePluggedIn"]],
   [action("desktop.set-talk-shortcut"), ["talkShortcut.set"]],
@@ -70,7 +69,6 @@ export const DESKTOP_ANSWERS = answers(
     desktopViewer.currentState
     elsewhere.counts
     elsewhere.state
-    environments.state
     getCapabilities
     getPathForFile
     openAtLogin.state
@@ -121,7 +119,7 @@ export const DESKTOP_ANSWERS = answers(
     windowControls.resizeWidthBy
     windowControls.toggleMaximize
     workspaces.menu`)],
-  [no("a system window that asks the person something for another button, which has its own answer"), ["confirm", "environments.pickDir", "pickFolder", "requireUserPresence"]],
+  [no("a system window that asks the person something for another button, which has its own answer"), ["confirm", "pickFolder", "requireUserPresence"]],
   [no("the window a sign-in opens; the sign-in has its own Action"), ["authRelay.close", "authRelay.done", "authRelay.next", "authRelay.open"]],
   [no("kept so that a page from an older version doesn't break; it does nothing"), each(`
     androidDevice.frame
@@ -143,7 +141,7 @@ export const SHELL_ANSWERS = answers(
     environments.cjs: \`workspace-\${entry.id}\`
     environments.cjs: workspace-local
     menu.mjs: This computer
-    menu.mjs: \`\${e.name} · \${whereItLives(e)}\``)],
+    menu.mjs: \`\${e.name} · \${new URL(e.origin).host}\``)],
   [action("desktop.remove-workspace"), ["environments.cjs: workspace-forget", 'menu.mjs: active ? `Forget “${active.name}”` : "Forget server"']],
   [action("desktop.add-workspace"), ["environments.cjs: workspace-connect", "menu.mjs: Add server from copied pairing link…", "menu.mjs: Connect to a server…"]],
   [person({ place: "save-logs" }, "a report for support, which the person reads before they send it"), ["menu.mjs: Save logs…"]],

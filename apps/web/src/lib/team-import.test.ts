@@ -20,19 +20,6 @@ describe("team import preview", () => {
     taken.add(long);
     expect(takeImportName(long, taken)).toBe(`${"a".repeat(98)} 2`);
   });
-  it("previews portable backups and validates their references before confirmation", () => {
-    const backup = {
-      format: "dusk.backup", version: 1, name: "Saved team", exportedAt: 0,
-      bots: [{ key: "bot", name: "Scout", title: "Research", description: "", color: "cyan", chiefOfStaff: false,
-        hidden: true, playbooks: [], activeTask: "thread", tasks: [{ key: "thread", title: "Chat", createdAt: 0,
-          activeLeafId: "message", messages: [{ id: "message", parentId: null, role: "user", text: "Hello", at: 0 }] }] }],
-      routines: [],
-    };
-    expect(teamImportPreview(backup)).toMatchObject({ kind: "backup", name: "Saved team", conversations: 1, archivedBots: 1, members: [{ name: "Scout", title: "Research" }] });
-    expect(() => teamImportPreview({ ...backup, version: 999 })).toThrow("Invalid backup");
-    backup.bots[0].activeTask = "unknown";
-    expect(() => teamImportPreview(backup)).toThrow("unknown active task");
-  });
 
   it.each([1, 2])("previews version %s team files", (version) => {
     const preview = teamImportPreview({

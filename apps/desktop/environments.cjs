@@ -73,13 +73,12 @@ function isThisAppsServer(origin, port) {
 function workspaceSummary(state) {
   const active = activeEnvironment(state);
   if (!active) return { local: true, name: "This computer" };
-  if (active.kind === "local") return { local: true, name: active.name, localPath: active.dataDir, missing: active.missing === true };
   return { local: false, name: active.name, origin: active.origin, ...(cleanColor(active.color) ? { color: active.color } : {}) };
 }
 
 function workspaceWindowTitle(state, companion) {
   if (companion) return `Tako · Connected to: ${companion.serverName} (${new URL(companion.endpoint).host})`;
-  const remote = activeRemote(state);
+  const remote = activeEnvironment(state);
   return remote ? `Tako · Hosted: ${remote.name} (${new URL(remote.origin).host})` : "Tako";
 }
 
@@ -118,8 +117,8 @@ function workspaceMenuTemplate(state, { onSwitch, onConnect, onForget, iconFor =
     { id: "workspace-local", label: platform === "darwin" ? "This Mac" : "This computer", type: "radio", checked: !active, ...icon("computer", state.localColor), click: () => onSwitch(LOCAL_ID) },
     ...state.environments.map((entry) => ({
       id: `workspace-${entry.id}`, label: entry.name,
-      ...(platform === "darwin" ? { sublabel: entry.kind === "local" ? entry.dataDir : `Your server · ${new URL(entry.origin).host}` } : {}),
-      ...icon(entry.kind === "local" ? "computer" : "server", entry.color), type: "radio", checked: entry.id === state.activeId, click: () => onSwitch(entry.id),
+      ...(platform === "darwin" ? { sublabel: `Your server · ${new URL(entry.origin).host}` } : {}),
+      ...icon("server", entry.color), type: "radio", checked: entry.id === state.activeId, click: () => onSwitch(entry.id),
     })),
     { type: "separator" },
     { id: "workspace-connect", label: "Connect a server…", click: onConnect },
@@ -138,31 +137,6 @@ function nameFromOrigin(origin) {
   } catch {
     return origin;
   }
-}
-
-/** Absolute or nothing, by pattern (POSIX, drive, UNC): a path module would resolve against this app's cwd and platform. */
-function cleanDataDir(value) {
-  if (typeof value !== "string") return null;
-  const dir = value.trim();
-  return /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(dir) ? dir : null;
-}
-
-function dirBasename(dir) {
-  const parts = pathKey(dir).replace(/\/+$/, "").split("/");
-  return parts[parts.length - 1] || dir;
-}
-
-/** Windows-shaped paths compare slash-normalized and case-insensitively, as Windows does; POSIX as written. */
-function pathKey(dir) {
-  let d = String(dir).replace(/\\/g, "/");
-  if (/^[A-Za-z]:\//.test(d) || d.startsWith("//")) d = d.toLowerCase();
-  return d;
-}
-
-/** Comparisons run on trailing-`/` paths so `/a/b` never matches `/a/bc`. */
-function asDirPrefix(dir) {
-  const d = pathKey(dir);
-  return d.endsWith("/") ? d : `${d}/`;
 }
 
 function cleanId(entry) {
@@ -184,17 +158,6 @@ function parseEnvironments(raw) {
   for (const entry of list) {
     const id = cleanId(entry);
     if (!id || seen.has(id)) continue;
-    const dataDir = cleanDataDir(entry?.dataDir);
-    if (entry?.kind === "local") {
-      // The same normalized key withLocalEnvironment uses, so one folder never gets two owners.
-      const dirKey = dataDir ? `dir:${asDirPrefix(dataDir)}` : null;
-      if (!dataDir || seen.has(dirKey)) continue;
-      seen.add(id);
-      seen.add(dirKey);
-      const color = cleanColor(entry?.color);
-      environments.push({ id, kind: "local", name: cleanName(entry.name, dirBasename(dataDir)), dataDir, ...(color ? { color } : {}) });
-      continue;
-    }
     const origin = normalizeOrigin(entry?.origin);
     if (!origin || (entry?.kind !== undefined && entry.kind !== "remote") || entry.home || entry.cloud || entry.team || seen.has(origin)) continue;
     seen.add(id);
@@ -247,40 +210,6 @@ function savedPlace(state, id = state.activeId) {
   return state.environments.find((entry) => entry.id === id) ?? null;
 }
 
-function withLocalEnvironment(state, input, makeId, defaultDir) {
-  const name = typeof input?.name === "string" ? input.name.trim().replace(/\s+/g, " ") : "";
-  if (!name || name.length > MAX_NAME) return { ok: false, error: "name" };
-  const dataDir = cleanDataDir(input?.dataDir);
-  if (!dataDir) return { ok: false, error: "path" };
-  const candidate = asDirPrefix(dataDir);
-  const locals = state.environments.filter((e) => e.kind === "local");
-  if (locals.some((e) => asDirPrefix(e.dataDir) === candidate)) return { ok: false, error: "duplicate" };
-  const insideKnown = (dir) => candidate.startsWith(asDirPrefix(dir));
-  const containsKnown = (dir) => asDirPrefix(dir).startsWith(candidate);
-  if (locals.some((e) => insideKnown(e.dataDir) || containsKnown(e.dataDir))) return { ok: false, error: "nested" };
-  if (typeof defaultDir === "string" && defaultDir && insideKnown(defaultDir)) return { ok: false, error: "nested" };
-  const environments = [...state.environments, { id: makeId(), kind: "local", name, dataDir }];
-  return { ok: true, state: { ...state, environments } };
-}
-
-function activeLocalDataDir(state, _defaultDir) {
-  const active = activeEnvironment(state);
-  return active?.kind === "local" && typeof active.dataDir === "string" ? active.dataDir : null;
-}
-
-function startupEnvironmentDir(state, defaultDir) {
-  return activeLocalDataDir(state, defaultDir) ?? defaultDir;
-}
-
-/** A named environment whose folder is missing is never leased or created: boot on the default dir and flag it. */
-function bootEnvironmentDir(state, defaultDir) {
-  const active = activeEnvironment(state);
-  if (active?.kind === "local" && typeof active.dataDir === "string" && active.missing === true) {
-    return { dataDir: defaultDir, fellBack: true, missingDir: active.dataDir };
-  }
-  return { dataDir: startupEnvironmentDir(state, defaultDir), fellBack: false, missingDir: null };
-}
-
 function withoutEnvironment(state, id) {
   const environments = state.environments.filter((e) => e.id !== id);
   return { ...state, environments, activeId: state.activeId === id ? LOCAL_ID : state.activeId };
@@ -300,24 +229,15 @@ function activeEnvironment(state) {
   return state.environments.find((e) => e.id === state.activeId) ?? null;
 }
 
-/** Null for "This computer" and named local environments: branch on this, not activeEnvironment, for "a remote is on screen". */
-function activeRemote(state) {
-  const active = activeEnvironment(state);
-  return active && active.kind !== "local" ? active : null;
-}
-
 function allowedOrigins(state, localOrigin) {
-  return new Set([localOrigin, ...state.environments.map((e) => e.origin).filter(Boolean)]);
+  return new Set([localOrigin, ...state.environments.map((e) => e.origin)]);
 }
 
 module.exports = {
   ENTRY_COLORS,
   LOCAL_ID,
   activeEnvironment,
-  activeLocalDataDir,
-  activeRemote,
   allowedOrigins,
-  bootEnvironmentDir,
   normalizeOrigin,
   parseEnvironments,
   parsePairingLink,
@@ -325,11 +245,9 @@ module.exports = {
   isThisAppsServer,
   savedPlace,
   serializeEnvironments,
-  startupEnvironmentDir,
   withActive,
   withEnvironment,
   withPlaceColor,
-  withLocalEnvironment,
   withMicrophone,
   withoutEnvironment,
   workspaceMenuTemplate,

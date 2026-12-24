@@ -760,7 +760,7 @@ describe("the record of bridged turns", () => {
   });
 });
 
-describe("what the prompt builder and the Activity log load", () => {
+describe("what the prompt builder and the tool names load", () => {
   it("is no engine driver: the rule's text and the question of whether a turn is bridged need none", async () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const loaded = async (entry: string) => {

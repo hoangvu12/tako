@@ -156,10 +156,8 @@ afterAll(async () => {
   console.info(JSON.stringify({ logPath: fixture.info.logPath, evidencePath, fixtureRemoved: !existsSync(fixture.info.dataDir) }));
 });
 
-it("keeps activity and policy changes admin-only", async () => {
+it("keeps policy changes admin-only", async () => {
   const b = await bot("Trust authority");
-  expect((await api("GET", `/api/bots/${b.id}/activity`)).status).toBe(200);
-  expect((await api("GET", `/api/bots/${b.id}/activity`, undefined, member)).status).toBe(403);
   for (const patch of [{ outbound: { policy: "allow", dailyCap: 100 } }, { connectorScopes: null }, { fallback: [] }]) {
     expect((await api("PATCH", `/api/bots/${b.id}`, patch, member)).status).toBe(403);
   }

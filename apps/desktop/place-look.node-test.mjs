@@ -73,7 +73,7 @@ test("the window's rail changes the colour of any place it lists; never from a p
 });
 
 test("a saved place's colour: set, cleared to none, an unknown one ignored", () => {
-  const state = { activeId: "vps", environments: [typed, { id: "lab", kind: "local", name: "Lab", dataDir: "/x" }] };
+  const state = { activeId: "vps", environments: [typed, { id: "lab", kind: "remote", name: "Lab", origin: "https://lab.example.test" }] };
   const red = environments.withPlaceColor(state, "vps", "red");
   assert.equal(red.environments.find(entry => entry.id === "vps").color, "red");
   assert.equal(environments.withPlaceColor(red, "vps", "red"), red, "the same state when nothing changes");
@@ -96,8 +96,8 @@ test("This computer's colour: none in a file written before there was one, kept 
   assert.equal(environments.parseEnvironments(JSON.stringify({ version: 2, environments: [], activeId: "local", localColor: "url(x)" })).localColor, undefined,
     "a colour this app doesn't draw is never read");
 
-  const lab = environments.withPlaceColor({ ...teal, environments: [...teal.environments, { id: "lab", kind: "local", name: "Lab", dataDir: "/x" }] }, "lab", "purple");
-  assert.deepEqual([environments.savedPlace(lab, "lab").color, lab.localColor], ["purple", "teal"], "a named folder on this computer keeps a colour of its own");
+  const lab = environments.withPlaceColor({ ...teal, environments: [...teal.environments, { id: "lab", kind: "remote", name: "Lab", origin: "https://lab.example.test" }] }, "lab", "purple");
+  assert.deepEqual([environments.savedPlace(lab, "lab").color, lab.localColor], ["purple", "teal"], "a second server keeps a colour of its own");
   assert.equal(environments.parseEnvironments(environments.serializeEnvironments(lab)).environments.find(entry => entry.id === "lab").color, "purple");
   const row = id => environments.workspaceMenuTemplate(lab, { onSwitch() {}, onConnect() {}, onForget() {}, iconFor: color => `dot:${color}` }).find(item => item.id === id);
   assert.deepEqual([row("workspace-local").icon, row("workspace-lab").icon], ["dot:teal", "dot:purple"], "the switcher shows each one's dot, as it does a server's");
