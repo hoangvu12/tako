@@ -3921,6 +3921,7 @@
   "settings.vault.noneHere": "まだ何もありません。",
   "server.botDesktop.building": "コンピューターを準備しています。数分かかります。",
   "server.botDesktop.strict": "このマシンには gVisor もユーザー名前空間のリマップもないため、コンピューターは厳格モードで動作します。sudo は使えず、変更できるのはホームフォルダーだけです。",
+  "server.botDesktop.unchanged": "コンピューターを更新できませんでした。古いコンピューターはそのままです。次に使うときに Tako がもう一度試します。",
   "server.computers.removed": "{name} がコンピューターから削除されたため、このボットは「自動」に戻りました。",
   "server.computers.autoUnreachable": "{box} に接続できないため、このボットのデスクトップは {e2b} で動いています。",
   "server.computers.autoE2bUnusable": "{e2b} は今使えないため、このボットのデスクトップは {box} で動いています。",

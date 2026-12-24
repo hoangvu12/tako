@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 
-export const driver = "/usr/local/libexec/duskbot/cua-driver";
-export const socket = "/run/user/1000/duskbot-cua.sock";
+import { openDesktopSession } from "../../apps/server/computers/device-control/desktop-session.ts";
+import { desktopProgramOn } from "../../apps/server/computers/virtual/virtual-screen.ts";
+
 const page = `<!doctype html><meta charset="utf-8"><title>Isolated browser fixture</title>
 <style>body{padding:40px;font:24px sans-serif}input,button{font:inherit;margin:12px;padding:12px}</style>
 <h1>Isolated fixture form</h1><form action="/submitted"><label>Fixture name <input name="name" aria-label="Fixture name"></label><button>Save fixture</button></form>`;
@@ -28,12 +28,10 @@ class Handler(BaseHTTPRequestHandler):
                 screen = "primary"
             Path("/tmp/cookie-" + screen + ".json").write_text(json.dumps({"cookie": value}))
             content = "<!doctype html><title>Cookie observed</title><h1>Cookie observed " + escape(value) + "</h1>"
-        elif parsed.path == "/shared":
-            value = Path("/home/cua/shared-fixture.txt").read_text()
-            content = "<!doctype html><title>Shared file</title><h1>" + escape(value) + "</h1>"
         elif parsed.path == "/submitted":
             value = parse_qs(parsed.query).get("name", [""])[0]
-            Path("/tmp/submission.json").write_text(json.dumps({"value": value}))
+            with Path("/tmp/submissions").open("a") as saved:
+                saved.write(value + "\\n")
             content = "<!doctype html><title>Saved " + escape(value) + "</title><h1>Saved " + escape(value) + "</h1>"
         else:
             content = PAGE
@@ -53,11 +51,6 @@ server.serve_forever()
 `;
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-export async function closeFixtureBrowser(binary, home, botId) {
-  const { browserSessionId, closeBrowserSession } = await import("../../apps/server/browser-engine.ts");
-  assert.equal(await closeBrowserSession(binary, { ...process.env, HOME: home, USERPROFILE: home, AGENT_BROWSER_SESSION: browserSessionId(botId, "") }), true, "owned fixture browser daemon did not close");
-}
-
 export async function eventually(read, match, description, timeout = 15_000) {
   const deadline = performance.now() + timeout;
   let last;
@@ -68,51 +61,29 @@ export async function eventually(read, match, description, timeout = 15_000) {
   }
 }
 
-export async function connectMcp(container, endpoint = socket) {
-  const child = spawn("docker", ["exec", "-i", "-u", "1000:1000", "-e", "CUA_DRIVER_RS_TELEMETRY_ENABLED=0", container,
-    driver, "mcp", "--socket", endpoint], { stdio: ["pipe", "pipe", "pipe"] });
-  let nextId = 0;
-  let buffer = "";
-  const pending = new Map();
-  child.stderr.resume();
-  child.stdout.on("data", chunk => {
-    buffer += chunk;
-    let newline;
-    while ((newline = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newline);
-      buffer = buffer.slice(newline + 1);
-      if (!line.trim()) continue;
-      const message = JSON.parse(line);
-      pending.get(message.id)?.(message);
-    }
-  });
-  const rpc = (method, params) => new Promise((resolve, reject) => {
-    const id = ++nextId;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method} timed out`)); }, 25_000);
-    pending.set(id, message => {
-      clearTimeout(timer);
-      pending.delete(id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    });
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
-  });
-  await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "dusk-desktop-fixture", version: "1" } });
-  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+export function connectDesktop(container, screen) {
+  const session = openDesktopSession({ command: "docker", args: desktopProgramOn(container, screen, ["-i"]), env: process.env, realMouse: "always", sessionName: "dusk-desktop-fixture", forget() {} });
   return {
-    list: () => rpc("tools/list", {}),
-    async call(name, args) {
-      const answer = await rpc("tools/call", { name, arguments: args });
-      assert.notEqual(answer.isError, true, `${name}: ${JSON.stringify(answer.content)}`);
-      if (answer.structuredContent) return answer.structuredContent;
-      const output = answer.content?.filter(part => part.type === "text").map(part => part.text).join("\n") ?? "";
-      return output ? JSON.parse(output) : null;
+    async call(command, args = {}) {
+      const { content } = await session.call({ name: `desktop_${command}`, arguments: args, headed: true }, AbortSignal.timeout(25_000));
+      const answer = JSON.parse(content.find(part => part.type === "text").text);
+      assert.equal(answer.ok, true, `${command}: ${JSON.stringify(answer.error)}`);
+      return answer.data;
     },
-    async close() {
-      child.stdin.end();
-      if (child.exitCode !== null) return;
-      await Promise.race([new Promise(resolve => child.once("close", resolve)), sleep(1000)]);
-      if (child.exitCode === null) child.kill("SIGTERM");
-    },
+    close: () => session.close(),
   };
+}
+
+export async function saveFixtureForm(desktop, value) {
+  const { tree } = await eventually(() => desktop.call("snapshot", { app: "chromium" }), answer => find(answer.tree, "Fixture name"), "the fixture form was not readable");
+  await desktop.call("type", { ref_id: find(tree, "Fixture name"), text: value });
+  await desktop.call("click", { ref_id: find(tree, "Save fixture") });
+}
+
+function find(node, name) {
+  if (node.ref_id && node.name === name) return node.ref_id;
+  for (const child of node.children ?? []) {
+    const ref = find(child, name);
+    if (ref) return ref;
+  }
 }

@@ -156,6 +156,9 @@ retired provider settings.
 The [VPS recovery fixtures](vps-recovery.md) reproduce preview/startup contention
 and Docker-over-SSH timeout cleanup without contacting a real server.
 
+The [real browser and model checks](browser-live.md) are opt-in: a native
+engine and Chrome without a VPS, and a signed-in Codex in a disposable home.
+
 The [page health and recorded browser steps check](browser-steps.md) drives the
 real engine against a fixture page with failing requests and page errors, and
 reads the recorded steps back through the server.
@@ -163,7 +166,7 @@ reads the recorded steps back through the server.
 The [Local VM resume fixture](local-vm-resume.md) checks idle stop, restart
 recovery, guarded resume and the stopped-to-ready Computer panel flow.
 
-The [bot desktop interaction fixture](bot-desktop-interaction.md) exercises real CUA input and the app's structured browser tools in fresh network-none Linux desktops, with independent HTTP receipts and an accessibility flag comparison.
+The [bot desktop interaction fixture](bot-desktop-interaction.md) has two bots work on two screens of one desktop at the same time, with agent-desktop and the app's browser relay, and checks what survives a restart.
 
 The [remote desktop viewer fixture](desktop-viewer.md) checks the bundled
 noVNC page, authenticated WebSocket proxy, desktop input, reconnect and logout
@@ -263,7 +266,7 @@ flow, credential rotation, account ownership, and native Responses routing.
 The [mention fixture](mentions.md) checks candidate selection, composer highlighting,
 sent mentions, multiline scrolling and responsive wrapping in real chat views.
 
-The [Local VM routing recipe](local-vm-routing.md) checks per-bot
+The [Local VM routing notes](local-vm-routing.md) say which tests cover per-bot
 desktop routing, cancellation, and computer authority cleanup.
 
 ## Evidence
@@ -281,12 +284,6 @@ and packaged-worker checks. It is not a production capacity qualification.
 
 The [backup responsiveness benchmark](backup-responsiveness.md) compares in-process
 and worker exports using synthetic data, with isolated backup workflow checks.
-
-The [Japanese desktop font recipe](japanese-desktop.md) checks real Firefox and
-XFCE glyph rendering in disposable managed desktops, including fresh recreation.
-
-The [Podman Firefox sandbox recipe](podman-firefox.md) checks the capability set a
-managed desktop keeps so Firefox can start, with before/after acceptance evidence.
 
 Keep the JSON from `wait` and `messages`, the exact command sequence, and the
 fixture's printed log path. Evidence must show both the action and the resulting

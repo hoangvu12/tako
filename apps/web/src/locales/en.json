@@ -6401,6 +6401,7 @@
   "vpsLink.progress.continue": "Continue setup",
   "server.botDesktop.building": "Setting up the computer. This takes a few minutes.",
   "server.botDesktop.strict": "This box has no gVisor or user-namespace remapping, so the computer runs in strict mode: no sudo, and only its home folder can change.",
+  "server.botDesktop.unchanged": "The computer couldn't be updated. The old one is unchanged. Tako tries again the next time it is used.",
   "server.removedPlaces.vm": "This bot worked on the private desktop, which this version of Tako doesn't include, so it's now set to auto.",
   "server.removedPlaces.browser": "This bot worked in the built-in browser, which this version of Tako doesn't include, so it's now set to auto.",
   "server.computers.removed": "{name} was removed from your computers, so this bot is back on auto.",

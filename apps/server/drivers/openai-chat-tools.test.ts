@@ -14,7 +14,7 @@ import { BUILT_IN_DATA_SYSTEM_PROMPT } from "../data/instructions.ts";
 import type { ProviderInstance, SendTurnInput } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
-import { catalogServer, CUA_DRIVER_WINDOWS_TOOLS, syntheticToolNames } from "../testing/cua-driver-tools.ts";
+import { catalogServer, syntheticToolNames } from "../testing/catalog-server.ts";
 import { startFakeHttpMcp } from "../testing/fake-http-mcp-server.ts";
 import { whopLikeCatalog } from "../testing/whop-like-catalog.ts";
 import { toolBudgetOf } from "../tool-budgets.ts";
@@ -1807,14 +1807,14 @@ describe("a configured MCP server that cannot mount", () => {
   });
 });
 
-describe("a turn with the person's Windows computer, the built-in browser and the agents server", () => {
+describe("a turn with a computer, the built-in browser and the agents server", () => {
   function catalog(names: readonly string[]) {
     const { dir, server } = catalogServer(names);
     cleanups.push(() => removeTempDir(dir));
     return server;
   }
   const integrations = (agents: number, more: SendTurnInput["integrations"] = {}): SendTurnInput["integrations"] => ({
-    localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" },
+    localComputer: catalog(syntheticToolNames("desktop", 28)),
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
     apps: catalog(syntheticToolNames("router", 7)),
@@ -1830,8 +1830,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     expect(names).toHaveLength(115);
     expect(names).toContain("ask_user");
     expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 42)));
-    expect(names).toEqual(expect.arrayContaining(["computer_click", "computer_type_text", "computer_get_window_state"]));
-    expect(names.filter((name) => name.startsWith("computer_browser_"))).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(syntheticToolNames("computer_desktop", 28)));
     expect(f.recorder.events.filter((event) => event.type === "runtime.notice" || event.type === "runtime.error")).toEqual([]);
   });
 

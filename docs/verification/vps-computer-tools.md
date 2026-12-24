@@ -2,8 +2,8 @@
 
 A bot with a computer on the person's VPS gets three kinds of tools for it:
 
-- the Cua Driver screen tools (`get_window_state`, `run_steps`, `click`, `type_text`, `launch_app`, ...), through
-  `apps/server/vps-container-mcp.ts`;
+- the tools of every computer, `desktop_observe`, `desktop_act` and `run_script` (`apps/server/computers/`), on the bot's own screen
+  (`apps/server/computers/virtual/`), and `agent_browser_*` on that desktop's own Chromium;
 - `vm_exec`, a shell command inside that desktop as its desktop user, starting in `/home/cua/workspace`, with the exit
   code, stdout and stderr returned (`apps/server/vps-exec.ts`);
 - `attach_file` with a `/home/cua/...` path, which copies the file (12 MB at most) from the desktop into the chat.
@@ -31,24 +31,12 @@ for this bot in the encrypted login store; off, the login is held in memory for 
 bot only, until a fill succeeds with it or an hour passes. The bot is then told to call `fill_login`, never the value.
 `request_sign_in` stays for what no login fills: a CAPTCHA, a passkey, a phone approval, an OAuth consent.
 
-The desktop's Chromium is started as soon as a turn takes the desktop, waiting out a slow first launch, so `launch_app`,
-the browser tools and `fill_login` find it running. A host with no Chrome of its own (an ARM server) offers no host
-browser tools; a bot on Auto with its own VPS desktop browses in that desktop's Chromium while it is awake.
-
-## The driver's browser tools are not listed
-
-Cua Driver 0.37.0 in the bot desktop runs in standard mode without `--grant existing-profile`, so `get_browser_state`,
-`browser_prepare`, `browser_*` and `page` refuse every Chromium window. The VPS bridge drops them, and the driver's
-upkeep tools, from `tools/list` (66 tools to 37 on the v3 image), replaces the driver's MCP instructions with
-sandbox guidance, and rewrites a `browser_consent_required` refusal into a next step instead of "authorize it".
-
-Granting `existing-profile` in the image (the profile is the bot's own sandbox Chromium) would bring those typed
-browser tools back. That is an image change and a security decision, not made here.
+The desktop's Chromium opens when the browser tools or `fill_login` need it, and stays open after them.
 
 ## Check
 
 ```sh
-pnpm exec vp test run apps/server/vps-exec.test.ts apps/server/sandbox-computer-guidance.test.ts apps/server/vps-routing.test.ts
+pnpm exec vp test run apps/server/vps-exec.test.ts apps/server/computers/virtual apps/server/vps-routing.test.ts
 pnpm exec vp test run apps/server/host/desktop-login.test.ts apps/server/host/fill-login-turn.test.ts apps/server/host/secret-cards.test.ts apps/server/bot-logins.test.ts
 DUSK_CDP_E2E=1 pnpm exec vp test run apps/server/box-login-page.e2e.test.ts   # a real Chromium behind a DevTools port, as on the desktop
 ```

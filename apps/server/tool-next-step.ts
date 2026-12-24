@@ -62,25 +62,3 @@ export function withNextStepResult<T>(result: T): T {
   const hint = nextStepHint(text);
   return hint ? { ...result, content: [...result.content, { type: "text", text: hint }] } as T : result;
 }
-
-/** A JSON-RPC response frame whose result is a failed tool call gains the hint. */
-export function withNextStepFrame<T>(frame: T): T {
-  if (!isObject(frame) || !("result" in frame)) return frame;
-  const result = withNextStepResult(frame.result);
-  return result === frame.result ? frame : { ...frame, result } as T;
-}
-
-const ERROR_FLAG = /"isError"\s*:\s*true/u;
-
-/** One MCP stdio frame; only a line that says isError is parsed. */
-export function withNextStepLine(line: string): string {
-  if (!ERROR_FLAG.test(line)) return line;
-  let frame: unknown;
-  try {
-    frame = JSON.parse(line);
-  } catch {
-    return line;
-  }
-  const hinted = withNextStepFrame(frame);
-  return hinted === frame ? line : JSON.stringify(hinted);
-}

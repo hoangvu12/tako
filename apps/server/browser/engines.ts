@@ -227,7 +227,7 @@ export class RuntimeRouter {
 
   async agentRpc(session: string, spec: BrowserSpawnSpec, method: "tools/list" | "tools/call", params: unknown, beforeDispatch?: () => void, ctx?: StepContext): Promise<unknown> {
     const refusal = method === "tools/call" ? this.#refusal?.(session, spec, params) ?? await purchaseRefusal(session, { name: toolNameOf(params), arguments: (params as { arguments?: unknown } | null)?.arguments },
-      (script) => this.agentRpc(session, spec, "tools/call", { name: "agent_browser_eval", arguments: { script, timeoutMs: 3_000 } })) : null;
+      (name, args) => this.agentRpc(session, spec, "tools/call", { name, arguments: args })) : null;
     if (refusal) return { isError: true, content: [{ type: "text", text: refusal }] };
     const afterClaim = method === "tools/call" ? this.#afterClaim : undefined;
     const dispatch = afterClaim ? () => {

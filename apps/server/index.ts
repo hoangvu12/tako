@@ -91,10 +91,10 @@ import { initialVpsMode, sharedVpsDefaults } from "./shared-vps-defaults.ts";
 import type { BotDesktopProgress } from "./bot-desktop.ts";
 import { createVpsLifecycleHost } from "./vps-lifecycle-host.ts";
 import { createVpsCapacityHost, knownScreenCapacity, setVpsCapacityHost } from "./vps-capacity.ts";
-import { computerLikely, rememberComputerTurn, takeComputerLikely } from "./computer-likely.ts"; import { vpsTurnStartPlan, WAKES_ON_CALL_VPS_NOTE } from "./vps-turn-start.ts"; import { SANDBOX_DESKTOP_TOOLS, SANDBOX_DESKTOP_TOOLS_KEY } from "./cua-driver-tools.ts"; import { ComputerToolLists, createComputerRelay, relayedComputerSpec, vpsToolsKey, type RelayBridge, type RelayTurn } from "./vps-computer-relay.ts";
+import { computerLikely, rememberComputerTurn, takeComputerLikely } from "./computer-likely.ts"; import { vpsTurnStartPlan, WAKES_ON_CALL_VPS_NOTE } from "./vps-turn-start.ts"; import { computerServerSpec, createVirtualComputers, type AwakeComputer, type VirtualTurn } from "./computers/virtual/virtual-computers.ts";
 import type { VpsLifecycleResource, VpsLifecycleTarget, VpsLifecycleStage } from "./vps-lifecycle.ts";
 import { closeVpsBrowser } from "./vps-browser-close.ts";
-import { NO_EXEC_COMPUTER, VPS_EXEC_CHANGED, vpsContainerExec, withVpsGuestFile } from "./vps-exec.ts";
+import { NO_EXEC_COMPUTER, runOnVps, VPS_EXEC_CHANGED, vpsContainerExec, withVpsGuestFile } from "./vps-exec.ts";
 import { closeVpsBrowserConnections } from "./vps-connections.ts";
 import { containerMemory, createMemoryGate, outOfMemoryText } from "./vps-container-health.ts";
 import { compareVpsContainerStarts } from "./vps-container-start.ts";
@@ -127,11 +127,12 @@ import { canManage, canReach, hasTeamAuthority, peerAllowed, reachRefusal, peerN
 import {
   containerComputerAction,
   containerComputerFrame,
-  containerComputerMcp,
   containerComputerStatus,
   containerExec,
   containerRuntimeStatus,
+  localVmDesktop,
   localVmWakeAction,
+  runOnLocalVm,
   perBotLocalVmTarget,
   poolLocalVmTarget,
   SHARED_LOCAL_VM_TARGET,
@@ -140,6 +141,8 @@ import {
   type LocalVmTarget,
   type Runtime,
 } from "./container-computer.ts";
+import { localVmChrome } from "./computers/virtual/local-vm-browser.ts";
+import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import { attachForTurn, saveBotAttachment, type SavedBotAttachment, savedScreenAttachment } from "./bot-attachment.ts";
 import {
   cacheUntilConfigChanges,
@@ -151,7 +154,6 @@ import {
   localVmIdleTimeoutMinutes,
   localVmMaxInstances,
   localVmMode,
-  localVmPreservesInstalledApps,
   mcpCallTimeoutMinutes,
   compactIdleChatsEnabled,
   threadEventLogMaxBytes,
@@ -173,7 +175,7 @@ import {
 } from "./config.ts";
 import { serveStatic } from "./static-files.ts";
 import { startUpkeep } from "./host/start-upkeep.ts"; import { afterFirstPaint, whenFirstSnapshotServed } from "./after-first-paint.ts";
-import { CONTROL_SILENCE_MS, ComputerControl, createControlSilenceSweeper } from "./computer-control.ts"; import { answerBotPointer } from "./bot-pointer.ts";
+import { CONTROL_SILENCE_MS, ComputerControl, createControlSilenceSweeper } from "./computer-control.ts";
 import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import { takoBotCliOn } from "./drivers/tako-commands.ts"; import type { TakoTurn } from "./drivers/tako-commands-mcp.ts"; import { TAKO_COMMAND, takoTokenFile } from "./secret-run-command.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
 import { registerEnginesBinDir } from "./engine-install.ts";
 import { freeBackupArriving, freeBackupDownloading, startFreeBackupPreinstall } from "./free-backup.ts";
@@ -361,8 +363,7 @@ import { createDeviceComputers } from "./computers/device-computers.ts"; import 
 import { dismissRetiredCards, removeRetiredSuggestions } from "./retired-cards.ts";
 import { askToUseComputer, cancelYourComputerAsks, dismissStaleYourComputerCards } from "./your-computer-consent.ts"; import { askFirst, dismissStaleAskFirstCards, resolveAskFirst, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { discoverExistingPerBotLocalVms, localVmInventoryEntry } from "./local-vm-inventory.ts";
-import { createLocalVmUpdater, createVpsDesktopUpdater, LOCAL_VM_UPDATING_PROBLEM, VPS_OUTDATED_HINT, vpsDesktopOutdated, vpsDesktopSelfUpdates } from "./desktop-updates.ts";
-import { keepInstalledAppsBeforeRemove } from "./local-vm-profiles.ts";
+import { createLocalVmUpdater, createVpsDesktopUpdater, localVmUpdatingProblem, VPS_OUTDATED_HINT, vpsDesktopOutdated, vpsDesktopSelfUpdates } from "./desktop-updates.ts";
 import { localVmStopReason, recordLocalVmIdleStop } from "./local-vm-stop-reason.ts";
 import { ComputerIdleTimer } from "./computer-idle.ts";
 import { LocalVmLease, LocalVmLeasePool } from "./local-vm-lease.ts";
@@ -413,7 +414,7 @@ import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createEmailCards } from "./email/cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { createAppsHost } from "./app-door/host.ts";
+import { createEmailCards } from "./email/cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchases } from "./computer-purchase.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { createBotApiHost } from "./bot-api-host.ts"; import { BOT_API_PARTS, BOT_API_TOOLS, botApiRouteRefused, lockWords } from "./bot-api-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
@@ -1185,7 +1186,6 @@ function sessionBearer(capability: Omit<InternalCapability, "orphanExpiresAt">):
 
 function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpiresAt" | "turnStartedAt">, { perTurn = false } = {}): string {
   if (activeInternalGenerationByThread.get(capability.threadId) !== capability.generation) throw new InactiveTurnError();
-  // perTurn: an engine that reaches its machine itself needs a fresh engine once that machine stops, which a new bearer forces.
   const token = perTurn ? randomBytes(24).toString("hex") : sessionBearer(capability);
   // Minted twice in one turn: keep that turn's record and its counters.
   if (internalCapabilities.get(token)?.generation !== capability.generation) {
@@ -1579,7 +1579,7 @@ function releaseTurnResources(owner: TurnOwner | undefined): void {
 }
 
 function releaseRemoteComputerTurn(owner: TurnOwner): void {
-  if (turnVpsTargets.get(owner.threadId)?.generation === owner.generation) noteVpsTurnActivity(owner); computerRelay.close(owner);
+  if (turnVpsTargets.get(owner.threadId)?.generation === owner.generation) noteVpsTurnActivity(owner); virtualComputers.close(owner);
   const target = turnVpsTargets.get(owner.threadId);
   if (target?.generation === owner.generation) {
     target.screenLease?.release();
@@ -1864,10 +1864,14 @@ function cancelDirectTurnDispatch(botId: string, expectedThreadId?: string): Dir
 }
 
 const browsesInOwnBox = (bot: BotRecord) => ownBoxBrowser(bot.computer, () => !inheritedTeamComputer(bot) && !hostBrowserUsable() && Boolean(vpsSshAlias(vpsConfigForBot(cfg, bot))));
-/** A bot whose computer is a VPS box on this server's own Docker browses in that box's Chromium (see vpsBoxChrome). */
 async function botBoxChrome(botId: string, turn?: { threadId: string; generation: string }): Promise<string | false | null> {
   const bot = store.bot(botId);
   if (!bot) return null;
+  const vm = turn ? localVmThreadTargets.get(turn.threadId) : bot.computer === "vm" ? localVmTargetForStatus(botId) : undefined;
+  if (vm) {
+    const seen = turn ? null : await containerComputerStatus(undefined, undefined, vm, { probeDesktop: false });
+    return !seen || (seen.container === "running" && seen.imageMatches) ? localVmChrome(vm) : false;
+  }
   const candidate = turn ? turnVpsTargets.get(turn.threadId) : undefined;
   const mounted = candidate && candidate.generation === turn!.generation && candidate.botId === botId ? candidate : undefined;
   const shared = mounted ? undefined : inheritedTeamComputer(bot);
@@ -1885,11 +1889,22 @@ async function botBoxChrome(botId: string, turn?: { threadId: string; generation
   return url ?? false;
 }
 
+async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<RunOnComputer | null> {
+  const vm = localVmThreadTargets.get(turn.threadId);
+  if (vm) return runOnLocalVm(vm);
+  const mounted = turnVpsTargets.get(turn.threadId);
+  if (mounted?.generation === turn.generation) return runOnVps(vpsSshAlias(mounted.config)!, mounted.containerId);
+  const bot = store.bot(turn.botId);
+  if (!bot || !browsesInOwnBox(bot)) return null;
+  const own = await vps.vpsComputerStatus(vpsConfigForBot(cfg, bot), bot.id);
+  return runOnVps(own.sshAlias!, own.container_id!);
+}
+
 const {
   browserRuntime, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
   browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser, browserEngineSwitched, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
-} = createBrowserHost({ cfg, store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
+} = createBrowserHost({ cfg, store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(teamComputerTurns.get(capability.threadId) ? { teamComputerId: teamComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
 }), DESKTOP_MANAGED, PORT, engineMemory, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
@@ -1997,27 +2012,18 @@ const computerControl = new ComputerControl((key, snapshot) => {
 const controlLeaseIdSchema = z.string().min(16).max(120).regex(/^[A-Za-z0-9_-]+$/);
 const controlSilenceMs = Math.max(500, Number(process.env.DUSK_CONTROL_SILENCE_MS) || CONTROL_SILENCE_MS);
 const syncControlSilenceTimer = createControlSilenceSweeper(computerControl, controlSilenceMs, (key) => trail("takeover.silent", { key, silenceMs: controlSilenceMs }));
-function controlIntegration(
-  botId: string,
-  threadId: string,
-  generation: string,
-  { localVmTarget, relayed }: { localVmTarget?: LocalVmTarget; relayed?: true } = {},
-) {
-  return {
-    url: `http://127.0.0.1:${PORT}/api/internal/computer-control?botId=${encodeURIComponent(botId)}`,
-    token: mintInternalCapability({
-      botId,
-      threadId,
-      generation,
-      depth: 0,
-      kind: "computer",
-      ...(localVmTarget ? { localVmTarget } : {}),
-      ...(turnVpsTargets.get(threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(threadId)!.screenLease!.target.generation } : {}),
-      ...(teamComputerTurns.get(threadId) ? { teamComputerId: teamComputerTurns.get(threadId)!.computerId } : {}),
-      skillAuthoring: false,
-      createdBots: 0,
-    }, { perTurn: !relayed }),
-  };
+function computerServer(botId: string, { threadId, generation }: TurnOwner) {
+  return computerServerSpec(mintInternalCapability({
+    botId,
+    threadId,
+    generation,
+    depth: 0,
+    kind: "computer",
+    ...(turnVpsTargets.get(threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(threadId)!.screenLease!.target.generation } : {}),
+    ...(teamComputerTurns.get(threadId) ? { teamComputerId: teamComputerTurns.get(threadId)!.computerId } : {}),
+    skillAuthoring: false,
+    createdBots: 0,
+  }), PORT);
 }
 
 function selectableInstances<T extends SelectableInstance>(instances: readonly T[]): T[] {
@@ -4395,9 +4401,6 @@ const localVmUpdates = createLocalVmUpdater({
   lifecycleBusy: localVmLifecycleBusy,
   inUse: (target) => localVmModeChangeBusy || localVmActiveThreads.has(target.key) || Boolean(localVmLeaseFor(target).current(localVmOwnerBusy)),
   updated: (target, status) => { noteLocalVmSeen(target, status); localVmIdleFor(target).touch(); },
-  keepApps: async (target, status, stop) => localVmPreservesInstalledApps(cfg)
-    ? keepInstalledAppsBeforeRemove(target, status, stop)
-    : "none",
   log: (message) => console.warn(message),
 });
 /** A turn that needs its desktop waits out the one-time update with one plain line, rather than fail or move elsewhere. */
@@ -4406,7 +4409,8 @@ function waitForLocalVmUpdate(target: LocalVmTarget, threadId: string, isCurrent
     announce: (text) => { store.appendMessage(threadId, { role: "bot", kind: "activity", ...(from ? { from } : {}), tool: { name: text } }); } });
 }
 const activeVpsThreads = new Map<string, Set<string>>();
-const pendingVpsMounts = new Map<string, { generation: string; ownerId: string; alias: string }>(); const computerRelay = createComputerRelay({ lists: new ComputerToolLists(join(DATA_DIR, "vps-computer-tools.json"), SANDBOX_DESKTOP_TOOLS) });
+const pendingVpsMounts = new Map<string, { generation: string; ownerId: string; alias: string }>(); const virtualComputers = createVirtualComputers();
+function onVirtualComputer(turn: TurnOwner): boolean { return virtualComputers.target(turn) !== null; }
 async function prepareVpsTurn<T>(owner: TurnOwner, ownerId: string, alias: string, prepare: () => Promise<T>): Promise<T> {
   if (!await lifecycleSettles([ownerId], () => activeInternalGenerationByThread.get(owner.threadId) === owner.generation)) throw Object.assign(new Error("This VPS computer is being changed; wait for it to finish"), { status: 409 });
   const pending = { generation: owner.generation, ownerId, alias };
@@ -4766,7 +4770,7 @@ async function computerCallGate(internalCapability: InternalCapability, signal?:
       return { held: true, helpOpen, blockedReason: computerPersonAwayText(COMPUTER_WAIT_MAX_MS) };
     } else if (snapshot.held) {
       personHeld = true;
-      held = { held: true, helpOpen, reason: "person" };
+      held = { held: true, helpOpen };
     } else if (desktopLogin.filling(threadId)) { // no screenshot or input while fill_login types on this desktop
       held = { held: true, helpOpen, blockedReason: DESKTOP_FILL_BUSY };
     } else if (lazyClaim?.failed) {
@@ -4952,8 +4956,7 @@ async function mountTeamVps(computer: TeamComputerRecord, botId: string, owner: 
   turnVpsTargets.set(owner.threadId, mounted);
   if (screenLease) computerStateChanged(target.ownerId, remote.sshAlias, "ready");
   const screen = screenLease ? { containerId: remote.container_id, target: screenLease.target, live: () => screenLease.live() } : undefined;
-  const mcp = vps.vpsComputerMcp(targetCfg, target.ownerId, remote.container_id, screen);
-  const control = controlIntegration(botId, owner.threadId, owner.generation);
+  const awake = vps.vpsDesktop(remote.sshAlias, { containerId: remote.container_id, startedAt: remote.container_started_at }, ssh.config, screen);
   const capture = () => vps.vpsComputerScreenshot(targetCfg, target.ownerId, undefined, screen);
   autoVmClaims.set(owner.threadId, {
     owner, lazy: true, label: "the team's VPS computer", onRejected: opts.onRejected,
@@ -4962,7 +4965,7 @@ async function mountTeamVps(computer: TeamComputerRecord, botId: string, owner: 
       opts.onClaimed(capture);
     },
   });
-  const bridge = { ...mcp, platform: "linux" as const, env: { ...mcp.env, DUSK_CONTROL_URL: control.url, DUSK_CONTROL_TOKEN: control.token, ...(ssh.config ? { DUSK_SSH_CONFIG: ssh.config } : {}) } }; return botBox.enabled() ? relayedComputer(owner, botId, { bridge: () => bridge, wake: async () => bridge, toolsKey: vpsToolsKey(remote) }) : bridge;
+  return virtualComputer(owner, botId, { awake: () => awake, wake: async () => awake });
 }
 
 function cloudEngine(instance: ReturnType<typeof registry.get>, model?: string): CloudEngine & { name: string } {
@@ -4975,7 +4978,7 @@ function cloudEngine(instance: ReturnType<typeof registry.get>, model?: string):
 function mountOwnDevice(owner: TurnOwner, botId: string, modelCanUse: boolean) {
   if (!modelCanUse) throw new Error("this bot's AI can't use this computer: pick another AI for this bot, or choose another place for it to work");
   deviceComputers.open({ ...owner, botId }, chosenDevice(botId, owner.threadId) ?? deviceLink.id);
-  return relayedComputerSpec(controlIntegration(botId, owner.threadId, owner.generation, { relayed: true }).token, PORT);
+  return computerServer(botId, owner);
 }
 const chosenDevice = (botId: string, threadId: string) => computers.threadComputers.deviceId(botId, threadId);
 const deviceInUse = (botId: string, threadId: string) => deviceLink.devices().find(({ id }) => id === (chosenDevice(botId, threadId) ?? deviceLink.id));
@@ -4984,7 +4987,7 @@ const whyNoComputer = (bot: BotRecord) => bot.computer === "off" ? COMPUTER_OFF_
   : (cloudPlaceRefusal(cloudEngine(registry.get(bot.modelSelection.instanceId), bot.modelSelection.model), "works-on", bot.name) ?? computerToolsRefusal(bot.toolScope, "works-on", bot.name))?.message;
 
 function announceDesktopBuild(threadId: string): (step: BotDesktopProgress) => void {
-  return (step) => { if (step !== "pulling") store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(threadId), step === "strict" ? "server.botDesktop.strict" : "server.botDesktop.building") } }); };
+  return (step) => { if (step !== "pulling") store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(threadId), ({ building: "server.botDesktop.building", strict: "server.botDesktop.strict", unchanged: "server.botDesktop.unchanged" } as const)[step]) } }); };
 }
 
 async function mountBotVps(
@@ -4994,16 +4997,15 @@ async function mountBotVps(
 ) {
   const botVpsConfig = vpsConfigForBot(cfg, bot), alias = vpsSshAlias(botVpsConfig)!, current = () => activeInternalGenerationByThread.get(owner.threadId) === owner.generation, vpsResource = `computer:vps:${vpsSshAliasForBot(cfg, bot)}:${bot.id}`;
   const provision = () => vps.vpsComputerAction("provision", botVpsConfig, bot.id, undefined, { stillAllowed: botVpsStillWanted(bot), onStarting: () => computerStateChanged(bot.id, alias, "starting"), onProgress: announceDesktopBuild(owner.threadId) });
-  let attached: { bridge: RelayBridge; claim: () => Promise<void> } | null = null;
+  let attached: { computer: AwakeComputer; claim: () => Promise<void> } | null = null;
   const attach = async (remote: vps.VpsComputerStatus, sshAlias: string, started: boolean) => {
     const targetCfg = { vps: { sshAlias } }; await rememberVpsReady(bot.id, remote, started); if (!remote.container_id) throw new Error("The VPS computer identity could not be verified");
     const ssh = await sshForConnection(DATA_DIR, sshAlias);
     turnVpsTargets.get(owner.threadId)?.removeSshLogin?.();
     turnVpsTargets.set(owner.threadId, { generation: owner.generation, botId: bot.id, ownerId: bot.id, config: targetCfg, containerId: remote.container_id, removeSshLogin: ssh.removeLogin });
-    const vpsMcp = vps.vpsComputerMcp(targetCfg, bot.id, remote.container_id), vpsControl = controlIntegration(bot.id, owner.threadId, owner.generation, { relayed: true });
     // Live frames only once this turn holds the desktop, or it would publish another turn's screen as its own.
     const vpsCapture = () => vps.vpsComputerScreenshot(targetCfg, bot.id);
-    return attached = { bridge: { ...vpsMcp, env: { ...vpsMcp.env, DUSK_CONTROL_URL: vpsControl.url, DUSK_CONTROL_TOKEN: vpsControl.token, ...(ssh.config ? { DUSK_SSH_CONFIG: ssh.config } : {}) } },
+    return attached = { computer: vps.vpsDesktop(sshAlias, { containerId: remote.container_id, startedAt: remote.container_started_at }, ssh.config),
       claim: async () => { await bindTurnComputer(owner, vpsResource, true); opts.onClaimed(vpsCapture); desktopLogin.prewarm(bot.id, () => vps.vpsBoxChrome(targetCfg, bot.id, remote.container_id!)); } };
   };
   const wake = () => prepareVpsTurn(owner, bot.id, alias, async () => {
@@ -5019,26 +5021,25 @@ async function mountBotVps(
       throw new Error(opts.start ? remote.problem ?? "the VPS computer could not be started"
         : `${remote.problem ?? "the VPS computer is not running"}. ${vps.vpsUnavailableHint({ autoStartVps: bot.autoStartVps, reachable: remote.daemonUp })}`.trim());
     }
-    return (await attach(remote, remote.sshAlias, opts.start)).bridge;
+    return (await attach(remote, remote.sshAlias, opts.start)).computer;
   }).catch((error: unknown) => { if (turnVpsTargets.get(owner.threadId)?.generation !== owner.generation) vpsThreadEnded(bot.id, owner.threadId); throw error; });
-  const turn: RelayTurn = { bridge: () => attached?.bridge ?? null, wake, toolsKey: SANDBOX_DESKTOP_TOOLS_KEY };
+  const turn = { awake: () => attached?.computer ?? null, wake };
   if (opts.now) return prepareVpsTurn(owner, bot.id, alias, async () => {
     const remote = await provision();
     if (!remote.ready || !remote.sshAlias) return { problem: remote.problem ?? null, reachable: remote.daemonUp, outdated: vpsDesktopOutdated(remote) && !vpsDesktopSelfUpdates(remote) };
     await attach(remote, remote.sshAlias, true);
     autoVmClaims.set(owner.threadId, { owner, lazy: true, label: "the VPS computer", onRejected: opts.onRejected, claim: () => attached!.claim() });
-    return { integration: relayedComputer(owner, bot.id, turn) };
+    return { integration: virtualComputer(owner, bot.id, turn) };
   });
   vpsThreadEnded(bot.id, owner.threadId);
   autoVmClaims.set(owner.threadId, { owner, lazy: true, label: "the VPS computer", onRejected: opts.onRejected, ...(opts.start ? { startsComputer: true as const } : {}),
-    claim: async () => (attached ?? (await computerRelay.wake(owner), attached!)).claim() });
-  return { integration: relayedComputer(owner, bot.id, turn), asleep: true as const };
+    claim: async () => (attached ?? (await virtualComputers.wake(owner), attached!)).claim() });
+  return { integration: virtualComputer(owner, bot.id, turn), asleep: true as const };
 }
 
-/** A bot box has no docker or ssh, and a sleeping computer has no bridge yet: the engine's harness proxy reaches it through this server. */
-function relayedComputer(owner: TurnOwner, botId: string, turn: RelayTurn) {
-  computerRelay.open(owner, turn);
-  return relayedComputerSpec(controlIntegration(botId, owner.threadId, owner.generation, { relayed: true }).token, PORT);
+function virtualComputer(owner: TurnOwner, botId: string, turn: Omit<VirtualTurn, "pointed">) {
+  virtualComputers.open(owner, { ...turn, pointed: (pointer) => broadcast({ kind: "computer-pointer", botId, threadId: owner.threadId, ...pointer }) });
+  return computerServer(botId, owner);
 }
 
 function managedVpsOwners(): vps.ManagedVpsOwner[] {
@@ -5160,7 +5161,7 @@ async function selectableComputers(bot: BotRecord) {
         ready = status.ready;
         canCreate = !ready && autoLocalVmAttachable(status);
         if (ready || canCreate) noteLocalVmSeen(target, status);
-        reason = (localVmUpdates.observe(target, status) ? LOCAL_VM_UPDATING_PROBLEM : status.problem) ?? reason;
+        reason = (localVmUpdates.observe(target, status) ? localVmUpdatingProblem(status) : status.problem) ?? reason;
       } else if (surface === "browser") {
         ready = browserSelectable(bot);
         reason = "The built-in browser is disabled, not installed, or unsupported by this model.";
@@ -6688,7 +6689,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
-  mountedVps: (turn) => turnVpsTargets.get(turn.threadId)?.generation === turn.generation,
+  onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
   computerResource: (turn, bot) => {
     const remote = turnVpsTargets.get(turn.threadId);
     return browserCallComputerResource({ mountedResource: remote?.generation === turn.generation ? mountedVpsResource(remote) : undefined, ownBoxResource: vpsResourceKey(bot.id, vpsSshAliasForBot(cfg, bot) ?? ""),
@@ -6697,7 +6698,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   computerCallGate, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
   device: (turn) => deviceComputers.target(turn),
   uploadToDevice: ({ botId, threadId, generation, turnStartedAt }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files, Date.now() - (turnStartedAt ?? Date.now())),
-  messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
+  computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 
 /** The screen this turn works on, as it is now: its browser tab or its computer. */
@@ -7334,7 +7335,7 @@ async function beginTurn(
         }
       };
       /** Idempotent per turn; a lazy attach leases the target it mounted against, not whatever resolves when the first screen call arrives. */
-      const claimAutoLocalVm = async (claimThreadId: string, pinnedTarget?: LocalVmTarget): Promise<{ target: LocalVmTarget; runtime: Runtime }> => {
+      const claimAutoLocalVm = async (claimThreadId: string, pinnedTarget?: LocalVmTarget): Promise<AwakeComputer> => {
         const localVmTarget = pinnedTarget ?? localVmThreadTargets.get(claimThreadId) ?? { ...localVmTargetForThread(bot.id, claimThreadId) };
         await waitForLocalVmUpdate(localVmTarget, claimThreadId, () => directTurnClaimIsCurrent(bot.id, dispatchClaimId, claimThreadId));
         await bindTurnComputer(resourceOwner, `computer:vm:${localVmTarget.key}`, true);
@@ -7377,7 +7378,7 @@ async function beginTurn(
         }
         previewCapture = localVmPreviewFor(localVmTarget, claimThreadId);
         pinAutoSurface("vm");
-        return { target: localVmTarget, runtime: localVm.runtime };
+        return localVmDesktop(localVm.runtime, localVmTarget, localVm.started_at);
       };
 
       // Fenced to this dispatch generation, so a rejection landing after settle never touches a newer turn.
@@ -7434,10 +7435,10 @@ async function beginTurn(
           if (!localVmSeen.has(poolCandidate.key) && !opts?.automationSource) return false;
         }
         const localVmTarget = { ...localVmTargetForThread(bot.id, threadId) };
-        let lazyReadyVm: { runtime: Runtime } | null = null;
+        let readyVm = false;
         if (strict) {
           const seen = await containerComputerStatus(undefined, undefined, localVmTarget).catch(() => null);
-          if (seen?.ready && seen.runtime && !localVmUpdates.observe(localVmTarget, seen) && !localVmImageBusy && !localVmModeChangeBusy && !localVmLifecycleBusy.has(localVmTarget.key)) lazyReadyVm = { runtime: seen.runtime };
+          if (seen?.ready && seen.runtime && !localVmUpdates.observe(localVmTarget, seen) && !localVmImageBusy && !localVmModeChangeBusy && !localVmLifecycleBusy.has(localVmTarget.key)) readyVm = true;
         } else {
           if (!localVmSeen.has(localVmTarget.key) && !opts?.automationSource) return false;
           let seen = await containerComputerStatus(undefined, undefined, localVmTarget).catch(() => null);
@@ -7450,15 +7451,14 @@ async function beginTurn(
           }
           if (!seen || !autoLocalVmAttachable(seen)) return false;
           if (localVmImageBusy || localVmModeChangeBusy || localVmLifecycleBusy.has(localVmTarget.key)) return false;
-          if (seen.ready && seen.runtime) lazyReadyVm = { runtime: seen.runtime };
+          readyVm = seen.ready;
         }
         try {
-          if (lazyReadyVm) {
-            integrations.localComputer = containerComputerMcp(
-              lazyReadyVm.runtime,
-              controlIntegration(bot.id, threadId, dispatchClaimId),
-              localVmTarget,
-            );
+          let desktop: AwakeComputer | null = null;
+          const claim = async () => { desktop = await claimAutoLocalVm(threadId, localVmTarget); };
+          const turn = { awake: () => desktop, wake: async () => { await claim(); return desktop!; } };
+          if (readyVm) {
+            integrations.localComputer = virtualComputer(resourceOwner, bot.id, turn);
             autoVmClaims.set(threadId, {
               owner: resourceOwner,
               lazy: true,
@@ -7466,7 +7466,7 @@ async function beginTurn(
               localVm: true,
               onRejected: surfaceLazyClaimRejection("the Local VM"),
               claim: async () => {
-                await claimAutoLocalVm(threadId, localVmTarget);
+                await claim();
                 // A poller started after its own turn.completed would never be torn down: restart it only while the turn runs.
                 if (previewCapture && threadBusy(bot.id, threadId)) {
                   const touched = screenPollers.get(threadId)?.touched ?? false;
@@ -7482,16 +7482,12 @@ async function beginTurn(
             });
             return true;
           }
-          const claimed = await claimAutoLocalVm(threadId);
-          integrations.localComputer = containerComputerMcp(
-            claimed.runtime,
-            controlIntegration(bot.id, threadId, dispatchClaimId),
-            claimed.target,
-          );
+          await claim();
+          integrations.localComputer = virtualComputer(resourceOwner, bot.id, turn);
           autoVmClaims.set(threadId, {
             owner: resourceOwner,
             label: "the Local VM",
-            claim: async () => { await claimAutoLocalVm(threadId); },
+            claim,
           });
           return true;
         } catch (error) {
@@ -7630,9 +7626,9 @@ async function beginTurn(
         const selectedProfile = liveBot.browserProfile;
         const needsEngine = !hasItsOwnBrowser(mountedComputer) || (mountedComputer === "local" && browserEngineStatus().kind !== "ready");
         if (needsEngine) await browserEngineInstalled(bot.id);
-        browser = await browserIntegration(bot.id, selectedProfile, { threadId, generation: dispatchClaimId });
+        browser = await browserIntegration(bot.id, selectedProfile, { threadId, generation: dispatchClaimId }, { connect: false });
         if (browser) integrations.browser = browser.integration; else if (needsEngine) browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall) });
-        if (browser && mountedComputer !== "local") {
+        if (browser && !hasItsOwnBrowser(mountedComputer)) {
           // The preview shares the profile with tool calls: claim the same browser:<session> resource, and skip the frame while another thread holds it.
           browserCapture = browserPreviewCapture(threadId, browser);
         }
@@ -9504,7 +9500,6 @@ function configStatus() {
       mode: localVmMode(cfg),
       maxInstances: localVmMaxInstances(cfg),
       idleTimeoutMinutes: localVmIdleTimeoutMinutes(cfg),
-      preserveInstalledApps: localVmPreservesInstalledApps(cfg),
     },
     features: {
       skillAuthoring: skillAuthoringEnabled(cfg),
@@ -9758,13 +9753,20 @@ const deviceComputers = createDeviceComputers({
   tellPerson: ({ threadId }, name, state) => { appLines.computerTrouble(threadId, name, state); },
   changed: ({ botId, threadId }, using) => broadcast({ kind: "computer-use", botId, threadId, using }),
 });
+const browserSessionOf = ({ botId, threadId }: InternalCapability) => currentBrowserSession(botId, botForThread(botId, threadId)?.browserProfile);
+const browserAtCheckout = async (turn: InternalCapability, signal: AbortSignal) => {
+  const browserSession = browserSessionOf(turn);
+  if (purchaseGate.hasObserved(browserSession)) await browserCall({ ...turn, browserSession }, { method: "tools/call", params: { name: "agent_browser_get_url" } }, signal).catch(() => null);
+  return purchaseGate.atCheckout(browserSession);
+};
 const computerTools = createComputerTools<InternalCapability>({
   desktopTools: DESKTOP_TOOL_DEFINITIONS,
-  target: deviceComputers.target,
-  browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: currentBrowserSession(turn.botId, botForThread(turn.botId, turn.threadId)?.browserProfile) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
-  refusal: async (turn, _name, _args, signal) => { const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
+  target: (turn) => deviceComputers.target(turn) ?? virtualComputers.target(turn),
+  browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: browserSessionOf(turn) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
+  refusal: async (turn, _name, args, signal) => { const before = await computerPurchases.refusal(turn.threadId, args, () => browserAtCheckout(turn, signal)) ?? await virtualComputers.wakeOrSayWhyNot(turn, signal); if (before) return before; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : null; },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
-  masked: maskHeld, requireActive: requireActiveCapability, used() {},
+  masked: maskHeld, requireActive: requireActiveCapability,
+  used: (turn, _name, _args, result) => { computerPurchases.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
 ROUTES.push(createComputerUseRoutes({ view: deviceControl.view, change: deviceControl.change, inUse: deviceComputers.inUse, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
@@ -10566,7 +10568,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         : path === EMAIL_INTERNAL_MCP_PATH ? "email"
         : path.startsWith("/api/internal/connectors/")
         ? "connectors"
-        : path === "/api/internal/computer-control" || path === "/api/internal/computer/mcp"
+        : path === "/api/internal/computer/mcp"
           ? "computer"
           : "agents";
       if (internalCapability.kind !== requiredCapabilityKind) {
@@ -10718,16 +10720,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       if (method === "POST" && path === "/api/internal/computer/mcp") {
         const frame = await readInternalBody(), abort = new AbortController();
+        if (frame.method === "tools/list") return json(res, 200, { result: computerTools.list() });
         res.once("close", () => { if (!res.writableEnded) abort.abort(); });
-        if (deviceComputers.target(internalCapability)) {
-          if (frame.method === "tools/list") return json(res, 200, { result: computerTools.list() });
-          const { name, arguments: args } = frame.params as { name: string; arguments?: Record<string, unknown> };
-          return json(res, 200, { result: await computerTools.call(internalCapability, name, args ?? {}, abort.signal).catch(secretRefusal) });
-        }
-        const answer = await computerRelay.request(internalCapability, await vaultPlaceholders.swappedOrRefused(internalCapability, frame, TOOL_ARGUMENTS), abort.signal);
-        requireActiveInternalCapability();
-        if (frame.method === "tools/call" && "result" in answer) noteVpsTurnActivity(internalCapability);
-        return "error" in answer ? json(res, 502, { error: answer.error }) : json(res, 200, { result: maskHeld(answer.result) });
+        const { name, arguments: args } = frame.params as { name: string; arguments?: Record<string, unknown> };
+        return json(res, 200, { result: await computerTools.call(internalCapability, name, args ?? {}, abort.signal).catch(secretRefusal) });
       }
       if (method === "POST" && path === "/api/internal/browser/mcp") {
         const frame = await readInternalBody(), abort = new AbortController();
@@ -10835,14 +10831,14 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         try {
           const vm = await attachmentVmForTurn(internalCapability);
           if (!vm) {
-            if (turnVpsTargets.get(threadId)?.generation !== internalCapability.generation && computerRelay.asleep(internalCapability)) await computerRelay.wake(internalCapability);
+            if (turnVpsTargets.get(threadId)?.generation !== internalCapability.generation && virtualComputers.asleep(internalCapability)) await virtualComputers.wake(internalCapability);
             const remote = turnVpsTargets.get(threadId);
             if (remote?.generation !== internalCapability.generation) return json(res, 409, { error: NO_EXEC_COMPUTER });
             const gate = await computerCallGate(internalCapability);
             requireActiveInternalCapability();
             if (gate.held) return json(res, 409, { error: controlRefusal(gate) });
             if (turnVpsTargets.get(threadId) !== remote || (remote.screenLease && !remote.screenLease.live())) return json(res, 409, { error: VPS_EXEC_CHANGED });
-            const result = await vpsContainerExec(vpsSshAlias(remote.config)!, remote.containerId, body.command, { timeoutSeconds: typeof body.timeout_seconds === "number" ? body.timeout_seconds : undefined, display: remote.screenLease?.target.display ?? 1 });
+            const result = await vpsContainerExec(vpsSshAlias(remote.config)!, remote.containerId, body.command, { timeoutSeconds: typeof body.timeout_seconds === "number" ? body.timeout_seconds : undefined, screen: remote.screenLease?.target });
             noteVpsTurnActivity(internalCapability);
             return json(res, 200, result);
           }
@@ -11465,17 +11461,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const body = await readInternalBody();
         const turn = { botId: internalCapability.botId, threadId: internalCapability.threadId, active: () => internalCapabilityIsActive(internalCapability), drafts: internalCapability.gmailDrafts ??= new Set() };
         return jsonWhenReady(res, appsHost.handle(body, turn, internalCapability.appToolNames ?? "plain").then((result) => ({ result })));
-      }
-      if (path === "/api/internal/computer-control") {
-        const botId = url.searchParams.get("botId") ?? "";
-        const bot = store.bot(botId);
-        if (!bot) return json(res, 404, { error: "no such bot" });
-        if (method === "GET") {
-          const abort = new AbortController();
-          res.once("close", () => { if (!res.writableEnded) abort.abort(); });
-          return json(res, 200, computerPurchasePasses.hold(internalCapability.threadId, url.searchParams) ?? await computerCallGate(internalCapability, abort.signal));
-        }
-        return method === "POST" ? json(res, ...answerBotPointer(await readInternalBody(), (pointer) => broadcast({ kind: "computer-pointer", botId, threadId: internalCapability.threadId, ...pointer }))) : json(res, 405, { error: "method not allowed" });
       }
       return json(res, 404, { error: "unknown internal endpoint" });
     }

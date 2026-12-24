@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { linesToType } from "../../line-break-typing.ts";
 import type { ProgramCall } from "./desktop-tools.ts";
 
 export interface DesktopProgram {
@@ -100,6 +101,29 @@ async function typeInFocus(server: ToolServer, args: ProgramCall["arguments"], s
   return focused.isError ? atOnce : server.call("desktop_type", args, signal);
 }
 
+/** With the real keyboard agent-desktop 1.4.1 types a line break as Return, which sends a message in most chat apps. */
+async function typeAsOneDraft(server: ToolServer, field: ProgramCall["arguments"], lines: readonly string[], signal: AbortSignal): Promise<DesktopAnswer> {
+  let answer = lines[0] ? null : await server.call("desktop_focus", { ref_id: field.ref_id }, signal);
+  for (const [typed, line] of lines.entries()) {
+    if (typed) answer = await server.call("desktop_press", { combo: "shift+return" }, signal);
+    if (line && !answer?.isError) answer = await typeInFocus(server, { ...field, text: line }, signal);
+    if (answer?.isError) return typed ? { ...answer, content: [{ type: "text", text: `Only ${typed} of ${lines.length} lines were typed.` }, ...answer.content] } : answer;
+  }
+  return answer!;
+}
+
+const POINTED_OR_PRESSED = ["desktop_click", "desktop_right_click", "desktop_scroll"];
+
+/** In a Chromium window agent-desktop 1.4.1 can't prove what lies on top, so its mouse refuses every element there. Accessibility reaches them. */
+async function pointOrPress(mouse: ToolServer, accessibility: () => ToolServer, name: string, args: ProgramCall["arguments"], signal: AbortSignal): Promise<DesktopAnswer> {
+  const atOnce = await mouse.call(name, { ...args, timeout_ms: 0 }, signal);
+  const refused = outcome(atOnce);
+  if (!nothingHappened(refused)) return atOnce;
+  if (refused.error?.details?.kind !== "hit_test_unproven") return mouse.call(name, args, signal);
+  const pressed = await accessibility().call(name, args, signal);
+  return nothingHappened(outcome(pressed)) ? atOnce : pressed;
+}
+
 export type DesktopSession = ReturnType<typeof openDesktopSession>;
 
 /** One agent-desktop session. `--headed` counts for a whole tool server in 1.4.1, so where the real mouse and keyboard are
@@ -108,6 +132,7 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
   const always = program.realMouse === "always";
   const first = openServer(program, always ? ["--headed"] : []);
   let headed = always ? first : undefined;
+  let headless = always ? undefined : first;
   const started = (async () => {
     const { data: opened, error } = outcome<{ session_id: string }>(await first.call("desktop_session_start", { name: program.sessionName, no_trace: true }));
     if (!opened) throw new Error(error?.message ?? STOPPED_BY_ITSELF);
@@ -117,16 +142,21 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
   started.catch(() => {});
 
   return {
+    reachThrough(current: DesktopProgram): void { program = current; },
     async call({ name, arguments: args, headed: realMouse }: ProgramCall, signal: AbortSignal): Promise<DesktopAnswer> {
       const session = await started;
-      if (!realMouse) return first.call(name, args, signal);
+      const accessibility = () => headless ??= openServer(program, [`--session=${session}`]);
+      if (!realMouse && !always) return accessibility().call(name, args, signal);
       headed ??= openServer(program, ["--headed", `--session=${session}`]);
-      return name === "desktop_type" ? typeInFocus(headed, args, signal) : headed.call(name, args, signal);
+      if (always && POINTED_OR_PRESSED.includes(name)) return pointOrPress(headed, accessibility, name, args, signal);
+      if (name !== "desktop_type") return headed.call(name, args, signal);
+      const lines = typeof args.text === "string" ? linesToType(args.text) : null;
+      return lines ? typeAsOneDraft(headed, args, lines, signal) : typeInFocus(headed, args, signal);
     },
     async close(): Promise<void> {
       const session = await started.catch(() => null);
       if (session) await first.call("desktop_session_end", {}).catch(() => {});
-      await Promise.all([first.finish(), headed?.finish()]);
+      await Promise.all([first, headed, headless].map((server) => server?.finish()));
       if (session) program.forget(session);
     },
   };

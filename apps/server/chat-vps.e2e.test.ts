@@ -10,7 +10,7 @@ import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { engineFreePath } from "./testing/engine-free-path.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-import { askMountedComputer } from "./testing/mounted-computer.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CALL_WAIT_MS = 3_000;
@@ -23,7 +23,7 @@ let dumpFile = "";
 let finishFile = "";
 let stderr = "";
 let vpsStateFile = "";
-let driverLog = "";
+let askedLog = "";
 const readVpsState = (): { containers?: Record<string, string>; actions?: Array<{ action: string; ownerId: string }> } => JSON.parse(readFileSync(vpsStateFile, "utf8"));
 const vpsState = (state: ReturnType<typeof readVpsState> = {}) => writeFileAtomic(vpsStateFile, JSON.stringify(state));
 const vmState = (state: Record<string, unknown> = {}) => writeFileAtomic(stateFile, JSON.stringify(state));
@@ -55,10 +55,10 @@ async function stepDownSeededChief() {
 }
 const idle = (botId: string) => until(() => api("GET", "/api/bots?messages=0"), s => !s.bots.find((b: any) => b.id === botId)?.busy);
 const computer = (d: any) => d.mcpConfig.mcpServers.computer;
-const gate = (c: any) => fetch(c.env.DUSK_CONTROL_URL, { headers: { authorization: `Bearer ${c.env.DUSK_CONTROL_TOKEN}` } });
+const looks = (c: any) => askMountedComputer(c, "tools/call", LOOK).then(answer => Boolean(answer.result) && !answer.result.isError);
 const relayAnswers = (c: any) => askMountedComputer(c, "tools/list").then(answer => Array.isArray(answer.result?.tools), () => false);
-const driverCallsFor = (ownerId: string) => until(() => existsSync(driverLog)
-  ? readFileSync(driverLog, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.ownerId === ownerId)
+const askedFor = (ownerId: string) => until(() => existsSync(askedLog)
+  ? readFileSync(askedLog, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.computer[1] === ownerId && entry.tool !== "desktop_session_start")
   : [], calls => calls.length > 0);
 
 beforeAll(async () => {
@@ -68,7 +68,7 @@ beforeAll(async () => {
   finishFile = join(fixtureHome, "finish");
   vmState();
   vpsStateFile = join(fixtureHome, "vps.json");
-  driverLog = join(fixtureHome, "driver.log");
+  askedLog = join(fixtureHome, ".agent-desktop", "asked.jsonl");
   vpsState();
   const data = join(fixtureHome, "data");
   const ui = join(fixtureHome, "static");
@@ -94,7 +94,7 @@ beforeAll(async () => {
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),
       TEMP: fixtureHome, TMP: fixtureHome, TMPDIR: fixtureHome,
       DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui, DUSK_TEST_VM_STATE: stateFile,
-      DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_VPS_DRIVER_LOG: driverLog,
+      DUSK_TEST_VPS_STATE: vpsStateFile,
       DUSK_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
       DUSK_TEST_DESKTOP_COMPUTER_USE: "1",
     }, stdio: ["ignore", "pipe", "pipe"],
@@ -130,7 +130,7 @@ describe("a bot's VPS computer on the real isolated server", () => {
       await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true });
       await api("POST", `/api/bots/${bots[0].id}/messages`, { text: "Hold the shared computer" });
       const holder = computer(await dump());
-      expect((await gate(holder)).status).toBe(200);
+      expect(await looks(holder)).toBe(true);
       await api("POST", `/api/bots/${bots[1].id}/messages`, { text: "Wait for the shared computer" });
       const transcript = () => api("GET", `/api/threads/${bots[1].threadId}/messages?limit=50`);
       await until(transcript, value => JSON.stringify(value).includes("Waiting for"));
@@ -146,7 +146,7 @@ describe("a bot's VPS computer on the real isolated server", () => {
       const settled = await transcript();
       expect(JSON.stringify(settled)).not.toContain("the turn was stopped");
       expect(JSON.stringify(settled)).toContain("reply to:");
-      expect((await gate(holder)).status).toBe(401);
+      expect(await looks(holder)).toBe(false);
     } finally {
       vmState();
       writeFileSync(finishFile, "finish");
@@ -185,20 +185,20 @@ describe("a bot's VPS computer on the real isolated server", () => {
       await until(() => readVpsState().actions ?? [], actions => actions.length > 0);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
       rmSync(dumpFile, { force: true });
-      rmSync(driverLog, { force: true });
+      rmSync(askedLog, { force: true });
       writeFileSync(finishFile, "finish");
       const continued: any = await dump();
       expect(computer(continued), "the continuation is offered the VPS computer").toBeTruthy();
-      expect((await driverCallsFor(bot.id))[0]).toMatchObject({ alias: "fixture-vps", call: { name: "get_screen_size" }, held: false });
+      expect((await askedFor(bot.id))[0]).toMatchObject({ computer: ["fixture-vps", bot.id], tool: "desktop_list_windows" });
       expect(continued.argv[continued.argv.indexOf("--model") + 1]).toBe(before.argv[before.argv.indexOf("--model") + 1]);
       await idle(bot.id);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
       expect(await relayAnswers(computer(continued))).toBe(false);
       rmSync(dumpFile, { force: true });
-      rmSync(driverLog, { force: true });
+      rmSync(askedLog, { force: true });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Inspect the page on the same VPS computer" });
       expect(computer(await dump())).toBeTruthy();
-      expect(await driverCallsFor(bot.id)).toHaveLength(1);
+      expect(await askedFor(bot.id)).toHaveLength(1);
       await idle(bot.id);
       expect(readVpsState().actions).toHaveLength(1);
     } finally {

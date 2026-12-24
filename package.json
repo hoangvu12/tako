@@ -58,7 +58,6 @@
     "bench:desktop": "node --experimental-strip-types scripts/bench-desktop.ts",
     "bench:switching": "node --experimental-strip-types scripts/bench-switching.ts",
     "test:watch": "vp test",
-    "test:cua-container": "node scripts/smoke-cua-container.mjs",
     "test:mail": "bash scripts/testing/mail-server/test.sh",
     "check:electron": "node scripts/check-electron.mjs",
     "preview": "vp preview",

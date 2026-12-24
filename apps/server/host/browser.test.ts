@@ -15,6 +15,7 @@ import { ChromeEngine } from "../browser/engines.ts";
 import type { CdpSession, Params } from "../browser/cdp/connection.ts";
 import { FileChoosers } from "../browser/cdp/files.ts";
 import { uploadableFiles } from "../browser-upload.ts";
+import { relayAddressForAgentBrowser } from "../vps-local.ts";
 import { createBrowserHost, type BrowserHostDeps } from "./browser.ts";
 
 vi.mock("../browser-engine.ts", async (original) => {
@@ -184,14 +185,14 @@ describe("the browser on an assigned VPS computer", () => {
       },
     });
     const first = await host.browserIntegration("scout", undefined, turn);
-    expect(first?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
-    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
+    expect(first?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     expect(resources.holder(resource)).toEqual(turn);
     await expect(host.browserIntegration("quill", undefined, second)).rejects.toThrow("computer is in use");
     expect(minted).toHaveLength(2);
     resources.release(turn);
     const next = await host.browserIntegration("quill", undefined, second);
-    expect(next?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
+    expect(next?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     expect(next?.session).not.toBe(first?.session);
     expect(resources.holder(resource)).toEqual(second);
     expect(minted).toEqual([
@@ -252,7 +253,7 @@ describe("the browser on an assigned VPS computer", () => {
     let endpoint: string | null = "http://127.0.0.1:49222";
     const { host } = setup("agent-browser", { boxChrome: async () => endpoint });
     const remote = await host.browserIntegration("scout", "work", turn);
-    expect(remote?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
+    expect(remote?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     endpoint = null;
     const fallback = await host.currentBrowserSpec("scout", "work");
     expect(fallback?.spec.env.AGENT_BROWSER_CDP).toBeUndefined();

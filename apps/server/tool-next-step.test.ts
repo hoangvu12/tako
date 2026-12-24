@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { NEXT_STEP_LEAD, nextStepHint, toolFailureKind, withNextStep, withNextStepLine, withNextStepResult } from "./tool-next-step.ts";
+import { NEXT_STEP_LEAD, nextStepHint, toolFailureKind, withNextStep, withNextStepResult } from "./tool-next-step.ts";
 
 describe("tool failure next steps", () => {
   it("names the common failures", () => {
@@ -35,14 +35,6 @@ describe("tool failure next steps", () => {
     expect(hinted.content[1]).toMatchObject({ type: "text", text: expect.stringContaining(NEXT_STEP_LEAD) });
     const ok = { content: [{ type: "text", text: "Found: 404 is the page count" }] };
     expect(withNextStepResult(ok)).toBe(ok);
-  });
-
-  it("rewrites a stdio frame only when it is a failed call it can help", () => {
-    const line = JSON.stringify({ jsonrpc: "2.0", id: 3, result: { content: [{ type: "text", text: "request timed out" }], isError: true } });
-    expect(withNextStepLine(line)).toContain(NEXT_STEP_LEAD);
-    const fine = JSON.stringify({ jsonrpc: "2.0", id: 3, result: { content: [{ type: "text", text: "timed out yesterday" }] } });
-    expect(withNextStepLine(fine)).toBe(fine);
-    expect(withNextStepLine('{"isError":true, not json')).toBe('{"isError":true, not json');
   });
 
   it("keeps every hint free of em dashes", () => {

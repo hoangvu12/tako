@@ -3792,6 +3792,7 @@
   "settings.vault.needsCheck": "需要檢查",
   "server.botDesktop.building": "正在設定電腦。這需要幾分鐘。",
   "server.botDesktop.strict": "這台機器沒有 gVisor 或使用者命名空間重新對應，因此電腦以嚴格模式執行：不能使用 sudo，只有它的主資料夾可以變更。",
+  "server.botDesktop.unchanged": "電腦未能更新，舊電腦維持不變。下次使用時 Tako 會再試一次。",
   "server.computers.removed": "{name} 已從電腦清單中移除，因此這個機器人已改回「自動」。",
   "server.computers.autoUnreachable": "無法連線到 {box}，因此這個機器人的桌面改在 {e2b} 上執行。",
   "server.computers.autoE2bUnusable": "目前無法使用 {e2b}，因此這個機器人的桌面改在 {box} 上執行。",

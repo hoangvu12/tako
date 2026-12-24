@@ -31,7 +31,7 @@ esac
 `;
 const OLD_VPS_CONTAINER = JSON.stringify([{
   Id: "c".repeat(64), Name: "/__NAME__", Image: `sha256:${"d".repeat(64)}`,
-  Config: { Image: "localhost/duskbot/cua-local-vm:driver-0.20.0-v5", Env: ["VNC_PW=fixture"],
+  Config: { Image: "localhost/desktop:before-the-home-volume", Env: ["VNC_PW=fixture"],
     Labels: { [VPS_MANAGED_LABEL]: "1", [VPS_CONTAINER_LABEL]: "__NAME__" } },
   State: { Running: true }, NetworkSettings: { Networks: { bridge: { IPAddress: "172.17.0.9" } } }, Mounts: [], HostConfig: {},
 }]);
@@ -187,7 +187,7 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     const offered = sent.mcpConfig?.mcpServers?.computer;
     expect(offered?.url, "the VPS's tools are offered, and this computer never stands in for it").toMatch(/\/api\/internal\/mcp-http\/computer$/);
     writeFileSync(join(fakeBin, "docker.log"), "");
-    void askMountedComputer(offered, "tools/call", { name: "get_screen_size", arguments: {} }).catch(() => undefined);
+    void askMountedComputer(offered, "tools/call", { name: "desktop_observe", arguments: { command: "list-windows" } }).catch(() => undefined);
     await expect.poll(() => existsSync(join(fakeBin, "docker.log")) ? readFileSync(join(fakeBin, "docker.log"), "utf8") : "", { timeout: 20_000 })
       .toContain(`-H ssh://old-vps inspect ${vpsContainerName(bot.id)}`);
     const token = agentsEnv(sent.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;

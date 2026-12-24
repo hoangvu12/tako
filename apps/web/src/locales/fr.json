@@ -1972,6 +1972,7 @@
   "settings.vault.noneHere": "Rien ici pour l'instant.",
   "server.botDesktop.building": "Configuration de l’ordinateur. Cela prend quelques minutes.",
   "server.botDesktop.strict": "Cette machine n'a ni gVisor ni remappage des espaces de noms utilisateur, donc l'ordinateur fonctionne en mode strict : pas de sudo, et seul son dossier personnel peut changer.",
+  "server.botDesktop.unchanged": "L’ordinateur n’a pas pu être mis à jour. L’ancien est inchangé. Tako réessaiera à la prochaine utilisation.",
   "server.computers.removed": "{name} a été retiré des ordinateurs, ce bot est donc revenu sur « Auto ».",
   "server.computers.autoUnreachable": "{box} est injoignable, le bureau de ce bot tourne donc sur {e2b}.",
   "server.computers.autoE2bUnusable": "{e2b} est inutilisable pour le moment, le bureau de ce bot tourne donc sur {box}.",

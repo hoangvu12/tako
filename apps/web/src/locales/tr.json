@@ -3254,6 +3254,7 @@
   "settings.vault.noneHere": "Burada henüz bir şey yok.",
   "server.botDesktop.building": "Bilgisayar hazırlanıyor. Bu işlem birkaç dakika sürer.",
   "server.botDesktop.strict": "Bu sunucuda gVisor veya kullanıcı ad alanı yeniden eşlemesi yok, bu yüzden bilgisayar katı modda çalışır: sudo yok ve yalnızca ana klasörü değişebilir.",
+  "server.botDesktop.unchanged": "Bilgisayar güncellenemedi. Eskisi olduğu gibi duruyor. Tako bir sonraki kullanımda yeniden deneyecek.",
   "server.computers.removed": "{name} bilgisayarlardan kaldırıldı, bu yüzden bu bot yeniden “Otomatik” ayarında.",
   "server.computers.autoUnreachable": "{box} erişilemiyor, bu yüzden bu botun masaüstü {e2b} üzerinde çalışıyor.",
   "server.computers.autoE2bUnusable": "{e2b} şu anda kullanılamıyor, bu yüzden bu botun masaüstü {box} üzerinde çalışıyor.",

@@ -3902,6 +3902,7 @@
   "settings.vault.noneHere": "Na razie nic tu nie ma.",
   "server.botDesktop.building": "Trwa konfigurowanie komputera. Zajmie to kilka minut.",
   "server.botDesktop.strict": "Ta maszyna nie ma gVisor ani remapowania przestrzeni nazw użytkownika, więc komputer działa w trybie ścisłym: bez sudo, a zmieniać może się tylko jego folder domowy.",
+  "server.botDesktop.unchanged": "Nie udało się zaktualizować komputera. Stary pozostał bez zmian. Tako spróbuje ponownie przy następnym użyciu.",
   "server.computers.removed": "{name} usunięto z listy komputerów, więc ten bot wraca do ustawienia „Automatycznie”.",
   "server.computers.autoUnreachable": "Nie można połączyć się z {box}, więc pulpit tego bota działa na {e2b}.",
   "server.computers.autoE2bUnusable": "Z {e2b} nie da się teraz korzystać, więc pulpit tego bota działa na {box}.",

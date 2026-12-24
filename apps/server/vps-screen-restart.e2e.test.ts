@@ -4,6 +4,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 
 // opening a viewer never wakes a screen, so after a restart join?viewer=proxy asks for the wake and provision does it
 it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot screens through provision after a same-container restart without revoking a healthy boot (viewer first: %s)", async viewerFirst => {
@@ -23,14 +24,14 @@ it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot s
     expect(initial.viewerKey).toBeTypeOf("string");
     expect(initial.viewerKey).not.toBe("unallocated");
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "Keep this fixture turn open." });
-    let control: { DUSK_CONTROL_URL: string; DUSK_CONTROL_TOKEN: string } | undefined;
+    let computer: { env: Record<string, string> } | undefined;
     await expect.poll(() => {
-      try { control = JSON.parse(readFileSync(fixture!.fixtureDumpPath, "utf8")).mcpConfig?.mcpServers?.computer?.env; }
+      try { computer = JSON.parse(readFileSync(fixture!.fixtureDumpPath, "utf8")).mcpConfig?.mcpServers?.computer; }
       catch { return false; }
-      return Boolean(control?.DUSK_CONTROL_URL);
+      return Boolean(computer);
     }, { timeout: 10_000 }).toBe(true);
-    const gate = () => fetch(control!.DUSK_CONTROL_URL, { headers: { authorization: `Bearer ${control!.DUSK_CONTROL_TOKEN}` } });
-    expect((await gate()).status).toBe(200);
+    const looks = async () => { const { result } = await askMountedComputer(computer!, "tools/call", LOOK); return Boolean(result) && !result.isError; };
+    expect(await looks()).toBe(true);
     const calls = () => readFileSync(vps.calls, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
     const resets = () => calls().filter(args => args.includes("/usr/local/bin/omb-screen") && args.includes("reset")).length;
     const firstResetCount = resets();
@@ -38,7 +39,7 @@ it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot s
     expect((await api("POST", `/api/bots/${bot.id}/computer/provision`, {})).viewerKey).toBe(initial.viewerKey);
     expect((await api("POST", `/api/bots/${bot.id}/computer/join?viewer=proxy`, {})).viewerKey).toBe(initial.viewerKey);
     expect(resets()).toBe(firstResetCount);
-    expect((await gate()).status).toBe(200);
+    expect(await looks()).toBe(true);
 
     const restarted = JSON.parse(readFileSync(recordPath, "utf8"));
     restarted.State = { ...restarted.State, Running: true, Status: "running", StartedAt: "2026-11-07T00:00:01.000000001Z" };
@@ -57,7 +58,7 @@ it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot s
     expect(ready.viewerKey).not.toBe("unallocated");
     expect(resets()).toBe(firstResetCount + 1);
     expect(calls()).toContainEqual(expect.arrayContaining(["ensure", ready.viewerKey]));
-    expect((await gate()).status).toBe(401);
+    expect(await looks()).toBe(false);
     const screen = JSON.parse(readFileSync(join(vps.screenRecords, "2.json"), "utf8"));
     expect(screen.generation).toBe(ready.viewerKey);
   } finally {

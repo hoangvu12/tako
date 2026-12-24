@@ -13,7 +13,7 @@ export interface PageDialog {
 
 /** Only what the engine drives through this machine is ever addressed. */
 export function localDevToolsUrl(value: unknown): string | null {
-  return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\//u.test(value) ? value : null;
+  return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|0\.0\.0\.0|localhost\.?|\[::1\]):\d+\//u.test(value) ? value : null;
 }
 
 const MESSAGE_LIMIT = 2_000;

@@ -23,7 +23,7 @@ let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let server: RestartableServer;
 let directory: string;
 let sshLog: string;
-const ENV_KEYS = ["DUSK_E2B_API_URL", "DUSK_VERIFY_HOME_OUTSIDE", "DUSK_VPS_DESKTOP"] as const;
+const ENV_KEYS = ["DUSK_E2B_API_URL", "DUSK_VERIFY_HOME_OUTSIDE"] as const;
 const envBefore = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
@@ -89,7 +89,7 @@ describe.skipIf(process.platform === "win32")("Auto uses the owner's SSH box fir
   const env = { ...process.env, PATH: ${JSON.stringify(box.localVm.binDir)} + ':' + process.env.PATH };
   process.exit(spawnSync('/bin/sh', ['-c', args.at(-1)], { stdio: 'inherit', env }).status ?? 1);
   `, { mode: 0o700 });
-    Object.assign(process.env, { DUSK_E2B_API_URL: fake.endpoints.apiUrl, DUSK_VERIFY_HOME_OUTSIDE: "1", DUSK_VPS_DESKTOP: "cua" });
+    Object.assign(process.env, { DUSK_E2B_API_URL: fake.endpoints.apiUrl, DUSK_VERIFY_HOME_OUTSIDE: "1" });
     server = await launchRestartableServer({ pathFirst: here });
     expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Studio box", address: `dusk@${STUDIO}`, secret: BOX_KEY } })).status).toBe(201);
     expect((await api<{ computer: WireComputer }>("/api/computers", { method: "POST", body: { name: "Attic box", address: `dusk@${ATTIC}`, secret: BOX_KEY } })).status).toBe(201);

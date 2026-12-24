@@ -5699,6 +5699,7 @@
   "vpsLink.progress.continue": "Einrichtung fortsetzen",
   "server.botDesktop.building": "Der Computer wird eingerichtet. Das dauert ein paar Minuten.",
   "server.botDesktop.strict": "Diese Box hat weder gVisor noch User-Namespace-Remapping, daher läuft der Computer im strengen Modus: kein sudo, und nur sein Home-Ordner kann sich ändern.",
+  "server.botDesktop.unchanged": "Der Computer konnte nicht aktualisiert werden. Der alte ist unverändert. Tako versucht es bei der nächsten Nutzung erneut.",
   "server.computers.removed": "{name} wurde aus den Computern entfernt, daher steht dieser Bot wieder auf „Automatisch“.",
   "server.computers.autoUnreachable": "{box} ist nicht erreichbar, daher läuft der Desktop dieses Bots stattdessen auf {e2b}.",
   "server.computers.autoE2bUnusable": "{e2b} ist gerade nicht nutzbar, daher läuft der Desktop dieses Bots stattdessen auf {box}.",

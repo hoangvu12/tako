@@ -3,7 +3,7 @@
 Run the isolated regression fixtures:
 
 ```sh
-pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-container-mcp.test.ts apps/server/mcp-bridge.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
 ```
 
 `apps/server/vps-routing.test.ts` launches the real server and a fake engine in a temporary home.
@@ -21,8 +21,8 @@ defaults; ownership, image, network, mount and isolation checks remain required.
 The other fixtures cover:
 
 - Concurrent preparation shares one operation; an already-ready computer is checked once.
-- An already-running desktop validates image and container in parallel, followed by one exec that checks driver
-  version, socket status, health and desktop access in order. A failed step stops that exec. The transport fixture
+- An already-running desktop validates image and container in parallel, followed by one exec that waits for the
+  screen and asks agent-desktop for its windows. The transport fixture
   models 100 ms per command and requires readiness in two round trips instead of six sequential calls.
 - Concurrent bot creation on one host shares image, network and isolation preparation. A later creation rechecks
   the host fence; separate hosts and failed retries never reuse one another's preparation.
@@ -35,7 +35,7 @@ The other fixtures cover:
 - OpenSSH parses paths with spaces and long data directories without contacting a VPS.
 - The bot's MCP transport and watchdog use the same SSH settings as the preview.
 
-These fixtures do not prove a customer's network, remote Docker daemon, or actual Cua
+These fixtures do not prove a customer's network, remote Docker daemon, or actual
 desktop is healthy. They require no real VPS, Docker daemon, provider key, or live app data.
 
 ## Shared desktops and VPS-only routines

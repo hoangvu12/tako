@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
-import { askMountedComputer } from "./testing/mounted-computer.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { vpsContainerName } from "./vps-computer.ts";
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -109,7 +109,7 @@ it.skipIf(process.platform === "win32")("keeps an active GUI turn awake, sleeps 
       try { mounted = JSON.parse(readFileSync(dumpFile, "utf8")).mcpConfig?.mcpServers?.computer; } catch {}
       return Boolean(mounted);
     }, { timeout: 10_000, interval: 50 }).toBe(true);
-    return askMountedComputer(mounted!, "tools/call", { name: "get_screen_size", arguments: {} });
+    return askMountedComputer(mounted!, "tools/call", LOOK);
   };
   try {
     await h.enable();

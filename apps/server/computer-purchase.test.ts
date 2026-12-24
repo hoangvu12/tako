@@ -1,63 +1,84 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { COMPUTER_PURCHASE_REFUSAL, ComputerPurchasePasses, ComputerPurchaseWatch, PURCHASE_QUERY } from "./computer-purchase.ts";
+import { COMPUTER_PURCHASE_REFUSAL, createComputerPurchases } from "./computer-purchase.ts";
 
-const call = (name: string, args: Record<string, unknown>) => ({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
-const answer = (text: string) => ({ content: [{ type: "text", text }] });
-
-const checkoutWindow = answer([
-  "Window: \"Checkout - Acme Home\" (Safari) https://shop.example.com/checkout/payment",
-  "[3] AXTextField \"Card number\"",
-  "[7] AXButton \"Apply\"",
-  "[9] AXButton \"Place your order\"",
-].join("\n"));
-const productWindow = answer("title: Breville Kettle | Acme Home https://shop.example.com/p/breville\n[2] AXButton \"Add to cart\"\n[4] AXButton \"Buy now\"");
+const answer = (data: object) => ({ content: [{ type: "text", text: JSON.stringify({ version: "2.7", ok: true, command: "snapshot", data }) }] });
+const page = (title: string, address: string, buttons: Record<string, string>) => answer({
+  snapshot_id: "s8f3k2p9",
+  window: { id: "w-1", title, app_name: "chromium", is_focused: true },
+  tree: {
+    role: "window", name: title, children: [
+      { ref_id: "@s8f3k2p9:e1", role: "textfield", name: "Address and search bar", value: address },
+      { role: "document", name: title, children: Object.entries(buttons).map(([ref, name]) => ({ ref_id: `@s8f3k2p9:${ref}`, role: "button", name })) },
+    ],
+  },
+});
+const checkout = page("Checkout - Acme Home - Chromium", "shop.example.com/checkout/payment", { e7: "Apply", e9: "Place your order", e10: "Pay" });
+const elsewhere = async () => false;
+const click = (ref: string) => ({ command: "click", ref_id: `@s8f3k2p9:${ref}` });
 
 describe("a computer's screen and the last step of a purchase", () => {
-  it("marks a click on an element whose label finishes a purchase, not one that does not", () => {
-    const watch = new ComputerPurchaseWatch();
-    watch.observe(checkoutWindow);
-    expect(watch.finishes(call("click", { pid: 7, window_id: 3, element_index: 9 }))).toBe(true);
-    expect(watch.finishes(call("click", { pid: 7, window_id: 3, element_index: 7 }))).toBe(false);
-    expect(watch.query(call("click", { element_index: 9 }))).toEqual({ [PURCHASE_QUERY]: "1" });
-    expect(watch.query(call("screenshot", {}))).toEqual({});
+  it("refuses a click on a button that finishes a purchase, not on another one", async () => {
+    const purchases = createComputerPurchases();
+    purchases.seen("chat", checkout);
+    expect(await purchases.refusal("chat", click("e9"), elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await purchases.refusal("chat", click("e10"), elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await purchases.refusal("chat", click("e7"), elsewhere)).toBeNull();
+    expect(await purchases.refusal("chat", { command: "snapshot", app: "chromium" }, elsewhere)).toBeNull();
+    expect(await purchases.refusal("another chat", click("e9"), elsewhere)).toBeNull();
   });
 
-  it("on a checkout page, a click by point or on an element it never saw counts, and so do Enter and a typed line break", () => {
-    const watch = new ComputerPurchaseWatch();
-    watch.observe(checkoutWindow);
-    expect(watch.finishes(call("click", { x: 640, y: 520 }))).toBe(true);
-    expect(watch.finishes(call("click", { element_index: 42 }))).toBe(true);
-    expect(watch.finishes(call("press_key", { key: "Return" }))).toBe(true);
-    expect(watch.finishes(call("hotkey", { keys: "cmd+enter" }))).toBe(true);
-    expect(watch.finishes(call("type_text", { element_index: 3, text: "4242 4242 4242 4242" }))).toBe(false);
-    expect(watch.finishes(call("type_text", { text: "yes\n" }))).toBe(true);
+  it("on a checkout page refuses what it can't name: a point, a ref nobody read, Enter and a typed line break", async () => {
+    const purchases = createComputerPurchases();
+    purchases.seen("chat", checkout);
+    expect(await purchases.refusal("chat", { command: "mouse-click", xy: "640,520", headed: true }, elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await purchases.refusal("chat", click("e42"), elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await purchases.refusal("chat", { command: "press", combo: "ctrl+Return" }, elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await purchases.refusal("chat", { command: "type", ref_id: "@s8f3k2p9:e1", text: "yes\n" }, elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await purchases.refusal("chat", { command: "type", ref_id: "@s8f3k2p9:e1", text: "4242" }, elsewhere)).toBeNull();
+    expect(await purchases.refusal("chat", { command: "press", combo: "tab" }, elsewhere)).toBeNull();
   });
 
-  it("a window showing Buy now counts as a checkout, a plain one does not, and a driver browser click is named by its text", () => {
-    const watch = new ComputerPurchaseWatch();
-    watch.observe(productWindow);
-    expect(watch.finishes(call("click", { x: 10, y: 20 }))).toBe(true);
-    const plain = new ComputerPurchaseWatch();
-    plain.observe(answer("title: Inbox - Mail\n[2] AXButton \"Archive\""));
-    expect(plain.finishes(call("click", { x: 10, y: 20 }))).toBe(false);
-    expect(plain.finishes(call("press_key", { key: "Enter" }))).toBe(false);
-    const product = new ComputerPurchaseWatch();
-    product.observe(answer("title: Breville Kettle https://shop.example.com/p/breville\n[2] AXButton \"Add to cart\""));
-    expect(product.finishes(call("click", { element_index: 2 }))).toBe(false);
-    expect(product.finishes(call("browser_click", { text: "Buy now" }))).toBe(true);
+  it("knows a checkout by its address, and by a button that buys at once", async () => {
+    const address = createComputerPurchases();
+    address.seen("chat", page("Acme Home - Chromium", "shop.example.com/checkout", { e2: "Next" }));
+    expect(await address.refusal("chat", { command: "press", combo: "enter" }, elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    const button = createComputerPurchases();
+    button.seen("chat", page("Kettle - Chromium", "shop.example.com/p/kettle", { e2: "Add to cart", e4: "Buy now" }));
+    expect(await button.refusal("chat", { command: "mouse-click", xy: "10,20" }, elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    expect(await button.refusal("chat", click("e2"), elsewhere)).toBeNull();
   });
 
-  it("the harness refuses a marked call until the conversation's purchase is confirmed, for ten minutes", () => {
-    const now = { t: 0 };
-    const passes = new ComputerPurchasePasses(() => now.t);
-    const marked = new URLSearchParams({ [PURCHASE_QUERY]: "1" });
-    expect(passes.hold("t1", new URLSearchParams())).toBeNull();
-    expect(passes.hold("t1", marked)).toEqual({ held: true, helpOpen: false, blockedReason: COMPUTER_PURCHASE_REFUSAL });
-    passes.grant("t1");
-    expect(passes.hold("t1", marked)).toBeNull();
-    expect(passes.hold("t2", marked)).not.toBeNull();
-    now.t = 11 * 60_000;
-    expect(passes.hold("t1", marked)).not.toBeNull();
+  it("leaves other windows alone, also while a checkout is open behind them", async () => {
+    const purchases = createComputerPurchases();
+    purchases.seen("chat", answer([
+      { id: "w-1", title: "Inbox - Mail", app_name: "mail", is_focused: true },
+      { id: "w-2", title: "Checkout - Acme Home", app_name: "chromium", is_focused: false },
+    ]));
+    expect(await purchases.refusal("chat", { command: "mouse-click", xy: "10,20" }, elsewhere)).toBeNull();
+    expect(await purchases.refusal("chat", { command: "press", combo: "enter" }, elsewhere)).toBeNull();
+  });
+
+  it("counts a checkout the bot's browser is on, whatever the screen was last seen to show", async () => {
+    const purchases = createComputerPurchases();
+    purchases.seen("chat", page("Inbox - Chromium", "mail.example.com", { e2: "Reply" }));
+    const steps = [{ command: "press", combo: "return" }, { command: "type", ref_id: "@s8f3k2p9:e1", text: "123\n" }, { command: "mouse-click", xy: "640,520" }, click("e9")];
+    for (const step of steps) {
+      expect(await purchases.refusal("chat", step, async () => true), step.command).toBe(COMPUTER_PURCHASE_REFUSAL);
+      expect(await purchases.refusal("chat", step, elsewhere), step.command).toBeNull();
+    }
+    expect(await purchases.refusal("chat", { command: "type", ref_id: "@s8f3k2p9:e1", text: "4242" }, async () => true)).toBeNull();
+    expect(await purchases.refusal("chat", click("e2"), async () => true)).toBeNull();
+  });
+
+  it("a confirmation holds for ten minutes, in its own conversation", async () => {
+    const clock = { now: 0 };
+    const purchases = createComputerPurchases(() => clock.now);
+    for (const chat of ["chat", "another chat"]) purchases.seen(chat, checkout);
+    purchases.confirm("chat");
+    expect(await purchases.refusal("chat", click("e9"), elsewhere)).toBeNull();
+    expect(await purchases.refusal("another chat", click("e9"), elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
+    clock.now = 11 * 60_000;
+    expect(await purchases.refusal("chat", click("e9"), elsewhere)).toBe(COMPUTER_PURCHASE_REFUSAL);
   });
 });

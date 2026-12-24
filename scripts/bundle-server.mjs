@@ -54,15 +54,11 @@ const ENTRY_POINTS = [
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
-  "local-computer.ts",
-  "local-computer-proxy.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/dusk-hook.ts",
   "hooks/own-hook.ts",
   "secret-run.ts",
   "tako-cli.ts",
-  "container-mcp.ts",
-  "vps-container-mcp.ts",
   "e2b-ssh-bridge.ts",
   "mcp-gate.ts",
   "dry-run-mcp.ts",

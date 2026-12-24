@@ -1,4 +1,3 @@
-import { textOnlyErrorResult } from "../mcp-error-result.ts";
 import { callRunScript, RUN_SCRIPT_DEFINITION, RUN_SCRIPT_TOOL, type OfferedTool, type ToolResult } from "./code-mode/script-tool.ts";
 import { windowRecords } from "./window-lines.ts";
 
@@ -32,7 +31,7 @@ export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToo
     const refused = await deps.refusal(turn, name, args, signal);
     deps.requireActive(turn);
     if (refused) return said(refused, { endsScript: true });
-    const result = textOnlyErrorResult(deps.masked(await target.call(name, await deps.withSecrets(turn, args), signal)));
+    const result = deps.masked(await target.call(name, await deps.withSecrets(turn, args), signal));
     deps.requireActive(turn);
     deps.used(turn, name, args, result);
     return result;

@@ -47,13 +47,16 @@ def owned_descendant(pid, owners):
         try: pid = int((Path("/proc") / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()[1])
         except (OSError, ValueError, IndexError): return False
     return False
-def listeners():
+def sockets():
     inodes = set()
     for name in ("tcp", "tcp6"):
         for line in Path("/proc/net", name).read_text().splitlines()[1:]:
             fields = line.split()
             if fields[3] == "0A" and int(fields[1].rsplit(":", 1)[1], 16) == PORT:
                 inodes.add("socket:[" + fields[9] + "]")
+    return inodes
+def listeners():
+    inodes = sockets()
     if not inodes: return []
     owners = primary_owners()
     found = []
@@ -73,7 +76,7 @@ def listeners():
             profiles = [arg.split("=", 1)[1] for arg in args if arg.startswith("--user-data-dir=")]
             if profiles != [PROFILE]: raise RuntimeError("The primary browser profile changed")
             found.append(current)
-        except (FileNotFoundError, ProcessLookupError): continue
+        except (FileNotFoundError, ProcessLookupError, PermissionError): continue
     if len(found) != 1: raise RuntimeError("Cannot prove ownership of the primary browser listener")
     return found
 owners = listeners()
@@ -106,7 +109,7 @@ with socket.create_connection(("127.0.0.1", PORT), timeout=2) as peer:
     peer.sendall(bytes([0x81, 0x80 | len(payload)]) + mask + bytes(value ^ mask[index % 4] for index, value in enumerate(payload)))
 deadline = time.monotonic() + 4
 while time.monotonic() < deadline:
-    if not listeners():
+    if not sockets():
         print(json.dumps({"closed": True}))
         break
     time.sleep(0.05)

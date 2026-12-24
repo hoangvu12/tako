@@ -96,7 +96,7 @@ describe("Auto picks the owner's SSH box first and E2B when it can't, and select
     const before = fake.sshdConnections();
     const picked = resultJson(await selectComputerAnswer(bot, bot.threadId, "Open the booking site on your own screen", [
       { server: "agents", tool: "select_computer", arguments: { surface: "cloud" } },
-      { server: "computer", tool: "get_screen_size", arguments: {} },
+      { server: "computer", tool: "desktop_observe", arguments: { command: "list-windows" } },
     ]));
     expect(picked).toMatchObject({ status: "ready", surface: "cloud" });
     await expect.poll(() => sandboxesOf(bot.id).length, { timeout: 60_000 }).toBe(1);

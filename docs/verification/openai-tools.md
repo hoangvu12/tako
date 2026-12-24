@@ -148,7 +148,7 @@ inference, and do not establish vision/tool support for every provider model.
 Run the scoped bridge, model tool transport and VPS routing checks:
 
 ```sh
-pnpm exec vp test run apps/server/vps-container-mcp.test.ts apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
 pnpm exec vp test run apps/server/computer-selection.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
 ```
 

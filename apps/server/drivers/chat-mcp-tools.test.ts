@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { augmentedPath } from "../env-path.ts";
 import { APP_TOOLS_LISTED_MAX, ChatToolSessionError, chatToolNotices, directServers, mountChatTools, trimmedToolsNotice, type ChatToolSession } from "./chat-mcp-tools.ts";
 import type { ToolScope } from "../../../packages/shared/tool-scope.ts";
-import { catalogServer, CUA_DRIVER_WINDOWS_TOOLS, syntheticToolNames } from "../testing/cua-driver-tools.ts";
+import { catalogServer, syntheticToolNames } from "../testing/catalog-server.ts";
 import { startFakeHttpMcp } from "../testing/fake-http-mcp-server.ts";
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import { whopLikeCatalog } from "../testing/whop-like-catalog.ts";
@@ -645,17 +645,13 @@ describe("Chat MCP shutdown verdict", () => {
 const grantFor = (server: string, tool: string) => expect.stringMatching(new RegExp(`^\\["${server}","[0-9a-f]{64}","${tool}"\\]$`));
 
 describe("Chat MCP approvals by server", () => {
-  it("asks nothing for the servers that ask the person themselves, and grants no session-wide allow on the person's computer", async () => {
-    const agents = fixture(); const apps = fixture(); const audit = fixture(); const computer = fixture();
-    const session = await mountChatTools({
-      agents: agents.server, apps: apps.server, custom: { audit: audit.server },
-      localComputer: { ...computer.server, scope: "local-computer" },
-    }, agents.controller.signal, true);
+  it("asks nothing for the servers that ask the person themselves", async () => {
+    const agents = fixture(); const apps = fixture(); const audit = fixture();
+    const session = await mountChatTools({ agents: agents.server, apps: apps.server, custom: { audit: audit.server } }, agents.controller.signal, true);
     sessions.push(session);
-    expect(session.definitions.map((tool) => tool.function.name).sort()).toEqual(["agents_write", "apps_write", "audit_write", "computer_write"]);
+    expect(session.definitions.map((tool) => tool.function.name).sort()).toEqual(["agents_write", "apps_write", "audit_write"]);
     for (const title of ["agents_write", "apps_write"]) expect(session.view(title, { value: "x" })).toEqual({ title, input: { value: "x" }, ask: false });
     expect(session.view("audit_write", { value: "x" })).toEqual({ title: "audit_write", input: { value: "x" }, ask: true, grant: grantFor("audit", "write") });
-    expect(session.view("computer_write", { value: "x" })).toEqual({ title: "computer_write", input: { value: "x" }, ask: true });
   });
 
   it("ties an allow to the server as launched: the same server keeps it, a changed one under the same name does not", async () => {
@@ -745,8 +741,6 @@ describe("Chat MCP tool directory", () => {
 });
 
 describe("Chat MCP tool limit", () => {
-  const CORE_COMPUTER = ["click", "double_click", "right_click", "drag", "scroll", "type_text", "press_key", "hotkey", "set_value",
-    "launch_app", "list_apps", "list_windows", "get_window_state", "get_desktop_state", "get_screen_size", "zoom", "invoke_menu"];
   function catalog(names: readonly string[]) {
     const { dir, server } = catalogServer(names);
     dirs.push(dir);
@@ -759,8 +753,8 @@ describe("Chat MCP tool limit", () => {
     sessions.push(session);
     return { session, names: session.definitions.map((tool) => tool.function.name) };
   }
-  const windowsTurn = (agents: number, more: Partial<NonNullable<Parameters<typeof mountChatTools>[0]>> = {}) => ({
-    localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" as const },
+  const fullTurn = (agents: number, more: Partial<NonNullable<Parameters<typeof mountChatTools>[0]>> = {}) => ({
+    localComputer: catalog(syntheticToolNames("desktop", 28)),
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
     apps: catalog(syntheticToolNames("router", 7)),
@@ -768,34 +762,26 @@ describe("Chat MCP tool limit", () => {
     ...more,
   });
 
-  it.each([42, 47])("fits a Windows turn with %i agents tools: every agents tool, the screen tools, and one browser", async (agents) => {
-    const { session, names } = await mount(windowsTurn(agents));
+  it.each([42, 47])("fits a turn with %i agents tools: every agents tool, the computer's and the browser's", async (agents) => {
+    const { session, names } = await mount(fullTurn(agents));
     expect(session.skipped).toEqual([]);
     expect(session.trimmed).toEqual([]);
     expect(names.length + 1).toBeLessThanOrEqual(128);
     expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", agents)));
-    expect(names).toEqual(expect.arrayContaining(CORE_COMPUTER.map((tool) => `computer_${tool}`)));
-    expect(names.filter((name) => /^computer_(?:browser_|get_browser_state$|page$)/.test(name))).toEqual([]);
-    expect(names.filter((name) => /^computer_(?:start_recording|set_config|get_config|check_for_update|install_ffmpeg|set_agent_cursor_motion)$/.test(name))).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(syntheticToolNames("computer_desktop", 28)));
     expect(names.filter((name) => name.startsWith("browser_"))).toHaveLength(32);
-  });
-
-  it("lists the computer's own browser tools when the turn has no built-in browser", async () => {
-    const { names } = await mount({ localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" } });
-    expect(names).toEqual(expect.arrayContaining(["computer_browser_navigate", "computer_get_browser_state", "computer_click"]));
-    expect(names).not.toContain("computer_install_ffmpeg");
   });
 
   it("caps built-ins that still overflow instead of failing the turn, keeping the agents server whole and saying what was left out", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const { session, names } = await mount(windowsTurn(51, {
+      const { session, names } = await mount(fullTurn(51, {
         apps: catalog(syntheticToolNames("router", 14)),
         email: catalog(syntheticToolNames("mail", 20)),
       }));
       expect(names).toHaveLength(127);
       expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 51)));
-      expect(names).toEqual(expect.arrayContaining(CORE_COMPUTER.map((tool) => `computer_${tool}`)));
+      expect(names).toEqual(expect.arrayContaining(syntheticToolNames("computer_desktop", 28)));
       expect(names.filter((name) => name.startsWith("data_"))).toEqual(["data_table_1", "data_table_2"]);
       expect(session.skipped).toEqual([]);
       expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 20 }]);
@@ -804,7 +790,7 @@ describe("Chat MCP tool limit", () => {
     } finally { warn.mockRestore(); }
   });
 
-  it("keeps the shell and the whole browser on a Mac turn where this computer's driver would fill the limit", async () => {
+  it("keeps the shell and the whole browser where a computer's tools would fill the limit", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const { session, names } = await mount({
@@ -830,11 +816,11 @@ describe("Chat MCP tool limit", () => {
   });
 
   it("reaches a configured server that does not fit beside the built-ins through the tool search, leaving room for ask_user", async () => {
-    const fits = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 13)) } }));
+    const fits = await mount(fullTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 13)) } }));
     expect(fits.names).toHaveLength(127);
     expect(fits.session.skipped).toEqual([]);
     expect(fits.session.budget.servers).toEqual([{ name: "notes", tools: 13, direct: true }]);
-    const over = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }));
+    const over = await mount(fullTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }));
     expect(over.names).toHaveLength(117);
     expect(over.names.slice(-3)).toEqual(["mcp_search_tools", "mcp_describe_tool", "mcp_call_tool"]);
     expect(over.session.skipped).toEqual([]);

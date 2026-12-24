@@ -20,8 +20,3 @@ export function localVmMaxInstances(cfg: AppConfig): number {
 export function localVmIdleTimeoutMinutes(cfg: AppConfig): number {
   return cfg.localVm?.idleTimeoutMinutes ?? DEFAULT_LOCAL_VM_IDLE_TIMEOUT_MINUTES;
 }
-
-/** App preservation is deliberately opt-in: a normal image replacement keeps its existing small, predictable footprint. */
-export function localVmPreservesInstalledApps(cfg: AppConfig): boolean {
-  return cfg.localVm?.preserveInstalledApps === true;
-}

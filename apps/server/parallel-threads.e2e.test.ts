@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { CONTROL_BUSY, createControlClient } from "./control-client.ts";
+import { CONTROL_BUSY } from "./control-client.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { BROWSER_HANDED_OVER, browserBusyText } from "./host/browser-seats.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
@@ -295,20 +296,14 @@ describe("two threads of a bot on the team's shared computer", () => {
     expect((await busyThreads(f, botId)).sort(), "neither has touched the computer, so neither waited for it").toEqual([...threads].sort());
     expect((await rows(f, threads[1]!)).filter((name) => name.startsWith("Waiting for its turn"))).toEqual([]);
 
-    // a computer call first asks the turn's control gate whether the screen is its to use
-    const screen = (threadId: string) => {
-      const env = f.servers(threadId).computer.env;
-      return createControlClient({ url: env.DUSK_CONTROL_URL, token: env.DUSK_CONTROL_TOKEN }).state(true);
-    };
-    let first = await screen(threads[0]!);
-    for (let attempt = 0; attempt < 40 && first.held; attempt++) first = await screen(threads[0]!);
-    expect(first, JSON.stringify(first)).toEqual({ held: false, helpOpen: false });
-    expect(await screen(threads[1]!)).toEqual({ held: true, helpOpen: false, blockedReason: CONTROL_BUSY });
+    const look = async (threadId: string) => (await askMountedComputer(f.servers(threadId).computer, "tools/call", LOOK)).result;
+    await expect.poll(async () => (await look(threads[0]!)).isError, { timeout: 20_000 }).toBeFalsy();
+    expect(await look(threads[1]!)).toMatchObject({ isError: true, content: [{ text: CONTROL_BUSY }] });
     expect((await rows(f, threads[1]!)).find((name) => name.startsWith("Waiting for its turn on this computer")), "the person sees why").toContain("Scout is running");
     expect((await busyThreads(f, botId)).sort()).toEqual([...threads].sort());
 
     f.finish(threads[0]!);
-    await expect.poll(async () => (await screen(threads[1]!)).held, { timeout: 30_000, interval: 200 }).toBe(false);
+    await expect.poll(async () => (await look(threads[1]!)).isError, { timeout: 30_000, interval: 200 }).toBeFalsy();
     f.release();
     await expect.poll(async () => (await botRow(f, botId)).busy, { timeout: 20_000, interval: 100 }).toBe(false);
   }, 120_000);

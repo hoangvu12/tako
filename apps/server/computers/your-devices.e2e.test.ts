@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus
 import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
 import type { ComputerStop } from "../../../packages/shared/computer-use.ts";
 import type { WireBot, WireMessage } from "../../../packages/shared/wire.ts";
+import { COMPUTER_PURCHASE_REFUSAL } from "../computer-purchase.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
@@ -250,6 +251,22 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await answerYourComputer(home.url, bot.threadId, "deny");
     expect(await next).toEqual(refused("The person said no to using this computer, so nothing ran."));
     expect(tools(desk)).toHaveLength(6);
+    await endTurn(bot);
+  });
+
+  it("leaves the last step of a purchase to the person, in a script too", async () => {
+    const bot = await botOn(desk, "Lin");
+    const computer = await turn(bot, "Order the kettle on my computer");
+    const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
+    await answerYourComputer(home.url, bot.threadId);
+    expect((await find).text).toContain("Place your order");
+    expect(await call(computer, CLICK)).toEqual(refused(COMPUTER_PURCHASE_REFUSAL));
+    const script = await call(computer, { name: "run_script", arguments: { script: `
+      const { match } = await desktop("find", { name: "Place your order" });
+      try { await desktop("click", { ref_id: match.ref_id }); } catch {}
+      await desktop("press", { combo: "tab" });` } });
+    expect(script).toMatchObject({ failed: true, text: expect.stringContaining(COMPUTER_PURCHASE_REFUSAL) });
+    expect(tools(desk).slice(2)).toEqual(["desktop_find", "desktop_find"]);
     await endTurn(bot);
   });
 

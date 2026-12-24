@@ -10,7 +10,7 @@ import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { engineFreePath } from "./testing/engine-free-path.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-import { askMountedComputer } from "./testing/mounted-computer.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -59,7 +59,7 @@ describe("surface pin provenance against the real server", () => {
     vpsState({ containers: { [botId]: "running" } });
   };
   const noBox = () => apiOk("PUT", "/api/config", { vps: { sshAlias: "" } });
-  const callComputer = (sent: any) => askMountedComputer(mountedComputer(sent), "tools/call", { name: "get_screen_size", arguments: {} });
+  const callComputer = (sent: any) => askMountedComputer(mountedComputer(sent), "tools/call", LOOK);
   const threadState = (botId: string, threadId: string) =>
     api("GET", "/api/bots?messages=0").then(({ body }) =>
       body.bots.find((bot: any) => bot.id === botId)?.tasks.find((task: any) => task.threadId === threadId));
@@ -161,7 +161,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Work slowly.", threadId: task.threadId });
     await busy(bot.id, task.threadId);
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: `fixture get_screen_size on ${bot.id}` }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     const refused = await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     expect(refused.status).toBe(409);
@@ -270,7 +270,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Use the available computer.", threadId: task.threadId });
     expect(savedTask(bot.id, task.threadId)).not.toHaveProperty("surface");
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: `fixture get_screen_size on ${bot.id}` }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "auto" });
     expect(await threadState(bot.id, task.threadId)).not.toHaveProperty("surfaceSource");

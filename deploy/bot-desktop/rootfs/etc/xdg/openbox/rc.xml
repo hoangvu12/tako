@@ -19,6 +19,8 @@
   <resize><drawContents>yes</drawContents><popupShow>Never</popupShow></resize>
   <margins><top>0</top><bottom>0</bottom><left>0</left><right>0</right></margins>
   <keyboard>
+    <!-- text outside the keyboard's layout is typed on borrowed keys; rebinding for each one held clicks back for half a second -->
+    <rebindOnMappingNotify>no</rebindOnMappingNotify>
     <keybind key="A-Tab"><action name="NextWindow"><dialog>none</dialog><bar>no</bar><raise>yes</raise></action></keybind>
     <keybind key="A-S-Tab"><action name="PreviousWindow"><dialog>none</dialog><bar>no</bar><raise>yes</raise></action></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>

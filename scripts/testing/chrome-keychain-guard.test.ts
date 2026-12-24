@@ -17,8 +17,6 @@ const HELPERS = /credentialStoreFlags\(|gateChromeFlags\(|gateChromeSettings\(|c
 
 /** files that match LAUNCH but never start a browser on a Mac, with the reason */
 const EXEMPT: Record<string, string> = {
-  "scripts/testing/firefox-sandbox.py": "firefox, which has no keychain switch",
-  "scripts/verify-podman-firefox.ts": "firefox in a linux container",
   "apps/server/bot-box/box.test.ts": "asserts how a command is wrapped, starts nothing",
   "apps/server/bot-box/bridge.test.ts": "asserts how a command is wrapped, starts nothing",
   "apps/server/browser-processes.ts": "matches running processes by their switches",

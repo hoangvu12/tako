@@ -931,7 +931,7 @@ export type ServerFrame =
   /** The desktop app's built-in browser is still downloading (apps/server/app-parts.ts): `botIds` are the bots that needed it
    * since, whose chats show one progress line until `phase` is "ready". */
   | { kind: "browser-part"; phase: "download" | "setup" | "failed" | "ready"; received: number; total: number; botIds: string[] }
-  /** Where a bot just acted on its computer, in the desktop's own pixels (apps/server/bot-pointer.ts). */
+  /** Where a bot just acted on its computer, in the desktop's own pixels. */
   | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
   /** A bot's data sheet changed. Whole sheet each time. */
   | DataBroadcast

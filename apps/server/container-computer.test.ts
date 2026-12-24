@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_VERSION } from "../../packages/shared/bot-desktop.ts";
+import { dockerSecurityIsHardened } from "./bot-desktop.ts";
+import { desktopPictureOn, desktopProbeOn } from "./computers/virtual/virtual-screen.ts";
 import {
-  BASE_IMAGE,
-  BASE_IMAGE_DIGEST,
-  BASE_IMAGE_LABEL,
   CONTAINER,
-  CUA_DRIVER_VERSION,
-  CUA_EXECUTABLE,
-  CUA_SOCKET,
-  DRIVER_LABEL,
-  IMAGE,
-  IMAGE_LAYER_LABEL,
-  IMAGE_LAYER_VERSION,
   MANAGED_LABEL,
   TARGET_LABEL,
   VM_WORKSPACE_DIR,
@@ -22,16 +15,13 @@ import {
   WORKSPACE_LABEL,
   containerComputerAction,
   containerComputerFrame,
-  containerComputerMcp,
   containerComputerScreenshot,
   containerComputerStatus,
   containerRuntimeStatus,
   containerRunArgs,
-  dockerSecurityIsHardened,
   localVmRecreatableOnDemand,
   localVmResumable,
   localVmWorkspaceExists,
-  managedImageDockerfile,
   perBotLocalVmTarget,
   podmanSecurityIsHardened,
   SHARED_LOCAL_VM_TARGET,
@@ -74,37 +64,18 @@ it("recognizes only a durable VM workspace directory as prior provisioning evide
   }
 });
 
-const driverExec =
-  `docker exec -u cua -e HOME=/home/cua -e DISPLAY=:1 -e CUA_DRIVER_INSTALL_CHANNEL=python_package ` +
-  `-e CUA_DRIVER_RS_TELEMETRY_ENABLED=0 ${CONTAINER} ${CUA_EXECUTABLE}`;
-const versionProbe = `${driverExec} --version`;
-const statusProbe = `${driverExec} status --socket ${CUA_SOCKET}`;
-const healthProbe = `${driverExec} call health_report {} --socket ${CUA_SOCKET}`;
-const readinessProbe =
-  `${driverExec} call get_desktop_state {} --socket ${CUA_SOCKET} ` +
-  "--screenshot-out-file /tmp/duskbot-readiness.png";
-const readinessRead = `docker exec ${CONTAINER} base64 -w0 /tmp/duskbot-readiness.png`;
-const validPng = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(600),
-  Buffer.from("IEND", "ascii"),
-]);
-
-function preparedImageInspect() {
-  return JSON.stringify([
-    {
-      Id: "sha256:managed-image-id",
-      Config: {
-        Labels: {
-          [MANAGED_LABEL]: "1",
-          [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-          [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-          [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
-        },
-      },
-    },
-  ]);
-}
+const probeOf = (runtime: string, name: string) => [runtime, ...desktopProbeOn(name)].join(" ");
+const pictureOf = (runtime: string, name: string) => [runtime, ...desktopPictureOn(name, undefined)].join(" ");
+const picture = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(600), Buffer.from([0xff, 0xd9])]).toString("base64");
+const preparedLabels: Record<string, string> = { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION };
+const olderLabels: Record<string, string> = { [BOT_DESKTOP_LABEL]: "6" };
+const preparedImageInspect = () => JSON.stringify([{ Id: "sha256:managed-image-id", Config: { Labels: preparedLabels } }]);
+const linuxDocker = {
+  "/usr/bin/which docker": "docker\n",
+  "/usr/bin/which podman": new Error("missing"),
+  "docker info --format {{.ServerVersion}}": "29\n",
+  [`docker image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
+};
 
 function appleImageVariant(labels: Record<string, string> | undefined, architecture = "arm64", os = "linux") {
   return { platform: { os, architecture }, config: { config: { Labels: labels } } };
@@ -112,12 +83,11 @@ function appleImageVariant(labels: Record<string, string> | undefined, architect
 
 function appleImageInspect(variants: unknown[]) {
   return JSON.stringify([{
-    configuration: { name: IMAGE, descriptor: { digest: "sha256:managed-image-id" } },
+    configuration: { name: BOT_DESKTOP_IMAGE, descriptor: { digest: "sha256:managed-image-id" } },
     variants,
   }]);
 }
 
-const preparedLabels = JSON.parse(preparedImageInspect())[0].Config.Labels as Record<string, string>;
 const appleRuntime = {
   "/usr/bin/which docker": new Error("missing"),
   "/usr/bin/which podman": new Error("missing"),
@@ -126,17 +96,16 @@ const appleRuntime = {
 };
 
 describe("Apple container image inspection", () => {
-  it("reads the Linux ARM64 variant, preserving the inspected image digest", async () => {
+  it("reads the Linux ARM64 variant", async () => {
     const fake = runner({
       ...appleRuntime,
-      [`container image inspect ${IMAGE}`]: appleImageInspect([
+      [`container image inspect ${BOT_DESKTOP_IMAGE}`]: appleImageInspect([
         appleImageVariant({}, "amd64"), appleImageVariant(preparedLabels),
       ]),
       [`container inspect ${CONTAINER}`]: new Error("missing container"),
     });
     const status = await containerComputerStatus(fake.run, "darwin");
     expect(status.image).toBe(true);
-    expect(status.image_id).toBe("managed-image-id");
     expect(localVmRecreatableOnDemand(status)).toBe(true);
   });
 
@@ -147,7 +116,7 @@ describe("Apple container image inspection", () => {
       image[0].configuration.labels = preparedLabels;
       const fake = runner({
         ...appleRuntime,
-        [`container image inspect ${IMAGE}`]: JSON.stringify(image),
+        [`container image inspect ${BOT_DESKTOP_IMAGE}`]: JSON.stringify(image),
         [`container inspect ${CONTAINER}`]: new Error("missing container"),
       });
       const status = await containerComputerStatus(fake.run, "darwin");
@@ -163,15 +132,12 @@ describe("Apple container image inspection", () => {
     ["wrong architecture", [appleImageVariant(preparedLabels, "amd64")]],
     ["ambiguous ARM64 variants", [appleImageVariant(preparedLabels), appleImageVariant(preparedLabels)]],
     ["missing variants", []],
-    ["stale driver", [appleImageVariant({ ...preparedLabels, [DRIVER_LABEL]: "stale" })]],
-    ["stale base", [appleImageVariant({ ...preparedLabels, [BASE_IMAGE_LABEL]: "stale" })]],
-    ["stale layer", [appleImageVariant({ ...preparedLabels, [IMAGE_LAYER_LABEL]: "stale" })]],
-    ["foreign image", [appleImageVariant({ ...preparedLabels, [MANAGED_LABEL]: "0" })]],
+    ["an older desktop", [appleImageVariant(olderLabels)]],
     ["malformed variant", [null]],
   ])("rejects %s without authorizing recreation", async (_name, variants) => {
     const fake = runner({
       ...appleRuntime,
-      [`container image inspect ${IMAGE}`]: appleImageInspect(variants as unknown[]),
+      [`container image inspect ${BOT_DESKTOP_IMAGE}`]: appleImageInspect(variants as unknown[]),
       [`container inspect ${CONTAINER}`]: new Error("missing container"),
     });
     const status = await containerComputerStatus(fake.run, "darwin");
@@ -180,63 +146,35 @@ describe("Apple container image inspection", () => {
   });
 });
 
-describe("managed image preparation", () => {
-  it.each(["container", "docker", "podman"] as const)("uses the supported %s pull command before building", async runtime => {
-    const calls: string[][] = [];
-    let prepared = false;
-    let context: string | undefined;
-    const run: CommandRunner = async (command, args) => {
-      calls.push([command, ...args]);
-      if (command === "/usr/bin/which") {
-        if (args[0] === runtime) return { stdout: runtime };
-        throw new Error("missing executable");
-      }
-      if (command !== runtime) throw new Error("unexpected runtime");
-      if (args[0] === "info" || args.join(" ") === "system status") return { stdout: "running" };
-      if (args.slice(0, 2).join(" ") === "image inspect") {
-        if (!prepared) throw new Error("missing image");
-        return { stdout: runtime === "container" ? appleImageInspect([appleImageVariant(preparedLabels)]) : preparedImageInspect() };
-      }
-      if (args[0] === "inspect") throw new Error("missing container");
-      if (args.join(" ") === (runtime === "container" ? `image pull ${BASE_IMAGE}` : `pull ${BASE_IMAGE}`)) {
-        return { stdout: "pulled" };
-      }
-      if (args.slice(0, 3).join(" ") === `build -t ${IMAGE}`) {
-        context = args[3];
-        expect(readFileSync(join(context, "Dockerfile"), "utf8")).toBe(managedImageDockerfile());
-        prepared = true;
-        return { stdout: "built" };
-      }
-      throw new Error(`unsupported command: ${command} ${args.join(" ")}`);
-    };
-    const status = await containerComputerAction("pull", run, "darwin");
-    expect(status.image).toBe(true);
-    const pullArgs = runtime === "container" ? ["image", "pull", BASE_IMAGE] : ["pull", BASE_IMAGE];
-    const pullIndex = calls.findIndex(call => call.join(" ") === [runtime, ...pullArgs].join(" "));
-    const buildIndex = calls.findIndex(call => call[1] === "build");
-    expect(pullIndex).toBeGreaterThanOrEqual(0);
-    expect(buildIndex).toBeGreaterThan(pullIndex);
-    expect(context).toBeDefined();
-    expect(existsSync(context!)).toBe(false);
-  });
+it.each(["container", "docker", "podman"] as const)("downloads the desktop with %s's own command", async runtime => {
+  const wanted = runtime === "container" ? `image pull ${BOT_DESKTOP_IMAGE}` : `pull ${BOT_DESKTOP_IMAGE}`;
+  let prepared = false;
+  const run: CommandRunner = async (command, args) => {
+    if (command === "/usr/bin/which") {
+      if (args[0] === runtime) return { stdout: runtime };
+      throw new Error("missing executable");
+    }
+    if (command !== runtime) throw new Error("unexpected runtime");
+    if (args[0] === "info" || args.join(" ") === "system status") return { stdout: "running" };
+    if (args.slice(0, 2).join(" ") === "image inspect" && prepared) {
+      return { stdout: runtime === "container" ? appleImageInspect([appleImageVariant(preparedLabels)]) : preparedImageInspect() };
+    }
+    if (args.join(" ") !== wanted) throw new Error(`not there: ${args.join(" ")}`);
+    prepared = true;
+    return { stdout: "pulled" };
+  };
+  expect((await containerComputerStatus(run, "darwin")).problem).toBe("Download the desktop first");
+  expect((await containerComputerAction("pull", run, "darwin")).image).toBe(true);
 });
 
 function readyInspect(overrides: Record<string, unknown> = {}) {
   return JSON.stringify([
     {
       Config: {
-        Image: IMAGE,
-        Labels: {
-          [MANAGED_LABEL]: "1",
-          [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-          [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-          [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
-          [WORKSPACE_LABEL]: "1",
-        },
+        Labels: { [MANAGED_LABEL]: "1", [WORKSPACE_LABEL]: "1", ...preparedLabels },
         Env: ["VNC_PW=secret123"],
       },
       State: { Running: true },
-      Image: "sha256:managed-image-id",
       // Unprivileged, private IPC/cgroup namespaces, no devices.
       HostConfig: {
         Memory: 4 * 1024 * 1024 * 1024,
@@ -295,7 +233,7 @@ describe("containerComputerStatus", () => {
     });
   });
 
-  it.each(["exact", "legacy", "missing-effective", "missing-bounding", "extra-effective", "extra-bounding"])(
+  it.each(["exact", "older", "extra-effective", "extra-bounding"])(
     "checks Podman-on-Windows readiness with %s capabilities and a WSL-translated durable mount", async (caps) => {
     const derived = perBotLocalVmTarget("bot-win");
     const target: LocalVmTarget = {
@@ -312,30 +250,18 @@ describe("containerComputerStatus", () => {
       UTSMode: "private",
       CgroupnsMode: null,
     };
-    detail.EffectiveCaps = ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"];
-    detail.BoundingCaps = ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"];
-    if (caps === "legacy" || caps === "missing-effective") detail.EffectiveCaps.pop();
-    if (caps === "legacy" || caps === "missing-bounding") detail.BoundingCaps.pop();
+    detail.EffectiveCaps = ["CAP_SETGID", "CAP_SETUID"];
+    detail.BoundingCaps = ["CAP_SETGID", "CAP_SETUID"];
+    if (caps === "older") for (const set of [detail.EffectiveCaps, detail.BoundingCaps]) set.push("CAP_SYS_CHROOT");
     if (caps === "extra-effective") detail.EffectiveCaps.push("CAP_SYS_ADMIN");
     if (caps === "extra-bounding") detail.BoundingCaps.push("CAP_SYS_ADMIN");
-    const targetDriverExec =
-      `podman exec -u cua -e HOME=/home/cua -e DISPLAY=:1 -e CUA_DRIVER_INSTALL_CHANNEL=python_package ` +
-      `-e CUA_DRIVER_RS_TELEMETRY_ENABLED=0 ${target.containerName} ${CUA_EXECUTABLE}`;
     const fake = runner({
       "where.exe podman": "C:\\Program Files\\RedHat\\Podman\\podman.exe\n",
       "where.exe docker": new Error("missing"),
       "podman info --format json": '{"host":{"arch":"amd64"}}\n',
-      [`podman image inspect ${IMAGE}`]: preparedImageInspect(),
+      [`podman image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
       [`podman inspect ${target.containerName}`]: JSON.stringify([detail]),
-      [`${targetDriverExec} --version`]: `cua-driver ${CUA_DRIVER_VERSION}\n`,
-      [`${targetDriverExec} status --socket ${CUA_SOCKET}`]: "running\n",
-      [`${targetDriverExec} call health_report {} --socket ${CUA_SOCKET}`]: JSON.stringify({
-        schema_version: "1",
-        overall: "ok",
-        checks: [],
-      }),
-      [`${targetDriverExec} call get_desktop_state {} --socket ${CUA_SOCKET} --screenshot-out-file /tmp/duskbot-readiness.png`]: "{}\n",
-      [`podman exec ${target.containerName} base64 -w0 /tmp/duskbot-readiness.png`]: validPng.toString("base64"),
+      [probeOf("podman", target.containerName)]: "",
     });
 
     const status = await containerComputerStatus(fake.run, "win32", target);
@@ -379,32 +305,14 @@ describe("containerComputerStatus", () => {
       AutoRemove: false,
       RestartPolicy: { Name: "no", MaximumRetryCount: 0 },
     };
-    expect(podmanSecurityIsHardened(
-      config,
-      ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"],
-      ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"],
-    )).toBe(true);
-    expect(podmanSecurityIsHardened(
-      config, ["CAP_SETGID", "CAP_SETUID"], ["CAP_SETGID", "CAP_SETUID"],
-    )).toBe(false);
+    const caps = ["CAP_SETGID", "CAP_SETUID"];
+    expect(podmanSecurityIsHardened(config, caps, caps)).toBe(true);
+    expect(podmanSecurityIsHardened(config, ["CAP_SETGID"], ["CAP_SETGID"])).toBe(false);
     for (const mode of ["private", "keep-id:uid=1000,gid=1000", "host", "container:other", "keep-id:uid=0,gid=0", "auto"]) {
-      expect(podmanSecurityIsHardened(
-        { ...config, UsernsMode: mode }, ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"], ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"],
-      )).toBe(mode === "private" || mode === "keep-id:uid=1000,gid=1000");
+      expect(podmanSecurityIsHardened({ ...config, UsernsMode: mode }, caps, caps)).toBe(mode === "private" || mode === "keep-id:uid=1000,gid=1000");
     }
-    expect(podmanSecurityIsHardened(
-      config,
-      ["CAP_NET_RAW", "CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"],
-      ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"],
-    )).toBe(false);
-  });
-
-  it.each(["no", "always", "on-failure", "unless-stopped"])("does not extend Docker/VPS capabilities with restart policy %s", (restartPolicy) => {
-    const config = JSON.parse(readyInspect())[0].HostConfig;
-    config.RestartPolicy.Name = restartPolicy;
-    expect(dockerSecurityIsHardened(config, { restartPolicy: "any" })).toBe(true);
-    config.CapAdd.push("CAP_SYS_CHROOT");
-    expect(dockerSecurityIsHardened(config, { restartPolicy: "any" })).toBe(false);
+    expect(podmanSecurityIsHardened(config, ["CAP_NET_RAW", ...caps], caps)).toBe(false);
+    expect(podmanSecurityIsHardened(config, caps, ["CAP_NET_RAW", ...caps])).toBe(false);
   });
 
   it.each([
@@ -413,7 +321,7 @@ describe("containerComputerStatus", () => {
   ])("accepts operator-selected resources in the shared isolation check: %j", (resources) => {
     const config = { ...JSON.parse(readyInspect())[0].HostConfig, ...resources };
     expect(dockerSecurityIsHardened(config)).toBe(true);
-    expect(podmanSecurityIsHardened(config, ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"], ["CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"])).toBe(true);
+    expect(podmanSecurityIsHardened(config, ["CAP_SETGID", "CAP_SETUID"], ["CAP_SETGID", "CAP_SETUID"])).toBe(true);
   });
 
   it.each(["always", "on-failure", "unless-stopped"])("keeps Local VM lifecycle under app control with restart policy %s", (restartPolicy) => {
@@ -424,24 +332,10 @@ describe("containerComputerStatus", () => {
 
   it("keeps per-bot identities, workspaces, and ephemeral viewer ports separate", async () => {
     const target = perBotLocalVmTarget("bot-a");
-    const targetDriverExec =
-      `docker exec -u cua -e HOME=/home/cua -e DISPLAY=:1 -e CUA_DRIVER_INSTALL_CHANNEL=python_package ` +
-      `-e CUA_DRIVER_RS_TELEMETRY_ENABLED=0 ${target.containerName} ${CUA_EXECUTABLE}`;
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${target.containerName}`]: perBotReadyInspect("bot-a", 49152),
-      [`${targetDriverExec} --version`]: `cua-driver ${CUA_DRIVER_VERSION}\n`,
-      [`${targetDriverExec} status --socket ${CUA_SOCKET}`]: "running\n",
-      [`${targetDriverExec} call health_report {} --socket ${CUA_SOCKET}`]: JSON.stringify({
-        schema_version: "1",
-        overall: "ok",
-        checks: [],
-      }),
-      [`${targetDriverExec} call get_desktop_state {} --socket ${CUA_SOCKET} --screenshot-out-file /tmp/duskbot-readiness.png`]: "{}\n",
-      [`docker exec ${target.containerName} base64 -w0 /tmp/duskbot-readiness.png`]: validPng.toString("base64"),
+      [probeOf("docker", target.containerName)]: "",
     });
 
     const status = await containerComputerStatus(fake.run, "linux", target);
@@ -462,10 +356,7 @@ describe("containerComputerStatus", () => {
     const target = perBotLocalVmTarget("bot-a");
     const other = perBotLocalVmTarget("bot-b");
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${target.containerName}`]: perBotReadyInspect("bot-a", 49152, other.label),
     });
 
@@ -482,7 +373,7 @@ describe("containerComputerStatus", () => {
       "/usr/bin/which podman": "podman\n",
       "docker info --format {{.ServerVersion}}": new Error("daemon stopped"),
       "podman info --format json": '{"host":{"arch":"amd64"}}\n',
-      [`podman image inspect ${IMAGE}`]: preparedImageInspect(),
+      [`podman image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
       [`podman inspect ${CONTAINER}`]: JSON.stringify([
         {
           State: { Running: false },
@@ -507,20 +398,13 @@ describe("containerComputerStatus", () => {
       "/usr/bin/which podman": new Error("missing"),
       "/usr/bin/which container": "container\n",
       "container system status": "running\n",
-      [`container image inspect ${IMAGE}`]: appleImageInspect([appleImageVariant(preparedLabels)]),
+      [`container image inspect ${BOT_DESKTOP_IMAGE}`]: appleImageInspect([appleImageVariant(preparedLabels)]),
       [`container inspect ${CONTAINER}`]: JSON.stringify([
         {
           configuration: {
-            image: { reference: IMAGE, descriptor: { digest: "sha256:managed-image-id" } },
             resources: { cpus: 2, memoryInBytes: 4 * 1024 * 1024 * 1024 },
             publishedPorts: [{ hostAddress: "127.0.0.1", containerPort: 6901 }],
-            labels: {
-              [MANAGED_LABEL]: "1",
-              [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-              [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-              [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
-              [WORKSPACE_LABEL]: "1",
-            },
+            labels: { [MANAGED_LABEL]: "1", [WORKSPACE_LABEL]: "1", ...preparedLabels },
             mounts: [{ source: VM_WORKSPACE_DIR, destination: VM_WORKSPACE_GUEST, options: [] }],
           },
           status: { state: "running" },
@@ -541,7 +425,7 @@ describe("containerComputerStatus", () => {
       "/usr/bin/which docker": "docker\n",
       "/usr/bin/which podman": new Error("missing"),
       "docker info --format {{.ServerVersion}}": "27\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      [`docker image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
       [`docker inspect ${CONTAINER}`]: readyInspect({
         HostConfig: {
           Memory: 4 * 1024 * 1024 * 1024,
@@ -575,10 +459,7 @@ describe("containerComputerStatus", () => {
       { RestartPolicy: { Name: "always", MaximumRetryCount: 0 } },
     ]) {
       const fake = runner({
-        "/usr/bin/which docker": "docker\n",
-        "/usr/bin/which podman": new Error("missing"),
-        "docker info --format {{.ServerVersion}}": "29\n",
-        [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+        ...linuxDocker,
         [`docker inspect ${CONTAINER}`]: readyInspect({ HostConfig: { ...base, ...override } }),
       });
       const status = await containerComputerStatus(fake.run, "linux");
@@ -589,10 +470,7 @@ describe("containerComputerStatus", () => {
 
   it("rejects missing or unexpected host mounts instead of exposing them to the bot", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect({
         Mounts: [
           { Type: "bind", Source: VM_WORKSPACE_DIR, Destination: VM_WORKSPACE_GUEST, RW: true },
@@ -620,18 +498,11 @@ describe("containerComputerStatus", () => {
     expect(fake.calls).not.toContain("where.exe container");
   });
 
-  it("reports ready only after the exact image, limits, network, version and daemon pass", async () => {
+  it("reports ready only after image, limits, network, folder and screen pass", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect(),
-      [versionProbe]: `cua-driver ${CUA_DRIVER_VERSION}\n`,
-      [statusProbe]: "running\n",
-      [healthProbe]: JSON.stringify({ schema_version: "1", overall: "ok", checks: [] }),
-      [readinessProbe]: "{}\n",
-      [readinessRead]: validPng.toString("base64"),
+      [probeOf("docker", CONTAINER)]: "",
     });
 
     const status = await containerComputerStatus(fake.run, "linux");
@@ -646,17 +517,13 @@ describe("containerComputerStatus", () => {
       desktop_error: null,
       ready: true,
       problem: null,
-      driver_version: CUA_DRIVER_VERSION,
     });
     expect(status.viewer_url).toContain("#autoconnect=true&resize=scale&password=secret123");
   });
 
-  it("can inspect the viewer without waiting for CUA health or screenshots", async () => {
+  it("can inspect the viewer without waiting for the desktop", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect(),
     });
     const status = await containerComputerStatus(fake.run, "linux", undefined, { probeDesktop: false });
@@ -672,10 +539,7 @@ describe("containerComputerStatus", () => {
       detail.HostConfig.PidsLimit = pids;
       const update = `docker update --pids-limit ${PIDS_LIMIT} ${target.containerName}`;
       const fake = runner({
-        "/usr/bin/which docker": "docker\n",
-        "/usr/bin/which podman": new Error("missing"),
-        "docker info --format {{.ServerVersion}}": "29\n",
-        [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+        ...linuxDocker,
         [`docker inspect ${target.containerName}`]: JSON.stringify([detail]),
         [update]: target.containerName,
       });
@@ -699,91 +563,29 @@ describe("containerComputerStatus", () => {
       .toEqual({ first: 0, total: 0 });
   });
 
-  it("reports the bounded desktop startup error instead of waiting forever", async () => {
-    const errorProbe =
-      `docker exec ${CONTAINER} tail -n 4 /var/log/supervisor/cua-driver.error.log`;
+  it("says why the desktop did not start", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect(),
-      [versionProbe]: new Error("driver unavailable"),
-      [errorProbe]: "X display :1 did not become ready within 45 seconds\n",
+      [probeOf("docker", CONTAINER)]: new Error("Command failed: docker exec\nits screen did not start\n"),
     });
-
-    const status = await containerComputerStatus(fake.run, "linux");
-
-    expect(status.desktopReady).toBe(false);
-    expect(status.desktop_error).toContain("did not become ready");
-    expect(status.problem).toContain("desktop failed to start");
+    expect(await containerComputerStatus(fake.run, "linux")).toMatchObject({
+      desktopReady: false, ready: false, problem: "The Local VM desktop failed to start: its screen did not start",
+    });
   });
 
-  it("does not report ready when the driver's health contract fails", async () => {
-    const errorProbe = `docker exec ${CONTAINER} tail -n 4 /var/log/supervisor/cua-driver.error.log`;
+  it.each([
+    ["the shared image", olderLabels, true],
+    ["the image before it, whose browser was another one", {}, false],
+  ])("knows a desktop from an older version of %s, and whether its sign-ins stay", async (_name, labels, keepsSignIns) => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
-      [`docker inspect ${CONTAINER}`]: readyInspect(),
-      [versionProbe]: `cua-driver ${CUA_DRIVER_VERSION}\n`,
-      [statusProbe]: "running\n",
-      [healthProbe]: JSON.stringify({ schema_version: "1", overall: "failed", checks: [] }),
-      [errorProbe]: "",
+      ...linuxDocker,
+      [`docker inspect ${CONTAINER}`]: readyInspect({ Config: { Labels: { [MANAGED_LABEL]: "1", [WORKSPACE_LABEL]: "1", ...labels } } }),
     });
-
-    const status = await containerComputerStatus(fake.run, "linux");
-
-    expect(status.desktopReady).toBe(false);
-    expect(status.desktop_error).toContain("health report is failed");
-    expect(fake.calls).not.toContain(readinessProbe);
-  });
-
-  it("keeps an owned stale container removable without treating it as ready", async () => {
-    const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
-      [`docker inspect ${CONTAINER}`]: readyInspect({
-        Config: {
-          Image: IMAGE,
-          Labels: {
-            [MANAGED_LABEL]: "1",
-            [DRIVER_LABEL]: "0.12.4",
-            [BASE_IMAGE_LABEL]: "wrong",
-            [IMAGE_LAYER_LABEL]: "old",
-            [WORKSPACE_LABEL]: "1",
-          },
-        },
-      }),
+    expect(await containerComputerStatus(fake.run, "linux")).toMatchObject({
+      managed: true, imageMatches: false, ready: false, keepsSignIns, problem: "The existing Local VM uses an older desktop; recreate it",
     });
-
-    const status = await containerComputerStatus(fake.run, "linux");
-
-    expect(status.managed).toBe(true);
-    expect(status.imageMatches).toBe(false);
-    expect(status.ready).toBe(false);
-    expect(status.problem).toContain("older desktop or Cua Driver");
-    expect(fake.calls).not.toContain(versionProbe);
-  });
-
-  it("rejects a container created from a stale build under the same mutable tag", async () => {
-    const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
-      [`docker inspect ${CONTAINER}`]: readyInspect({ Image: "sha256:previous-build-id" }),
-    });
-
-    const status = await containerComputerStatus(fake.run, "linux");
-
-    expect(status.image_id).toBe("managed-image-id");
-    expect(status.imageMatches).toBe(false);
-    expect(status.ready).toBe(false);
-    expect(status.problem).toContain("older desktop or Cua Driver");
+    expect(fake.calls.some((call) => call.startsWith("docker exec"))).toBe(false);
   });
 
   it("does not treat an unlabelled image under the local tag as prepared", async () => {
@@ -791,148 +593,41 @@ describe("containerComputerStatus", () => {
       "/usr/bin/which docker": "docker\n",
       "/usr/bin/which podman": new Error("missing"),
       "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: JSON.stringify([{ Config: { Labels: {} } }]),
+      [`docker image inspect ${BOT_DESKTOP_IMAGE}`]: JSON.stringify([{ Config: { Labels: {} } }]),
       [`docker inspect ${CONTAINER}`]: new Error("missing container"),
     });
 
     const status = await containerComputerStatus(fake.run, "linux");
 
     expect(status.image).toBe(false);
-    expect(status.problem).toContain("Prepare the Cua desktop image");
+    expect(status.problem).toBe("Download the desktop first");
   });
 });
 
-describe("Cua integration", () => {
-  it("mounts the official Cua MCP server for Local VM turns", () => {
-    const connection = containerComputerMcp("podman");
-    expect(connection.command).toBe(process.execPath);
-    expect(connection.args.at(-3)).toBe("podman");
-    expect(connection.args.at(-2)).toBe(CONTAINER);
-    expect(connection.args.at(-1)).toBe(CUA_SOCKET);
-    expect(connection.env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
+describe("the picture of a Local VM", () => {
+  const answering = (stdout: string) => runner({
+    ...linuxDocker,
+    [`docker inspect ${CONTAINER}`]: readyInspect(),
+    [probeOf("docker", CONTAINER)]: "",
+    [pictureOf("docker", CONTAINER)]: stdout,
+  }).run;
+
+  it("is raw base64 with a bare format for the screen poller, and a data URL for a page", async () => {
+    expect(await containerComputerFrame(answering(picture), "linux")).toEqual({ png: picture, format: "jpeg" });
+    expect(await containerComputerScreenshot(answering(picture), "linux")).toBe(`data:image/jpeg;base64,${picture}`);
   });
 
-  it("builds an exact, checksum-verified Cua Driver image", () => {
-    const dockerfile = managedImageDockerfile();
-    expect(BASE_IMAGE).toMatch(/@sha256:[a-f0-9]{64}$/);
-    expect(dockerfile).toContain(`FROM ${BASE_IMAGE}`);
-    expect(dockerfile).toContain(`cua_driver-${CUA_DRIVER_VERSION}-py3-none-manylinux_2_31_x86_64.whl`);
-    expect(dockerfile).toContain(`cua_driver-${CUA_DRIVER_VERSION}-py3-none-manylinux_2_31_aarch64.whl`);
-    expect(dockerfile).not.toContain("/tmp/cua-driver.whl");
-    expect(dockerfile).toContain("sha256sum -c -");
-    expect(dockerfile).toContain(`install -D -m 0755 "$driver_bin" ${CUA_EXECUTABLE}`);
-    expect(dockerfile).toContain(`cua-driver ${CUA_DRIVER_VERSION}`);
-    expect(dockerfile).toContain(`serve --socket ${CUA_SOCKET} --permission-mode standard`);
-    expect(dockerfile).toContain("CUA_DRIVER_RS_TELEMETRY_ENABLED=0");
-    // 0.37.0 waits 800 ms after every foreground key, click or scroll for a window it might open, and glides its agent cursor
-    // for about 0.6 s before each pixel action; plain logs feed desktop_error.
-    expect(dockerfile).toContain(`CUA_DRIVER_WINDOW_CHANGE_TIMEOUT_MS=200 NO_COLOR=1 ${CUA_EXECUTABLE} serve`);
-    expect(dockerfile).toContain(`--permission-mode standard --cursor-reduced-motion on --no-overlay'`);
-    expect(dockerfile).toContain("prepare-duskbot-workspace.sh");
-    expect(dockerfile).toContain('if ! chmod 0700 "$workspace"');
-    expect(dockerfile).toContain('test -r "$directory" && test -w "$directory" && test -x "$directory"');
-    expect(dockerfile).toContain('migrate_profile "$HOME/.config/google-chrome" google-chrome');
-    expect(dockerfile).toContain('migrate_profile "$HOME/.config/chromium" chromium');
-    expect(dockerfile).toContain('migrate_profile "$HOME/.mozilla" mozilla');
-    expect(dockerfile).toContain("SingletonLock");
-    expect(dockerfile).toContain(`${IMAGE_LAYER_LABEL}="${IMAGE_LAYER_VERSION}"`);
-    expect(dockerfile).toContain("did not become ready within 45 seconds");
-    expect(dockerfile).not.toContain("while ! DISPLAY=:1 xset q");
-  });
-
-  it("installs checksum-pinned Japanese fonts and their license before the desktop starts", () => {
-    const dockerfile = managedImageDockerfile();
-    expect(dockerfile).toContain("NotoSansCJKjp-Regular.otf");
-    expect(dockerfile).toContain("68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5");
-    expect(dockerfile).toContain("6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2");
-    expect(dockerfile).toContain("/usr/local/share/licenses/noto-cjk/OFL.txt");
-    expect(dockerfile).toContain("fc-cache -f");
-    expect(IMAGE_LAYER_VERSION).toBe("9");
-  });
-
-  it("starts the driver's Chrome without its own sandbox inside the hardened container", () => {
-    // Without it Chrome exits with code 21 ("Failed to move to new namespace"): see the start-script comment.
-    const dockerfile = managedImageDockerfile();
-    const exec = dockerfile.split("\n").find((line) => line.includes(`${CUA_EXECUTABLE} serve`));
-    expect(exec).toContain("exec env CUA_DRIVER_BROWSER_NO_SANDBOX=1 ");
-  });
-
-  it("rejects a zero-byte OpenSSL base image before the wheel download needs curl", () => {
-    const dockerfile = managedImageDockerfile();
-    expect(dockerfile).toContain('"/lib/$lib_triplet/libssl.so.3"');
-    expect(dockerfile).toContain('"/lib/$lib_triplet/libcrypto.so.3"');
-    expect(dockerfile).toContain("[ ! -s \"$ssl_lib\" ]");
-    expect(dockerfile).toContain("is zero bytes, so curl cannot start");
-    const gate = dockerfile.indexOf('[ ! -s "$ssl_lib" ]');
-    const fetch = dockerfile.indexOf("curl -fsSL");
-    expect(gate).toBeGreaterThan(-1);
-    expect(fetch).toBeGreaterThan(gate);
-  });
-
-  it("captures the preview through Cua Driver rather than xdotool or VNC", async () => {
-    const screenshotCall =
-      `${driverExec} call get_desktop_state {} --socket ${CUA_SOCKET} ` +
-      "--screenshot-out-file /tmp/duskbot-preview.png";
-    const png = validPng;
-    const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
-      [`docker inspect ${CONTAINER}`]: readyInspect(),
-      [versionProbe]: `cua-driver ${CUA_DRIVER_VERSION}\n`,
-      [statusProbe]: "running\n",
-      [healthProbe]: JSON.stringify({ schema_version: "1", overall: "degraded", checks: [] }),
-      [readinessProbe]: "{}\n",
-      [readinessRead]: png.toString("base64"),
-      [screenshotCall]: "{}\n",
-      [`docker exec ${CONTAINER} base64 -w0 /tmp/duskbot-preview.png`]: png.toString("base64"),
-    });
-
-    const image = await containerComputerScreenshot(fake.run, "linux");
-
-    expect(image).toBe(`data:image/png;base64,${png.toString("base64")}`);
-    expect(fake.calls).toContain(screenshotCall);
-    expect(fake.calls.some((call) => /xdotool|scrot|vnc/i.test(call))).toBe(false);
-  });
-
-  // The live screen poller broadcasts this shape verbatim to every SSE
-  // client, and the phone renders nothing but those events: a data URL here
-  // would reach it as base64 that decodes to garbage.
-  it("hands the screen poller raw base64 and a bare format, not a data URL", async () => {
-    const png = validPng;
-    const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
-      [`docker inspect ${CONTAINER}`]: readyInspect(),
-      [versionProbe]: `cua-driver ${CUA_DRIVER_VERSION}\n`,
-      [statusProbe]: "running\n",
-      [healthProbe]: JSON.stringify({ schema_version: "1", overall: "degraded", checks: [] }),
-      [readinessProbe]: "{}\n",
-      [readinessRead]: png.toString("base64"),
-      [`${driverExec} call get_desktop_state {} --socket ${CUA_SOCKET} ` +
-        "--screenshot-out-file /tmp/duskbot-preview.png"]: "{}\n",
-      [`docker exec ${CONTAINER} base64 -w0 /tmp/duskbot-preview.png`]: png.toString("base64"),
-    });
-
-    const frame = await containerComputerFrame(fake.run, "linux");
-
-    expect(frame).toEqual({ png: png.toString("base64"), format: "png" });
-    expect(frame.png.startsWith("data:")).toBe(false);
+  it("is refused when it arrived cut off", async () => {
+    await expect(containerComputerFrame(answering(picture.slice(0, 400)), "linux")).rejects.toThrow("The Local VM returned an incomplete picture");
   });
 });
 
 describe("containerComputerAction", () => {
   it("never removes an exact-name container without dusk bot ownership labels", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect({
-        Config: { Image: IMAGE, Labels: {}, Env: [] },
+        Config: { Labels: preparedLabels, Env: [] },
       }),
     });
 
@@ -944,22 +639,9 @@ describe("containerComputerAction", () => {
 
   it("removes a verified dusk bot container even when its version labels are stale", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect({
-        Config: {
-          Image: IMAGE,
-          Labels: {
-            [MANAGED_LABEL]: "1",
-            [DRIVER_LABEL]: "0.12.4",
-            [BASE_IMAGE_LABEL]: "old",
-            [IMAGE_LAYER_LABEL]: "old",
-            [WORKSPACE_LABEL]: "1",
-          },
-          Env: [],
-        },
+        Config: { Labels: { [MANAGED_LABEL]: "1", [WORKSPACE_LABEL]: "1", ...olderLabels }, Env: [] },
       }),
       [`docker rm -f ${CONTAINER}`]: "",
     });
@@ -976,7 +658,7 @@ describe("containerComputerAction", () => {
       "/usr/bin/which podman": new Error("missing"),
       "/usr/bin/which container": "container\n",
       "container system status": "running\n",
-      [`container image inspect ${IMAGE}`]: appleImageInspect([appleImageVariant(preparedLabels)]),
+      [`container image inspect ${BOT_DESKTOP_IMAGE}`]: appleImageInspect([appleImageVariant(preparedLabels)]),
       [`container inspect ${target.containerName}`]: new Error("missing container"),
     });
 
@@ -991,22 +673,19 @@ describe("containerComputerAction", () => {
       "/usr/bin/which docker": "docker\n",
       "/usr/bin/which podman": new Error("missing"),
       "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: new Error("missing image"),
+      [`docker image inspect ${BOT_DESKTOP_IMAGE}`]: new Error("missing image"),
       [`docker inspect ${CONTAINER}`]: new Error("missing container"),
     });
 
     await expect(containerComputerAction("run", fake.run, "linux")).rejects.toThrow(
-      "Prepare the Cua desktop image",
+      "Download the desktop before creating the Local VM",
     );
     expect(fake.calls.some((call) => call.startsWith("docker run "))).toBe(false);
   });
 
   it("resumes a compatible stopped desktop without removing it", async () => {
     const fake = runner({
-      "/usr/bin/which docker": "docker\n",
-      "/usr/bin/which podman": new Error("missing"),
-      "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      ...linuxDocker,
       [`docker inspect ${CONTAINER}`]: readyInspect({ State: { Running: false, FinishedAt: "2026-10-01T12:00:00Z" } }),
       [`docker start ${CONTAINER}`]: CONTAINER,
     });
@@ -1018,6 +697,55 @@ describe("containerComputerAction", () => {
     await containerComputerAction("start", fake.run, "linux");
     expect(fake.calls).toContain(`docker start ${CONTAINER}`);
     expect(fake.calls.some(call => call.includes(" rm ") || call.includes(" run "))).toBe(false);
+  });
+});
+
+describe("replacing a Local VM made from an older image", () => {
+  function machine(newOneStarts: boolean) {
+    const target = perBotLocalVmTarget("bot-old");
+    const older = JSON.parse(perBotReadyInspect("bot-old", 41_000))[0];
+    older.Config.Labels = { ...older.Config.Labels, ...olderLabels };
+    const containers = new Map<string, { detail: unknown; running: boolean; made: "before" | "now" }>([[target.containerName, { detail: older, running: true, made: "before" }]]);
+    const run: CommandRunner = async (command, args) => {
+      if (command === "/usr/bin/which") { if (args[0] !== "docker") throw new Error("missing"); return { stdout: "docker" }; }
+      const name = args.at(-1)!;
+      switch (args[0]) {
+        case "info": return { stdout: "29" };
+        case "image": return { stdout: preparedImageInspect() };
+        case "inspect": {
+          const found = containers.get(name);
+          if (!found) throw new Error("no such container");
+          return { stdout: JSON.stringify([{ ...(found.detail as object), State: { Running: found.running } }]) };
+        }
+        case "stop": containers.get(name)!.running = false; return { stdout: "" };
+        case "rename": {
+          const moved = containers.get(args[1]!);
+          if (!moved || containers.has(name)) throw new Error("cannot rename");
+          containers.delete(args[1]!);
+          containers.set(name, moved);
+          return { stdout: "" };
+        }
+        case "rm": if (!containers.delete(name)) throw new Error("no such container"); return { stdout: "" };
+        case "run":
+          containers.set(args[args.indexOf("--name") + 1]!, { detail: JSON.parse(perBotReadyInspect("bot-old", 41_001))[0], running: true, made: "now" });
+          return { stdout: "" };
+        case "exec": if (!newOneStarts) throw new Error("its screen did not start"); return { stdout: "" };
+        default: throw new Error(`unexpected ${args.join(" ")}`);
+      }
+    };
+    return { target, run, left: () => [...containers].map(([name, { made }]) => [name, made]) };
+  }
+
+  it("leaves one container, the new one, on the same folder", async () => {
+    const { target, run, left } = machine(true);
+    expect(await containerComputerAction("replace", run, "linux", target)).toMatchObject({ imageMatches: true, ready: true, persistence: "durable" });
+    expect(left()).toEqual([[target.containerName, "now"]]);
+  });
+
+  it("puts the old one back when the new one's screen doesn't start", async () => {
+    const { target, run, left } = machine(false);
+    await expect(containerComputerAction("replace", run, "linux", target)).rejects.toThrow("its screen did not start");
+    expect(left()).toEqual([[target.containerName, "before"]]);
   });
 });
 
@@ -1077,7 +805,7 @@ describe("setupCommands", () => {
     expect(command).toContain("--ipc private --cgroupns private");
     expect(command).toContain("--cap-drop ALL --cap-add SETUID --cap-add SETGID");
     expect(command).toContain(`--label ${MANAGED_LABEL}=1`);
-    expect(command).toContain(`--label ${DRIVER_LABEL}=${CUA_DRIVER_VERSION}`);
+    expect(command).toContain(`--label ${BOT_DESKTOP_LABEL}=${BOT_DESKTOP_VERSION}`);
     expect(command).toContain(`--label ${WORKSPACE_LABEL}=1`);
     expect(command).toContain(`--hostname ${CONTAINER}`);
     expect(command).toContain(
@@ -1087,10 +815,8 @@ describe("setupCommands", () => {
 
   it("asks rootless Podman to map and privately relabel the durable workspace", () => {
     const command = setupCommands("podman", "linux").run!;
-    expect(command).toContain("--cap-add SYS_CHROOT");
     expect(command).not.toContain("--privileged");
     expect(command).not.toContain("unconfined");
-    expect(setupCommands("docker", "linux").run).not.toContain("SYS_CHROOT");
     expect(command).toContain(
       `--mount type=bind,source=${VM_WORKSPACE_DIR},target=${VM_WORKSPACE_GUEST},relabel=private`,
     );
@@ -1111,21 +837,15 @@ describe("setupCommands", () => {
     }
   });
 
-  it("shows the pinned base pull while creating the managed derivative through the API", () => {
-    expect(setupCommands("docker", "linux").pull).toBe(`docker pull ${BASE_IMAGE}`);
-    expect(setupCommands("docker", "linux").run).toContain(IMAGE);
-  });
-
-  it("uses an explicit local image name so Podman never resolves the managed build on Docker Hub", () => {
-    expect(IMAGE).toMatch(/^localhost\/duskbot\/cua-local-vm:/);
-    expect(setupCommands("podman", "darwin").run).toContain(IMAGE);
-    expect(setupCommands("podman", "darwin").run).not.toContain("docker.io/duskbot");
+  it("downloads and runs the one desktop image", () => {
+    expect(setupCommands("docker", "linux").pull).toBe(`docker pull ${BOT_DESKTOP_IMAGE}`);
+    expect(setupCommands("docker", "linux").run!.endsWith(` ${BOT_DESKTOP_IMAGE}`)).toBe(true);
   });
 
   it("generates Apple container lifecycle commands without Docker-only flags", () => {
     const commands = setupCommands("container", "darwin");
     expect(commands.runtimeStart).toBe("container system start");
-    expect(commands.pull).toBe(`container image pull ${BASE_IMAGE}`);
+    expect(commands.pull).toBe(`container image pull ${BOT_DESKTOP_IMAGE}`);
     expect(commands.remove).toBe(`container rm --force ${CONTAINER}`);
     expect(commands.run).toContain("--memory 4g --cpus 2 --cap-drop ALL");
     expect(commands.run).not.toContain("--memory-swap");
@@ -1147,7 +867,7 @@ describe("localVmRecreatableOnDemand", () => {
     const target = SHARED_LOCAL_VM_TARGET;
     const fake = runner({
       ...linuxPodman,
-      [`podman image inspect ${IMAGE}`]: preparedImageInspect(),
+      [`podman image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
       [`podman inspect ${target.containerName}`]: new Error("no such container"),
     });
 
@@ -1164,7 +884,7 @@ describe("localVmRecreatableOnDemand", () => {
     detail.State = { Running: false, Status: "exited" };
     const fake = runner({
       ...linuxPodman,
-      [`podman image inspect ${IMAGE}`]: preparedImageInspect(),
+      [`podman image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
       [`podman inspect ${target.containerName}`]: JSON.stringify([detail]),
     });
 
@@ -1190,7 +910,7 @@ describe("localVmRecreatableOnDemand", () => {
     const target = SHARED_LOCAL_VM_TARGET;
     const fake = runner({
       ...linuxPodman,
-      [`podman image inspect ${IMAGE}`]: new Error("no such image"),
+      [`podman image inspect ${BOT_DESKTOP_IMAGE}`]: new Error("no such image"),
       [`podman inspect ${target.containerName}`]: new Error("no such container"),
     });
 
@@ -1216,7 +936,7 @@ describe("Auto's Local VM eligibility", () => {
 
 describe("Local VM resume safety", () => {
   it.each([
-    { Config: { Image: "foreign" } },
+    { Config: { Labels: { ...preparedLabels, [MANAGED_LABEL]: "0", [WORKSPACE_LABEL]: "1" } } },
     { HostConfig: { Privileged: true } },
     { Mounts: [] },
     { State: { Running: true } },
@@ -1224,7 +944,7 @@ describe("Local VM resume safety", () => {
     const fake = runner({
       "/usr/bin/which docker": "docker\n",
       "docker info --format {{.ServerVersion}}": "29\n",
-      [`docker image inspect ${IMAGE}`]: preparedImageInspect(),
+      [`docker image inspect ${BOT_DESKTOP_IMAGE}`]: preparedImageInspect(),
       [`docker inspect ${CONTAINER}`]: readyInspect({ State: { Running: false }, ...patch }),
     });
     expect((await containerComputerStatus(fake.run, "linux")).resumable).toBe(false);
