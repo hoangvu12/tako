@@ -56,9 +56,9 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     await browser(["click", "[data-side-plus]"]);
     await until("Boolean(document.querySelector('[data-side-offer=computer]'))");
     await browser(["click", "[data-side-offer=computer]"]);
+    await expect.poll(() => computerReads, { timeout: 15_000 }).toBeGreaterThan(0);
     // opening the tab wakes the computer: the grey waking mascot shows while its status is held, with no control write
     await until("Boolean(document.querySelector('[data-panel-screen] [data-computer-waking] [data-waking-mascot]'))");
-    expect(computerReads).toBeGreaterThan(0);
     expect(held.size).toBeGreaterThan(0);
     expect(controlWrites).toBe(0);
     const evidence = { fixture: fixture.info, firstChat: probe, pendingEngineReads: engineReads, pendingComputerReads: computerReads, controlWrites };
