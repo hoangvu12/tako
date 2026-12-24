@@ -1,6 +1,3 @@
-// A click on a row far down a scrolled sidebar, with the bot panel open, leaves the list where it is: the panel swapped
-// for the clicked bot's used to hand focus back to the row that had it when the panel mounted, scrolling the sidebar up
-// to that row. Scrolling is only provable in a browser.
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +16,7 @@ if (!enabled) console.info("skipping sidebar scroll UI e2e: set DUSK_UI_E2E=1 to
 
 type WireBot = { id: string; name: string; threadId: string; mainThreadId?: string; tasks?: Array<{ threadId: string; unread?: boolean }> };
 
-(enabled ? it : it.skip)("keeps a scrolled sidebar still when a far-down row opens, through a task switch and an unread clear", async () => {
+(enabled ? it : it.skip)("keeps a scrolled sidebar still when a row opens, through a task switch far down and an unread clear in Needs you", async () => {
   let child: ChildProcess | undefined;
   let info: { ui: string; url: string } | undefined;
   try {
@@ -77,7 +74,7 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
     const bots = await wire();
     const opened = new Set<string>();
     for (const kind of ["switch", "unread"] as const) {
-      const at = await scrollToEnd();
+      let at = await scrollToEnd();
       // the lowest row of this kind not opened yet
       const rows = await evaluate("[...document.querySelectorAll('[data-sidebar-bot-row]')].map((row) => ({ id: row.dataset.sidebarBotRow, name: row.getAttribute('aria-label') }))") as Array<{ id: string; name: string }>;
       const target = rows.reverse().find((row) => {
@@ -87,6 +84,11 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
       });
       expect(target, `a ${kind} row`).toBeTruthy();
       opened.add(target!.id);
+      if (kind === "unread") {
+        at = await evaluate(`(() => { const list = ${list}, row = document.querySelector('[data-sidebar-bot-row="${target!.id}"]'); list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 150; return list.scrollTop; })()`) as number;
+        expect(at, "the unread row must sit below the top of the list").toBeGreaterThan(200);
+        await settled(ui);
+      }
       await clickByName(ui, target!.name, "button");
       await expect.poll(() => evaluate(`document.querySelector('[data-sidebar-bot-row="${target!.id}"]').getAttribute('aria-current')`), { timeout: 10_000 }).toBe("page");
       if (kind === "switch") {
@@ -96,7 +98,7 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
         await expect.poll(() => evaluate(`document.querySelector('[data-sidebar-bot-row="${target!.id}"]').hasAttribute('data-row-unread')`), { timeout: 10_000 }).toBe(false);
       }
       await settled(ui);
-      expect(Math.abs(await scrollTop() - at), `opening a far-down ${kind} row keeps the sidebar scrolled`).toBeLessThanOrEqual(1);
+      expect(Math.abs(await scrollTop() - at), `opening a ${kind} row keeps the sidebar scrolled`).toBeLessThanOrEqual(1);
     }
   } finally {
     await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 });
