@@ -50,6 +50,7 @@ const ENTRY_POINTS = [
   "office-text.worker.ts",
   "designs/block.worker.ts",
   "designs/picture.worker.ts",
+  "computers/code-mode/script.worker.ts",
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
