@@ -82,7 +82,7 @@ describe("which bots may use one of the person's computers", () => {
     expect(document.body.textContent).toContain("Workshop is off or asleep. Turn it on to change this.");
   });
 
-  it.each([["locked", "Locked"], ["no-app", "Tako isn't open there"], ["unsupported", "Not supported on this system"]] as const)("says in the computer's row why bots can't use it: %s", async (unavailable, words) => {
+  it.each([["locked", "Locked"], ["no-app", "Tako isn't open"], ["unsupported", "Not supported"]] as const)("says in the computer's row why bots can't use it: %s", async (unavailable, words) => {
     view = { unavailable, bots: [] };
     await show(createElement(OwnComputerRow, { device: workshop }));
     expect(document.body.textContent).toBe(`Workshop${words}`);

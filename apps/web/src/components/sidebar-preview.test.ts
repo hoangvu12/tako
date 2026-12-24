@@ -52,7 +52,7 @@ describe("sidebar previews", () => {
 
   it("names the computer a bot asks to use", () => {
     const request = message({ kind: "options", card: { title: "", subtitle: "It sees the screen.", options: [], requestId: "r1", tool: "use_your_computer", computer: { deviceId: "d1", name: "Workshop" } } } as unknown as Partial<Message>);
-    expect(waitingLine({ ...bot, busy: true }, [request], [])).toBe("Wants to use Workshop");
+    expect(waitingLine({ ...bot, busy: true }, [request], [])).toBe("Use Workshop");
   });
 
   it("quotes what a job from another bot asks the person, after the bot's own open question", () => {
