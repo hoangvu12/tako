@@ -14,6 +14,7 @@ import type { ComputerQuestion } from "../../../../packages/shared/computer-use"
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 
 const TURN_AFTER_LOGIN_MS = 3_000;
+const CHAT_FOLLOWS_MS = 500;
 
 export type WorkState = "working" | "waiting" | "stopping" | "stop-failed";
 
@@ -73,6 +74,7 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
 
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [seen, onSeen] = useState(true);
+  const seenLately = useLingering(seen, CHAT_FOLLOWS_MS);
 
   const change = `${newest?.id}:${newest?.tool?.ok}`;
   const device = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
@@ -85,7 +87,7 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
     cardInPlaceOf: allowed?.id,
     computerCardUnderId: allowed ? undefined : first?.id,
     cardStands: Boolean(works),
-    seen,
+    seen: seenLately,
     work: works ? {
       bot, device, surface, change, stepRuns, onSeen,
       state: pressed ? "stopping" : newest && failedAt === newest.id ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",

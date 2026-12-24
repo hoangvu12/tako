@@ -145,6 +145,9 @@ it("says it above the message box while the card is out of sight, with the same 
   await pass(6_000);
   expect([card() !== null, pill()]).toEqual([true, null]);
   act(() => look(false));
+  await pass(100);
+  expect(pill()).toBeNull();
+  await pass(1_000);
   expect(pill()?.textContent).toContain("Using its browser");
   act(() => [...pill()!.querySelectorAll("button")].at(-1)!.click());
   act(() => look(true));
