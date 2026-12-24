@@ -82,7 +82,7 @@ export function createDeviceReads(deps: {
       const answer = await within(work, waitMs);
       if (answer !== "late") return answer === undefined ? { answer: lastKnown(), from: "last-known", missing: true } : { answer, from: "device", missing: false };
       void work.then((late) => { if (late !== undefined && JSON.stringify(served) !== JSON.stringify(lastKnown())) deps.changedSinceServed(device.id); });
-      return { answer: served, from: "last-known", missing: wasSilent };
+      return { answer: served, from: "last-known", missing: wasSilent || served === undefined };
     },
     now: <T>(device: WireDevice, path: string, learn: (answer: T) => void): Promise<T | undefined> => (device.online ? ask(device.id, path, learn) : Promise.resolve(undefined)),
   };
