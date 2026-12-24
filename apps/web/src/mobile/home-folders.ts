@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { savedHere } from "@/lib/saved";
 
 const COLLAPSED_KEY = "dusk.mobile.home.collapsedFolders";
 
@@ -28,7 +29,7 @@ const rank = (order: readonly string[], name: string) => {
 
 function readCollapsed(): string[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    const value: unknown = JSON.parse(savedHere().getItem(COLLAPSED_KEY) ?? "[]");
     return Array.isArray(value) ? value.filter((name): name is string => typeof name === "string") : [];
   } catch {
     return [];
@@ -40,7 +41,7 @@ export function useCollapsedFolders(): { collapsed: (name: string) => boolean; t
   const [names, setNames] = useState<string[]>(readCollapsed);
   const toggle = useCallback((name: string) => setNames((current) => {
     const next = current.includes(name) ? current.filter((one) => one !== name) : [...current, name];
-    try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch {}
+    try { savedHere().setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch {}
     return next;
   }), []);
   return { collapsed: useCallback((name: string) => names.includes(name), [names]), toggle };

@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { isVoiceProvider, type VoiceProvider } from "../../../../desktop/voice-catalog.mjs";
 import type { SyncedVoiceInput } from "../../../../../packages/shared/voice-input-sync";
 import { onPhoneVoice, phoneVoice } from "./device";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export interface VoicePrefs {
   /** "system": the device's own recognizer. */
@@ -69,14 +70,6 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
   };
 }
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 let cached: { raw: string | null; prefs: VoicePrefs } | null = null;
 // where storage is missing or refuses writes, the choices still hold for this session
 let memory: string | null = null;
@@ -86,7 +79,7 @@ export function voicePrefs(): VoicePrefs {
   attachDeviceStore();
   let raw = memory;
   try {
-    raw = storage()?.getItem(VOICE_PREFS_KEY) ?? memory;
+    raw = savedHereIfAllowed()?.getItem(VOICE_PREFS_KEY) ?? memory;
   } catch {
   }
   if (cached && cached.raw === raw) return cached.prefs;
@@ -117,7 +110,7 @@ function keepDurably(raw: string | null): void {
 function adopt(raw: string): void {
   memory = JSON.stringify(parseVoicePrefs(JSON.parse(raw)));
   try {
-    storage()?.setItem(VOICE_PREFS_KEY, memory);
+    savedHereIfAllowed()?.setItem(VOICE_PREFS_KEY, memory);
   } catch {
   }
   cached = null;
@@ -145,7 +138,7 @@ export async function keepVoicePrefsIn(store: VoicePrefsStore | null): Promise<v
   }
   let raw = memory;
   try {
-    raw = storage()?.getItem(VOICE_PREFS_KEY) ?? memory;
+    raw = savedHereIfAllowed()?.getItem(VOICE_PREFS_KEY) ?? memory;
   } catch {
   }
   keepDurably(raw);
@@ -196,7 +189,7 @@ export function adoptSyncedVoicePrefs(synced: SyncedVoiceInput): VoicePrefs {
 function keep(next: VoicePrefs): VoicePrefs {
   memory = JSON.stringify(next);
   try {
-    storage()?.setItem(VOICE_PREFS_KEY, memory);
+    savedHereIfAllowed()?.setItem(VOICE_PREFS_KEY, memory);
   } catch {
   }
   keepDurably(memory);

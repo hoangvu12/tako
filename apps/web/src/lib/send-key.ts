@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { activeLocale } from "./i18n";
 import { isMacPlatform } from "./keyboard-shortcuts";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const SEND_KEY_KEY = "dusk-send-key";
 
@@ -38,18 +39,10 @@ export function sendKeyLabel(mode: SendKey, mac: boolean = isMacPlatform()): str
 let sessionChoice: SendKey | undefined;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 function sendKey(): SendKey {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    return parseSendKey(storage()?.getItem(SEND_KEY_KEY));
+    return parseSendKey(savedHereIfAllowed()?.getItem(SEND_KEY_KEY));
   } catch {
     return defaultSendKey();
   }
@@ -61,7 +54,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== SEND_KEY_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   notify();
 }
@@ -82,7 +75,7 @@ function subscribe(listener: () => void): () => void {
 export function setSendKey(mode: SendKey): void {
   sessionChoice = mode;
   try {
-    storage()?.setItem(SEND_KEY_KEY, mode);
+    savedHereIfAllowed()?.setItem(SEND_KEY_KEY, mode);
   } catch {
   }
   notify();

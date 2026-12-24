@@ -1,8 +1,9 @@
 import { WORKSPACE_BACKUP_CLIENT_KEYS, type WorkspaceBackupClientState } from "../../../../packages/shared/workspace-backup-client";
+import { savedHere, type SavedStorage } from "@/lib/saved";
 
 export const WORKSPACE_RESTORE_MARKER = "dusk-pending-workspace-restore";
 
-export function collectWorkspaceClientState(storage: Pick<Storage, "getItem"> = localStorage): WorkspaceBackupClientState {
+export function collectWorkspaceClientState(storage: Pick<SavedStorage, "getItem"> = savedHere()): WorkspaceBackupClientState {
   const result: WorkspaceBackupClientState = {};
   for (const key of WORKSPACE_BACKUP_CLIENT_KEYS) {
     const value = storage.getItem(key);
@@ -12,7 +13,7 @@ export function collectWorkspaceClientState(storage: Pick<Storage, "getItem"> = 
 }
 
 /** Replace only allowlisted keys; authentication and unrelated app state survive. */
-export function applyWorkspaceClientState(value: unknown, storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> = localStorage): void {
+export function applyWorkspaceClientState(value: unknown, storage: Pick<SavedStorage, "getItem" | "setItem" | "removeItem"> = savedHere()): void {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid backup browser state");
   const values = value as Record<string, unknown>;
   const allowed = new Set<string>(WORKSPACE_BACKUP_CLIENT_KEYS);

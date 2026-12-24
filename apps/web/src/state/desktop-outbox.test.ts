@@ -34,7 +34,7 @@ describe("the desktop's unsent messages", () => {
   it("stay in memory when storage refuses", async () => {
     const refusing = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("denied"); } };
     const prefs = storagePrefs(refusing);
-    await expect(prefs.set("k", "v")).resolves.toBeUndefined();
-    await expect(prefs.get("k")).resolves.toBeNull();
+    await expect(prefs.set("dusk.mobile.outbox.k", "v")).resolves.toBeUndefined();
+    await expect(prefs.get("dusk.mobile.outbox.k")).resolves.toBeNull();
   });
 });

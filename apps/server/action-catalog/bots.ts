@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
-import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
+import { LIMIT_MODES, MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
 
 const givesInstructions = (input: Record<string, unknown>) => input.soul !== undefined;
@@ -45,7 +45,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: z.unknown(), keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { risk: "everyday", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
   action("bot.set-model-route", "PATCH /api/bots/:id/model", "Change a bot's default model through the model route", { modelSelection: z.unknown() }, { risk: "everyday" }),
   action("bot.set-fallback", "PATCH /api/bots/:id", "Set a bot's backup AIs", { fallback: z.unknown() }, { risk: "everyday" }),
-  action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(["wait", "ask", "free"]) }, { risk: "everyday" }),
+  action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(LIMIT_MODES) }, { risk: "everyday" }),
   action("bot.set-helper-model", "PATCH /api/bots/:id", "Turn a bot's helper model on or off", { helperModel: z.unknown() }, { risk: "everyday" }),
   action("bot.set-cache-keep-warm", "PATCH /api/bots/:id", "Keep a bot's cache warm", { cacheKeepWarm: z.unknown() }, { risk: "everyday" }),
   action("bot.set-memory", "PATCH /api/bots/:id", "Turn a bot's memory on or off", { memoryEnabled: z.boolean() }, { risk: "everyday" }),
@@ -69,7 +69,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-mcp-servers", "PATCH /api/bots/:id", "Choose which MCP servers a bot uses", { mcpServers: z.array(z.string()).optional(), mcpServersOff: z.array(z.string()).optional() }, { risk: "approval" }),
   action("bot.set-tool-scope", "PATCH /api/bots/:id", "Set a bot's tool selection", { toolScope: z.unknown() }, { risk: "approval" }),
   action("bot.set-always-allow", "PATCH /api/bots/:id", "Edit a bot's always-allowed tools", { alwaysAllow: z.unknown() }, { risk: "approval" }),
-  action("bot.always-allow", "POST /api/bots/:id/always-allow", "Always allow a tool from an approval card", { allowKey: z.string() }, { risk: "approval", personOnly: "Approval card in the chat" }),
+  action("bot.always-allow", "POST /api/bots/:id/always-allow", "Always allow a tool from an approval card", { allowKey: z.string() }, { risk: "approval", personOnly: { spot: "approval-card" } }),
   action("bot.command-allowlist", "GET /api/bots/:id/command-allowlist", "See a bot's command allowlist", {}, { risk: "everyday" }),
   action("bot.command-allowlist-add", "POST /api/bots/:id/command-allowlist", "Add a command to a bot's allowlist", { command: z.string(), cwd: z.string(), providerInstanceId: z.string() }, { risk: "approval" }),
   action("bot.command-allowlist-remove", "DELETE /api/bots/:id/command-allowlist/:entryId", "Remove a command from a bot's allowlist", {}, { risk: "approval" }),
@@ -105,8 +105,8 @@ export const BOTS: readonly Action[] = [
   action("design.read", "GET /api/bots/:id/designs/:designId", "Open a bot's Design", {}, { risk: "everyday" }),
   action("design.rename", "PATCH /api/bots/:id/designs/:designId", "Rename a bot's Design", { name: z.string() }, { risk: "everyday" }),
   action("design.delete", "DELETE /api/bots/:id/designs/:designId", "Delete a bot's Design", {}, { risk: "approval" }),
-  action("msg.send", "POST /api/bots/:id/messages", "Send a message to a bot", { text: z.string(), threadId: z.string().optional(), sendId: z.string().optional(), replyToId: z.string().optional(), followUp: z.enum(["steer", "queue", "restart"]).optional(), mentions: z.unknown().optional(), refs: z.unknown().optional() }, { risk: "everyday", personOnly: "The message box of that chat" }),
-  action("msg.edit", "POST /api/bots/:id/messages/:messageId/edit", "Edit and resend a message", { text: z.string(), threadId: z.string().optional(), sendId: z.string().optional() }, { risk: "everyday", personOnly: "The message box of that chat" }),
+  action("msg.send", "POST /api/bots/:id/messages", "Send a message to a bot", { text: z.string(), threadId: z.string().optional(), sendId: z.string().optional(), replyToId: z.string().optional(), followUp: z.enum(["steer", "queue", "restart"]).optional(), mentions: z.unknown().optional(), refs: z.unknown().optional() }, { risk: "everyday", personOnly: { spot: "message-box" } }),
+  action("msg.edit", "POST /api/bots/:id/messages/:messageId/edit", "Edit and resend a message", { text: z.string(), threadId: z.string().optional(), sendId: z.string().optional() }, { risk: "everyday", personOnly: { spot: "message-box" } }),
   action("msg.truncate", "POST /api/bots/:id/messages/:messageId/truncate", "Delete messages from here down", { threadId: z.string().optional() }, { risk: "approval" }),
   action("msg.active-branch", "POST /api/bots/:id/active-branch", "Switch between reply versions", { messageId: z.string(), threadId: z.string().optional() }, { risk: "everyday" }),
   action("queue.cancel", "DELETE /api/bots/:id/queue/:queueId", "Cancel a queued message", { threadId: z.string().optional() }, { risk: "everyday" }),
@@ -116,12 +116,12 @@ export const BOTS: readonly Action[] = [
   action("command.output", "GET /api/threads/:threadId/commands/:commandId/output", "See what a running command printed", {}, { risk: "everyday" }),
   action("command.stop", "POST /api/threads/:threadId/commands/:commandId/stop", "Stop a running command", {}, { risk: "everyday" }),
   action("bot.cancel-tool", "POST /api/bots/:id/cancel-tool", "Cancel one running tool", { threadId: z.string().optional(), itemId: z.string() }, { risk: "everyday" }),
-  action("card.respond-bot", "POST /api/bots/:id/respond", "Answer an approval card in a bot's chat", { requestId: z.string(), behavior: z.string(), threadId: z.string().optional() }, { risk: "approval", personOnly: "Approval card in the chat" }),
-  action("card.respond", "POST /api/threads/:id/respond", "Answer an approval card", { requestId: z.string(), behavior: z.string(), rememberCommand: z.boolean().optional(), reviewedSha256: z.string().optional() }, { risk: "approval", personOnly: "Approval card in the chat" }),
+  action("card.respond-bot", "POST /api/bots/:id/respond", "Answer an approval card in a bot's chat", { requestId: z.string(), behavior: z.string(), threadId: z.string().optional() }, { risk: "approval", personOnly: { spot: "approval-card" } }),
+  action("card.respond", "POST /api/threads/:id/respond", "Answer an approval card", { requestId: z.string(), behavior: z.string(), rememberCommand: z.boolean().optional(), reviewedSha256: z.string().optional() }, { risk: "approval", personOnly: { spot: "approval-card" } }),
   action("card.mark", "PATCH /api/bots/:id/cards/:messageId", "Mark an options card answered or dismissed", { answered: z.unknown().optional(), dismissed: z.boolean().optional(), threadId: z.string().optional() }, { risk: "everyday" }),
-  action("connector-card.authorize", "POST /api/bots/:id/connector-cards/:messageId/authorize", "Connect an app from a Connect card", { threadId: z.string(), alias: z.string().optional() }, { risk: "approval", personOnly: "Connect card in the chat" }),
+  action("connector-card.authorize", "POST /api/bots/:id/connector-cards/:messageId/authorize", "Connect an app from a Connect card", { threadId: z.string(), alias: z.string().optional() }, { risk: "approval", personOnly: { spot: "connect-card" } }),
   action("connector-card.status", "GET /api/bots/:id/connector-cards/:messageId/status", "Check a Connect card", { threadId: z.string() }, { risk: "everyday" }),
-  action("connector-card.resume", "POST /api/bots/:id/connector-cards/:messageId/resume", "Continue from a Connect card", { threadId: z.string() }, { risk: "approval", personOnly: "Connect card in the chat" }),
+  action("connector-card.resume", "POST /api/bots/:id/connector-cards/:messageId/resume", "Continue from a Connect card", { threadId: z.string() }, { risk: "approval", personOnly: { spot: "connect-card" } }),
   action("connector-card.dismiss", "POST /api/bots/:id/connector-cards/:messageId/dismiss", "Dismiss a Connect card", { threadId: z.string() }, { risk: "everyday" }),
   action("setup-card.pick", "POST /api/bots/:id/setup-request", "Pick from the setup card under a new bot's hello", { threadId: z.string(), text: z.string().optional() }, { risk: "everyday" }),
   action("setup-card.dismiss", "DELETE /api/bots/:id/setup-request", "Dismiss the setup card", { threadId: z.string() }, { risk: "everyday" }),
@@ -133,9 +133,9 @@ export const BOTS: readonly Action[] = [
   action("local-computer.interrupt", "POST /api/local-computer/interrupt", "Stop every bot using this computer", {}, { risk: "everyday" }),
   action("computer.status", "GET /api/bots/:id/computer", "See a bot's computer and whether it is ready", { threadId: z.string().optional() }, { risk: "everyday" }),
   action("computer.control", "GET /api/bots/:id/computer/control", "Check who holds a bot's desktop", {}, { risk: "everyday" }),
-  action("computer.control-set", "POST /api/bots/:id/computer/control", "Take control of a bot's desktop or hand it back", { action: z.enum(["take", "release", "check"]), controlLeaseId: z.string().optional() }, { risk: "approval", personOnly: "Computer panel: Take control" }),
+  action("computer.control-set", "POST /api/bots/:id/computer/control", "Take control of a bot's desktop or hand it back", { action: z.enum(["take", "release", "check"]), controlLeaseId: z.string().optional() }, { risk: "approval", personOnly: { spot: "computer-take-control" } }),
   action("computer.provision", "POST /api/bots/:id/computer/provision", "Wake a bot's cloud desktop", { threadId: z.string().optional() }, { risk: "borderline", query: ["threadId"] }),
-  action("computer.join", "POST /api/bots/:id/computer/join", "Open a bot's live desktop", {}, { risk: "approval", personOnly: "Computer panel: Open live desktop" }),
+  action("computer.join", "POST /api/bots/:id/computer/join", "Open a bot's live desktop", {}, { risk: "approval", personOnly: { spot: "computer-live-desktop" } }),
   action("computer.viewer-close", "POST /api/bots/:id/computer/viewer-close", "Close a bot's desktop viewer", {}, { risk: "everyday" }),
   action("computer.screenshot", "POST /api/bots/:id/computer/screenshot", "Preview a bot's screen", { threadId: z.string().optional() }, { risk: "everyday", query: ["threadId"] }),
   action("computer.sleep", "POST /api/bots/:id/computer/sleep", "Put a bot's cloud desktop to sleep", {}, { risk: "borderline" }),

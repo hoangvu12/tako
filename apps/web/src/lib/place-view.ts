@@ -105,7 +105,6 @@ export function openPlaceAction(
     case "manage-computers": appSettings("computer"); return true;
     case "add-vps": appSettings("computer"); return true;
     case "open-vm-settings":
-      window.sessionStorage?.setItem("duskbot.settings.section", "computer");
       appSettings("computer");
       return true;
     case "clear-pin":

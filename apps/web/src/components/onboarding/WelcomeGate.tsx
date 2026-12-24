@@ -8,6 +8,7 @@ import { PHONE_LAYOUT } from "@/lib/use-media-query";
 import { api, useStore } from "@/state/store";
 import { focusComposerWhenShown } from "../AskCard";
 import { lazyScreen } from "../lazy-screen";
+import { savedHere } from "@/lib/saved";
 
 export const WelcomeFlowScreen = lazyScreen("WelcomeFlow", async () => (await import("./WelcomeFlow")).WelcomeFlow);
 
@@ -76,13 +77,13 @@ const WELCOME_SETTLED_KEY = "duskbot.welcomeSettled.v1";
 
 /** This device has opened the app with no welcome due: a later launch need not wait for the server to know. */
 export function welcomeSettledHere(): boolean {
-  try { return localStorage.getItem(WELCOME_SETTLED_KEY) === "1"; } catch { return false; }
+  try { return savedHere().getItem(WELCOME_SETTLED_KEY) === "1"; } catch { return false; }
 }
 
 function noteWelcomeSettled(settled: boolean): void {
   try {
-    if (settled) localStorage.setItem(WELCOME_SETTLED_KEY, "1");
-    else localStorage.removeItem(WELCOME_SETTLED_KEY);
+    if (settled) savedHere().setItem(WELCOME_SETTLED_KEY, "1");
+    else savedHere().removeItem(WELCOME_SETTLED_KEY);
   } catch { /* storage blocked: every launch waits for the server, as before */ }
 }
 

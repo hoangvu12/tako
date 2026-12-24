@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { openExternalLink } from "@/lib/app-links";
 import { CodexMark } from "./ProviderIcons";
 import { WindowCaptionButtons } from "./WindowCaptionButtons";
+import { savedHere } from "@/lib/saved";
 
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
 
@@ -16,10 +17,10 @@ export function ManageUsageLink({ href, className, children }: { href: string; c
 /** Security: this marker only dismisses a welcome message; no sign-in data lives in the renderer. Settings passes
  * `welcome={false}`: its account rows stay mounted inside closed cards, where a modal would block the page unseen. */
 export function ChatGptPlanStatus({ instanceId, welcome = true }: { instanceId: string; welcome?: boolean }) {
-  const key = `dusk:chatgpt-plan-welcome:${instanceId}`;
+  const key = `dusk:chatgpt-plan-welcome:${instanceId}` as const;
   const [acknowledged, setAcknowledged] = useState(() => {
     if (!welcome) return true;
-    try { return localStorage.getItem(key) === "1"; } catch { return false; }
+    try { return savedHere().getItem(key) === "1"; } catch { return false; }
   });
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -28,7 +29,7 @@ export function ChatGptPlanStatus({ instanceId, welcome = true }: { instanceId: 
   }, [acknowledged]);
 
   const dismiss = () => {
-    try { localStorage.setItem(key, "1"); } catch {}
+    try { savedHere().setItem(key, "1"); } catch {}
     dialog.current?.close();
     setAcknowledged(true);
   };

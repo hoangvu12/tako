@@ -265,7 +265,7 @@ export interface MobileConnectionRecord {
   /** Every route the workspace offered, tried in order on reconnect. */
   via?: MobileTransport[];
   /** Key of the bearer token in secure storage. */
-  sessionRef: string;
+  sessionRef: `token.${string}`;
   sessionId?: string;
   deviceId?: string;
   capabilities: MobileCapabilities;

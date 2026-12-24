@@ -1,3 +1,5 @@
+import { savedInWindow, type SavedStorage } from "@/lib/saved";
+
 // After the app or the dev server swaps its built files, a page that loaded the old ones can no longer fetch a part
 // it loads later ("Failed to fetch dynamically imported module"). One quiet reload brings the page onto the new files;
 // a second failure within a minute is left alone so a real outage never turns into a reload loop.
@@ -11,7 +13,7 @@ export function isStaleChunkError(reason: unknown): boolean {
   return STALE_CHUNK.test(text);
 }
 
-export function reloadForStaleChunks(storage: Pick<Storage, "getItem" | "setItem"> = sessionStorage, now = Date.now(), reload = () => location.reload()): boolean {
+export function reloadForStaleChunks(storage: Pick<SavedStorage, "getItem" | "setItem"> = savedInWindow(), now = Date.now(), reload = () => location.reload()): boolean {
   const last = Number(storage.getItem(KEY) ?? 0);
   if (now - last < WINDOW_MS) return false;
   storage.setItem(KEY, String(now));

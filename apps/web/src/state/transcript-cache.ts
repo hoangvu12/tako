@@ -1,5 +1,6 @@
 import { ENVIRONMENT_PATH, takeBootRead } from "./boot-reads";
 import { notePageServer } from "@/lib/page-server";
+import { savedDatabases, type SavedDatabases } from "@/lib/saved-databases";
 import { optimisticMessageId } from "./optimistic-send";
 import { isSavedChatList, type SavedChatList } from "./saved-chat-list";
 import type { Message } from "./store";
@@ -112,7 +113,6 @@ export interface SavedStart {
   transcript?: CachedTranscript;
 }
 
-const DB = "dusk-transcripts";
 const STORE = "threads";
 const START = "start";
 const LIST_KEY = "chat-list";
@@ -124,12 +124,12 @@ function isCachedTranscript(entry: unknown): entry is CachedTranscript {
 
 /** One shelf per workspace connection on a device that holds several (the phone app); `null` is the page's own
  * workspace. */
-export function transcriptShelfName(scope: string | null): string {
-  return scope === null ? DB : `${DB}.${scope}`;
+export function transcriptShelfName(scope: string | null) {
+  return scope === null ? "dusk-transcripts" : `dusk-transcripts.${scope}` as const;
 }
 
 /** Drops a workspace's saved transcripts from this device, once it is unlinked or replaced. */
-export function forgetTranscriptShelf(scope: string | null, factory: IDBFactory | undefined = globalThis.indexedDB): Promise<void> {
+export function forgetTranscriptShelf(scope: string | null, factory: SavedDatabases | undefined = savedDatabases()): Promise<void> {
   if (!factory) return Promise.resolve();
   return new Promise<void>((resolve) => {
     const req = factory.deleteDatabase(transcriptShelfName(scope));
@@ -180,7 +180,7 @@ async function claim(db: IDBDatabase, server: string): Promise<void> {
  * one at a time, so it holds only what `serverId` names and is off while that is unknown; a scoped shelf already
  * belongs to one connection. Another tab holding an older version blocks the open: the shelf is then off. */
 export function indexedDbShelf(
-  factory: IDBFactory | undefined = globalThis.indexedDB,
+  factory: SavedDatabases | undefined = savedDatabases(),
   scope: string | null = null,
   serverId: (() => Promise<string | null>) | null = scope === null ? () => pageServerId() : null,
 ): TranscriptShelf | null {
@@ -256,7 +256,7 @@ const startReads = new Map<string, SavedStartRead>();
 
 /** Starts reading a connection's saved list and the transcript of the chat it opens on, before the app that draws them
  * has mounted, so the first frame can already hold them. Taken once by {@link takeSavedStart}. */
-export function preloadSavedStart(scope: string | null, opensOn: (list: SavedChatList) => string, shelf: TranscriptShelf | null = indexedDbShelf(globalThis.indexedDB, scope)): SavedStartRead | null {
+export function preloadSavedStart(scope: string | null, opensOn: (list: SavedChatList) => string, shelf: TranscriptShelf | null = indexedDbShelf(undefined, scope)): SavedStartRead | null {
   const key = scope ?? "";
   const held = startReads.get(key);
   if (held) return held;

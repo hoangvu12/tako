@@ -1,14 +1,11 @@
 import { z } from "zod";
 
 import { CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, configSecrets } from "../../../packages/shared/saved-secrets.ts";
-import type { PlaceId } from "../../../packages/shared/app-places.ts";
+import type { DoneIn } from "../../../packages/shared/ways-in.ts";
 import { BORDERLINE } from "./borderline.ts";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Risk = "everyday" | "approval";
-
-type OutsideTheAppsPlaces = string;
-export type DoneIn = OutsideTheAppsPlaces | { place: PlaceId; press?: string };
 
 export type ActionBody = "json" | "base64-field" | "document-field";
 

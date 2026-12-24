@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHere } from "@/lib/saved";
 
 export const CALL_VOICES = [
   { id: "af_heart", label: "Heart" },
@@ -32,7 +33,7 @@ const DEFAULTS: CallPrefs = { voices: {}, speed: 1, transcript: true };
 
 function read(): CallPrefs {
   try {
-    const parsed = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "null") as Partial<CallPrefs> | null;
+    const parsed = JSON.parse(savedHere()?.getItem(KEY) ?? "null") as Partial<CallPrefs> | null;
     if (!parsed || typeof parsed !== "object") return DEFAULTS;
     const voices = Object.fromEntries(Object.entries(parsed.voices ?? {}).filter(([, id]) => id === ACCOUNT_VOICE || CALL_VOICES.some((voice) => voice.id === id))) as CallPrefs["voices"];
     const speed = CALL_SPEEDS.some((entry) => entry.value === parsed.speed) ? parsed.speed! : 1;
@@ -52,7 +53,7 @@ export function callPrefs(): CallPrefs {
 export function setCallPrefs(patch: Partial<CallPrefs>): void {
   current = { ...current, ...patch };
   try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(current));
+    savedHere()?.setItem(KEY, JSON.stringify(current));
   } catch {
   }
   for (const fn of Array.from(watchers)) fn();

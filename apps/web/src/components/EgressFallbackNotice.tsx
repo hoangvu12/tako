@@ -3,6 +3,7 @@ import { egressRouteState, type EgressStatus } from "../../../../packages/shared
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { serverHas } from "@/lib/server-compat";
+import { savedHere } from "@/lib/saved";
 
 const SEEN_KEY = "dusk-egress-fallback-seen";
 const POLL_MS = 60_000;
@@ -12,7 +13,7 @@ export function EgressFallbackNotice() {
   const { dispatch } = useStore();
   useEffect(() => {
     let seen = false;
-    try { seen = window.localStorage.getItem(SEEN_KEY) === "1"; } catch { /* storage off: ask every launch */ }
+    try { seen = savedHere().getItem(SEEN_KEY) === "1"; } catch {}
     if (seen) return;
     const abort = new AbortController();
     let timer = 0;
@@ -29,7 +30,7 @@ export function EgressFallbackNotice() {
         const confirmed = offline && offlineBefore;
         offlineBefore = offline;
         if (!confirmed) return;
-        try { window.localStorage.setItem(SEEN_KEY, "1"); } catch { /* shown once this launch */ }
+        try { savedHere().setItem(SEEN_KEY, "1"); } catch {}
         window.clearInterval(timer);
         dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("routeTraffic.notice") } });
       } catch { /* the next check asks again */ }

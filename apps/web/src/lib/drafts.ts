@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from "react";
 import { attachmentUnsent, isAttachment, type Attachment } from "./composer-attachments.js";
+import { savedHereIfAllowed, type SavedStorage } from "./saved.js";
+import type { SavedName } from "./saved-names.js";
 
 const KEY = "dusk-drafts";
 const ATTACHMENTS_KEY = "dusk-draft-attachments";
@@ -44,7 +46,7 @@ const restoredSends = new Map<string, RestoredSend>();
 let failedSendSequence = 0;
 
 type Values = Record<string, unknown>;
-type Store = Pick<Storage, "getItem" | "setItem"> | undefined;
+type Store = Pick<SavedStorage, "getItem" | "setItem"> | undefined;
 
 // localStorage can be unavailable or reject writes (private browsing, a full quota); memory answers every read.
 const fallbackTextDrafts = new Map<string, string>();
@@ -68,7 +70,7 @@ function memoryFor<T>(
   return created;
 }
 
-function read(store: Store, key: string): Values {
+function read(store: Store, key: SavedName): Values {
   try {
     const raw = store?.getItem(key);
     const parsed = raw ? JSON.parse(raw) : null;
@@ -206,7 +208,7 @@ function storedFailedSend(value: unknown): FailedComposerSend | null {
 
 function setFailedSends(id: string, sends: FailedComposerSend[]): void {
   failedSends.set(id, sends);
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const stored = read(store, FAILED_SENDS_KEY);
   if (sends.length) stored[id] = sends.map((send) => send.attachments ? { ...send, attachments: durableAttachments(send.attachments) } : send);
   else delete stored[id];
@@ -303,7 +305,7 @@ export function draftRevision(draftId: string): number {
 
 export function markDraftEdited(draftId: string): void {
   restoredSends.delete(draftId);
-  setStoredSendId(getStore(), draftId, undefined);
+  setStoredSendId(savedHereIfAllowed(), draftId, undefined);
   draftRevisions.set(draftId, draftRevision(draftId) + 1);
 }
 
@@ -318,7 +320,7 @@ export function restoredRequestText(draftId: string): string | undefined {
 function restoredSend(draftId: string): RestoredSend | undefined {
   const memory = restoredSends.get(draftId);
   if (memory) return memory;
-  const stored = read(getStore(), SEND_IDS_KEY)[draftId];
+  const stored = read(savedHereIfAllowed(), SEND_IDS_KEY)[draftId];
   if (!stored || (typeof stored !== "string" && typeof stored !== "object")) return undefined;
   const value = typeof stored === "string" ? { sendId: stored } : stored as Record<string, unknown>;
   if (typeof value.sendId !== "string" || (value.requestText !== undefined && typeof value.requestText !== "string")) return undefined;
@@ -338,7 +340,7 @@ function setStoredSendId(store: Store, draftId: string, send: RestoredSend | und
 }
 
 export function restoreComposerDraft(id: string, draft: DraftRestore): void {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   setDraft(store, id, draft.text);
   setDraftAttachments(store, id, draft.attachments);
   setDraftChannelMode(store, id, draft.channelMode ?? "chat");
@@ -346,7 +348,7 @@ export function restoreComposerDraft(id: string, draft: DraftRestore): void {
 }
 
 export function appendComposerDraft(id: string, text: string): void {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const current = getDraft(store, id);
   markDraftEdited(id);
   restoreComposerDraft(id, {
@@ -357,7 +359,7 @@ export function appendComposerDraft(id: string, text: string): void {
 }
 
 export function prependComposerDraft(id: string, text: string): void {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const current = getDraft(store, id);
   markDraftEdited(id);
   restoreComposerDraft(id, {
@@ -371,7 +373,7 @@ export function prependComposerDraft(id: string, text: string): void {
 export function appendDictatedText(id: string, words: string): void {
   const said = words.trim();
   if (!said) return;
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const current = getDraft(store, id);
   markDraftEdited(id);
   restoreComposerDraft(id, {
@@ -383,13 +385,13 @@ export function appendDictatedText(id: string, words: string): void {
 
 /** Leads the draft with `text` once: asking again does not stack it. */
 export function leadComposerDraft(id: string, text: string): void {
-  if (!getDraft(getStore(), id).startsWith(text)) prependComposerDraft(id, text);
+  if (!getDraft(savedHereIfAllowed(), id).startsWith(text)) prependComposerDraft(id, text);
 }
 
 export function appendDraftAttachments(id: string, additions: Attachment[]): void {
   if (additions.length === 0) return;
   markDraftEdited(id);
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const draft = {
     text: getDraft(store, id),
     attachments: [...getDraftAttachments(store, id), ...additions],
@@ -403,7 +405,7 @@ export function replaceDraftAttachment(
   attachmentId: string,
   replacement: Attachment | null,
 ): boolean {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const current = getDraftAttachments(store, id);
   const index = current.findIndex((attachment) => attachment.id === attachmentId);
   if (index === -1) return false;
@@ -417,7 +419,7 @@ export function replaceDraftAttachment(
 }
 
 export function takeDraftAttachment(id: string, attachmentId: string): Attachment | undefined {
-  const taken = getDraftAttachments(getStore(), id).find((attachment) => attachment.id === attachmentId);
+  const taken = getDraftAttachments(savedHereIfAllowed(), id).find((attachment) => attachment.id === attachmentId);
   if (!taken) return undefined;
   markDraftEdited(id);
   replaceDraftAttachment(id, attachmentId, null);
@@ -474,7 +476,7 @@ function publishFailedSends(id: string): void {
 export function failedComposerSends(id: string): FailedComposerSend[] {
   const known = failedSends.get(id);
   if (known) return known;
-  const stored = read(getStore(), FAILED_SENDS_KEY)[id];
+  const stored = read(savedHereIfAllowed(), FAILED_SENDS_KEY)[id];
   const sends = Array.isArray(stored) ? stored.flatMap((value) => storedFailedSend(value) ?? []) : [];
   failedSends.set(id, sends);
   return sends;
@@ -513,7 +515,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot): "restored
   // The response may have vanished after the server accepted it: the next Send reuses this identity.
   const retry = { sendId: sent.sendId, requestText: sent.requestText };
   restoredSends.set(sent.draftId, retry);
-  setStoredSendId(getStore(), sent.draftId, retry);
+  setStoredSendId(savedHereIfAllowed(), sent.draftId, retry);
   return "restored";
 }
 
@@ -522,7 +524,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot): "restored
  * composer's text. */
 export function editFailedComposerSend(id: string, failed: FailedComposerSend): string {
   forgetFailedComposerSend(id, failed.id);
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const attachments = failed.attachments ?? [];
   if (!getDraft(store, id).trim() && getDraftAttachments(store, id).length === 0) {
     markDraftEdited(id);
@@ -556,18 +558,9 @@ export function useFailedComposerSends(id: string): FailedComposerSend[] {
   return sends;
 }
 
-// With storage blocked the localStorage getter itself throws, and `typeof` doesn't shield it.
-function getStore(): Store {
-  try {
-    return typeof localStorage === "undefined" ? undefined : localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 /** A draft's channel mode, the same in every place that shows it: the composer's chip and the bot panel's switch. */
 export function useComposerChannelMode(id: string): [ChannelMode, (next: SetStateAction<ChannelMode>) => void] {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const [mode, setMode] = useState(() => getDraftChannelMode(store, id));
   useEffect(() => {
     const sync = () => setMode(getDraftChannelMode(store, id));
@@ -592,7 +585,7 @@ export function useComposerChannelMode(id: string): [ChannelMode, (next: SetStat
 }
 
 export function useDraft(id: string, legacyId?: string): [string, (next: string) => void] {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const [text, setText] = useState(() => {
     const current = getDraft(store, id);
     if (current || !legacyId) return current;
@@ -630,7 +623,7 @@ export function useComposerDraft(
   Attachment[],
   (next: SetStateAction<Attachment[]>) => void,
 ] {
-  const store = getStore();
+  const store = savedHereIfAllowed();
   const [text, setText] = useDraft(id, legacyId);
   const [attachments, setAttachmentState] = useState(() => {
     const current = getDraftAttachments(store, id);

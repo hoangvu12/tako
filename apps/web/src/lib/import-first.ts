@@ -1,3 +1,5 @@
+import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
+
 const DAY = 86_400_000;
 const NEW_FOR_MS = 5 * DAY;
 const AWAY_FOR_MS = 3 * DAY;
@@ -6,16 +8,12 @@ const LAST_OPEN = "dusk.lastOpenedAt";
 
 /** when the app was last opened before this run, read once per run and then moved to now */
 let previousOpen: number | null | undefined;
-export function previousOpenAt(storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage(), now = Date.now()): number | null {
+export function previousOpenAt(storage: Pick<SavedStorage, "getItem" | "setItem"> | null | undefined = savedHereIfAllowed(), now = Date.now()): number | null {
   if (previousOpen !== undefined) return previousOpen;
   const raw = Number(storage?.getItem(LAST_OPEN) ?? NaN);
   previousOpen = Number.isFinite(raw) && raw > 0 ? raw : null;
   try { storage?.setItem(LAST_OPEN, String(now)); } catch {}
   return previousOpen;
-}
-
-function safeStorage(): Storage | null {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 
 /** Whether "bring in from other apps" leads Settings: new here (first 5 days) or back after three days away, unless they already have plenty of bots. */

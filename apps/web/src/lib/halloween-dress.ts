@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { COSTUME_FOR_COLOR, isHalloweenBody, type StoredBodyId } from "../../../../packages/shared/bot-body";
 import type { MausColor } from "@/lib/mascot";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const HALLOWEEN_DRESS_KEY = "dusk-halloween-dress";
 
@@ -8,18 +9,10 @@ let sessionChoice: boolean | undefined;
 const listeners = new Set<() => void>();
 let skinObserver: MutationObserver | undefined;
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export function readDressUp(): boolean {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    return storage()?.getItem(HALLOWEEN_DRESS_KEY) !== "0";
+    return savedHereIfAllowed()?.getItem(HALLOWEEN_DRESS_KEY) !== "0";
   } catch {
     return true;
   }
@@ -36,7 +29,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== HALLOWEEN_DRESS_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   notify();
 }
@@ -63,7 +56,7 @@ function subscribe(listener: () => void): () => void {
 export function setDressUp(enabled: boolean): void {
   sessionChoice = enabled;
   try {
-    storage()?.setItem(HALLOWEEN_DRESS_KEY, enabled ? "1" : "0");
+    savedHereIfAllowed()?.setItem(HALLOWEEN_DRESS_KEY, enabled ? "1" : "0");
   } catch {
   }
   notify();

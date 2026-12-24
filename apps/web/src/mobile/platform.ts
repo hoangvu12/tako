@@ -5,6 +5,8 @@ import type { TurnActivityAttributes, TurnActivityState } from "../../../../pack
 import type { NativeAction } from "./phone-actions";
 import { friendlyError } from "@/lib/plain-error";
 import { copyText } from "@/lib/copy-text";
+import { savedHereIfAllowed } from "@/lib/saved";
+import type { SavedName } from "@/lib/saved-names";
 import type { GlassBridge } from "./native-glass";
 import type { MenuBridge } from "./native-menu";
 import type { SystemControls } from "@/lib/system-control";
@@ -214,17 +216,17 @@ export interface MobilePlatform {
   onNetworkChange?(listener: () => void): () => void;
   /** Non-secret key/value storage. */
   prefs: {
-    get(key: string): Promise<string | null>;
-    set(key: string, value: string): Promise<void>;
-    remove(key: string): Promise<void>;
+    get: (key: SavedName) => Promise<string | null>;
+    set: (key: SavedName, value: string) => Promise<void>;
+    remove: (key: SavedName) => Promise<void>;
     /** every key kept, where the storage can list them */
     keys?(): Promise<string[]>;
   };
   /** Keychain/Keystore. The web fallback keeps secrets in session memory only. */
   secrets: {
-    get(key: string): Promise<string | null>;
-    set(key: string, value: string): Promise<void>;
-    remove(key: string): Promise<void>;
+    get: (key: SavedName) => Promise<string | null>;
+    set: (key: SavedName, value: string) => Promise<void>;
+    remove: (key: SavedName) => Promise<void>;
   };
   /** Keychain/Keystore items a build from before the rename to dusk bot kept under its own prefix, by their key past it;
    * a phone updated from such a build still holds its sign-ins and place tokens there. */
@@ -297,10 +299,6 @@ export interface MobilePlatform {
 
 const memorySecrets = new Map<string, string>();
 
-function storageOf(kind: "localStorage" | "sessionStorage"): Storage | null {
-  try { return globalThis[kind] ?? null; } catch { return null; }
-}
-
 /** Hands Android's back to the newest listener, then each older one while they decline; true when one took it. */
 export function handleBack(listeners: ReadonlyArray<() => boolean>): boolean {
   for (let at = listeners.length - 1; at >= 0; at -= 1) if (listeners[at]!()) return true;
@@ -308,7 +306,7 @@ export function handleBack(listeners: ReadonlyArray<() => boolean>): boolean {
 }
 
 export function webPlatform(): MobilePlatform {
-  const local = storageOf("localStorage");
+  const local = savedHereIfAllowed();
   return {
     kind: "web",
     native: false,

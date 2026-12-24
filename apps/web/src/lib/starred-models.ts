@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedHere } from "@/lib/saved";
 
 // A person's starred models, in the order they were starred. They follow the person (packages/shared/synced-prefs.ts), so the
 // value is kept as one text preference: a JSON list of model keys.
@@ -26,7 +27,7 @@ let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: 
 
 function snapshot(): readonly string[] {
   let raw: string | null = null;
-  try { raw = localStorage.getItem(STARRED_MODELS_KEY); } catch { /* storage blocked */ }
+  try { raw = savedHere().getItem(STARRED_MODELS_KEY); } catch {}
   if (raw !== cache.raw) cache = { raw, list: parseStarred(raw) };
   return cache.list;
 }
@@ -42,7 +43,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function setStarred(next: readonly string[]): void {
-  try { localStorage.setItem(STARRED_MODELS_KEY, JSON.stringify(next)); } catch { return; }
+  try { savedHere().setItem(STARRED_MODELS_KEY, JSON.stringify(next)); } catch { return; }
   window.dispatchEvent(new Event(CHANGED));
 }
 

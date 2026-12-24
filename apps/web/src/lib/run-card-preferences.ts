@@ -1,22 +1,15 @@
 import { useSyncExternalStore } from "react";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const RUN_CARD_KEY = "dusk-show-run-card";
 
 let sessionChoice: boolean | undefined;
 const listeners = new Set<() => void>();
 
-function storage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 function showRunCard(): boolean {
   if (sessionChoice !== undefined) return sessionChoice;
   try {
-    return storage()?.getItem(RUN_CARD_KEY) !== "0";
+    return savedHereIfAllowed()?.getItem(RUN_CARD_KEY) !== "0";
   } catch {
     return true;
   }
@@ -28,7 +21,7 @@ function notify() {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== RUN_CARD_KEY && event.key !== null) return;
-  if (event.storageArea && event.storageArea !== storage()) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
   sessionChoice = undefined;
   notify();
 }
@@ -49,7 +42,7 @@ function subscribe(listener: () => void): () => void {
 export function setShowRunCard(enabled: boolean): void {
   sessionChoice = enabled;
   try {
-    storage()?.setItem(RUN_CARD_KEY, enabled ? "1" : "0");
+    savedHereIfAllowed()?.setItem(RUN_CARD_KEY, enabled ? "1" : "0");
   } catch {
   }
   notify();

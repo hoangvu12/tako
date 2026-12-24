@@ -4,6 +4,7 @@ import doubleTick from "../assets/sounds/double-tick.wav";
 import chimeA from "../assets/sounds/chime-a.wav";
 import chimeB from "../assets/sounds/chime-b.wav";
 import { notificationSoundsEnabled } from "./notification-preferences";
+import { savedHere } from "@/lib/saved";
 
 export const UI_SOUNDS = {
   "open-blip": openBlip,
@@ -29,7 +30,7 @@ function isSoundName(value: unknown): value is UiSoundName {
 
 export function chosenSound(): UiSoundName {
   try {
-    const saved = globalThis.localStorage?.getItem(UI_SOUND_KEY);
+    const saved = savedHere()?.getItem(UI_SOUND_KEY);
     return isSoundName(saved) ? saved : DEFAULT_UI_SOUND;
   } catch {
     return DEFAULT_UI_SOUND;
@@ -38,7 +39,7 @@ export function chosenSound(): UiSoundName {
 
 export function chooseSound(name: UiSoundName): void {
   try {
-    globalThis.localStorage?.setItem(UI_SOUND_KEY, name);
+    savedHere()?.setItem(UI_SOUND_KEY, name);
   } catch {
   }
 }

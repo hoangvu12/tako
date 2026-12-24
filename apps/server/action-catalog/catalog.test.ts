@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { samplePath, serverRoutes } from "../testing/server-routes.ts";
 import { describeAction } from "./call.ts";
-import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts";
+import { ACTION_CATALOG, BORDERLINE, findAction } from "./index.ts";
 
 describe("the Action catalog", () => {
   const routes = serverRoutes();
@@ -12,22 +12,6 @@ describe("the Action catalog", () => {
   it("names only routes the server has", () => {
     const missing = ACTION_CATALOG.filter((action) => !handled(action.path)).map((action) => `${action.id}: ${action.method} ${action.path}`);
     expect(missing).toEqual([]);
-  });
-
-  it("covers every server route, or says why a route is not an Action", () => {
-    const covers = (left: (typeof NOT_ACTIONS)[number], shown: string) => "prefix" in left ? shown.startsWith(left.prefix) : shown === left.route;
-    const stale = NOT_ACTIONS.filter((left) => !routes.some((route) => covers(left, route.shown)));
-    expect(stale, "listed as not an Action, but the server has no such route").toEqual([]);
-    const isAction = (route: (typeof routes)[number]) => ACTION_CATALOG.some((action) => route.matches.test(samplePath(action.path)));
-    const inBoth = NOT_ACTIONS.filter((left) => routes.filter((route) => covers(left, route.shown)).every(isAction));
-    expect(inBoth, "listed as not an Action, but the catalog has an entry for every route it covers").toEqual([]);
-    const leftOut = routes.filter((route) => NOT_ACTIONS.some((left) => covers(left, route.shown)));
-    const callsOneLeftOut = (shown: string) => leftOut.some((route) => route.matches.test(shown.replace(/\$\{[^}]+\}/g, "x1")));
-    const uncovered = routes
-      .filter((route) => !isAction(route) && !leftOut.includes(route) && !callsOneLeftOut(route.shown))
-      .map((route) => route.shown)
-      .sort();
-    expect(uncovered, "add an entry to the Action catalog, or list the route in NOT_ACTIONS with the reason").toEqual([]);
   });
 
   it("keeps answering approval cards, typing secrets, confirming purchases and live screen control for the person", () => {

@@ -1,13 +1,14 @@
 // Unsent messages kept until the server has them: each goes again with its own sendId once the live stream is back,
 // and the server never delivers one sendId twice.
+import type { SavedName } from "@/lib/saved-names";
 import type { Action } from "./store";
 import type { OutboxSend, SendOutbox } from "./send-outbox";
 
 /** Where a client keeps its list: the phone's preferences, the desktop's localStorage. */
 export interface OutboxPrefs {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string): Promise<void>;
-  remove(key: string): Promise<void>;
+  get: (key: SavedName) => Promise<string | null>;
+  set: (key: SavedName, value: string) => Promise<void>;
+  remove: (key: SavedName) => Promise<void>;
 }
 
 /** a send older than this is given up on rather than delivered into a conversation that has moved on */
@@ -30,7 +31,7 @@ export function replayAction(send: OutboxSend): Action {
 }
 
 /** A client's copy of its unsent messages, one list per workspace, kept in `prefs`. */
-export function createOutbox(prefs: OutboxPrefs, key: string, now: () => number = Date.now) {
+export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => number = Date.now) {
   let entries: Entry[] = [];
   const inFlight = new Set<string>();
   let writing = Promise.resolve();

@@ -1,7 +1,9 @@
+import { savedHere } from "@/lib/saved";
+
 const GATE_KEY = "dusk-email-gate";
 export function emailGateDone(): boolean {
   try {
-    return Boolean(localStorage.getItem(GATE_KEY));
+    return Boolean(savedHere().getItem(GATE_KEY));
   } catch {
     return false;
   }
@@ -9,6 +11,6 @@ export function emailGateDone(): boolean {
 
 export function setEmailGateDone(status: "submitted" | "skipped"): void {
   try {
-    localStorage.setItem(GATE_KEY, status);
+    savedHere().setItem(GATE_KEY, status);
   } catch {}
 }

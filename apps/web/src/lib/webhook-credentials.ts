@@ -1,8 +1,9 @@
 import type { WebhookCredential } from "./webhooks.js";
+import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
 const KEY = "dusk-webhook-credentials";
 
-type Store = Pick<Storage, "getItem" | "setItem"> | undefined;
+type Store = Pick<SavedStorage, "getItem" | "setItem"> | undefined;
 
 function isCredential(value: unknown): value is WebhookCredential {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -44,13 +45,7 @@ export function removeWebhookCredential(store: Store, webhookId: string): void {
   }
 }
 
-export function webhookCredentialStore(): Store {
-  try {
-    return typeof localStorage === "undefined" ? undefined : localStorage;
-  } catch {
-    return undefined;
-  }
-}
+export const webhookCredentialStore = savedHereIfAllowed;
 
 /** The address an app may already hold: the server's kept one, else this device's copy. Undefined only when the server says
  * none was ever kept (a webhook from before addresses were kept), the one case a new address may be made; a failed read

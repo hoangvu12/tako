@@ -19,7 +19,6 @@ type Method = (typeof METHODS)[number];
 export interface SourceRoute { shown: string; matches: RegExp; methods: readonly Method[] }
 
 const NAMES_ROUTE = /["'`](?:(?:GET|POST|PUT|PATCH|DELETE) )?\/api\/|\\\/api\\\//;
-const LINES_AFTER = 40;
 const COMPARED = /method\)?\s*[!=]==?\s*(?:["'`][A-Z]+["'`]|\([^)]*\))|["'`][A-Z]+["'`]\s*[!=]==?\s*\(?[\w.]*method\b/;
 const LISTED = /methods: \[[^\]]*\]|\[[^\]]*\]\.includes\([\w.]*method\b/;
 const NAMED = /method: ["'`][A-Z]+["'`]|["'`](?:GET|POST|PUT|PATCH|DELETE) \/api\/|\bcase ["'`][A-Z]+["'`]/;
@@ -35,7 +34,7 @@ function methodsAt(lines: readonly string[], at: number, followConstant = true):
   }
   const same = methodsIn(lines[at]!);
   if (same.length) return same;
-  const rest = lines.slice(at + 1, at + LINES_AFTER);
+  const rest = lines.slice(at + 1);
   const next = rest.findIndex((line) => NAMES_ROUTE.test(line));
   return methodsIn(rest.slice(0, next < 0 ? undefined : next).join("\n"));
 }

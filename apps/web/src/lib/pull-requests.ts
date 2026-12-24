@@ -3,6 +3,7 @@ import { pullRequestKey, type PullRequest } from "../../../../packages/shared/pu
 import { api } from "@/state/api";
 import { cutPullRequests } from "./formatted-reply";
 import type { GithubRef } from "./github-refs";
+import { savedHere } from "@/lib/saved";
 
 const REFRESH_MS = 120_000;
 const STALE_MS = 115_000;
@@ -28,13 +29,13 @@ function entryOf(key: string): Entry {
 }
 
 function pullRequestsAnswered(): boolean {
-  try { return localStorage.getItem(ANSWERED) === "1"; } catch { return false; }
+  try { return savedHere().getItem(ANSWERED) === "1"; } catch { return false; }
 }
 
 function noteAnswered(answered: boolean): void {
   try {
-    if (answered) localStorage.setItem(ANSWERED, "1");
-    else localStorage.removeItem(ANSWERED);
+    if (answered) savedHere().setItem(ANSWERED, "1");
+    else savedHere().removeItem(ANSWERED);
   } catch {}
 }
 
