@@ -1,0 +1,48 @@
+import { useEffect, useRef, useState } from "react";
+
+export function useKeptOrder<T>(rows: readonly T[], keyOf: (row: T) => string, startIn: readonly string[] = []): T[] {
+  const { current: keys } = useRef<string[]>([]);
+  if (rows.length && !keys.length) keys.push(...startIn);
+  for (const row of rows) if (!keys.includes(keyOf(row))) keys.push(keyOf(row));
+  return [...rows].sort((a, b) => keys.indexOf(keyOf(a)) - keys.indexOf(keyOf(b)));
+}
+
+function remembered(key: string): unknown {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
+}
+
+function remember(key: string, value: unknown): void {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+
+function lastCount(key: string): number | null {
+  const count = remembered(key);
+  return typeof count === "number" ? count : null;
+}
+
+export function useLastOrder(key: string, now: readonly string[] | null): readonly string[] {
+  const [last] = useState(() => { const order = remembered(key); return Array.isArray(order) ? order.map(String) : []; });
+  const order = now && JSON.stringify(now);
+  useEffect(() => { if (order) remember(key, JSON.parse(order)); }, [key, order]);
+  return last;
+}
+
+interface List {
+  known: boolean;
+  rows: number;
+  fixedRows?: number;
+  asking: boolean;
+  firstGuess?: number;
+}
+
+export function useHeldList(key: string, { known, rows, fixedRows = 0, asking, firstGuess = 0 }: List): { shows: "list" | "checking" | "none"; places: number } {
+  const [lastTime] = useState(() => lastCount(key));
+  const held = useRef(false), started = useRef(false);
+  if (known && asking) held.current = true;
+  if (known && (rows || asking)) started.current = true;
+  const shown = known && started.current ? fixedRows + rows : 0;
+  useEffect(() => { if (known && !asking) remember(key, shown); }, [key, known, asking, shown]);
+  if (known && !asking && !shown) return { shows: "none", places: 0 };
+  const places = !known ? lastTime ?? firstGuess : held.current ? Math.max(0, (lastTime ?? 0) - shown) : 0;
+  return { shows: shown + places ? "list" : "checking", places };
+}

@@ -118,7 +118,7 @@ describe("bot setup and tools in the real renderer", () => {
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("No servers");
     await press("Escape");
     await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"), { timeout: 10_000 }).toBe(false);
-    // The panel's Share menu shows this chat's cost; its Usage opens Settings at Usage & billing.
+    // The panel's Share menu shows this chat's cost; its Usage opens Settings at Usage.
     await openPanelMenu(ui, created[0].name);
     const state = await ui("snapshot", "--interactive");
     const cost = Object.entries(state.refs as Record<string, { role: string; name: string }>)
@@ -126,10 +126,10 @@ describe("bot setup and tools in the real renderer", () => {
     expect(cost).toHaveLength(1);
     await ui("click", "--ref", `@${cost[0][0]}`);
     await expect.poll(snapshot, { timeout: 10_000 }).toContain('dialog "Settings"');
-    await expect.poll(() => evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage & billing')"), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage')"), { timeout: 10_000 }).toBe(true);
     await ui("screenshot", "--out", `${info.logPath}.settings.png`);
     await press("Escape");
-    await expect.poll(() => evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage & billing')"), { timeout: 10_000 }).toBe(false);
+    await expect.poll(() => evaluate("[...document.querySelectorAll('[role=dialog] h2')].some(heading => heading.textContent.trim() === 'Usage')"), { timeout: 10_000 }).toBe(false);
     await openServers();
     await click("Add an MCP server…");
     // The registry loads on mount; Add MCP server is disabled until it finishes.
