@@ -114,7 +114,8 @@ export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, on
       data-tour="nav-apps"
       data-sidebar-nav="apps"
       aria-pressed={circle ? undefined : open}
-      aria-label={circle ? t("sidebar.connectApps") : undefined}
+      title={circle && !onEngage ? label : undefined}
+      aria-label={circle ? label : undefined}
       onPointerEnter={() => { preloadConnectApps(); onEngage?.(true); }}
       onFocus={(event) => { preloadConnectApps(); if (event.currentTarget.matches(":focus-visible")) onEngage?.(true); }}
       onBlur={() => onEngage?.(false)}
