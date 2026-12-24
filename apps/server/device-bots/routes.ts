@@ -208,12 +208,16 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (notificationOwners.size > KNOWN_NOTIFICATIONS) notificationOwners.delete(notificationOwners.keys().next().value!);
   }
 
+  const pushesHere = () => deps.home() === link.id;
+  const pushRelayed = (notification: NotificationLogEntry, relayedPushedTo: string[] = []) => {
+    if (pushesHere()) notifyPhones(notification, { adminOnly: true, relayedPushedTo });
+  };
+
   function relayNotify(deviceId: string, { pushedTo, phones: _theirPhones, ...frame }: Record<string, unknown>): void {
     const notification = frame.notification as NotificationLogEntry;
     ownedNotification(notification.id, deviceId);
-    const pushesHere = deps.home() === link.id;
-    broadcast({ ...frame, ...(pushesHere ? phoneFrame(notification, { adminOnly: true }) : {}), [RELAYED_FIELD]: deviceId }, { adminOnly: true });
-    if (pushesHere) notifyPhones(notification, { adminOnly: true, relayedPushedTo: Array.isArray(pushedTo) ? pushedTo : [] });
+    broadcast({ ...frame, ...(pushesHere() ? phoneFrame(notification, { adminOnly: true }) : {}), [RELAYED_FIELD]: deviceId }, { adminOnly: true });
+    pushRelayed(notification, Array.isArray(pushedTo) ? pushedTo : []);
   }
 
   function mayBeOnAnotherDevice(goneFrom: string): void {
@@ -247,10 +251,12 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   async function follow(deviceId: string): Promise<void> {
     let stream: string | null = null;
     let after = 0;
+    const lastSeenAt = link.devices().find((device) => device.id === deviceId)?.lastSeenAt;
+    let heardUntil = lastSeenAt === undefined ? undefined : Date.parse(lastSeenAt);
     for (;;) {
       try {
-        const answer: { stream: string; reset: boolean; last: number; frames: Array<{ payload: Record<string, unknown> }> } =
-          await link.call(deviceId, appEvents, { stream, after, waitMs: POLL_WAIT_MS }, { timeoutMs: POLL_WAIT_MS + 5_000 });
+        const answer: z.output<typeof appEvents.output> =
+          await link.call(deviceId, appEvents, { stream, after, waitMs: POLL_WAIT_MS, heardUntil }, { timeoutMs: POLL_WAIT_MS + 5_000 });
         stream = answer.stream;
         after = answer.last;
         reads.askSilentAgain(deviceId);
@@ -259,7 +265,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
           listsStale(deviceId, { chats: true });
           broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
         }
+        for (const { notification, pushedTo } of answer.unheard ?? []) pushRelayed(notification, pushedTo);
         for (const frame of answer.frames) relay(deviceId, frame.payload);
+        heardUntil = answer.heardUntil;
       } catch {
         stream = null;
         await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
