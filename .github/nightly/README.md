@@ -49,7 +49,8 @@ to rebuild unchanged code).
    secret and copied into the `feed` release, which installed apps and
    servers update from.
 
-A run on a `check/*` branch with *publish* off tests without releasing.
+A run on a `check/*` branch with *publish* off tests without releasing. It
+leaves out the Mac app unless *mac* is ticked; a release always builds it.
 
 ## Notes
 

@@ -16,6 +16,10 @@ on:
         description: Publish the release; off tests a check/* branch without releasing
         type: boolean
         default: true
+      mac:
+        description: Build the Mac app too; a run that publishes always does
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -338,7 +342,7 @@ jobs:
 
   mac-desktop:
     needs: prepare
-    if: needs.prepare.outputs.build == 'true'
+    if: needs.prepare.outputs.build == 'true' && (inputs.mac || (github.ref == 'refs/heads/main' && inputs.publish))
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
@@ -508,7 +512,11 @@ jobs:
 
   release-files:
     needs: [prepare, windows, linux-server, linux-desktop, mac-desktop, android]
-    if: ${{ !(github.ref == 'refs/heads/main' && inputs.publish) }}
+    if: >-
+      ${{ !cancelled() && !(github.ref == 'refs/heads/main' && inputs.publish)
+      && needs.windows.result == 'success' && needs.linux-server.result == 'success'
+      && needs.linux-desktop.result == 'success' && needs.android.result == 'success'
+      && (needs.mac-desktop.result == 'success' || !inputs.mac) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -521,12 +529,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: the files a release would upload
+      - name: the Mac browser part a release would upload
+        if: needs.mac-desktop.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        run: bash src/.github/nightly/browser-parts.sh plan dist
+      - name: the files a release would upload
         run: |
-          bash src/.github/nightly/browser-parts.sh plan dist
           bash src/.github/nightly/write-sums-list-uploads.sh dist src/LICENSE | xargs ls -l
           echo "plus dist/latest.json"
           cat dist/SHA256SUMS
