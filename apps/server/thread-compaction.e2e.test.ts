@@ -31,11 +31,11 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   };
   const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
   const { bot } = await cli("new-bot", "--name", "Builder");
-  const plan = (closing: string) => writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { turns: [
-    { steps: [{ tool: "start_thread", arguments: { title: "Export job", message: "WORKER_ASK build the export." } }], reply: "Opened a job." },
-    { reply: "Done." },
-    { steps: [{ tool: "close_thread", arguments: { thread_id: closing } }], reply: "Closed the job." },
-    ...Array.from({ length: 6 }, () => ({ reply: "Done." })),
+  const plan = (closing: string) => writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { script: [
+    { key: "work", match: ["WORKER_ASK"], reply: "Done." },
+    { key: "open", match: ["MAIN_ASK open"], steps: [{ tool: "start_thread", arguments: { title: "Export job", message: "WORKER_ASK build the export." } }], reply: "Opened a job." },
+    { key: "close", match: ["MAIN_ASK close"], steps: [{ tool: "close_thread", arguments: { thread_id: closing } }], reply: "Closed the job." },
+    { key: "rest", match: [], repeat: true, reply: "Done." },
   ] } }));
   plan("");
   const tasks = async () => (await call("GET", "/api/bots")).body.bots.find((one: any) => one.id === bot.id).tasks as any[];
