@@ -70,7 +70,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     const under = (at: { x: number; y: number }, from: typeof before) => [(at.x - from.x) / from.zoom, (at.y - from.y) / from.zoom] as const;
     const pointer = { x: surface.x + 260, y: surface.y + 300 };
     await app.wheel(pointer, { y: -300 }, true);
-    await expect.poll(zoom).toBeGreaterThan(before.zoom * 1.5);
+    await expect.poll(zoom).toBeCloseTo(before.zoom * Math.exp(0.66), 3);
     const zoomed = await view();
     expect(under(pointer, zoomed)[0]).toBeCloseTo(under(pointer, before)[0], -0.5);
     expect(under(pointer, zoomed)[1]).toBeCloseTo(under(pointer, before)[1], -0.5);
@@ -86,6 +86,26 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await expect.poll(zoom).toBeGreaterThan(first.zoom * 1.05);
     await expect.poll(async () => { const now = await view(); return Math.abs(now.x + (TODAY_TO_TRIP + SCREEN_W / 2) * now.zoom - middle.x); }).toBeLessThan(1);
 
+  }, 120_000);
+
+  it("glides to the zoom a notch of a mouse wheel asks for, and follows a trackpad's pinch at once", async () => {
+    await app.load();
+    await open();
+    const { x, y, width, height } = await app.box(SURFACE), middle = { x: x + width / 2, y: y + height / 2 };
+    const zoomsSeen = async (deltaY: number) => {
+      const from = await zoom();
+      await app.evaluate(`{ const left = (id) => document.querySelector("[data-canvas-screen=" + id + "]").getBoundingClientRect().left, zooms = window.__zooms = [], look = () => { zooms.push((left("trip") - left("today")) / ${TODAY_TO_TRIP}); if (window.__zooms === zooms) requestAnimationFrame(look); }; look(); }`);
+      await app.wheel(middle, { y: deltaY }, true);
+      await delay(600);
+      const to = await zoom(), seen: number[] = await app.evaluate("window.__zooms");
+      return { grewBy: to / from, onTheWay: seen.filter((one) => one > from * 1.02 && one < to * 0.98).length };
+    };
+    const notch = await zoomsSeen(-100);
+    expect(notch.grewBy).toBeGreaterThan(1.2);
+    expect(notch.onTheWay).toBeGreaterThan(0);
+    const pinch = await zoomsSeen(-20);
+    expect(pinch.grewBy).toBeGreaterThan(1.2);
+    expect(pinch.onTheWay).toBe(0);
   }, 120_000);
 
   it.each([["comfortable", 288], ["avatars", 80]] as const)("takes half of the room the sidebar leaves, and leaves the sidebar as the person has it: %s", async (sidebar, own) => {

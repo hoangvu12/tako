@@ -8,6 +8,7 @@ export const DRAG_FROM = 4;
 const ARROW_STEP = 64;
 const ZOOM_STEP = 1.35;
 const SCREEN_ZOOM = 1.5;
+const PINCH_BELOW = 40;
 
 const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
@@ -49,9 +50,9 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
     };
     frame.current = requestAnimationFrame(step);
   };
-  const zoomBy = (factor: number) => {
+  const zoomBy = (factor: number, point = { x: size.current.width / 2, y: size.current.height / 2 }) => {
     const from = heading.current ?? live.current;
-    if (from) glideTo(zoomAt(from, { x: size.current.width / 2, y: size.current.height / 2 }, factor));
+    if (from) glideTo(zoomAt(from, point, factor));
   };
   const at = (event: { clientX: number; clientY: number }) => {
     const box = surface.current!.getBoundingClientRect();
@@ -74,8 +75,11 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
       event.preventDefault();
       const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const dx = event.deltaX * pixels, dy = event.deltaY * pixels;
+      const isZoom = event.ctrlKey || event.metaKey;
       // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
-      if (event.ctrlKey || event.metaKey) move((now) => zoomAt(now, at(event), Math.exp(-dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022))));
+      const isPinch = isZoom && Math.abs(dy) < PINCH_BELOW;
+      if (isPinch) move((now) => zoomAt(now, at(event), Math.exp(-dy * 0.01)));
+      else if (isZoom) zoomBy(Math.exp(-dy * 0.0022), at(event));
       else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });

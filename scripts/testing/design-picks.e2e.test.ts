@@ -150,8 +150,9 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     await app.until(`[...document.querySelectorAll("[data-message-row]")].some((row) => row.innerText.includes("Which one is best?"))`, "the sent message in the chat");
     expect(await notes()).toBe(notesBefore);
 
-    for (let step = 0; step < 3; step++) await app.wheel(await on("trip", FRIDAY), { y: -300 }, true);
-    await app.settled();
+    const friday = await on("trip", FRIDAY);
+    for (let step = 0; step < 3; step++) await app.wheel(friday, { y: -300 }, true);
+    await expect.poll(async () => (await view()).zoom).toBeGreaterThan(2);
     expect((await send("And this one?")).inView).toEqual({ ...seen, screens: ["trip"] });
 
     await pick("trip", FRIDAY);
