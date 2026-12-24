@@ -232,7 +232,6 @@ const __APP_VERSION__: string;
        * desktop builds. `reason` completes "dusk bot wants to …". */
       requireUserPresence?(reason: string): Promise<boolean>;
       getCapabilities(): Promise<DesktopCapabilities>;
-      onCapabilitiesChanged(cb: (capabilities: DesktopCapabilities) => void): () => void;
       remoteClient?: {
         active: boolean;
         state(): Promise<DesktopRemoteClientState>;

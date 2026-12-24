@@ -225,11 +225,7 @@ const bridge = {
     },
   },
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
-  onCapabilitiesChanged: (cb) => {
-    const handler = (_event, capabilities) => cb(capabilities);
-    ipcRenderer.on("desktop:capabilities-changed", handler);
-    return () => ipcRenderer.removeListener("desktop:capabilities-changed", handler);
-  },
+  onCapabilitiesChanged: () => () => {},
   /** The bearer stays in the main process and is never returned over this bridge. */
   remoteClient: {
     active: desktopRemoteClient,

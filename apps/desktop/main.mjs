@@ -2101,24 +2101,6 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
   return trustedApprovalMode.request(serverProc, botId, mode, options);
 }));
 
-function broadcastDesktopCapabilities() {
-  const build = (remote, placeSpeech = false) =>
-    desktopCapabilities({ remote, placeSpeech, platform: process.platform, env: process.env, packaged: app.isPackaged });
-  const local = build(false);
-  chromeRail.send("desktop:capabilities-changed", local);
-  const built = {};
-  for (const window of appWindows()) {
-    if (window.isDestroyed()) continue;
-    let isLocal = false;
-    try {
-      isLocal = new URL(window.webContents.getURL()).origin === confirmedRendererOrigin();
-    } catch {}
-    const page = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-    const kind = isLocal ? "local" : activePageOrigin(page) ? "place" : "remote";
-    window.webContents.send("desktop:capabilities-changed", kind === "local" ? local : (built[kind] ??= build(true, kind === "place")));
-  }
-}
-
 app.whenReady().then(async () => {
   if (await offerMoveToApplications({ app, ask: options => dialog.showMessageBox(options), memory: jsonFile(path.join(app.getPath("userData"), "move-to-applications.json")), home: os.homedir(), execPath: process.execPath,
     automated: process.env.DUSK_SMOKE_TEST === "1" || app.commandLine.hasSwitch("remote-debugging-port"), atLogin: loginItem.startedHidden(), log: slog })) return;
