@@ -66,8 +66,9 @@ async function fixture(transcripts?: (path: string) => unknown) {
     dispatch: (action: Action) => act(async () => dispatch(action)),
     select: (id: string) => act(async () => dispatch({ type: "select", id })),
     send: (frame: object) => act(async () => { stream.send(frame); }),
-    answer: (thread: string, messages: Message[]) => act(async () => {
+    answer: (thread: string, messages: Message[], drawnAfterMs?: number) => act(async () => {
       pending.get(`/api/threads/${thread}/messages?limit=200`)?.({ messages, activeLeafId: messages.at(-1)?.id ?? null, hasMore: true });
+      if (drawnAfterMs) await new Promise((drawn) => setTimeout(drawn, drawnAfterMs));
     }),
   };
 }
@@ -97,6 +98,14 @@ it("shares rapid sidebar loads, caches visited chats, and keeps messages and edi
   await app.select("three");
   await app.select("four");
   expect(app.request.mock.calls.filter(([path]) => path.startsWith("/api/threads/"))).toHaveLength(reads + 4);
+});
+
+it("reads an opened chat once when its page arrives before the app has drawn it", async () => {
+  const app = await fixture();
+  await app.select("two");
+  await app.answer("two-thread", [line("two-history"), line("two-preview")], 20);
+  expect(app.state().bots.find((owner) => owner.id === "two")!.messages.map((message) => message.id)).toEqual(["two-history", "two-preview"]);
+  expect(app.request.mock.calls.filter(([path]) => path === "/api/threads/two-thread/messages?limit=200")).toHaveLength(1);
 });
 
 it("discards a delayed preview load when a full thread replacement has already arrived", async () => {
