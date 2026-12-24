@@ -25,7 +25,7 @@ async function ask(method: "GET" | "POST", name?: string) {
   }).route({
     method, path: "/api/internal/computer/choice", res: {} as ServerResponse,
     json: (_res, status, body) => { answer = { status, body }; },
-    botId: "miso", threadId: "chat", readBody: async () => ({ name }), whyNoComputer: undefined, mounted: undefined, moveAfterTurn: () => true,
+    botId: "miso", threadId: "chat", readBody: async () => ({ name }), whyNoComputer: undefined, personsDevice: null, moveAfterTurn: () => true,
   });
   return answer!;
 }

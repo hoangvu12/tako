@@ -150,8 +150,8 @@ describe("a bot on one of the person's own computers", () => {
   it.each(["during a call", "between two calls"])("no longer shows the bot there once the person stopped it %s", async (when) => {
     const pc = studioPc(["chat"]);
     await pc.use();
-    if (when === "during a call") pc.cut("stopped");
-    else pc.refuse("stopped");
+    if (when === "during a call") pc.cut({ stopped: "pressed" });
+    else pc.refuse({ stopped: "pressed" });
     await pc.use();
     expect(pc.computers.inUse("chat")).toBeNull();
     expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "screen" }, null]);
