@@ -44,6 +44,21 @@ it("asks nothing and changes nothing when it can't read what a setting is now", 
   expect(written).not.toHaveBeenCalled();
 });
 
+it("asks for a backup in the chat the bot works in, whichever chat the bot names", async () => {
+  const answered = vi.fn(async (_auth: unknown, _call: { body?: { bytes: Buffer } }) => ({ status: 201, body: { shown: true } }));
+  const actions = createDuskActions({
+    refusal: () => null, actingAs: () => ({ auth: { kind: "loopback", scopes: ["admin", "client"] }, person: false }),
+    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, cardInWords: () => undefined,
+    settings: createSettingsCards({ nameOf: () => undefined, answer: async () => ({ status: 200, body: {} }) }),
+    answer: answered,
+  });
+  await actions.internal({
+    method: "POST", path: DUSK_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g",
+    json: () => {}, readBody: async () => ({ action: "backup.make", input: { botId: "b2", threadId: "elsewhere" } }), ask: async () => "allow",
+  });
+  expect(JSON.parse(answered.mock.calls[0]![1].body!.bytes.toString())).toEqual({ botId: "b1", threadId: "t" });
+});
+
 describe("tako_action after the bot read a page", () => {
   it.each([
     ["bot.set-soul", { id: "b2", soul: "Be brief." }],

@@ -23,7 +23,7 @@ import { sinceCleared } from "../../packages/shared/chat-commands.ts";
 import { createOwnHome } from "./own-home.ts"; import { createConnectionsHost } from "./host/connections-host.ts";
 import { STATUS_REPLY_TIMEOUT_MS } from "./runtime/status-reply.ts"; import { createSubmitOutputRoutes } from "./routes/submit-output.ts"; import { createCoordinator, type ComposedTurn, type ConversationAddress, type Coordinator, type HandoffOpener, type HandoffView, type HostTurnResult } from "./coordinator.ts";
 import { turnWaitedOnPerson, UnansweredApprovals } from "./waiting-on-person.ts";
-import { createPersonWaits } from "./host/person-waits.ts"; import { askToolName, createAskCards } from "./host/ask-cards.ts"; import { createQuestionRouting } from "./host/question-routing.ts"; import { createAssignmentControl } from "./host/assignment-control.ts"; import { createAssignmentControlRoute } from "./routes/internal-assignment-control.ts"; import { anyCardLive, closedByStop, resumableCards as cardsWaitedOn } from "./host/resumable-cards.ts"; import { createMcpChat } from "./host/mcp-chat.ts"; import { isCardOwnerLive, isMcpSignInCard } from "./host/mcp-sign-in-cards.ts";
+import { createPersonWaits } from "./host/person-waits.ts"; import { createChatBackup } from "./host/chat-backup.ts"; import { createChatBackupRoutes } from "./routes/chat-backup.ts"; import { askToolName, createAskCards } from "./host/ask-cards.ts"; import { createQuestionRouting } from "./host/question-routing.ts"; import { createAssignmentControl } from "./host/assignment-control.ts"; import { createAssignmentControlRoute } from "./routes/internal-assignment-control.ts"; import { anyCardLive, closedByStop, resumableCards as cardsWaitedOn } from "./host/resumable-cards.ts"; import { createMcpChat } from "./host/mcp-chat.ts"; import { isCardOwnerLive, isMcpSignInCard } from "./host/mcp-sign-in-cards.ts";
 import { assertRequestTarget, guardedRequestPath, requestConflict, requestNeedsInput } from "./guarded-requests.ts";
 import { botAvatarUrlFromStoredPath } from "../../packages/shared/bot-avatar.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
@@ -9297,7 +9297,7 @@ const secretCards = createSecretCards({ savedSecrets: vault, sealer, store, cfg,
   logins: botLogins.cardLogins() });
 const botOnAnyDevice = (id: string) => deviceBots.hasBot(id);
 ROUTES.push(createSavedSecretRoutes({ vault }), createVaultCopyRoutes({ logins, secrets: savedSecrets, keep: (secret) => vault.secretAdopt(secret), sealer, botExists: botOnAnyDevice, owners: (auth) => ownHome.owner(auth) }));
-ROUTES.push(createSecretCardRoutes({ cards: secretCards, phoneSecretSubmissions, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), answerContext: (auth, threadId) => ({ shared: sharedMembership(), owner: threadStarters.get(threadId) ?? null, person: auth.kind === "session" ? personKey(auth.session) : null }) }));
+ROUTES.push(createSecretCardRoutes({ cards: secretCards, backup: { start: (card, password) => chatBackup.start(card, password), cancel: (card) => chatBackup.cancel(card) }, phoneSecretSubmissions, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), answerContext: (auth, threadId) => ({ shared: sharedMembership(), owner: threadStarters.get(threadId) ?? null, person: auth.kind === "session" ? personKey(auth.session) : null }) }));
 
 // By design dusk bot never receives a website password: the person signs in where the bot works, and the bot uses that session.
 
@@ -9723,6 +9723,7 @@ let mcpConfigBusy = false;
 
 const workspaceBackupAccess = {
   authorized: (req: IncomingMessage, original: RequestAuth) => {
+    if (original === OWNER) return true;
     const current = resolveRequestAuth(req, {
       sessions, cookieName: SESSION_COOKIE, streamPath: "/api/events",
       url: new URL(req.url ?? "/", `http://localhost:${PORT}`),
@@ -9757,7 +9758,8 @@ const workspaceBackupAccess = {
   status: () => ({ busy: workspaceMaintenance.active, pendingRestore: workspaceMaintenance.pendingRestore }),
 };
 const workspaceCopyAccess = { dataDir: DATA_DIR, appVersion: serverVersion(), readBody, restored: workspaceRestore, ...workspaceBackupAccess };
-const workspaceBackupRoutes = createWorkspaceBackupRoutes(workspaceCopyAccess);
+const chatBackup = createChatBackup({ dataDir: DATA_DIR, appVersion: serverVersion(), exclusive: workspaceBackupAccess.exclusive, store, language: threadLanguage, notify });
+const workspaceBackupRoutes = createWorkspaceBackupRoutes({ ...workspaceCopyAccess, chat: chatBackup }); ROUTES.push(createChatBackupRoutes({ ready: chatBackup.ready, ask: secretCards.requestBackup }));
 let restartRequested = false;
 ROUTES.push(createStopLineRoutes()); ROUTES.push(createUpdateRoutes(() => updateState, () => updateHolds())); ROUTES.push(connectorDirectoryRoutes);
 ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(createBotFilesRoutes({ dataDir: DATA_DIR, scratchRoot: scratchRoot(), bots: () => store.bots, chatOwning: (botId, chatId) => {
@@ -12157,7 +12159,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   void wslPortShareWarning(PORT).then((warning) => { if (warning) console.warn(warning); }, () => {});
   startFreeBackupPreinstall(process.env, () => freeBackupInstalled(), {}, () => broadcast({ kind: "config", ...configStatus() }));
   settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (app) => appActions.apps().some((listing) => listing.id === app), releaseCardNode });
-  personWaits.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); const updateSettled = Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
+  personWaits.boot(); chatBackup.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); const updateSettled = Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
   followupsReady = true;
   drainQueuedSends();
   try { const hidden = hideBotMadeChats(store, botMainThread); if (hidden) console.log(`[chats] hid ${hidden} chat(s) a bot made by itself`); } catch (error) { console.warn("[chats] hiding the chats bots made failed:", error); }

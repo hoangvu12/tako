@@ -167,6 +167,7 @@ describe("scopes", () => {
     for (const path of ["status", "export", "upload", "preview", "restore", "client-state", "download/123"]) {
       for (const method of ["GET", "POST", "DELETE"]) expect(requiredScope(method, `/api/workspace-backup/${path}`)).toBe("admin");
     }
+    for (const [method, path] of [["POST", "/api/chat-backup"], ["GET", "/api/chat-backup/123"]] as const) expect(requiredScope(method, path)).toBe("admin");
   });
   it("is default deny: chat, approvals, attachments, routines and own session are client; everything else admin", () => {
     for (const [method, path] of [

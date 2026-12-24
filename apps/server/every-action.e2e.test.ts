@@ -83,6 +83,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "thread.create-with-cwd": () => ({ cwd: server.dataDir }),
   "thread.set-link": { link: "https://example.com" },
   "thread.set-model-reset-approval": ({ model }) => ({ modelSelection: model }),
+  "backup.make": ({ bot, thread }) => ({ botId: bot, threadId: thread }),
   "section.delete": { section: "Desk" }, "section.rename": { section: "Desk", name: "Front desk" }, "section.set-members": { section: "Desk" },
   "custom-domain.set": { domain: "https://tako.example.com" },
   "config.set-local-vm-idle": { localVm: { idleTimeoutMinutes: 10 } },

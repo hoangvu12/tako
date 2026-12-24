@@ -71,6 +71,9 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["POST /api/offers/answer", owner(body("thread", "threadId"))],
   ["POST /api/watch/suggestion", owner(body("thread", "threadId"))],
 
+  ["POST /api/chat-backup", owner(body("thread", "threadId"), body("bot", "botId"))],
+  ["GET /api/chat-backup/:id", owner(query("thread", "threadId"))],
+
   ["GET /api/connectors/account-choices", several("account-choices")],
   ["PUT /api/connectors/:slug/account-choice", several("account-choice", body("bot", "botId"))],
   ["POST /api/mcp/servers", owner(body("bot", "bot"))],

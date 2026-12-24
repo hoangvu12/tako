@@ -286,6 +286,25 @@ describe("encrypted full workspace backups", () => {
     } finally { db.close(); }
   });
 
+  it("restores a chat whose own backup is made, with the file it no longer has marked as gone", async () => {
+    const source = directory();
+    const db = fixture(source);
+    const add = db.prepare("INSERT INTO messages VALUES ('thread', ?, NULL, ?)");
+    add.run("card", JSON.stringify({ id: "card", secret: { backup: "waiting" } }));
+    add.run("line", JSON.stringify({ id: "line", backup: { id: "older", name: "Tako.duskbackup", bytes: 5 } }));
+    db.close();
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    const staged = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
+    commitPendingWorkspaceRestore(source, staged.id);
+    applyPendingWorkspaceRestore(source);
+    const restored = new DatabaseSync(join(source, "messages.db"), { readOnly: true });
+    try {
+      const read = (id: string) => JSON.parse(String(restored.prepare("SELECT json FROM messages WHERE id = ?").get(id)!.json));
+      expect(read("card").secret.backup).toBe("made");
+      expect(read("line").backup.gone).toBe(true);
+    } finally { restored.close(); }
+  });
+
   // A Windows PC moves to a Linux Cloud; restored on Windows, its paths are this computer's own and are kept.
   it.skipIf(process.platform === "win32")("brings a Windows computer's data folder over wherever it is written, and clears and lists the folders and files left on that PC", async () => {
     const source = directory();

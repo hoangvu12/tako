@@ -154,6 +154,14 @@ export const API_ANSWERS = answers(
   [no("reads a data card's rows; it changes nothing"), each(String.raw`
     GET /api/bots/([\w-]+)/data(?:/(.+))?
     POST /api/bots/([\w-]+)/data(?:/(.+))?`)],
+  [action("backup.make"), each(String.raw`
+    GET /api/chat-backup/([\w-]+)
+    GET /api/workspace-backup/download/([\w-]+)
+    POST /api/workspace-backup/export`)],
+  [person({ place: "import-backup" }, "it replaces everything here, so the person picks the file and confirms"), each(String.raw`
+    POST /api/workspace-backup/preview
+    POST /api/workspace-backup/restore
+    POST /api/workspace-backup/upload`)],
   [no("the app handing its own layout to a backup it is about to make"), ["POST /api/workspace-backup/client-state"]],
   [no("the app itself, after a bot is made, brought in or given a key"), each(String.raw`
     POST /api/bots/([\w-]+)/helper-followup
@@ -181,6 +189,7 @@ export const API_ANSWERS = answers(
     ANY /api/attachments/
     ANY /api/desktop-app/${"${string}"}
     ANY /api/logins/1password/
+    GET /api/workspace-backup
     GET /api/workspace-backup/
     POST /api/workspace-backup/`)],
   [no("words in a message, not an address"), ["ANY /api/threads/<id>"]],
