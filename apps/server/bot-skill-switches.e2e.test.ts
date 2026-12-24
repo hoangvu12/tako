@@ -35,13 +35,16 @@ function plantInFixtureHome(path: string, text: string) {
   writeFileSync(full, text);
 }
 
+const skillFoldersOf = ({ argv, cwd }: { argv: string[]; cwd: string }) =>
+  [cwd, ...argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []))].map((folder) => join(folder, ".claude", "skills"));
+
 async function claudeTurnSkills(bot: Bot) {
   writeFileSync(gate, "finish");
   await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Draft this week's issue", "--url", fixture.info.url]);
   await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", fixture.info.url]);
-  const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt?: string; settings?: { skillOverrides?: Record<string, string> } | null };
+  const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { argv: string[]; cwd: string; settings?: { skillOverrides?: Record<string, string> } | null };
   return {
-    told: (names: string[]) => names.filter((name) => (dump.systemPrompt ?? "").includes(`- ${name}: `)),
+    given: (names: string[]) => names.filter((name) => skillFoldersOf(dump).some((folder) => existsSync(join(folder, name, "SKILL.md")))),
     off: Object.entries(dump.settings?.skillOverrides ?? {}).filter(([, state]) => state === "off").map(([name]) => name).sort(),
   };
 }
@@ -54,8 +57,7 @@ async function openedThreadSkills(title: string) {
   type Dump = { argv: string[]; cwd: string; systemPrompt: string };
   const ofThread = () => readdirSync(gates).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")) as Dump).find((dump) => dump.cwd.includes(threadId));
   await expect.poll(ofThread, { timeout: 60_000 }).toBeDefined();
-  const { argv, cwd, systemPrompt } = ofThread()!;
-  const loads = [cwd, ...argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []))].map((folder) => join(folder, ".claude", "skills"));
+  const dump = ofThread()!, { systemPrompt } = dump, loads = skillFoldersOf(dump);
   await runControlDusk(["wait", "--bot", chief.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
   const names = [EVERY_BOT, OFFERED, PERSONS];
   return {
@@ -122,10 +124,10 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
   });
 
   const seen = await claudeTurnSkills(writer!);
-  expect(seen.told([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT]);
+  expect(seen.given([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT]);
   expect(seen.off).toEqual([PROJECT]);
   const other = await claudeTurnSkills(untouched);
-  expect(other.told([OWN, EVERY_BOT, OFFERED])).toEqual([EVERY_BOT]);
+  expect(other.given([OWN, EVERY_BOT, OFFERED])).toEqual([EVERY_BOT]);
   expect(other.off).toEqual([]);
 
   await whileChiefTurnHeldOpen("Give Newsletter Writer my git skills.", async (manage) => {
@@ -133,7 +135,7 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
     expect((await manage({ action: "list" })).text).toContain(`${OFFERED} (on for Newsletter Writer)`);
   });
   const later = await claudeTurnSkills(writer!);
-  expect(later.told([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT, OFFERED]);
+  expect(later.given([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT, OFFERED]);
   expect(later.off).toEqual([PROJECT]);
 }, 240_000);
 
@@ -141,28 +143,28 @@ it("the Skills list switches a skill of each kind off, and back on, for one bot 
   const names = ["own-notes", EVERY_BOT, OFFERED], all = [...names, PROJECT];
   await api("POST", `/api/bots/${edited.id}/skill-template`, { name: "own-notes", description: "Takes notes.", source: "e2e", text: SKILL("own-notes", "Takes notes."), enabled: true }, 201);
   await api("PATCH", `/api/bots/${edited.id}/skills/${OFFERED}`, { enabled: true });
-  expect((await claudeTurnSkills(edited)).told(names)).toEqual(names);
+  expect((await claudeTurnSkills(edited)).given(names)).toEqual(names);
 
   for (const name of all) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: false });
   const listed = (await api("GET", `/api/bots/${edited.id}/skills`)).skills as Array<{ name: string; enabled: boolean }>;
   expect(listed.filter((skill) => all.includes(skill.name) && skill.enabled)).toEqual([]);
   const off = await claudeTurnSkills(edited);
-  expect(off.told(names)).toEqual([]);
+  expect(off.given(names)).toEqual([]);
   expect(off.off).toEqual([PROJECT]);
   const other = await claudeTurnSkills(untouched);
-  expect(other.told(names)).toEqual([EVERY_BOT]);
+  expect(other.given(names)).toEqual([EVERY_BOT]);
   expect(other.off).toEqual([]);
 
   for (const name of all) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: true });
   const on = await claudeTurnSkills(edited);
-  expect(on.told(names)).toEqual(names);
+  expect(on.given(names)).toEqual(names);
   expect(on.off).toEqual([]);
 }, 240_000);
 
 it("a thread the bot opens has the engine's own skills and those named for it, or the bot's own once that is chosen", async () => {
   expect(await openedThreadSkills("Date picker")).toEqual({ told: [OFFERED], loaded: [PERSONS], followsPerson: true });
   await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "bot" });
-  expect(await openedThreadSkills("Time picker")).toEqual({ told: [EVERY_BOT, OFFERED], loaded: [EVERY_BOT], followsPerson: true });
+  expect(await openedThreadSkills("Time picker")).toEqual({ told: [OFFERED], loaded: [EVERY_BOT], followsPerson: true });
   await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "engine" });
   expect(await openedThreadSkills("Colour picker")).toEqual({ told: [OFFERED], loaded: [PERSONS], followsPerson: true });
   await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "everything" }, 400);

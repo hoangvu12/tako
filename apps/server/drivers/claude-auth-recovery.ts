@@ -28,10 +28,10 @@ function syntheticRefusal(frame: Frame, signOut: () => boolean): Refusal | undef
 }
 
 // Claude Code 2.1.296 sends `system/status "requesting"` before a signed-out refusal, and 2.1.272 a `rate_limit_event`
-// before a usage-limit one; none of them, nor init, is model activity.
+// before a usage-limit one; none of them, nor init or the answer to a control request, is model activity.
 const preamble = (frame: Frame) =>
   frame.type === "system" && (frame.subtype === "init" || frame.subtype === "status") || frame.type === "user" && frame.isReplay === true ||
-  frame.type === "rate_limit_event";
+  frame.type === "rate_limit_event" || frame.type === "control_response";
 
 const refusedStop = { auth: "auth_required", limit: "quota" } as const;
 

@@ -59,7 +59,6 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     };
     return { argv: dump.argv, system: dump.systemPrompt ?? "", message: JSON.stringify(dump.prompt ?? ""), linked };
   };
-  const toldFolder = (system: string, name: string) => dirname(JSON.parse(new RegExp(`^- ${name}: .* Read (".*?")\\.$`, "m").exec(system)![1]!) as string);
 
   beforeAll(async () => {
     globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
@@ -96,7 +95,7 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     const imported = await api("POST", "/api/app-skills/import", { ids: skills.map((skill) => skill.id), botId: starter.id });
     expect(JSON.parse(imported.text)).toMatchObject({ skills: [{ name: "release-notes" }, { name: "review-pr" }], failed: [], filesLeftOut: 0 });
     expect(await importable()).toEqual([]);
-    expect((await turn(later, "Write the release notes")).system).not.toContain("release-notes");
+    expect((await turn(later, "Write the release notes")).linked(".claude", "release-notes")).toBeNull();
     for (const { name } of skills) await api("PATCH", `/api/bots/${later.id}/skills/${name}`, { enabled: true });
     for (const bot of [starter, later]) {
       const skills = await api("GET", `/api/bots/${bot.id}/skills`);
@@ -105,17 +104,17 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
         expect.objectContaining({ name: "review-pr", enabled: true, source: "~/.codex/skills/review-pr" }),
       ]);
       const told = await turn(bot, "Write the release notes");
-      expect(readFileSync(join(toldFolder(told.system, "release-notes"), "scripts", "collect.sh"), "utf8")).toBe("git log --oneline\n");
-      expect(told.linked(".claude", "release-notes")).toBe(toldFolder(told.system, "release-notes"));
-      expect(told.linked(".agents", "review-pr")).toBe(toldFolder(told.system, "review-pr"));
+      expect(readFileSync(join(told.linked(".claude", "release-notes")!, "scripts", "collect.sh"), "utf8")).toBe("git log --oneline\n");
+      expect(readFileSync(join(told.linked(".agents", "review-pr")!, "SKILL.md"), "utf8")).toContain("Read the diff.");
+      expect(told.system, "Claude Code lists them itself").not.toContain("review-pr");
     }
     // The prompt preview in Bot Settings says the same.
     const preview = JSON.parse((await api("GET", `/api/bots/${later.id}/system-prompt`)).text) as { sections: Array<{ id: string; text: string }> };
-    expect(preview.sections.find((section) => section.id === "skills")?.text).toContain("- review-pr: Reviews a pull request.");
+    expect(preview.sections.find((section) => section.id === "skills")?.text ?? "").not.toContain("review-pr");
     const called = await turn(later, "/review-pr the open change");
     expect(called.message).toContain(
       // `message` is the prompt as JSON, so the sentence appears JSON-escaped (on Windows the path's \ twice over).
-      JSON.stringify(`The user ran your review-pr skill with /review-pr. Read ${JSON.stringify(join(toldFolder(called.system, "review-pr"), "SKILL.md"))}`).slice(1, -1),
+      JSON.stringify(`The user ran your review-pr skill with /review-pr. Read ${JSON.stringify(join(called.linked(".claude", "review-pr")!, "SKILL.md"))}`).slice(1, -1),
     );
     const mcp = await api("GET", "/api/mcp/servers");
     expect(JSON.parse(mcp.text)).toMatchObject({ servers: [], own: [{ name: "github", source: "claudeCode" }] });
@@ -138,7 +137,6 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     expect(await enabled(later.id)).toEqual({ "release-notes": true, "review-pr": false });
     expect(await enabled(starter.id)).toEqual({ "release-notes": true, "review-pr": true });
     const told = await turn(later, "Review it");
-    expect(told.system).not.toContain("review-pr");
     expect(told.linked(".agents", "review-pr")).toBeNull();
     expect((await api("PATCH", `/api/bots/${later.id}/skills/review-pr`, { enabled: true })).status).toBe(200);
     expect(await enabled(later.id)).toEqual({ "release-notes": true, "review-pr": true });

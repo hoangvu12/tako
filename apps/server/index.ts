@@ -296,6 +296,7 @@ import {
   TASK_WORKSPACES_DIR,
   workspaceDir,
   botSettingsFile,
+  ensureTaskWorkspace,
 } from "./workspace.ts";
 import { memoryDate } from "./workspace.ts";
 import {
@@ -311,7 +312,7 @@ import { readyBotTemplate, templateRoutineHints } from "./ready-bot-templates.ts
 import {
   readSections,
 } from "./section-context.ts";
-import { taskFolderWithSkills } from "./app-skills/links.ts";
+import { linkTurnSkills } from "./app-skills/links.ts"; import { removeSkillPlugin, takesPluginCopies } from "./app-skills/plugin-copies.ts";
 import { forgetEarlierSkills, onAppSkillsChange } from "./app-skills/list.ts"; import { SKILLS_FRAME } from "../../packages/shared/app-skills.ts"; import { createSkillImport } from "./app-skills/import.ts"; import { skillsDoc, startSkillFiles } from "./home/skills.ts";
 import { moveOldSkills } from "./app-skills/move.ts";
 import {
@@ -2459,7 +2460,7 @@ let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>(); let
 let cacheKeepWarmStatus = (_threadId: string): KeepWarmStatus | undefined => undefined;
 /** The thread's live takeover (limitFailovers, set once it exists): what it left and when it goes back. */
 let threadBackup: (task: TaskRecord, model: ModelSelection) => WireTask["backup"] | undefined = () => undefined;
-const threadContexts = createThreadContexts({ store, runningModel: (threadId) => {
+const threadContexts = createThreadContexts({ store, onCompacted: skillsHost.listAfresh, runningModel: (threadId) => {
   const owner = store.botByThread(threadId), bot = owner && botForThread(owner.id, threadId);
   return { model: quickFallback.routedModel(threadId) ?? bot?.modelSelection.model, catalog: runningTurnInstance(bot, threadId)?.models };
 } });
@@ -2559,7 +2560,7 @@ async function previewSystemPrompt(bot: BotRecord) {
     { id: "routine", label: "Triggers", text: agentsMounted ? TRIGGER_PROMPT : "" },
     { id: "profile", label: "Profile changes", text: agentsMounted ? PROFILE_PROMPT + workspacePrompt(chiefLevel(bot)) : "" },
     { id: "memory", label: "Memory", text: bot.memoryEnabled === false ? "" : memoryProjection(memoryTurn(bot, bot.threadId), { tools: agentsMounted }) },
-    { id: "skills", label: "Skills index", text: privateWorkspace || agentsMounted ? skillsHost.skillsIndex(bot, undefined, instance ?? undefined) : "" },
+    { id: "skills", label: "Skills index", text: privateWorkspace || agentsMounted ? skillsHost.skillsIndex(bot, undefined, instance ?? undefined, { inPrivateFolder: !bot.cwd }) : "" },
   ], agentsMounted ? { env: agentsToolBridgeEnv(cfg, bot, instance && turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), bot.cwd ?? undefined)) } : undefined, { replyStyle: bot.replyStyle, talkingStyle: cfg.talkingStyle, quickUpdates: quickUpdatesEnabled(cfg) && Boolean(instance && sideJobs.text("turn-beat", bot.id, { instance })) });
   const totalBytes = built.sections.reduce((n, s) => n + s.bytes, 0);
   return {
@@ -3352,7 +3353,7 @@ store.onChange((change) => {
       break;
     case "thread.deleted":
       for (const { adapter } of registry.instances()) adapter.forceStop?.(change.threadId);
-      deleteThreadToolOutputs(change.threadId);
+      deleteThreadToolOutputs(change.threadId); removeSkillPlugin(change.threadId);
       directRequestOwners.delete(change.threadId);
       stoppedTurns.delete(change.threadId);
       turnStops.forget(change.threadId);
@@ -7230,9 +7231,9 @@ async function beginTurn(
       const worksInWorkspace = supportsWorkspaceFiles(instance.driverKind);
       if (worksInWorkspace) {
         ensureWorkspace(bot.id);
-        if (bot.memoryEnabled !== false) beginMemoryTurn(bot.id, threadId); botBox.lend(bot.id, threadId, [join(TASK_WORKSPACES_DIR, bot.id)], skillsHost.readOnlySkillFolders(bot));
+        if (bot.memoryEnabled !== false) beginMemoryTurn(bot.id, threadId); botBox.lend(bot.id, threadId, [join(TASK_WORKSPACES_DIR, bot.id)], skillsHost.readOnlySkillFolders(bot, threadId, instance.driverKind));
       }
-      const privateWorkspace = worksInWorkspace ? taskFolderWithSkills(bot.id, threadId, ownEngineSetup ? [] : skillsHost.turnSkills(bot)) : undefined;
+      const privateWorkspace = worksInWorkspace ? ensureTaskWorkspace(bot.id, threadId) : undefined;
       const skillInstructions = renderSkillInstructions(selectedSkills, {
         includeRoot: worksInWorkspace,
       });
@@ -7243,6 +7244,10 @@ async function beginTurn(
           ? store.pinTaskCwd(bot.id, threadId, privateWorkspace, { privateOnly: lockedThread(threadId) })
           : null;
       const cwd = pinnedCwd ?? undefined; const checkpointCwd = cwd && cwd !== privateWorkspace ? cwd : undefined;
+      const systemMessagesMidConversation = instance.models.options.some((option) => option.id === model && option.systemMessagesMidConversation);
+      const ownSkills = carried || privateWorkspace || agentsMounted
+        ? skillsHost.turnSkills(store.bot(bot.id) ?? bot, threadId, instance, { ownEngineSetup, inPrivateFolder: cwd === privateWorkspace, systemMessagesMidConversation }, carried?.skills) : { list: "", changes: "", linked: [] };
+      if (privateWorkspace) linkTurnSkills(privateWorkspace, takesPluginCopies(instance.driverKind) ? [] : ownSkills.linked);
       const dwebUrl = process.env.DWEB_URL?.trim();
       if (dwebUrl) integrations.dweb = { url: dwebUrl };
       let teamComputer = computerSkipped || proactive.fence.confines(threadId) || lockedThread(threadId) ? undefined : inheritedTeamComputer(bot);
@@ -7661,7 +7666,7 @@ async function beginTurn(
         { id: "learn", label: "Skill authoring", text: learnPrompt },
         { id: "memory", label: "Memory", text: heldTurnMemory.core },
         // liveBot predates awaited setup work; an assignment PUT in that window must still reach this prompt.
-        { id: "skills", label: "Skills index", text: carried ? (ownEngineSetup ? "" : carried.skills) : privateWorkspace || agentsMounted ? skillsHost.skillsIndex(store.bot(bot.id) ?? bot, threadId, instance, ownEngineSetup) : "" },
+        { id: "skills", label: "Skills index", text: ownSkills.list }, { id: "skill-changes", label: "Skill changes", text: ownSkills.changes },
         { id: "skill-instructions", label: "Skill instructions", text: skillInstructions },
         { id: "playbooks", label: "Playbooks", text: packagePlaybooks },
         { id: "webhook", label: "Webhook provenance", text: opts?.automationSource === "webhook" ? WEBHOOK_PROMPT : opts?.automationSource === "api" ? BOT_API_PROMPT : "" }, { id: "channel", label: "Chat app", text: groupPrompt(lockOf(threadId)?.chatGroup?.app) }, { id: "execution", label: "Checking facts", text: supportsWorkspaceFiles(instance.driverKind) ? "" : EXECUTION_PROMPT },
@@ -7712,7 +7717,7 @@ async function beginTurn(
         ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}), ...(takeComputerLikely(bot.id) && integrations.localComputer ? { preloadComputerTools: true } : {}),
         ...settingsTurnFields(cfg), ...mcpServersHost.turnFields(mcpBot, carried?.mcp),
         cwd,
-        botSettingsFile: botSettingsFile(bot), ownEngineSetup, projectSkills: skillsHost.projectSkills(bot, threadId, instance, ownEngineSetup), chatBackups: (why) => chatBackups(quotaSwitchEnabled() ? limitTakeover.backups(bot.id, { instanceId, model }, why === "limit" ? "engine" : "provider", approvalModeFor(liveBot ?? bot), threadId) : startupBackups(ownBackups(), cfg.automaticRecovery), (id) => registry.get(id), engineName, instanceId),
+        botSettingsFile: botSettingsFile(bot), ownEngineSetup, ...(privateWorkspace ? { ownSkills: { folders: ownSkills.linked.map((skill) => skill.folder), linkedIn: privateWorkspace } } : {}), projectSkills: skillsHost.projectSkills(bot, threadId, instance, ownEngineSetup), chatBackups: (why) => chatBackups(quotaSwitchEnabled() ? limitTakeover.backups(bot.id, { instanceId, model }, why === "limit" ? "engine" : "provider", approvalModeFor(liveBot ?? bot), threadId) : startupBackups(ownBackups(), cfg.automaticRecovery), (id) => registry.get(id), engineName, instanceId),
       });
       const quickRoute = route.quickModel ? { model, own: bot.modelSelection, onFallback: () => store.patchMessage(threadId, userMessage.id, { quickModel: undefined }) } : undefined;
       const dispatch = await guardTurnDispatch(contextOverflow.sendTurn({

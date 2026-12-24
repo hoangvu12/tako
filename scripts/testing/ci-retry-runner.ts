@@ -13,7 +13,8 @@ const list = retriesInCi() ? safeRetryList() : [];
 
 function safeRetryList() {
   try {
-    return loadRetryList();
+    const today = new Date().toISOString().slice(0, 10);
+    return loadRetryList().filter((entry) => entry.expires >= today);
   } catch (error) {
     const message = `the flaky-test list could not be read, so no test is retried: ${String(error)}`;
     console.warn(`ci-retry-runner: ${message}`);
@@ -41,7 +42,7 @@ export default class CiRetryRunner extends VitestTestRunner {
     if (retries > 0 && test.result?.state === "fail") this.exhausted.add(test.file.filepath);
     const log = process.env.DUSK_VITEST_RETRY_LOG;
     if (retries === 0 || !log || test.type !== "test") return;
-    const line = { ...testIdentity(this.config.root, test), retries, state: test.result?.state, platform: process.platform };
+    const line = { ...testIdentity(this.config.root, test), retries, state: test.result?.state, error: test.result?.errors?.[0]?.message, platform: process.platform };
     try {
       appendFileSync(log, `${JSON.stringify(line)}\n`);
     } catch (error) {
