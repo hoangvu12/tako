@@ -34,7 +34,7 @@ import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import { deciderConfigSchema, type DeciderConfig } from "./decider/config.ts";
 import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
-import { browserEngineConfigSchema, isValidCdpTarget, type BrowserEngineConfig } from "./browser/config.ts";
+import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
 import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
 export * from "./local-vm-settings.ts";
 
@@ -84,13 +84,12 @@ const browserProfileSchema = z.object({
   // Lowercase only: Chromium partition directories collide on case-insensitive filesystems.
   id: z.string().regex(BROWSER_PROFILE_ID).refine((id) => id !== "guest", "guest is reserved"),
   name: z.string().trim().min(1).max(40),
-  /** "chrome" uses the person's own running Chrome (My Chrome); absent is the built-in browser. */
-  browser: z.literal("chrome").optional(),
 }).strict();
 const legacyBrowserProfileSchema = z.object({
   id: z.string().regex(LEGACY_BROWSER_PROFILE_ID).refine((id) => id !== "guest", "guest is reserved"),
   name: z.string().trim().min(1).max(40),
   partitionId: z.string().regex(LEGACY_BROWSER_PROFILE_ID).refine((id) => id !== "guest", "guest is reserved").optional(),
+  /** 0.2.49 and before: the profile was the person's own Chrome. */
   browser: z.literal("chrome").optional(),
 }).strict();
 
@@ -178,7 +177,6 @@ function migrateStoredBrowserProfiles(
     const id = canonicalIds[index]!;
     const partitionId = effectivePartitions[index]!;
     const migrated: BrowserProfile = { id, name: profile.name };
-    if (profile.browser) migrated.browser = profile.browser;
     if (partitionId !== id) migrated.partitionId = partitionId;
     if (!aliases.has(profile.id)) aliases.set(profile.id, id);
     return migrated;
@@ -528,17 +526,21 @@ export function parseStoredConfig(value: JsonValue): AppConfig {
   return parsed.data;
 }
 
-export function loadBrowserProfileIdAliases(): ReadonlyMap<string, string> {
+function browserProfilesOnDisk(): z.output<typeof legacyBrowserProfilesSchema> {
   try {
-    const document = z.object({ browserProfiles: legacyBrowserProfilesSchema.optional() }).safeParse(
+    const document = z.object({ browserProfiles: legacyBrowserProfilesSchema.default([]) }).safeParse(
       parseJson(readFileSync(join(DATA_DIR, "config.json"), "utf8")),
     );
-    if (!document.success || !document.data.browserProfiles) return new Map();
-    return migrateStoredBrowserProfiles(document.data.browserProfiles).aliases;
+    return document.data?.browserProfiles ?? [];
   } catch {
-    return new Map();
+    return [];
   }
 }
+
+export const loadBrowserProfileIdAliases = (): ReadonlyMap<string, string> => migrateStoredBrowserProfiles(browserProfilesOnDisk()).aliases;
+
+/** The stored profiles that were the person's own Chrome, until the next save. */
+export const loadOwnChromeProfileIds = (): ReadonlySet<string> => new Set(browserProfilesOnDisk().filter(({ browser }) => browser).map(({ id }) => id));
 
 export function parseConfigPatch(value: JsonValue): ConfigPatch {
   if (value && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "box")) {
@@ -554,11 +556,6 @@ export function parseConfigPatch(value: JsonValue): ConfigPatch {
 export function vpsSshAlias(cfg: AppConfig): string | null {
   if (isValidSshAlias(cfg.vps?.sshAlias)) return cfg.vps.sshAlias;
   return vpsIsThisServer() ? THIS_SERVER_VPS : null;
-}
-
-/** Revalidated because the value is forwarded into a child process environment. */
-export function browserEngineAttachCdpUrl(cfg: AppConfig): string | null {
-  return isValidCdpTarget(cfg.browserEngine?.attachCdpUrl) ? cfg.browserEngine.attachCdpUrl : null;
 }
 
 export function mcpCallTimeoutMinutes(cfg: AppConfig): number {

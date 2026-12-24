@@ -9,10 +9,11 @@ import { afterEach, expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { botAddress, openBrowsers } from "./address.ts";
+import { botAddress, endRelay, openBrowsers } from "./address.ts";
 import { NativeMessages } from "./native-messages.ts";
 
 const RELAY = fileURLToPath(new URL("./relay.ts", import.meta.url));
+const BUILD = "a1b2c3";
 const PAINTER = { id: "bot-1", name: "Painter / 1" };
 const WRITER = { id: "bot-2", name: "Writer" };
 
@@ -27,9 +28,12 @@ function folderForAddresses(): string {
   return folder;
 }
 
+const startRelay = (folder: string) => spawn(process.execPath, [RELAY], { env: { ...process.env, BROWSER_RELAY_DIR: folder, BROWSER_EXTENSION_BUILD: BUILD }, stdio: ["pipe", "pipe", "inherit"] });
+const hello = (build: string) => ({ hello: { browser: "chrome", instance: "profile1", build, userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
+
 /** The person's browser with one open tab of each bot, as its extension answers for it. */
 async function openBrowserIn(folder: string) {
-  const relay = spawn(process.execPath, [RELAY], { env: { ...process.env, BROWSER_RELAY_DIR: folder }, stdio: ["pipe", "pipe", "inherit"] });
+  const relay = startRelay(folder);
   const received: Command[] = [];
   const extension = new NativeMessages(relay.stdout, relay.stdin, (message) => {
     const command = message.m as Command | undefined;
@@ -37,7 +41,7 @@ async function openBrowserIn(folder: string) {
     received.push(command);
     const result = command.method === "Target.getTargets" ? { targetInfos: [{ targetId: `tab of ${command.bot}`, type: "page" }] }
       : command.method === "Target.attachToTarget" ? { sessionId: command.params.targetId } : {};
-    extension.send({ c: message.c, m: { id: command.id, result } });
+    extension.send({ to: [message.c], m: { id: command.id, result } });
   });
   const close = async () => {
     if (relay.exitCode !== null) return;
@@ -45,9 +49,9 @@ async function openBrowserIn(folder: string) {
     await once(relay, "exit");
   };
   cleanups.push(close);
-  extension.send({ hello: { browser: "chrome", instance: "profile1", userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
+  extension.send(hello(BUILD));
   while (!openBrowsers(folder).length) await sleep(20);
-  return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ c: 1, m: message }), close };
+  return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ to: [1], m: message }), close };
 }
 
 async function connect(address: string) {
@@ -66,7 +70,7 @@ async function connect(address: string) {
     waiting.set(++id, resolve);
     socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
-  return { call, events };
+  return { call, events, socket };
 }
 
 async function refused(address: string, options: WebSocket.ClientOptions = {}): Promise<number | undefined> {
@@ -92,6 +96,63 @@ it("shows a bot its own tabs only", async () => {
   expect(events).toEqual([{ method: "Target.targetCreated", params: { targetInfo: { targetId: "own" } } }]);
 });
 
+it("lets a page do what the bots' tools need, and nothing that reaches the person's cookies or storage", async () => {
+  const { address, received } = await openBrowserIn(folderForAddresses());
+  const { call } = await connect(botAddress(address, PAINTER));
+  const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+
+  expect((await call("Page.navigate", { url: "https://example.com/" }, sessionId)).error).toBeUndefined();
+  for (const method of ["Network.getCookies", "Network.setCookie", "Network.setCookies", "Network.deleteCookies", "Network.getAllCookies", "Storage.clearDataForOrigin", "Storage.getCookies", "Page.setDownloadBehavior", "Target.getTargets", "Browser.close"]) {
+    expect((await call(method, {}, sessionId)).error?.message).toBe(`${method} is not available in the person's browser`);
+  }
+  expect(received.map(({ method }) => method).filter((method) => /^(Network|Storage|Browser|Page)/.test(method))).toEqual(["Page.navigate"]);
+});
+
+it("ends a connection that sends something else than commands, and only that one", async () => {
+  const { address } = await openBrowserIn(folderForAddresses());
+  const [broken, other] = [await connect(botAddress(address, PAINTER)), await connect(botAddress(address, WRITER))];
+
+  for (const nonsense of ["not json", "null", "{}"]) {
+    const { socket } = await connect(botAddress(address, PAINTER));
+    socket.send(nonsense);
+    await once(socket, "close");
+  }
+  for (const { call } of [broken, other]) expect((await call("Browser.getVersion")).result).toMatchObject({ product: "Chrome/159.0.0.0" });
+});
+
+it("ends all of a bot's connections when one of them closes the browser, and no other bot's", async () => {
+  const { address } = await openBrowserIn(folderForAddresses());
+  const [engine, watch, other] = [await connect(botAddress(address, PAINTER)), await connect(botAddress(address, PAINTER)), await connect(botAddress(address, WRITER))];
+  const ended = [engine, watch].map(({ socket }) => once(socket, "close"));
+
+  void watch.call("Browser.close");
+  await Promise.all(ended);
+  expect((await other.call("Browser.getVersion")).result).toMatchObject({ product: "Chrome/159.0.0.0" });
+});
+
+it("ends a bot's connection when the person stops the bot in their browser", async () => {
+  const { address, tell } = await openBrowserIn(folderForAddresses());
+  const { call, events, socket } = await connect(botAddress(address, PAINTER));
+  const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+  const ended = once(socket, "close");
+
+  tell({ method: "Tako.stopped", params: {} });
+  tell({ method: "Target.detachedFromTarget", params: { sessionId, reason: "canceled_by_user" } });
+  await ended;
+  expect(events).toEqual([{ method: "Tako.stopped", params: {} }]);
+});
+
+it("attaches a bot's tabs, open ones and new ones, to a connection that asks for it", async () => {
+  const { address, tell } = await openBrowserIn(folderForAddresses());
+  const { call, events } = await connect(botAddress(address, PAINTER));
+
+  await call("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+  tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "new tab", type: "page" } }, bot: PAINTER.id });
+  tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "other", type: "page" } }, bot: WRITER.id });
+  const attached = () => events.flatMap((event) => (event as { method: string }).method === "Target.attachedToTarget" ? [(event as { params: { sessionId: string } }).params.sessionId] : []);
+  await expect.poll(attached).toEqual(["tab of bot-1", "new tab"]);
+});
+
 it("lets nobody in without the bot's own key, nor any web page", async () => {
   const { address } = await openBrowserIn(folderForAddresses());
   const right = botAddress(address, PAINTER);
@@ -111,4 +172,24 @@ it("is at the same address when the browser opens again, and at none while it is
 
   const again = await openBrowserIn(folder);
   expect(botAddress(again.address, PAINTER)).toBe(botAddress(first.address, PAINTER));
+});
+
+it("has an extension of another version of the app reload itself, and takes no bot for it", async () => {
+  const folder = folderForAddresses();
+  const relay = startRelay(folder);
+  cleanups.push(() => relay.kill());
+  const told: unknown[] = [];
+  const extension = new NativeMessages(relay.stdout, relay.stdin, (message) => told.push(message));
+  extension.send(hello("an older one"));
+  await expect.poll(() => told).toEqual([{ reload: true }]);
+  expect(openBrowsers(folder)).toEqual([]);
+});
+
+it("ends when the app says so, and for nobody without the key", async () => {
+  const folder = folderForAddresses();
+  const { address } = await openBrowserIn(folder);
+  await endRelay({ ...address, secret: "0".repeat(64) });
+  expect(openBrowsers(folder)).toHaveLength(1);
+  await endRelay(address);
+  await expect.poll(() => openBrowsers(folder)).toEqual([]);
 });

@@ -225,7 +225,7 @@ describe("the Chrome launcher", () => {
     await chrome.started("bot-1", headless(chrome.path));
     expect(attached.ensure).toHaveBeenCalledExactlyOnceWith("bot-1", headless(chrome.path), { ...identity("155"), acceptLanguage: "pt-BR,pt,en-US,en" });
     await chrome.started("bot-2", { command: "/engine/agent-browser", env: { AGENT_BROWSER_EXECUTABLE_PATH: chrome.path } });
-    await chrome.started("bot-3", { command: "/engine/agent-browser", env: { ...headless(chrome.path).env, AGENT_BROWSER_AUTO_CONNECT: "1" } });
+    await chrome.started("bot-3", { command: "/engine/agent-browser", env: { ...headless(chrome.path).env, AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } });
     await chrome.started("bot-4", headless("/bundle/chrome-headless-shell"));
     expect(attached.ensure).toHaveBeenCalledOnce();
     chrome.stopped("bot-1");

@@ -144,3 +144,8 @@ export class PurchaseGate {
 
 /** One per server: a browser session belongs to one bot profile, and confirm_purchase grants by that session. */
 export const purchaseGate = new PurchaseGate();
+
+/** What a call that would finish a purchase is told; `evaluate` runs a script on the page the call is for. */
+export async function purchaseRefusal(session: string, { name, arguments: args }: { name: string | undefined; arguments: unknown }, evaluate: (script: string) => Promise<unknown>): Promise<string | null> {
+  return purchaseGate.check(session, name, await withPointNames(name, args, async (x, y) => pointName(await evaluate(pointNameScript(x, y)).catch(() => null))));
+}

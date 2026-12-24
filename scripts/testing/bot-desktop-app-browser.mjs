@@ -36,7 +36,6 @@ try {
   browser = await host.browserIntegration(bot.id, undefined, turn);
   assert.ok(browser);
   assert.equal(browser.spec.env.AGENT_BROWSER_CDP, endpoint);
-  assert.equal(browser.spec.env.AGENT_BROWSER_AUTO_CONNECT, undefined);
   assert.equal(browser.spec.env.AGENT_BROWSER_RESTORE_SAVE, "never");
   const driverTools = JSON.parse(driverToolsJson);
   const filtered = driverTools.filter(name => listsComputerTool(name, Boolean(browser.integration)));

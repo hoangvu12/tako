@@ -1,0 +1,247 @@
+import { createHash } from "node:crypto";
+import type { ServerResponse } from "node:http";
+import { resolve } from "node:path";
+
+import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, prepareBrowserSessionState } from "../../browser-engine.ts";
+import { BrowserLive } from "../../browser-live.ts";
+import { relayCommand, relayDevTools, relayPorts, relayTarget } from "../../browser-relay.ts";
+import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
+import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
+import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
+import { uploadableFiles } from "../../browser-upload.ts";
+import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
+import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
+import { augmentedPath } from "../../env-path.ts";
+import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
+import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
+import { agentBrowserProgram } from "../agent-browser-program.ts";
+import type { PersonsDesktop } from "../extension-setup/extension-setup.ts";
+import { botAddress, type OpenBrowser } from "./address.ts";
+import type { TabAction, TabView } from "./device-tab-view.ts";
+import { uploadsOf } from "./device-uploads.ts";
+
+const CONNECT_MS = 5_000;
+const CLOSE_MS = 5_000;
+const CLOSE_TOOL = "agent_browser_close";
+const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
+
+const EDGE_ASKS = 'When Edge starts, it may ask the person to turn off developer mode. Tell them now to choose "Not now": "Turn off" switches off Tako\'s extension, and you can\'t work in their browser without it.';
+const SETUP_CUT_OFF = "Adding Tako's extension to the person's browser was cut off, so nothing ran.";
+const NO_TAB = "You have no tab open in the person's browser, so nothing ran. Tabs from earlier close some minutes after you stop using them. Open the page you need with agent_browser_open.";
+const CLOSED = "Your tabs in the person's browser are closed.";
+const NOT_THERE = "The bot isn't working in this browser now.";
+
+class NothingRan extends Error {}
+
+interface Engine { spec: BrowserSpawnSpec; tabs: Cdp }
+interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean; downloads: ReturnType<typeof downloadsOf> }
+
+const shortHash = (text: string, length: number) => createHash("sha256").update(text).digest("hex").slice(0, length);
+
+/** What a chat's tabs download, for the chat's next answer. */
+function downloadsOf() {
+  const running = new Map<unknown, unknown>();
+  const ended: string[] = [];
+  return {
+    hear({ method, params = {} }: CdpEvent): void {
+      if (method === "Browser.downloadWillBegin") running.set(params.guid, params.suggestedFilename);
+      if (method !== "Browser.downloadProgress" || params.state === "inProgress") return;
+      ended.push(params.filePath ? `Downloaded on this computer: ${params.filePath}. attach_file gives it to the person.` : `The download of ${running.get(params.guid)} didn't finish.`);
+      running.delete(params.guid);
+    },
+    news: () => [...ended.splice(0), ...[...running.values()].map((name) => `${name} is still downloading.`)],
+  };
+}
+
+/** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
+ * extension's relay. */
+export function createDeviceBrowser({ dataDir, personsBrowser }: {
+  dataDir: string;
+  personsBrowser: {
+    /** The browser the person uses, when it is open and has the extension. */
+    connected(desktop: PersonsDesktop): Promise<OpenBrowser | null>;
+    /** Opens it and puts the extension in it. An error's message is what the bot is told. */
+    setUp(signal: AbortSignal, desktop: PersonsDesktop): Promise<OpenBrowser>;
+  };
+}) {
+  const sessions = `open-${shortHash(resolve(dataDir), 8)}-`;
+  const works = new Map<string, Work>();
+  const lettingGo = new Map<string, Promise<void>>();
+  const browserOf = new Map<string, OpenBrowser>();
+  /** Why there is no browser for a chat, until its turn is over: the setup isn't tried twice in one turn. */
+  const notSetUp = new Map<string, string>();
+  const hearAboutEdge = new Set<string>();
+  let lastFailure: Error | null = null;
+  let tellStopped: (chats: string[]) => void = () => {};
+
+  const runtime = new BrowserRuntime({
+    callBudgetMs: HARNESS_CALL_BUDGET_MS - 30_000,
+    relayCommand,
+    closeBrowser: async (session) => {
+      const engine = await works.get(session)?.engine;
+      if (!engine) return false;
+      await closeTabs(engine);
+      return closeEngine(session, engine.spec);
+    },
+  });
+  const live = new BrowserLive({ runtime, devTools: relayDevTools });
+
+  const sessionOf = (chat: string) => sessions + shortHash(chat, 12);
+  const closeEngine = (session: string, { command, env }: BrowserSpawnSpec) => closeBrowserSession(command, browserRuntimeEnv({ ...env, AGENT_BROWSER_SESSION: session }), CLOSE_MS);
+  const tabsOf = async ({ tabs }: Engine) => (await tabs.send("Target.getTargets")).targetInfos as Array<{ targetId: string }>;
+
+  async function closeTabs(engine: Engine): Promise<void> {
+    for (const { targetId } of await tabsOf(engine)) await engine.tabs.send("Target.closeTarget", { targetId });
+  }
+
+  async function start(work: Work, botName: string): Promise<Engine> {
+    await lettingGo.get(work.session);
+    const browser = browserOf.get(work.chat);
+    if (!browser) throw new NothingRan(notSetUp.get(work.chat) ?? NO_TAB);
+    const program = await agentBrowserProgram();
+    if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
+    const address = botAddress(browser, { id: work.chat, name: botName });
+    const spec = agentBrowserIntegration({
+      binaryPath: program.binaryPath, session: work.session, encryptionKey: browserEngineEncryptionKey(),
+      env: { ...process.env, PATH: augmentedPath() }, attach: { cdpUrl: address },
+    });
+    await prepareBrowserSessionState(program.binaryPath, work.session, { env: spec.env, persistent: false });
+    const tabs = await connectCdp(address, CONNECT_MS, {
+      event: (event) => {
+        if (event.method === "Tako.stopped") tellStopped([work.chat]);
+        work.downloads.hear(event);
+      },
+      closed: () => void letGo(work),
+    });
+    try { await tabs.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }); }
+    catch (error) {
+      tabs.close();
+      throw error;
+    }
+    return { spec, tabs };
+  }
+
+  function workOf(chat: string, botName: string): Work {
+    const session = sessionOf(chat);
+    const known = works.get(session);
+    if (known) return known;
+    const work = { chat, session, began: false, downloads: downloadsOf() } as Work;
+    work.engine = start(work, botName);
+    works.set(session, work);
+    work.engine.catch(() => { if (works.get(session) === work) works.delete(session); });
+    return work;
+  }
+
+  async function end({ session, engine }: Work): Promise<void> {
+    const started = await engine.catch(() => null);
+    if (!started) return;
+    await started.tabs.send("Browser.close").catch(() => undefined);
+    await closeEngine(session, started.spec);
+    await runtime.close(session);
+  }
+
+  async function letGo(work: Work | undefined): Promise<void> {
+    if (!work || works.get(work.session) !== work) return;
+    const { session } = work;
+    works.delete(session);
+    browserOf.delete(work.chat);
+    live.closeForSession(session);
+    const gone = end(work);
+    lettingGo.set(session, gone);
+    await gone;
+    if (lettingGo.get(session) === gone) lettingGo.delete(session);
+  }
+
+  async function closeChat(chat: string): Promise<boolean> {
+    const work = works.get(sessionOf(chat));
+    if (!work) return false;
+    await closeTabs(await work.engine);
+    await letGo(work);
+    return true;
+  }
+
+  async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
+    if (tool === BROWSER_UPLOAD_TOOL) {
+      const files = uploadableFiles(args.files, [uploadsOf(dataDir, chat)]);
+      if ("error" in files) return inWords(files.error);
+    }
+    const work = workOf(chat, botName);
+    const engine = await work.engine.catch((error: Error) => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); });
+    if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
+    if (tool === CLOSE_TOOL || tool === RESTART_TOOL) {
+      await closeChat(chat);
+      return { content: [{ type: "text", text: CLOSED }], isError: false };
+    }
+    work.began = true;
+    const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: args }, () => signal.throwIfAborted());
+    const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
+    const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.downloads.news()];
+    return { content: [...content, ...news.map((text) => ({ type: "text" as const, text }))], isError: isError === true };
+  }
+
+  const deviceBrowser: DeviceBrowser = {
+    async setupFor(chat, tool, desktop) {
+      const isThere = async () => {
+        const browser = await personsBrowser.connected(desktop);
+        if (browser) browserOf.set(chat, browser);
+        return browser !== null;
+      };
+      if (works.has(sessionOf(chat)) || notSetUp.has(chat) || await isThere() || !OPENS_A_TAB.has(tool)) return null;
+      const failedBefore = lastFailure;
+      return async (signal) => {
+        if (await isThere()) return;
+        // Another chat's setup may have failed while this one waited for its turn at the computer.
+        if (lastFailure === failedBefore) {
+          notSetUp.set(chat, SETUP_CUT_OFF);
+          try {
+            const browser = await personsBrowser.setUp(signal, desktop);
+            browserOf.set(chat, browser);
+            notSetUp.delete(chat);
+            if (browser.browser === "edge") hearAboutEdge.add(chat);
+            return;
+          } catch (error) {
+            signal.throwIfAborted();
+            lastFailure = error as Error;
+          }
+        }
+        notSetUp.set(chat, lastFailure!.message);
+      };
+    },
+    async call({ bot, chat }, tool, args, signal) {
+      const stopped = new Promise<never>((_resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); });
+      try {
+        return await Promise.race([run(chat, bot.name, tool, args, signal), stopped]);
+      } catch (error) {
+        if (error instanceof NothingRan) return inWords(error.message);
+        throw error;
+      }
+    },
+    async done(chat) {
+      notSetUp.delete(chat);
+      browserOf.delete(chat);
+      await letGo(works.get(sessionOf(chat)));
+    },
+    onStopped(listener) { tellStopped = listener; },
+  };
+
+  return {
+    ...deviceBrowser,
+    /** An engine of this data folder's, also one that outlived a crash. */
+    owns: (session: string) => session.startsWith(sessions),
+    inUse: (session: string) => works.has(session) || lettingGo.has(session),
+    async watch(chat: string, view: Omit<TabView, "chat">, res: ServerResponse): Promise<void> {
+      const session = sessionOf(chat);
+      const work = works.get(session);
+      const spec = work && (await work.engine).spec;
+      if (!spec || await relayPorts.attachedPort(relayTarget(spec, session)) === null) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+        res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message: NOT_THERE })}\n\n`);
+        return;
+      }
+      await live.open({ ...view, botId: chat, session, spec, res, isCurrent: () => works.get(session) === work });
+    },
+    act: (chat: string, action: Omit<TabAction, "chat">) => live.action({ ...action, botId: chat }),
+    /** Closes the chat's tabs and lets go of the browser; false when it wasn't working there. */
+    close: closeChat,
+  };
+}

@@ -351,12 +351,6 @@ describe("AccessSection Record browser steps", () => {
     (row.props.onChange as (on: boolean) => void)(true);
     expect(derived.patch).toHaveBeenCalledWith({ recordBrowserSteps: true });
   });
-
-  it("says the screenshots show the person's own Chrome when the bot uses it", () => {
-    fixture.config = { browserEngine: { myChrome: true }, browserProfiles: [{ id: "mine", browser: "chrome" }] } as unknown as Partial<ConfigStatus>;
-    expect(render(makeBot({ recordBrowserSteps: true, browserProfile: "mine" }), browserOn())).toContain("This bot uses your own Chrome, so the screenshots show your Chrome.");
-    expect(render(makeBot({ recordBrowserSteps: true }), browserOn())).not.toContain("your own Chrome");
-  });
 });
 
 describe("AccessSection per-app scopes", () => {

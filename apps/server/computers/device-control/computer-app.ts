@@ -7,6 +7,7 @@ type Missing = Extract<ComputerUnavailable, "no-app" | "unsupported">;
 
 const begun = z.enum(["go", "busy", "locked", "stopped"]);
 const appState = z.object({ unavailable: z.enum(["locked", "unsupported"]).nullable() });
+const defaultBrowser = z.object({ program: z.string().nullable() });
 
 export interface AppCall {
   call: string;
@@ -43,6 +44,10 @@ export function computerApp(app: Pick<DesktopApp, "ask" | "offers" | "onComputer
     },
     async unavailable(): Promise<z.infer<typeof appState>["unavailable"] | Missing> {
       return missing() ?? (await ask("state", {}, appState)).unavailable;
+    },
+    /** The program Windows opens links with. */
+    async defaultBrowser(): Promise<string | null> {
+      return missing() ? null : (await ask("default-browser", {}, defaultBrowser)).program;
     },
     onStopped: app.onComputerUseStopped,
   };

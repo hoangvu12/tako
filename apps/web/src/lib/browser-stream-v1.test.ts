@@ -69,8 +69,7 @@ describe("the v1 view in the stream's words", () => {
     expect(liveAction({ type: "tabSelect", tabId: "t2" })).toEqual({ type: "tab-select", tabId: "t2" });
     expect(liveAction({ type: "tabClose", tabId: "t2" })).toEqual({ type: "tab-close", tabId: "t2" });
     expect(liveAction({ type: "copy" })).toEqual({ type: "copy" });
-    expect(liveAction({ type: "restart" })).toEqual({ type: "restart" });
-    for (const unsupported of [{ type: "resize", width: 1, height: 1 }, { type: "zoom", factor: 2 }, { type: "probe", x: 1, y: 1 }, { type: "selectChoose", id: "s", index: 0 }] as const) {
+    for (const unsupported of [{ type: "resize", width: 1, height: 1 }, { type: "probe", x: 1, y: 1 }, { type: "selectChoose", id: "s", index: 0 }] as const) {
       expect(liveAction(unsupported)).toBeNull();
     }
   });

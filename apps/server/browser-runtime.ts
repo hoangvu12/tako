@@ -13,7 +13,7 @@ import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SETTLED_READS, type AgentBrowserCall } from "./browser/agent-browser-batch.ts";
 import { runSteps } from "./browser/batch.ts";
-import { BotDialogs, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
+import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -60,7 +60,7 @@ export function browserRuntimeEnv(overrides: Record<string, string | undefined>)
 }
 
 export function attachesToChrome(env: NodeJS.ProcessEnv): boolean {
-  return Boolean(env.AGENT_BROWSER_CDP || env.AGENT_BROWSER_AUTO_CONNECT);
+  return Boolean(env.AGENT_BROWSER_CDP);
 }
 
 export function ownsBrowserViewport(env: NodeJS.ProcessEnv): boolean {
@@ -308,8 +308,8 @@ export class BrowserRuntime {
   private onTiming?: (timing: BrowserTiming) => void;
   /** A bot of this session asked the person to sign in or pass a check: while they hold its browser, its calls are refused. */
   private signingIn: (session: string) => boolean;
-  /** What the bot is told when a site refuses sign-in in this automated browser, set by the host that knows about My Chrome. */
-  refusedSignIn: ((session: string) => string) | null = null;
+  /** What the bot is told when a site refuses sign-in in this automated browser. */
+  refusedSignIn: string | null = null;
 
   constructor({ closeBrowser, applyViewport, launch, relayCommand, steps, scrub, onTiming, signingIn, ...options }: Partial<BrowserRuntime["options"]> & { closeBrowser?: CloseBrowser; applyViewport?: ApplyViewport; launch?: BrowserLaunch; relayCommand?: RelayCommand; steps?: BrowserRuntime["steps"]; scrub?: (text: string) => string; onTiming?: (timing: BrowserTiming) => void; signingIn?: (session: string) => boolean } = {}) {
     this.signingIn = signingIn ?? (() => false);
@@ -608,8 +608,8 @@ export class BrowserRuntime {
         const relayed = method === "tools/call" && toolName !== undefined ? RELAYED_TOOLS.get(toolName) : undefined;
         const inLines = method === "tools/call" && toolName !== undefined ? agentBrowserTypeInLines(toolName, args) : null;
         const engineEnd = Date.now() + engineTimeoutMs;
-        const devTools = method === "tools/call" && this.relayCommand && !attachesToChrome(spec.env)
-          ? () => this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000).then((answer) => answer.data?.cdpUrl as string | undefined ?? null) : null;
+        const devTools = method === "tools/call" && this.relayCommand
+          ? async () => localDevToolsUrl(spec.env.AGENT_BROWSER_CDP) ?? (await this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000)).data?.cdpUrl as string | undefined ?? null : null;
         let result = method !== "tools/call" ? await entry.client.rpc(method, request, engineTimeoutMs) : await this.dialogs.during(session, params, devTools, async () => relayed
           ? this.relayTool(session, spec, relayed, args, engineTimeoutMs)
           : inLines
@@ -691,7 +691,7 @@ export class BrowserRuntime {
             ...(!observed ? { isError: true } : {}),
           };
         }
-        if (this.refusedSignIn && toolName && NAVIGATING.has(toolName) && refusesAutomatedSignIn(await pageUrl())) result = { ...withNote(result, this.refusedSignIn(session)) as object, signInRefused: true };
+        if (this.refusedSignIn && toolName && NAVIGATING.has(toolName) && refusesAutomatedSignIn(await pageUrl())) result = withNote(result, this.refusedSignIn);
         if (ctx && toolName !== undefined) this.threadTabs.refs.saw(session, ctx.threadId, toolName, args, result);
         const afterStarted = performance.now();
         const extra = call && stepState ? await this.steps!.after(call, result, stepState, phases.engineMs) : null;

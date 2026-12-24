@@ -16,6 +16,7 @@ import type { BotProfilePatch } from "./bot-profile.ts";
 import { peerAllowKey, type PeerAction } from "./peer-approval-key.ts";
 import { rebaseStoredFolders } from "./own-folders.ts";
 import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, loadBrowserProfileIdAliases } from "./config.ts";
+import { moveToTheOpenBrowser } from "./own-chrome-removal.ts";
 import * as mdb from "./message-db.ts";
 import { pruneScreenFrames } from "./screen-frames.ts";
 import { truncateLeaf } from "./truncate-branch.ts";
@@ -216,6 +217,7 @@ export class Store {
     const isBot = (id: string) => this.bots.some((bot) => bot.id === id);
     let botsMigrated = rebaseStoredFolders(this.bots, DATA_DIR, isBot);
     const browserProfileAliases = loadBrowserProfileIdAliases();
+    if (moveToTheOpenBrowser(this.bots)) botsMigrated = true;
     const chiefSectionsSeen = new Set<string>();
     for (const b of this.bots) {
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
@@ -234,12 +236,10 @@ export class Store {
           console.warn(`[bot-folder] could not create SOUL.md for ${b.id}: ${(e as Error).message}`);
         }
       }
-      if (b.browserProfile) {
-        const browserProfile = browserProfileAliases.get(b.browserProfile);
-        if (browserProfile && browserProfile !== b.browserProfile) {
-          b.browserProfile = browserProfile;
-          botsMigrated = true;
-        }
+      const browserProfile = b.browserProfile && browserProfileAliases.get(b.browserProfile);
+      if (browserProfile && browserProfile !== b.browserProfile) {
+        b.browserProfile = browserProfile;
+        botsMigrated = true;
       }
       if (b.cloudBackend !== "vps") {
         b.cloudBackend = "vps";

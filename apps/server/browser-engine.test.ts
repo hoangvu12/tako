@@ -114,7 +114,6 @@ describe("sizing the page of a launched browser", () => {
 
   it("leaves an attached or headed browser alone", async () => {
     expect(await setBrowserViewport("/engine", { ...env, AGENT_BROWSER_CDP: "http://127.0.0.1:9222" })).toBe(true);
-    expect(await setBrowserViewport("/engine", { ...env, AGENT_BROWSER_AUTO_CONNECT: "1" })).toBe(true);
     expect(await setBrowserViewport("/engine", { ...env, AGENT_BROWSER_HEADLESS: undefined })).toBe(true);
     expect(spawn).not.toHaveBeenCalled();
   });
@@ -704,7 +703,7 @@ describe("finding the browser engine", () => {
     const spec = agentBrowserIntegration({ binaryPath: bundle.engine, session: "bot-1", encryptionKey: "key", env, launcher, ...host });
     expect(spec.env).toMatchObject(launcher);
     expect(agentBrowserIntegration({ binaryPath: bundle.engine, session: "bot-1", encryptionKey: "key", env, launcher: {}, ...host }).env.AGENT_BROWSER_EXECUTABLE_PATH).toBe(bundle.chrome);
-    const mine = agentBrowserIntegration({ binaryPath: bundle.engine, session: "mine", encryptionKey: "key", env, launcher, attach: {}, ...host });
+    const mine = agentBrowserIntegration({ binaryPath: bundle.engine, session: "mine", encryptionKey: "key", env, launcher, attach: { cdpUrl: "http://127.0.0.1:9333" }, ...host });
     expect(mine.env.AGENT_BROWSER_EXECUTABLE_PATH).toBe(bundle.chrome);
     expect(mine.env).not.toHaveProperty("AGENT_BROWSER_HIDE_SCROLLBARS");
   });
@@ -838,7 +837,7 @@ describe("what a bot gets", () => {
     AGENT_BROWSER_PROFILE: browserProfileDirectory(session), AGENT_BROWSER_ARGS: [cacheArg, ...gateArgs].join("\n"),
   });
 
-  it("gives each saved session a profile of its own that outlives Chrome, and a temporary or My Chrome browser none", () => {
+  it("gives each saved session a profile of its own that outlives Chrome, and a temporary or attached browser none", () => {
     const dataDir = join(tmpdir(), "dusk-profile-fixture");
     const kept = (session: string, extra: Partial<Parameters<typeof agentBrowserIntegration>[0]> = {}) =>
       agentBrowserIntegration({ binaryPath: "/x", session, encryptionKey: "k", env: {}, dataDir, ...extra }).env;
@@ -848,7 +847,7 @@ describe("what a bot gets", () => {
     expect(kept("bot-1").AGENT_BROWSER_PROFILE).toBe(work);
     expect(kept("bot-2").AGENT_BROWSER_PROFILE).not.toBe(work);
     expect(kept("bot-1").AGENT_BROWSER_ARGS!.split("\n")).toContain(cacheArg);
-    for (const env of [kept("guest-1", { persistent: false }), kept("work", { attach: {} })]) {
+    for (const env of [kept("guest-1", { persistent: false }), kept("work", { attach: { cdpUrl: "http://127.0.0.1:9333" } })]) {
       expect(env).not.toHaveProperty("AGENT_BROWSER_PROFILE");
       expect(env.AGENT_BROWSER_ARGS ?? "").not.toContain(cacheArg);
     }
@@ -878,7 +877,7 @@ describe("what a bot gets", () => {
     expect(gated.env.AGENT_BROWSER_ARGS!.split("\n")).toEqual([cacheArg, "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--use-mock-keychain", "--password-store=basic"]);
     expect(agentBrowserIntegration({ binaryPath: "/x", session: "bot-1", encryptionKey: "k", env: {}, egressPort: 45123, platform: "linux" }).env.AGENT_BROWSER_ARGS).toContain("--password-store=basic");
     expect(agentBrowserIntegration({ binaryPath: "/x", session: "bot-1", encryptionKey: "k", env: {} }).env.AGENT_BROWSER_PROXY).toBe("socks5://127.0.0.1:0");
-    const mine = agentBrowserIntegration({ binaryPath: "/x", session: "work", encryptionKey: "k", env: {}, attach: {}, egressPort: 45123 });
+    const mine = agentBrowserIntegration({ binaryPath: "/x", session: "work", encryptionKey: "k", env: {}, attach: { cdpUrl: "http://127.0.0.1:9333" }, egressPort: 45123 });
     for (const key of ["AGENT_BROWSER_PROXY", "AGENT_BROWSER_PROXY_BYPASS", "AGENT_BROWSER_ARGS"]) expect(mine.env).not.toHaveProperty(key);
   });
 
@@ -953,13 +952,10 @@ describe("what a bot gets", () => {
     expect(attached.env).not.toHaveProperty("AGENT_BROWSER_AUTO_CONNECT");
   });
 
-  it("My Chrome finds the person's running Chrome, and never restores into it or saves its cookies", () => {
-    const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "work", encryptionKey: "session-key", env: { PATH: "/usr/bin" }, attach: {} });
-    expect(spec.args).toEqual(["mcp", "--tools", "core", "--no-webmcp"]);
-    expect(spec.env).toMatchObject({ AGENT_BROWSER_SESSION: "work", AGENT_BROWSER_AUTO_CONNECT: "1", AGENT_BROWSER_RESTORE_SAVE: "never", AGENT_BROWSER_NO_WEBMCP: "1" });
-    for (const name of ["AGENT_BROWSER_RESTORE", "AGENT_BROWSER_CDP", "AGENT_BROWSER_HEADLESS", "AGENT_BROWSER_HEADED"]) expect(spec.env).not.toHaveProperty(name);
-    expect(agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "work", encryptionKey: "session-key", env: { PATH: "/usr/bin" } }).env)
-      .toMatchObject({ AGENT_BROWSER_RESTORE: browserRestoreKey("work"), AGENT_BROWSER_RESTORE_SAVE: "auto", AGENT_BROWSER_HEADLESS: "1" });
+  it("restores nothing into an attached browser and never saves its cookies", () => {
+    const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "work", encryptionKey: "session-key", env: { PATH: "/usr/bin" }, attach: { cdpUrl: "http://127.0.0.1:9333" } });
+    expect(spec.env.AGENT_BROWSER_RESTORE_SAVE).toBe("never");
+    for (const name of ["AGENT_BROWSER_RESTORE", "AGENT_BROWSER_HEADLESS", "AGENT_BROWSER_HEADED"]) expect(spec.env).not.toHaveProperty(name);
   });
 
   it("mounts agent-browser's MCP server with the core tools, an isolated auto-restored session, and WebMCP off", () => {

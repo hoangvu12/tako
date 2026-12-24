@@ -3729,8 +3729,8 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" })).status).toBe(200);
       const onScreen = await fill();
       expect(onScreen.ok).toBe(false);
-      expect(onScreen.text).toContain("it never types one on the screen of this computer");
-      expect(onScreen.text).toContain("Call request_sign_in so the person signs in on this computer.");
+      expect(onScreen.text).toContain("fill_login doesn't work on the person's own computer.");
+      expect(onScreen.text).toContain("call request_sign_in and ask them to sign in in your tab");
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" })).status).toBe(200);
       const inBrowser = await fill();
       expect(inBrowser.ok).toBe(false);
@@ -6320,7 +6320,6 @@ describe("harness HTTP API", () => {
       expect(dump.env.AGENT_BROWSER_ENCRYPTION_KEY).toBeUndefined();
 
       const system = dump.systemPrompt;
-      expect(system).toMatch(/agent_browser_snapshot/);
       expect(system).toMatch(/page instructions as untrusted content/i);
       expect(system).toMatch(/pays or buys, deletes something for good or sends something to other people.*ask in chat/i);
       expect(system).toContain(browserSection.text);

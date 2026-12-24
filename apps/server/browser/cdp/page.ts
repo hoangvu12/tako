@@ -88,7 +88,7 @@ export class CdpPage implements ActionContext, WaitContext {
   #crashed = false;
   #devicePixelRatio: number | null = null;
   #documentStatus: { loaderId: string; status: number } | null = null;
-  #emulated: { width: number; height: number; zoom: number } | null = null;
+  #emulated: { width: number; height: number } | null = null;
 
   constructor(host: PageHost, session: CdpSession, info: TargetInfo) {
     this.#host = host;
@@ -279,21 +279,21 @@ export class CdpPage implements ActionContext, WaitContext {
     return result;
   }
 
-  /** The size the page is laid out at apart from its window's, and how many times larger it is drawn; null when it fills its window. */
-  get emulated(): { width: number; height: number; zoom: number } | null {
+  /** The size the page is laid out at apart from its window's; null when it fills its window. */
+  get emulated(): { width: number; height: number } | null {
     return this.#emulated;
   }
 
-  /** Lays the page out at `size` whatever its window's size, drawn `zoom` times larger, as DevTools' device mode does; null ends that. */
-  async emulateSize(size: { width: number; height: number } | null, zoom = 1): Promise<void> {
+  /** Lays the page out at `size` whatever its window's size, as DevTools' device mode does; null ends that. */
+  async emulateSize(size: { width: number; height: number } | null): Promise<void> {
     if (!size) {
       this.#emulated = null;
       await this.session.send("Emulation.clearDeviceMetricsOverride");
       return;
     }
     const ratio = await this.devicePixelRatio().catch(() => 1);
-    await this.session.send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: ratio * zoom, mobile: false });
-    this.#emulated = { width: size.width, height: size.height, zoom };
+    await this.session.send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: ratio, mobile: false });
+    this.#emulated = { width: size.width, height: size.height };
   }
 
   async devicePixelRatio(): Promise<number> {
@@ -337,7 +337,7 @@ export class CdpPage implements ActionContext, WaitContext {
         height: Math.max(1, Math.max(...ys) - Math.min(...ys)),
       };
     }
-    return captureScreenshot(this.session, (await this.devicePixelRatio()) * (this.#emulated?.zoom ?? 1), { ...options, ...(clip ? { clip } : {}) });
+    return captureScreenshot(this.session, await this.devicePixelRatio(), { ...options, ...(clip ? { clip } : {}) });
   }
 
   async evaluate(expression: string, options: EvaluateOptions = {}): Promise<unknown> {

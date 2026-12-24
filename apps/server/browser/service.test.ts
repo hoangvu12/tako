@@ -424,16 +424,10 @@ describe("a call the browser never answers", () => {
     expect(text(busy)).toContain("still busy with an earlier agent_browser_snapshot call");
   });
 
-  it("refuses a restart while bot work runs, and restarts on one blank tab", async () => {
-    const { service, call, text, backend } = setup();
+  it("restarts on one blank tab when the bot asks", async () => {
+    const { call, text, backend } = setup();
     await call("agent_browser_open", { url: "https://example.com/form" });
     await call("agent_browser_tabs", { action: "new", url: "https://example.com/two" });
-    backend.chrome.delay = (method) => (method === "Accessibility.getFullAXTree" ? 300 : 0);
-    const slow = call("agent_browser_snapshot");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    await expect(service.restart("bot-a", "local-owner")).rejects.toThrow(/busy/);
-    await slow;
-    backend.chrome.delay = () => 0;
     expect(text(await call("restart_browser"))).toContain("Browser restarted.");
     expect(backend.opened.at(-1)?.fresh).toBe(false);
     const after = JSON.parse(text(await call("agent_browser_status"))) as { tabs: unknown[] };
@@ -493,18 +487,15 @@ describe("browsers on one computer", () => {
     outputs.length = 0;
     expect(text(await call("agent_browser_status"))).toContain("Your browser sat unused and was closed to free memory");
     expect(backend.chromes).toHaveLength(2);
-    expect(outputs).toContain("awake");
     for (let waited = 0; !outputs.includes("frame") && waited < 1_000; waited += 10) await sleep(10);
     expect(outputs).toContain("frame");
     await viewer.close();
   });
 
-  it("counts a person's input through a view as use, never closes a browser a person holds, and starts it again when they ask", async () => {
+  it("counts a person's input through a view as use, and never closes a browser a person holds", async () => {
     const { service, call, target, backend } = setup();
     await call("agent_browser_open", { url: "https://example.com/form" });
-    const outputs: string[] = [];
     const viewer = await service.attachViewer(target, { owner: "local-owner", canOperate: true, maxWidth: 1280, maxHeight: 1280 }, (output) => {
-      outputs.push(output.type);
       if (output.type === "frame") output.ack();
     });
     await viewer.input({ type: "takeControl" });
@@ -519,10 +510,6 @@ describe("browsers on one computer", () => {
     expect(await service.closeIdle(20)).toEqual(["bot:a"]);
     await sleep(20);
     expect(backend.chromes).toHaveLength(1);
-    await viewer.input({ type: "wake" });
-    expect(backend.chromes).toHaveLength(2);
-    expect(outputs.slice(outputs.indexOf("asleep"))).toContain("awake");
-    expect(await service.closeIdle(20)).toEqual([]);
     await viewer.close();
   });
 
