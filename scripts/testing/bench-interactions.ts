@@ -58,8 +58,8 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
   const drag = async (edge: string, delta: number) => {
     const vertical = edge === "composer";
     for (let n=1; n<=20; n++) {
-      const position = () => page.evaluate<{x:number;y:number}>(`(() => { const r=document.querySelector('[data-${edge}-resize]').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()`);
-      const {x,y} = await position();
+      const position = () => page.evaluate<{x:number;y:number;height:number}>(`(() => { const r=document.querySelector('[data-${edge}-resize]').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2,height:document.querySelector('[data-tour=composer] textarea').offsetHeight} })()`);
+      const {x,y,height} = await position();
       const mouse = (type: string, shift: number) => page.send("Input.dispatchMouseEvent", {type, x:vertical ? x : x+shift, y:vertical ? y+shift : y, button:"left", buttons:type === "mouseReleased" ? 0 : 1, clickCount:1});
       const distance = n%2 ? delta : -delta;
       await measure(`${edge}-${n}`, async () => {
@@ -68,7 +68,7 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
         await mouse("mouseReleased",distance);
       }, 30);
       const end = await position();
-      const moved = vertical ? end.y-y : end.x-x;
+      const moved = vertical ? height-end.height : end.x-x;
       if (Math.abs(moved-distance)>3) throw new Error(`${edge} moved ${moved} instead of ${distance}`);
     }
   };
