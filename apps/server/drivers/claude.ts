@@ -403,6 +403,7 @@ export const STEERED_CONTINUATION_GRACE_MS = 2_000;
 /** How long a steered continuation may stay silent after its `init` (2.1.282 sends `status` within
  * milliseconds) before the turn closes on the held result. */
 export const STEERED_CONTINUATION_SILENCE_MS = 30_000;
+const DISPOSE_LIMIT_MS = 12_000;
 
 const fakeTimerScale = (name: string) => Number(process.env[name] ?? "1") || 1;
 const steerGraceScale = () => fakeTimerScale("FAKE_CLAUDE_STEER_GRACE_SCALE");
@@ -2074,8 +2075,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           await login.dispose();
         } finally {
           for (const { stop } of active.values()) stop();
+          const closed = Promise.all(Array.from(sessions.values(), (session) => session.closed));
           for (const threadId of Array.from(sessions.keys())) closeSession(threadId, "dispose");
           listeners.clear();
+          await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, DISPOSE_LIMIT_MS).unref())]);
         }
       },
     };
