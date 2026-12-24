@@ -190,6 +190,13 @@ def browser_owner(pid):
     return profile and profile[1].decode("ascii")
 
 
+def points_to(file, inodes):
+    try:
+        return os.readlink(file) in inodes
+    except OSError:
+        return False
+
+
 def browser_listeners(display):
     port = browser_port(display)
     inodes = set()
@@ -206,10 +213,11 @@ def browser_listeners(display):
         if not identity or (display > 1 and not browser_owner(identity["pid"])):
             continue
         try:
-            if any(os.readlink(fd) in inodes for fd in (path / "fd").iterdir()):
-                browsers.append(identity)
+            files = list((path / "fd").iterdir())
         except OSError:
-            pass
+            continue
+        if any(points_to(file, inodes) for file in files):
+            browsers.append(identity)
     return bool(inodes), browsers
 
 
