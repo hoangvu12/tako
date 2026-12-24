@@ -1,0 +1,118 @@
+name: ready
+
+# Hands a branch over: a push to ready/<name> checks that exact commit, and the
+# job "ready" is green only when every other job is. It never publishes.
+
+on:
+  push:
+    branches: ["ready/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ready-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./src/.github/actions/nightly-tree
+      - name: guards
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: node scripts/guards.mjs origin/main HEAD
+      - name: languages
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: pnpm i18n:check
+      - name: lint
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: pnpm lint
+      - name: types
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: pnpm typecheck:fast
+
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/nightly-tree
+      - working-directory: src
+        env:
+          DUSK_VITEST_SUBSET: rules
+          DUSK_VITEST_WORKERS: "4"
+        run: >-
+          vp test run
+          apps/web/src/locales/
+          apps/server/testing/ways-in/
+          apps/server/action-catalog/
+          apps/server/drivers/agents-catalog-wire.test.ts
+          apps/server/drivers/agents-bridge-wire.test.ts
+          scripts/ci-workflow.test.ts
+          scripts/testing/ci-retry-list.test.ts
+          scripts/testing/duration-sequencer.test.ts
+          scripts/testing/file-size-ratchet.test.ts
+          scripts/testing/host-e2e.test.ts
+          scripts/testing/index-route-ratchet.test.ts
+          scripts/testing/test-pattern-ratchet.test.ts
+
+  tests:
+    name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./src/.github/actions/nightly-tree
+      - name: the tests around the change
+        working-directory: src
+        env:
+          DUSK_VITEST_E2E: all
+          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          DUSK_VITEST_SUBSET: changed
+          DUSK_VITEST_WORKERS: "4"
+        run: |
+          git diff --name-only --no-renames --diff-filter=d origin/main...HEAD > "$RUNNER_TEMP/changed"
+          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
+          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
+            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then echo "No code changed."; exit 0; fi
+          vp test related --run "${files[@]}" --shard=${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests --reporter=default --reporter=github-actions
+      - if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+        run: node scripts/testing/ci-retry-summary.mjs
+
+  ready:
+    needs: [static, rules, tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success" ]

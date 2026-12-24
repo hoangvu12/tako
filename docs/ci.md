@@ -1,5 +1,8 @@
 # CI
 
+- `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
+  what the branch changed. A test that starts the whole server as its own program imports nothing, so only the full
+  suite runs it.
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `nightly.yml` runs every check, builds every package and, when asked to, publishes the release.
 
