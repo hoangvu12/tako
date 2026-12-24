@@ -6159,7 +6159,6 @@
   "connectApps.signIn.blocked": "The sign-in page was blocked. Open it again.",
   "connectApps.signIn.expired": "The sign-in ran out of time. Try again.",
   "connectApps.connectApp": "Connect {name}",
-  "connectApps.via.openAgain": "Open page again",
   "connectApps.account.word": "Account",
   "connectApps.account.choiceFailed": "Couldn't save that. Try again.",
   "connectApps.botsUse": "Account each bot uses",

@@ -3564,7 +3564,6 @@
   "connectApps.way.key": "你自己的金鑰",
   "connectApps.category.ai": "AI",
   "connectApps.connectApp": "連接 {name}",
-  "connectApps.via.openAgain": "再次開啟頁面",
   "connectApps.address.finishing": "正在完成登入…",
   "connectApps.address.help": "複製 {name} 最後停留頁面的完整網址，即使該頁面顯示錯誤。",
   "connectApps.address.label": "最後一個頁面的網址",

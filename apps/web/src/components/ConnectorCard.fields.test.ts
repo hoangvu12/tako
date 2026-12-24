@@ -3,8 +3,10 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
 import type { Message } from "@/state/store";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
+import { noteConnectedAccounts } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
 import { ConnectorCard } from "./ConnectorCard";
 
@@ -13,15 +15,16 @@ const listings = [
   { id: "imap", label: "IMAP", about: "", categories: [], ways: [{ kind: "key", fields: [field("host"), field("username"), field("password", "secret")] }], actions: 1 },
   { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
 ];
-let sent: Array<{ path: string; body: unknown }>, refuse: string | null, host: HTMLElement, root: Root;
+let sent: Array<{ path: string; body: unknown }>, refuse: string | null, connected: ConnectedAccount[], host: HTMLElement, root: Root;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   setLocale("en");
-  sent = []; refuse = null;
+  sent = []; refuse = null; connected = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path.endsWith("/api/connectors/apps")) return Response.json(listings);
+    if (path.endsWith("/api/connectors/accounts")) return Response.json({ accounts: connected });
     if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
     sent.push({ path, body: JSON.parse(String(init?.body)) });
     if (path.endsWith("/sign-in")) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
@@ -70,11 +73,13 @@ it("says that Gmail's sign-in opens in the browser", async () => {
   expect(host.textContent).toContain("Opens Gmail's sign-in in your browser.");
 });
 
-it("signs in again in the place of the account that stopped working, not to one more", async () => {
+it.each<[string, string[], { replaces?: string }]>([["in the place of the account that stopped working", ["a7"], { replaces: "a7" }], ["to a new account when that one was disconnected since", [], {}]])("signs in again %s", async (_, ids, place) => {
   vi.stubGlobal("open", () => null);
+  connected = ids.map((id) => ({ id, app: "gmail", label: "shop", way: "sign-in", connectedAt: 1, needsReconnect: true }));
+  noteConnectedAccounts(connected);
   await show("gmail", "Gmail", { alias: "shop", account: "a7" });
   await press("Connect");
-  expect(sent).toEqual([{ path: "/api/connectors/apps/gmail/sign-in", body: { label: "shop", replaces: "a7" } }]);
+  expect(sent).toEqual([{ path: "/api/connectors/apps/gmail/sign-in", body: { label: "shop", ...place } }]);
 });
 
 it("names the account once connected, unless it only repeats the app", async () => {

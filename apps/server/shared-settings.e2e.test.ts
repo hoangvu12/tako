@@ -1,9 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
+import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
+import type { AccountChoices } from "./connector-account-choice.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const ORDER_PREF = "duskbot.sidebarSectionOrder.v1";
@@ -11,6 +14,7 @@ const ORDER = JSON.stringify(["section:Research-7f3a", "builtin:bots", "order-ma
 const EMPTY_SECTION = "Research-7f3a";
 
 let linked: LinkedServers;
+let apps: FakeApps;
 let desktopD: LinkedServer;
 let laptopC: LinkedServer;
 let serverA: LinkedServer;
@@ -45,7 +49,8 @@ function filesUnder(dir: string): string[] {
 const holding = (server: LinkedServer, text: string) => filesUnder(server.dataDir).filter((path) => unlessGone(() => readFileSync(path, "utf8"))?.includes(text));
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"]);
+  apps = await startFakeApps();
+  linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir } });
   [desktopD, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api<HomeView>(desktopD, "/api/home", { method: "PUT", body: { home: desktopD.id } })).status).toBe(200);
   for (const server of [laptopC, serverA]) {
@@ -63,6 +68,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
+  await apps?.close();
 }, 60_000);
 
 it("a section order and sections changed on Laptop C are read back on Server A straight from Home", async () => {
@@ -83,12 +89,41 @@ it("a section order and sections changed on Laptop C are read back on Server A s
   expect(onHome).not.toContain("Clients");
 }, 60_000);
 
-it("a default account chosen on another device reaches Laptop C, where a bot that followed the one before keeps it", async () => {
-  expect((await api(laptopC, "/api/connectors/gmail/account-choice", { method: "PUT", body: { accountId: "mcp-studio" } })).status).toBe(200);
-  expect((await api(laptopC, "/api/settings-sync/values", { method: "PUT", body: { key: "app.gmail.account", value: "mcp-shop", at: Date.now() + 1_000 } })).body).toEqual({ ok: true });
-  const { body } = await api(laptopC, "/api/connectors/account-choices");
-  expect(body).toMatchObject({ defaults: { gmail: "mcp-shop" }, bots: { [writerId]: { gmail: "mcp-studio" } } });
-}, 30_000);
+describe("a default account chosen on another device reaches Laptop C", () => {
+  const choices = () => api<AccountChoices>(laptopC, "/api/connectors/account-choices").then((answer) => answer.body);
+  const writersPick = async (slug: string) => (await choices()).bots[writerId]?.[slug];
+  const takeDefault = async (slug: string, accountId: string) =>
+    expect((await api(laptopC, "/api/settings-sync/values", { method: "PUT", body: { key: `app.${slug}.account`, value: accountId, at: Date.now() + 1_000 } })).body).toEqual({ ok: true });
+
+  it("where a bot keeps the connected account it followed, until any device disconnects that account", async () => {
+    const connect = async (label: string) => {
+      const { status, body } = await api<{ account: ConnectedAccount }>(laptopC, "/api/connectors/apps/gmail/key", { method: "POST", body: { label, values: apps.key } });
+      expect(status, JSON.stringify(body)).toBe(200);
+      return body.account.id;
+    };
+    const studio = await connect("Studio");
+    await expect.poll(async () => (await choices()).defaults.gmail, { timeout: 20_000 }).toBe(studio);
+    const shop = await connect("Shop");
+    await takeDefault("gmail", shop);
+    expect((await choices()).defaults.gmail).toBe(shop);
+    expect(await writersPick("gmail")).toBe(studio);
+
+    expect((await api(serverA, `/api/connectors/accounts/${studio}`, { method: "DELETE" })).status).toBe(200);
+    await expect.poll(() => writersPick("gmail"), { timeout: 20_000 }).toBeUndefined();
+    expect((await choices()).defaults.gmail).toBe(shop);
+  }, 60_000);
+
+  it("where a bot keeps the app's own server it used, until that server is removed", async () => {
+    for (const name of ["linear", "linear-2"]) {
+      const { status, body } = await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.linear.app/mcp", enabled: false } });
+      expect(status, JSON.stringify(body)).toBeLessThan(300);
+    }
+    await takeDefault("mcp-linear", "linear-2");
+    expect(await writersPick("mcp-linear")).toBe("linear");
+    expect((await api(laptopC, "/api/mcp/servers/linear", { method: "DELETE" })).status).toBe(200);
+    expect(await writersPick("mcp-linear")).toBeUndefined();
+  }, 30_000);
+});
 
 it("keeps Home's section list and section order only in Home's data folder", async () => {
   for (const server of [laptopC, serverA]) {

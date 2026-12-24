@@ -39,7 +39,7 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
   );
 }
 
-export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
+function SignInRow({ listing, target = {}, connections, mark, onStop }: {
   listing: AppListing;
   target?: ConnectTarget;
   connections: SignInConnections;
@@ -47,6 +47,8 @@ export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
   onStop?: () => void;
 }) {
   const name = listing.label;
+  const [connect, openAgain, retry] = [t("connectors.action.connect"), t("connectors.card.openAgain"), t("connectApps.retry")];
+  const oneWidth = { "data-wide": "", widthReservedFor: [connect, openAgain, retry] };
   const flow = connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
   if (flow && flow.step !== "failed") {
     const hint = flow.popupBlocked ? <span role="alert">{t("connectApps.signIn.blocked")}</span>
@@ -55,7 +57,7 @@ export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
       <div data-app-sign-in="waiting">
         <ActionRow data-sign-in-row="" mark={mark} name={t("connectApps.signIn.waitingFor", { name })} hint={hint} tone={flow.popupBlocked ? "danger" : undefined}>
           <Pill label={t("common.cancel")} tone="quiet" onClick={connections.cancel} />
-          <Pill label={t("connectApps.via.openAgain")} tone={flow.popupBlocked ? "primary" : undefined} data-wide="" disabled={flow.step === "opening"} onClick={reopenAppSignIn} />
+          <Pill label={openAgain} tone={flow.popupBlocked ? "primary" : undefined} {...oneWidth} disabled={flow.step === "opening"} onClick={reopenAppSignIn} />
         </ActionRow>
         {flow.askAddress && <PasteAddress flow={flow} name={name} />}
       </div>
@@ -65,7 +67,7 @@ export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
     <ActionRow mark={mark} name={t("connectors.card.signInTo", { label: name })} tone={flow ? "danger" : undefined} data-sign-in-row="" data-app-sign-in={flow ? "failed" : "ready"}
       hint={flow ? <span role="alert">{flow.problem}</span> : t("connectApps.signIn.about", { name })}>
       {flow && onStop && <Pill label={t("common.cancel")} tone="quiet" onClick={onStop} />}
-      <Pill label={t(flow ? "connectApps.retry" : "connectors.action.connect")} tone="primary" data-wide="" disabled={connections.state === "unread"}
+      <Pill label={flow ? retry : connect} tone="primary" {...oneWidth} disabled={connections.state === "unread"}
         aria-label={flow ? undefined : t("connectApps.connectAria", { name })} onClick={() => connections.signIn(requestOf(listing, target))} />
     </ActionRow>
   );

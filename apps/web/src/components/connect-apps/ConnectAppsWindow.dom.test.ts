@@ -29,7 +29,7 @@ import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
-import { noteConnectedAccounts } from "@/lib/connected-apps";
+import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-apps";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -163,6 +163,7 @@ const draw = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() })); });
   await flush();
 };
+const comeBack = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); await flush(); };
 const comeBackWith = (code: string, from: { origin?: string; source?: unknown } = {}) => act(async () => {
   const event = new MessageEvent("message", { data: { code } });
   Object.defineProperties(event, { origin: { value: from.origin ?? RETURN_PAGE }, source: { value: from.source ?? popup } });
@@ -266,11 +267,21 @@ describe("the Connect Apps window", () => {
     expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/jira/key"]);
   });
 
-  it("keeps a token connected before to disconnect or to add one more to, with the list's way beside it", async () => {
-    withTokenApps({ accounts: [{ id: "a1a1a1a1a1a1a1a1", app: "jira", label: "Old board", server: "jira", via: "token", connectedAt: "2026-11-13T00:00:00Z" }], native: {} });
+  it("keeps a token connected before, takes one more beside it, and offers the list's way too", async () => {
+    const board = (id: string, label: string) => ({ id: id.repeat(16), app: "jira", label, server: `jira-${id}`, via: "token", connectedAt: "2026-11-13T00:00:00Z" });
+    const status = { accounts: [board("a", "Old board")], native: {} };
+    const added: unknown[] = [];
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/api/app-tokens/jira") { added.push(JSON.parse(String(init?.body))); status.accounts = [...status.accounts, board("b", "New board")]; }
+      return path.startsWith("/api/app-tokens") ? status : serve(path, init);
+    });
     await open({ kind: "detail", id: "jira" });
-    expect(button("Disconnect Old board")).toBeDefined();
-    expect(dialog().querySelector("[data-token-app='jira'] [data-add-account]")).not.toBeNull();
+    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-token-app='jira'] [data-add-account]")!.click(); });
+    const form = dialog().querySelector<HTMLFormElement>("[data-token-app='jira'] form")!;
+    for (const field of form.querySelectorAll("input")) await type(field, "acme");
+    await press("Connect", form);
+    expect(added).toEqual([{ fields: { site: "acme", email: "acme", token: "acme" } }]);
+    expect([button("Disconnect Old board"), button("Disconnect New board")]).not.toContain(undefined);
     await press("Other ways to connect");
     await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-way='key'] button")!.click(); });
     expect(labelled("API token")).not.toBeNull();
@@ -409,6 +420,19 @@ describe("the Connect Apps window", () => {
     expect(sideItem("Your apps").textContent).toBe("Your apps2");
   });
 
+  it("waits in the row of the account being signed in to again, also when that began in the list", async () => {
+    const server = (name: string) => ({ name, type: "http", url: "https://mcp.stripe.com", headerKeys: [], enabled: true, auth: "needs-sign-in" });
+    fixture.mcpServers = [server("stripe"), server("stripe-2")];
+    fixture.api.mockImplementation((path: string, init?: RequestInit) => path === "/api/mcp/servers/stripe/sign-in" ? new Promise(() => {}) : serve(path, init));
+    await open({ kind: "home" });
+    await press("Sign in again to Stripe");
+    await press("Open Stripe");
+    const row = (name: string) => dialog().querySelector(`[data-remote-account='${name}']`)?.textContent;
+    expect(row("stripe")).toContain("Waiting for Stripe");
+    expect(row("stripe-2")).toContain("Sign-in ran out");
+    expect(dialog().querySelector("[data-accounts]")?.textContent.match(/Waiting for Stripe/g)).toHaveLength(1);
+  });
+
   it("closes on Escape, and the search's Escape only clears it", async () => {
     searchField().focus();
     await type(searchField(), "sla");
@@ -513,7 +537,7 @@ describe("signing in to an app", () => {
     await press("Connect Asana", appRow("asana"));
     expect(alerts()).toEqual(["The sign-in page was blocked. Open it again."]);
     vi.stubGlobal("open", () => popup);
-    await press("Open page again");
+    await press("Open again");
     expect(alerts()).toEqual([]);
   });
 
@@ -526,7 +550,6 @@ describe("signing in to an app", () => {
   });
 
   describe("to an app that asks for fields first", () => {
-    const comeBack = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); await flush(); };
     const connectAs = async (subdomain: string) => { await type(labelled("Subdomain"), subdomain); await press("Connect"); };
 
     it("keeps what was typed for another try, also after leaving the page", async () => {
@@ -625,6 +648,17 @@ describe("an app's accounts", () => {
     expect(dialog().textContent, "what is left to do there, once it is gone here").toContain("Also remove Activepieces at Slack.");
   });
 
+  it("no longer says what is left to do at the app once it is connected again", async () => {
+    await open({ kind: "detail", id: "slack" });
+    await press("Disconnect Acme from Slack");
+    await press("Disconnect Acme from Slack");
+    await press("Connect Slack");
+    home.answer = { status: "connected", account: home.connect("slack") };
+    await comeBack();
+    expect(dialog().querySelector("[data-account='acc_slack']")).not.toBeNull();
+    expect(dialog().textContent).not.toContain("Also remove Activepieces at Slack.");
+  });
+
   it("asks in the phone app's own sheet before it disconnects there", async () => {
     document.documentElement.dataset.mobileApp = "ios";
     await open({ kind: "detail", id: "slack" });
@@ -646,23 +680,31 @@ describe("an app's accounts", () => {
       await open({ kind: "detail", id: "slack" });
     });
 
-    it("lets each bot and the ones made later pick one, and picking for the later ones moves nobody", async () => {
+    it("lets each bot pick one, and sends the pick for the ones made later as that and nothing more", async () => {
       expect(["Scout", "Pepper", "Basil"].map(uses), "the first one connected").toEqual(["Acme", "Acme", "Acme"]);
       await choose("Account Pepper uses for Slack", "Home");
       expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
+      home.sent = [];
       await choose(newBots, "Home");
-      await vi.waitFor(() => expect(home.choices.defaults).toEqual({ slack: "acc_2" }));
-      await flush();
       expect(picker(newBots).textContent).toBe("Home");
-      expect(["Scout", "Pepper", "Basil"].map(uses)).toEqual(["Acme", "Home", "Acme"]);
+      expect(home.sent).toEqual([{ path: "PUT /api/connectors/slack/account-choice", body: { accountId: "acc_2" } }]);
     });
 
     it("moves a bot off an account that goes, and says so first", async () => {
       await choose("Account Pepper uses for Slack", "Home");
       await press("Disconnect Home from Slack");
       expect(dialog().querySelector("[data-account='acc_2']")?.textContent).toContain("Pepper goes back to Acme.");
+      home.sent = [];
       await press("Disconnect Home from Slack");
-      expect(home.choices.bots.pepper).toEqual({});
+      expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_2", body: {} }]);
+      expect(dialog().textContent, "it was told where it goes").not.toContain("Its account is gone");
+    });
+
+    it("gives new bots the next account when the one they use goes", async () => {
+      await press("Disconnect Acme from Slack");
+      expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("Bots on it use Home from now on.");
+      await press("Disconnect Acme from Slack");
+      expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }, { path: "PUT /api/connectors/slack/account-choice", body: { accountId: "acc_2" } }]);
     });
 
     it("asks to pick again for a bot whose account is gone", async () => {
@@ -726,6 +768,17 @@ describe("connected apps that could not be read", () => {
     home.offline = false;
     await press("Try again");
     expect(labelled("Workspace")).toBeDefined();
+  });
+
+  it("says so too after a sign-in that failed, in place of its Try again", async () => {
+    await press("Connect Asana", appRow("asana"));
+    home.answer = { status: "failed", message: "Asana said no." };
+    await comeBack();
+    expect(alerts()).toEqual(["Asana said no."]);
+    home.offline = true;
+    await act(async () => { await preloadConnectedApps({ force: true }); });
+    expect(dialog().textContent).toContain("Home is offline");
+    expect(alerts()).toEqual([]);
   });
 
   it.each([["failed", () => { throw new ApiError("no", 500, {}); }], ["came back without a list", () => ({})]])("says it could not check when the read %s", async (_, answer) => {

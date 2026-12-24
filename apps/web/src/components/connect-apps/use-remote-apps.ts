@@ -76,12 +76,14 @@ export interface RemoteAccount {
   stale: boolean;
 }
 
+export interface RemoteSignIn { againTo?: string }
+
 export interface RemoteApps {
   apps: DirectoryApp[];
   /** The directory and the servers have answered (or failed): the list will not grow on its own any more. */
   settled: boolean;
   /** Apps signing in right now, each on its own: one slow sign-in never holds another row. */
-  busy: Record<string, true>;
+  busy: Record<string, RemoteSignIn>;
   /** Sign-ins the person came back from without finishing, or that were given up: their row says Retry, and Connect
    * starts a fresh sign-in in place of the one still out. */
   stalled: Record<string, true>;
@@ -109,7 +111,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
   const [appsSettled, setAppsSettled] = useState(() => directoryApps !== null);
   const [servers, setServersNow] = useState<McpServerListing[] | null>(() => serverLists.get(device) ?? null);
   const setServers = useCallback((next: McpServerListing[]) => { serverLists.set(device, next); setServersNow(next); }, [device]);
-  const [busy, setBusy] = useState<Record<string, true>>({});
+  const [busy, setBusy] = useState<Record<string, RemoteSignIn>>({});
   const [stalled, setStalled] = useState<Record<string, true>>({});
   const stalledIds = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
@@ -140,11 +142,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
     return all.find((server) => remoteConnection(app, server) === "connected") ?? all[0];
   };
 
-  const mark = (id: string, on: boolean) => setBusy((current) => {
-    const next: Record<string, true> = { ...current };
-    if (on) next[id] = true; else delete next[id];
-    return next;
-  });
+  const mark = (id: string, signIn: RemoteSignIn | null) => setBusy(({ [id]: _before, ...others }) => (signIn ? { ...others, [id]: signIn } : others));
 
   const stall = (id: string, on: boolean) => {
     if (stalledIds.current.has(id) === on) return;
@@ -163,7 +161,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
     }
     const controller = new AbortController();
     signIns.current.set(app.id, controller);
-    mark(app.id, true);
+    mark(app.id, { againTo: target.server });
     stall(app.id, false);
     setError(null);
     // left unfinished: back here a little while, the row offers Retry; a while longer, or past the link's life, it ends
@@ -200,7 +198,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
       if (!gaveUp && signIns.current.get(app.id) === controller) stall(app.id, false);
       if (signIns.current.get(app.id) === controller) {
         signIns.current.delete(app.id);
-        mark(app.id, false);
+        mark(app.id, null);
       }
     }
   };
@@ -208,7 +206,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
   const cancel = (id: string) => {
     signIns.current.get(id)?.abort();
     signIns.current.delete(id);
-    mark(id, false);
+    mark(id, null);
     stall(id, false);
   };
 
@@ -219,7 +217,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
   const byId = new Map(apps.map((app) => [app.id, app]));
   return {
     apps, error, stalled,
-    busy: Object.keys(stalled).length ? Object.fromEntries(Object.entries(busy).filter(([id]) => !stalled[id])) as Record<string, true> : busy,
+    busy: Object.keys(stalled).length ? Object.fromEntries(Object.entries(busy).filter(([id]) => !stalled[id])) : busy,
     settled: (appsSettled || directoryFailed) && servers !== null,
     clearError: () => setError(null),
     connection: (id) => { const app = byId.get(id); return app && servers ? remoteConnection(app, serverOf(app)) : "unknown"; },

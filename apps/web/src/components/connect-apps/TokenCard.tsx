@@ -5,9 +5,10 @@ import type { LocaleKey } from "@/locales";
 import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
 import { phoneApp } from "@/lib/store-app";
-import { tokenApp, type TokenAppId, type TokenField } from "../../../../../packages/shared/app-tokens";
+import { tokenApp, type TokenAccountView, type TokenAppId, type TokenField } from "../../../../../packages/shared/app-tokens";
 import { EmailCard } from "../EmailCard";
 import { Pill } from "./AppRow";
+import { OnComputer } from "./AppConnect";
 import { AccountRow, AddRow, Note } from "./detail-kit";
 import { StepGuide, type GuideStep } from "./StepGuide";
 import { gmailBoxes, type Mailboxes } from "./use-mailboxes";
@@ -20,7 +21,7 @@ const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
 
 /** One app connected with the person's own token or a sign-in to dusk bot's own app: its accounts, then a guide.
  * `preferToken` picks the token steps over a ready sign-in; the page's other ways switch it. */
-export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean }) {
+export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false, say }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean; say: (result: string | null) => void }) {
   const spec = tokenApp(app)!;
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -110,6 +111,13 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   ];
 
   const stop = () => { tokens.stopDevice(); setReplacing(undefined); setAdding(false); setError(null); };
+  const cancel = flow || replacing || adding ? stop : undefined;
+  const leaving = (going: TokenAccountView) => {
+    if (going.needsReconnect) return "";
+    const next = accounts.find((account) => account.id !== going.id && !account.needsReconnect);
+    return next ? t("connectApps.account.leaving.usual", { account: next.label }) : t("connectApps.account.leaving.last");
+  };
+  const tip = t("connectApps.account.leaving.key", { name: spec.label });
   return (
     <div data-token-app={app}>
       {accounts.length > 0 && (
@@ -117,7 +125,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
           {accounts.map((account) => (
             <AccountRow key={account.id} name={account.label} data-needs-sign-in={account.needsReconnect ? "" : undefined}
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")} tone={account.needsReconnect ? "warn" : undefined}
-              leaving={t("connectApps.account.leaving.key", { name: spec.label })} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => tokens.remove(account.id)}>
+              leaving={leaving(account)} tip={tip} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => tokens.remove(account.id).then(() => say(tip))}>
               {account.needsReconnect && replacing !== account.id && (
                 <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service: spec.label, account: account.label })} onClick={() => reconnect(account.id)} />
               )}
@@ -128,13 +136,12 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
       )}
       {guiding && (
         <Group>
-          {onComputer ? <Note>{t("connectApps.key.onComputer", { name: spec.label })}</Note>
-            : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />}
+          {onComputer ? <OnComputer name={spec.label} onCancel={cancel} /> : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />}
           {error && <Note tone="danger">{error}</Note>}
           {flow?.state === "waiting" && <Note>{t("tokenApps.device.waiting")}</Note>}
           {flow?.state === "failed" && <Note tone="danger">{flow.message ?? t("tokenApps.device.expired")}</Note>}
           {spec.native && !nativeReady && !byToken && <Note>{t("tokenApps.device.notReady")}</Note>}
-          {(flow || replacing || adding) && <div className="ca-row" data-one=""><Pill label={t("common.cancel")} onClick={stop} /></div>}
+          {cancel && !onComputer && <div className="ca-row" data-one=""><Pill label={t("common.cancel")} onClick={cancel} /></div>}
         </Group>
       )}
       {justConnected && accounts.length > 0 && !guiding && <p className="ca-foot" role="status" data-guide-finished="">{t("tokenApps.done", { name: spec.label })}</p>}

@@ -103,6 +103,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
   const signIn = useAppSignIn();
   const flow = !isMcp && signIn && signIn.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
   const { accounts, state } = useConnectedApps();
+  const accountGone = state === "ready" && !accounts.some((account) => account.id === connector.account);
+  const replaces = connector.account && !accountGone ? connector.account : undefined;
   const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
   useEffect(() => {
     if (!arrived || gone || connector.status === "connected") return;
@@ -121,7 +123,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
     setLocalError(null);
     if (!listing) { openApp(); return; }
     if (!connectsInOneClick(listing)) { setFilling(true); return; }
-    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}), ...(connector.account ? { replaces: connector.account } : {}) }, device);
+    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}), ...(replaces ? { replaces } : {}) }, device);
     if (!started) notSent(() => {});
   };
 
@@ -249,7 +251,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
       {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
       {form && (
         <div className="ca-embed">
-          <ConnectWay listing={form} way={signInWay(form) ? "sign-in" : "key"} target={{ label: connector.alias, replaces: connector.account ? { id: connector.account } : undefined }}
+          <ConnectWay listing={form} way={signInWay(form) ? "sign-in" : "key"} target={{ label: connector.alias, replaces: replaces ? { id: replaces } : undefined }}
             connections={{ state, flow, signIn: (request) => void startAppSignIn(request, device), cancel: cancelAppSignIn }} onDone={() => setFilling(false)} />
         </div>
       )}

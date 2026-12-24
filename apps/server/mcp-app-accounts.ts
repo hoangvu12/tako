@@ -7,16 +7,18 @@ export const appAccountSlug = (appId: string) => `mcp-${appId}`;
 const urlOf = (server: unknown): string | undefined =>
   server && typeof server === "object" && typeof (server as { url?: unknown }).url === "string" ? (server as { url: string }).url : undefined;
 
-/** Each catalog app's entries, in the order they were added, for apps that have more than one. */
-export function appAccountGroups(servers: Readonly<Record<string, unknown>>): Map<string, string[]> {
+/** Each catalog app's entries, in the order they were added. */
+export function serversByApp(servers: Readonly<Record<string, unknown>>): Map<string, string[]> {
   const groups = new Map<string, string[]>();
   for (const [name, server] of Object.entries(servers)) {
     const app = remoteMcpAppFor(urlOf(server));
     if (app) groups.set(app.id, [...(groups.get(app.id) ?? []), name]);
   }
-  for (const [id, names] of groups) if (names.length < 2) groups.delete(id);
   return groups;
 }
+
+export const appAccountGroups = (servers: Readonly<Record<string, unknown>>): Map<string, string[]> =>
+  new Map([...serversByApp(servers)].filter(([, names]) => names.length > 1));
 
 /** The entry of an app's accounts this bot uses. */
 export function chosenAppAccount(appId: string, names: readonly string[], botId: string, choices: Choices): string {

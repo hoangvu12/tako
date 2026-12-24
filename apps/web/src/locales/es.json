@@ -5421,7 +5421,6 @@
   "connectApps.signIn.blocked": "Se bloqueó la página de inicio de sesión. Ábrela de nuevo.",
   "connectApps.signIn.expired": "Se acabó el tiempo para iniciar sesión. Inténtalo de nuevo.",
   "connectApps.connectApp": "Conectar {name}",
-  "connectApps.via.openAgain": "Abrir la página de nuevo",
   "connectApps.account.word": "Cuenta",
   "connectApps.account.choiceFailed": "No se pudo guardar. Inténtalo de nuevo.",
   "connectApps.botsUse": "Cuenta que usa cada bot",

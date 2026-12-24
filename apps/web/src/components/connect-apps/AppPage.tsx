@@ -60,9 +60,16 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
   const accounts = listing ? connections.accountsOf(listing.id) : [];
   const vendorAccounts = vendor ? remote.accounts(vendor.id).filter((account) => account.signedIn || account.stale) : [];
   const flow = listing && connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
+  const tokenAccounts = entry.kind === "token" ? tokens.accounts(entry.id) : [];
+  const working = [...accounts, ...tokenAccounts].filter((account) => !account.needsReconnect).length + vendorAccounts.filter((account) => account.signedIn).length;
+  const [workingBefore, setWorkingBefore] = useState(working);
+  if (working !== workingBefore) {
+    setWorkingBefore(working);
+    if (working > workingBefore) setResult(null);
+  }
   const ways = apps.waysOf(entry);
   const offline = connections.state === "home-offline";
-  const unread = !flow && ways[0] !== "none" && (offline || (connections.state === "failed" && listing !== undefined));
+  const unread = (!flow || flow.step === "failed") && ways[0] !== "none" && (offline || (connections.state === "failed" && listing !== undefined));
   const showable = (key: WayKey) => apps.wayInUse(entry, key) && !(offline && isListWay(key));
   const main = ways.filter((key, index) => unread ? showable(key) : index === 0 || apps.wayInUse(entry, key));
   const others = unread ? [] : ways.filter((key) => !main.includes(key));
@@ -113,7 +120,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
         if (key === "own") return <div key={key}>{ownCard(entry, how)}</div>;
         if (key === "remote") {
           return vendor && vendorAccounts.length > 0 && vendor.auth !== "none"
-            ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={nearBots.filter((bot) => !bot.hidden)} busy={remote.busy[vendor.id] === true}
+            ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={nearBots.filter((bot) => !bot.hidden)} signIn={remote.busy[vendor.id]}
               onReconnect={(server) => void remote.connect(vendor, { server })} onAdd={(account) => void remote.connect(vendor, { account })}
               onCancel={() => remote.cancel(vendor.id)} onDisconnect={remote.disconnect} onGone={setResult} />
             : vendorAccounts.length > 0 ? (

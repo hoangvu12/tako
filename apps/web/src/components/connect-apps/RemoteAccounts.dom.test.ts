@@ -9,7 +9,7 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 import { RemoteAccounts } from "./AppAccounts";
 import type { Bot } from "@/state/store";
 import type { AccountChoices } from "./account-choices";
-import { needsReconnect, type RemoteAccount } from "./use-remote-apps";
+import { needsReconnect, type RemoteAccount, type RemoteSignIn } from "./use-remote-apps";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 
 let root: Root | undefined;
@@ -26,10 +26,10 @@ let choices: AccountChoices = { defaults: {}, bots: {} };
 const calls = { reconnect: [] as string[], add: [] as string[], cancelled: 0 };
 const bot = (id: string, name: string, patch: Partial<Bot> = {}) => ({ id, name, ...patch }) as Bot;
 
-async function mount(accounts: RemoteAccount[], bots = [bot("nova", "Nova")], busy = false) {
+async function mount(accounts: RemoteAccount[], bots = [bot("nova", "Nova")], signIn?: RemoteSignIn) {
   root ??= createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => {
-    root!.render(createElement(RemoteAccounts, { appId: "notion", name: "Notion", accounts, bots, busy, onGone: () => {}, onCancel: () => { calls.cancelled += 1; },
+    root!.render(createElement(RemoteAccounts, { appId: "notion", name: "Notion", accounts, bots, signIn, onGone: () => {}, onCancel: () => { calls.cancelled += 1; },
       onReconnect: (server) => calls.reconnect.push(server), onAdd: (account) => calls.add.push(account), onDisconnect: async () => {} }));
   });
   await flush();
@@ -69,18 +69,15 @@ describe("a vendor app's accounts", () => {
     expect(calls.reconnect).toEqual(["notion"]);
   });
 
-  it("can end a sign-in that is waiting for the browser, in the row it was started from", async () => {
-    const accounts = [{ name: "notion", signedIn: false, stale: true }, { name: "notion-2", account: "Work", signedIn: true, stale: false }];
-    await mount(accounts);
-    await act(async () => { button("Sign in again to Notion as Notion")!.click(); });
-    await mount(accounts, undefined, true);
+  it("can end a sign-in that is waiting for the browser, in the row of the account it is for", async () => {
+    await mount([{ name: "notion", signedIn: false, stale: true }, { name: "notion-2", account: "Work", signedIn: true, stale: false }], undefined, { againTo: "notion" });
     expect(document.querySelector("[data-remote-account='notion']")?.textContent).toContain("Waiting for Notion");
     await act(async () => { button("Cancel")!.click(); });
     expect(calls.cancelled).toBe(1);
   });
 
   it("can end the sign-in of one more account, which waits after the others", async () => {
-    await mount([{ name: "notion", signedIn: true, stale: false }], undefined, true);
+    await mount([{ name: "notion", signedIn: true, stale: false }], undefined, {});
     expect(document.querySelector("[data-remote-account='notion']")?.textContent).not.toContain("Waiting");
     expect(document.querySelector("[data-accounts]")?.textContent).toContain("Waiting for Notion");
     await act(async () => { button("Cancel")!.click(); });

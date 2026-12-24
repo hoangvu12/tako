@@ -193,6 +193,7 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
       if (!(ownPrefs() as readonly string[]).includes(name)) return refuse(400, "not a setting that follows the person");
       if (value !== null && value !== undefined && typeof value !== "string") return refuse(400, "a preference is text");
       if (typeof value === "string") state.ui[name] = value; else delete state.ui[name];
+      write(state);
     } else if (/^app\.[a-z0-9_-]{1,80}\.account$/u.test(key)) {
       if (!deps.appAccounts || (value !== null && value !== undefined && typeof value !== "string")) return refuse(400, "send an account id");
       try { await deps.appAccounts.set(key.slice(4, -8), typeof value === "string" ? value : null); } catch (error) { return refuse(400, (error as Error).message); }
@@ -209,7 +210,6 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
     if (!done.ok) return done;
     // the change made here is the one made there, at the time it was made there
     const after = read();
-    after.ui = state.ui;
     settle(after);
     after.seen[key] = { digest: settingDigest(key, current(after).get(key)), at: when };
     write(after);

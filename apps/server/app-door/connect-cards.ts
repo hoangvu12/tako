@@ -21,14 +21,20 @@ export interface ConnectCardDeps {
 
 const same = (a: string | undefined, b: string | undefined): boolean => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
+type ConnectMessage = Message & { connector: ConnectorCardData };
+
 const newestFirst = (one: ConnectedAccount, other: ConnectedAccount) => other.connectedAt - one.connectedAt;
 
-function accountFor(card: ConnectorCardData, accounts: readonly ConnectedAccount[]): ConnectedAccount | undefined {
+const signsBackIn = ({ at, connector }: ConnectMessage, account: ConnectedAccount, accounts: readonly ConnectedAccount[]) =>
+  accounts.some(({ id }) => id === connector.account) ? account.id === connector.account : account.connectedAt > at;
+
+function accountFor(message: ConnectMessage, accounts: readonly ConnectedAccount[]): ConnectedAccount | undefined {
+  const { connector: card } = message;
   return [...accounts].sort(newestFirst).find((account) => account.app === card.slug && !account.needsReconnect
-    && (!card.account || account.id === card.account) && (!card.alias || same(account.label, card.alias) || same(account.identity, card.alias)));
+    && (!card.account || signsBackIn(message, account, accounts)) && (!card.alias || same(account.label, card.alias) || same(account.identity, card.alias)));
 }
 
-const isWaiting = (message: Message): message is Message & { connector: ConnectorCardData } => {
+const isWaiting = (message: Message): message is ConnectMessage => {
   const card = message.kind === "connector" ? message.connector : undefined;
   return Boolean(card && card.source !== "mcp" && card.status !== "connected" && !card.dismissed && !card.superseded);
 };
@@ -61,7 +67,7 @@ export function createConnectCards({ store, accounts, language, waitingThreads, 
         const keys = new Set<string>();
         for (const message of store.messagesFor(threadId)) {
           if (!isWaiting(message) || message.connector.slug !== app) continue;
-          const account = accountFor(message.connector, now);
+          const account = accountFor(message, now);
           if (!account) continue;
           store.patchMessage(threadId, message.id, { connector: { ...message.connector, status: "connected", connectedAs: account.label, error: undefined } });
           keys.add(message.connector.resumeKey);

@@ -15,7 +15,7 @@ import { ConnectWay, type ConnectTarget } from "./AppConnect";
 import { Pill } from "./AppRow";
 import { AccountMark, AccountRow, ActionRow, AddRow, Note } from "./detail-kit";
 import { connectsInOneClick, connectsOnlyOnComputer, type AppConnections } from "./use-app-connections";
-import type { RemoteAccount } from "./use-remote-apps";
+import type { RemoteAccount, RemoteSignIn } from "./use-remote-apps";
 import { formatCount, Group } from "./window-parts";
 import { phoneApp } from "@/lib/store-app";
 
@@ -25,13 +25,15 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], usualOf: (sto
   const { choices, choose } = useAccountChoices();
   const usual = usualOf(choices.defaults[slug]);
   const [failed, setFailed] = useState(false);
-  const pickOf = (bot: Bot) => choices.bots[bot.id]?.[slug];
+  const [disconnected, setDisconnected] = useState<string[]>([]);
   const holds = (id: string | undefined) => accounts.some((account) => account.id === id);
-  const save = async (steps: Array<[accountId: string | null, botId?: string]>) => {
+  const pickOf = (bot: Bot) => {
+    const pick = choices.bots[bot.id]?.[slug];
+    return pick && disconnected.includes(pick) && !holds(pick) ? undefined : pick;
+  };
+  const save = async (accountId: string, botId?: string) => {
     setFailed(false);
-    for (const [accountId, botId] of steps) {
-      if (!(await choose(slug, accountId, botId))) { setFailed(true); return; }
-    }
+    if (!(await choose(slug, accountId, botId))) setFailed(true);
   };
   const nameOf = (id: string) => accounts.find((account) => account.id === id)?.name ?? "";
   return {
@@ -40,9 +42,9 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], usualOf: (sto
     unheard: (bot: Bot) => bot.deviceOffline === true && pickOf(bot) === undefined,
     lost: (bot: Bot) => pickOf(bot) !== undefined && !holds(pickOf(bot)),
     anyLost: bots.some((bot) => pickOf(bot) !== undefined && !holds(pickOf(bot))),
-    pick: (bot: Bot, id: string) => void save([[id, bot.id]]),
-    pinFollowersThenSetDefault: (id: string) => void save([...bots.filter((bot) => !bot.deviceOffline && !pickOf(bot) && usual).map((bot): [string, string] => [usual!, bot.id]), [id]]),
-    keepUsual: () => { if (!choices.defaults[slug] && usual) void save([[usual]]); },
+    pick: (bot: Bot, id: string) => void save(id, bot.id),
+    setForNewBots: (id: string) => void save(id),
+    keepUsual: () => { if (!choices.defaults[slug] && usual) void save(usual); },
     leaving: (id: string) => {
       const next = id === usual ? accounts.find((account) => account.id !== id)?.id : usual;
       const picked = bots.filter((bot) => pickOf(bot) === id);
@@ -52,9 +54,10 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], usualOf: (sto
       if (picked.length === 1) return t("connectApps.account.leaving.one", { bots: picked[0]!.name, account });
       return picked.length ? t("connectApps.account.leaving.many", { count: formatCount(picked.length), account }) : "";
     },
-    moveBotsOff: (id: string) => {
+    afterDisconnect: async (id: string) => {
+      setDisconnected((ids) => [...ids, id]);
       const next = accounts.find((account) => account.id !== id)?.id;
-      return save([...bots.filter((bot) => pickOf(bot) === id).map((bot): [null, string] => [null, bot.id]), ...(id === usual && next ? [[next] as [string]] : [])]);
+      if (id === usual && next) await save(next);
     },
   };
 }
@@ -76,7 +79,7 @@ function BotAccountRows({ service, accounts, bots, use }: { service: string; acc
         );
       })}
       <ActionRow data-account-new-bots="" mark={<span className="ca-face" data-new="" aria-hidden="true"><Icon name="plus" size={12} /></span>} name={t("connectApps.botsUse.new")}>
-        <SelectPill value={use.usual} options={options} aria-label={t("connectApps.botsUse.newAria", { service })} onChange={use.pinFollowersThenSetDefault} />
+        <SelectPill value={use.usual} options={options} aria-label={t("connectApps.botsUse.newAria", { service })} onChange={use.setForNewBots} />
       </ActionRow>
       <MissingDevicesLine devices={use.missingDevices} />
     </Group>
@@ -122,7 +125,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : account.identity !== account.label ? account.identity : undefined} tone={account.needsReconnect ? "warn" : undefined}
               leaving={account.needsReconnect ? "" : use.leaving(account.id)} tip={tipOf(account)}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
-              onDisconnect={() => disconnectAccount(account.id, device).then(() => { onGone(tipOf(account)); return use.moveBotsOff(account.id); })}>
+              onDisconnect={() => disconnectAccount(account.id, device).then(() => { onGone(tipOf(account)); return use.afterDisconnect(account.id); })}>
               {account.needsReconnect && <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
             </AccountRow>
           ))}
@@ -142,12 +145,12 @@ export function WaitingRow({ name, mark, onCancel, ...rest }: { name: string; ma
   );
 }
 
-export function RemoteAccounts({ appId, name, accounts, bots, busy, onReconnect, onAdd, onCancel, onDisconnect, onGone }: {
+export function RemoteAccounts({ appId, name, accounts, bots, signIn, onReconnect, onAdd, onCancel, onDisconnect, onGone }: {
   appId: string;
   name: string;
   accounts: RemoteAccount[];
   bots: Bot[];
-  busy: boolean;
+  signIn: RemoteSignIn | undefined;
   onReconnect: (server: string) => void;
   onAdd: (account: string) => void;
   onCancel: () => void;
@@ -155,13 +158,13 @@ export function RemoteAccounts({ appId, name, accounts, bots, busy, onReconnect,
   onGone: (tip: string) => void;
 }) {
   const slug = `mcp-${appId}`;
-  const [again, setAgain] = useState<string | null>(null);
+  const busy = signIn !== undefined;
   const tip = t("connectApps.account.leaving.server", { name });
   const shown = accounts.filter((account) => account.signedIn || account.stale)
     .map((account, index) => ({ ...account, title: account.account || (index === 0 ? name : `${t("connectApps.account.word")} ${index + 1}`) }));
   const named = shown.filter((account) => account.signedIn).map((account) => ({ id: account.name, name: account.title }));
   const use = useBotAccounts(slug, named, (stored) => (named.find((account) => account.id === stored) ?? named[0])?.id, bots);
-  const redoing = busy && shown.some((account) => account.name === again) ? again : null;
+  const redoing = shown.find((account) => account.name === signIn?.againTo)?.name;
   return (
     <>
       <AccountsCard use={use}>
@@ -169,12 +172,12 @@ export function RemoteAccounts({ appId, name, accounts, bots, busy, onReconnect,
           <AccountRow key={account.name} data-remote-account={account.name} name={account.title} busy={busy}
             hint={account.stale ? t("connectApps.account.ranOut") : undefined} tone={account.stale ? "warn" : undefined}
             leaving={account.stale ? "" : use.leaving(account.name)} tip={tip} disconnectLabel={t("connectors.disconnectAria", { account: account.title, service: name })}
-            onDisconnect={() => onDisconnect(account.name).then(() => { onGone(tip); return use.moveBotsOff(account.name); })}>
-            {account.stale && <Pill label={t("connectApps.signInAgain")} data-again="" disabled={busy} aria-label={t("connectApps.signInAgain.account", { service: name, account: account.title })} onClick={() => { setAgain(account.name); onReconnect(account.name); }} />}
+            onDisconnect={() => onDisconnect(account.name).then(() => { onGone(tip); return use.afterDisconnect(account.name); })}>
+            {account.stale && <Pill label={t("connectApps.signInAgain")} data-again="" disabled={busy} aria-label={t("connectApps.signInAgain.account", { service: name, account: account.title })} onClick={() => onReconnect(account.name)} />}
           </AccountRow>
         ))}
         {busy && !redoing ? <WaitingRow name={name} mark={<AccountMark add />} onCancel={onCancel} />
-          : <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} inputLabel={t("connectors.aliasAriaAnother", { service: name })} maxLength={64} busy={busy} onAdd={(label) => { setAgain(null); use.keepUsual(); onAdd(label); }} />}
+          : <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} inputLabel={t("connectors.aliasAriaAnother", { service: name })} maxLength={64} busy={busy} onAdd={(label) => { use.keepUsual(); onAdd(label); }} />}
       </AccountsCard>
       <BotAccountRows service={name} accounts={named} bots={bots} use={use} />
     </>

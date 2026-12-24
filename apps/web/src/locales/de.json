@@ -5519,7 +5519,6 @@
   "connectApps.signIn.blocked": "Die Anmeldeseite wurde blockiert. Öffne sie erneut.",
   "connectApps.signIn.expired": "Die Zeit für die Anmeldung ist abgelaufen. Versuche es erneut.",
   "connectApps.connectApp": "{name} verbinden",
-  "connectApps.via.openAgain": "Seite erneut öffnen",
   "connectApps.account.word": "Konto",
   "connectApps.account.choiceFailed": "Das konnte nicht gespeichert werden. Versuche es erneut.",
   "connectApps.botsUse": "Konto pro Bot",

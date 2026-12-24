@@ -11,6 +11,7 @@ import { TokenCard } from "./TokenCard";
 import { useTokenApps } from "./use-token-apps";
 
 let root: Root;
+let said: Array<string | null> = [];
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const card = () => document.querySelector<HTMLElement>("[data-token-app]")!;
 const button = (text: string) => [...card().querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label") === text || (one.querySelector("span:not([aria-hidden])") ?? one).textContent === text)!;
@@ -22,7 +23,7 @@ const type = (input: HTMLInputElement, value: string) => {
 const status = (native: Record<string, boolean> = {}, accounts: unknown[] = []) => ({ accounts, native });
 
 function Harness({ app, preferToken }: { app: string; preferToken?: boolean }) {
-  return createElement(TokenCard, { app, tokens: useTokenApps(), ...(preferToken ? { preferToken } : {}) });
+  return createElement(TokenCard, { app, tokens: useTokenApps(), say: (result) => { said.push(result); }, ...(preferToken ? { preferToken } : {}) });
 }
 
 async function mount(app: string, preferToken?: boolean) {
@@ -33,6 +34,7 @@ async function mount(app: string, preferToken?: boolean) {
 
 beforeEach(() => {
   fixture.opened = [];
+  said = [];
   fixture.api.mockReset();
 });
 afterEach(() => { act(() => root.unmount()); root = undefined!; document.body.innerHTML = ""; });
@@ -107,6 +109,24 @@ describe("a token app's guide", () => {
     await flush();
     expect(fixture.opened).toEqual(["https://github.com/login/oauth/authorize?x=1"]);
     expect(steps()).toEqual(["sign-in:done", "finish:current"]);
+  });
+
+  it("says what the bots use next before it disconnects an account, and what is left to do at the app after", async () => {
+    let accounts = ["Acme", "Side job"].map((label, index) => ({ id: `${index}`.repeat(16), app: "notion", label, server: `notion-${index}`, via: "token", connectedAt: "2026-11-13T00:00:00Z" }));
+    fixture.api.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (init?.method === "DELETE") accounts = accounts.filter((account) => !path.endsWith(account.id));
+      return status({}, accounts);
+    });
+    await mount("notion");
+    const press = async (name: string) => { await act(async () => { button(name).click(); }); await flush(); };
+    await press("Disconnect Acme");
+    expect(card().textContent).toContain("Bots on it use Side job from now on.");
+    expect(said).toEqual([]);
+    await press("Disconnect Acme");
+    expect(card().textContent).not.toContain("Acme");
+    expect(said).toEqual(["Also delete the key at Notion."]);
+    await press("Disconnect Side job");
+    expect(card().textContent).toContain("Bots can't use it until you connect one again.");
   });
 
   it("marks a refused account, and signs in again in its place with replaces", async () => {

@@ -4635,7 +4635,6 @@
   "connectApps.way.key": "你自己的密钥",
   "connectApps.category.ai": "AI",
   "connectApps.connectApp": "连接 {name}",
-  "connectApps.via.openAgain": "再次打开页面",
   "connectApps.address.finishing": "正在完成登录…",
   "connectApps.address.help": "复制 {name} 最后停留页面的完整地址，即使该页面显示错误。",
   "connectApps.address.label": "最后一个页面的地址",

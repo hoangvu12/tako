@@ -277,7 +277,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (entry.kind === "logins") return <OnePasswordBody status={apps.onePassword} onChange={apps.setOnePassword} onManage={() => leaveFor({ type: "toggleAppSettings", open: true, section: "logins" })} />;
     if (entry.kind === "token") {
       const replacing = apps.replacing?.app === entry.id ? apps.replacing.id : undefined;
-      return <TokenCard key={replacing} app={entry.id as TokenAppId} tokens={apps.tokens} replacing={replacing} preferToken={how.tokenFirst} />;
+      return <TokenCard key={replacing} app={entry.id as TokenAppId} tokens={apps.tokens} replacing={replacing} preferToken={how.tokenFirst} say={how.say} />;
     }
     if (entry.id === "x") return <XCard />;
     return entry.id === GMAIL ? <GmailPassword mailboxes={apps.mailboxes} say={how.say} /> : <EmailCard mailboxes={apps.mailboxes} say={how.say} />;

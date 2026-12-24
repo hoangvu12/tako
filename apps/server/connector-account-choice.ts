@@ -11,7 +11,7 @@ import { PASS, type RouteHandler } from "./routes/table.ts";
 const BOT_ID = /^[\w-]{1,80}$/;
 export const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const picks = z.record(z.string().regex(/^[a-z0-9_][a-z0-9_-]{0,80}$/), z.string().regex(ACCOUNT_ID));
-const MAX_ENTRIES = 500;
+const MAX_ENTRIES = 20_000;
 
 export const isDirectLink = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
 
@@ -66,6 +66,11 @@ export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
   if (held) writeAccountChoices({ ...choices, bots }, dir);
 }
 
+export function forgetAccount(accountId: string, dir = DATA_DIR): void {
+  for (const [botId, own] of Object.entries(readAccountChoices(dir).bots))
+    for (const [slug, picked] of Object.entries(own)) if (picked === accountId) setAccountChoice({ slug, accountId: null, botId }, dir);
+}
+
 export function keepDefaultAccount(app: string, accounts: readonly ConnectedAccount[], dir = DATA_DIR): void {
   const { [app]: held } = readAccountChoices(dir).defaults;
   const own = accounts.filter((account) => account.app === app);
@@ -81,8 +86,8 @@ const entries = (choices: AccountChoices) => Object.keys(choices.defaults).lengt
 const CHOICE = /^\/api\/connectors\/([a-z0-9_][a-z0-9_-]{0,80})\/account-choice$/;
 const choiceBody = z.object({ accountId: z.string().regex(ACCOUNT_ID).nullable(), botId: z.string().regex(BOT_ID).nullable().optional() }).strict();
 
-/** GET /api/connectors/account-choices: every default and pick. PUT …/<slug>/account-choice {accountId, botId?}: set one
- * (null clears it). */
+/** GET /api/connectors/account-choices: every default and pick. PUT …/<slug>/account-choice {accountId, botId?}: set the
+ * account new bots use (every bot already here keeps its own), or with a botId that bot's pick (null clears it). */
 export function createAccountChoiceRoutes({ dir, setDefault }: { dir?: string; setDefault: (choice: { slug: string; accountId: string | null }) => Promise<AccountChoices> }): RouteHandler {
   return async ({ res, path, method, json, readBody, req }) => {
     if (path === "/api/connectors/account-choices" && method === "GET") return json(res, 200, readAccountChoices(dir));
