@@ -39,7 +39,7 @@ export interface BrowserTarget {
 }
 
 export const LANE_BUSY = "Your previous browser call is still running; wait for it to finish, then call again.";
-export const BROWSER_STUCK = `The browser engine is stuck. Press Restart in the Browser panel, or call ${RESTART_TOOL}, before using browser tools again.`;
+export const BROWSER_STUCK = `The browser engine is stuck. Call ${RESTART_TOOL} before using browser tools again.`;
 const RESTART_COST = "a restart closes every tab and loses page state such as form input";
 const PROBE_MS = 5_000;
 const CAPACITY_WAIT_MS = 30_000;

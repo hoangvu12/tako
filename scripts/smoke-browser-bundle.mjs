@@ -8,21 +8,18 @@ import { once } from "node:events";
 import { mkdtemp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { inflateSync } from "node:zlib";
 import { browserBundlePaths, browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
-import { executableTarget } from "./prepare-cloudflared.mjs";
-import { WINDOWS_VENDOR_VERSION, verifyVendorCandidate, verifyVendorPatch } from "./build-windows-browser-vendor.mjs";
 
 const { values } = parseArgs({ options: {
   resources: { type: "string" }, target: { type: "string" },
-  "engine-candidate": { type: "string" },
   "check-only": { type: "boolean", default: false }, help: { type: "boolean" },
 } });
 if (values.help) {
-  console.log("Usage: node scripts/smoke-browser-bundle.mjs --resources /absolute/app/resources [--target darwin-arm64] [--check-only] [--engine-candidate /absolute/vendor/agent-browser-win32-x64.exe]");
+  console.log("Usage: node scripts/smoke-browser-bundle.mjs --resources /absolute/app/resources [--target darwin-arm64] [--check-only]");
   process.exit(0);
 }
 assert(values.resources && isAbsolute(values.resources), "--resources must be an absolute packaged Resources/resources directory");
@@ -40,26 +37,6 @@ for (const component of ["engine", "chrome"]) {
 assert((await readdir(paths.licenses)).length > 0, "Missing bundled third-party notices");
 assert((await stat(join(paths.directory, spec.chrome.license))).size > 0, "Missing Chromium license");
 assert((await stat(join(paths.directory, spec.chrome.about))).size > 0, "Missing Chromium notice");
-let enginePath = paths.engine;
-let engineVersionExpected = spec.engine.version;
-if (values["engine-candidate"] !== undefined) {
-  // Only the artifact-only vendor workflow uses this explicit mode. Standard
-  // app release calls still discover and execute the bundled, pinned engine.
-  assert.equal(process.platform, "win32", "Windows vendor candidates require a native Windows runner");
-  assert.equal(target, "win32-x64");
-  assert(!values["check-only"], "A candidate must execute the native browser checks");
-  assert(isAbsolute(values["engine-candidate"]), "--engine-candidate must be absolute");
-  enginePath = resolve(values["engine-candidate"]);
-  const candidateDirectory = dirname(enginePath);
-  const candidateBytes = await readFile(enginePath);
-  verifyVendorCandidate(JSON.parse(await readFile(join(candidateDirectory, "provenance.json"), "utf8")), candidateBytes);
-  verifyVendorPatch(await readFile(join(candidateDirectory, "agent-browser-windows-stdio.patch")));
-  assert.equal(executableTarget(candidateBytes), "win32-x64");
-  for (const license of ["agent-browser-LICENSE.txt", "LICENSE-axe-core.txt", "LICENSE-axe-core-THIRD-PARTY.txt"]) {
-    assert.deepEqual(await readFile(join(candidateDirectory, license)), await readFile(join(paths.licenses, license)), `Candidate changed upstream notice ${license}`);
-  }
-  engineVersionExpected = WINDOWS_VENDOR_VERSION;
-}
 // Signing changes Mach-O bytes. Source-archive digests are checked before signing;
 // this gate checks the final layout, versions, and real browser behavior instead.
 if (values["check-only"]) {
@@ -69,8 +46,8 @@ if (values["check-only"]) {
 assert.equal(target, `${process.platform}-${process.arch}`, "A live smoke test must run on the target architecture; use --check-only for a structural cross-target check");
 assert(process.platform !== "linux" || process.getuid?.() !== 0, "Run this sandboxed browser test as an unprivileged user, never root");
 if (process.platform === "linux") {
-  // agent-browser v0.36.0 chrome.rs:1512 automatically adds --no-sandbox for
-  // root, CI, or container markers. We strip CI below; reject containers too
+  // agent-browser 0.45.1 (native/cdp/chrome.rs) automatically adds --no-sandbox
+  // for root, CI, or container markers. We strip CI below; reject containers too
   // so a passing test actually exercises the Ubuntu browser sandbox.
   for (const marker of ["/.dockerenv", "/run/.containerenv"]) {
     const present = await stat(marker).then(() => true, (error) => {
@@ -96,7 +73,6 @@ const env = {
   XDG_DATA_HOME: join(fixture, "data"), XDG_RUNTIME_DIR: join(fixture, "run"),
   TMPDIR: join(fixture, "tmp"), TMP: join(fixture, "tmp"), TEMP: join(fixture, "tmp"),
   DUSK_DATA_DIR: join(fixture, "dusk"), DUSK_RESOURCES_PATH: resolve(values.resources),
-  ...(values["engine-candidate"] ? { DUSK_AGENT_BROWSER_PATH: enginePath, AGENT_BROWSER_EXECUTABLE_PATH: paths.chrome } : {}),
   // macOS's per-user temp directory is long; keep Unix socket paths <104 bytes.
   AGENT_BROWSER_SOCKET_DIR: join(fixture, "s"),
   AGENT_BROWSER_DEFAULT_TIMEOUT: "15000", LANG: "en_US.UTF-8", NO_COLOR: "1",
@@ -270,10 +246,10 @@ try {
   closeBrowserSession = closeSession;
   const status = browserEngineStatus({ dataDir: env.DUSK_DATA_DIR, env });
   assert.equal(status.kind, "ready", `Fresh-home runtime did not discover the bundle: ${JSON.stringify(status)}`);
-  assert.equal(resolve(status.binaryPath), resolve(enginePath), "Runtime did not select the engine under test");
-  const engineVersion = await run(enginePath, ["--version"], env);
+  assert.equal(resolve(status.binaryPath), resolve(paths.engine), "Runtime did not select the bundled engine");
+  const engineVersion = await run(paths.engine, ["--version"], env);
   const chromeVersion = await run(paths.chrome, ["--version"], env);
-  assert.equal(engineVersion, `agent-browser ${engineVersionExpected}`, `Unexpected engine version: ${engineVersion}`);
+  assert.equal(engineVersion, `agent-browser ${spec.engine.version}`, `Unexpected engine version: ${engineVersion}`);
   assert(chromeVersion.includes(spec.chrome.version), `Unexpected Chromium version: ${chromeVersion}`);
 
   const title = `dusk bot bundled browser ${randomBytes(6).toString("hex")}`;
@@ -368,7 +344,7 @@ try {
   assert(image?.data, "MCP did not return the screenshot image to the agent");
   const screenshotInfo = pngInfo(await readFile(screenshotPath));
   assert.deepEqual(pngInfo(Buffer.from(image.data, "base64")), screenshotInfo, "MCP image differs from screenshot file");
-  report = { ok: true, target, engineMode: values["engine-candidate"] ? "vendor-candidate" : "packaged", engineVersion, chromeVersion, checks: ["fresh-home auto-discovery", "real MCP cold-start navigation", "title", "input and click", "loopback relay reads, ref box and screenshot", "same-MCP close and reopen", "PNG screenshot after restart", "two-bot cookie and localStorage isolation"], screenshot: screenshotInfo };
+  report = { ok: true, target, engineVersion, chromeVersion, checks: ["fresh-home auto-discovery", "real MCP cold-start navigation", "title", "input and click", "loopback relay reads, ref box and screenshot", "same-MCP close and reopen", "PNG screenshot after restart", "two-bot cookie and localStorage isolation"], screenshot: screenshotInfo };
 } catch (error) {
   failure = error;
   try { await failureDiagnostics(); } catch (diagnosticError) {

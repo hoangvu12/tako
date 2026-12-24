@@ -697,7 +697,7 @@ describe("authenticated browser viewer relay", () => {
     await a.action({ type: "input_keyboard", eventType: "keyDown", key: "Tab", code: "Tab", modifiers: 8 });
     await a.action({ type: "input_keyboard", eventType: "keyUp", key: "Tab", code: "Tab", modifiers: 8 });
     await a.action({ type: "release" });
-    await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("Restart");
+    await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("restart_browser");
   });
   it("restarts the browser for the person when a discrete key press is not confirmed, keeping its profile, and hides raw failures", async () => {
     runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
@@ -887,7 +887,7 @@ describe("authenticated browser viewer relay", () => {
     await a.action({ type: "input_keyboard", eventType: "keyDown", key: "Shift", code: "ShiftLeft", modifiers: 8 });
     await a.action({ type: "input_mouse", eventType: "mousePressed", x: 12, y: 20, button: "left" });
     if (ending === "release") await a.action({ type: "release" }); else a.socket.close();
-    await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("Restart");
+    await expect(runtime.withAgentAction("profile-a", async () => true)).rejects.toThrow("restart_browser");
     const b = ending === "release" ? a : await open();
     await b.action({ type: "restart" });
     await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
@@ -1004,7 +1004,7 @@ describe("a person's view whose stream drops while they hold the browser", () =>
     const b = await open({ resume: a.res.id });
     await expect(b.action({ type: "take" })).rejects.toThrow("Choose Restart browser…");
     await b.action({ type: "release" });
-    await expect(botWorks()).rejects.toThrow("Restart");
+    await expect(botWorks()).rejects.toThrow("restart_browser");
   });
 
   it("finishes an input that was on its way before letting go of what it pressed", async () => {

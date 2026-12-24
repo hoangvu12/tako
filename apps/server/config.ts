@@ -603,10 +603,7 @@ export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boo
 
 export const browserToolsEnabled = (cfg: AppConfig): boolean => cfg.features?.browser !== false;
 
-export function builtInBrowserEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = process.env): boolean {
-  return browserToolsEnabled(cfg) && builtInBrowserOffered(env);
-}
-
+export const builtInBrowserEnabled = (cfg: AppConfig, env = process.env): boolean => browserToolsEnabled(cfg) && builtInBrowserOffered(env);
 
 export function engineLaunches(configs: InstanceConfigMap, env: Record<string, string | undefined> = process.env): Record<string, unknown> {
   return Object.fromEntries(Object.entries(configs).map(([id, entry]) =>

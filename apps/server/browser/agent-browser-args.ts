@@ -1,4 +1,4 @@
-// The arguments models write for agent-browser 0.37.0 tools, in the shapes its own MCP server takes. Its server answers a
+// The arguments models write for agent-browser 0.45.1 tools, in the shapes its own MCP server takes. Its server answers a
 // missing or mistyped argument with a JSON-RPC error ("selector must be a string", "state must be a string") instead of a
 // result, and its selectors are CSS, xpath= and @eN refs only.
 import { Script } from "node:vm";
@@ -28,7 +28,7 @@ export function refSelector(value: string): string {
   return ref ? `@${ref}` : value;
 }
 
-/** How long a script dusk bot wraps may run in the page: agent-browser 0.37.0 waits 120 s for a promise that never
+/** How long a script dusk bot wraps may run in the page: agent-browser 0.45.1 waits 120 s for a promise that never
  * settles, and runs nothing else for the browser meanwhile. */
 export const PAGE_SCRIPT_MS = 25_000;
 
@@ -363,13 +363,13 @@ const resultText = (result: unknown): string => {
 /**
  * What a failed agent_browser_open still left on screen, said for the bot, or null for a navigation that went nowhere:
  * Chrome 158 fails one with net::ERR_HTTP_RESPONSE_CODE_FAILURE when the site answers 4xx/5xx yet shows the page it sent,
- * and agent-browser 0.37.0 times one out when the page never fires load (ad-heavy sites), though the page is there.
+ * and agent-browser 0.45.1 times one out when the page never fires load (ad-heavy sites), though the page is there.
  */
 export function openStillShowing(result: unknown): string | null {
   if ((result as { isError?: unknown } | null)?.isError !== true) return null;
   const text = resultText(result);
   if (/net::ERR_HTTP_RESPONSE_CODE_FAILURE/u.test(text)) return "The site answered with an error status, so this may be a sign-in wall, a bot block or a missing page; read what it shows below.";
-  if (text.startsWith("Operation timed out")) return "The page was still loading when the wait ran out; below is what it shows so far. Act on it, or read it again if what you need is missing.";
+  if (/^Timed out after \d+ms waiting for load state/u.test(text)) return "The page was still loading when the wait ran out; below is what it shows so far. Act on it, or read it again if what you need is missing.";
   return null;
 }
 
@@ -380,7 +380,7 @@ export function snapshotMissedSelector(name: string, args: Args | undefined, res
 }
 export const WHOLE_PAGE_NOTE = (selector: string) => `Nothing on the page matches ${selector}, so this is the whole page's snapshot.`;
 
-// agent-browser 0.37.0 answers tab_new before the tab has left about:blank.
+// agent-browser 0.45.1 answers tab_new before the tab has left about:blank.
 const NEW_TAB_NAVIGATION_MS = 10_000;
 export async function newTabNavigated(url: () => Promise<string>, withinMs: number): Promise<void> {
   const until = Date.now() + Math.min(NEW_TAB_NAVIGATION_MS, Math.max(0, withinMs));
