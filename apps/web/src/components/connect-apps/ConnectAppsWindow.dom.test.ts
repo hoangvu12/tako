@@ -232,6 +232,7 @@ describe("the Connect Apps window", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(sideItem("All apps").textContent).toBe(`All apps${ids.length}`);
     expect(ids.filter((id) => id === "stripe"), "a vendor's own server and the list share a row").toHaveLength(1);
+    expect(ids.filter((id) => id === "linear"), "our own card and the list share a row").toHaveLength(1);
     expect(appRow("attio").textContent).toContain("A CRM built for you");
   });
 
@@ -247,6 +248,7 @@ describe("the Connect Apps window", () => {
     await open({ kind: "detail", id: "linear" });
     expect(button("Connect Linear")).toBeDefined();
     expect(dialog().querySelector("[data-token-app]")).toBeNull();
+    expect(button("Other ways to connect"), "a pasted token is not another way").toBeUndefined();
     await open({ kind: "detail", id: "trello" });
     expect(dialog().querySelector("[data-token-app='trello'] [data-guide-step='paste'] input")).not.toBeNull();
   });

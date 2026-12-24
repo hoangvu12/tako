@@ -292,13 +292,13 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
   return (
     <div role="group" aria-label={label} data-tour={state === "pending" ? "connector" : undefined} data-ask-card={state} className="w-full max-w-[560px] rounded-[24px] text-start">
       <section className={cn("flex flex-col rounded-[24px]", ASK_CARD_RING, ASK_CARD_LIFT)}>
-        <div className="flex items-center gap-2.5 p-4">
+        <div className="flex flex-wrap items-center gap-2.5 p-4">
           {tile}
-          <div className="min-w-0 flex-1 py-0.5" title={title}>
+          <div className="min-w-0 grow basis-28 py-0.5" title={title}>
             <p className="m-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink"><bdi dir="auto">{name ?? label}</bdi></p>
-            <div className="text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68]">{description}</div>
+            <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{description}</div>
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {children}
         {note && <p className="m-0 px-4 pb-4 text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56]">{note}</p>}
