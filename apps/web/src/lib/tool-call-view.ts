@@ -243,7 +243,8 @@ export function callView(tool: Tool, live = false): CallView {
         : action === "type" && said ? `"${clip(said, 40)}"`
         : action === "press" && said ? said
         : what ? clip(what, 50)
-        : action === "screenshot" ? t(kind === "screen" ? "advanced.target.screen" : "advanced.target.page") : undefined;
+        : action === "wait" && typeof fields?.ms === "number" ? formatDuration(fields.ms)
+        : action === "screenshot" || action === "wait" ? t(kind === "screen" ? "advanced.target.screen" : "advanced.target.page") : undefined;
       if (kind === "screen" && action === "other") return { ...base, verb: toolStepLabel(tool), target };
       return { ...base, verb: tense(BROWSER_VERBS[action], state), target, ...(action === "navigate" && url ? { sources: webSources(url) } : {}) };
     }
