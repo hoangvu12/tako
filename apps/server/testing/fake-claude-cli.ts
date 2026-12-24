@@ -721,7 +721,7 @@ const useCloudComputer = () => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }> } | null)
     ?.mcpServers?.computer;
-  if (server?.url) return streamMcpToolCall("computer", "get_screen_size", {});
+  if (server?.url) return streamMcpToolCall("computer", "desktop_observe", { command: "list-windows" });
   if (!server?.command) return;
   const scopedGate = server.env?.DUSK_CONTROL_URL && server.env?.DUSK_CONTROL_TOKEN;
   const harnessProxy = server.args?.at(-1) === "computer" && /harness-mcp-proxy/.test(server.args[0] ?? "");

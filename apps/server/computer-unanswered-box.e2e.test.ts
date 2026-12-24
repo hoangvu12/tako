@@ -118,7 +118,7 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
     expect(callsToBox().slice(before)).toEqual([]);
     const [listed] = toolResults();
     expect(listed).toMatchObject({ server: "computer", ok: false });
-    for (const tool of ["launch_app", "get_window_state", "run_steps"]) expect(String(listed.content)).toContain(tool);
+    for (const tool of ["desktop_observe", "desktop_act", "run_script"]) expect(String(listed.content)).toContain(tool);
   }, 120_000);
 
   it("answers hi with the computer's tools offered and the box never contacted", async () => {
@@ -129,8 +129,8 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
   }, 120_000);
 
   it("answers a computer call with the box's can't-be-reached error, and the turn still replies", async () => {
-    const { lines } = await turn("take a screenshot", [{ name: "get_screen_size", server: "computer", input: {} }]);
-    expect(toolResults()).toMatchObject([{ server: "computer", name: "get_screen_size", ok: false }]);
+    const { lines } = await turn("take a screenshot", [{ name: "desktop_observe", server: "computer", input: { command: "list-windows" } }]);
+    expect(toolResults()).toMatchObject([{ server: "computer", name: "desktop_observe", ok: false }]);
     expect(JSON.stringify(toolResults()[0].content)).toContain("Build box can't be reached");
     expect(JSON.stringify(lines)).not.toContain("failed to respond");
   }, 120_000);

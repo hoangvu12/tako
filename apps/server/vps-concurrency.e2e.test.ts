@@ -9,7 +9,11 @@ import { launchVerificationServer, type VerificationServer } from "../../scripts
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { openSse } from "./testing/sse.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-import { askMountedComputer } from "./testing/mounted-computer.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
+
+const look = (computer: any) => askMountedComputer(computer, "tools/call", LOOK);
+const refused = (answer: Awaited<ReturnType<typeof look>>) => Boolean(answer.error) || answer.result.isError === true;
+const isRun = (args: string[]) => args.includes("run") && args.includes("-d");
 
 function leftFiles(dir: string): string {
   let names: string[];
@@ -176,23 +180,12 @@ it.skipIf(process.platform === "win32")("leaves ordinary Auto chats off Docker, 
     }
     const mounted = await Promise.all(bots.map(bot => h.launched(bot.threadId, turn => Boolean(turn.mcpConfig.mcpServers.computer))));
     const computers = mounted.map(turn => turn.mcpConfig.mcpServers.computer);
-    expect(computers[0].args).toEqual(computers[1].args);
-    expect(computers[0].args).toEqual(computers[2].args);
-    expect(new Set(computers.map(computer => computer.env.DUSK_CONTROL_TOKEN)).size).toBe(3);
-    for (let i = 0; i < bots.length; i++) {
-      expect(new URL(computers[i].env.DUSK_CONTROL_URL).searchParams.get("botId")).toBe(bots[i].id);
-    }
-    const control = async (computer: any, botId?: string) => {
-      const url = new URL(computer.env.DUSK_CONTROL_URL);
-      if (botId) url.searchParams.set("botId", botId);
-      const response = await fetch(url, { headers: { authorization: `Bearer ${computer.env.DUSK_CONTROL_TOKEN}` }, signal: AbortSignal.timeout(15_000) });
-      return { status: response.status, body: await response.json() as any };
-    };
-    expect((await control(computers[0])).body).toMatchObject({ held: false });
-    expect((await control(computers[0], second.id)).status).toBe(403);
-    const waiting: Array<Promise<Awaited<ReturnType<typeof control>>>> = [];
+    expect(new Set(computers.map(computer => JSON.stringify(computer.env))).size).toBe(3);
+    const firstSaw = await look(computers[0]);
+    expect(refused(firstSaw), JSON.stringify(firstSaw)).toBe(false);
+    const waiting: Array<ReturnType<typeof look>> = [];
     for (const i of [1, 2]) {
-      waiting.push(control(computers[i]));
+      waiting.push(look(computers[i]));
       void waiting.at(-1)!.catch(() => {});
       await expect.poll(async () => {
         const rows = (await h.api("GET", `/api/threads/${bots[i].threadId}/messages?limit=100`)).body.messages as any[];
@@ -201,12 +194,11 @@ it.skipIf(process.platform === "win32")("leaves ordinary Auto chats off Docker, 
     }
     expect((await h.api("PATCH", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(409);
     await h.stop(second.id, second.threadId);
-    const cancelled = await waiting[0];
-    expect(cancelled.status === 401 || cancelled.body.held === true).toBe(true);
+    expect(refused(await waiting[0])).toBe(true);
     await h.stop(first.id, first.threadId);
-    expect((await waiting[1]).body).toMatchObject({ held: false });
-    expect((await control(computers[0])).status).toBe(401);
-    expect((await control(computers[1])).status).toBe(401);
+    expect((await waiting[1]).result).toEqual(firstSaw.result);
+    expect(refused(await look(computers[0]))).toBe(true);
+    expect(refused(await look(computers[1]))).toBe(true);
     await h.stop(third.id, third.threadId);
     const preferences = await h.api("PATCH", "/api/config", { vps: { autoStart: false } });
     expect(preferences, JSON.stringify(preferences.body)).toMatchObject({ status: 200 });
@@ -257,7 +249,7 @@ it.skipIf(process.platform === "win32")("provisions a missing shared VPS only af
     h.release(first.pid);
     await h.launched(bot.threadId, turn => Boolean(turn.mcpConfig.mcpServers.computer));
     const calls = readFileSync(h.vps.calls, "utf8").slice(before).trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
-    expect(calls.filter(args => args.includes("run"))).toHaveLength(1);
+    expect(calls.filter(isRun)).toHaveLength(1);
     await h.stop(bot.id, bot.threadId);
     expect((await h.api("PATCH", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(200);
   } finally { await h.close(); }
@@ -269,14 +261,14 @@ it.skipIf(process.platform === "win32")("never wakes a bot's own VPS computer fo
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", autoStart: true } })).status).toBe(200);
     for (const name of ["Lazy own desktop one", "Lazy own desktop two"]) {
       const before = readFileSync(h.vps.calls, "utf8").length;
-      const runs = () => readFileSync(h.vps.calls, "utf8").slice(before).trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]).filter(args => args.includes("run"));
+      const runs = () => readFileSync(h.vps.calls, "utf8").slice(before).trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]).filter(isRun);
       const bot = (await h.api("POST", "/api/bots", { name })).body.bot;
       expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Just say hello" })).status).toBe(202);
       const first = await h.launched(bot.threadId);
       const token = agentsEnv(first.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
       expect((await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, token)).body).toMatchObject({ status: "ready" });
       expect(readFileSync(h.vps.calls, "utf8").slice(before)).not.toMatch(/"(?:run|start)"/);
-      const used = await askMountedComputer(first.mcpConfig.mcpServers.computer, "tools/call", { name: "get_screen_size", arguments: {} });
+      const used = await look(first.mcpConfig.mcpServers.computer);
       expect(used.result, JSON.stringify(used)).toBeTruthy();
       expect(runs()).toHaveLength(1);
       h.release(first.pid); await h.idle(bot.id, bot.threadId);
@@ -374,17 +366,18 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
   const h = await harness({ screens: true });
   let viewer: WebSocket | undefined;
   const calls = () => readFileSync(h.vps.calls, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
-  const control = async (computer: any) => {
-    const response = await fetch(computer.env.DUSK_CONTROL_URL, {
-      headers: { authorization: `Bearer ${computer.env.DUSK_CONTROL_TOKEN}` }, signal: AbortSignal.timeout(20_000),
-    });
-    return { status: response.status, body: await response.json() as any };
+  /** The screen the last computer call was made on, as the desktop's program was told it. */
+  const lastScreen = () => {
+    const args = calls().filter(call => call.includes("mcp")).at(-1)!;
+    const told = Object.fromEntries(args.flatMap((arg, i) => args[i - 1] === "-e" ? [arg.split(/=(.*)/s).slice(0, 2)] : [])) as Record<string, string>;
+    return { container: args[args.indexOf("mcp") - 2], display: Number(told.DISPLAY!.slice(1)), runtimeDir: told.XDG_RUNTIME_DIR,
+      chromiumProfile: told.DUSK_CHROMIUM_PROFILE, botHash: told.DUSK_SCREEN_BOT_HASH!, generation: told.DUSK_SCREEN_GENERATION };
   };
   try {
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true, maxScreens: 4, idleTimeoutMinutes: 0 } })).status).toBe(200);
     const bots: any[] = [];
     const mounted: any[] = [];
-    const screens: any[] = [];
+    const screens: Array<ReturnType<typeof lastScreen>> = [];
     for (let i = 0; i < 4; i++) {
       const bot = (await h.api("POST", "/api/bots", { name: `Independent ${i + 1}` })).body.bot;
       bots.push(bot);
@@ -393,23 +386,21 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
       const turn = await h.launched(bot.threadId);
       const computer = turn.mcpConfig.mcpServers.computer;
       expect(computer).toBeTruthy();
-      mounted.push(computer); screens.push(JSON.parse(computer.args.at(-1)));
+      const saw = await look(computer);
+      expect(refused(saw), JSON.stringify(saw)).toBe(false);
+      mounted.push(computer); screens.push(lastScreen());
     }
-    expect(new Set(mounted.map(computer => computer.args.at(-2))).size).toBe(1);
-    expect(new Set(mounted.map(computer => computer.env.DUSK_CONTROL_TOKEN)).size).toBe(4);
-    for (const key of ["display", "socket", "chromiumProfile", "generation"]) expect(new Set(screens.map(screen => screen[key])).size, key).toBe(4);
+    expect(new Set(screens.map(screen => screen.container)).size).toBe(1);
+    for (const key of ["display", "botHash", "chromiumProfile", "generation"] as const) expect(new Set(screens.map(screen => screen[key])).size, key).toBe(4);
     expect(screens.map(screen => screen.display).sort()).toEqual([2, 3, 4, 5]);
-    for (let i = 0; i < bots.length; i++) {
-      expect(screens[i].botId).toBe(bots[i].id);
-      expect(screens[i].chromiumProfile).toContain(screens[i].botHash);
-      expect(screens[i].socket).toBe(`/run/user/1000/omb-screens/${screens[i].display}/cua.sock`);
-      expect((await control(mounted[i])).body).toMatchObject({ held: false });
+    for (const screen of screens) {
+      expect(screen.chromiumProfile).toContain(screen.botHash);
+      expect(screen.runtimeDir).toBe(`/run/user/1000/omb-screens/${screen.display}`);
     }
     const sameTask = (await h.api("POST", `/api/bots/${bots[0].id}/tasks`, { title: "Same bot next turn", select: false })).body.task.threadId;
     expect((await h.api("POST", `/api/bots/${bots[0].id}/messages`, { text: "Wait for this bot's own screen", threadId: sameTask })).status).toBe(202);
     const same = (await h.launched(sameTask)).mcpConfig.mcpServers.computer;
-    expect(JSON.parse(same.args.at(-1))).toEqual(screens[0]);
-    const waiting = control(same); void waiting.catch(() => {});
+    const waiting = look(same); void waiting.catch(() => {});
     await expect.poll(async () => {
       const messages = (await h.api("GET", `/api/threads/${sameTask}/messages?limit=100`)).body.messages as any[];
       return messages.some(message => message.tool?.name?.startsWith("Waiting for its turn on this computer"));
@@ -429,33 +420,33 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
 
     const fifth = (await h.api("POST", "/api/bots", { name: "Cancelled fifth screen" })).body.bot;
     await h.api("PATCH", `/api/bots/${fifth.id}`, { computer: "cloud" });
-    const probes = calls().filter(args => args.some(arg => arg.includes("health_report"))).length;
+    const probes = calls().filter(args => args.includes("tako-probe")).length;
     expect((await h.api("POST", `/api/bots/${fifth.id}/messages`, { text: "Queue behind the four occupied screens" })).status).toBe(202);
-    await expect.poll(() => calls().filter(args => args.some(arg => arg.includes("health_report"))).length, { timeout: 10_000, interval: 30 }).toBeGreaterThan(probes);
+    await expect.poll(() => calls().filter(args => args.includes("tako-probe")).length, { timeout: 10_000, interval: 30 }).toBeGreaterThan(probes);
     expect(h.dump(fifth.threadId)).toBe(null);
     expect((await h.tasks(fifth.id)).find(task => task.threadId === fifth.threadId)?.busy).toBe(true);
     await h.stop(fifth.id, fifth.threadId);
 
     await h.stop(bots[0].id, bots[0].threadId);
-    expect((await waiting).body).toMatchObject({ held: false });
-    expect((await control(mounted[0])).status).toBe(401);
+    expect(refused(await waiting)).toBe(false);
+    expect(lastScreen()).toEqual(screens[0]);
+    expect(refused(await look(mounted[0]))).toBe(true);
     const sixth = (await h.api("POST", "/api/bots", { name: "Reclaimed screen" })).body.bot;
     await h.api("PATCH", `/api/bots/${sixth.id}`, { computer: "cloud" });
     expect((await h.api("POST", `/api/bots/${sixth.id}/messages`, { text: "Take the next free independent screen" })).status).toBe(202);
     await h.stop(watched.id, watched.threadId);
     const replacement = (await h.launched(sixth.threadId)).mcpConfig.mcpServers.computer;
-    const reclaimed = JSON.parse(replacement.args.at(-1));
-    expect(reclaimed.display).toBe(screens[2].display);
-    expect(reclaimed.generation).not.toBe(screens[2].generation);
-    expect(reclaimed.chromiumProfile).not.toBe(screens[2].chromiumProfile);
+    expect(refused(await look(replacement))).toBe(false);
+    const reclaimed = lastScreen();
+    expect(reclaimed.display).toBe(screens[2]!.display);
+    expect(reclaimed.generation).not.toBe(screens[2]!.generation);
+    expect(reclaimed.chromiumProfile).not.toBe(screens[2]!.chromiumProfile);
     await expect.poll(() => viewerClosed, { timeout: 1_500, interval: 20 }).toBe(true);
     expect((await h.api("GET", `/api/desktop-viewer/vps/${watched.id}`)).status).toBe(404);
     expect(h.dump(fifth.threadId)).toBe(null);
-    expect((await control(replacement)).body).toMatchObject({ held: false });
     const ensured = calls().filter(args => args.includes("ensure"));
     expect(ensured).toHaveLength(5);
     expect(new Set(ensured.map(args => args[args.indexOf("ensure") + 2])).size).toBe(5);
-    expect(calls().some(args => args.includes("python3") && args.includes("-I"))).toBe(false);
     await h.stop(bots[0].id, sameTask);
     for (const bot of [bots[1], bots[3], sixth]) await h.stop(bot.id, bot.threadId);
     expect((await h.api("PATCH", "/api/config", { vps: { independentScreens: false } })).status).toBe(200);
@@ -488,13 +479,13 @@ it.skipIf(process.platform === "win32")("defaults to twenty independent screens 
     expect((await h.api("PATCH", "/api/config", { vps: { maxScreens: 15 } })).status).toBe(409);
     const overflow = (await h.api("POST", "/api/bots", { name: "Twenty-first screen" })).body.bot;
     await h.api("PATCH", `/api/bots/${overflow.id}`, { computer: "cloud" });
-    const probes = readFileSync(h.vps.calls, "utf8").split("\n").filter(line => line.includes("health_report")).length;
+    const probes = readFileSync(h.vps.calls, "utf8").split("\n").filter(line => line.includes("tako-probe")).length;
     const cancel = new AbortController();
     const pending = fetch(`${h.fixture.info.url}/api/bots/${overflow.id}/computer/provision`, {
       method: "POST", headers: { "content-type": "application/json", origin: h.fixture.info.url }, body: "{}", signal: cancel.signal,
     });
     void pending.catch(() => {});
-    await expect.poll(() => readFileSync(h.vps.calls, "utf8").split("\n").filter(line => line.includes("health_report")).length, { timeout: 5_000, interval: 30 }).toBeGreaterThan(probes);
+    await expect.poll(() => readFileSync(h.vps.calls, "utf8").split("\n").filter(line => line.includes("tako-probe")).length, { timeout: 5_000, interval: 30 }).toBeGreaterThan(probes);
     await expect.poll(async () => (await h.api("GET", `/api/bots/${overflow.id}/computer`)).body.state, { timeout: 5_000, interval: 30 }).toBe("stopped");
     cancel.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });

@@ -1,7 +1,7 @@
 export {
-  VPS_IMAGE, VPS_MANAGED_LABEL, VPS_CONTAINER_LABEL, VPS_ENVIRONMENT_LABEL, VPS_VIEWER_LABEL, VPS_CONTAINER_PREFIX,
-  vpsDesktopProbeArgs, vpsLifecycleBusy, vpsComputerPreparing, vpsStartsForTurn, vpsUnavailableHint, vpsContainerName,
-  vpsDockerArgs, vpsSshTunnelArgs, vpsContainerRunArgs, vpsContainerMcpArgs,
+  VPS_MANAGED_LABEL, VPS_CONTAINER_LABEL, VPS_ENVIRONMENT_LABEL, VPS_VIEWER_LABEL, VPS_CONTAINER_PREFIX,
+  vpsLifecycleBusy, vpsComputerPreparing, vpsStartsForTurn, vpsUnavailableHint, vpsContainerName,
+  vpsDockerArgs, vpsSshTunnelArgs,
   closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, closeVpsScreenConnections, vpsDesktopConnection,
 } from '../vps-computer.ts?actual';
 import { createHash } from 'node:crypto';
@@ -13,6 +13,7 @@ import { vpsContainerName } from '../vps-computer.ts?actual';
 const file = process.env.DUSK_TEST_VPS_STATE;
 if (!file) throw new Error('An explicit isolated VPS state file is required');
 const read = () => JSON.parse(readFileSync(file, 'utf8'));
+const containerIdOf = (ownerId) => createHash('sha256').update(ownerId).digest('hex');
 
 export async function vpsComputerStatus(cfg, ownerId) {
   const state = read();
@@ -22,11 +23,11 @@ export async function vpsComputerStatus(cfg, ownerId) {
   const reachable = Boolean(alias) && !state.unreachable;
   const ready = reachable && container === 'running';
   return {
-    configured: Boolean(alias), sshAlias: alias, desktop: 'cua', daemonUp: reachable, image: true, imageMatches: true,
+    configured: Boolean(alias), sshAlias: alias, keepsFiles: true, daemonUp: reachable, image: true, imageMatches: true,
     managed: container !== 'missing', container, network: 'private', mounts: 'none', security: 'hardened',
     desktopReady: ready, desktop_error: null, ready, problem: ready ? null : state.unreachable || 'Fixture VPS computer is not running',
-    container_name: vpsContainerName(ownerId), container_id: container === 'missing' ? null : createHash('sha256').update(ownerId).digest('hex'),
-    image_id: 'sha256:fixture-image', image_ref: 'fixture-desktop', base_image_ref: 'fixture-base', driver_version: 'fixture',
+    container_name: vpsContainerName(ownerId), container_id: container === 'missing' ? null : containerIdOf(ownerId),
+    image_id: 'sha256:fixture-image', image_ref: 'fixture-desktop',
   };
 }
 
@@ -69,8 +70,15 @@ export async function defaultRunner(args) {
 export const inspectVpsForAuto = vpsComputerStatus;
 export async function reuseVps(cfg, ownerId) { const status = await vpsComputerStatus(cfg, ownerId); return status.ready ? status : null; }
 export async function vpsBoxChrome() { return null; }
-export function vpsComputerMcp(cfg, ownerId, containerId) {
-  return { command: process.execPath, args: [fileURLToPath(new URL('./fake-vps-driver.mjs', import.meta.url)), 'fixture-vps-mcp', cfg.vps.sshAlias, ownerId, containerId], env: {} };
+export function vpsDesktop(alias, { containerId }) {
+  const ownerId = Object.keys(read().containers ?? {}).find((owner) => containerIdOf(owner) === containerId);
+  return {
+    id: `${alias} ${containerId}`,
+    program: {
+      command: process.execPath, args: [fileURLToPath(new URL('./fake-agent-desktop.mjs', import.meta.url)), alias, ownerId],
+      env: process.env, realMouse: 'always', sessionName: 'tako', forget: () => {},
+    },
+  };
 }
 export async function vpsComputerScreenshot() {
   return { png: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=', format: 'png' };

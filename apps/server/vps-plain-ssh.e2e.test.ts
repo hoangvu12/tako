@@ -117,7 +117,7 @@ it.skipIf(process.platform === "win32")("finishes a bot's first Desktop when its
   const h = await harness();
   try {
     writeFileSync(h.createHold, "");
-    h.script([{ name: "get_screen_size", server: "computer", input: {} }]);
+    h.script([{ name: "desktop_observe", server: "computer", input: { command: "list-windows" } }]);
     expect((await h.api("POST", `/api/bots/${h.bot.id}/messages`, { text: "How big is your screen?" })).status).toBe(202);
     await expect.poll(() => existsSync(`${h.createHold}.started`), { timeout: 15_000, interval: 25 }).toBe(true);
     expect((await h.api("POST", `/api/bots/${h.bot.id}/interrupt`, {})).status).toBe(200);

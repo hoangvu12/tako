@@ -228,7 +228,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // The memory gate runs here too, on the memory a fixture file says this machine has.
   if (parentEnv.DUSK_TEST_MEMORY_GATE === "1") childEnv.DUSK_TEST_MEMORY_GATE = "1";
   if (parentEnv.DUSK_TEST_VPS_IDLE_CLOCK === "1") childEnv.DUSK_TEST_VPS_IDLE_CLOCK = "1";
-  if (parentEnv.DUSK_VPS_DESKTOP === "cua") childEnv.DUSK_VPS_DESKTOP = "cua";
   if (/^[1-9][0-9]?$/.test(parentEnv.DUSK_VPS_MAX_DESKTOPS ?? "")) childEnv.DUSK_VPS_MAX_DESKTOPS = parentEnv.DUSK_VPS_MAX_DESKTOPS;
   if (parentEnv.DUSK_TEST_LOCAL_BROWSER_GUARD === "1") childEnv.DUSK_TEST_LOCAL_BROWSER_GUARD = "1";
   // The first-reply rescue's delay in ms, so a check need not sit through 20 s of silence.
@@ -274,7 +273,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
 export async function launchVerificationServer(
   parentEnv: NodeJS.ProcessEnv = process.env,
   signal?: AbortSignal,
-  localVm?: { binDir: string; host: string; sshKey: string; staticDir: string; vpsDesktop?: "cua" },
+  localVm?: { binDir: string; host: string; sshKey: string; staticDir: string },
   browser?: { binaryPath: string; executablePath: string },
   room?: { scripted: boolean },
   /** Optional repository-owned fake providers for multi-engine setup checks. */
@@ -371,7 +370,6 @@ export async function launchVerificationServer(
     CONTAINER_HOST: localVm.host,
     CONTAINER_SSHKEY: localVm.sshKey,
     DUSK_STATIC_DIR: localVm.staticDir,
-    ...(localVm.vpsDesktop === "cua" ? { DUSK_VPS_DESKTOP: "cua" } : {}),
   });
   if (browser) Object.assign(childEnv, {
     DUSK_AGENT_BROWSER_PATH: browser.binaryPath,

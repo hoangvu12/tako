@@ -7,107 +7,27 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import {
-  BASE_IMAGE_DIGEST,
-  BASE_IMAGE_LABEL,
-  CUA_DRIVER_VERSION,
-  DRIVER_LABEL,
-  IMAGE_LAYER_LABEL,
-  IMAGE_LAYER_VERSION,
-  MANAGED_LABEL,
-} from "./container-computer.ts";
-import { VPS_CONTAINER_LABEL, VPS_IMAGE, VPS_MANAGED_LABEL, VPS_VIEWER_LABEL, vpsContainerName } from "./vps-computer.ts";
-import { CONTROL_BUSY, createControlClient } from "./control-client.ts";
+import { vpsContainerName } from "./vps-computer.ts";
+import { CONTROL_BUSY } from "./control-client.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { teamComputerOwner } from "./team-computers.ts";
-import { PIDS_LIMIT } from "./container-limits.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "../../scripts/testing/fake-ssh-box.ts";
-import { askMountedComputer } from "./testing/mounted-computer.ts";
-import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION } from "../../packages/shared/bot-desktop.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
+import { FAKE_AGENT_DESKTOP, FAKE_DESKTOP_IMAGE, fakeBotDesktop } from "../../scripts/testing/fake-bot-desktop.ts";
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL } from "../../packages/shared/bot-desktop.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const PORT = workerPort(18800, 10_000);
 const BASE = `http://127.0.0.1:${PORT}`;
-const IMAGE_ID = `sha256:${"a".repeat(64)}`;
 const CONTAINER_ID = "b".repeat(64);
 /** Shortened, but past the 2 s after which the bridges' old control client told the model a person had taken control. */
 const CALL_WAIT_MS = 3_000;
 
 // the fake docker is a POSIX shell script, like every process fixture here
 const posixOnly = describe.skipIf(process.platform === "win32");
-
-function imageInspectJson(): string {
-  return JSON.stringify([
-    {
-      Id: IMAGE_ID,
-      Config: {
-        Labels: {
-          [MANAGED_LABEL]: "1",
-          [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-          [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-          [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
-        },
-      },
-    },
-  ]);
-}
-
-/** The fake docker substitutes __NAME__ from the inspect argv: the container name derives from a runtime bot id. */
-function containerInspectTemplate(): string {
-  return JSON.stringify([
-    {
-      Id: CONTAINER_ID,
-      Name: "/__NAME__",
-      Image: IMAGE_ID,
-      Config: {
-        Image: VPS_IMAGE,
-        Env: ["VNC_PW=test-viewer-secret"],
-        Labels: {
-          [VPS_MANAGED_LABEL]: "1",
-          [VPS_CONTAINER_LABEL]: "__NAME__",
-          [MANAGED_LABEL]: "1",
-          [DRIVER_LABEL]: CUA_DRIVER_VERSION,
-          [BASE_IMAGE_LABEL]: BASE_IMAGE_DIGEST,
-          [IMAGE_LAYER_LABEL]: IMAGE_LAYER_VERSION,
-          [VPS_VIEWER_LABEL]: "1",
-        },
-      },
-      State: { Running: true },
-      NetworkSettings: { Networks: { bridge: { IPAddress: "172.17.0.5" } } },
-      Mounts: [],
-      HostConfig: {
-        Binds: [],
-        VolumesFrom: [],
-        NetworkMode: "bridge",
-        PortBindings: {},
-        PublishAllPorts: false,
-        Memory: 4 * 1024 * 1024 * 1024,
-        MemorySwap: 4 * 1024 * 1024 * 1024,
-        NanoCpus: 2_000_000_000,
-        // today's cap: a desktop made under the old 512 gets a one-time `docker update`, whichever test inspects it first
-        PidsLimit: PIDS_LIMIT,
-        CapDrop: ["ALL"],
-        CapAdd: ["CAP_SETUID", "CAP_SETGID"],
-        Privileged: false,
-        PidMode: "",
-        IpcMode: "private",
-        UTSMode: "",
-        ShmSize: 512 * 1024 * 1024,
-        Devices: [],
-        DeviceRequests: [],
-        SecurityOpt: [],
-        UsernsMode: "",
-        CgroupnsMode: "private",
-        OomKillDisable: false,
-        AutoRemove: false,
-        RestartPolicy: { Name: "unless-stopped", MaximumRetryCount: 0 },
-      },
-    },
-  ]);
-}
 
 const FAKE_DOCKER = `#!/bin/sh
 printf '%s\\n' "$*" >> "$FAKE_DOCKER_LOG"
@@ -118,7 +38,17 @@ if [ -f "$FAKE_DOCKER_DIR/hold" ]; then
   while [ -f "$FAKE_DOCKER_DIR/hold" ]; do sleep 0.05; done
 fi
 case "$*" in
+  *" exec "*" mcp "*) exec "$FAKE_NODE" "$FAKE_DESKTOP" "$server" mcp --headed ;;
+  *" exec "*"tako-probe"*) : ;;
+  *" exec "*"ImageGrab"*)
+    : > "$FAKE_DOCKER_DIR/capture-started"
+    while [ -f "$FAKE_DOCKER_DIR/hold-capture" ]; do sleep 0.05; done
+    if [ -f "$FAKE_DOCKER_DIR/fail-capture" ]; then echo "fixture capture failed" >&2; exit 1; fi
+    cat "$FAKE_DOCKER_DIR/screenshot.b64" ;;
+  *" network inspect "*) echo "No such network" >&2; exit 1 ;;
+  *" network create "*|*" run --rm "*|*" info "*|*" ps "*|*" update "*|*" rename "*) : ;;
   *" run "*)
+    if [ -f "$FAKE_DOCKER_DIR/fail-run" ]; then echo "fixture desktop could not be made" >&2; exit 125; fi
     # container-missing holds "missing" (every container) or the one name that is missing
     if [ "$(cat "$FAKE_DOCKER_DIR/container-missing" 2>/dev/null)" = "missing" ] || printf '%s' "$*" | grep -qF -- "--name $(cat "$FAKE_DOCKER_DIR/container-missing" 2>/dev/null) "; then rm -f "$FAKE_DOCKER_DIR/container-missing"; fi ;;
   *" start "*) sed 's/"Running":false/"Running":true/' "$FAKE_DOCKER_DIR/container.json.tpl" > "$FAKE_DOCKER_DIR/container.next"; mv "$FAKE_DOCKER_DIR/container.next" "$FAKE_DOCKER_DIR/container.json.tpl" ;;
@@ -139,19 +69,6 @@ case "$*" in
       exit 1
     fi
     cat "$FAKE_DOCKER_DIR/image.json" ;;
-  *" exec "*" mcp --socket "*) exec "$FAKE_NODE" "$FAKE_VPS_DRIVER" fixture-vps-mcp "$server" "" "" ;;
-  *" exec "*"dusk-desktop-probe"*) echo '{"schema_version":"1","overall":"ok","checks":[]}' ;;
-  *" exec "*"--version"*) echo "cua-driver ${CUA_DRIVER_VERSION}" ;;
-  *" exec "*"--screenshot-out-file"*)
-    : > "$FAKE_DOCKER_DIR/capture-started"
-    while [ -f "$FAKE_DOCKER_DIR/hold-capture" ]; do sleep 0.05; done
-    if [ -f "$FAKE_DOCKER_DIR/fail-capture" ]; then echo "fixture capture failed" >&2; exit 1; fi
-    echo "{}" ;;
-  *" exec "*"health_report"*) echo '{"schema_version":"1","overall":"ok","checks":[]}' ;;
-  *" exec "*"get_desktop_state"*) echo "{}" ;;
-  *" exec "*"base64"*) cat "$FAKE_DOCKER_DIR/screenshot.b64" ;;
-  *" exec "*"status"*) echo "running" ;;
-  *" exec "*"rm -f"*) : ;;
   *" rm -f "*) : ;;
   *" inspect "*)
     for arg in "$@"; do name="$arg"; done
@@ -206,7 +123,7 @@ posixOnly("VPS turn routing e2e (fake ACP fleet + fake docker over SSH)", () => 
   const callTurnComputer = async (botId: string) => {
     const computer = await turnComputer(botId);
     expect(computer, "the turn was offered the computer's tools").toBeTruthy();
-    return askMountedComputer(computer!, "tools/call", { name: "get_screen_size", arguments: {} });
+    return askMountedComputer(computer!, "tools/call", LOOK);
   };
   const driverSessions = (calls: string) => calls.split("\n").filter((line) => / exec /.test(line) && / mcp( |$)/.test(line)).join("\n");
 
@@ -232,8 +149,9 @@ const forward = args[args.indexOf('-L') + 1];
 const port = Number(forward.split(':')[1]);
 createServer(socket => socket.end()).listen(port, '127.0.0.1');
 `, { mode: 0o755 });
-    writeFileSync(join(fakeBin, "image.json"), imageInspectJson());
-    writeFileSync(join(fakeBin, "container.json.tpl"), containerInspectTemplate());
+    // The fake docker substitutes __NAME__ from the inspect argv: the container name derives from a runtime bot id.
+    writeFileSync(join(fakeBin, "image.json"), JSON.stringify([FAKE_DESKTOP_IMAGE]));
+    writeFileSync(join(fakeBin, "container.json.tpl"), JSON.stringify([fakeBotDesktop("__NAME__", CONTAINER_ID)]));
     const png = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       Buffer.alloc(600),
@@ -271,11 +189,9 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       FAKE_DOCKER_DIR: fakeBin,
       FAKE_DOCKER_LOG: dockerLog,
       FAKE_NODE: process.execPath,
-      FAKE_VPS_DRIVER: join(SERVER_DIR, "testing", "fake-vps-driver.mjs"),
+      FAKE_DESKTOP: FAKE_AGENT_DESKTOP,
       DUSK_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
       DUSK_CLOUD_COMPUTER_IDLE_MS: "1500",
-      // the fake daemon speaks the Cua desktop; the bot desktop's own route is covered in bot-desktop.test.ts
-      DUSK_VPS_DESKTOP: "cua",
       // the server runs outside the test runner's env, so it would fetch the 50 MB embedding model on the first turn
       DUSK_MEMORY_EMBED: "0",
     };
@@ -363,20 +279,17 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     } finally { rmSync(marker, { force: true }); }
   });
 
-  it("shows a v1 managed desktop as updating by itself, and wakes it as it is when its update cannot get ready", async () => {
+  it("shows a v1 managed desktop as updating by itself, and puts it back unused when its replacement cannot be made", async () => {
     expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
-    const imageFile = join(dirname(dockerLog), "image.json"), containerFile = join(dirname(dockerLog), "container.json.tpl");
-    const originalImage = readFileSync(imageFile, "utf8"), originalContainer = readFileSync(containerFile, "utf8");
+    const failRun = join(dirname(dockerLog), "fail-run"), containerFile = join(dirname(dockerLog), "container.json.tpl");
+    const originalContainer = readFileSync(containerFile, "utf8");
     const old = JSON.parse(originalContainer)[0];
-    Object.assign(old.Config.Labels, { [BOT_DESKTOP_LABEL]: "1", [BOT_DESKTOP_MODE_LABEL]: "strict" });
-    Object.assign(old.Config, { Image: "ghcr.io/sidddevz/omb-bot-desktop:v1", Env: [...old.Config.Env, "DUSK_MODE=strict"] });
-    Object.assign(old, { Image: `sha256:${"e".repeat(64)}`, State: { Running: false }, Mounts: [{ Type: "volume", Name: "__NAME__-home", Destination: "/home/cua", Driver: "local" }] });
-    Object.assign(old.HostConfig, { NetworkMode: BOT_DESKTOP_NETWORK, ReadonlyRootfs: true, CapAdd: ["CAP_NET_ADMIN", "CAP_SETUID", "CAP_SETGID"], SecurityOpt: ["no-new-privileges"] });
-    old.NetworkSettings.Networks = { [BOT_DESKTOP_NETWORK]: { IPAddress: "172.30.0.2" } };
-    const configured = JSON.stringify([old]);
-    writeFileSync(imageFile, JSON.stringify([{ Id: IMAGE_ID, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION, [DRIVER_LABEL]: CUA_DRIVER_VERSION } } }]));
-    writeFileSync(containerFile, configured);
+    old.Config.Labels[BOT_DESKTOP_LABEL] = "1";
+    old.Config.Image = "ghcr.io/sidddevz/omb-bot-desktop:v1";
+    Object.assign(old, { Image: `sha256:${"e".repeat(64)}`, State: { Running: false } });
+    writeFileSync(containerFile, JSON.stringify([old]));
+    writeFileSync(failRun, "fail");
     const offset = readFileSync(dockerLog, "utf8").length;
     try {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", cloudBackend: "vps" })).status).toBe(200);
@@ -384,15 +297,16 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(status.status).toBe(200);
       expect(status.body).toMatchObject({ backend: "vps", image_ref: BOT_DESKTOP_IMAGE, managed: true, ready: false, mounts: "none", outdated: true });
       expect(status.body.problem).not.toMatch(/\d|version \d|Replace the desktop|managed computer/);
-      // the fake host cannot prepare the new desktop (no network commands): the old one is never set aside, and starts
       const woken = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});
-      expect(woken.status).toBe(200);
-      expect(woken.body).toMatchObject({ ready: true, container: "running", outdated: true, runsOlderVersion: true, problem: null });
+      expect(woken.status, JSON.stringify(woken.body)).toBeGreaterThanOrEqual(400);
+      expect((await api("GET", `/api/bots/${bot.id}/computer`)).body).toMatchObject({ ready: false, container: "stopped", outdated: true });
+      const name = vpsContainerName(bot.id);
       const calls = readFileSync(dockerLog, "utf8").slice(offset);
-      expect(calls).toMatch(/ssh:\/\/production-vps start /);
-      expect(calls).not.toMatch(/ssh:\/\/production-vps (run -d|stop|rm|rename|pull|build) /);
+      expect(calls).toContain(`rename ${CONTAINER_ID} ${name}-previous`);
+      expect(calls).toContain(`rename ${name}-previous ${name}`);
+      expect(calls).not.toMatch(/ssh:\/\/production-vps (start|pull|build) /);
     } finally {
-      writeFileSync(imageFile, originalImage); writeFileSync(containerFile, originalContainer);
+      rmSync(failRun, { force: true }); writeFileSync(containerFile, originalContainer);
     }
   });
 
@@ -458,7 +372,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     const hold = join(fixtureDir, "hold-capture");
     const started = join(fixtureDir, "capture-started");
     const failed = join(fixtureDir, "fail-capture");
-    const captures = () => readFileSync(dockerLog, "utf8").split("\n").filter(line => line.includes("--screenshot-out-file")).length;
+    const captures = () => readFileSync(dockerLog, "utf8").split("\n").filter(line => line.includes("ImageGrab.grab(")).length;
     const path = `/api/bots/${bot.id}/computer`;
     let retries: Array<Promise<{ status: number; body: any }>> = [];
     try {
@@ -490,7 +404,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       rmSync(hold, { force: true });
       for (const result of await Promise.all(retries)) {
         expect(result.status).toBe(200);
-        expect(result.body).toMatchObject({ format: "png", png: expect.any(String) });
+        expect(result.body).toMatchObject({ format: "jpeg", png: expect.any(String) });
       }
       expect(captures() - before).toBe(1);
 
@@ -626,10 +540,8 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     rmSync(`${acpDump}.mcp.${first.id}.json`, { force: true });
     rmSync(`${askerDump}.mcp.${second.id}.json`, { force: true });
     const mounted = (dump: string, botId: string) => {
-      const rows = JSON.parse(readFileSync(`${dump}.mcp.${botId}.json`, "utf8")) as Array<{ name: string; args: string[]; env: Array<{ name: string; value: string }> }>;
-      const computer = rows.find((row) => row.name === "computer")!;
-      return { args: computer.args, url: computer.env.find((entry) => entry.name === "DUSK_CONTROL_URL")!.value,
-        token: computer.env.find((entry) => entry.name === "DUSK_CONTROL_TOKEN")!.value };
+      const rows = JSON.parse(readFileSync(`${dump}.mcp.${botId}.json`, "utf8")) as Array<{ name: string; env: Array<{ name: string; value: string }> }>;
+      return rows.find((row) => row.name === "computer")!;
     };
     try {
       for (const [bot, instanceId] of [[first, "vps"], [second, "asker"]] as const) {
@@ -653,11 +565,9 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect((await api("POST", `/api/bots/${second.id}/messages`, { text: "Use the same shared research desktop" })).status).toBe(202);
       await until(async () => existsSync(`${askerDump}.mcp.${second.id}.json`) && (await botById(second.id))?.busy, "the second shared desktop turn");
       const secondMount = mounted(askerDump, second.id);
-      expect(firstMount.args).toContain("production-vps");
-      expect(secondMount.args).toContain("production-vps");
-      expect(firstMount.token).not.toBe(secondMount.token);
-      expect(await createControlClient(firstMount).state(true)).toEqual({ held: false, helpOpen: false });
-      expect(await createControlClient(secondMount).state(true)).toEqual({ held: true, helpOpen: false, blockedReason: CONTROL_BUSY });
+      expect(firstMount.env).not.toEqual(secondMount.env);
+      expect((await askMountedComputer(firstMount, "tools/call", LOOK)).result.content[0].text).toContain("production-vps");
+      expect((await askMountedComputer(secondMount, "tools/call", LOOK)).result).toMatchObject({ isError: true, content: [{ text: CONTROL_BUSY }] });
       expect((await api("PATCH", `/api/team-computers/${teamId}`, { section: null, acknowledgeSharedAccess: true })).status).toBe(409);
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } })).status).toBe(409);
 
@@ -918,7 +828,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         return computer!;
       };
       const callScreen = (mount: Awaited<ReturnType<typeof mountedComputer>>) =>
-        askMountedComputer(mount, "tools/call", { name: "get_screen_size", arguments: {} });
+        askMountedComputer(mount, "tools/call", LOOK);
       const activities = async (threadId: string) =>
         ((await api("GET", `/api/threads/${threadId}/messages`)).body.messages as any[])
           .filter((m) => m.kind === "activity").map((m) => String(m.tool?.name ?? ""));
