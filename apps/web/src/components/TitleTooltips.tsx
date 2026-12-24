@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
+import { cn } from "@/lib/cn";
 import { EASE_OUT, REDUCED, SPRING, TOOLTIP } from "@/lib/motion-presets";
 import { useStretch } from "@/lib/use-stretch";
 import { useMotionReduced } from "./ui/SheetMotion";
@@ -162,29 +163,24 @@ export function TitleTooltips() {
     };
   }, []);
 
-  // below the trigger and centred on it, above when there is no room, held 8px inside the window. Measured on a hidden
-  // copy, since the shown one may be mid-stretch.
   const reduced = useMotionReduced();
-  const measureRef = useRef<HTMLDivElement>(null);
+  const unstretchedCopyRef = useRef<HTMLDivElement>(null);
   const last = useRef<{ el: HTMLElement; left: number; top: number; side: Side; single: boolean } | null>(null);
   const anchorEl = tip?.el;
   const anchorText = tip?.text;
   useLayoutEffect(() => {
-    if (!tip || !measureRef.current) { setPlace(null); last.current = null; return; }
+    if (!tip || !unstretchedCopyRef.current) { setPlace(null); last.current = null; return; }
     const anchor = tip.el.getBoundingClientRect();
-    const box = measureRef.current.getBoundingClientRect();
-    const below = tip.el.dataset.tipSide !== "top" && anchor.bottom + GAP + box.height <= window.innerHeight - EDGE;
-    const top = below ? anchor.bottom + GAP : Math.max(EDGE, anchor.top - GAP - box.height);
-    const left = Math.min(Math.max(EDGE, anchor.left + anchor.width / 2 - box.width / 2), window.innerWidth - EDGE - box.width);
-    const side: Side = below ? "bottom" : "top";
-    const single = box.height <= 28;
+    const unstretchedBox = unstretchedCopyRef.current.getBoundingClientRect();
+    const { side, left, top } = placeTooltip(anchor, unstretchedBox, tip.el.closest<HTMLElement>("[data-tip-side]")?.dataset.tipSide);
+    const single = unstretchedBox.height <= 28;
     // a warm move to a neighbour on the same line travels; anything else (another row, the far side of the window,
     // a wrapped tip, reduced motion) just appears there
     const prev = last.current;
     const travel = Boolean(prev && tip.instant && !reduced && prev.el !== tip.el && prev.side === side && prev.single && single
       && Math.abs(prev.top - top) < 4 && Math.abs(prev.left - left) < 400);
     last.current = { el: tip.el, left, top, side, single };
-    setPlace((was) => ({ left, top, width: box.width, side, single, text: tip.text, originX: anchor.left + anchor.width / 2 - left,
+    setPlace((was) => ({ left, top, width: unstretchedBox.width, side, single, text: tip.text, originX: anchor.left + anchor.width / 2 - left,
       travel, dir: prev && left < prev.left ? -1 : 1, key: (was?.key ?? 0) + 1 }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchorEl, anchorText]);
@@ -194,21 +190,21 @@ export function TitleTooltips() {
   const words = { travel: place?.travel ?? false, dir: place?.dir ?? 1 };
   return createPortal(
     <>
-      <div ref={measureRef} aria-hidden="true" className="ui-tooltip" style={{ left: 0, top: 0, visibility: "hidden" }}>{tip.text}</div>
+      <div ref={unstretchedCopyRef} aria-hidden="true" className="ui-tooltip" style={{ left: 0, top: 0, visibility: "hidden" }}>{tip.text}</div>
       <motion.div
         id={TOOLTIP_ID}
         role="tooltip"
         data-side={place?.side ?? "bottom"}
         data-instant={tip.instant ? "" : undefined}
         data-ending={tip.ending ? "" : undefined}
-        className="ui-tooltip overflow-hidden"
+        className={cn("ui-tooltip", place?.side !== "right" && "overflow-hidden")}
         style={place ? {
           left: edges.start,
           top: place.top,
           width: edges.size,
           textAlign: place.single ? "center" : undefined,
           whiteSpace: place.single ? "nowrap" : undefined,
-          transformOrigin: `${Math.round(place.originX)}px ${place.side === "bottom" ? "-6px" : "calc(100% + 6px)"}`,
+          transformOrigin: place.side === "right" ? "-6px 50%" : `${Math.round(place.originX)}px ${place.side === "bottom" ? "-6px" : "calc(100% + 6px)"}`,
         } : { left: 0, top: 0, visibility: "hidden" }}
         initial={tip.instant ? false : reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
         animate={tip.ending
@@ -226,7 +222,16 @@ export function TitleTooltips() {
   );
 }
 
-type Side = "top" | "bottom";
+type Side = "top" | "bottom" | "right";
+
+function placeTooltip(anchor: DOMRect, box: DOMRect, askedSide: string | undefined): { side: Side; left: number; top: number } {
+  if (askedSide === "right") return { side: "right", left: anchor.right + GAP, top: anchor.top + anchor.height / 2 - box.height / 2 };
+  const left = Math.min(Math.max(EDGE, anchor.left + anchor.width / 2 - box.width / 2), window.innerWidth - EDGE - box.width);
+  const fitsBelow = anchor.bottom + GAP + box.height <= window.innerHeight - EDGE;
+  return askedSide !== "top" && fitsBelow
+    ? { side: "bottom", left, top: anchor.bottom + GAP }
+    : { side: "top", left, top: Math.max(EDGE, anchor.top - GAP - box.height) };
+}
 
 /** the words of a travelling tooltip slide 14px the way it went, through a 3px blur; otherwise they just change */
 const WORDS = {
