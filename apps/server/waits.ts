@@ -8,6 +8,7 @@ import { WAIT_HOURS, type BotWaitView, type WaitKind } from "../../packages/shar
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
+import { localIso } from "./local-time.ts";
 import {
   expandHome,
   fetchPageText,
@@ -104,7 +105,7 @@ export function describeCondition(condition: NewWaitCondition | WaitCondition): 
     case "process_running": return `${condition.process} is running`;
     case "process_gone": return `${condition.process} has stopped`;
     case "bot_idle": return `${condition.botName} finishes its work`;
-    case "time": return `it is ${iso(condition.at)}`;
+    case "time": return `it is ${localIso(condition.at)}`;
   }
 }
 
@@ -124,7 +125,6 @@ function firedDetail(condition: WaitCondition): string {
 
 const openWaitIds = (waits: readonly WaitRecord[]) => waits.filter((w) => !w.ending).map((w) => w.id).join(",");
 
-function iso(ms: number): string { return new Date(ms).toISOString(); }
 /** A time wait still fires this long after its moment, for a computer that was asleep then. */
 const TIME_GRACE_MS = 24 * 3_600_000;
 
@@ -134,7 +134,7 @@ export function waitView(wait: WaitRecord): BotWaitView {
 
 export function waitList(waits: readonly WaitRecord[]): string {
   return waits
-    .map((w) => `- ${w.id} · ${w.label} · until ${describeCondition(w.condition)} · made ${iso(w.createdAt)} · stops ${iso(w.expiresAt)}${w.followUp ? ` · follow_up: ${w.followUp}` : ""}`)
+    .map((w) => `- ${w.id} · ${w.label} · until ${describeCondition(w.condition)} · made ${localIso(w.createdAt)} · stops ${localIso(w.expiresAt)}${w.followUp ? ` · follow_up: ${w.followUp}` : ""}`)
     .join("\n");
 }
 

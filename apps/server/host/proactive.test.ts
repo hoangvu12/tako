@@ -32,7 +32,7 @@ function setup(options: { driver?: string; accounts?: ConnectedAccount[]; cloud?
     reads,
     registry: { get: () => ({ driverKind: options.driver ?? "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: options.busy ?? (() => false), notify: () => {}, engineName: () => "Claude", needsYou: () => [],
-    hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
+    timeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
     ...(options.cloud !== undefined ? { cloud: options.cloud } : {}),
   });
   const proactive = make();

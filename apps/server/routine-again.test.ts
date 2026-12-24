@@ -20,7 +20,7 @@ describe("trigger action=again", () => {
     const answer = routineAgainRequest({ action: "again", in_minutes: 30 }, run, schedule, now)!;
     expect(asked).toEqual([now + 30 * 60_000]);
     expect(answer.status).toBe(201);
-    expect(String(answer.body.text)).toContain("2026-12-03T10:30:00.000Z");
+    expect(String(answer.body.text)).toContain("2026-12-03T10:30:00+00:00");
     expect(routineAgainRequest({ action: "again", in_minutes: 30 }, run, () => ({ kind: "refused", status: 429, error: "limit" }), now)).toEqual({ status: 429, body: { error: "limit" } });
   });
 });

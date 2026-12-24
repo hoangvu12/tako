@@ -126,7 +126,7 @@ describe("the brief on a non-Claude engine, sorted by the helper models", () => 
     const runs: RoutineRun[] = [];
     const brief = createBrief({
       store, dataDir: dir, now: () => now, watching: () => true, mainThread: () => store.bot(chief.id)!.threadId, threadBusy: () => false,
-      notify: () => undefined, runs: () => runs, needsYou: () => [], engineName: () => "Codex", hostTimeZone: () => "UTC", language: () => undefined, session: async () => null,
+      notify: () => undefined, runs: () => runs, needsYou: () => [], engineName: () => "Codex", timeZone: () => "UTC", language: () => undefined, session: async () => null,
       failRun: () => undefined, keep: () => undefined, items: () => null,
     });
     const checks = createRoutineChecks({
@@ -146,7 +146,7 @@ describe("the brief on a non-Claude engine, sorted by the helper models", () => 
   it("new mail becomes brief rows with no AI run, and only what is important or needs a reply", async () => {
     const helpers = { decider: fakeDecider({ Dana: "reply", Shop: "skip" }), extractor: fakeExtractor({ Dana: { ask: "confirm the PO number", deadline: null, amount: null, sender: "Dana", needs_reply: true, kind: "work" } }) };
     const w = world(helpers);
-    await w.brief.active("desktop", "UTC");
+    await w.brief.active("desktop");
     w.inbox.push(email("a", "Shop <deals@shop.example>", "This week's deals", "Save 20%", w.now() - 5 * MINUTE), email("b", "Dana Ruiz <dana@northwind.example>", "PO number?", "Could you confirm it?", w.now() - 3 * MINUTE));
     const result = await w.checks.check(w.routine, { manual: false });
     expect(result.run).toBeUndefined();
@@ -163,7 +163,7 @@ describe("the brief on a non-Claude engine, sorted by the helper models", () => 
   it("when the helper models fail, the mail waits for the next check instead of being dropped", async () => {
     const helpers = { decider: fakeDecider({ Dana: "fail" }), extractor: fakeExtractor() };
     const w = world(helpers);
-    await w.brief.active("desktop", "UTC");
+    await w.brief.active("desktop");
     w.inbox.push(email("b", "Dana <dana@x.test>", "PO number?", "hi", w.now() - 3 * MINUTE));
     await w.checks.check(w.routine, { manual: false });
     expect(w.shown()).not.toContain("PO number?");
@@ -176,7 +176,7 @@ describe("the brief on a non-Claude engine, sorted by the helper models", () => 
 
   it("without any helper model the engine's limit stays as it was: email is not sorted, and the brief says why", async () => {
     const w = world(null);
-    await w.brief.active("desktop", "UTC");
+    await w.brief.active("desktop");
     w.inbox.push(email("b", "Dana <dana@x.test>", "PO number?", "hi", w.now() - 3 * MINUTE));
     await w.checks.check(w.routine, { manual: false });
     expect(w.shown()).toContain("I didn't sort email or prepare meetings");

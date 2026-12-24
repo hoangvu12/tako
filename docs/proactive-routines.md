@@ -3,7 +3,7 @@
 Dusk keeps an eye on the person's day with one ordinary routine,
 "Keep an eye on my day". It is on by default: on a personal install or Cloud
 that can reach connected apps, Dusk makes it, daily at 08:00 in the person's
-time zone (the computer's clock, or the owner's zone on a Cloud), with no card.
+time zone (`apps/server/time-zone.ts`), with no card.
 Pausing or deleting it is the off switch, and it is never made again after
 that. Before it was on by default, Dusk asked with a card (**Turn it on** /
 **Not now**): Not now is kept and the watch is never made, an unanswered card
@@ -176,8 +176,7 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
 
 - `routine-checks.json`: per routine, cursors, judged ids, meetings prepped and
   reminded, and the items a run holds. Ids and times only.
-- `brief.json`: the brief's home chat and today's message, presence, the zone of
-  record (from the person's device, so a Cloud is not stuck on UTC), the
+- `brief.json`: the brief's home chat and today's message, presence, the
   important rows by id, and recent dismissals with the sender's address. The
   senders and subjects it shows are read back from Gmail by id after a restart.
 - `watch.json`: that the routine was made (or one was already there), so it is

@@ -375,7 +375,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "the clock this device uses",
     routes: [
-      "GET /api/time-zone", "PUT /api/time-zone",
+      "PUT /api/time-zone",
     ],
   },
   {

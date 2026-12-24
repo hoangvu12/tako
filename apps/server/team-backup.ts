@@ -8,7 +8,8 @@ import { helperModelAllowed, type BotVisibility } from "../../packages/shared/wi
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import type { Routine, RoutineManager } from "./routines.ts";
 import { adoptLibrary, libraryRows } from "./cloud-send-memory.ts";
-import { botScope, dayOf } from "./memory-library.ts";
+import { localDay } from "./local-time.ts";
+import { botScope } from "./memory-library.ts";
 import { importMemoryText } from "./memory-library-import.ts";
 import { redactSecretsInText } from "./redact.ts";
 import {
@@ -32,7 +33,7 @@ function memoryFor(botId: string): TeamBackup["bots"][number]["memory"] {
 }
 
 function restoreMemory(botId: string, memory: NonNullable<TeamBackup["bots"][number]["memory"]>): void {
-  const today = dayOf(Date.now());
+  const today = localDay(Date.now());
   if (memory.file) importMemoryText(botId, "MEMORY.md", memory.file, today);
   for (const topic of memory.topics) importMemoryText(botId, `memory/${topic.name}`, topic.text, today);
   for (const log of memory.logs) importMemoryText(botId, `memory/log/${log.name}`, log.text, today);
