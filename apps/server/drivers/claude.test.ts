@@ -575,6 +575,20 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await instance.adapter.interruptTurn("t-force-other");
   }, 30_000);
 
+  it.each([
+    { engine: "waiting for its next message", mode: "happy", exitDelayMs: "0", reached: "turn.completed" },
+    { engine: "in a turn and slow to stop", mode: "hang", exitDelayMs: "700", reached: "session.started" },
+  ])("leaves no CLI running once disposed: one $engine", async ({ mode, exitDelayMs, reached }) => {
+    await create(mode, { FAKE_CLAUDE_EXIT_DELAY_MS: exitDelayMs });
+    await instance.adapter.sendTurn({ threadId: "t-disposed", text: "go" });
+    await recorder.until((e) => e.type === reached);
+    await expect.poll(() => launchDumps(asks).length).toBe(1);
+    const { pid } = launchDumps(asks)[0]!;
+    expect(() => process.kill(pid, 0), "the CLI before the stop").not.toThrow();
+    await instance.dispose();
+    expect(() => process.kill(pid, 0), "the CLI after the stop").toThrow("ESRCH");
+  });
+
   it("reports a long Write's input as it streams, after the bot's words and before its tool call", async () => {
     await create("slow-write", { FAKE_CLAUDE_WRITE_BYTES: "6144", FAKE_CLAUDE_WRITE_STEP_MS: "5" });
     await instance.adapter.sendTurn({ threadId: "t-slow-write", text: "build a dashboard" });
