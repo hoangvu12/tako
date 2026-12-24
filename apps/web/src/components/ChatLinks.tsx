@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { LinkHoverCard } from "./LinkHoverCard";
 import { Icon } from "./Icon";
 import { appLogo } from "./connect-apps/logos";
@@ -27,21 +27,21 @@ export function faviconHost(href: string): string | null {
   return /\.(local|localhost|internal|lan|home|corp|test|example|invalid)$/.test(host) ? null : host;
 }
 
-export function LinkWithFavicon({ href, children }: { href: string; children?: ReactNode }) {
+export function LinkWithFavicon({ href, mark, words, children }: { href: string; mark?: ReactNode; words?: Ref<HTMLSpanElement>; children?: ReactNode }) {
   const icon = siteIconUrl(faviconHost(href));
   const brand = linkBrand(href);
-  const logo = brand ? appLogo(brand) : undefined;
+  const logo = brand && !mark ? appLogo(brand) : undefined;
   const [failed, setFailed] = useState(false);
   return (
     <span className="chat-link-lead">
       <span aria-hidden="true" data-copy-skip="" className="chat-link-favicon" data-brand={logo ? brand! : undefined} data-plated={logo && PLATED_LOGOS.has(brand!) ? "" : undefined}>
-        {logo
+        {mark ?? (logo
           ? <img src={logo.src} alt="" width={18} height={18} draggable={false} />
           : icon && !failed
           ? <img src={icon} alt="" width={14} height={14} loading="lazy" draggable={false} onError={() => setFailed(true)} />
-          : <Icon name="globe" size={16} />}
+          : <Icon name="globe" size={16} />)}
       </span>
-      <span className="chat-link-text">{children}</span>
+      <span ref={words} className="chat-link-text">{children}</span>
     </span>
   );
 }
