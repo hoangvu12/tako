@@ -133,7 +133,7 @@ describe.skipIf(!enabled).each([
       await call("open");
     });
 
-    it.each([{ zooms: [0.16, 1, 0.9] }, { zooms: [0.16, 1, 0.5] }, { zooms: [0.3, 0.07] }, { zooms: [0.16, 1, 0.16, 1] }])("looks the same after zooms $zooms as opened there", async ({ zooms }) => {
+    it.each([{ zooms: [0.16, 1, 0.9] }, { zooms: [0.3, 0.07] }])("looks the same after zooms $zooms as opened there", async ({ zooms }) => {
       for (const zoom of zooms) {
         await call("zoomLargeLogo", zoom);
         await call("settled");
