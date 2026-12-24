@@ -351,7 +351,6 @@ import {
   ROUTINE_EXECUTION_PROMPT, READ_ONLY_ROUTINE_EXECUTION_PROMPT, NOT_YET_PROMPT,
   WEBHOOK_PROMPT, BOT_API_PROMPT, AUTOMATION_REPLY_PROMPT, AUTOMATION_IN_CHAT_PROMPT,
   resolveComputerPromptKind,
-  type ComputerPromptKind,
   type PromptPart,
   savedLoginsPrompt,
   savedSecretsPrompt,
@@ -359,7 +358,7 @@ import {
 import { shellTimeoutHookResult } from "./shell-timeout-hint.ts";
 import { desktopComputer, missingScreenPermissions, screenGrantWanted } from "./desktop-computer.ts";
 import { desktopPort, receiveDesktopMessages } from "./desktop-port.ts"; import { createDesktopApp } from "./desktop-app.ts"; import { startScreens } from "./screens/screens.ts";
-import { createDeviceComputers } from "./computers/device-computers.ts"; import { createComputerTools } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
+import { createDeviceComputers } from "./computers/device-computers.ts"; import type { ComputerPromptKind } from "./computers/computer-page.ts"; import { createComputerTools } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
 import { dismissRetiredCards } from "./retired-cards.ts";
 import { askToUseComputer, askToUseYourComputer, cancelYourComputerAsks, dismissStaleYourComputerCards } from "./your-computer-consent.ts"; import { askFirst, dismissStaleAskFirstCards, resolveAskFirst, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { discoverExistingPerBotLocalVms, localVmInventoryEntry } from "./local-vm-inventory.ts";

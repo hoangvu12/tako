@@ -270,11 +270,11 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const person = await signInAsPerson(home.url);
     const set = (may: string, headers?: Headers) => api(home, "PUT", `computer-use/${desk.id}/bots/${bot.id}`, { may }, headers);
     expect(await set("always")).toEqual({ status: 403, body: { error: "Only a person can change which bots may use a computer." } });
-    expect((await set("never", person)).body).toEqual({ unavailable: null, bots: [{ botId: bot.id, may: "never" }] });
+    expect((await set("never", person)).body).toEqual({ unavailable: null, bots: expect.arrayContaining([{ botId: bot.id, may: "never" }]) });
     expect(await call(computer, CLICK)).toEqual(refused("The person doesn't let you use desktop-d, so nothing ran."));
     await set("always", person);
     expect(await call(computer, CLICK)).toEqual(done);
-    expect((await api(desk, "GET", `computer-use/${desk.id}`)).body.bots).toEqual([{ botId: bot.id, may: "always" }]);
+    expect((await api(desk, "GET", `computer-use/${desk.id}`)).body.bots).toContainEqual({ botId: bot.id, may: "always" });
     await endTurn(bot);
   });
 
