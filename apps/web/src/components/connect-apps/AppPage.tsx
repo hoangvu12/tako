@@ -119,7 +119,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
             : vendorAccounts.length > 0 ? (
               <Group key={key} title={t("connectApps.accounts")}>
                 {vendorAccounts.map(({ name: server }) => (
-                  <AccountRow key={server} data-remote-account={server} name={t("apps.connected")} hint={t("connectApps.remote.open", { name: entry.label })} leaving={t("connectApps.account.leaving.last")}
+                  <AccountRow key={server} data-remote-account={server} name={t("apps.connected")} leaving={t("connectApps.account.leaving.last")}
                     disconnectLabel={t("tokenApps.disconnect", { name: entry.label })} onDisconnect={() => remote.disconnect(server)} />
                 ))}
               </Group>

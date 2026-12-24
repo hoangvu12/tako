@@ -536,7 +536,6 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-row { gap: 16px; padding: 10px 16px; }
 .ca-dialog[data-compact] .ca-row-open { gap: 16px; }
 .ca-dialog[data-compact] .ca-row[data-one] { padding-block: 8px; }
-.ca-dialog[data-compact] .ca-row[data-account-row]:not(:has(> .ca-pill ~ .ca-pill)) { padding-block: 0; }
 .ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> .ca-pill ~ .ca-pill)) { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
 .ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> .ca-pill ~ .ca-pill)) > :is(.ca-row-main, .ca-input) { flex-basis: calc(100% - 56px); }
 .ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> [data-again])) .ca-row-hint { min-height: 40px; }
