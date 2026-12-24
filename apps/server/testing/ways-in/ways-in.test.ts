@@ -43,9 +43,14 @@ describe("every way a person can change the app", () => {
   });
 
   it("adds up to a score", () => {
-    const table = scoreTable(Object.fromEntries(doors.map((door) => [door, score(counted[door])])));
-    console.log(table);
-    expect(table).toContain("Ways a person can change the app");
+    console.log(scoreTable(Object.fromEntries(doors.map((door) => [door, score(counted[door])]))));
+    const shelf = score({
+      ways: ["POST /fill", "POST /burn", "GET /shelf", "PUT /key", "POST /ping"],
+      answers: { "POST /fill": { tool: "run_command" }, "PUT /key": { person: { place: "vault" }, why: "a key" }, "POST /ping": { notAPersons: "the app" } },
+      byAnActionsOwnRoute: new Map([["PATCH /bot", [{ id: "bot.set-name" }]], ["POST /login", [{ id: "login.add" }]], ["GET /bot", [{ id: "bot.list" }]]]),
+    });
+    expect(shelf).toEqual({ byABot: 2, needsThePerson: 2, notAPersons: 1, open: 1 });
+    expect(scoreTable({ api: shelf }).split("\n").at(-1)).toMatch(/^all +2 +2 +1 +80\.0% +1$/);
   });
 });
 
