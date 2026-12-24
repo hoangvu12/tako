@@ -187,6 +187,26 @@ describe("independent bot threads", () => {
     expect(open.bots[0]?.onlyPeopleAdded).toBeUndefined();
   });
 
+  it("a frame without a setting puts it back on its default in an open window", () => {
+    const set = reducer(start(), { type: "botPatched", bot: { ...bot, limitMode: "ask", replyStyle: "short", fallback: [{ instanceId: "codex", model: "m" }], voiceSpeed: "1.5" } as never });
+    expect(set.bots[0]).toMatchObject({ limitMode: "ask", voiceSpeed: "1.5" });
+    const cleared = reducer(set, { type: "botPatched", bot }).bots[0]!;
+    expect([cleared.limitMode, cleared.replyStyle, cleared.fallback, cleared.voiceSpeed]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it("a frame of another bot becoming the default leaves the old one without its mark", () => {
+    const marked = reducer(start(), { type: "botPatched", bot: { ...bot, defaultBot: {} } });
+    expect(reducer(marked, { type: "botPatched", bot }).bots[0]?.defaultBot).toBeUndefined();
+  });
+
+  it("an Index row clears the skills it no longer carries and keeps the settings it never carries", () => {
+    const elsewhere = { ...bot, device: { id: "device-b", name: "Device B" }, deviceOffline: false };
+    const read = reducer(start(), { type: "botPatched", bot: { ...elsewhere, skillsOff: ["notes"], limitMode: "ask" } });
+    const listed = reducer(read, { type: "botPatched", bot: { ...elsewhere, fromIndex: true } }).bots[0];
+    expect(listed?.skillsOff).toBeUndefined();
+    expect(listed?.limitMode).toBe("ask");
+  });
+
   it("an Index row without movedTo clears the move once the bot has arrived on the other device", () => {
     const moving = reducer(start(), { type: "botPatched", bot: { ...bot, fromIndex: true, movedTo: { team: { id: "device-b", name: "Device B" }, state: "moving", at: 1 } } });
     const arrived = reducer(moving, { type: "botPatched", bot: { ...bot, fromIndex: true } });
