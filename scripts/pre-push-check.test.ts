@@ -28,7 +28,7 @@ describe("what a push's changed files call for", () => {
 
   it("runs a guard only when a source it reads changed", () => {
     expect(guards(["apps/server/index.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts", "apps/web/src/locales/vocabulary.test.ts"]);
-    expect(guards(["scripts/release-ci.mjs"])).toEqual(["scripts/testing/file-size-ratchet.test.ts"]);
+    expect(guards(["scripts/release-assets.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts"]);
     expect(guards(["apps/web/src/locales/en.json"])).toEqual(["apps/web/src/locales/vocabulary.test.ts"]);
     expect(guards(["apps/server/a.test.ts", "apps/server/testing/fake.ts"])).toEqual([]);
   });
