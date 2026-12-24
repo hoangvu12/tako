@@ -1,5 +1,7 @@
 import { plainComputerFailure } from "../../../../packages/shared/computer-unreachable.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
+import { harnessMcpTokenEnv } from "../../harness-mcp-token.ts";
+import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../../proxy-paths.ts";
 import { trail, trailError } from "../../trail.ts";
 import type { ComputerTarget } from "../computer-tools.ts";
 import { inWords, openDesktopSession, type DesktopProgram, type DesktopSession } from "../device-control/desktop-session.ts";
@@ -21,6 +23,8 @@ export interface VirtualTurn {
   awake(): AwakeComputer | null;
   /** Wakes the computer, or joins its wake. */
   wake(): Promise<AwakeComputer>;
+  /** Where the bot's mouse is on that screen, for whoever watches it. */
+  pointed(pointer: BotPointer): void;
 }
 
 export interface TurnOwner { threadId: string; generation: string }
@@ -42,9 +46,16 @@ function within<T>(work: Promise<T>, deadline: number, signal?: AbortSignal): Pr
   });
 }
 
+/** What an engine mounts as its computer: the harness proxy, holding only the turn's capability. */
+export function computerServerSpec(token: string, port: number) {
+  return {
+    command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "computer"], platform: "linux" as const,
+    env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("computer")]: token, DUSK_HARNESS_URL: `http://127.0.0.1:${port}` },
+  };
+}
+
 /** The bots' own computers (a cloud computer, a team's, a Local VM) as the target of a turn's computer calls. */
-export function createVirtualComputers(deps: { pointed(owner: TurnOwner, pointer: BotPointer): void; budgetMs?: number }) {
-  const budgetMs = deps.budgetMs ?? HARNESS_CALL_BUDGET_MS;
+export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { budgetMs?: number } = {}) {
   const turns = new Map<string, OpenTurn>();
   const sessions = new Map<string, { session: DesktopSession; idle: NodeJS.Timeout }>();
 
@@ -109,7 +120,7 @@ export function createVirtualComputers(deps: { pointed(owner: TurnOwner, pointer
       const limit = AbortSignal.any([signal, AbortSignal.timeout(CALL_LIMIT_MS)]);
       const answer = session.call(asked, limit);
       pointerOf(asked, answer, (ref) => session.call({ name: "desktop_get", arguments: { ref_id: ref, property: "bounds" }, headed: false }, limit))
-        .then((pointer) => { if (pointer) deps.pointed(owner, pointer); }, () => {});
+        .then((pointer) => { if (pointer) open.turn.pointed(pointer); }, () => {});
       return await answer;
     } catch (error) {
       if (signal.aborted) return inWords(`Stopped. ${LOOK_FIRST}`);
