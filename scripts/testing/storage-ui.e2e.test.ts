@@ -84,7 +84,7 @@ function file(path: string, bytes: number): void {
 
     const holdListing = `(() => {
       const real = window.fetch.bind(window);
-      window.fetch = (input, init) => String(input).endsWith('/api/storage/bot-files') && !window.storageListingReleased
+      window.fetch = (input, init) => String(input).includes('/api/storage/bot-files') && !window.storageListingReleased
         ? new Promise((resolve) => { window.releaseStorageListing = () => { window.storageListingReleased = true; resolve(real(input, init)); }; })
         : real(input, init);
       return true;
@@ -98,7 +98,7 @@ function file(path: string, bytes: number): void {
         own: [...document.querySelectorAll('[data-storage-own]')].map(words),
         more: [...document.querySelectorAll('[data-storage-more]')].map(words),
         alerts: [...document.querySelectorAll('[data-settings-sheet] [role=alert]')].map(words),
-        measuring: [...document.querySelectorAll('[data-storage-size]')].some((size) => size.textContent === 'Measuring…'),
+        measuring: [...document.querySelectorAll('[data-storage-size]')].some((size) => size.textContent === 'Measuring…') || document.querySelector('[data-settings-block=storage]')?.textContent.includes('still measuring') === true,
       };
     })()`) as Promise<{ total: string | null; bots: string[]; chats: string[]; own: string[]; more: string[]; alerts: string[]; measuring: boolean }>;
     const measured = async () => {
@@ -164,9 +164,8 @@ function file(path: string, bytes: number): void {
       const after = await measured();
       await shot(`storage-${tag}-4-after-clean-up`);
       seen[`${tag}.after`] = after;
-      expect(after.bots.slice(0, 2)).toEqual(skin === "grok"
-        ? [expect.stringMatching(/^Pepper (4[7-9]|5[01]) MB$/), expect.stringMatching(/^Basil 1[1-5] MB$/)]
-        : [expect.stringMatching(/^Basil 1[1-5] MB$/), expect.stringMatching(/^Pepper ([7-9]|1[01]) MB$/)]);
+      const pepperRow = expect.stringMatching(skin === "grok" ? /^Pepper (4[7-9]|5[01]) MB$/ : /^Pepper ([7-9]|1[01]) MB$/), basilRow = expect.stringMatching(/^Basil 1[1-5] MB$/);
+      expect(after.bots.slice(0, 2), "rows keep their places while the page is open").toEqual([pepperRow, basilRow]);
       expect(await evaluate("document.querySelector('[data-storage-status]')?.textContent")).toBe(`Deleted ${target.size} of work files.`);
 
       await askCleanUp(pepperMain);
@@ -175,6 +174,11 @@ function file(path: string, bytes: number): void {
       await settled(ui);
       await shot(`storage-${tag}-5-refused-while-working`);
       expect(existsSync(join(chats, pepper, pepperMain, "scratchpad.bin"))).toBe(true);
+
+      await ui("press", "--keys", "Escape");
+      await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"), { timeout: 10_000 }).toBe(false);
+      await openSettings(ui, "Storage");
+      expect((await measured()).bots.slice(0, 2), "biggest first on the next visit").toEqual(skin === "grok" ? [pepperRow, basilRow] : [basilRow, pepperRow]);
     }
 
     const listing = (await request("GET", "/api/storage/bot-files")).body;

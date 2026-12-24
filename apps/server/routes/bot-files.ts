@@ -1,3 +1,4 @@
+import { READ_PARAM } from "../../../packages/shared/device-link.ts";
 import type { BotFilesCleaned, BotFilesRefusal } from "../../../packages/shared/storage-api.ts";
 import { createBotFiles, type BotFilesDeps } from "../bot-files.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
@@ -16,12 +17,12 @@ const REFUSED: Record<BotFilesRefusal, { status: number; error: string }> = {
 
 export function createBotFilesRoutes(deps: BotFilesDeps): RouteHandler {
   const files = createBotFiles(deps);
-  return async ({ res, path, method, auth, json }) => {
+  return async ({ res, url, path, method, auth, json }) => {
     if (path !== LISTING && !path.startsWith(LISTING + "/")) return PASS;
     res.setHeader("cache-control", "no-store");
     if (!ownerOrAdmin(auth)) { json(res, 403, { error: "Only an admin can see or clean up the bots' files." }); return; }
     if (path === LISTING) {
-      if (method === "GET") json(res, 200, await files.report());
+      if (method === "GET") json(res, 200, await files.report(url.searchParams.get(READ_PARAM) === "known" ? 0 : undefined));
       else json(res, 405, { error: "method not allowed" });
       return;
     }

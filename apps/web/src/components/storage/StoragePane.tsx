@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ChevronDown, ChevronRight } from "../../icons";
-import { botBytes, cleanChatFolder, filesKey, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
+import { botBytes, cleanChatFolder, filesKey, formatSize, isSized, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
 import { cn } from "@/lib/cn";
+import { isAsking, partAge } from "@/lib/device-parts";
 import { activeLocale, t } from "@/lib/i18n";
+import { useHeldList, useKeptOrder, useLastOrder } from "@/lib/kept-rows";
 import { MASCOT_INK } from "@/lib/mascot";
 import { friendlyError } from "@/lib/plain-error";
 import { localizedRelativeTime } from "@/lib/relative-time";
@@ -13,8 +15,10 @@ import { AdminOnly } from "../AdminOnly";
 import { AttachmentStorageSettings } from "../AttachmentStorageSettings";
 import { BotAvatar } from "../Avatar";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { Card as RowsCard, RowText, rowCls } from "../ListRows";
-import { MissingDevicesLine } from "../MissingDevicesLine";
+import { DevicesHeard } from "../DevicesHeard";
+import { HeldPlaces } from "../HeldPlaces";
+import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
+import { MissingDevicesRow } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
 import { SettingsGroup, SettingsRows } from "../SettingsPrimitives";
 import { EmptyNote } from "../ui/TakoPicture";
@@ -99,7 +103,7 @@ function WhatGoes({ target }: { target: Target }) {
   );
 }
 
-function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; cleaning: boolean; error: string | undefined; onClean: () => void }) {
+function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFilesChat; justMeasured: boolean; cleaning: boolean; error: string | undefined; onClean: () => void }) {
   const when = localizedRelativeTime(chat.lastUsedAt, activeLocale());
   const title = chat.title ?? t("storage.chat.deleted");
   return (
@@ -111,7 +115,7 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
           <span className={actionSlotCls}>
             {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
               : chat.contents && (
-                <button type="button" className="ui-button" onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
+                <button type="button" className="ui-button" disabled={!justMeasured} onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
               )}
           </span>
         </span>
@@ -124,12 +128,16 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
 function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: ReadonlySet<RowKey>; errors: Readonly<Record<RowKey, string>>; onClean: (target: Target) => void }) {
   const [all, setAll] = useState(false);
   const reveal = bot.device ? undefined : revealBridge();
-  const folds = !all && bot.chats.length > CHATS_SHOWN + 1;
-  const top = folds ? bot.chats.slice(0, CHATS_SHOWN) : bot.chats;
-  const rest = folds ? bot.chats.slice(CHATS_SHOWN) : [];
+  const ordered = useRef(false);
+  if (isSized(bot)) ordered.current = true;
+  const keptOrder = useKeptOrder(ordered.current ? bot.chats : [], (chat) => chat.chatId);
+  const chats = ordered.current ? keptOrder : bot.chats;
+  const folds = !all && chats.length > CHATS_SHOWN + 1;
+  const top = folds ? chats.slice(0, CHATS_SHOWN) : chats;
+  const rest = folds ? chats.slice(CHATS_SHOWN) : [];
   const restMeasured = rest.every((chat) => chat.contents);
   const row = (chat: BotFilesChat) => (
-    <ChatRow key={chat.chatId} chat={chat} cleaning={cleaning.has(rowKey(bot, chat.chatId))} error={errors[rowKey(bot, chat.chatId)]} onClean={() => onClean({ bot, chat })} />
+    <ChatRow key={chat.chatId} chat={chat} justMeasured={bot.partFrom === undefined && !chat.measuring} cleaning={cleaning.has(rowKey(bot, chat.chatId))} error={errors[rowKey(bot, chat.chatId)]} onClean={() => onClean({ bot, chat })} />
   );
   const own = bot.ownFolder;
   return (
@@ -175,42 +183,6 @@ function ScratchFiles({ bytes }: { bytes: number | undefined }) {
   );
 }
 
-function Measuring({ rows }: { rows: number }) {
-  return (
-    <>
-      <RowsCard label={t("storage.total.title")} data-settings-block="storage">
-        <div className="flex flex-col gap-3 px-[var(--row-x,8px)] pb-2.5 pt-2">
-          <p role="status" className="m-0 text-[13px] leading-8 text-ink-secondary">{t("storage.loading")}</p>
-          <div className={trackCls} />
-        </div>
-      </RowsCard>
-      {rows > 0 && <RowsCard label={t("storage.bots.title")}>
-        <ul aria-hidden="true" className="contents">
-          {Array.from({ length: rows }, (_, row) => (
-            <li key={row} data-storage-waiting="">
-              <div className={cn(rowCls, "motion-safe:animate-pulse")}>
-                <span className="size-6 shrink-0 rounded-full bg-ink/[0.06]" />
-                <span className="h-3 w-24 rounded-md bg-ink/[0.06]" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </RowsCard>}
-      <ScratchFiles bytes={undefined} />
-    </>
-  );
-}
-
-const ROWS_LAST_SHOWN = "dusk-storage-rows";
-
-function rowsLastShown(): number | null {
-  try { return Number(localStorage.getItem(ROWS_LAST_SHOWN)) || null; } catch { return null; }
-}
-
-function rememberRows(count: number): void {
-  try { localStorage.setItem(ROWS_LAST_SHOWN, String(count)); } catch {}
-}
-
 function BotFilesPage() {
   const { state } = useStore();
   const { report, failed, reload } = useBotFiles();
@@ -221,7 +193,16 @@ function BotFilesPage() {
   const [freed, setFreed] = useState("");
   const openedRow = useRef<HTMLButtonElement>(null);
   const reveal = revealBridge();
-  useEffect(() => { if (report) rememberRows(report.bots.length); }, [report]);
+  const several = state.bots.some((bot) => bot.device);
+  const asking = isAsking(report);
+  const sized = report !== null && report.bots.every(isSized);
+  const lastOrder = useLastOrder("dusk-storage-order", sized && !asking ? report.bots.map(filesKey) : null);
+  const ordered = sized || lastOrder.length > 0;
+  const keptOrder = useKeptOrder(report && ordered ? report.bots : [], filesKey, sized ? [] : lastOrder);
+  const bots = ordered ? keptOrder : report?.bots ?? [];
+  const { shows, places } = useHeldList("dusk-storage-rows", {
+    known: report !== null, asking, rows: bots.length, firstGuess: state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length,
+  });
 
   const botOf = (files: BotFiles): Bot | undefined => state.bots.find((bot) => bot.id === files.botId);
   const inkOf = (files: BotFiles) => { const bot = botOf(files); return bot ? MASCOT_INK[bot.color] ?? MASCOT_INK.blue : REMOVED_BOT_INK; };
@@ -243,40 +224,43 @@ function BotFilesPage() {
   };
 
   const status = <p role="status" data-storage-status="" className="sr-only">{freed}</p>;
-  if (!report) {
-    return failed ? (
+  if (!report && failed) {
+    return (
       <RowsCard label={t("storage.total.title")} data-settings-block="storage">
         <LoadFailedRow text={t("storage.failed")} onRetry={reload} />
       </RowsCard>
-    ) : <Measuring rows={rowsLastShown() ?? state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length} />;
+    );
   }
 
-  const severalDevices = report.missingDevices !== undefined;
-  const totalBytes = report.bots.reduce((sum, bot) => sum + botBytes(bot), 0);
-  const biggest = Math.max(1, ...report.bots.map(botBytes));
+  const severalDevices = report?.missingDevices !== undefined;
+  const totalBytes = bots.reduce((sum, bot) => sum + botBytes(bot), 0);
+  const biggest = Math.max(1, ...bots.map(botBytes));
   const askedSize = formatSize(asked?.target.chat.contents?.bytes ?? 0);
 
   return (
     <>
-      <RowsCard label={t("storage.total.title")} data-settings-block="storage">
+      <RowsCard label={t("storage.total.title")} data-settings-block="storage" action={<DevicesHeard of={report} />}>
         {failed && <LoadFailedRow text={t("storage.failed")} onRetry={reload} />}
         <div className="flex flex-col gap-3 px-[var(--row-x,8px)] pb-2.5 pt-2">
-          <div className="flex items-center gap-2">
-            <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-              <span data-storage-total="" className="text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
-              <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
-            </p>
-            {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</button>}
-          </div>
-          <ShareBar bots={report.bots} inkOf={inkOf} />
+          {!report ? <p role="status" className="m-0 text-[13px] leading-8 text-ink-secondary">{t("storage.loading")}</p> : (
+            <div className="flex items-center gap-2">
+              <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span data-storage-total="" className="text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
+                <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring || asking ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
+              </p>
+              {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</button>}
+            </div>
+          )}
+          <ShareBar bots={bots} inkOf={inkOf} />
         </div>
       </RowsCard>
 
       <RowsCard label={t("storage.bots.title")}>
-        <MissingDevicesLine devices={report.missingDevices} />
-        {report.bots.length === 0 ? !report.missingDevices?.length && <EmptyNote tako={{ look: "plain", body: "tiny" }} title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</EmptyNote> : (
+        {shows === "checking" ? <NoteRow>{t("common.checking")}</NoteRow>
+          : shows === "none" ? report?.missingDevices?.length ? <MissingDevicesRow devices={report.missingDevices} />
+            : <EmptyNote tako={{ look: "plain", body: "tiny" }} title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</EmptyNote> : (
           <ul className="contents">
-            {report.bots.map((files) => {
+            {bots.map((files) => {
               const bot = botOf(files);
               const expanded = open === filesKey(files);
               const Chevron = expanded ? ChevronDown : ChevronRight;
@@ -288,14 +272,16 @@ function BotFilesPage() {
                       {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
                         <span data-row-title="" className="block truncate">{files.name ?? t("storage.bot.removed")}</span>
-                        {files.device && <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{t("storage.onDevice", { device: files.device.name })}</span>}
+                        {files.device && <span data-row-hint="" title={files.device.name} className="block truncate overflow-hidden! whitespace-nowrap! text-[12px] leading-4 text-ink-secondary">
+                          {files.partFrom === undefined ? t("storage.onDevice", { device: files.device.name }) : `${partAge(files.partFrom)} · ${files.device.name}`}
+                        </span>}
                       </span>
                     </span>
                     <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:hidden">
                       <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (botBytes(files) / biggest) * 100)}%`, background: inkOf(files), opacity: 0.85 }} />
                     </span>
                     <span className={trailingCls}>
-                      <Size bytes={files.chats.every((chat) => chat.contents) && (!files.ownFolder || files.ownFolder.bytes !== undefined) ? botBytes(files) : undefined} />
+                      <Size bytes={isSized(files) ? botBytes(files) : undefined} />
                       <span className={arrowSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
                     </span>
                   </button>
@@ -307,11 +293,12 @@ function BotFilesPage() {
                 </li>
               );
             })}
+            <HeldPlaces count={places} coming={!report || asking} twoLines={several} />
           </ul>
         )}
       </RowsCard>
 
-      <ScratchFiles bytes={report.scratchBytes} />
+      <ScratchFiles bytes={report?.scratchBytes} />
       {status}
 
       {asked && (
