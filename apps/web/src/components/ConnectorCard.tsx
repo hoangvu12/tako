@@ -26,7 +26,7 @@ import { useOtherDevice } from "@/lib/other-device";
 const STATUS_CHECK_MS = 4_000;
 const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
-export function ConnectorCard({ botId, threadId, message, hideNote = false }: { botId: string; color?: Bot["color"]; threadId: string; message: Message; hideNote?: boolean }) {
+export function ConnectorCard({ botId, threadId, message }: { botId: string; color?: Bot["color"]; threadId: string; message: Message }) {
   const connector = message.connector!;
   const elsewhere = useOtherDevice();
   const answerFailed = useAnswerFailed();
@@ -227,7 +227,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
       tile={tile}
       name={isMcp ? t("connectors.card.signInTo", { label: connector.label }) : connector.label}
       description={authorizing ? t("connectors.card.waiting") : connector.alias ?? connector.description}
-      note={hideNote || onComputer ? undefined : isMcp ? t("connectors.card.mcpSignInHint") : listing && t(oneClick ? "connectApps.signIn.about" : "connectors.card.fieldsHint", { name: connector.label })}
+      note={onComputer ? undefined : isMcp ? t("connectors.card.mcpSignInHint") : listing && t(oneClick ? "connectApps.signIn.about" : "connectors.card.fieldsHint", { name: connector.label })}
       actions={<>
         {!onComputer && !form && <button
           type="button"
@@ -279,7 +279,7 @@ const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:b
 const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
 /** Grok's in-chat connector card: a 24px-round white sheet on a half-pixel ring, the app's 44px tile, its name and what
- * it is for, the action at the end, and a 12px note under the sheet. */
+ * it is for, the action at the end, and a 12px note. */
 function ConnectorFrame({ state, label, tile, name, title, description, actions, note, children }: {
   state: "pending" | "settled";
   label: string;
@@ -303,8 +303,8 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {children}
+        {note && <p className="m-0 px-4 pb-4 text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56]">{note}</p>}
       </section>
-      {note && <p className="m-0 px-4 py-2.5 text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56]">{note}</p>}
     </div>
   );
 }

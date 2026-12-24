@@ -3,6 +3,7 @@ import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { useHome } from "@/lib/use-home";
 import { api, useStore, type Bot } from "@/state/store";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
 import { FormDialog, FormField, NoteRow, SelectRow, SwitchRow } from "./ListRows";

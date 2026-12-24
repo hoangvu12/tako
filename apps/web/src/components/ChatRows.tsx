@@ -516,7 +516,6 @@ export const MessagesList = memo(function MessagesList({
   }
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
-  const connectorNoteIds = useMemo(() => new Set(new Map(messages.flatMap((one) => one.connector ? [[one.connector.slug, one.id] as const] : [])).values()), [messages]);
   let dividerPlaced = false;
   const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds }), [items, unreadIds, showToolCalls, botId]);
   const joins = useMemo(() => {
@@ -586,7 +585,7 @@ export const MessagesList = memo(function MessagesList({
             case "signin":
               return m.signIn ? <SignInRequestCard botId={botId} botName={botName} color={botColor} threadId={threadId} message={m} /> : null;
             case "connector":
-              return m.connector ? <ConnectorCard botId={botId} color={botColor} threadId={threadId} message={m} hideNote={!connectorNoteIds.has(m.id)} /> : null;
+              return m.connector ? <ConnectorCard botId={botId} color={botColor} threadId={threadId} message={m} /> : null;
             case "options":
               if (m.card && settledCardGoes(m)) return showsSettledChange(m.card) ? <SettledChangeEvent message={m} threadId={threadId} /> : null;
               return optionsCardRow({ message: m, transcript, botId, botName, botColor: bots.find((one) => one.id === m.inbox?.from.botId)?.color ?? botColor, threadId, asker: bots.find((one) => one.id === (m.inbox?.from.botId ?? botId)) });

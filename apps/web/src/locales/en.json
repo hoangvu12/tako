@@ -4351,7 +4351,7 @@
   "connectors.card.resumed": "Connected securely. Your bot is continuing the task.",
   "connectors.card.paused": "Connected securely. Continue the paused task when you're ready.",
   "connectors.card.mcpSignInHint": "Sign in on the page that opens, never in chat.",
-  "connectors.card.fieldsHint": "Asks for {name}'s details here in the chat. Your bot never sees them.",
+  "connectors.card.fieldsHint": "You type {name}'s details here. Your bot never sees them.",
   "connectors.card.notNow": "Not now",
   "connectors.card.waiting": "Waiting for sign-in…",
   "connectors.card.notOffered": "Tako can't connect {name} any more.",
