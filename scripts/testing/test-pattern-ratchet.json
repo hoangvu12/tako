@@ -132,7 +132,6 @@
   "apps/web/src/components/BotContextMenu.position.test.ts": {"fake": 4},
   "apps/web/src/components/BotIdentityAvatars.test.ts": {"fake": 3},
   "apps/web/src/components/BotMenuDelete.test.ts": {"fake": 1},
-  "apps/web/src/components/BotModelBadge.test.ts": {"fake": 3},
   "apps/web/src/components/BotSettingsDialog.focus.dom.test.ts": {"fake": 3},
   "apps/web/src/components/BotSettingsDialog.narrow.dom.test.ts": {"fake": 3},
   "apps/web/src/components/BotSettingsDialog.simple.test.ts": {"markup": 1, "fake": 16},

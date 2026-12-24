@@ -1538,7 +1538,6 @@
   "rename.aria": "Renomear",
   "rename.named": "Renomear {name}",
   "rename.agent": "Renomear o agente",
-  "rename.doubleClick": "Clique duplo para renomear",
   "approvalMode.ask.label": "Perguntar antes",
   "approvalMode.ask.desc": "Pede aprovação antes de comandos, alterações em arquivos e ações em apps que gravam, enviam ou excluem; nunca pede para ler",
   "approvalMode.edits.label": "Aceitar edições automaticamente",

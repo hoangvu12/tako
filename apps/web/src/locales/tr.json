@@ -1413,7 +1413,6 @@
   "rename.aria": "Yeniden Adlandır",
   "rename.named": "{name} adını değiştir",
   "rename.agent": "Ajanı yeniden adlandır",
-  "rename.doubleClick": "Yeniden adlandırmak için çift tıklayın",
   "approvalMode.ask.label": "Önce bana sor",
   "approvalMode.ask.desc": "Komutlardan, dosya değişikliklerinden ve yazma, gönderme veya silme yapan uygulama eylemlerinden önce onay ister; okuma için asla onay istemez",
   "approvalMode.edits.label": "Düzenlemeleri otomatik kabul et",

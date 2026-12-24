@@ -1413,7 +1413,6 @@
   "rename.aria": "Đổi tên",
   "rename.named": "Đổi tên {name}",
   "rename.agent": "Đổi tên agent",
-  "rename.doubleClick": "Nhấp đúp để đổi tên",
   "approvalMode.ask.label": "Hỏi tôi trước",
   "approvalMode.ask.desc": "Hỏi trước khi chạy lệnh, thay đổi tệp và thực hiện thao tác ghi, gửi hoặc xóa trong ứng dụng; không bao giờ hỏi khi đọc",
   "approvalMode.edits.label": "Tự động chấp nhận chỉnh sửa",

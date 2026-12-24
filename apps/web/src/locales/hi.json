@@ -804,7 +804,6 @@
   "rename.aria": "नाम बदलें",
   "rename.named": "{name} का नाम बदलें",
   "rename.agent": "एजेंट का नाम बदलें",
-  "rename.doubleClick": "नाम बदलने के लिए डबल-क्लिक करें",
   "approvalMode.ask.label": "पहले मुझसे पूछें",
   "approvalMode.auto.label": "मेरे लिए तय करें",
   "approvalMode.full.label": "सीधे कर दें",
