@@ -24,6 +24,14 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
   const surfaces = (within = "") => app.evaluate(`document.querySelectorAll('${within} canvas').length`) as Promise<number>;
   const isLive = (within = CARD) => app.until(`document.querySelector('${within} [data-live-stage=shown]')`, "the live drawing");
   const isAtRest = (place = 0) => app.until(`(() => { const card = document.querySelectorAll('${CARD}')[${place}]; return card.innerText.includes("Done") && !card.querySelector("canvas") && card.querySelector("img")?.naturalWidth; })()`, "the finished card");
+  const cursorIsAtItsLastPart = async () => {
+    await app.until(`(() => {
+      const place = document.querySelector('${CANVAS} [data-worker-cursor=shown]')?.style.translate, seen = window.__cursor ??= {};
+      if (seen.place !== place) Object.assign(seen, { place, since: performance.now() });
+      return place && performance.now() - seen.since > 1000;
+    })()`, "the bot's cursor at its last part");
+    await app.settled();
+  };
   const film = (pageClockMs: number) => app.evaluate(`window.__film = window.__recordFrames(${pageClockMs}); true`);
   const filmed = () => app.evaluate("window.__film") as Promise<Frame[]>;
   const topsOf = (frames: Frame[], name: string) => frames.flatMap(({ marks }) => marks[name]?.y ?? []);
@@ -187,8 +195,7 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
     for (let block = 0; block < 5; block++) await job.next();
-    await app.until(`document.querySelector('${CANVAS} [data-worker-cursor=shown]')`, "the bot's cursor");
-    await app.settled();
+    await cursorIsAtItsLastPart();
     const arrow = () => app.box(`${CANVAS} [data-worker-cursor=shown] svg`), name = () => app.box(`${CANVAS} [data-worker-name]`);
     const surface = await app.box(SURFACE), edge = surface.x + surface.width;
     const [inTheOpen, start] = [await name(), await arrow()];
