@@ -14,7 +14,7 @@ import { withoutCitationTraces } from "@/lib/citations";
 import { BotAvatar } from "./Avatar";
 import { openCreateBot } from "./CreateBotDialog";
 import { Icon, type IconName } from "./Icon";
-import { botPreview } from "./sidebar-preview";
+import { botMatches, botPreview } from "./sidebar-preview";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { openServerMenu } from "./DesktopWorkspaceSwitcher";
 import { friendlyError } from "@/lib/plain-error";
@@ -151,7 +151,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     setSearchFailed(false);
     let alive = true;
     const timer = setTimeout(() => {
-      api(`/api/search?q=${encodeURIComponent(q)}&limit=12`)
+      api(`/api/search?q=${encodeURIComponent(q)}&limit=40`)
         .then((result: { hits?: SearchHit[] } & MissingDevices) => alive && (setMessageHits(result.hits ?? []), setMissing(result.missingDevices ?? [])))
         .catch(() => { if (alive) { setMessageHits([]); setSearchFailed(true); } });
     }, 150);
@@ -192,7 +192,8 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
   const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
     .map((bot, index) => [bot.id, index + 1]));
-  const bots = q ? ranked(liveBots, (bot) => bot.name, q) : liveBots;
+  const named = ranked(liveBots, (bot) => bot.name, q);
+  const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q))] : liveBots;
   const archived = q ? ranked(state.bots.filter((b) => b.hidden), (bot) => bot.name, q) : [];
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
@@ -292,7 +293,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
         aria-modal="true"
         aria-label={t("sidebar.search")}
         data-command-palette
-        className="pointer-events-auto relative flex h-[455px] max-h-[calc(100vh-32px)] w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-transparent bg-menu text-[13px] text-ink"
+        className="pointer-events-auto relative flex h-[455px] max-h-[calc(100vh-2*var(--dialog-edge,16px))] w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-transparent bg-menu text-[13px] text-ink"
       >
         <div className="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-transparent py-3.5 pl-4 pr-2.5">
           <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink/52"><Icon name="search" size={16} /></span>
