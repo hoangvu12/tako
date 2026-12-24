@@ -2,10 +2,10 @@ import { existsSync, renameSync, rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { withSwitch } from "../../../packages/shared/app-skills.ts";
-import { APP_SKILLS_DIR } from "../app-skills/files.ts";
-import { appSkill, appSkills, carriedSkill, removeAppSkill, replaceAppSkill, setEveryBot, takeInSkill } from "../app-skills/list.ts";
-import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
-import { skillsDoc } from "./skills.ts";
+import { APP_SKILLS_DIR, keepSkillFiles } from "../app-skills/files.ts";
+import { appSkill, appSkills, appSkillText, appSkillWire, carriedSkill, removeAppSkill, replaceAppSkill, setEveryBot, takeInSkill } from "../app-skills/list.ts";
+import { aloneLink, botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { skillsDoc, startSkillFiles } from "./skills.ts";
 import type { AgreedVersions } from "./docs.ts";
 
 const folders: string[] = [];
@@ -104,6 +104,21 @@ describe("joining two devices that have the same skill", () => {
     for (const one of [home, laptop]) expect(one.skills()).toEqual([["review", "Reviews twice.", true]]);
     expect(laptop.on(uses, usesNot)).toEqual([["review"], []]);
   });
+});
+
+it("a skill that gets another name when the lists are joined keeps its files on the device it came from", () => {
+  const home = device("desktop"), laptop = device("laptop");
+  home.here(() => skillInApp("review"));
+  laptop.here(() => skillInApp("review", { skillMd: skillMd("review", "The laptop's way.") }));
+  home.push(laptop.list());
+  laptop.take(home.list(), true);
+  const renamed = laptop.here(() => {
+    keepSkillFiles(appSkill("review")!, { skillMd: skillMd("review"), files: [] });
+    startSkillFiles(aloneLink, () => {});
+    return { ...appSkillWire(appSkill("review-laptop")!), text: appSkillText("review-laptop")?.skillMd };
+  });
+  expect(renamed.waiting).toBeUndefined();
+  expect(renamed.text).toBe(skillMd("review-laptop", "The laptop's way.", "Steps for review."));
 });
 
 it("a skill removed on one device goes on the other, unless it changed there since", () => {

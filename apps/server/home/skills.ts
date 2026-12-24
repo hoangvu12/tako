@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { switchIsOn, withSwitch } from "../../../packages/shared/app-skills.ts";
-import { filesHere, keepSkillFiles, readKeptText, revisionOf } from "../app-skills/files.ts";
-import { appSkills, appSkillSchema, appSkillsEver, joinOrigins, onAppSkillsChange, originSuffix, appSkillsOrThrow, placeSkill, skillTextSchema, takeAppSkills, type AppSkill } from "../app-skills/list.ts";
+import { filesHere, keepSkillFiles, revisionOf, textKeptUnderAnyName } from "../app-skills/files.ts";
+import { appSkills, appSkillSchema, joinOrigins, onAppSkillsChange, originSuffix, appSkillsOrThrow, placeSkill, skillTextSchema, takeAppSkills, type AppSkill } from "../app-skills/list.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import type { Store } from "../store.ts";
@@ -83,11 +83,16 @@ const AGAIN_MS = 5_000;
 
 export function startSkillFiles(link: Pick<DeviceLink, "devices" | "call" | "handle">, arrived: () => void): void {
   link.handle(filesRoute, async ({ revision }) => {
-    const text = appSkillsEver().filter((skill) => skill.revision === revision).map(readKeptText).find((one) => one !== null);
+    const text = textKeptUnderAnyName(revision);
     return { text: text ? { skillMd: text.skillMd, files: [...text.files] } : null };
   });
   const missing = () => appSkills().filter((skill) => !filesHere(skill));
   async function fetchFiles(skill: AppSkill): Promise<void> {
+    const here = textKeptUnderAnyName(skill.revision);
+    if (here) {
+      keepSkillFiles(skill, here);
+      return arrived();
+    }
     for (const device of link.devices().filter((one) => !one.self && one.online)) {
       const text = (await link.call(device.id, filesRoute, { revision: skill.revision }).catch(() => null))?.text;
       if (!text || revisionOf(text) !== skill.revision) continue;
