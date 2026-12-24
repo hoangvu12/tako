@@ -13,6 +13,7 @@ import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
 import { requestCustomSecret, requestEmailCard, requestLoginCard, useSecret } from "./agents-call-credentials.ts";
 
 import { isoSecond } from "../../../packages/shared/device-link.ts";
+import { localDay, localMinute } from "../local-time.ts";
 import { peerName } from "../peer-roster.ts";
 import { callCardTool, CARD_TOOL_NAMES } from "./agents-call-cards.ts";
 import { callTriggerTool, TRIGGER_TOOL_NAMES } from "./agents-call-triggers.ts";
@@ -221,9 +222,7 @@ function recallWhen(at: unknown, dateOnly: boolean): string {
   if (typeof at !== "number" || !Number.isFinite(at)) return "";
   const said = new Date(at);
   if (!Number.isFinite(said.getTime())) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const day = `${said.getFullYear()}-${pad(said.getMonth() + 1)}-${pad(said.getDate())}`;
-  return dateOnly ? day : `${day} ${pad(said.getHours())}:${pad(said.getMinutes())}`;
+  return dateOnly ? localDay(at) : localMinute(at);
 }
 
 const RECALL_FORMAT = { when: recallWhen, speaker: recallSpeaker };

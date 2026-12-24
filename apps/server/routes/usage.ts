@@ -1,4 +1,5 @@
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
+import { localDay } from "../local-time.ts";
 import type { PriceList } from "../prices.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import {
@@ -64,10 +65,9 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
     const rows = await readUsageAsync(deps.dataDir, range);
     const prices = deps.prices();
     if (path === "/api/usage.csv") {
-      const stamp = (date: Date) => date.toISOString().slice(0, 10);
       res.writeHead(200, {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="usage-${stamp(range.from)}-${stamp(range.to)}.csv"`,
+        "content-disposition": `attachment; filename="usage-${localDay(range.from.getTime())}-${localDay(range.to.getTime())}.csv"`,
         "cache-control": "no-store",
       });
       res.end(usageCsv(rows, prices));

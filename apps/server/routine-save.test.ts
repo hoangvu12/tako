@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { cleanProbe } from "./routine-quiet.ts";
+import { localIso } from "./local-time.ts";
 import { saveScriptOutput, savedText, SAVED_MAX_BYTES } from "./routine-save.ts";
 
 const dirs: string[] = [];
@@ -34,7 +35,7 @@ describe("a script check's save_to", () => {
     const workspace = tempDir();
     saveScriptOutput(workspace, "log.md", "one", "append", Date.UTC(2026, 10, 25));
     saveScriptOutput(workspace, "log.md", "two", "append", Date.UTC(2026, 10, 26));
-    expect(readFileSync(join(workspace, "log.md"), "utf8")).toBe("## 2026-11-25T00:00:00.000Z\none\n## 2026-11-26T00:00:00.000Z\ntwo\n");
+    expect(readFileSync(join(workspace, "log.md"), "utf8")).toBe(`## ${localIso(Date.UTC(2026, 10, 25))}\none\n## ${localIso(Date.UTC(2026, 10, 26))}\ntwo\n`);
     saveScriptOutput(workspace, "log.md", "x".repeat(SAVED_MAX_BYTES), "append");
     const kept = readFileSync(join(workspace, "log.md"), "utf8");
     expect(Buffer.byteLength(kept)).toBeLessThanOrEqual(SAVED_MAX_BYTES);

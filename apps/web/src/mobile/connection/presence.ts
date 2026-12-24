@@ -45,3 +45,21 @@ export function reportPresence(platform: Pick<MobilePlatform, "onPause" | "onRes
     for (const stop of stops) stop?.();
   };
 }
+
+/** Every server tells time in the zone of the device its owner uses: said when the phone opens the app. Returns the stop. */
+export function reportTimeZone(platform: Pick<MobilePlatform, "onResume">, doc: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener"> = document): () => void {
+  const open = () => {
+    if (doc.visibilityState === "hidden") return;
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    void fetch("/api/time-zone", { method: "PUT", headers: { "Content-Type": "application/json", ...BACKGROUND_HEADERS }, body: JSON.stringify({ timeZone }), signal: AbortSignal.timeout(10_000) })
+      .then((response) => response.body?.cancel())
+      .catch(() => {});
+  };
+  open();
+  doc.addEventListener("visibilitychange", open);
+  const stop = platform.onResume?.(open);
+  return () => {
+    doc.removeEventListener("visibilitychange", open);
+    stop?.();
+  };
+}

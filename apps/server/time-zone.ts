@@ -1,14 +1,15 @@
-// A Cloud home's computer runs in UTC, but its owner lives somewhere. "Every day at 9 AM", typed in their browser or
-// asked of a bot that reads this computer's clock, must mean their 9 AM; and run titles, the bots' "current time" and
-// the browser's clock must agree with the times the app shows them. So the owner's app tells the Cloud its time zone,
-// and the server runs in it, the way the desktop runs in its computer's, and follows them when they travel the way a
-// laptop's clock does. A desktop never sets one: its computer's clock is already the person's.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
+import type { SharedDoc } from "./home/docs.ts";
+import { hostTimeZone } from "./turn-clock.ts";
 
 export const TIME_ZONE_FILE = "time-zone.json";
+/** How long nobody uses the app in the person's zone before a device in another zone decides it. */
+export const ZONE_HANDOVER_MS = 3 * 60 * 60_000;
+const STILL_USED_EVERY_MS = 15 * 60_000;
 
 /** An IANA Area/Location name (or UTC) the runtime knows, as a browser reports it; null for an offset, an abbreviation
  * such as "IST" (which ICU still takes) or anything else. */
@@ -22,29 +23,66 @@ export function knownTimeZone(value: unknown): string | null {
   }
 }
 
-/** The zone this process tells time in: TZ when it names one, else the computer's. */
-export function currentTimeZone(env: NodeJS.ProcessEnv = process.env): string {
-  return knownTimeZone(env.TZ) ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+const savedSchema = z.object({
+  timeZone: z.string().refine((zone) => knownTimeZone(zone) !== null),
+  usedAt: z.number().default(0),
+}).nullable();
+type Saved = z.infer<typeof savedSchema>;
+
+export interface PersonZone {
+  zone(): string | undefined;
+  /** The owner is using the app on a device in this zone. */
+  used(timeZone: string): void;
+  /** Reaches every linked device through Home: the app talks to one of them, and all of them tell time. */
+  shared: SharedDoc;
 }
 
-/** At start, before any routine runs: the zone the owner's app last gave. Assigning process.env.TZ moves Node's clock,
- * and every engine, shell and browser started after it inherits the zone. */
-export function adoptSavedTimeZone(dataDir: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  let saved: unknown;
+export function createPersonZone({ dataDir, runsInIt, changed, now = Date.now, env = process.env }: {
+  dataDir: string;
+  /** False where the clock is already right: the desktop app's computer, or a server with TZ set. */
+  runsInIt: boolean;
+  changed(from: string): void;
+  now?(): number;
+  env?: NodeJS.ProcessEnv;
+}): PersonZone {
+  const file = join(dataDir, TIME_ZONE_FILE);
+  let saved: Saved = null;
   try {
-    saved = (JSON.parse(readFileSync(join(dataDir, TIME_ZONE_FILE), "utf8")) as { timeZone?: unknown } | null)?.timeZone;
+    saved = savedSchema.parse(JSON.parse(readFileSync(file, "utf8")));
   } catch {
-    return null;
+    saved = null;
   }
-  const zone = knownTimeZone(saved);
-  if (zone) env.TZ = zone;
-  return zone;
-}
+  // Assigning TZ moves Node's clock at once, and every engine, shell and browser started later inherits it.
+  if (runsInIt && saved) env.TZ = saved.timeZone;
 
-/** True when the zone changed: saved first, so a restart keeps it, then the process runs in it. */
-export function useTimeZone(dataDir: string, zone: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.TZ === zone) return false;
-  writeFileAtomic(join(dataDir, TIME_ZONE_FILE), `${JSON.stringify({ version: 1, timeZone: zone })}\n`, { mode: 0o600 });
-  env.TZ = zone;
-  return true;
+  function take(next: NonNullable<Saved>): void {
+    writeFileAtomic(file, `${JSON.stringify(next)}\n`, { mode: 0o600 });
+    const from = env.TZ || hostTimeZone();
+    saved = next;
+    if (!runsInIt || from === next.timeZone) return;
+    env.TZ = next.timeZone;
+    changed(from);
+  }
+
+  return {
+    zone: () => saved?.timeZone,
+    used(timeZone) {
+      const at = now();
+      if (saved && at - saved.usedAt < (saved.timeZone === timeZone ? STILL_USED_EVERY_MS : ZONE_HANDOVER_MS)) return;
+      take({ timeZone, usedAt: at });
+    },
+    shared: {
+      name: "personZone",
+      stamp: () => JSON.stringify(saved),
+      read: () => saved,
+      write(value) {
+        const next = savedSchema.parse(value);
+        if (next) take(next);
+      },
+      merge(home, theirs) {
+        const [ours, sent] = [savedSchema.parse(home), savedSchema.parse(theirs)];
+        return (sent?.usedAt ?? -1) > (ours?.usedAt ?? -1) ? sent : ours;
+      },
+    },
+  };
 }
