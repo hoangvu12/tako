@@ -25,7 +25,7 @@ export const READ_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "read_design",
 ]);
 
-/** The reviewed reads that reach past this workspace (X, the research catalog, a decision or extraction model): they
+/** The reviewed reads that reach past this workspace (X, the research catalog): they
  * change nothing, so they may run beside other reads, but some are paid. */
 export const OPEN_WORLD_AGENT_READ_NAMES: ReadonlySet<string> = new Set([
   "web_search_many",
@@ -33,8 +33,6 @@ export const OPEN_WORLD_AGENT_READ_NAMES: ReadonlySet<string> = new Set([
   "x_search",
   "research_search",
   "research_endpoint",
-  "extract",
-  "decide",
 ]);
 
 export const READ_ONLY_ANNOTATIONS = Object.freeze({

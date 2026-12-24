@@ -1,12 +1,11 @@
 // Every credential on the keys page, saved through a real server the way its row saves it, read back from GET
-// /api/config and shown masked. the services that check a key before it is kept (elevenlabs, fish audio, deepgram, cartesia, assemblyai
-// and the decision models) answer from one loopback stand-in, so nothing leaves this machine.
+// /api/config and shown masked. The services that check a key before it is kept (elevenlabs, fish audio, deepgram, cartesia and
+// assemblyai) answer from one loopback stand-in, so nothing leaves this machine.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -73,9 +72,6 @@ beforeAll(async () => {
 
   fixture = await launchVerificationServer();
   await waitForExit(fixture.child, { signal: "SIGTERM" });
-  const configFile = join(fixture.info.dataDir, "config.json");
-  const decider = { baseUrl: `${origin}/jev`, openrouterBaseUrl: `${origin}/openrouter`, gatewayBaseUrl: `${origin}/gateway` };
-  writeFileSync(configFile, JSON.stringify({ ...JSON.parse(readFileSync(configFile, "utf8")), decider }));
   const env = {
     ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
     DUSK_GEMINI_TTS_API: `${origin}/gemini`,
@@ -105,7 +101,7 @@ it("saves every kind of credential, reads it back and shows it masked to its las
   setLocale("en");
   expect(saveds.map((entry) => entry.id)).toEqual([
     "openai", "anthropic", "xai", "openrouter", "mistral", "cerebras", "groq", "greenference", "meta", "deepseek", "opencodeGo", "openaiCompat",
-    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "treg", "jev", "openrouterHelper", "gatewayHelper", "imageOpenai", "imageCustom",
+    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "treg", "imageOpenai", "imageCustom",
   ]);
   for (const storage of ["", "?secretStorage=external"]) {
     for (const entry of saveds) {
@@ -131,7 +127,7 @@ it("saves every kind of credential, reads it back and shows it masked to its las
     }
   }
   expect(stubCalls).toEqual(expect.arrayContaining([
-    "POST /gateway/typesafe/v1/systemone", "GET /eleven/voices", "GET /fish/model", "POST /jev/v1/systemone", "POST /alpha/decisions",
+    "GET /eleven/voices", "GET /fish/model",
   ]));
 }, hostTimeout(180_000));
 

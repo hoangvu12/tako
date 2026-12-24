@@ -1,6 +1,5 @@
-// The one answer to "which bot is proactive here": it owns the "Keep an eye on my day" routine, the brief and the
-// suggestion to add a helper-model key. That is the place's Dusk, shown in the sidebar or not, and the main Chief of
-// Staff only where there is no Dusk. Every such decision goes through this function.
+// The one answer to "which bot is proactive here": it owns the "Keep an eye on my day" routine and the brief. That is
+// the place's Dusk, shown in the sidebar or not, and the main Chief of Staff only where there is no Dusk. Every such decision goes through this function.
 import { defaultBotPerson } from "../../../packages/shared/default-bot.ts";
 import { sectionKey, type BotRecord, type Store } from "../store.ts";
 

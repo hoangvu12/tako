@@ -74,7 +74,7 @@ describe("a saved key", () => {
     fixture.config = { savedKeys: { ttsKey: { configured: true, last4: "11aa" }, openaiLiveKey: { configured: true, last4: "22bb" } } };
     expect(render({ id: "elevenlabs" })).toContain("••••••••11aa");
     expect(render({ id: "liveKey" })).toContain("••••••••22bb");
-    expect(render({ id: "jev" })).toContain("<input");
+    expect(render({ id: "imageOpenai" })).toContain("<input");
   });
 
   it("marks a key its provider has since rejected as not working, keeping it in view to replace", () => {

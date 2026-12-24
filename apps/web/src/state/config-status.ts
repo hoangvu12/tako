@@ -6,7 +6,7 @@ import type { ConfigStatusFrame, ModelSelection } from "./store";
 /** A saved credential: whether it is set and, for admins, its last four characters. The key itself never comes back. */
 export interface SavedKey { configured: boolean; last4?: string }
 
-export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "jevApiKey" | "openrouterDeciderKey" | "gatewayDeciderKey" | "workersAiToken" | "openaiImageApiKey" | "customImageApiKey" | "openaiLiveKey";
+export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "openaiImageApiKey" | "customImageApiKey" | "openaiLiveKey";
 
 /** GET /api/config, configured flags only; secrets are never echoed. */
 export interface ConfigStatus {
@@ -85,31 +85,9 @@ export interface ConfigStatus {
     /** Whether POST /api/tts/transcribe can hear speech, and the service name it would use. */
     listen?: { ready: boolean; provider?: string };
   };
-  /** The decision model: switches and whether a key is on file. The key
-   * itself never comes back. `enabled` is the switch as it takes effect
-   * (off while no key is saved). OpenRouter only: `keySource` says which key
-   * is in use (its own, or the one under Settings → API keys); `sharedKey`:
-   * that one is on file. */
-  decider?: {
-    provider: "jev" | "workersai" | "openrouter" | "gateway";
-    /** The model in use; present only while OpenRouter or Vercel AI Gateway is the provider. */
-    model?: string;
-    api?: "chat" | "decisions";
-    configured: boolean;
-    keySource?: "own" | "shared";
-    sharedKey?: boolean;
-    enabled: boolean;
-  };
-  /** The decision and extraction models' keys: which of the person's own are on file, never a key. */
-  helpers?: {
-    own: { jev: boolean; workersAi: boolean; openrouter: boolean; gateway?: boolean };
-    sharedKey?: boolean;
-    workersAiAccountId?: string;
-    extraction: { provider?: "workersai" | "openrouter"; ready: boolean };
-  };
   /** Live calls (OpenAI GPT-Live): configured-or-not, never the key. */
   live?: LiveSettings;
-  /** Keys kept inside another setting (voice, decisions, pictures, live calls), by their desktop credential name. */
+  /** Keys kept inside another setting (voice, pictures, live calls), by their desktop credential name. */
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   /** Shared write-only credential for on-demand GPT Image avatars. */
   imageGen?: {
@@ -204,7 +182,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
-    decider: frame.decider, helpers: frame.helpers,
     imageGen: frame.imageGen,
     live: frame.live, savedKeys: frame.savedKeys,
     profile: frame.profile,

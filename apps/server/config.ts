@@ -1,6 +1,6 @@
 // ~/.duskbot/config.json, with env vars overriding its credentials.
 import { dataDirFor } from "../desktop/legacy-names.mjs";
-import { readFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -32,7 +32,6 @@ import { moveComputerNameToDevices } from "./computer-name-moved.ts";
 import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
-import { deciderConfigSchema, type DeciderConfig } from "./decider/config.ts";
 import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
 import { browserEngineConfigSchema, isValidCdpTarget, type BrowserEngineConfig } from "./browser/config.ts";
 import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
@@ -337,7 +336,6 @@ const appConfigSchema = z.object({
     model: optionalText,
     fishModel: z.enum(FISH_TTS_MODELS).optional(),
   }).optional(),
-  decider: deciderConfigSchema.optional(),
   live: liveConfigSchema.optional(),
   /** Avatar provider credentials stay separate; choosing a router never reuses a cloud key. */
   imageGen: z.object({
@@ -439,7 +437,6 @@ export interface AppConfig extends HelperConfig {
   opencodeGo?: { apiKey?: string; providerKeys?: Record<string, string> };
   tts?: { key?: string; fishKey?: string; geminiKey?: string; deepgramKey?: string; cartesiaKey?: string; assemblyAiKey?: string; voice?: string;
     provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepgram" | "cartesia"; baseUrl?: string; model?: string; fishModel?: FishTtsModel };
-  decider?: DeciderConfig;
   imageGen?: ImageGenerationConfig;
   live?: LiveConfig;
   profile?: { name?: string; email?: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: SyncedAccountFace | null };
@@ -646,22 +643,25 @@ export function ensureDirs() {
   }
   for (const dir of [DATA_DIR, EVENTS_DIR, NATIVE_DIR]) mkdirSync(dir, { recursive: true });
   migrateLegacyFeatureFlags(DATA_DIR);
-  dropRetiredDesktopToken(DATA_DIR);
+  dropRetiredSettings(DATA_DIR);
   moveComputerNameToDevices(DATA_DIR);
 }
 
-/** The retired paid desktop provider's token is removed from config.json, never kept or read. */
-export function dropRetiredDesktopToken(dataDir: string): void {
+const RETIRED_SECTIONS = ["box", "decider"] as const;
+
+/** Sections of removed features are deleted from config.json with the keys in them, never kept or read, and so are their files. */
+export function dropRetiredSettings(dataDir: string): void {
   const p = join(dataDir, "config.json");
   try {
+    for (const name of ["decider-log", "helper-suggestion.json"]) rmSync(join(dataDir, name), { recursive: true, force: true });
     if (!existsSync(p)) return;
     const disk = jsonObjectSchema.safeParse(parseJson(readFileSync(p, "utf8")));
-    if (!disk.success || !Object.hasOwn(disk.data, "box")) return;
+    if (!disk.success || !RETIRED_SECTIONS.some((name) => Object.hasOwn(disk.data, name))) return;
     const kept: JsonObject = { ...disk.data };
-    delete kept.box;
+    for (const name of RETIRED_SECTIONS) delete kept[name];
     writeFileAtomic(p, JSON.stringify(kept, null, 2), { mode: 0o600 });
   } catch (error) {
-    console.error(`[config] could not remove the retired desktop provider token: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[config] could not remove the settings of removed features: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -701,9 +701,6 @@ export function loadConfig(): AppConfig {
   if (process.env.DUSK_DEEPGRAM_API_KEY !== undefined) cfg.tts.deepgramKey = process.env.DUSK_DEEPGRAM_API_KEY;
   if (process.env.DUSK_CARTESIA_API_KEY !== undefined) cfg.tts.cartesiaKey = process.env.DUSK_CARTESIA_API_KEY;
   if (process.env.DUSK_ASSEMBLYAI_API_KEY !== undefined) cfg.tts.assemblyAiKey = process.env.DUSK_ASSEMBLYAI_API_KEY;
-  cfg.decider = { ...cfg.decider };
-  if (process.env.DUSK_JEV_API_KEY !== undefined) cfg.decider.key = process.env.DUSK_JEV_API_KEY;
-  if (process.env.DUSK_OPENROUTER_DECIDER_KEY !== undefined) cfg.decider.openrouterKey = process.env.DUSK_OPENROUTER_DECIDER_KEY; if (process.env.DUSK_WORKERS_AI_TOKEN !== undefined) cfg.decider.workersAiToken = process.env.DUSK_WORKERS_AI_TOKEN; if (process.env.DUSK_GATEWAY_DECIDER_KEY !== undefined) cfg.decider.gatewayKey = process.env.DUSK_GATEWAY_DECIDER_KEY;
   cfg.live = liveConfigWithEnv(cfg.live);
   cfg.imageGen = { ...cfg.imageGen };
   if (process.env.DUSK_OPENAI_IMAGE_KEY !== undefined) cfg.imageGen.key = process.env.DUSK_OPENAI_IMAGE_KEY;
@@ -744,8 +741,6 @@ export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "ne
     [patch.tts?.deepgramKey, "DUSK_DEEPGRAM_API_KEY"],
     [patch.tts?.cartesiaKey, "DUSK_CARTESIA_API_KEY"],
     [patch.tts?.assemblyAiKey, "DUSK_ASSEMBLYAI_API_KEY"],
-    [patch.decider?.key, "DUSK_JEV_API_KEY"],
-    [patch.decider?.openrouterKey, "DUSK_OPENROUTER_DECIDER_KEY"], [patch.decider?.workersAiToken, "DUSK_WORKERS_AI_TOKEN"], [patch.decider?.gatewayKey, "DUSK_GATEWAY_DECIDER_KEY"],
     [patch.imageGen?.key, "DUSK_OPENAI_IMAGE_KEY"],
     [patch.imageGen?.customApiKey, "DUSK_CUSTOM_IMAGE_KEY"],
     [patch.live?.key, "DUSK_OPENAI_LIVE_KEY"],
@@ -839,8 +834,8 @@ export function saveConfig(
   const before = configSaveListeners.size ? structuredClone(disk) : disk;
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
-  delete disk.box;
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "mcp", "threads", "context", "memory", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const name of RETIRED_SECTIONS) delete disk[name];
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "imageGen", "live", "profile", "mcp", "threads", "context", "memory", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

@@ -1,4 +1,4 @@
-// Every engine reads an attached document, with or without a shell or a helper model: the text of each PDF, Word,
+// Every engine reads an attached document, with or without a shell: the text of each PDF, Word,
 // Excel, PowerPoint, OpenDocument, plain text or code upload the person attached rides in the turn right under its tag. Only the app's own
 // uploads are read (a uuid name straight inside the attachments folder, no link), so a tag typed into prose never opens
 // another file.
@@ -13,7 +13,7 @@ import { decodeAttachmentAttribute } from "./message-file.ts";
 import { unpackAttachedZip, zipBlock, ZipUnpackError } from "./attached-zip.ts";
 import { HEIF_EXTENSIONS, heifAsJpeg, VIDEO_EXTENSIONS, videoNote } from "./attached-media.ts";
 
-/** Characters of document text one turn carries; past it the bot is told to read the rest with extract. */
+/** Characters of document text one turn carries; past it the bot is told to read the rest with read_file. */
 export const ATTACHED_TEXT_MAX_CHARS = 60_000;
 /** A document up to this many characters goes in whole; a longer one as its first pages and an outline. */
 export const DOCUMENT_INLINE_CHARS = 20_000;
@@ -109,7 +109,7 @@ function textBlock(name: string, text: string, room: number): string {
   const part = head.pages ? `pages 1 to ${head.pages.shown} of ${head.pages.total}` : `the first ${head.text.length.toLocaleString("en-US")} of ${text.length.toLocaleString("en-US")} characters`;
   return (head.text ? `<attached-file-text name="${name}" shown="${part}">\n${fenced(head.text)}\n</attached-file-text>\n` : "")
     + (outline.length ? `<attached-file-outline name="${name}">\n${fenced(outline.join("\n"))}\n</attached-file-outline>\n` : "")
-    + `[${name} is long: ${head.text ? `only ${part} are shown` : "none of it fits here"}${outline.length ? ", with an outline of the whole" : ""}. For anything past that, call the extract tool with this file and the fields you need; it reads the whole file.]`;
+    + `[${name} is long: ${head.text ? `only ${part} are shown` : "none of it fits here"}${outline.length ? ", with an outline of the whole" : ""}. For anything past that, call read_file with this file's path; it goes through the whole text by line${head.pages ? ", with page numbers" : ""}.]`;
 }
 
 async function zipFiles(path: string, name: string, cacheDir: string): Promise<string> {

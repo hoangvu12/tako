@@ -163,7 +163,6 @@ describe("while the other device is offline", () => {
         ["POST", "browser-sites/sign-out", { bot: laptopBot.id }],
         ["POST", "proactive/stop", message],
         ["POST", "offers/answer", { ...message, offerId: "o1", answer: "do" }],
-        ["POST", "helpers/suggestion/not-now", message],
         ["POST", "watch/suggestion", { ...message, answer: "on" }],
         ["DELETE", `storage/bot-files/${laptopBot.id}/${laptopBot.threadId}`, undefined],
         ["POST", `device-moves/${laptopBot.id}`, { deviceId: home.id }],

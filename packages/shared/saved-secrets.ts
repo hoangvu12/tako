@@ -65,8 +65,8 @@ export function sealedValueAAD(keyId: string, purpose: SealPurpose, target: read
 export const CONFIG_SECRET_PATHS = [
   "xai.key", "mistral.key", "cerebras.key", "treg.key", "groq.key", "greenference.key", "meta.key", "deepseek.key",
   "anthropic.key", "openaiCompat.key", "openai.key", "openrouter.key", "opencodeGo.apiKey",
-  "tts.key", "tts.fishKey", "tts.geminiKey", "decider.key", "decider.openrouterKey", "decider.workersAiToken",
-  "decider.gatewayKey", "imageGen.key", "imageGen.customApiKey", "live.key",
+  "tts.key", "tts.fishKey", "tts.geminiKey",
+  "imageGen.key", "imageGen.customApiKey", "live.key",
 ] as const;
 export const CONFIG_SECRET_MAPS = ["opencodeGo.providerKeys"] as const;
 

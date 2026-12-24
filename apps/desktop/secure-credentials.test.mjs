@@ -86,7 +86,9 @@ describe("readSecureCredentials", () => {
 });
 
 describe("dropRetiredCredentials", () => {
-  const credentials = { composioApiKey: "ak_old", assemblyAiApiKey: "aai_old", xaiApiKey: "xai" };
+  const credentials = {
+    composioApiKey: "ak_old", assemblyAiApiKey: "aai_old", jevApiKey: "jev_old", openrouterDeciderKey: "sk-or-old", gatewayDeciderKey: "vck_old", workersAiToken: "cf_old", xaiApiKey: "xai",
+  };
 
   it("saves the store without the retired keys and keeps the others", async () => {
     let stored = credentials;

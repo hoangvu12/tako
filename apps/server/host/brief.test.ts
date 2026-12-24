@@ -330,7 +330,8 @@ describe("the brief", () => {
     const mail = (id: string, from: string, minutesAgo: number) => ({ id, threadId: "t1", at: s.now() - minutesAgo * MINUTE, from, subject: "Q3 numbers", snippet: "" });
     google.mails = [mail("m1", "Ada <ada@x.test>", 60)];
     await s.brief.active("desktop", "UTC");
-    await s.brief.report({ routine: {} as never, at: s.now(), picked: [{ email: { ...mail("m1", "Ada <ada@x.test>", 60), preview: "" }, why: "Ada needs the numbers.", needsReply: true }] });
+    s.items.set("chk-1", { mail: [{ ...mail("m1", "Ada <ada@x.test>", 60), preview: "" }], prep: [] });
+    await s.brief.consume(s.watchRun("chk-1", '{"important": [{"id": "m1", "why": "Ada needs the numbers.", "needsReply": true}], "prep": []}'), "turn-1");
     expect(s.shown()).toContain("Ada is waiting on your reply");
     google.mails.push(mail("m2", `Me <${google.address}>`, 5));
     await s.brief.report({ routine: {} as never, at: s.now() });

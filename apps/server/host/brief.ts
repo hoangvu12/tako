@@ -130,7 +130,6 @@ export function createBrief(deps: BriefDeps) {
   let trouble: CheckReport["trouble"] = [];
   let waiting: CheckReport["waiting"];
   let unfenced = false;
-  let helpersSort = false;
   const headers = new Map<string, EmailHeader & { why?: string }>();
   let dirty = false;
   let rendering = false;
@@ -226,10 +225,7 @@ export function createBrief(deps: BriefDeps) {
       note: w.both(clockTime(first.start, zone, language), clockTime(second.start, zone, language)),
     }));
     const troubleRows = [...new Map((trouble ?? []).map((one) => troubleRow(one, w)).map((row) => [row.key, row])).values()];
-    const unfencedRows: NeedRow[] = !unfenced ? []
-      : helpersSort
-        ? [{ key: "unfenced:meetings", text: w.unpreparedMeetings, note: w.unpreparedNote(chiefBot.name) }]
-        : [{ key: "unfenced:all", text: w.unsorted, note: w.unsortedNote(chiefBot.name) }];
+    const unfencedRows: NeedRow[] = unfenced ? [{ key: "unfenced:all", text: w.unsorted, note: w.unsortedNote(chiefBot.name) }] : [];
     const meetings = calendar === undefined ? null : calendar.meetings
       .filter((meeting) => qualifies(meeting) || (meeting.ownedCalendar === true && meeting.status !== "cancelled" && !meeting.allDay && !meeting.selfDeclined))
       .filter((meeting) => meeting.end > at && localDate(meeting.start, zone) === day)
@@ -354,27 +350,21 @@ export function createBrief(deps: BriefDeps) {
     return { bot, threadId, messageId };
   }
 
-  /** An email picked for the brief, by a watch run or by the helper models: its row, with the why kept for this process. */
+  /** An email picked for the brief by a watch run: its row, with the why kept for this process. */
   function keepImportant(email: EmailHeader, why: string, needsReply: boolean, at: number): void {
     headers.set(email.id, { ...email, why });
     state.important = [...state.important.filter((row) => row.messageId !== email.id), { messageId: email.id, threadId: email.threadId, at: email.at, judgedAt: at, needsReply }].slice(-MAX_ROWS);
   }
 
-  /** What the checks found that needs no AI: today's meetings, clashes, reminders, other routines, trouble, and the
-   * emails the helper models picked. */
+  /** What the checks found that needs no AI: today's meetings, clashes, reminders, other routines and trouble. */
   async function report(found: CheckReport): Promise<void> {
     if (found.meetings) calendar = { meetings: found.meetings, clashes: found.clashes ?? [] };
     trouble = found.trouble ?? [];
     waiting = found.waiting;
     unfenced = found.unfenced === true;
-    helpersSort = found.helpersSort === true;
     for (const event of found.remind ?? []) postCard(reminderCard({ event, timeZone: timeZone(), now: now() }));
-    const picked = found.picked ?? [];
-    for (const pick of picked) keepImportant(pick.email, pick.why, pick.needsReply, found.at);
-    if (picked.length) save();
     await followUpReplies();
-    if (picked.length) await render({ create: true, notify: true });
-    else if (state.lastActiveAt !== undefined) await render({ create: false, notify: true });
+    if (state.lastActiveAt !== undefined) await render({ create: false, notify: true });
   }
 
   /** An email waiting on a reply leaves the brief once the person has replied in its thread. */

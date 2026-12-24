@@ -695,6 +695,11 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
 }
 
+export function threadsWithSuggestion(kind: string, text: string): string[] {
+  const rows = db().prepare("SELECT DISTINCT thread_id FROM messages WHERE kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?").all(text, kind) as Array<{ thread_id: string }>;
+  return rows.map((row) => row.thread_id);
+}
+
 export function appDocRefs(): string[] {
   const rows = db().prepare("SELECT json_extract(json, '$.app.doc') AS doc FROM messages WHERE kind = 'app' UNION SELECT h.value FROM messages m, json_each(m.json, '$.app.history') h WHERE m.kind = 'app'").all() as Array<{ doc: unknown }>;
   return rows.flatMap((row) => (typeof row.doc === "string" && row.doc ? [row.doc] : []));
