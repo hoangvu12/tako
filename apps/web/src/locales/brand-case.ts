@@ -28,9 +28,9 @@ export const KEEP_PHRASES: readonly string[] = [
   "Dusk Bot", "Claude Code", "Hermes Agent", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio", "Hacker News", "Vercel AI Gateway",
   "Cloudflare Workers AI", "OpenCode Zen, Go", "OpenCode Zen and Go", "DeepSeek Harness", "Grok Imagine", "Grok Bot", "Muse Wonder", "Wispr Flow",
   "Cua Driver", "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
-  "New Application", "Bot page", "Reset Token", "press Start",
+  "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop",
   "1Password", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
-  "Settings › Phone", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
+  "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
 ];
 
 /** whole strings left alone: the remote desktop's key caps, drawn as keys, and the viewer's line that starts with noVNC's own name */

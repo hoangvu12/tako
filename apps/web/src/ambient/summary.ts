@@ -120,7 +120,7 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
   const inPlace = approvals.find(answerableInPlace);
   const wait = status === "needs-you" ? openWait(bot, visible) : undefined;
   const detail = status === "needs-you"
-    ? inPlace ? t("ambient.wantsTo", { action: lowerFirst(toolLabel(inPlace.tool)) }) : waitingLine(bot, visible, instances)
+    ? inPlace && !inPlace.message.card?.computer ? t("ambient.wantsTo", { action: lowerFirst(toolLabel(inPlace.tool)) }) : waitingLine(bot, visible, instances)
     : bot.busy ? turnNowPhrases(live.status, workingOn === bot.threadId ? newest : undefined)?.phrases[0] ?? t("chat.activity.thinking") : "";
   const question = status === "needs-you" ? questionOf(visible) : null;
   const waits: AmbientWait | null = status !== "needs-you" ? null : question ? "question" : approvals.length ? "approval" : wait?.kind ?? "other";

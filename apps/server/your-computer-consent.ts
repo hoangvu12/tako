@@ -1,118 +1,63 @@
-// Asking before a bot uses the person's own computer. When a turn reaches this computer without the person having
-// picked it as the place, its first screen call waits on one plain card, Allow once or Deny, at every approval level
-// except Full access ("Just do it"), which is the person's grant to act without asking. The answer covers that turn
-// only. Pending asks live in memory; a card left by a previous run is closed.
 import { newId } from "./contracts.ts";
 import { optionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
-import {
-  cleanAppName,
-  cleanSiteName,
-  YOUR_COMPUTER_TOOL,
-  yourComputerQuestion,
-  yourComputerText,
-  type YourComputerCall,
-} from "../../packages/shared/your-computer.ts";
+import type { ComputerAnswer, ComputerQuestion } from "../../packages/shared/computer-use.ts";
+import { computerQuestionText, YOUR_COMPUTER_TOOL } from "../../packages/shared/your-computer.ts";
 
 export interface YourComputerBus {
   store: Store;
   notify?: (notification: Notification | null) => void;
 }
 
-export const YOUR_COMPUTER_WAITING =
-  "Tako is asking the person whether you may use their own computer, and they have not answered yet, so this call was NOT performed and nothing happened on their screen. Do not ask them again in chat: the question is already in front of them. To keep waiting, take a screenshot (each call waits up to 45 seconds); meanwhile you may work on anything that does not need their computer.";
-
-/** The claim fails with this, so the turn is told why without a failed-turn row: the person chose, nothing broke. */
-export const YOUR_COMPUTER_DECLINED =
-  "the person said no to using their own computer. Finish without it: use your own browser, a cloud computer or a connected app, or give them the links to do it themselves";
-const YOUR_COMPUTER_ENDED = "the request ended before the person answered whether you may use their computer";
-
-export class YourComputerDeclined extends Error {
-  readonly declined = true;
-  constructor(message: string) {
-    super(message);
-    this.name = "YourComputerDeclined";
-  }
-}
-
 interface Pending {
   threadId: string;
   generation: string;
   messageId: string;
-  botId?: string;
+  botId: string;
   store: Store;
-  resolve: (allowed: boolean, why?: string) => void;
+  resolve: (answer: ComputerAnswer) => void;
 }
 
 const pending = new Map<string, Pending>();
 
-/** The cleaned call a computer-control request carries in its query, or nothing. */
-export function yourComputerCallFrom(query: URLSearchParams): YourComputerCall | undefined {
-  const app = cleanAppName(query.get("app"));
-  const site = cleanSiteName(query.get("site"));
-  return app || site ? { ...(app ? { app } : {}), ...(site ? { site } : {}) } : undefined;
-}
-
-function settle(entry: Pending, answer: "allow" | "deny", source: "user" | "system"): void {
+function settle(entry: Pending, answer: ComputerAnswer, source: "user" | "system"): void {
   const card = entry.store.messagesFor(entry.threadId).find((message) => message.id === entry.messageId)?.card;
   if (card && !card.answered) {
-    entry.store.patchMessage(entry.threadId, entry.messageId, { card: { ...card, answered: answer, dismissed: source !== "user" } });
+    entry.store.patchMessage(entry.threadId, entry.messageId, { card: {
+      ...card, answered: answer === "deny" ? "deny" : "allow", dismissed: source !== "user",
+      ...(card.computer ? { computer: { ...card.computer, answer } } : {}),
+    } });
   }
-  const task = entry.botId ? entry.store.projectBotForTask(entry.botId, entry.threadId) : null;
+  const task = entry.store.projectBotForTask(entry.botId, entry.threadId);
   if (turnWaitedOnPerson(task)) entry.store.setTaskActivity(task.id, entry.threadId, "working");
 }
 
-/** Resolves when the person allows; rejects with YourComputerDeclined when they deny or the request ends first. */
-export function askToUseYourComputer(
-  bus: YourComputerBus,
-  bot: Pick<BotRecord, "id" | "name" | "color" | "avatarUrl" | "notifications"> | undefined,
-  owner: { threadId: string; generation: string },
-  call?: YourComputerCall,
-): Promise<void> {
-  const { store } = bus;
-  const { key, params } = yourComputerQuestion(call);
-  const title = yourComputerText(key, params);
-  const name = bot?.name ?? "The bot";
+type AskingBot = Pick<BotRecord, "id" | "name" | "color" | "avatarUrl" | "notifications">;
+type AskingTurn = { threadId: string; generation: string };
+
+export function askToUseComputer({ store, notify }: YourComputerBus, bot: AskingBot, { threadId, generation }: AskingTurn, computer: ComputerQuestion): Promise<ComputerAnswer> {
   const requestId = newId();
-  return new Promise<void>((resolve, reject) => {
-    // The card exists before the entry, so an answer or a cancellation can always settle it.
-    const message = store.appendMessage(owner.threadId, {
-      role: "bot",
-      kind: "options",
-      card: {
-        title,
-        subtitle: yourComputerText("approval.yourComputer.detail", { name }),
-        options: ["Allow once", "Deny"],
-        requestId,
-        requestType: "permission",
-        tool: YOUR_COMPUTER_TOOL,
-        yourComputer: call ? { ...(call.app ? { app: call.app } : {}), ...(call.site ? { site: call.site } : {}) } : {},
-      },
-    });
-    pending.set(requestId, {
-      threadId: owner.threadId, generation: owner.generation, messageId: message.id, botId: bot?.id, store,
-      resolve: (allowed, why) => (allowed ? resolve() : reject(new YourComputerDeclined(why ?? YOUR_COMPUTER_DECLINED))),
-    });
-    if (bot) {
-      const task = store.projectBotForTask(bot.id, owner.threadId);
-      if (task?.busy) store.setTaskActivity(bot.id, owner.threadId, "waiting-on-you");
-      bus.notify?.(buildNotification("approval", bot, owner.threadId, title, {
-        avatarUrl: bot.avatarUrl,
-      }));
-    }
+  const { title, subtitle } = computerQuestionText(bot.name, computer.name);
+  const message = store.appendMessage(threadId, {
+    role: "bot", kind: "options",
+    card: { title, subtitle, options: ["Allow for this chat", "Deny"], computer, requestId, requestType: "permission", tool: YOUR_COMPUTER_TOOL },
   });
+  const answer = new Promise<ComputerAnswer>((resolve) => pending.set(requestId, { threadId, generation, messageId: message.id, botId: bot.id, store, resolve }));
+  if (store.projectBotForTask(bot.id, threadId)?.busy) store.setTaskActivity(bot.id, threadId, "waiting-on-you");
+  notify?.(buildNotification("approval", bot, threadId, title, { avatarUrl: bot.avatarUrl }));
+  return answer;
 }
 
 /** True when it settled one of these asks; call before handing an answer to the engine. */
-export function resolveYourComputerAsk(requestId: string, behavior: string | undefined): boolean {
+export function resolveYourComputerAsk(requestId: string, behavior: string | undefined, always = false): boolean {
   const entry = pending.get(requestId);
   if (!entry) return false;
   pending.delete(requestId);
-  const allowed = behavior === "allow";
-  settle(entry, allowed ? "allow" : "deny", "user");
-  entry.resolve(allowed);
+  const answer = behavior !== "allow" ? "deny" : always ? "always" : "chat";
+  settle(entry, answer, "user");
+  entry.resolve(answer);
   return true;
 }
 
@@ -122,14 +67,8 @@ export function cancelYourComputerAsks(threadId: string, generation?: string): v
     if (entry.threadId !== threadId || (generation !== undefined && entry.generation !== generation)) continue;
     pending.delete(requestId);
     settle(entry, "deny", "system");
-    entry.resolve(false, YOUR_COMPUTER_ENDED);
+    entry.resolve("deny");
   }
-}
-
-/** What the screen call is told while the person has not answered this generation's ask. */
-export function yourComputerWaiting(threadId: string, generation: string): string | undefined {
-  for (const entry of pending.values()) if (entry.threadId === threadId && entry.generation === generation) return YOUR_COMPUTER_WAITING;
-  return undefined;
 }
 
 /** Asks live in memory only: a card a previous run left open can never be answered, so it is closed at startup. */
@@ -141,16 +80,4 @@ export function dismissStaleYourComputerCards(store: Store): number {
     if (store.patchMessage(threadId, messageId, { card: { ...card, answered: "deny", dismissed: true } })) dismissed += 1;
   }
   return dismissed;
-}
-
-/**
- * Asks before waiting for this computer, and once more after the wait if the turn dropped below Full access while
- * it waited, so a thread switched to Ask mid-wait never gets the screen without a card. In that rare case the host
- * stays held while the person answers; a Deny fails the claim and no screen call runs.
- */
-export async function claimWithYourComputerConsent(askNow: () => boolean, ask: () => Promise<void>, bind: () => Promise<void>): Promise<void> {
-  const askedFirst = askNow();
-  if (askedFirst) await ask();
-  await bind();
-  if (!askedFirst && askNow()) await ask();
 }

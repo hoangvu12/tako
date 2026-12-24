@@ -111,10 +111,12 @@ describe("Auto picks the owner's SSH box first and E2B when it can't, and select
   it("lists the owner's computers by name, and a named choice holds for that thread only", async () => {
     const bot = await autoBot("Chooser");
     const listed = await selectComputerAnswer(bot, bot.threadId, "Which computers can you use?", [{ server: "agents", tool: "select_computer", arguments: {} }]);
-    expect(resultJson(listed)).toMatchObject({ computers: [{ name: "Studio box", kind: "ssh" }, { name: "E2B", kind: "e2b" }], chosenComputer: null });
+    expect(resultJson(listed)).toMatchObject({ computers: [
+      { name: "Studio box", kind: "ssh", system: "Linux", whose: "yours alone" }, { name: "E2B", kind: "e2b", system: "Linux", whose: "yours alone" },
+    ], chosenComputer: null });
 
     const unknown = await selectComputerAnswer(bot, bot.threadId, "Use the attic box", [{ server: "agents", tool: "select_computer", arguments: { computer: "Attic" } }]);
-    expect(unknown).toContain("No computer has that name. The owner's computers: Studio box, E2B.");
+    expect(unknown).toContain("No computer has that name. The person's computers: Studio box, E2B.");
 
     const onBox = await selectComputerAnswer(bot, bot.threadId, "Use the studio box for this", [{ server: "agents", tool: "select_computer", arguments: { computer: "Studio box" } }]);
     expect(resultJson(onBox)).toMatchObject({ status: "pending", computer: "Studio box" });

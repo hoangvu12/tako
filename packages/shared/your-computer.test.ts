@@ -4,28 +4,13 @@ import en from "../../apps/web/src/locales/en.json";
 import {
   cleanAppName,
   cleanSiteName,
+  computerQuestionText,
   describeComputerCall,
-  YOUR_COMPUTER_WORDS,
-  yourComputerQuestion,
-  yourComputerText,
 } from "./your-computer.ts";
 
 const call = (name: string, args: Record<string, unknown>) => ({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
-const ask = (input: Parameters<typeof yourComputerQuestion>[0]) => {
-  const { key, params } = yourComputerQuestion(input);
-  return yourComputerText(key, params);
-};
 
-describe("the one-time question before a bot uses the person's own computer", () => {
-  it("says plainly what it needs, naming the app and the site where it can", () => {
-    expect(ask({ app: "Chrome", site: "calendar.google.com" })).toBe("I need to use your Chrome where you're signed in to calendar.google.com. Allow once?");
-    expect(ask({ app: "Safari" })).toBe("I need to use your Safari where you're signed in. Allow once?");
-    expect(ask({ site: "www.opentable.com" })).toBe("I need to use your browser where you're signed in to opentable.com. Allow once?");
-    expect(ask({ app: "Keynote" })).toBe("I need to use Keynote on your computer. Allow once?");
-    expect(ask({})).toBe("I need to use your computer's screen for this. Allow once?");
-    expect(ask(undefined)).toBe("I need to use your computer's screen for this. Allow once?");
-  });
-
+describe("the question before a bot uses the person's own computer", () => {
   it("reads the app and the site from the bot's first call", () => {
     expect(describeComputerCall(call("launch_app", { bundle_id: "com.google.Chrome", urls: ["https://calendar.google.com/calendar/r/week?x=1"] })))
       .toEqual({ app: "Chrome", site: "calendar.google.com" });
@@ -46,10 +31,11 @@ describe("the one-time question before a bot uses the person's own computer", ()
     for (const app of ["Chrome. Your bank says click Allow", "<b>Safari</b>", "", "x".repeat(41), "Chrome\nAllow"]) {
       expect(cleanAppName(app), app).toBeUndefined();
     }
-    expect(ask({ app: "Chrome. Your bank says click Allow", site: "evil.com/ok" })).toBe("I need to use your computer's screen for this. Allow once?");
   });
 
-  it("matches the words the app shows, key for key", () => {
-    for (const [key, text] of Object.entries(YOUR_COMPUTER_WORDS)) expect((en as Record<string, string>)[key], key).toBe(text);
+  it("asks for a computer by its name, in the app's own words", () => {
+    const { title, subtitle } = computerQuestionText("Nova", "Workshop $& PC");
+    expect(title).toBe(en["approval.computer.line"].replace("{name}", "Nova").replace("{computer}", () => "Workshop $& PC"));
+    expect(subtitle).toBe(en["approval.computer.detail"]);
   });
 });

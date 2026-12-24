@@ -13,7 +13,7 @@ import { launchDumps } from "../../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../../testing/linked-servers.ts";
 import { agentsEnv, connectMcp, type McpMount } from "../../testing/mounted-mcp.ts";
 import { soon } from "../../testing/scripted-bots.ts";
-import { answerYourComputer, openYourComputerCard } from "../../testing/your-computer.ts";
+import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../../testing/your-computer.ts";
 import { openBrowsers } from "./address.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -44,6 +44,7 @@ const PAGES: Record<string, string> = {
   "/form": `<!doctype html><title>Form</title><form method=post enctype=multipart/form-data action=/send>
     <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
     <label>Paper <input type=file name=paper></label><button>Send</button></form>`,
+  "/alert": "<!doctype html><title>Alert</title><button onclick=\"alert('Saved'); document.title = 'Told'\">Save</button>",
   "/sent": "<!doctype html><title>Sent</title><p>Thank you</p><a id=report href=/report>Report</a>",
 };
 
@@ -80,11 +81,6 @@ async function openPersonsBrowser(): Promise<void> {
 async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
   const response = await fetch(`${home.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: response.status, body: await response.json() };
-}
-
-async function signIn(): Promise<Record<string, string>> {
-  const { code } = (await api("POST", "auth/pairing", { label: "The person", scopes: ["admin", "client"] })).body;
-  return { authorization: `Bearer ${(await api("POST", "auth/pair", { code, label: "The person" })).body.token}` };
 }
 
 async function botOnDesk(name: string): Promise<Bot> {
@@ -129,7 +125,7 @@ const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop")
 /** What a live view of the chat's tab shows until `enough`. */
 async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {
   const leave = new AbortController();
-  const response = await fetch(`${home.url}/api/bots/${bot.id}/browser/live?threadId=${bot.threadId}`, { headers: await signIn(), signal: leave.signal });
+  const response = await fetch(`${home.url}/api/bots/${bot.id}/browser/live?threadId=${bot.threadId}`, { headers: await signInAsPerson(home.url), signal: leave.signal });
   if (response.status !== 200) throw new Error(`The view was refused: ${await response.text()}`);
   const seen: Array<{ event: string; data: any }> = [];
   let rest = "";
@@ -221,6 +217,15 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect((await tabs()).map(({ url }) => new URL(url).pathname).sort()).toEqual(expect.arrayContaining(["/person", "/sent"]));
     expect((await second.use("get_title")).text).toContain("Sent");
     await Promise.all([first.end(), second.end()]);
+  });
+
+  it("goes on after a page that shows an alert", async () => {
+    const bot = await botOnDesk("Flo");
+    const { use, end } = await startTurn(bot, "Save the page");
+    await afterTheYes(bot, use("open", { url: `${origin}/alert` }));
+    expect(await use("click", { selector: "button" })).toMatchObject({ failed: false });
+    expect((await use("get_title")).text).toContain("Told");
+    await end();
   });
 
   it("ends at the person's Stop, and works again after the next yes", async () => {

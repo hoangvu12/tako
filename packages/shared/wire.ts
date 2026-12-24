@@ -4,7 +4,7 @@
 import type { SkillSwitches } from "./app-skills.ts";
 import type { DataBroadcast } from "./data-surface.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
-import type { ToolScope } from "./tool-scope.ts";
+import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
 import type { TurnDigest } from "./digest.ts";
 import type { CompactedField, TaskCompactionFields } from "./compaction.ts"; import type { WireBotJob, WireCommand, WireEvent, WireJobPart, WireOpenBotJob, WireOpenedThread } from "./bot-work.ts";
@@ -787,8 +787,8 @@ export interface OptionCardData extends WaitCardField, AccessRequestCardField, O
   /** The options are the whole answer: clients offer no free-text reply. */
   fixedOptions?: boolean;
   quotaSwitch?: QuotaSwitchCardData;
-  /** Asks before a bot uses the person's own computer; what its first call names, for the question in their language. */
-  yourComputer?: { app?: string; site?: string };
+  /** Asks before a bot uses one of the person's own computers. */
+  computer?: ComputerQuestion & { answer?: ComputerAnswer };
 }
 
 /** Kept on the card so the offer survives a restart. `engines` follow the card's options; `messageId` is the
@@ -929,6 +929,7 @@ export type ServerFrame =
    * one progress line until its first screen frame. `place` names a cloud
    * computer (absent: a Local VM). */
   | { kind: "computer"; botId: string; state: "provisioning" | "waking"; place?: "cloud" }
+  | { kind: "computer-use"; botId: string; threadId: string; using: ComputerInUse | null }
   | { kind: "computer-state"; botId: string; resourceKey: string; state: "starting" | "ready" | "stopped" | "failed"; problem?: string }
   /** A bot on this Mac asked for screen control (request_screen_access): the chat shows the Allow access notice. `missing`
    * names the macOS grants still off. */

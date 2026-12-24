@@ -2,7 +2,6 @@ import type { Surface } from "../../packages/shared/wire.ts";
 import { canWorkOnCloud, type CloudEngine } from "../../packages/shared/cloud-computer.ts";
 import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../../packages/shared/place-view.ts";
-import { PLAIN_WORDS } from "./local-computer-guidance.ts";
 export type { Surface, PlaceSource };
 
 /** The bot's "Works on" setting; undefined = Auto. */
@@ -197,20 +196,14 @@ export function surfaceLabel(surface: Surface): string {
   }
 }
 
-/** This computer is the person's own: web work goes elsewhere first, and their first-use question is the harness's to ask. */
-const WEB_WORK_ORDER = "For web work such as finding, booking or looking something up, use, in this order:";
-const YOUR_COMPUTER_LAST =
-  " Use their own browser or screen only when the task needs their own signed-in session and nothing else works. Before your first action on it in a request, Tako asks them once whether you may, at every approval level except Full access: do not ask in chat yourself, and if they say no, finish another way. " + PLAIN_WORDS;
-const OWN_SHELL_HERE =
-  " Your own shell and file tools, when you have them, already run on this computer: run commands and edit files with them. Never open Terminal, Command Prompt or PowerShell on the person's screen to type a command your own shell tool can run. Only without a shell tool of your own do commands and files go through this computer tools.";
-const YOUR_COMPUTER_BESIDE_BROWSER =
-  ` This computer is the person's own: their screen, their apps and the browsers they are signed in to. ${WEB_WORK_ORDER} a connected app that does it, your built-in browser, a cloud computer if select_computer offers one. A web app with no connected app (Slack, Gmail, LinkedIn, a booking site) goes in your browser, not in its desktop app on their screen.${YOUR_COMPUTER_LAST}`;
-const YOUR_COMPUTER_ALONE =
-  ` Everything you do on screen happens on this computer, which is the person's own: their screen, their apps and the browsers they are signed in to; there is no built-in browser of yours this turn. ${WEB_WORK_ORDER} a connected app that does it, web search and fetching pages, a cloud computer if select_computer offers one.${YOUR_COMPUTER_LAST}${OWN_SHELL_HERE} If you need the user to sign in, tell them it is on this computer.`;
-
 /** Reading the web is quicker through search and fetch; acting on a site belongs where the person can watch and take over. */
-const BROWSER_FIRST =
-  " Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your built-in browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. Tako keeps this conversation's pages in a tab of its own and closes it a couple of minutes after the task is done; open a second tab only to keep two pages side by side, and never close the whole browser: other conversations' tabs live in it. Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.";
+const browserFirst = (tabs: string) =>
+  ` Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. ${tabs} Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.`;
+
+const OWN_BROWSER_TABS =
+  "Tako keeps this conversation's pages in a tab of its own and closes it a couple of minutes after the task is done; open a second tab only to keep two pages side by side, and never close the whole browser: other conversations' tabs live in it.";
+const PERSONS_BROWSER_TABS =
+  "You see only your own tabs there, never the person's, and they close by themselves some minutes after you stop using them; open a second one only to keep two pages side by side.";
 
 /** Where the person watches the built-in browser: a Browser tab shows it only in the app on the computer it runs on. */
 const BROWSER_IN_A_TAB =
@@ -218,53 +211,51 @@ const BROWSER_IN_A_TAB =
 const BROWSER_NOT_SHOWN =
   " The person cannot watch this browser live: the screenshots you post in the chat are what they see of it, so never tell them it is open in a tab or panel of theirs.";
 
+const COMPUTER_TAB = " The person can watch you work in the Computer tab beside this chat.";
+
+const ONLINE_RESEARCH =
+  " For online research, use the selected Tako browser when a search service is unavailable. A failed tool proves only that this attempt failed, not that every browser is unavailable. Inspect the current page after navigation; report a sign-in page, redirect or error as such.";
+
 const RESTATE_SENTENCE =
   " Before your first action on a screen or page in a task, say in one short sentence where you are working, using that same name.";
 
 const PLACE_CONTROL = "your settings, under where you work";
-/** surfacePrompt swaps exactly this phrase when select_computer is mounted. */
-const ASK_TO_SWITCH = `explain the mismatch and ask the user to change where this conversation works in ${PLACE_CONTROL}`;
 const REPORT_BACK = "tell the bot that gave you this job which place you need and end your turn, because no person watches this conversation";
 
-const SURFACE_AUTHORITY =
-  ` For browser and computer tasks, use Tako's mounted browser/computer tools first: inspect the target, perform the action, and verify its result before claiming success. Discover deferred tools by their server/name when needed. Do not substitute the provider's own desktop, a shell-launched browser, or another automation path for the selected Tako surface. Ordinary code and file tasks may still use their normal tools. Announcing an action is not performing it. A request naming another place does not move these tools: this computer is the user's host, Local VM is an isolated desktop, the cloud computer is remote, and the built-in browser is a separate browser. If the requested place differs from the mounted one, ${ASK_TO_SWITCH}; never act on a different computer or describe a host window as a VM.`;
+function howToSwitch({ canSelect, botOpened }: { canSelect?: boolean; botOpened?: boolean }): string {
+  if (canSelect) return "choose it with select_computer and end this turn on a pending result, so Tako can connect its tools and continue the original request";
+  return botOpened ? REPORT_BACK : `say so and ask the user to change where this conversation works in ${PLACE_CONTROL}`;
+}
+
+const onlyTheseTools = (howToSwitch: string) =>
+  ` For screen and web work use these tools, not your engine's own desktop or browser tools, a browser started from a shell or another automation path; ordinary code and file work keeps its normal tools. A request that names another computer does not move them: ${howToSwitch}. Never act on one computer in place of another or call it by another's name.`;
 
 /** Built from what was actually mounted, never from the setting, so the model is only told about tools it can call.
  */
 export function surfacePrompt(
   mounted: MountedSurfaces,
-  opts: { pinned?: Surface | null; note?: string; canSelect?: boolean; botOpened?: boolean;
+  opts: { note?: string; canSelect?: boolean; botOpened?: boolean;
+    deviceName?: string;
     /** A Browser tab beside the chat shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
     browserInComputerTab?: boolean } = {},
 ): string {
-  const reportBack = opts.botOpened && !opts.canSelect;
-  const computer = mounted.computer ? surfaceLabel(mounted.computer) : null;
+  const { computer, browser } = mounted;
+  const where = computer && (computer === "local" && opts.deviceName ? opts.deviceName : surfaceLabel(computer));
   let text = "";
-  if (mounted.computer === "local") {
-    text = mounted.browser
-      ? ` Two surfaces are mounted this turn: the built-in browser (the browser server's agent_browser_* tools) and this computer (the computer server's tools). Web tasks → the built-in browser. Desktop apps → this computer tools. Pick one surface for a task and stay on it.${OWN_SHELL_HERE}${YOUR_COMPUTER_BESIDE_BROWSER}`
-      : YOUR_COMPUTER_ALONE;
-  } else if (computer && mounted.browser) {
-    text =
-      ` Two surfaces are mounted this turn: the built-in browser (the browser server's agent_browser_* tools) and ${computer} (the computer server's tools). Web tasks → the built-in browser. Desktop apps, files and shell → ${computer} tools. Pick one surface for a task and stay on it; if you need the user to sign in on ${computer}, say so.`;
-  } else if (computer) {
-    text =
-      ` Everything you do on screen happens on ${computer}, web pages included, through its own browser; there is no separate built-in browser this turn. If you need the user to sign in, tell them it is on ${computer}.`;
-  } else if (mounted.browser) {
+  if (where && browser) {
+    text = ` Everything you do on screen happens on ${where}: web pages through agent_browser_*, ${computer === "local" ? "in a tab of your own in the browser the person has open there" : "in its own Chromium"}, everything else through desktop_observe and desktop_act.`;
+  } else if (where) {
+    text = ` Everything you do on screen happens on ${where}, web pages included, through its own browser.`;
+  } else if (browser) {
     text =
       " Everything you do on screen happens in the built-in browser tab; there is no desktop computer this turn, but your own shell and file tools still work for ordinary code and file tasks, if you have them.";
   }
-  if (text) text += RESTATE_SENTENCE + (opts.canSelect
-    ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, "inspect connected choices with select_computer and select the requested available place; on a pending result end this turn so Tako can reconnect the correct tools and continue the original request")
-    : reportBack ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, REPORT_BACK) : SURFACE_AUTHORITY);
-  else if (!opts.note && !opts.canSelect) {
-    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${reportBack ? REPORT_BACK : "explain this and ask the user to choose where this conversation works in your settings, under where you work"}; do not claim to have opened or checked it.`;
+  if (where) text += ` If you need the user to sign in, tell them it is on ${where}.`;
+  if (text) text += RESTATE_SENTENCE + onlyTheseTools(howToSwitch(opts));
+  else if (opts.canSelect) text = " No computer or browser tools are mounted yet: select_computer connects them, and no screen work is done before that.";
+  else if (!opts.note) {
+    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${howToSwitch(opts)}; do not claim to have opened or checked it.`;
   }
-  if (opts.pinned) {
-    text += ` This conversation is pinned to ${surfaceLabel(opts.pinned)}; changing places requires ${opts.canSelect ? "select_computer or " : ""}the user's choice in ${PLACE_CONTROL}, not a different tool name.`;
-  }
-  if (opts.canSelect && !computer && !mounted.browser) text += " No computer or browser tools are mounted yet: select_computer connects them, and no screen work is done before that.";
-  if (mounted.browser) text += BROWSER_FIRST + (opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB);
-  if (computer || mounted.browser) text += " For online research, use the selected Tako browser when a search service is unavailable. A failed tool proves only that this attempt failed, not that every browser is unavailable. Inspect the current page after navigation; report a sign-in page, redirect or error as such. A completed model turn is not proof that the user's task succeeded.";
+  if (browser) text += browserFirst(computer === "local" ? PERSONS_BROWSER_TABS : OWN_BROWSER_TABS) + (where ? COMPUTER_TAB : opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB) + ONLINE_RESEARCH;
   return text + (opts.note ?? "");
 }

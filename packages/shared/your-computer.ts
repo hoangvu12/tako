@@ -1,7 +1,3 @@
-// The person's own computer (their screen, their apps, the browsers they are signed in to) is never covered by an approval
-// level, "Just do it" included: before a bot first touches it in a turn, the person is asked once, in these words. The
-// English mirrors apps/web/src/locales/en.json `approval.yourComputer.*` exactly (a test holds them together): the server has no i18n.
-
 /** What a bot's first call on the person's computer names, cleaned for a sentence they read. */
 export interface YourComputerCall {
   /** The app's everyday name: "Chrome", "Safari", "Keynote". */
@@ -10,18 +6,18 @@ export interface YourComputerCall {
   site?: string;
 }
 
-export const YOUR_COMPUTER_WORDS = {
-  "approval.yourComputer.browserSite": "I need to use your {app} where you're signed in to {site}. Allow once?",
-  "approval.yourComputer.browser": "I need to use your {app} where you're signed in. Allow once?",
-  "approval.yourComputer.site": "I need to use your browser where you're signed in to {site}. Allow once?",
-  "approval.yourComputer.app": "I need to use {app} on your computer. Allow once?",
-  "approval.yourComputer.screen": "I need to use your computer's screen for this. Allow once?",
-  "approval.yourComputer.detail": "{name} would see your screen and click and type on it, for this request only.",
+const COMPUTER_QUESTION = {
+  "approval.computer.line": "{name} wants to use {computer}",
+  "approval.computer.detail": "It sees the screen and works in your apps and files.",
 } as const;
 
-export type YourComputerKey = keyof typeof YOUR_COMPUTER_WORDS;
+export function computerQuestionText(name: string, computer: string): { title: string; subtitle: string } {
+  return {
+    title: COMPUTER_QUESTION["approval.computer.line"].replace("{name}", () => name).replace("{computer}", () => computer),
+    subtitle: COMPUTER_QUESTION["approval.computer.detail"],
+  };
+}
 
-/** The card's tool name: no engine has a tool by this name, and "Always allow" is never offered for it. */
 export const YOUR_COMPUTER_TOOL = "use_your_computer";
 
 /** A failed turn's line starts with this when the desktop app's own driver is not ready; the app adds the permission fix. */
@@ -100,20 +96,4 @@ export function describeComputerCall(frame: unknown): YourComputerCall {
   const urls = Array.isArray(args.urls) ? args.urls : [];
   const site = urls.map(siteOf).find(Boolean) ?? siteOf(args.url);
   return { ...(app ? { app } : {}), ...(site ? { site } : {}) };
-}
-
-/** The question for this call, as a catalog key and its values. */
-export function yourComputerQuestion(call: YourComputerCall = {}): { key: YourComputerKey; params: Record<string, string> } {
-  const app = cleanAppName(call.app);
-  const site = cleanSiteName(call.site);
-  const browser = app && Object.values(BROWSERS).includes(app) ? app : undefined;
-  if (browser && site) return { key: "approval.yourComputer.browserSite", params: { app: browser, site } };
-  if (browser) return { key: "approval.yourComputer.browser", params: { app: browser } };
-  if (site) return { key: "approval.yourComputer.site", params: { site } };
-  if (app) return { key: "approval.yourComputer.app", params: { app } };
-  return { key: "approval.yourComputer.screen", params: {} };
-}
-
-export function yourComputerText(key: YourComputerKey, params: Record<string, string>): string {
-  return YOUR_COMPUTER_WORDS[key].replace(/\{(\w+)\}/g, (whole, name: string) => params[name] ?? whole);
 }

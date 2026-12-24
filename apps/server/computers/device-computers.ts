@@ -5,6 +5,8 @@ import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
 
 export type ComputerRefusal = "ask" | "never" | "stopped" | ComputerUnavailable;
+export interface DeviceAnswer extends ToolResult { cut?: "stopped" | "lost" }
+type ComputerTrouble = Exclude<ComputerRefusal, "ask" | "never"> | "lost";
 
 export interface DeviceCall {
   chat: string;
@@ -16,7 +18,7 @@ export interface DeviceCall {
 
 /** A device runs a call or refuses it; a refused call never ran. */
 export interface DeviceControl {
-  call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<ToolResult | { refused: ComputerRefusal }>;
+  call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<DeviceAnswer | { refused: ComputerRefusal }>;
   allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
   view(deviceId: string): Promise<ComputerUseView>;
   change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
@@ -30,16 +32,16 @@ export interface DeviceComputersDeps {
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
+  tellPerson(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
   waitMs?: number;
 }
 
 const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
 const SAID_NO = "The person said no to using this computer, so nothing ran.";
 
-function inWords(refusal: Exclude<ComputerRefusal, "ask">, name: string): string {
+export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | "stopped">, name: string): string {
   switch (refusal) {
     case "never": return `The person doesn't let you use ${name}, so nothing ran.`;
-    case "stopped": return `The person stopped you on ${name}. Nothing more runs there in this turn.`;
     case "locked": return `${name} is locked, so nothing ran.`;
     case "offline": return `${name} is offline, so nothing ran.`;
     case "no-app": return `The Tako app isn't open on ${name}, so nothing ran.`;
@@ -55,6 +57,7 @@ interface OpenTurn {
   computer: ComputerQuestion;
   asking?: Promise<string | null>;
   watch?: ComputerInUse["watch"];
+  troubles: Set<ComputerTrouble>;
 }
 
 export function createDeviceComputers(deps: DeviceComputersDeps) {
@@ -70,6 +73,18 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     if (entry.watch === watch) return;
     entry.watch = watch;
     deps.changed(entry.turn, { ...entry.computer, watch });
+  }
+
+  function tellOnce({ turn, computer, troubles }: OpenTurn, trouble: ComputerTrouble): void {
+    if (troubles.has(trouble) || (trouble === "offline" && troubles.has("lost"))) return;
+    troubles.add(trouble);
+    deps.tellPerson(turn, computer.name, trouble);
+  }
+
+  function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
+    if (refusal === "ask") return refuse(STILL_ASKING);
+    if (refusal !== "never") tellOnce(entry, refusal);
+    return refuse(refusal === "stopped" ? `The person stopped you on ${entry.computer.name}. Nothing more runs there in this turn.` : whyNotUsed(refusal, entry.computer.name));
   }
 
   /** A yes is used up once the device has it: whoever takes it back there later is asked again. A no counts for the turn. */
@@ -101,14 +116,16 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       if (no) return refuse(no);
       answer = await deps.control.call(computer.deviceId, asked, signal);
     }
-    if ("refused" in answer) return refuse(answer.refused === "ask" ? STILL_ASKING : inWords(answer.refused, computer.name));
+    if ("refused" in answer) return refused(entry, answer.refused);
     noteUse(entry, name);
-    return answer;
+    const { cut, ...result } = answer;
+    if (cut) tellOnce(entry, cut);
+    return result;
   }
 
   return {
     open(turn: ComputerTurn, deviceId: string): void {
-      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) } });
+      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set() });
     },
     target(turn: Pick<ComputerTurn, "threadId" | "generation">): ComputerTarget | null {
       const entry = of(turn);

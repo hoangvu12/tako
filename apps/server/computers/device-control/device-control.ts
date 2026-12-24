@@ -7,7 +7,7 @@ import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
-import type { DeviceCall, DeviceControl } from "../device-computers.ts";
+import type { DeviceAnswer, DeviceCall, DeviceControl } from "../device-computers.ts";
 import type { ComputerApp } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
@@ -32,13 +32,15 @@ const deviceCall = deviceTurn.extend({
   arguments: z.record(z.string(), z.unknown()),
 });
 const refusal = z.strictObject({ refused: z.enum(["ask", "never", "stopped", "locked", "no-app", "unsupported", "older-version"]) });
-const answer: z.ZodType<DesktopAnswer> = z.object({
+const answer: z.ZodType<DesktopAnswer & Pick<DeviceAnswer, "cut">> = z.object({
   content: z.array(z.discriminatedUnion("type", [
     z.object({ type: z.literal("text"), text: z.string() }),
     z.object({ type: z.literal("image"), data: z.string(), mimeType: z.string() }),
   ])),
   isError: z.boolean(),
+  cut: z.literal("stopped").optional(),
 });
+type Answer = z.infer<typeof answer>;
 const useView: z.ZodType<ComputerUseView> = z.object({
   unavailable: z.enum(["no-app", "locked", "unsupported"]).nullable(),
   bots: z.array(z.object({ botId: z.string(), may: z.enum(COMPUTER_MAY) })),
@@ -150,11 +152,11 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   });
 
   /** Security: every call on this device goes through here, so nothing runs that the person didn't allow, can't see or can't stop. */
-  async function guarded<Answer>(
+  async function guarded<Result>(
     { id, key, stop, limit, ...call }: CallHere,
     how: { real: boolean; stays: boolean },
-    run: (use: Use, signal: AbortSignal) => Promise<Answer>,
-  ): Promise<Answer | DesktopAnswer | DeviceRefusal> {
+    run: (use: Use, signal: AbortSignal) => Promise<Result>,
+  ): Promise<Result | Answer | DeviceRefusal> {
     const signal = AbortSignal.any([stop, limit]);
     const { chat, turn, bot } = call;
     let began = false;
@@ -171,13 +173,13 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
         return await run(use, signal);
       } finally { await app.end(id, how.stays).catch(inTheLog); }
     } catch (error) {
-      if (stop.reason === BY_THE_PERSON) return inWords("The person stopped you on this computer during this call. Part of it may have happened. Nothing more runs there in this turn.");
+      if (stop.reason === BY_THE_PERSON) return { ...inWords("The person stopped you on this computer during this call. Part of it may have happened. Nothing more runs there in this turn."), cut: "stopped" };
       const why = stop.aborted ? "Stopped." : signal.aborted ? `Stopped after ${CALL_LIMIT_MS / 1_000} seconds.` : error instanceof Error ? error.message : String(error);
       return inWords(`${why} ${began ? LOOK_FIRST : "Nothing happened."}`);
     }
   }
 
-  async function onDesktop(call: CallHere): Promise<DesktopAnswer | DeviceRefusal> {
+  async function onDesktop(call: CallHere): Promise<Answer | DeviceRefusal> {
     const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
     if (!tool) return { refused: "older-version" };
     if (!program) return { refused: await unavailable() ?? "unsupported" };
@@ -194,7 +196,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     });
   }
 
-  async function inBrowser(call: CallHere): Promise<DesktopAnswer | DeviceRefusal> {
+  async function inBrowser(call: CallHere): Promise<Answer | DeviceRefusal> {
     if (!browser) return { refused: await unavailable() ?? "unsupported" };
     const setUp = browser.setupFor(call.chat, call.tool);
     const isReady = setUp ? await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal)) : "ready";
@@ -202,7 +204,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return guarded(call, { real: false, stays: false }, (_use, signal) => browser.call(call, call.tool, call.arguments, signal));
   }
 
-  function runHere(call: z.infer<typeof deviceCall>, from: string): Promise<DesktopAnswer | DeviceRefusal> {
+  function runHere(call: z.infer<typeof deviceCall>, from: string): Promise<Answer | DeviceRefusal> {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
     const run = call.tool.startsWith("agent_browser_") ? inBrowser : onDesktop;
@@ -278,7 +280,8 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       } catch (error) {
         if (!(error instanceof DeviceLinkError)) throw error;
         const refused = neverReached(deviceId, error);
-        return refused ? { refused } : inWords(`${error.message} ${error.status < 500 ? "Nothing happened there." : LOOK_FIRST}`);
+        if (refused) return { refused };
+        return { ...inWords(`${error.message} ${error.status < 500 ? "Nothing happened there." : LOOK_FIRST}`), ...(error.status === 504 ? { cut: "lost" as const } : {}) };
       } finally {
         settled.abort();
         signal.removeEventListener("abort", cancel);

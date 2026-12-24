@@ -266,7 +266,7 @@ export function SettingsModal() {
     const nav = {
       at: top?.id,
       stack: pages,
-      open: (id: string, title: string) => setSub({ key: paneKey, stack: [...pages, { id, title }] }),
+      open: (id: string, title: string) => setSub({ key: paneKey, stack: [...pages.filter((page) => page.id !== id), { id, title }] }),
       back: () => setSub({ key: paneKey, stack: pages.slice(0, -1) }),
     };
     const onBack = top && pane === "bots" && pages.length === 1 ? close : top ? nav.back : at ? () => go("advanced") : phone ? () => setPhoneList(true) : undefined;

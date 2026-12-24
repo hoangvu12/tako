@@ -25,7 +25,7 @@ vi.mock("../DesktopCapabilities", async (original) => ({
   ...await original<typeof import("../DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }),
 }));
-vi.mock("../PlaceChip", () => ({
+vi.mock("@/lib/use-place-views", () => ({
   usePlaceViews: () => ({
     local: { offered: false, reachable: false, view: { line: "" } },
     browser: { offered: true, reachable: true, view: { line: "" } },

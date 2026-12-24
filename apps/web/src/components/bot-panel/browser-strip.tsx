@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Globe, Hand, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "../../icons";
 
 import { cn } from "@/lib/cn";
@@ -9,10 +9,20 @@ import { systemDialogs } from "@/lib/system-dialog";
 import { popoverClosesOnKey, popoverClosesOnPointer } from "@/hooks/use-popover-dismiss";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
-import type { BrowserNav, BrowserTab } from "../browser/ChromeRow";
 import { confirmCancelCls, mdPrimaryCls } from "../ui/GrokDialog";
 
-export interface StripTab extends BrowserTab {
+export interface BrowserNav {
+  url: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
+export interface StripTab {
+  tabId: string;
+  title: string;
+  url: string;
+  active: boolean;
   /** The person holds this tab: the bot waits on it and keeps working in the others. */
   held?: boolean;
 }
@@ -134,7 +144,7 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
                   </span>
                 )}
               </span>
-              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-4 group-focus-within/tab:pe-4">{name}</span>
+              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-4 group-focus-within/tab:pe-4 touch:pe-4">{name}</span>
             </button>
             <button type="button" data-local-browser-tab-close={tab.tabId} aria-label={t("browser.panel.closeTab", { title: name })} title={t("browser.panel.closeTab", { title: name })}
               disabled={!ready} onClick={() => onClose(tab)}
@@ -191,11 +201,36 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
   );
 });
 
-/** The line above the browser: who is using it, the expand toggle and the close, which asks first. */
-export function BrowserHeader({ bot, headline, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
-  bot: Bot; headline: "browsing" | "open"; closing: boolean; failed: boolean; ready?: boolean;
-  onExpand: () => void; onClose: () => void; onKeyboard?: () => void;
+export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) => (
+  <span className="flex min-w-0 flex-1 items-center gap-2 ps-1">
+    <span className="flex shrink-0"><BotAvatar bot={bot} size={16} animated={false} trackPointer={false} /></span>
+    <span data-local-browser-status="" aria-live="polite" className="min-w-0 truncate text-[13px] leading-[18px] text-ink-secondary">{children}</span>
+  </span>
+);
+
+export function BrowserHeader({ bot, words, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
+  bot: Bot; words: string; closing: boolean; failed: boolean; ready?: boolean;
+  onExpand: () => void; onClose?: () => void; onKeyboard?: () => void;
 }) {
+  return (
+    <div data-local-browser-header="" className="flex h-8 items-center gap-1">
+      <BotLine bot={bot}>{words}</BotLine>
+      {onKeyboard && (
+        <button type="button" data-local-browser-action="keyboard" aria-label={t("desktopViewer.keyboard")} title={t("desktopViewer.keyboard")}
+          disabled={!ready} onClick={onKeyboard} className={ICON_BUTTON}>
+          <Keyboard size={16} aria-hidden="true" />
+        </button>
+      )}
+      <button type="button" data-local-browser-action="expand" aria-label={t("localBrowser.expand")} title={t("localBrowser.expand")} onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
+        <Maximize size={16} aria-hidden="true" />
+      </button>
+      {onClose && <CloseBrowser bot={bot} closing={closing} onClose={onClose} />}
+      {failed && <p role="alert" className="sr-only">{t("localBrowser.closeFailed")}</p>}
+    </div>
+  );
+}
+
+function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; onClose: () => void }) {
   const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
   const cancel = useRef<HTMLButtonElement | null>(null);
@@ -230,42 +265,25 @@ export function BrowserHeader({ bot, headline, closing, failed, ready = true, on
     }
     setAsking((on) => !on);
   };
-  const words = headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
   return (
-    <div data-local-browser-header={headline} className="flex h-8 items-center gap-1">
-      <span className="flex min-w-0 flex-1 items-center gap-2 ps-1">
-        <span className="flex shrink-0"><BotAvatar bot={bot} size={16} animated={false} trackPointer={false} /></span>
-        <span data-local-browser-status="" aria-live="polite" className="min-w-0 truncate text-[13px] leading-[18px] text-ink-secondary">{words}</span>
-      </span>
-      {onKeyboard && (
-        <button type="button" data-local-browser-action="keyboard" aria-label={t("desktopViewer.keyboard")} title={t("desktopViewer.keyboard")}
-          disabled={!ready} onClick={onKeyboard} className={ICON_BUTTON}>
-          <Keyboard size={16} aria-hidden="true" />
-        </button>
-      )}
-      <button type="button" data-local-browser-action="expand" aria-label={t("localBrowser.expand")} title={t("localBrowser.expand")} onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
-        <Maximize size={16} aria-hidden="true" />
+    <div ref={root} className="relative">
+      <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
+        disabled={closing} onClick={askClose} className={ICON_BUTTON}>
+        {closing ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <X size={16} aria-hidden="true" />}
       </button>
-      <div ref={root} className="relative">
-        <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
-          disabled={closing} onClick={askClose} className={ICON_BUTTON}>
-          {closing ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <X size={16} aria-hidden="true" />}
-        </button>
-        {asking && (
-          <div role="dialog" aria-labelledby={title} data-local-browser-confirm=""
-            className="absolute right-0 top-full z-30 mt-1 w-[248px] origin-top-right rounded-[14px] bg-menu p-3 text-ink shadow-[var(--shadow-popover)] transition-[opacity,transform] duration-150 ease-out starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100">
-            <p id={title} className="m-0 text-[13px] leading-[18px]">
-              <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}
-              <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
-            </p>
-            <div className="mt-3 flex justify-end gap-2">
-              <button ref={cancel} type="button" data-local-browser-action="close-cancel" className={confirmCancelCls} onClick={() => { setAsking(false); trigger.current?.focus(); }}>{t("localBrowser.cancel")}</button>
-              <button type="button" data-local-browser-action="close-confirm" className={mdPrimaryCls} onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</button>
-            </div>
+      {asking && (
+        <div role="dialog" aria-labelledby={title} data-local-browser-confirm=""
+          className="absolute right-0 top-full z-30 mt-1 w-[248px] origin-top-right rounded-[14px] bg-menu p-3 text-ink shadow-[var(--shadow-popover)] transition-[opacity,transform] duration-150 ease-out starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100">
+          <p id={title} className="m-0 text-[13px] leading-[18px]">
+            <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}
+            <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
+          </p>
+          <div className="mt-3 flex justify-end gap-2">
+            <button ref={cancel} type="button" data-local-browser-action="close-cancel" className={confirmCancelCls} onClick={() => { setAsking(false); trigger.current?.focus(); }}>{t("localBrowser.cancel")}</button>
+            <button type="button" data-local-browser-action="close-confirm" className={mdPrimaryCls} onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</button>
           </div>
-        )}
-      </div>
-      {failed && <p role="alert" className="sr-only">{t("localBrowser.closeFailed")}</p>}
+        </div>
+      )}
     </div>
   );
 }
