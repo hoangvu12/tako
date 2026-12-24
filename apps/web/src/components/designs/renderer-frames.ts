@@ -2,6 +2,7 @@ import type { CanvasKit, Surface } from "canvaskit-wasm";
 import type { Design } from "../../../../../packages/shared/design/design";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { DesignRenderer, DesignView, RendererOptions } from "./renderer";
+import type { PlaceNodes } from "./renderer-layouts";
 import { areaShown, touch, type PixelSize, type Place } from "./renderer-place";
 import { createScreens } from "./renderer-screens";
 import { openGraphics } from "./renderer-surface";
@@ -56,13 +57,14 @@ export interface Frames extends Omit<DesignRenderer, "parts"> {
   drawAgainWith(files: ReadonlySet<string>): void;
 }
 
-export interface FrameListeners extends RendererOptions {
+export interface FrameNeeds extends RendererOptions {
+  placeNodes: PlaceNodes;
   onImages(botId: string, pixelWidths: ReadonlyMap<string, number>, isMoving: boolean): void;
 }
 
-export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, { onImages, onScreenBoxesChanged }: FrameListeners): Frames {
+export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, { placeNodes, onImages, onScreenBoxesChanged }: FrameNeeds): Frames {
   const shown = canvas.getContext("bitmaprenderer")!;
-  const screens = createScreens(CK, texts);
+  const screens = createScreens(CK, texts, placeNodes);
   const tiles = createTiles(CK, screens.pictureOf);
   let graphics = openGraphics(CK, replaceGraphics);
   let size = pixelsOf(canvas);
