@@ -80,12 +80,11 @@ export type RoutineCheck = "calendar" | "mail" | "runs" | "probe";
 export const ROUTINE_CHECKS: readonly RoutineCheck[] = ["calendar", "mail", "runs", "probe"];
 
 /** What a `probe` check reads: a page's words (or only the part `selector` names), a feed's newest items, the first
- * price on a page, or what `command` prints on the computer the routine runs on. A script's output is compared with
+ * price on a page, what `command` prints on the computer the routine runs on, or what `code` returns from connected apps. A script's output is compared with
  * the last; a script that prints {"wakeAgent": false} keeps the run asleep and {"wakeAgent": true} always wakes it.
  * With `post`, a script's output is the run's report as written and no AI turn runs (see `post`). */
 export interface RoutineProbe {
-  kind: "page" | "feed" | "price" | "script";
-  /** Empty for a script. */
+  kind: "page" | "feed" | "price" | "script" | "apps";
   url: string;
   /** page only: `#id`, `.class`, `tag`, `tag#id` or `tag.class`; the first element it names. */
   selector?: string;
@@ -102,7 +101,10 @@ export interface RoutineProbe {
   saveTo?: string;
   /** script only, with `saveTo`: add each output to the end of the file (it keeps the newest 1 MB) instead of replacing it. */
   saveMode?: "append";
+  code?: string;
 }
+
+export const appsInCode = (code: string): string[] => [...new Set([...code.matchAll(/\bapp\(\s*(["'`])([\w-]+)\1/g)].map((match) => match[2]!))];
 
 /** The most routines a routine reads from or runs after. */
 export const MAX_CHAIN_LINKS = 5;
@@ -142,6 +144,7 @@ export interface RoutineCheckTick { at: number; outcome: "quiet" | "failed" }
 export interface RoutineQuietFields {
   probe?: RoutineProbe;
   timing?: RoutineTiming;
+  scriptRemoved?: true;
   /** Its checks' last ticks that started no run, newest last, at most seven: nothing new, or a read that failed. */
   ticks?: RoutineCheckTick[];
   /** Its last seven outcomes, built for the client. */

@@ -350,7 +350,7 @@ import {
   TRIGGER_PROMPT, TAKO_CLI_PROMPT,
   workspacePrompt,
   OPENED_THREAD_PROMPT,
-  ROUTINE_EXECUTION_PROMPT, READ_ONLY_ROUTINE_EXECUTION_PROMPT, NOT_YET_PROMPT,
+  ROUTINE_EXECUTION_PROMPT, SAVE_SCRIPT_PROMPT, READ_ONLY_ROUTINE_EXECUTION_PROMPT, NOT_YET_PROMPT,
   WEBHOOK_PROMPT, BOT_API_PROMPT, AUTOMATION_REPLY_PROMPT, AUTOMATION_IN_CHAT_PROMPT,
   resolveComputerPromptKind,
   type PromptPart,
@@ -374,7 +374,7 @@ import { addHeldSecretScrubber, redactSecretsInText, scrubHeldSecrets } from "./
 import * as vps from "./vps-computer.ts";
 import { BoxDiskNotes, clearBoxScratch, clearDesktops, type BoxScratchMode } from "./box-scratch.ts";
 import { vpsConfigForBot, vpsSshAliasForBot } from "./vps-hosts.ts";
-import { withHeldTurn } from "./routine-due.ts"; import { ROUTINE_RESTARTED, RoutineManager, WAKE_HORIZON_MS, type RoutineRun, type RoutineRunOn, type RoutineRunTrigger } from "./routines.ts"; import { routineRunsFor } from "./routine-run-window.ts"; import { runNowOnce } from "./routine-run-now.ts"; import { batchSaves, flushDeferredSaves } from "./save-batch.ts";
+import { withHeldTurn } from "./routine-due.ts"; import { ROUTINE_RESTARTED, RoutineManager, WAKE_HORIZON_MS, type Routine, type RoutineRun, type RoutineRunOn, type RoutineRunTrigger } from "./routines.ts"; import { routineRunsFor } from "./routine-run-window.ts"; import { runNowOnce } from "./routine-run-now.ts"; import { batchSaves, flushDeferredSaves } from "./save-batch.ts";
 import { browserRuntimeEnv } from "./browser-runtime.ts";
 import { listSignedInSites, signOutOfSites } from "./browser-sites.ts";
 import { HeldSecrets, LoginStore } from "./login-store.ts";
@@ -420,7 +420,7 @@ import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
 import { WebhookManager } from "./webhooks.ts";
-import { SCRIPT_CHECK_ON_NOTE, scriptCheckGate, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager, type WaitRecord } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH, type JobTurn } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
+import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptCheckGate, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager, type WaitRecord } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH, type JobTurn } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts"; import { commandEnvironment, hostShellLaunch, mountsHostShell, SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
 import { currentTrailId, startServerTrail, trail, withRequestTrail } from "./trail.ts"; import { traceRuntimeEvents } from "./trail-events.ts";
 import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
@@ -960,7 +960,7 @@ function beginAdminAudit(req: IncomingMessage, res: ServerResponse, method: stri
 
 
 const spend = createSpend({ dataDir: DATA_DIR, onHit: (hit) => routineGuard.capHit(hit), onSpike: (hit) => routineGuard.spike(hit) }); let routineGone = (_id: string) => {};const routineGuard = createRoutineGuard({ dataDir: DATA_DIR, routine: (id) => routines?.listRoutines().find((one) => one.id === id), runs: () => routines?.listRuns() ?? [], pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, recheck: (id, at) => void routines?.deferNextRun(id, at, true), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), spendOver: (botId, routineId) => spend.over(botId, routineId), allowanceHeld: (run, language) => routineHost.allowanceHeld(run, language), signedOut: (run) => (run.threadId ? signedOutApps(store.messagesFor(run.threadId), run) : []), resume: (id) => { try { routines?.update(id, { enabled: true }); } catch (error) { console.error(`routines: could not resume ${id}: ${error instanceof Error ? error.message : String(error)}`); } },
-  reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: toolkitName(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.DUSK_PROBE_LOOPBACK_ORIGIN });
+  reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: toolkitName(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, readApp: (...asked) => appsHost.readChosen(...asked), workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.DUSK_PROBE_LOOPBACK_ORIGIN });
 const attributeUsage = createUsageAttribution({ threadTrigger: (threadId) => turnTriggers.get(threadId), routineWriter: () => undefined }); function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported = true): void {
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, null) : { costUsd: null };
   const booked = attributeUsage({ ...row, ...cost, ...usageTrace.settle(row.threadId), at: new Date().toISOString() });
@@ -6001,6 +6001,10 @@ function activeRoutineRunForThread(threadId: string): RoutineRun | null {
   const run = routines?.runForThread(threadId);
   return run && ["running", "waiting"].includes(run.status) ? run : null;
 }
+function routineOfRun(threadId: string, is: (routine: Routine) => boolean): boolean {
+  const run = routines?.runForThread(threadId), routine = run && routines!.listRoutines().find((one) => one.id === run.routineId);
+  return Boolean(routine && is(routine));
+}
 const automationTurnIn = (threadId: string) => directRequestOwners.get(threadId)?.automation !== undefined || activeRoutineRunForThread(threadId)?.status === "running" || compactingTurns.has(threadId);
 
 function handoffOpener(capability: Pick<InternalCapability, "botId" | "threadId" | "externalRuntime">, threadId: string): HandoffOpener | undefined {
@@ -7694,7 +7698,7 @@ async function beginTurn(
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
         { id: "tako", label: "tako command", text: integrations.takoCli ? TAKO_CLI_PROMPT : "" },
-        { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT : "") : "" },
+        { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT + (routineOfRun(threadId, runMaySaveScript) ? SAVE_SCRIPT_PROMPT : "") : "") : "" },
         { id: "profile", label: "Profile changes", text: profilePrompt },
         { id: "learn", label: "Skill authoring", text: learnPrompt },
         { id: "memory", label: "Memory", text: heldTurnMemory.core },
@@ -10877,6 +10881,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if ("change" in target) { const changed = await target.change(rawTrigger as Record<string, unknown>, fromThreadId); return json(res, changed.status, changed.body); }
         const request = parseTriggerRequest(rawTrigger, triggerKind); if (!request.ok) return json(res, 400, { error: request.error });
         const forBot = target.forBot, scriptGate = "proposal" in request && setsScript(request.proposal) ? scriptCheckGate(jobTurn(internalCapability, from), { unfenced: setsFullAccess(request.proposal) }) : null; if (scriptGate && "refused" in scriptGate) return json(res, 403, { error: scriptGate.refused });
+        const appScript = "proposal" in request ? appScriptIn(request.proposal) : undefined, noScript = appScript === undefined ? null
+          : appScriptRefusal({ otherBot: Boolean(forBot) || !store.ownBot(from.id), outside: fromOutside(fromThreadId) || cloudGuestDriven(fromThreadId), removed: routineOfRun(fromThreadId, (routine) => routine.scriptRemoved === true) });
+        if (noScript) return json(res, 403, { error: noScript });
         const persistence = proposalPersistence(from.id, fromThreadId, false);
         if (!persistence.ok) {
           return json(res, persistence.status, { error: persistence.error });
@@ -10903,6 +10910,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const personHere = internalCapability.depth === 0 && ownersOwnAsk(store.activePath(fromThreadId)) && !isUnattended(from.id, fromThreadId) && !automationReports.reportsElsewhere(fromThreadId);
         if (request.suggested && !personHere) return json(res, 409, { error: "Nobody is here to add it. Say in your answer what you would set up." });
         if (request.suggested) return json(res, 201, { ...(await routineRequests.propose({ botId: from.id, threadId: fromThreadId, proposal: proposedInput, suggested: true, from: { botId: from.id, name: from.name, color: from.color }, canCommit: () => internalCapabilityIsActive(internalCapability) })), state: "suggested" });
+        const editedAt = () => routines!.listRoutines().find((routine) => routine.id === request.proposal.routineId)?.updatedAt, before = editedAt();
+        const tried = appScript === undefined ? null : await routineHost.tryAppScript(from.id, appScript);
+        if (editedAt() !== before) return json(res, 409, { error: "The routine was changed while its script was tried, so nothing was saved. Read it again first." });
+        if (tried && !tried.ok) return json(res, 400, { error: `The script was tried once and failed, so nothing was saved. ${tried.error}` });
         const proposed = await routineRequests.submit({
           botId: from.id,
           threadId: fromThreadId,
@@ -10921,7 +10932,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           decision: "auto-approved",
           source: proposed.appliedBy ?? "routine",
         });
-        return json(res, 201, proposed);
+        if (tried?.ok && proposed.result) routineHost.keepTrialAsBaseline(proposed.result.resultId, tried.output);
+        return json(res, 201, { ...proposed, ...(tried?.ok ? { scriptReturned: tried.output && recordsText("the script", tried.output) } : {}) });
       }
       if (method === "POST" && path === "/api/internal/profile-requests") {
         const parsed = z.object({

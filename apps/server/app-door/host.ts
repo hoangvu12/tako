@@ -85,6 +85,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   return {
     runAppMail: door.runAppMail,
     runRead: door.runRead,
+    readChosen: door.readChosen,
     mayRead: door.mayRead,
     withAccountNow: door.withAccountNow,
     connectedApps,

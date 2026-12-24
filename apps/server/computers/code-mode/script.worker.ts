@@ -2,26 +2,36 @@ import { parentPort, workerData } from "node:worker_threads";
 import variant from "@jitl/quickjs-singlefile-mjs-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSDeferredPromise } from "quickjs-emscripten-core";
 
-import { SCRIPT_LIMITS, type FromWorker, type ScriptEnd, type ToWorker } from "./run-script.ts";
+import { SCRIPT_LIMITS, type FromWorker, type ScriptEnd, type ToWorker, type WorkerInput } from "./run-script.ts";
 
 const FILE = "script.js";
 const SHOWN_LINE_CHARS = 120;
 
-const PRELUDE = `(ask, sleep, log) => {
+const PRELUDE = `(ask, sleep, log, commands) => {
   const { stringify, parse } = JSON, text = String, Failed = Error;
+  const { keys, setPrototypeOf } = Object, { get } = Reflect, { isArray } = Array;
   const shown = (value) => {
     if (typeof value === "string") return value;
     try { return stringify(value) ?? text(value); } catch { return text(value); }
   };
+  const throwsOnMissingField = new Proxy(Object.prototype, { get: (prototype, field, record) => {
+    if (typeof field === "symbol" || field in prototype || field === "toJSON" || field === "then") return get(prototype, field, record);
+    throw new Failed('no field "' + field + '" here, only: ' + keys(record).join(", "));
+  } });
+  const strict = (_name, value) => typeof value === "object" && value && !isArray(value) ? setPrototypeOf(value, throwsOnMissingField) : value;
   const run = (program) => async (command, args = {}) => {
     const { stack } = new Failed();
-    const answer = parse(await ask(program, text(command), stringify(args)));
-    if (answer.ok) return answer.value;
+    const raw = await ask(program, text(command), stringify(args)), answer = parse(raw);
+    if (answer.ok) return commands === "apps" ? parse(raw, strict).value : answer.value;
     const failure = new Failed(program + " " + command + ": " + answer.error);
     failure.stack = stack;
     if (answer.details !== undefined) failure.details = answer.details;
     throw failure;
   };
+  if (commands === "apps") {
+    globalThis.app = (name, action, input) => run(text(name))(action, input);
+    return shown;
+  }
   globalThis.desktop = run("desktop");
   globalThis.browser = run("browser");
   globalThis.sleep = async (ms) => { await sleep(ms); };
@@ -30,7 +40,7 @@ const PRELUDE = `(ask, sleep, log) => {
   return shown;
 }`;
 
-const code = workerData as string;
+const { script: code, commands } = workerData as WorkerInput;
 const send = (message: FromWorker) => parentPort!.postMessage(message);
 
 let output = "";
@@ -41,9 +51,9 @@ function say(line: string): void {
   if (left > 0) output += `${line.slice(0, left)}\n`;
 }
 
-function finish(ok: boolean, last?: string): void {
+function finish(ok: boolean, last?: string, returned?: string): void {
   if (last !== undefined) say(last);
-  send({ done: { ok, said: `${output}${cut ? `(cut off after ${SCRIPT_LIMITS.outputChars} characters)` : ""}`.trimEnd() } satisfies ScriptEnd });
+  send({ done: { ok, cut, returned, said: `${output}${cut ? `(cut off after ${SCRIPT_LIMITS.outputChars} characters)` : ""}`.trimEnd() } satisfies ScriptEnd });
 }
 
 function failure(thrown: unknown): string {
@@ -66,7 +76,7 @@ const ask = context.newFunction("ask", (program, command, args) => {
   const promise = context.newPromise();
   const step = ++lastStep;
   waiting.set(step, promise);
-  send({ step, ask: { program: context.getString(program) as "desktop" | "browser", command: context.getString(command), args: JSON.parse(context.getString(args)) as Record<string, unknown> } });
+  send({ step, ask: { program: context.getString(program), command: context.getString(command), args: JSON.parse(context.getString(args)) as Record<string, unknown> } });
   return promise.handle;
 });
 const sleep = context.newFunction("sleep", (ms) => {
@@ -80,7 +90,7 @@ const sleep = context.newFunction("sleep", (ms) => {
   return promise.handle;
 });
 const log = context.newFunction("log", (line) => say(context.getString(line)));
-const shown = context.unwrapResult(context.callFunction(context.unwrapResult(context.evalCode(PRELUDE, "commands.js")), context.undefined, ask, sleep, log));
+const shown = context.unwrapResult(context.callFunction(context.unwrapResult(context.evalCode(PRELUDE, "commands.js")), context.undefined, ask, sleep, log, context.newString(commands)));
 
 send({ ready: true });
 const started = context.evalCode(`(async () => {${code}\n})()`, FILE);
@@ -94,7 +104,8 @@ function goOn(): void {
   if (state.type === "pending") return finish(false, "The script waits for something that never comes, so it was stopped.");
   if (state.type === "rejected") return finish(false, failure(context.dump(state.error)));
   if (context.typeof(state.value) === "undefined") return finish(true);
-  finish(true, `Returned: ${context.getString(context.unwrapResult(context.callFunction(shown, context.undefined, state.value)))}`);
+  const returned = context.getString(context.unwrapResult(context.callFunction(shown, context.undefined, state.value)));
+  finish(true, `Returned: ${returned}`, returned);
 }
 
 parentPort!.on("message", ({ step, answer }: ToWorker) => {

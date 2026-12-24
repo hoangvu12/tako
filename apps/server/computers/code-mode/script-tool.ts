@@ -44,7 +44,7 @@ export async function callRunScript(args: unknown, tools: { desktop: readonly Of
   const input = scriptArguments.safeParse(args);
   if (!input.success) return { content: [{ type: "text", text: z.prettifyError(input.error) }], isError: true };
   const { ok, text, pictures } = await runScript({
-    script: input.data.script, timeoutMs: input.data.timeout_ms, signal,
+    script: input.data.script, commands: "computer", timeoutMs: input.data.timeout_ms, signal,
     runStep: async (step, stepSignal) => {
       const call = toolCallOf(step, tools.desktop);
       return "error" in call ? { ok: false, error: call.error } : stepAnswer(await tools.call(call.name, call.arguments, stepSignal), step.program);

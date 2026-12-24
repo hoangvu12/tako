@@ -85,7 +85,8 @@ export function TimeField({ value, onChange }: { value: string; onChange: (time:
 
 const dayName = (day: number) => new Date(2026, 0, 4 + day).toLocaleDateString(activeLocale(), { weekday: "long" });
 
-const PROBE_KINDS: readonly Exclude<RoutineProbe["kind"], "script">[] = ["page", "feed", "price"];
+const PROBE_KINDS = ["page", "feed", "price"] as const;
+const webKind = (probe: RoutineProbe | null) => PROBE_KINDS.find((kind) => kind === probe?.kind);
 const WAKING = { start: "07:00", end: "23:00" };
 
 /** One routine's name, when and what, edited in place: a new one for `bot`, or `routine` as it is saved, with how exact
@@ -283,10 +284,10 @@ export function RoutineForm({ bot, routine, onDone }: {
               {upperFirst(t("routines.probe.toggle"))}
             </label>
           )}
-          {watching && probe?.kind === "script" && <p className="m-0 mt-1 text-[13px] leading-[18px] text-ink">{upperFirst(probeLine(probe))}</p>}
-          {watching && probe && probe.kind !== "script" && (
+          {watching && probe && !webKind(probe) && <p className="m-0 mt-1 text-[13px] leading-[18px] text-ink">{upperFirst(probeLine(probe))}</p>}
+          {watching && probe && webKind(probe) && (
             <div className="mt-1 flex items-center gap-1.5">
-              <SelectPill aria-label={t("routines.probe.kind")} value={probe.kind} options={PROBE_KINDS.map((kind) => ({ value: kind, label: t(`routines.probe.kind.${kind}`) }))}
+              <SelectPill aria-label={t("routines.probe.kind")} value={webKind(probe)!} options={PROBE_KINDS.map((kind) => ({ value: kind, label: t(`routines.probe.kind.${kind}`) }))}
                 onChange={(kind) => setProbe({ ...probe, kind })} />
               <input type="url" inputMode="url" aria-label={t("routines.probe.url")} placeholder="https://" value={probe.url}
                 onChange={(event) => setProbe({ ...probe, url: event.target.value })} className={cn(fieldCls, "w-full")} />

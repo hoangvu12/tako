@@ -70,6 +70,7 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
   if (probe?.kind === "script" && runOn !== "maus") throw new Error("A script check runs on this computer, so its routine runs here too");
   if (checks && (target !== "bot" || runsOnce(schedule))) throw new Error("Checks need a bot routine that repeats");
   if (input.access != null && input.access !== "read-and-draft") throw new Error("Choose read-and-draft access or none");
+  if (input.access != null && probe?.kind === "apps") throw new Error("A routine with read-and-draft access cannot have a script that reads apps");
   if (input.deliver != null && (input.deliver !== "brief" || target !== "bot")) throw new Error("Only a bot routine can deliver to the brief");
   return {
     name,

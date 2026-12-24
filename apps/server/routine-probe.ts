@@ -2,7 +2,7 @@
 // before any AI turn. A posting script (`post`) is not compared: what it prints is each run's reply. Otherwise the same
 // reading as last time is nothing new and wakes no model; a change becomes one run, and the reading is kept only once
 // that run's answer is, so a run that fails sees the change again. A read that fails is a failed check, never "nothing
-// new", and says so once per streak. State is a hash or a price and a few item ids per routine (routine-probes.json).
+// new", and says so once per streak; one that fails in an `apps` script starts an ordinary run instead. State is a hash or a price and a few item ids per routine (routine-probes.json).
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -140,7 +140,7 @@ export function scriptPost(output: string): string {
 
 /** Where a probe reads from, as kept: a page with its selector, or a script by its command's hash. */
 export const probeSource = (probe: RoutineProbe) =>
-  probe.kind === "script" ? `script:${sha(probe.command ?? "")}` : probe.selector ? `${probe.url} ${probe.selector}` : probe.url;
+  probe.kind === "script" ? `script:${sha(probe.command ?? "")}` : probe.kind === "apps" ? `apps:${sha(probe.code ?? "")}` : probe.selector ? `${probe.url} ${probe.selector}` : probe.url;
 
 export function readingOf(probe: RoutineProbe, page: Extract<PublicPage, { ok: true }>): ProbeReading | { error: string } {
   const whole = page.body.toString("utf8");
@@ -164,6 +164,7 @@ export interface RoutineProbesDeps {
   fetch?: (url: string) => Promise<PublicPage>;
   /** Runs a script check's command; absent, script checks fail with NO_SCRIPTS. */
   script?: (routine: Routine, command: string, dryRun: boolean) => Promise<ScriptResult>;
+  apps?: (botId: string, code: string) => Promise<ScriptResult>;
   /** Waits before a script's one retry; tests pass a quick one. */
   pause?: (ms: number) => Promise<void>;
   /** Once per streak, at its STUCK_AFTER-th failed read: the person hears it, so a probe that cannot read never looks
@@ -190,14 +191,17 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
   const where = (probe: RoutineProbe) => probe.kind === "script" ? "its script" : host(probe.url);
 
   async function read(routine: Routine, probe: RoutineProbe, dryRun: boolean): Promise<ProbeReading | { error: string } | { asleep: true }> {
-    if (probe.kind === "script") {
-      if (!deps.script) return { error: NO_SCRIPTS };
-      let result = await deps.script(routine, probe.command ?? "", dryRun);
+    if (probe.kind === "script" || probe.kind === "apps") {
+      const { script, apps } = deps;
+      const run = probe.kind === "apps" ? apps && (() => apps(routine.botId, probe.code ?? "")) : script && (() => script(routine, probe.command ?? "", dryRun));
+      if (!run) return { error: NO_SCRIPTS };
+      let result = await run();
       if (!result.ok && passingScriptError(result.error)) {
         await (deps.pause ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.())))(SCRIPT_RETRY_MS);
-        result = await deps.script(routine, probe.command ?? "", dryRun);
+        result = await run();
       }
       if (!result.ok) return { error: result.error };
+      if (probe.kind === "apps") return { value: sha(result.output), text: result.output };
       return wakeAsked(result.output) === false ? { asleep: true } : scriptReading(result.output);
     }
     const page = await fetchPage(probe.url);
@@ -207,6 +211,13 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
   function prompt(routine: Routine, probe: RoutineProbe, kept: Kept, reading: ProbeReading, newItems: NonNullable<ProbeReading["items"]>): string {
     const source = probe.kind === "script" ? "the routine's own script check" : `${host(probe.url)}, a public web page`;
     const lines = [routine.prompt.trim(), ""];
+    if (probe.kind === "apps") {
+      const from = "the connected apps, read by the routine's own script";
+      lines.push("The routine's script already read the apps and found something new. What it returned now:", recordsText(from, reading.text!));
+      if (kept.last) lines.push("What it returned at the last check, already dealt with:", recordsText(from, kept.last));
+      lines.push("Work from this and read the apps again only for what is missing. If nothing in it matters for these instructions, send nothing.");
+      return lines.join("\n");
+    }
     if (probe.kind === "script") {
       lines.push(reading.wake ? "The routine's script check asked for this run. What it printed:" : "The routine's script check printed something new. What it printed now:",
         recordsText(source, reading.text!.slice(0, EXCERPT)));
@@ -224,7 +235,24 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
     return lines.join("\n");
   }
 
-  const checks: RoutineChecks = {
+  const brokenPrompt = (routine: Routine, code: string, error: string) => [routine.prompt.trim(), "",
+    "Before each run a script of yours reads the apps, so you wake only for something new. This time it failed, so nothing was checked: do the whole job yourself now. Why it failed:",
+    error,
+    `If the script is at fault (a renamed column, an answer in another shape), save a mended one: trigger action=update, trigger_id "${routine.id}", check {"kind":"apps","code":"..."}. If the app is signed out or away, leave the script as it is. The script:`,
+    recordsText("the routine's own script", code),
+  ].join("\n");
+
+  const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void } = {
+    keepBaseline(routine, output) {
+      const { kind } = routine.probe!, url = probeSource(routine.probe!), before = state[routine.id];
+      const reading = { at: now(), value: sha(output), last: output };
+      const unanswered = Object.keys(before?.pending ?? {});
+      state[routine.id] = !unanswered.length ? { url, kind, ...reading } : {
+        ...(before!.url === url && before!.value ? before! : { url, kind, value: sha(""), at: now() }),
+        pending: Object.fromEntries(unanswered.map((key) => [key, reading])),
+      };
+      save();
+    },
     async check(routine, context): Promise<RoutineCheckResult> {
       const probe = routine.probe;
       if (!probe) return {};
@@ -248,6 +276,13 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
         keep();
         return { run: { key, prompt: routine.prompt, post } };
       }
+      if ("error" in reading && probe.kind === "apps") {
+        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+        const key = `${KEY_PREFIX}${randomUUID()}`;
+        kept.pending = { [key]: { at: now(), value: kept.value } };
+        keep();
+        return { run: { key, prompt: brokenPrompt(routine, probe.code ?? "", reading.error) } };
+      }
       if ("error" in reading) {
         const sentence = `Couldn't check ${where(probe)}: ${reading.error}`;
         kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
@@ -262,7 +297,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
         if (kept) { kept.at = now(); keep(); }
         return {};
       }
-      const last = probe.kind === "script" ? reading.text!.slice(0, LAST_KEPT) : undefined;
+      const last = probe.kind === "apps" ? reading.text : probe.kind === "script" ? reading.text!.slice(0, LAST_KEPT) : undefined;
       const seen = reading.items?.map((item) => item.id);
       // the first good read is the baseline: nothing to compare yet
       if ((!kept || !kept.value) && !reading.wake) {
@@ -272,9 +307,11 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       }
       kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
       const fresh = reading.items?.filter((item) => !kept!.seen?.includes(item.id)) ?? [];
-      const changed = reading.wake || (probe.kind === "feed" ? fresh.length > 0 : reading.value !== kept.value);
+      const nothing = probe.kind === "apps" && reading.text === "";
+      const changed = !nothing && (reading.wake || (probe.kind === "feed" ? fresh.length > 0 : reading.value !== kept.value));
       if (!changed) {
         kept.at = now();
+        if (nothing) Object.assign(kept, { value: reading.value, last: "" });
         if (seen) kept.seen = seen;
         keep();
         return {};

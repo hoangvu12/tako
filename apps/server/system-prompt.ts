@@ -263,6 +263,8 @@ const ROUTINE_FAIL_PROMPT =
 export const READ_ONLY_ROUTINE_EXECUTION_PROMPT = " Execute this automation now within its read-and-draft limits." + ROUTINE_FAIL_PROMPT;
 export const ROUTINE_EXECUTION_PROMPT =
   " Execute this routine now. These instructions already run on a schedule: do the work now, never set up an automation because they mention a time or a repeat and never save them as a skill, and use coordinate_bots for work another bot must do rather than merely announcing that you will wait; once it is sent, end this turn: the answer resumes you. Report a concrete blocker if it can't be sent. This run sends to other people only what its saved instructions name, to the people they name; anything else goes in your reply as a draft." + ROUTINE_FAIL_PROMPT + AUTOMATION_COMPLETION_PROMPT;
+export const SAVE_SCRIPT_PROMPT =
+  " If this routine watches connected apps for something new and reads them the same way every time, save that reading as its script once the job is done (trigger action=update with check kind apps, as the automations skill shows), so Tako reads first and wakes you only for something new.";
 export const NOT_YET_PROMPT =
   " If this run's job needs something that is due and has not arrived yet (an email, a file, a reply, a page update), send one line starting \"Not yet:\" that says what is missing. Tako checks again later by itself, so do not report it as done or failed. A watch for something that may or may not come (\"tell me when X arrives\") that finds nothing sends nothing instead.";
 export const LEARN_PROMPT =

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createAllowance } from "../allowance.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { ledgerCost } from "../model-prices.ts";
+import { runAppScript, type ReadApp } from "../routine-app-script.ts";
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
 import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
@@ -45,6 +46,7 @@ export interface RoutineHostDeps {
   language(threadId: string | undefined): string | undefined;
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
+  readApp: ReadApp;
   /** Only a verification fixture sets this (control-dusk): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
 }
@@ -94,6 +96,7 @@ export function createRoutineHost(deps: RoutineHostDeps) {
       }
       return result;
     },
+    apps: (botId, code) => runAppScript(botId, code, deps.readApp),
     failed: (routine, sentence, count) => {
       const thread = resultsThread(routine);
       deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "could-not-check", name: routine.name }, deps.language(thread), "server.routine.probeStuck", { routine: routine.name, count, reason: sentence }));
@@ -124,6 +127,11 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     selfCap,
     wakingHours,
     checks: (inner: RoutineChecks | undefined): RoutineChecks => withProbes(inner, probes),
+    tryAppScript: (botId: string, code: string) => runAppScript(botId, code, deps.readApp),
+    keepTrialAsBaseline(routineId: string, output: string): void {
+      const routine = list().find((one) => one.id === routineId);
+      if (routine?.probe?.kind === "apps") probes.keepBaseline(routine, output);
+    },
     shape: <T>(input: T): T => shapeNewRoutine(input as never) as T,
     /** The person's quiet hours, which the waking hours new routines are shaped to leave out. */
     useQuietHours(read: () => QuietHours | null): void { quietHours = read; },

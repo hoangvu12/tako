@@ -560,7 +560,7 @@ html[data-native-glass-composer] .dusk-mobile [data-mobile-chat] [data-tour="com
 
 /* a touch screen always shows a code block's copy key (top right), so the code starts below it instead of under it;
    inline code that wraps keeps its padding and corners on every line */
-.dusk-mobile [data-mobile-chat] :is([data-chat-bubble], [data-ui-card]) .chat-code-block[data-lang] pre { padding-top: 36px; }
+.dusk-mobile :is([data-mobile-chat] :is([data-chat-bubble], [data-ui-card]), [data-routine-script]) .chat-code-block[data-lang] pre { padding-top: 36px; }
 .dusk-mobile [data-mobile-chat] :is([data-chat-bubble], [data-ui-card]) .chat-code-block:not([data-lang]) pre { padding-top: 44px; }
 .dusk-mobile [data-mobile-chat] [data-chat-bubble] .chat-md code.ui-code-chip { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .dusk-mobile [data-mobile-chat] [data-media-reactions] > [role="group"] { inset-inline-end: 0; }
