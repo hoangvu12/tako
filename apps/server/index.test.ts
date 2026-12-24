@@ -6387,7 +6387,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
       expect(await computerSection(bot.id)).toBeUndefined();
       const off = await turnPrompt(messagesPath);
-      for (const paragraph of ["isolated Cua sandbox", "assigned cloud computer", "This is a VPS", "user's computer"]) {
+      for (const paragraph of ["You have your own Linux desktop", "You have a Linux desktop", "one of the person's own computers"]) {
         expect(off).not.toContain(paragraph);
       }
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
@@ -8752,7 +8752,7 @@ describe("bot memory API", () => {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
       const withComputer = await api("GET", `/api/bots/${bot.id}/system-prompt`);
-      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain("Local VM is an isolated desktop");
+      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain("Everything you do on screen happens on the Local VM");
       const computerSection = withComputer.body.sections.find((section: { id: string }) => section.id === "computer");
       expect(computerSection.text).toContain(SIGN_IN_PROMPT);
       expect(computerSection.text).not.toMatch(/never type their (?:credentials|password)/i);

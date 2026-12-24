@@ -5,6 +5,7 @@ import { ChatView } from "@/components/ChatView";
 import { BotAvatar } from "@/components/Avatar";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher } from "@/components/ConversationSwitcher";
+import { useComputerInUse } from "@/lib/computer-in-use";
 import { t } from "@/lib/i18n";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/OnBotDevice";
@@ -26,12 +27,13 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   bot: Bot;
   onBack: () => void;
   onProfile: () => void;
-  onComputer: () => void;
+  onComputer: (onDevice: boolean) => void;
   /** Beside the chat list: no way back, and the list's bar stays on screen. */
   split?: boolean;
 }) {
   const { state } = useStore();
   useOwnerRecord(bot);
+  const using = useComputerInUse(bot);
   const name = bot.name;
   // a bot with a second conversation names the one on screen beside its name, the main chat included
   const conversations = botConversations(bot);
@@ -123,7 +125,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
         </div>
         <div className="flex justify-end gap-2">
           {more && bot && <PhoneChatMenu bot={bot} />}
-          <RoundButton floating glass data-glass="right" label={live ? `${t("mobile.chat.computer")}, ${t("place.live")}` : t("mobile.chat.computer")} onClick={onComputer} className="pointer-events-auto">
+          <RoundButton floating glass data-glass="right" label={live ? `${t("mobile.chat.computer")}, ${t("place.live")}` : t("mobile.chat.computer")} onClick={() => onComputer(Boolean(using))} className="pointer-events-auto">
             <Monitor size={19} strokeWidth={1.8} />
             {live && <span aria-hidden data-glass-live="" className="absolute right-2.5 top-2.5 size-2 rounded-full bg-success" />}
           </RoundButton>

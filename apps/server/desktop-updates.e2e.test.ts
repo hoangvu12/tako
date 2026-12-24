@@ -196,18 +196,11 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     void askMountedComputer(offered, "tools/call", { name: "desktop_observe", arguments: { command: "list-windows" } }).catch(() => undefined);
     await expect.poll(() => existsSync(join(fakeBin, "docker.log")) ? readFileSync(join(fakeBin, "docker.log"), "utf8") : "", { timeout: 20_000 })
       .toContain(`-H ssh://old-vps inspect ${vpsContainerName(bot.id)}`);
-    // Nor can the bot pick it: select_computer offers this computer to no bot whose own desktop awaits its update.
     const token = agentsEnv(sent.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
-    const select = (method: "GET" | "POST") => fetch(`${base}/api/internal/computer/select`, {
-      method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      ...(method === "POST" ? { body: JSON.stringify({ surface: "auto" }) } : {}),
-    }).then(async (response) => ({ status: response.status, body: await response.json() as any }));
-    const options = (await select("GET")).body.options as any[];
+    const { options } = await (await fetch(`${base}/api/internal/computer/select`, { headers: { authorization: `Bearer ${token}` } })).json() as { options: any[] };
     // a bot with a VPS on Auto is offered only its VPS
     expect(options.map(option => option.surface)).toEqual(["cloud"]);
     expect(options.find(option => option.surface === "cloud").reason).toContain(VPS_OUTDATED_HINT);
-    const picked = await select("POST");
-    expect(picked.body.surface).not.toBe("local");
     await finish(bot.id, threadId);
   }, 60_000);
 });

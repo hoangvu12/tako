@@ -275,6 +275,13 @@ describe("select_computer with nothing to select", () => {
     const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", options: [{ surface: "vm", available: true }] }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
     expect(result.text).not.toContain("need none");
   });
+  it("adds nothing when one of the person's computers is on, and says so when that one is off too", async () => {
+    const text = async (state: string) => (await callTool("select_computer", {}, context({ client: {
+      api: async (path) => path.endsWith("/choice") ? { computers: [{ name: "Studio PC", kind: "device", state }], chosen: null } : { current: "off", options },
+      apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }))).text;
+    expect(await text("on")).not.toContain("need none");
+    expect(await text("off")).toContain("need none");
+  });
 });
 
 describe("request_sign_in after the person already answered", () => {

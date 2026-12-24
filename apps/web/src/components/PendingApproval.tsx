@@ -80,8 +80,8 @@ export function openApproval(m: Message): Pending | undefined {
 
 export function spokenApprovalPrompt(pending: Pending, requester: string): string {
   const ask = yourComputerAsk(pending.message.card, requester);
-  if (ask) return `${requester}: ${ask.line}`;
   const card = pending.message.card;
+  if (ask) return card?.computer ? `${ask.line}. ${ask.detail}` : `${requester}: ${ask.line}`;
   if (card && titledCard(card)) return `${requester}: ${card.title} review the details and choose ${card.options[0]} or ${card.options[1] ?? "cancel"}.`;
   const appLine = card && !outboundSummary(card) ? appActionLine(card) : undefined;
   if (appLine) return t("approval.voice.app", { requester, action: lowerFirst(appLine) });
@@ -167,7 +167,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   if (card?.waits) return { line: t("emailReview.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (card?.messageReview) return { line: t(card.messageReview.post ? "messageReview.postTitle" : "messageReview.title"), detail: "" };
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
-  if (ask) return { line: ask.line, detail };
+  if (ask) return card?.computer ? { line: ask.line, summary: ask.detail, detail: "" } : { line: ask.line, detail };
   const askLine = askFirstLine(card, botName ?? t("approval.someone"));
   if (askLine) return { line: askLine, inline: detail, detail };
   // a connected app's call reads as what it does; its raw input folds behind Details
@@ -352,6 +352,7 @@ export function PendingApprovalActions({
   const email = pending.message.card?.email;
   const message = pending.message.card?.messageReview;
   const waits = pending.message.card?.waits === true;
+  const computer = pending.message.card?.computer;
   const decide = (behavior: "allow" | "deny" | "answer", always = false, rememberCommand = false, edits?: EmailEdits | MessageEdits) =>
     dispatch({
       type: "decideRequest",
@@ -361,7 +362,7 @@ export function PendingApprovalActions({
       message: behavior === "deny" ? "Denied by the user." : undefined,
       reviewedSha256: behavior === "allow" ? reviewedSha256 : undefined,
       alwaysAllow: always && bot && pending.allowKey ? { botId: bot.id, key: pending.allowKey } : undefined,
-      always: always && !pending.allowKey && (pending.allowSession || pending.allowTask) ? true : undefined,
+      always: always && !pending.allowKey && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
       rememberCommand: rememberCommand || undefined,
       edits,
       ...(waits ? { revision: pending.message.card?.revision } : {}),
@@ -374,6 +375,7 @@ export function PendingApprovalActions({
   const showPrimary = part !== "more";
   const showMore = part !== "primary";
   const always = (durableRequest && !(titled && pending.allowTask)) || purchase || email || message ? null
+    : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
     : bot && pending.allowKey
       ? { name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: pending.allowKey }), run: () => decide("allow", true) }
       : canRememberCommand && pending.commandAllowlist
@@ -389,20 +391,21 @@ export function PendingApprovalActions({
       {t("approval.action.cancelTurn")}
     </button>,
   ] : [];
+  const alwaysButton = always && (
+    <button
+      key="always"
+      type="button"
+      onClick={always.run}
+      aria-label={always.name}
+      title={always.hint}
+      className={cardSecondary(CARD_BUTTON_MD)}
+    >
+      {pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
+    </button>
+  );
   const primary = showPrimary ? [
-    always && (
-      <button
-        key="always"
-        type="button"
-        onClick={always.run}
-        aria-label={always.name}
-        title={always.hint}
-        className={cardSecondary(CARD_BUTTON_MD)}
-      >
-        {pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
-      </button>
-    ),
-    <span key="decision" className="flex flex-wrap items-center justify-end gap-2">
+    !computer && alwaysButton,
+    <span key="decision" data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
       <button
         {...marked("deny")}
         data-approval-deny=""
@@ -412,6 +415,7 @@ export function PendingApprovalActions({
       >
         {isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
       </button>
+      {computer && alwaysButton}
       <span className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
         <button
           {...marked("allow")}
@@ -428,7 +432,7 @@ export function PendingApprovalActions({
               : t("approval.action.enable")
             : isRoutineRequest || isProfileRequest
               ? t("approval.action.confirm")
-              : t("approval.action.allowOnce")}
+              : t(computer ? "approval.action.allowChat" : "approval.action.allowOnce")}
         </button>
         {allowAll && <AllowAllMenu {...allowAll} />}
       </span>

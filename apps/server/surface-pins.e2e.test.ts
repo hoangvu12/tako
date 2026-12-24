@@ -253,7 +253,7 @@ describe("surface pin provenance against the real server", () => {
     const sent = await dump();
     expect(mountedComputer(sent), "the turn is offered the cloud computer's tools").toBeTruthy();
     expect((await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`)).surface).toBe("cloud");
-    expect(sent.systemPrompt).not.toContain("You can act on the user's computer");
+    expect(sent.systemPrompt).not.toContain("one of the person's own computers");
     writeFileSync(finishFile, "finish");
     await idle(bot.id, task.threadId);
     expect(savedTask(bot.id, task.threadId)?.surface).toBeUndefined();

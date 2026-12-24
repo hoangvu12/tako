@@ -28,13 +28,11 @@ import {
   WEBHOOK_PROMPT,
   AUTOMATION_REPLY_PROMPT,
   AUTOMATION_IN_CHAT_PROMPT,
-  SANDBOX_DESKTOP_INPUT,
   SIGN_IN_PROMPT,
   HANDLE_IT_PROMPT,
   HUMAN_CHECK_PROMPT,
   savedLoginsPrompt,
   workspacePrompt,
-  type ComputerPromptKind,
 } from "./system-prompt.ts";
 import { loginPlace } from "../../packages/shared/logins.ts";
 import { REPLY_HABITS_PROMPT, TALK_HABITS_PROMPT, workHabitsPrompt } from "./reply-habits.ts";
@@ -71,28 +69,23 @@ describe("resolveComputerPromptKind", () => {
 describe("computerPrompt", () => {
   it("gives every kind its own paragraph plus the sign-in policy, and silence to none", () => {
     expect(computerPrompt(null)).toBe("");
-    const paragraphs: Record<ComputerPromptKind, string> = {
-      "vm-private": "your own isolated Cua sandbox",
-      "vm-shared": "shared, isolated Cua sandbox",
-      vps: "a sandboxed computer on the user's own VPS",
-      local: "act on the user's computer",
-    };
-    const kinds = ["vm-private", "vm-shared", "vps", "local"] as const satisfies readonly ComputerPromptKind[];
-    for (const kind of kinds) {
-      const distinct = paragraphs[kind];
+    for (const [kind, distinct] of [
+      ["vm-private", "a container on this machine, for you alone"],
+      ["vm-shared", "a container on this machine, shared with the person's other bots"],
+      ["vps", "a sandboxed computer on the person's own VPS"],
+      ["local", "one of the person's own computers"],
+    ] as const) {
       const prompt = computerPrompt(kind);
+      expect(prompt.startsWith(" You ")).toBe(true);
       expect(prompt.endsWith(SIGN_IN_PROMPT)).toBe(true);
       expect(prompt).toContain(distinct);
     }
-    expect(new Set(kinds.map(computerPrompt)).size).toBe(Object.keys(paragraphs).length);
   });
 });
 
 it("describes VPS persistence without treating the retained home volume as disposable", () => {
   const prompt = computerPrompt("vps");
-  expect(prompt).toContain("stores /home/cua in its own persistent volume");
-  expect(prompt).toContain("files and Chromium profiles there survive container recreation while that volume is kept");
-  expect(prompt).toContain("recreating it replaces system changes outside persistent volumes");
+  expect(prompt).toContain("/home/cua is its own persistent volume: files and Chromium profiles there survive when the desktop is made anew, system changes outside it don't");
   expect(prompt).not.toMatch(/\x42oat|API key|everything on it is wiped|filesystem is disposable/);
   expect(availableTools({ computerSelection: true } as never).find((tool) => tool.name === "select_computer")!.description).toContain("their own VPS needs no provider key");
   expect(CREDENTIAL_PROMPT).not.toContain("\x42oat");
@@ -210,38 +203,26 @@ describe("buildSystemPrompt", () => {
 });
 
 describe("computerPrompt", () => {
-  it("acts on the person's computer when asked: background first, the screen for a step that needs it, no workaround", () => {
-    const prompt = computerPrompt("local");
-    expect(prompt).toContain("When the person asks you to use their computer, that is permission to act on it.");
-    expect(prompt).toContain("use foreground input for that step without asking again, and say in one short line that you used the screen briefly");
-    expect(prompt).toContain("Do not bring Tako to the front just to inspect it");
-    expect(prompt).toContain("dedicated browser tools");
-    expect(prompt).toContain("keeping the user's intended browser profile/account");
-    expect(prompt).toContain("never route around a refusal through shell scripts, AppleScript/System Events");
-    expect(prompt).toContain("If an action changes focus unexpectedly, say so.");
-    expect(computerPrompt("vm-private")).not.toContain("permission to act on it");
+  it("names the person's computer and its system, leaves the question to Tako, and prefers the background", () => {
+    const prompt = computerPrompt("local", { name: "Studio PC", platform: "win32", self: false });
+    expect(prompt).toContain("You work on Studio PC, one of the person's own computers (Windows)");
+    expect(prompt).toContain("Tako asks them itself before your first action there, so don't ask in chat; after a no, finish another way.");
+    expect(prompt).toContain("Their yes covers everything you do there, headed: true included. Still stay in the background wherever that works");
+    expect(computerPrompt("vps")).not.toContain("Tako asks them itself");
   });
-  it("tells sandbox desktops, and never the user's own computer, to send keys in the foreground", () => {
-    for (const kind of ["vm-private", "vm-shared", "vps"] as const) {
-      expect(computerPrompt(kind)).toContain(SANDBOX_DESKTOP_INPUT);
-      expect(computerPrompt(kind).indexOf(SANDBOX_DESKTOP_INPUT)).toBeLessThan(computerPrompt(kind).indexOf(SIGN_IN_PROMPT));
-    }
-    expect(SANDBOX_DESKTOP_INPUT).toContain('delivery_mode "foreground" for keys, typing, scrolling and pixel clicks');
-    expect(computerPrompt("local")).not.toContain(SANDBOX_DESKTOP_INPUT);
+  it("runs commands on a computer of theirs through run_command, and with its own shell on the one it runs on", () => {
+    expect(computerPrompt("local", { name: "Studio PC", self: false })).toContain('run_command with device "Studio PC"');
+    expect(computerPrompt("local", { name: "Studio PC", self: true })).toContain("your own shell tool runs on it");
+  });
+  it("tells a bot on any computer to check the result, not the answer of the call", () => {
+    for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) expect(computerPrompt(kind)).toContain("Look at the result itself (the file, the value, the sent message) before you say it is done.");
   });
   it("is empty with no computer", () => {
     expect(computerPrompt(null)).toBe("");
   });
 
   it("shares the authorized sign-in policy across every computer and browser surface", () => {
-    expect(computerPrompt("vm-private")).toContain("your own isolated Cua sandbox");
-    expect(computerPrompt("vm-shared")).toContain("a shared, isolated Cua sandbox");
-    expect(computerPrompt("vps")).toContain("a sandboxed computer on the user's own VPS");
-    expect(computerPrompt("local")).toContain("act on the user's computer");
-    for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) {
-      expect(computerPrompt(kind).endsWith(SIGN_IN_PROMPT)).toBe(true);
-      expect(computerPrompt(kind).startsWith(" ")).toBe(true);
-    }
+    for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) expect(computerPrompt(kind).endsWith(SIGN_IN_PROMPT)).toBe(true);
     expect(BUILT_IN_BROWSER_SYSTEM_PROMPT.endsWith(SIGN_IN_PROMPT)).toBe(true);
   });
 
