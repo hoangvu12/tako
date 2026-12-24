@@ -21,6 +21,7 @@ import { useMacEmpty } from "@/lib/bots-elsewhere";
 import { openPlaceSetup } from "@/lib/place-setup";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { parseComputerHelp } from "@/lib/computer-control";
+import { FrameMeter } from "@/components/FrameMeter";
 import { Sidebar } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -348,6 +349,7 @@ function Application({ children }: { children?: ReactNode }) {
       <StoreProvider>
         <ThreadRefsProvider>
           <Shell viewer={viewer} />
+          <FrameMeter />
         </ThreadRefsProvider>
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />

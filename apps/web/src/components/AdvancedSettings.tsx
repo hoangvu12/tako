@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toggleMeter, useMeterEnabled, useSlowFrames } from "./FrameMeter";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { advancedFeature, advancedModeEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
@@ -63,6 +64,26 @@ export function useAdvancedSwitches() {
   return { error, master, toggleMaster: () => void save(advancedModePatch(!master)), groups };
 }
 
+function FrameSettings() {
+  const enabled = useMeterEnabled();
+  const frames = useSlowFrames();
+  return <SettingRow icon="gauge" title={t("settings.frameMeter")} subtitle={t("settings.frameMeter.hint")} message={enabled && frames.length > 0 && (
+    <details className="text-[13px] text-ink sm:ps-10">
+      <summary className="cursor-pointer py-2">{t("settings.frameMeter.slow")} ({frames.length})</summary>
+      <ol className="m-0 max-h-48 list-none overflow-y-auto p-0 tabular-nums">
+        {frames.map((frame, i) => <li key={`${frame.at}-${i}`} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
+          <time className="text-ink-secondary">{new Date(frame.at).toLocaleTimeString()}</time>
+          <span className="font-medium">{frame.ms} ms</span>
+          <span>{t(frame.screen)}</span>
+          <span className="break-all text-ink-secondary">{frame.source}</span>
+        </li>)}
+      </ol>
+    </details>
+  )}>
+    <Switch checked={enabled} aria-label={t("settings.frameMeter")} data-frame-switch="" onClick={toggleMeter} />
+  </SettingRow>;
+}
+
 /** Settings > Advanced: the top switch that turns on the usual set, then each piece on its own. Off is normal mode. */
 export function AdvancedSwitches() {
   const { error, master, toggleMaster, groups } = useAdvancedSwitches();
@@ -80,6 +101,7 @@ export function AdvancedSwitches() {
       {groups.map(({ id, label, rows }) => {
         const switches = (
           <SettingsRows>
+            {id === "developer" && developer && <FrameSettings />}
             {rows.map((row) => (
               <SettingRow key={row.key} icon={row.icon} title={row.title} subtitle={row.hint}>
                 <Switch checked={row.on} aria-label={row.title} data-advanced-switch={row.key} onClick={row.toggle} />
