@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 
 import type { InstalledBrowser } from "./browsers.ts";
-import { DesktopRefusal, waitFor, type Desktop, type DesktopElement, type DesktopWindow } from "./desktop.ts";
+import { DesktopRefusal, ignoreRefusal, waitFor, type Desktop, type DesktopElement, type DesktopWindow } from "./desktop.ts";
 import { extensionsPage, type ExtensionsPage, type Look } from "./extensions-page.ts";
 import { SetupProblem } from "./problems.ts";
 
@@ -18,11 +18,6 @@ const SWITCHED_ON_AGAIN_MS = 5_000;
 const FOLDER_FIELD = "1152";
 const FOLDER_OK = "1";
 const MOST_DIALOGS = 5;
-
-const ignoreRefusal = (error: unknown): null => {
-  if (error instanceof DesktopRefusal) return null;
-  throw error;
-};
 
 /** Chrome, Edge and Brave ignore their extensions page on the command line and load a folder only from their own dialog. */
 export class ExtensionLoader {
@@ -101,7 +96,6 @@ export class ExtensionLoader {
       const developerMode = await page.developerMode();
       if (!developerMode) continue;
       if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
-      // Refused also when the switch did turn on but its covered page isn't drawn.
       if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!).catch(ignoreRefusal);
       const loadUnpacked = await page.loadUnpacked();
       if (loadUnpacked) return loadUnpacked;
@@ -110,9 +104,10 @@ export class ExtensionLoader {
   }
 
   /**
-   * A browser doesn't draw a page that other windows cover completely, and the page then reads as it last looked.
-   * With the keyboard in the address bar, a key the person presses meanwhile doesn't reach the page, and Enter opens the
-   * address also when the browser put a page of its own in the window.
+   * A browser doesn't draw a page that other windows cover completely. The page then reads as it last looked, and
+   * agent-desktop refuses a change that did happen, because it can't see it.
+   * With the keyboard in the address bar, a key the person presses meanwhile doesn't reach the page, and Enter opens
+   * the address also when the browser put a page of its own in the window.
    */
   async #waitUntilDrawn(look: Look, window: string, front: DesktopWindow | null): Promise<DesktopElement | null> {
     for (let shown = 0; shown < TIMES_SHOWN; shown++) {

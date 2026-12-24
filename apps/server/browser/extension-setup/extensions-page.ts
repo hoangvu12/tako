@@ -1,5 +1,5 @@
 import type { BrowserName } from "./browsers.ts";
-import { waitFor, type Desktop, type DesktopElement } from "./desktop.ts";
+import { ignoreRefusal, waitFor, type Desktop, type DesktopElement } from "./desktop.ts";
 
 const MENU_MS = 1_000;
 
@@ -84,7 +84,7 @@ class EdgePage implements ExtensionsPage {
   /** Edge's page takes the keyboard into its search field, and hides those buttons while it searches. */
   async #clearSearch(): Promise<void> {
     const typed = (await this.#desktop.find(this.#window, "--role", "textfield")).find(({ path, value }) => value && path.some((step) => step.startsWith("document")));
-    if (typed) await this.#desktop.setValue(typed.ref_id!, "");
+    if (typed) await this.#desktop.setValue(typed.ref_id!, "").catch(ignoreRefusal);
   }
 
   async #isThere(): Promise<boolean> {

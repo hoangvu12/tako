@@ -31,6 +31,11 @@ export class DesktopRefusal extends Error {
   }
 }
 
+export function ignoreRefusal(error: unknown): null {
+  if (error instanceof DesktopRefusal) return null;
+  throw error;
+}
+
 type Answer = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
 
 /** agent-desktop's "headed" commands take the front window; the others leave it where it is. */
