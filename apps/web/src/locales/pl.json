@@ -3032,7 +3032,6 @@
   "botAccess.recordSteps.on": "Zapisuje zrzut ekranu i krótką notatkę o każdym kliknięciu, wpisywaniu i zmianie strony wraz z błędami zgłoszonymi przez stronę. Przechowywane z tą rozmową przez 30 dni.",
   "botAccess.recordSteps.off": "Kroki przeglądarki nie są zapisywane.",
   "botAccess.recordSteps.needsBrowser": "Najpierw włącz przeglądarkę.",
-  "botAccess.recordSteps.myChrome": "Ten bot używa twojego Chrome, więc zrzuty ekranu pokazują twoją przeglądarkę Chrome.",
   "settings.section.skills": "Umiejętności",
   "settings.section.backups": "Kopie zapasowe",
   "settings.section.import": "Import",

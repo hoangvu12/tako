@@ -46,8 +46,7 @@ export interface BrowserViewerRouteDeps {
   viewers: Pick<LiveRouter, "open" | "action" | "stream" | "fileChooserOffered" | "answerFileChooser" | "download">;
   /** Who is watching, as a hold of the browser knows them: every view and device of one person shares their hold. */
   person(auth: RequestAuth): string;
-  /** `personsOwn`: the bot works in tabs of its own in a browser the person opened themselves. */
-  browser(botId: string): Promise<{ botId: string; session: string; spec: Spec; personsOwn: boolean } | Failure>;
+  browser(botId: string): Promise<{ botId: string; session: string; spec: Spec } | Failure>;
   /** Hosted workspaces check the member's sign-in again before a view opens. */
   authorize(req: IncomingMessage, auth: RequestAuth): Promise<Failure | null>;
   /** Whether a view opened for `session` still shows the bot's current browser to a live sign-in. */
@@ -213,7 +212,7 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
       if (method === "GET" && live[2] === "live") {
         req.socket.setTimeout(0);
         const size = requestedSize(Number(url.searchParams.get("width")), Number(url.searchParams.get("height")));
-        return await deps.viewers.open({ botId: browser.botId, session: browser.session, spec: browser.spec, personsOwn: browser.personsOwn, owner, person, isCurrent, res, resume: url.searchParams.get("resume"), size, together: url.searchParams.get("together") === "1" });
+        return await deps.viewers.open({ botId: browser.botId, session: browser.session, spec: browser.spec, owner, person, isCurrent, res, resume: url.searchParams.get("resume"), size, together: url.searchParams.get("together") === "1" });
       }
       if (method === "POST" && live[2] === "action") {
         const body = await readBody(req, 32_768);

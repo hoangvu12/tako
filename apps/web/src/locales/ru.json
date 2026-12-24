@@ -3059,7 +3059,6 @@
   "botAccess.recordSteps.on": "Сохраняет снимок экрана и краткую заметку о каждом щелчке, вводе текста и каждой смене страницы, включая любые ошибки, о которых сообщила страница. Хранится вместе с этим разговором 30 дней.",
   "botAccess.recordSteps.off": "Шаги в браузере не сохраняются.",
   "botAccess.recordSteps.needsBrowser": "Сначала включите браузер.",
-  "botAccess.recordSteps.myChrome": "Этот бот использует ваш собственный Chrome, поэтому на снимках экрана отображается ваш Chrome.",
   "settings.section.skills": "Навыки",
   "settings.section.backups": "Резервные копии",
   "settings.section.import": "Импорт",

@@ -50,7 +50,7 @@ describe("the runtime router annotates tool answers from either engine", () => {
     expect(texts(await router.agentRpc("s1", { command: "agent-browser", args: [], env: {} }, "tools/list", {}))).toEqual([PASSKEY_PAGE]);
   });
 
-  it("not in the person's own Chrome, where their passkey works", async () => {
-    expect(texts(await router.agentRpc("s3", { command: "agent-browser", args: [], env: { AGENT_BROWSER_AUTO_CONNECT: "1" } }, "tools/call", call))).toEqual([PASSKEY_PAGE]);
+  it("not in a browser it is only attached to, where the person's passkey works", async () => {
+    expect(texts(await router.agentRpc("s3", { command: "agent-browser", args: [], env: { AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } }, "tools/call", call))).toEqual([PASSKEY_PAGE]);
   });
 });

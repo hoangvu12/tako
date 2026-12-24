@@ -17,10 +17,9 @@ import type { createBrowserChat } from "./browser-chat.ts";
 import type { createBrowserLoops } from "./browser-loops.ts";
 import type { createBrowserSeats } from "./browser-seats.ts";
 import type { createBrowserHost } from "./browser.ts";
-import type { createMyChromeSwitch } from "./my-chrome-switch.ts";
 import { maskHeld } from "./vault-placeholders.ts";
 
-export interface BrowserTurn extends TurnOwner { botId: string; depth: number; teamComputerId?: string; browserProfile?: string; browserSession?: string }
+export interface BrowserTurn extends TurnOwner { botId: string; depth: number; teamComputerId?: string; browserSession?: string }
 
 /** One request of the browser's tool server, as the engine's proxy sends it. */
 export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> } }
@@ -33,7 +32,6 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   browserSeats: ReturnType<typeof createBrowserSeats>;
   browserChat: ReturnType<typeof createBrowserChat>;
   browserLoops: ReturnType<typeof createBrowserLoops>;
-  myChromeSwitch: ReturnType<typeof createMyChromeSwitch>;
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
   mountedVps(turn: Turn): boolean;
@@ -54,7 +52,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 }
 
 export function createBrowserCall<Turn extends BrowserTurn>({
-  cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops, myChromeSwitch,
+  cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets, requireActive, mountedVps, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
@@ -86,8 +84,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   }
 
   async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, signal: AbortSignal): Promise<unknown> {
-    const moving = frame.method === "tools/call" ? await myChromeSwitch.before(turn, signal) : null; if (moving) return refused(moving);
-    const browser = await browserIntegration(bot.id, turn.browserProfile ?? bot.browserProfile, { threadId: turn.threadId, generation: turn.generation });
+    const browser = await browserIntegration(bot.id, bot.browserProfile, { threadId: turn.threadId, generation: turn.generation });
     if (!browser || browser.session !== turn.browserSession) throw Object.assign(new Error("this browser profile changed; start a new turn"), { status: 409 });
     if (frame.method === "tools/call") {
       const waits = await browserSeats.take(turn, browser.session, signal); requireActive(turn);
@@ -105,7 +102,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       requireActive(turn);
       const current = store.bot(bot.id);
       if (!current || current.browser === false || current.computer === "off" || !browserToolsEnabled(cfg) ||
-          currentBrowserSession(current.id, turn.browserProfile ?? current.browserProfile) !== browser.session) {
+          currentBrowserSession(current.id, current.browserProfile) !== browser.session) {
         throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
       }
       const resource = computerResource(turn, current);
@@ -147,7 +144,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     // Security: notes are read for the capability's own bot only, and never into a guest's or the Bot API's turn.
     const notes = site && bot.memoryEnabled !== false && !cloudGuestDriven(internalCapability.threadId) && !lockedThread(internalCapability.threadId)
       ? siteNotes({ memoryIds: (id) => [id], lines: factLines }, internalCapability.botId, site) : null;
-    const landed = withSiteNotes(body.method === "tools/call" ? await myChromeSwitch.after(internalCapability, result, "google.com", signal) : result, notes);
+    const landed = withSiteNotes(result, notes);
     return maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, name, args, landed) : landed);
   };
 }

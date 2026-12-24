@@ -2532,7 +2532,6 @@
   "botAccess.recordSteps.on": "Her tıklama, yazma ve sayfa değişikliği için bir ekran görüntüsü ve kısa bir not, sayfanın bildirdiği hatalarla birlikte kaydedilir. Bu konuşmayla birlikte 30 gün saklanır.",
   "botAccess.recordSteps.off": "Tarayıcı adımları kaydedilmez.",
   "botAccess.recordSteps.needsBrowser": "Önce tarayıcıyı açın.",
-  "botAccess.recordSteps.myChrome": "Bu bot kendi Chrome'unuzu kullanıyor, bu nedenle ekran görüntüleri sizin Chrome'unuzu gösterir.",
   "settings.section.skills": "Beceriler",
   "settings.section.backups": "Yedekler",
   "backup.scope": "Bu kurulumun parola korumalı bir yedeği: botlar, konuşmalar, talimatlar, yerel dosyalar ve gizli olmayan ayarlar. Bu tarayıcıdaki taslaklar ve tercihler dahildir.",

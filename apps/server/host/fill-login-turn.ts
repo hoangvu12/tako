@@ -35,7 +35,6 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
   /** Continues this request in the bot's own browser once the turn ends; false when this turn cannot move. */
   moveToBrowser(turn: Turn): boolean;
   /** The bot's browser profile is the person's own Chrome. */
-  myChrome(bot: BotRecord): boolean;
   /** Null while the browser engine is not installed. */
   target(bot: BotRecord, threadId: string): Promise<{ session: string; spec: Spec; env: NodeJS.ProcessEnv } | null>;
   claim(turn: Turn, resource: string): boolean;
@@ -78,8 +77,7 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     if (!deps.moveToBrowser(turn)) {
       return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}, and this run cannot move to your browser. ${signIn}` };
     }
-    const chrome = deps.myChrome(current) ? ", which is the person's own Chrome (My Chrome), signed in as them" : "";
-    return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}. Tako is moving this conversation to your own browser${chrome}. End this turn now without using the screen tools: the request continues there with your browser tools. Open the site's sign-in page in that browser, then call fill_login.` };
+    return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}. Tako is moving this conversation to your own browser. End this turn now without using the screen tools: the request continues there with your browser tools. Open the site's sign-in page in that browser, then call fill_login.` };
   }
 
   // a clear "wrong password" or refused code removes a saved login; an unclear refusal marks it once; a temporary one does nothing

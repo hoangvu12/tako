@@ -3513,7 +3513,6 @@
   "botAccess.recordSteps.on": "为每次点击、输入和页面变化保存一张截图和一段简短说明，并记录页面报告的报错。随这个对话保留 30 天。",
   "botAccess.recordSteps.off": "不会保存浏览器步骤。",
   "botAccess.recordSteps.needsBrowser": "请先开启浏览器。",
-  "botAccess.recordSteps.myChrome": "这个机器人使用你自己的 Chrome，因此截图显示的是你的 Chrome。",
   "settings.section.skills": "技能",
   "settings.section.backups": "备份",
   "settings.section.import": "导入",

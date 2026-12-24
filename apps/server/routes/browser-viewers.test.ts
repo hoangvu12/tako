@@ -115,7 +115,7 @@ async function serve({ attach, current = () => true, download, close }: {
       },
       download: (_browser, id) => download?.(id),
     },
-    browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "dusk-cdp", args: ["bot:pepper"], env: {} }, personsOwn: false } : { status: 404, error: "no such bot" }),
+    browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "dusk-cdp", args: ["bot:pepper"], env: {} } } : { status: 404, error: "no such bot" }),
     authorize: async () => null,
     current,
     ...(close ? { close } : {}),

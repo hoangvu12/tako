@@ -5,7 +5,6 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { BrowserLive } from "../browser-live.ts";
-import { relayPorts, relayTarget } from "../browser-relay.ts";
 import { browserRefusal, type BrowserRuntime, type BrowserSpawnSpec } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";
 import type { FillLoginDeps } from "../login-fill.ts";
@@ -43,7 +42,6 @@ export function profileKey(botId: string, session: string, profile: { guest: boo
 
 const MAX_RUNNING: Record<HostKind, number> = { desktop: 6, server: 4, container: 2 };
 const SWEEP_MS = 60_000;
-const BOT_LEFT_CHECK_MS = 5_000;
 
 export interface ChromeEngineOptions {
   dataDir: string;
@@ -306,11 +304,6 @@ export class RuntimeRouter {
 type OpenOptions = Parameters<BrowserLive["open"]>[0];
 type SessionSpec = { session: string; spec: { command: string; args?: readonly string[] } };
 
-function endUnstartedView(res: OpenOptions["res"], message: string): void {
-  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-  res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message })}\n\n`);
-}
-
 /**
  * BrowserLive's API: a viewer of a new-engine session gets the v1 adapter, every other the agent-browser one. The v2
  * stream, its file pickers and its downloads exist on the new engine only.
@@ -324,15 +317,7 @@ export class LiveRouter {
     this.#chrome = chrome;
   }
 
-  async open({ personsOwn, ...options }: OpenOptions & { personsOwn: boolean }): Promise<void> {
-    if (personsOwn) {
-      const target = relayTarget({ command: options.spec.command, env: { ...options.spec.env } }, options.session);
-      const botIsThere = async () => await relayPorts.attachedPort(target) !== null;
-      if (!await botIsThere()) return endUnstartedView(options.res, "The bot isn't working in this browser now.");
-      if (options.res.destroyed) return;
-      const endOnceBotLeft = setInterval(() => void botIsThere().then((there) => { if (!there) this.#old.closeForSession(options.session); }), BOT_LEFT_CHECK_MS);
-      options.res.once("close", () => clearInterval(endOnceBotLeft));
-    }
+  async open(options: OpenOptions): Promise<void> {
     if (chromeTarget(options.session, options.spec)) {
       const { spec: _spec, ...rest } = options;
       return this.#chrome.live.open(rest);

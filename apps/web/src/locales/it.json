@@ -2933,7 +2933,6 @@
   "botAccess.recordSteps.on": "Salva una cattura e una breve nota di ogni clic, digitazione e cambio pagina, con gli errori segnalati dalla pagina. Resta insieme a questa conversazione per 30 giorni.",
   "botAccess.recordSteps.off": "I passi nel browser non vengono salvati.",
   "botAccess.recordSteps.needsBrowser": "Prima attiva il browser.",
-  "botAccess.recordSteps.myChrome": "Questo bot usa il tuo Chrome, quindi le catture mostrano il tuo Chrome.",
   "settings.section.skills": "Abilità",
   "settings.section.backups": "Backup",
   "settings.section.import": "Importazione",

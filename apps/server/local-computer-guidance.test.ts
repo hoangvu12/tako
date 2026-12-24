@@ -36,7 +36,6 @@ describe("localComputerResultLine", () => {
     for (const tool of ["select_computer", "fill_login", "launch_app", "get_window_state", "click", "type_text", "request_sign_in"]) {
       expect(OWN_PROFILE_UNAVAILABLE).toContain(tool);
     }
-    expect(OWN_PROFILE_UNAVAILABLE).toContain("My Chrome");
     expect(OWN_PROFILE_UNAVAILABLE).not.toMatch(/--grant|authorization host/u);
   });
 

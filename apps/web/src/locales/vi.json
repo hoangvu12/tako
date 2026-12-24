@@ -2532,7 +2532,6 @@
   "botAccess.recordSteps.on": "Lưu ảnh chụp màn hình và ghi chú ngắn cho mỗi lần nhấp, nhập văn bản và đổi trang, cùng với mọi lỗi mà trang báo cáo. Được lưu cùng cuộc trò chuyện này trong 30 ngày.",
   "botAccess.recordSteps.off": "Các bước trình duyệt không được lưu.",
   "botAccess.recordSteps.needsBrowser": "Hãy bật trình duyệt trước.",
-  "botAccess.recordSteps.myChrome": "Bot này sử dụng chính Chrome của bạn, vì vậy ảnh chụp màn hình sẽ hiển thị Chrome của bạn.",
   "settings.section.skills": "Kỹ năng",
   "settings.section.backups": "Sao lưu",
   "backup.scope": "Bản sao lưu có mật khẩu bảo vệ của bản cài đặt này: bot, cuộc trò chuyện, chỉ dẫn, tệp cục bộ và các cài đặt không nhạy cảm. Bao gồm cả bản nháp và tùy chọn từ trình duyệt này.",

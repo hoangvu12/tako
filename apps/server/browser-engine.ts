@@ -636,9 +636,8 @@ export function agentBrowserIntegration(input: {
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
   arch?: string;
-  /** The person's own Chrome: agent-browser auto-connects (DevToolsActivePort, then ports 9222/9229) or uses `cdpUrl`, which
-   * comes only from workspace config, never the ambient environment. */
-  attach?: { cdpUrl?: string };
+  /** A browser that already runs: a computer's own, or the one the person has open. */
+  attach?: { cdpUrl: string };
   /** The Chrome dusk bot prepared for the engine to start (apps/server/browser/chrome/launcher.ts); unused when attaching. */
   launcher?: Record<string, string>;
   dataDir?: string;
@@ -660,9 +659,8 @@ export function agentBrowserIntegration(input: {
   // Headless on a displayless Linux host; an explicit AGENT_BROWSER_HEADED=0 also brings back headless a daemon that kept a headed launch config.
   const displayless = (input.platform ?? process.platform) === "linux" && !sourceEnv.DISPLAY && !sourceEnv.WAYLAND_DISPLAY;
   if (input.attach) {
-    // The person's Chrome keeps its own sign-ins: restoring or saving would copy cookies between it and dusk bot's store.
-    if (input.attach.cdpUrl) env.AGENT_BROWSER_CDP = input.attach.cdpUrl;
-    else env.AGENT_BROWSER_AUTO_CONNECT = "1";
+    env.AGENT_BROWSER_CDP = input.attach.cdpUrl;
+    // It keeps its own sign-ins: restoring or saving would copy cookies between it and dusk bot's store.
     env.AGENT_BROWSER_RESTORE_SAVE = "never";
   } else {
     // A restore name, not a boolean; fixed-length because agent-browser matches name prefixes.
@@ -763,8 +761,7 @@ export function browserMissingPrompt(why: BrowserMissing): string {
 }
 
 /** What the bot says when the person asks which browser it uses: never a guess, and never "I don't have one". */
-export function whichBrowserLine(described: string, myChrome: boolean): string {
-  if (myChrome) return " Which browser: you work in the person's own Chrome, in a tab of your own (this bot's browser profile is My Chrome); when they ask which browser you use, say that.";
+export function whichBrowserLine(described: string): string {
   const name = /^(Google Chrome|Chrome for Testing|Chromium|Microsoft Edge|Brave)/.exec(described)?.[1] ?? "Chrome";
   return ` Which browser: yours is ${name}, a copy Tako runs for you in the background with its own profile, apart from the person's own browser windows; when they ask which browser you use, say that plainly, with where they can watch it.`;
 }

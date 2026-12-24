@@ -805,7 +805,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(closeBrowser).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a browser it could not close, and the person's own Chrome, open", async () => {
+  it("keeps a browser it could not close, and one it is only attached to, open", async () => {
     const value = runtime({ closeBrowser: async () => false });
     await value.agentRpc("s", spec(), "tools/call", { name: "echo" });
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -814,7 +814,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(next.content[0].text).toContain("same page");
     const closeBrowser = vi.fn(async () => true);
     const attached = runtime({ closeBrowser });
-    const mine = { ...spec(), env: { ...spec().env, AGENT_BROWSER_AUTO_CONNECT: "1" } };
+    const mine = { ...spec(), env: { ...spec().env, AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } };
     await attached.agentRpc("mine", mine, "tools/call", { name: "echo" });
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(await attached.closeIfIdle("mine", 10)).toBe(false);

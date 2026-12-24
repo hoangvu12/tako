@@ -2781,7 +2781,6 @@
   "botAccess.recordSteps.on": "為每次點擊、輸入和頁面變化儲存一張截圖和一段簡短說明，並記錄頁面回報的錯誤。隨這個對話保留 30 天。",
   "botAccess.recordSteps.off": "不會儲存瀏覽器步驟。",
   "botAccess.recordSteps.needsBrowser": "請先開啟瀏覽器。",
-  "botAccess.recordSteps.myChrome": "這個機器人使用你自己的 Chrome，因此截圖顯示的是你的 Chrome。",
   "settings.section.skills": "技能",
   "settings.section.backups": "備份",
   "settings.section.import": "匯入",

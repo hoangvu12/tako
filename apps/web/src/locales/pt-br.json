@@ -2959,7 +2959,6 @@
   "botAccess.recordSteps.on": "Salva uma captura de tela e uma nota curta de cada clique, digitação e mudança de página, com os erros que a página relatar. Fica guardado com esta conversa por 30 dias.",
   "botAccess.recordSteps.off": "Os passos do navegador não são salvos.",
   "botAccess.recordSteps.needsBrowser": "Ative o navegador primeiro.",
-  "botAccess.recordSteps.myChrome": "Este bot usa o seu próprio Chrome, então as capturas de tela mostram o seu Chrome.",
   "settings.section.skills": "Habilidades",
   "settings.section.backups": "Backups",
   "backup.scope": "Um backup protegido por senha desta instalação: bots, conversas, instruções, arquivos locais e configurações não secretas. Rascunhos e preferências deste navegador estão incluídos.",

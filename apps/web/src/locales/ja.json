@@ -3085,7 +3085,6 @@
   "botAccess.recordSteps.on": "クリック、入力、ページ遷移のたびに、スクリーンショットと短いメモを保存します。ページで報告されたエラーも含まれます。この会話とともに30日間保持されます。",
   "botAccess.recordSteps.off": "ブラウザの操作は保存されません。",
   "botAccess.recordSteps.needsBrowser": "先にブラウザをオンにしてください。",
-  "botAccess.recordSteps.myChrome": "このボットはご自身のChromeを使用するため、スクリーンショットにはお使いのChromeが写ります。",
   "settings.section.skills": "スキル",
   "settings.section.backups": "バックアップ",
   "settings.section.import": "インポート",

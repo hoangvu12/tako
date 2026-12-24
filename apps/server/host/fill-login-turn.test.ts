@@ -52,11 +52,6 @@ describe("fill_login outside the bot's own browser", () => {
     expect(answer).toMatchObject({ ok: false, text: expect.stringContaining("call request_sign_in and ask them to sign in in your tab") });
   });
 
-  it("names the person's own Chrome when the bot's profile is My Chrome", async () => {
-    const { fill } = harness({ myChrome: () => true });
-    expect((await fill(bot, turn, undefined, undefined)).text).toContain("the person's own Chrome (My Chrome)");
-  });
-
   it("asks for a sign-in on the screen when this run cannot move, without moving it", async () => {
     const { fill, moveToBrowser } = harness({ moveToBrowser: () => false });
     const answer = await fill(bot, turn, undefined, undefined);

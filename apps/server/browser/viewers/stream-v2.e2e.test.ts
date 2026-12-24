@@ -73,7 +73,7 @@ suite("the v2 stream on real Chrome", () => {
         answerFileChooser: (_browser, owner, chooser, paths) => real.service.answerFileChooser(target.session, owner, chooser, paths),
         download: (_browser, id) => real.service.download(target.session, id),
       },
-      browser: async (botId) => ({ botId, session: target.session, spec: { command: "dusk-cdp", args: [target.key], env: {} }, personsOwn: false }),
+      browser: async (botId) => ({ botId, session: target.session, spec: { command: "dusk-cdp", args: [target.key], env: {} } }),
       authorize: async () => null,
       current: () => true,
     });

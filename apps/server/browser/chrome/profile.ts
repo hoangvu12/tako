@@ -7,9 +7,9 @@ export function browserRoot(dataDir: string): string {
   return join(dataDir, "browser");
 }
 
-const KEY = /^(bot|shared|temp|mychrome|cdp):[A-Za-z0-9._:@-]{1,200}$/;
+const KEY = /^(bot|shared|temp|cdp):[A-Za-z0-9._:@-]{1,200}$/;
 
-export type ProfileKind = "bot" | "shared" | "temp" | "mychrome" | "cdp";
+export type ProfileKind = "bot" | "shared" | "temp" | "cdp";
 
 export function profileKind(key: string): ProfileKind {
   const match = KEY.exec(key);

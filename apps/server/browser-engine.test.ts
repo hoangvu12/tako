@@ -114,7 +114,6 @@ describe("sizing the page of a launched browser", () => {
 
   it("leaves an attached or headed browser alone", async () => {
     expect(await setBrowserViewport("/engine", { ...env, AGENT_BROWSER_CDP: "http://127.0.0.1:9222" })).toBe(true);
-    expect(await setBrowserViewport("/engine", { ...env, AGENT_BROWSER_AUTO_CONNECT: "1" })).toBe(true);
     expect(await setBrowserViewport("/engine", { ...env, AGENT_BROWSER_HEADLESS: undefined })).toBe(true);
     expect(spawn).not.toHaveBeenCalled();
   });
@@ -838,7 +837,7 @@ describe("what a bot gets", () => {
     AGENT_BROWSER_PROFILE: browserProfileDirectory(session), AGENT_BROWSER_ARGS: [cacheArg, ...gateArgs].join("\n"),
   });
 
-  it("gives each saved session a profile of its own that outlives Chrome, and a temporary or My Chrome browser none", () => {
+  it("gives each saved session a profile of its own that outlives Chrome, and a temporary or attached browser none", () => {
     const dataDir = join(tmpdir(), "dusk-profile-fixture");
     const kept = (session: string, extra: Partial<Parameters<typeof agentBrowserIntegration>[0]> = {}) =>
       agentBrowserIntegration({ binaryPath: "/x", session, encryptionKey: "k", env: {}, dataDir, ...extra }).env;
@@ -848,7 +847,7 @@ describe("what a bot gets", () => {
     expect(kept("bot-1").AGENT_BROWSER_PROFILE).toBe(work);
     expect(kept("bot-2").AGENT_BROWSER_PROFILE).not.toBe(work);
     expect(kept("bot-1").AGENT_BROWSER_ARGS!.split("\n")).toContain(cacheArg);
-    for (const env of [kept("guest-1", { persistent: false }), kept("work", { attach: {} })]) {
+    for (const env of [kept("guest-1", { persistent: false }), kept("work", { attach: { cdpUrl: "http://127.0.0.1:9333" } })]) {
       expect(env).not.toHaveProperty("AGENT_BROWSER_PROFILE");
       expect(env.AGENT_BROWSER_ARGS ?? "").not.toContain(cacheArg);
     }
@@ -953,13 +952,10 @@ describe("what a bot gets", () => {
     expect(attached.env).not.toHaveProperty("AGENT_BROWSER_AUTO_CONNECT");
   });
 
-  it("My Chrome finds the person's running Chrome, and never restores into it or saves its cookies", () => {
-    const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "work", encryptionKey: "session-key", env: { PATH: "/usr/bin" }, attach: {} });
-    expect(spec.args).toEqual(["mcp", "--tools", "core", "--no-webmcp"]);
-    expect(spec.env).toMatchObject({ AGENT_BROWSER_SESSION: "work", AGENT_BROWSER_AUTO_CONNECT: "1", AGENT_BROWSER_RESTORE_SAVE: "never", AGENT_BROWSER_NO_WEBMCP: "1" });
-    for (const name of ["AGENT_BROWSER_RESTORE", "AGENT_BROWSER_CDP", "AGENT_BROWSER_HEADLESS", "AGENT_BROWSER_HEADED"]) expect(spec.env).not.toHaveProperty(name);
-    expect(agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "work", encryptionKey: "session-key", env: { PATH: "/usr/bin" } }).env)
-      .toMatchObject({ AGENT_BROWSER_RESTORE: browserRestoreKey("work"), AGENT_BROWSER_RESTORE_SAVE: "auto", AGENT_BROWSER_HEADLESS: "1" });
+  it("restores nothing into an attached browser and never saves its cookies", () => {
+    const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "work", encryptionKey: "session-key", env: { PATH: "/usr/bin" }, attach: { cdpUrl: "http://127.0.0.1:9333" } });
+    expect(spec.env.AGENT_BROWSER_RESTORE_SAVE).toBe("never");
+    for (const name of ["AGENT_BROWSER_RESTORE", "AGENT_BROWSER_HEADLESS", "AGENT_BROWSER_HEADED"]) expect(spec.env).not.toHaveProperty(name);
   });
 
   it("mounts agent-browser's MCP server with the core tools, an isolated auto-restored session, and WebMCP off", () => {

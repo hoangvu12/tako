@@ -3276,7 +3276,6 @@
   "botAccess.recordSteps.on": "클릭, 입력, 페이지 변경마다 스크린샷과 짧은 메모를 저장하고, 페이지가 보고한 오류도 함께 남겨요. 이 대화와 함께 30일 동안 보관돼요.",
   "botAccess.recordSteps.off": "브라우저 단계를 저장하지 않아요.",
   "botAccess.recordSteps.needsBrowser": "먼저 브라우저를 켜세요.",
-  "botAccess.recordSteps.myChrome": "이 봇은 내 Chrome을 쓰므로 스크린샷에 내 Chrome이 보여요.",
   "settings.section.skills": "스킬",
   "settings.section.backups": "백업",
   "settings.section.import": "가져오기",
