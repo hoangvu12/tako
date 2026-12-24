@@ -93,7 +93,7 @@ function encryptedPayload(root: string, plaintext: Buffer): string {
   payloadKey ??= scryptSync(PASSWORD, PAYLOAD_SALT, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 });
   const cipher = createCipheriv("aes-256-gcm", payloadKey, iv);
   cipher.setAAD(header);
-  const path = join(root, "malicious.duskbackup");
+  const path = join(root, "malicious.takobackup");
   writeFileSync(path, Buffer.concat([header, cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]));
   return path;
 }
@@ -286,6 +286,25 @@ describe("encrypted full workspace backups", () => {
     } finally { db.close(); }
   });
 
+  it("restores a chat whose own backup is made, with the file it no longer has marked as gone", async () => {
+    const source = directory();
+    const db = fixture(source);
+    const add = db.prepare("INSERT INTO messages VALUES ('thread', ?, NULL, ?)");
+    add.run("card", JSON.stringify({ id: "card", secret: { backup: "waiting" } }));
+    add.run("line", JSON.stringify({ id: "line", backup: { id: "older", name: "Tako.takobackup", bytes: 5 } }));
+    db.close();
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    const staged = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
+    commitPendingWorkspaceRestore(source, staged.id);
+    applyPendingWorkspaceRestore(source);
+    const restored = new DatabaseSync(join(source, "messages.db"), { readOnly: true });
+    try {
+      const read = (id: string) => JSON.parse(String(restored.prepare("SELECT json FROM messages WHERE id = ?").get(id)!.json));
+      expect(read("card").secret.backup).toBe("made");
+      expect(read("line").backup.gone).toBe(true);
+    } finally { restored.close(); }
+  });
+
   // A Windows PC moves to a Linux Cloud; restored on Windows, its paths are this computer's own and are kept.
   it.skipIf(process.platform === "win32")("brings a Windows computer's data folder over wherever it is written, and clears and lists the folders and files left on that PC", async () => {
     const source = directory();
@@ -354,7 +373,7 @@ describe("encrypted full workspace backups", () => {
     expect(readdirSync(join(target, ".backups"))).toEqual([]);
     const corrupted = readFileSync(exported.path);
     corrupted[corrupted.length - 1] ^= 1;
-    const path = join(source, "corrupted.duskbackup");
+    const path = join(source, "corrupted.takobackup");
     writeFileSync(path, corrupted);
     await expect(stageWorkspaceBackup(target, path, { password: PASSWORD })).rejects.toThrow(/damaged/);
     expect(readFileSync(join(target, "untouched"), "utf8")).toBe("original");

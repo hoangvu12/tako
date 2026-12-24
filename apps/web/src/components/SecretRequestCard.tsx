@@ -91,6 +91,8 @@ function SecretRequestCardBody({
   const email = secret.delivery === "email";
   // a website login: fill_login types it into the site, so the bot never receives it
   const login = secret.delivery === "login";
+  const backup = secret.delivery === "backup";
+  const [again, setAgain] = useState("");
   const [username, setUsername] = useState("");
   const [totp, setTotp] = useState("");
   const [address, setAddress] = useState(secret.address ?? "");
@@ -154,8 +156,8 @@ function SecretRequestCardBody({
     setLocalError(null);
     try {
       // A password goes as typed: a mailbox's can begin or end with a space.
-      const typed = login ? JSON.stringify({ password: value, totp: totp.trim() }) : email ? value : value.trim();
-      const keep = !email && remember;
+      const typed = login ? JSON.stringify({ password: value, totp: totp.trim() }) : email || backup ? value : value.trim();
+      const keep = !email && !backup && remember;
       const send = async (key: CardSealKey) => {
         const sealed = await sealCardSecret(typed, key, { botId, threadId, messageId: message.id, requestKey: secret.requestKey, remember: keep });
         return api(`${endpoint}/save`, { method: "POST", body: JSON.stringify(email ? { threadId, sealed, address: address.trim(), ...server }
@@ -172,6 +174,7 @@ function SecretRequestCardBody({
       }
       setValue("");
       setTotp("");
+      setAgain("");
       returnFocusToComposer();
     } catch (error) {
       if ((error as { body?: { needsServer?: unknown } }).body?.needsServer === true) setNeedsServer(true);
@@ -221,6 +224,18 @@ function SecretRequestCardBody({
     return <SecretSettledRow label={secret.label} tone="off" title={secret.description} status={t("secretCard.stopped", { label: secret.label })} />;
   }
 
+  if (secret.backup) {
+    const waiting = secret.backup === "waiting";
+    return (
+      <SecretSettledRow
+        label={secret.label}
+        tone={secret.backup === "failed" ? "failed" : secret.backup === "cancelled" ? "off" : "done"}
+        status={secret.backup === "cancelled" ? t("secretCard.cancelled", { label: secret.label }) : t(`secretCard.backup.${secret.backup}`)}
+        action={waiting && <button type="button" onClick={dismiss} className={ASK_QUIET_BUTTON}>{t("common.cancel")}</button>}
+      />
+    );
+  }
+
   if (provided || declined) {
     const retry = !secret.resumed && !stopped && error ? (
       <button type="button" onClick={() => void retryResume()} disabled={saving} className={cn(ASK_QUIET_BUTTON, "text-accent-text")}>
@@ -244,7 +259,8 @@ function SecretRequestCardBody({
   }
 
   const submit = cardPrimary();
-  const note = !custom ? t("secretCard.ref") : email ? t("secretCard.email") : login ? t("secretCard.login") : secret.delivery === "file" ? t("secretCard.file") : t("secretCard.ref");
+  const passwordsDiffer = backup && again.length >= value.length && again !== value;
+  const note = backup ? t("secretCard.backup.note") : !custom ? t("secretCard.ref") : email ? t("secretCard.email") : login ? t("secretCard.login") : secret.delivery === "file" ? t("secretCard.file") : t("secretCard.ref");
   return (
     <AskCard
       ariaLabel={secret.label}
@@ -277,17 +293,21 @@ function SecretRequestCardBody({
             dir="ltr"
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            placeholder={login ? t("secretCard.password") : secret.placeholder}
+            placeholder={login ? t("secretCard.password") : backup ? t("settings.w6c.backup.passwordPlaceholder") : secret.placeholder}
             disabled={saving || savedLocally}
             aria-label={login ? t("secretCard.password") : secret.label}
             className={cn(CARD_FIELD, "w-full")}
           />
+          {backup && (
+            <input type="password" autoComplete="new-password" dir="ltr" value={again} onChange={(event) => setAgain(event.target.value)} maxLength={1024}
+              placeholder={t("backup.confirmPassword")} disabled={saving} aria-label={t("backup.confirmPassword")} className={cn(CARD_FIELD, "mt-2 w-full")} />
+          )}
           {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} className={cn(CARD_FIELD, "w-full")} /></div>}
           {login && (
             <input type="password" name="totp" autoComplete="off" spellCheck={false} dir="ltr" value={totp} onChange={(event) => setTotp(event.target.value)}
               placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className={cn(CARD_FIELD, "mt-2 w-full")} />
           )}
-          {((custom && !email) || secret.helpUrl) && (
+          {((custom && !email && !backup) || secret.helpUrl) && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-ink-tertiary">
               {custom && !email && (
                 <label className="inline-flex cursor-pointer items-center gap-2 text-ink-secondary pointer-coarse:min-h-11" data-secret-remember="">
@@ -306,11 +326,11 @@ function SecretRequestCardBody({
           <div className="mt-4 flex items-center gap-3">
             <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12px] leading-4 text-ink-tertiary">
               <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
-              <span className="min-w-0">{note}</span>
+              {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
             </span>
-            <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim())} className={submit.className} style={submit.style}>
+            <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit.className} style={submit.style}>
               {saving && <Loader2 size={14} className="animate-spin" />}
-              {savedLocally ? "Continue task" : custom ? t("secretCard.submit") : "Save securely"}
+              {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
             </button>
           </div>
         </form>

@@ -262,6 +262,32 @@ describe("SecretRequestCard key analytics", () => {
     expect(JSON.stringify(fixture.api.mock.calls)).not.toContain("ZZtestSECRET");
   });
 
+  it("takes a backup's password only when it is long enough and typed the same twice", async () => {
+    await show("customSecret", { delivery: "backup", helpUrl: "" });
+    const button = () => document.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const type = (at: number, value: string) => act(async () => {
+      const input = document.querySelectorAll<HTMLInputElement>("input[type=password]")[at]!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await type(0, "elevenchars");
+    await type(1, "elevenchars");
+    expect(button().disabled).toBe(true);
+    await type(0, "correct horse battery");
+    await type(1, "correct horse batterz");
+    expect(button().disabled).toBe(true);
+    expect(alert()).toBe("The passwords don't match.");
+    await type(1, "correct horse battery");
+    expect(button().disabled).toBe(false);
+  });
+
+  it("cancels a backup that waits for the bots", async () => {
+    fixture.api.mockResolvedValueOnce({ dismissed: true });
+    await show("customSecret", { delivery: "backup", provided: true, resumed: true, backup: "waiting" });
+    await act(async () => { [...document.querySelectorAll("button")].find((button) => button.textContent === "Cancel")!.click(); });
+    expect(fixture.api.mock.calls).toEqual([["/api/bots/bot-1/secret-cards/secret-card/dismiss", { method: "POST", body: JSON.stringify({ threadId: "thread-1" }) }]]);
+  });
+
   it("never shows a raw technical error, keeps what was typed, and sends again on the next press", async () => {
     const extra = { delivery: "ref", helpUrl: "" };
     fixture.api.mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module: http://localhost:5173/node_modules/.vite/deps/@hpke_core.js?v=1"));

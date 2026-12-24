@@ -6,6 +6,7 @@
 // the Vault's saved secrets by label and bots, DELETE /api/saved-secrets/<id> removes one; neither ever has a value.
 import { CUSTOM_SECRET_TARGET, credentialResumeOutcome, isCredentialTargetId } from "../../../packages/shared/credential-request.ts";
 import { CardSealError, sealedCardSecret } from "../card-seal.ts";
+import type { ChatBackup } from "../host/chat-backup.ts";
 import { phoneSecretEnvelopeSchema, type SecretCards } from "../host/secret-cards.ts";
 import type { Vault } from "../home/vault.ts";
 import type { VaultOps } from "../vault-ops.ts";
@@ -40,6 +41,7 @@ export interface SecretCardRouteDeps {
   /** A member reaches a card only in a thread shown to them. */
   threadVisible(auth: RequestAuth, threadId: string): boolean;
   answerContext(auth: RequestAuth, threadId: string): SecretAnswerContext;
+  backup: Pick<ChatBackup, "start" | "cancel">;
 }
 
 export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler {
@@ -74,12 +76,15 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
         // Only this computer's own app may send it unsealed: nothing sits between them.
         return json(res, 400, { error: "Seal the secret for this server before sending it. Update the app and try again.", code: "seal_required", sealKey: deps.cards.sealKey() });
       }
+      const cardId = m[2]!;
       const delivery = secretMessage(m[1]!, threadId, m[2]!)?.secret?.delivery;
       const result = delivery === "email"
         ? await deps.cards.saveEmailSecret(m[1]!, threadId, m[2]!, { ...fields, value })
         : delivery === "login"
           ? await deps.cards.saveLoginSecret(m[1]!, threadId, m[2]!, { username: fields.username, value }, remember)
-          : await deps.cards.saveCustomSecret(m[1]!, threadId, m[2]!, value, remember);
+          : delivery === "backup"
+            ? deps.cards.startBackup(m[1]!, threadId, m[2]!, value, (password) => deps.backup.start({ threadId, cardId }, password))
+            : await deps.cards.saveCustomSecret(m[1]!, threadId, m[2]!, value, remember);
       return json(res, result.status, result.body);
     }
     // An HPKE envelope bound to the paired device, bot, task, card and target; only the embedded Electron server holds the key to open it.
@@ -155,6 +160,10 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
         return json(res, 200, { resumed: state.resumed });
       }
       if (message.secret.superseded) return json(res, 409, { error: "this credential request was superseded by a newer one" });
+      if (message.secret.backup === "waiting") {
+        deps.backup.cancel({ threadId, cardId: message.id });
+        return json(res, 200, { dismissed: true, resumed: message.secret.resumed === true });
+      }
       if (!message.secret.provided && !resumeSecretCard(m[1], threadId, message.id, "dismissed")) {
         return json(res, 409, { error: "this credential request is no longer available" });
       }

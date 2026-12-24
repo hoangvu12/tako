@@ -527,6 +527,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   pointed?: import("./design/pick.ts").PointedRef[]; /** user rows that pointed at chats, documents or files with @: what each one was. */ refs?: import("./references.ts").MessageRef[];
   connector?: ConnectorCardData;
   secret?: SecretRequestCardData;
+  backup?: { id: string; name: string; bytes: number; gone?: true };
   /** signin rows: the bot asked the person to sign in to a site themselves. */
   signIn?: SignInRequestCardData;
   /** One idempotently updated status card for a routine run. */
@@ -813,7 +814,8 @@ export interface SecretRequestCardData {
   placeholder: string;
   helpUrl: string;
   /** A custom secret's use: "ref", dusk bot's own tools only; "file", the bot's commands; "email", the Email connector, never a bot;
-   * "login", a website login fill_login types for the bot, which never receives it. */ delivery?: SecretDelivery | "email" | "login";
+   * "login", a website login fill_login types for the bot, which never receives it. */ delivery?: SecretDelivery | "email" | "login" | "backup";
+  backup?: "waiting" | "made" | "failed" | "cancelled";
   /** A login card: the site it fills on (a login page's host, or the domain the bot named). */ site?: string;
   /** An email card: the mailbox it is for, when known; off a phone the person can change it on the card. */ address?: string;
   /** A custom secret: the bot's own words on why; `description` adds what the bot may do with it, and helpUrl is empty. */

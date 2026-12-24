@@ -8,6 +8,11 @@ export const COMPUTERS: readonly Action[] = [
   action("storage.clean-chat", "DELETE /api/storage/bot-files/:bot/:conversation", "Delete the work files of one chat", {}, { risk: "approval", asksEvenWithFullAccess: true }),
   action("engine.leftover-files", "GET /api/instances/:id/leftover-files", "See how much space Antigravity's leftover files take", {}, { risk: "everyday" }),
   action("engine.leftover-files-remove", "POST /api/instances/:id/leftover-files/remove", "Delete Antigravity's leftover files", {}, { risk: "approval", asksEvenWithFullAccess: true }),
+  action("backup.make", "POST /api/chat-backup", "Make a full backup of everything: a card in this chat takes its password from the person", { botId: z.string().optional(), threadId: z.string().optional() }, {
+    risk: "everyday",
+    done: "End your turn now with one short line that points to the card; never ask for the password in chat. When they typed it, Tako makes the backup as soon as every bot is quiet and puts the download in this chat. Only the person can restore a backup.",
+  }),
+  action("backup.status", "GET /api/workspace-backup/status", "See whether a backup is waiting, being made or ready to download", {}, { risk: "everyday" }),
   action("custom-domain.get", "GET /api/settings/custom-domain", "See the server's own domain", {}, { risk: "everyday" }),
   action("custom-domain.set", "POST /api/settings/custom-domain", "Use a domain of the person's own for this server", { domain: z.string() }, { risk: "approval" }),
   action("custom-domain.remove", "DELETE /api/settings/custom-domain", "Stop using the server's own domain", {}, { risk: "approval" }),

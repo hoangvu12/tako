@@ -202,7 +202,7 @@ describe("Settings → General → Appearance", () => {
     fixture.section = "backups";
     const html = render();
     expect(html).toContain("Export full backup");
-    expect(html).toContain('type="file" accept=".duskbackup,.ombbackup"');
+    expect(html).toContain('type="file" accept=".takobackup"');
   });
 
   it("renders Appearance in Japanese", () => {

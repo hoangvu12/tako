@@ -57,7 +57,7 @@ describe("Settings full backups", () => {
   it("shows export and a native file input as rows, the passwords only in their dialogs, and the validated summary", async () => {
     await ready();
     const html = render().html;
-    expect(html).toContain('type="file" accept=".duskbackup,.ombbackup"');
+    expect(html).toContain('type="file" accept=".takobackup"');
     expect(html.match(/type="password"/g)).toBeNull();
     expect(html).toContain("Sign-ins and keys are left out");
     expect(html).toContain("can&#x27;t be recovered");
@@ -76,7 +76,7 @@ describe("Settings full backups", () => {
     change(passwords[0], "correct horse battery"); change(passwords[1], "correct horse battery");
     const link = { href: "", download: "", click: vi.fn(), remove: vi.fn() };
     vi.stubGlobal("document", { createElement: () => link, body: { append: vi.fn() } });
-    fixture.api.mockResolvedValueOnce({ id: "download-id", filename: "fixture.duskbackup" });
+    fixture.api.mockResolvedValueOnce({ id: "download-id", filename: "fixture.takobackup" });
     const dialog = dialogs()[0]!;
     void save(dialog); void save(dialog); await flush();
     expect(fixture.api).toHaveBeenCalledTimes(2); // one status, one export
@@ -91,7 +91,7 @@ describe("Settings full backups", () => {
 
   it("uploads a raw file, validates it, and requires exact REPLACE with the staged ID", async () => {
     await ready();
-    const file = new File(["encrypted fixture"], "fixture.duskbackup");
+    const file = new File(["encrypted fixture"], "fixture.takobackup");
     pickFile(file);
     change(importPassword(), "correct horse battery");
     fixture.api.mockResolvedValueOnce({ id: "upload-id" }).mockResolvedValueOnce({ id: "stage-id", summary });
@@ -113,7 +113,7 @@ describe("Settings full backups", () => {
 
   it("does not offer a replacement after failed password validation", async () => {
     await ready();
-    pickFile(new File(["archive"], "file.duskbackup"));
+    pickFile(new File(["archive"], "file.takobackup"));
     change(importPassword(), "wrong password");
     fixture.api.mockResolvedValueOnce({ id: "upload" }).mockRejectedValueOnce(new Error("Wrong password"));
     void save(dialogs()[0]!); await flush();
@@ -123,7 +123,7 @@ describe("Settings full backups", () => {
 
   it("reuploads the selected file if its upload or validated stage expires", async () => {
     await ready();
-    const file = new File(["archive"], "file.duskbackup");
+    const file = new File(["archive"], "file.takobackup");
     pickFile(file);
     const validate = async () => { change(importPassword(), "correct horse battery"); void save(dialogs()[0]!); await flush(); };
     const expired = Object.assign(new Error("Backup expired; upload again"), { status: 404 });
