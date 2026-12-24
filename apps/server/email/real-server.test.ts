@@ -45,7 +45,7 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail se
   const root = mkdtempSync(join(tmpdir(), "dusk-mail-real-"));
   const service = createEmailService({ dataDir: root, discover, guard });
   const uids: Record<string, number> = {};
-  const admin = () => { const client = new ImapFlow({ host: "127.0.0.1", port: IMAPS, secure: true, servername: HOST, tls: { servername: HOST }, auth: { user: ADDRESS, pass: PASSWORD }, logger: false } as never); client.on("error", () => {}); return client; };
+  const admin = (user = ADDRESS) => { const client = new ImapFlow({ host: "127.0.0.1", port: IMAPS, secure: true, servername: HOST, tls: { servername: HOST }, auth: { user, pass: PASSWORD }, logger: false } as never); client.on("error", () => {}); return client; };
 
   beforeAll(async () => {
     const client = admin();
@@ -141,17 +141,17 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail se
     expect((await searchMessages(account(), guard, { mailbox: "INBOX", limit: 50, text: "parenthesis", unread: true })).found).toBe(1);
   }, 60_000);
 
-  async function arrive(subject: string): Promise<number> {
-    const client = admin();
+  async function arrive(subject: string, user = ADDRESS): Promise<number> {
+    const client = admin(user);
     await client.connect();
     try { return ((await client.append("INBOX", crlf(["From: sort@example.net", `Subject: ${subject}`, "", "x"]), [])) as { uid: number }).uid; } finally { await client.logout(); }
   }
-  async function newFolder(path: string) {
-    const client = admin();
+  async function newFolder(path: string, user = ADDRESS) {
+    const client = admin(user);
     await client.connect();
     try { await client.mailboxCreate(path); } finally { await client.logout(); }
   }
-  const subjectsIn = async (mailbox: string) => (await listMessages(account(), guard, { mailbox, limit: 50 })).messages.map((message) => message.subject);
+  const subjectsIn = async (mailbox: string, of = account()) => (await listMessages(of, guard, { mailbox, limit: 50 })).messages.map((message) => message.subject);
 
   it("a moved message is in its new folder and gone from the old one, and a uid that isn't there is named", async () => {
     await newFolder("Belege März");
@@ -170,12 +170,21 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail se
 
   it("archives to the folder the server calls its archive, whatever its name, and says so when there is none", async () => {
     const uid = await arrive("archive me");
-    await expect(archiveMessages(account(), guard, { mailbox: "INBOX", uids: [uid] })).rejects.toThrow("names no archive");
+    await expect(archiveMessages(account(), guard, { mailbox: "INBOX", uids: [uid] })).rejects.toThrow("has no archive folder");
     expect(await subjectsIn("INBOX")).toContain("archive me");
     await newFolder("Ablage");
     expect(await archiveMessages(account(), guard, { mailbox: "INBOX", uids: [uid] })).toEqual({ archive: "Ablage", uids: [uid] });
     expect(await subjectsIn("Ablage")).toEqual(["archive me"]);
     expect(await subjectsIn("INBOX")).not.toContain("archive me");
+  }, 60_000);
+
+  it("archives to a folder that is only named Archive when the server calls none its archive", async () => {
+    const copy = { ...account(), address: COPY, username: COPY };
+    await newFolder("Archive", COPY);
+    const uid = await arrive("archive me by name", COPY);
+    expect(await archiveMessages(copy, guard, { mailbox: "INBOX", uids: [uid] })).toEqual({ archive: "Archive", uids: [uid] });
+    expect(await subjectsIn("Archive", copy)).toEqual(["archive me by name"]);
+    expect(await subjectsIn("INBOX", copy)).not.toContain("archive me by name");
   }, 60_000);
 
   it("the server reports what a message was marked as, and what wasn't named stays as it was", async () => {

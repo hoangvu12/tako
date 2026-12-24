@@ -268,7 +268,7 @@ export async function moveMessages(account: EmailAccount, guard: EmailGuard, inp
 export async function archiveMessages(account: EmailAccount, guard: EmailGuard, input: ChangeInput): Promise<ChangeResult & { archive: string }> {
   return imapSession(account, guard, async (client) => {
     const archive = (await client.list()).find((box) => box.specialUse === "\\Archive")?.path;
-    if (!archive) throw new EmailError("not-found", "This mail server names no archive, so nothing was moved. EMAIL_LIST_MAILBOXES names the mailboxes there are, and EMAIL_MOVE_MESSAGES moves to any of them.");
+    if (!archive) throw new EmailError("not-found", "This mailbox has no archive folder, so nothing was moved. EMAIL_LIST_MAILBOXES names the folders there are, and EMAIL_MOVE_MESSAGES moves to any of them.");
     return { archive, ...await moveTo(client, input, archive) };
   });
 }

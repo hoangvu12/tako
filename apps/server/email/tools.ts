@@ -28,7 +28,7 @@ export const EMAIL_TOOLS = [
     { account: ACCOUNT, mailbox: MAILBOX, uid: { type: "integer", minimum: 1 }, save_attachments: { type: "boolean" } }, ["uid"], READ),
   tool("EMAIL_MOVE_MESSAGES", "Move messages to another mailbox. A moved message has a new uid there.",
     { account: ACCOUNT, mailbox: MAILBOX, uids: UIDS, to_mailbox: { type: "string", minLength: 1, maxLength: 200, description: "Where they go: a mailbox from EMAIL_LIST_MAILBOXES." } }, ["uids", "to_mailbox"], CHANGE),
-  tool("EMAIL_ARCHIVE_MESSAGES", "Move messages to the mailbox the server uses as its archive, and say which one that is.",
+  tool("EMAIL_ARCHIVE_MESSAGES", "Move messages to the mailbox's archive folder, and say which one that is.",
     { account: ACCOUNT, mailbox: MAILBOX, uids: UIDS }, ["uids"], CHANGE),
   tool("EMAIL_MARK_MESSAGES", "Mark messages as read or unread, flagged or not flagged.",
     { account: ACCOUNT, mailbox: MAILBOX, uids: UIDS, read: { type: "boolean", description: "true marks them read, false unread. Leave out to keep it." }, flagged: { type: "boolean", description: "true flags them, false removes the flag. Leave out to keep it." } }, ["uids"], CHANGE),
