@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { ON_DEVICE_PARAM } from "../../../packages/shared/device-link.ts";
 import type { RouteCall } from "../answer-as.ts";
+import { doneInWords, type PlaceReader } from "../app-places.ts";
 import type { Action } from "./action.ts";
 import { ACTION_CATALOG } from "./index.ts";
 
@@ -24,13 +25,13 @@ function choices(field: z.ZodType): readonly unknown[] | undefined {
   return inner instanceof z.ZodEnum ? inner.options : undefined;
 }
 
-export function describeAction(action: Action): string {
+export function describeAction(action: Action, reader: PlaceReader = { language: undefined, botName: "the bot" }): string {
   const shape = action.input.shape as Record<string, z.ZodType>;
   const fields = Object.entries(shape).map(([name, field]) => {
     const options = choices(field);
     return `${name}${field.safeParse(undefined).success ? "?" : ""}${options ? ` = ${options.join("|")}` : ""}`;
   });
-  const kind = action.personOnly ? `the person's to do, in ${action.personOnly.doneIn}` : action.risk === "approval" ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
+  const kind = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : action.risk === "approval" ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
   return `${action.id}: ${action.title} (${kind}; input: ${fields.join(", ") || "none"})`;
 }
 

@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import en from "../../web/src/locales/en.json" with { type: "json" };
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { samplePath, serverRoutes } from "../testing/server-routes.ts";
 import { describeAction } from "./call.ts";
 import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts";
-
-const RAIL_PANES = [
-  "settings.section.general", "settings.voice.title", "settings.grok.group.phone", "settings.simple.page.computer",
-  "settings.w6.pane.vault", "settings.pane.models", "settings.pane.usage", "settings.simple.page.updates", "settings.pane.advanced",
-] as const;
 
 describe("the Action catalog", () => {
   const routes = serverRoutes();
@@ -50,11 +44,10 @@ describe("the Action catalog", () => {
     expect(findAction("card.respond")?.personOnly?.doneIn).toBeTruthy();
   });
 
-  it("sends the person into Settings by a pane its rail shows", () => {
-    const panes = new Set(RAIL_PANES.map((key) => en[key]));
-    const places = ACTION_CATALOG.flatMap((action) => action.personOnly?.doneIn.startsWith("Settings → ") ? [action.personOnly.doneIn] : []);
-    expect(places.length).toBeGreaterThan(5);
-    expect(places.filter((place) => !panes.has(place.split(" → ")[1]!))).toEqual([]);
+  it("sends the person to a place in the app by its link and what to press there", () => {
+    expect(describeAction(findAction("login.add")!)).toContain("(the person's to do, in [Settings › Vault](duskbot://settings/add-login), then New item › Add login;");
+    expect(describeAction(findAction("bot.set-outbound")!)).toContain("[the bot › Advanced › Permissions](duskbot://settings/bot-permissions)");
+    expect(describeAction(findAction("card.respond")!)).toContain("(the person's to do, in Approval card in the chat;");
   });
 
   it("refuses a key typed into a settings change that isn't Person-only", () => {

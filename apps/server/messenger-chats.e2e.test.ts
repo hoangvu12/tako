@@ -119,6 +119,13 @@ it("carries the owner's one chat between the app and Telegram, with late results
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 180_000);
 
+it("names a place in the app by its path on Telegram, where its link opens nothing", async () => {
+  const { bots, bot, write, got } = await onTelegram("Guide");
+  bots.script(bot, { key: "login", match: ["give you my login"], reply: "Open [Vault](duskbot://settings/add-login), then press New item." });
+  write("how do I give you my login?");
+  await soon(got).toEqual(["Open Settings › Vault, then press New item."]);
+}, 120_000);
+
 it("keeps a group away from the owner's things, and strangers out", async () => {
   const { telegram, bots, bot, write, got, mention } = await onTelegram("Host");
   const inGroup = () => texts(telegram, TEAM.id);

@@ -6,6 +6,8 @@ import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
+import { doneInWords, findPlaces } from "../app-places.ts";
+import { conversationLanguage } from "../server-lines.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { DUSK_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
@@ -68,13 +70,14 @@ export function createDuskActions(deps: DuskActionsDeps) {
       const parsed = bodySchema.safeParse(await ctx.readBody());
       if (!parsed.success) return ctx.json(ctx.res, 400, { error: "tako_action takes search (words), or action (an id from search) with input and optionally device." });
       const body = parsed.data;
+      const reader = { language: conversationLanguage(ctx.threadId), botName: ctx.bot.name };
       if ("search" in body) {
-        const found = searchActions(body.search);
-        return ctx.json(ctx.res, 200, { text: found.length ? found.map(describeAction).join("\n") : `No Action matches "${body.search}". Try other words.` });
+        const found = [...searchActions(body.search).map((action) => describeAction(action, reader)), ...findPlaces(body.search, reader)];
+        return ctx.json(ctx.res, 200, { text: found.length ? found.join("\n") : `Nothing matches "${body.search}". Try other words, or search "places" for every place in the app.` });
       }
       const action = findAction(body.action);
       if (!action) return ctx.json(ctx.res, 404, { error: `No Action "${body.action}": search for its id first.` });
-      if (action.personOnly) return ctx.json(ctx.res, 403, { error: `${action.title} is the person's to do, never a bot's. Tell them it is in ${action.personOnly.doneIn}.` });
+      if (action.personOnly) return ctx.json(ctx.res, 403, { error: `${action.title} is the person's to do, never a bot's. Tell them it is in ${doneInWords(action.personOnly.doneIn, reader)}.` });
       const input = action.input.safeParse(body.input);
       if (!input.success) return ctx.json(ctx.res, 400, { error: `${action.id} input: ${z.prettifyError(input.error).slice(0, 600)}` });
       const device = body.device === undefined ? undefined : deps.device(body.device);

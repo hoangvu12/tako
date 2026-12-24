@@ -75,6 +75,15 @@ button.mention-chip:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
+button.place-chip {
+  background-color: color-mix(in srgb, currentColor 13%, transparent);
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+button.place-chip:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
+}
 /* the composer's mirror: a bot's face over the unseen "@" of its mention, the text itself unmoved */
 .mention-at {
   position: relative;

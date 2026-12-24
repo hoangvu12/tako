@@ -5,6 +5,7 @@ import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 import { ChevronRight } from "../icons";
 import { Icon, type IconName } from "./Icon";
 import { rowCls, rowEndCls, RowMark, RowText } from "./ListRows";
+import { useSpot } from "./settings-spot";
 
 /** The panel's card: white, 12px corners on a half-pixel edge, 4px in, its rows drawing their own hover pill. */
 export const SIMPLE_CARD = "flex flex-col rounded-[12px] border-[0.5px] border-transparent bg-composer p-1";
@@ -107,12 +108,13 @@ export function SettingRow({ title, subtitle, icon, children, message }: {
 
 export function SettingsFold({ title, hint, open, onToggle, children }: { title: string; hint: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   const id = useId();
+  const spot = useSpot(title);
   return (
     <section className="flex flex-col">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
         className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-start outline-none max-sm:px-4 hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
         <span className="min-w-0 flex-1">
-          <span data-row-title="" className="block text-ink">{title}</span>
+          <span {...spot} data-row-title="" className="block text-ink">{title}</span>
           <span data-row-hint="" className="block text-ink-secondary">{hint}</span>
         </span>
         <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
@@ -133,6 +135,7 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
   children: ReactNode;
 }) {
   const labelId = useId();
+  const spot = useSpot(label);
   return (
     <section
       data-settings-block={block}
@@ -143,7 +146,7 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
         <div data-settings-group-head="" className="flex min-h-[18px] items-center gap-3 px-3">
           <div className="min-w-0 flex-1">
             <div className="flex w-full items-center justify-between gap-3">
-              {label && <h3 id={labelId} data-settings-heading="" className="text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{label}</h3>}
+              {label && <h3 id={labelId} {...spot} data-settings-heading="" className="text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{label}</h3>}
               {actions}
             </div>
             {hint && <p data-settings-group-hint="" className="text-[13px] leading-[18px] text-ink-secondary">{hint}</p>}

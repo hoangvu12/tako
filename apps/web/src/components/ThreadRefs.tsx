@@ -4,7 +4,7 @@ import type { MentionPeer } from "@/lib/mentions";
 import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
 import { botOpensTo, openBot, openThread, useStore, type Action, type AppState, type Bot, type ThreadTarget } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
 import { splitVaultRefs } from "../../../../packages/shared/vault-ref";
 
@@ -43,7 +43,7 @@ const signatureOf = (refs: ThreadRefCandidate[]) =>
 export function ThreadRefsProvider({ children }: { children: ReactNode }) {
   const { state } = useStore();
   const next = collectThreadRefs(state.bots);
-  const signature = signatureOf(next);
+  const signature = `${activeLocale()}\u0001${signatureOf(next)}`;
   const cache = useRef({ signature, threads: next });
   if (cache.current.signature !== signature) cache.current = { signature, threads: next };
   const threads = cache.current.threads;
