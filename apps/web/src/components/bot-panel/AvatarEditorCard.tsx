@@ -76,6 +76,7 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
       ref={cardRef}
       tabIndex={-1}
       data-panel-avatar-editor
+      data-takes-drops
       onKeyDown={onKeyDown}
       onPaste={onPaste}
       className="popover-surface absolute inset-x-[-5px] top-[78px] z-30 overflow-hidden rounded-[16px] border border-ink/[0.08] bg-menu text-left shadow-(--shadow-popover) outline-none"
@@ -154,13 +155,13 @@ function PictureDrop({ problem, onFile }: { problem: LocaleKey | null; onFile: (
     if (file) onFile(file);
   };
   return (
-    <div className="flex h-[214px] flex-col gap-2">
+    <div className={cn("flex flex-col gap-2", phone ? "h-[132px]" : "h-[214px]")}>
       <div
         data-avatar-drop
         onDragOver={(event) => { event.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
-        className={cn("flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 rounded-[10px] border border-dashed text-[15px] leading-[22px] text-ink-secondary", over ? "border-accent bg-ink/[0.06]" : "border-ink/24")}
+        className={cn("flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 rounded-[10px] text-[15px] leading-[22px] text-ink-secondary", !phone && "border border-dashed", over ? "border-accent bg-ink/[0.06]" : "border-ink/24")}
       >
         {!phone && <><span>{t("botPanel.avatar.dropHere")}</span><span className="text-[13px] leading-[18px] text-ink-tertiary">{t("botPanel.avatar.or")}</span></>}
         <label className={cn(mdSecondaryCls, "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus", phone && "h-11 px-5 text-[15px]")}>

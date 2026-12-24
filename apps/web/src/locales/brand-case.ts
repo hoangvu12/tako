@@ -90,7 +90,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "automations\\.(time|source|skip)\\.\\w+", "automations\\.app\\.(from|about|labeled|mentioning|in)", "cloudSetup\\.ready\\.(today|tomorrow)",
   "connectApps\\.account\\.fallback", "settingsCard\\.becomes", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
-  "grokImport\\.(readFromWords|shipsDisabled)",
+  "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or",
   "server\\.(connect\\.thisApp|rooms\\.sameName\\.chief|teammates\\.(room|handedWork)|mcp\\.card\\.(newKey|newClientSecret))",
 ].join("|")})$`);
 

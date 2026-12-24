@@ -23,6 +23,7 @@
   box-shadow: 0 0 0 3px var(--color-app);
 }
 .dusk-mobile .mobile-panel-sheet [data-panel-avatar] > span:first-child { filter: none; }
+.dusk-mobile .mobile-panel-sheet [data-panel-scrim] { background-color: rgb(0 0 0 / .4); }
 
 /* the bot's name is the sheet's title, a clear step above the 17px rows under it */
 .dusk-mobile .mobile-panel-sheet :is([data-panel-rename], [data-panel-rename-input]) { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
