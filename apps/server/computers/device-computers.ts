@@ -60,7 +60,7 @@ interface OpenTurn {
 export function createDeviceComputers(deps: DeviceComputersDeps) {
   const open = new Map<string, OpenTurn>();
   const waitMs = deps.waitMs ?? CONTROL_WAIT_MS;
-  const of = (turn: ComputerTurn) => {
+  const of = (turn: Pick<ComputerTurn, "threadId" | "generation">) => {
     const entry = open.get(turn.threadId);
     return entry?.turn.generation === turn.generation ? entry : undefined;
   };
@@ -118,12 +118,12 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       const entry = open.get(threadId);
       return entry?.watch ? { ...entry.computer, watch: entry.watch } : null;
     },
-    close(turn: ComputerTurn): void {
+    close(turn: Pick<ComputerTurn, "threadId" | "generation">): void {
       const entry = of(turn);
       if (!entry) return;
       open.delete(turn.threadId);
       deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation });
-      if (entry.watch) deps.changed(turn, null);
+      if (entry.watch) deps.changed(entry.turn, null);
     },
   };
 }
