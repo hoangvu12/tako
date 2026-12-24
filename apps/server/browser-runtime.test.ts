@@ -1566,6 +1566,24 @@ describe("a password fill_login left on a page", () => {
     } finally { daemon.cleanup(); }
   });
 
+  it("takes no picture while what was filled stands there unsent, for the bot or a preview, and one again once it is sent", async () => {
+    let stands = true;
+    const value = runtime();
+    const daemon = daemonSpec();
+    const screenshot = () => value.agentRpc("s", daemon.spec, "tools/call", { name: "agent_browser_screenshot", arguments: {} });
+    const preview = () => value.previewFrame("s", async () => ({ png: "AAAA" }));
+    try {
+      await value.withSecretInput("s", daemon.spec, async () => ({ ok: true, text: "Filled the password.", filled: ["password"], held: { url: "http://fixture.test/after", ms: 60_000, unsentStands: async () => stands } }));
+      expect(await screenshot()).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringMatching(/^A filled password or one-time code stands on this page/u) }] });
+      expect(daemon.calls()).not.toContain("agent_browser_screenshot");
+      await expect(preview()).rejects.toThrow(/filled secret/u);
+      stands = false;
+      await screenshot();
+      expect(daemon.calls()).toContain("agent_browser_screenshot");
+      await expect(preview()).resolves.toEqual({ png: "AAAA" });
+    } finally { daemon.cleanup(); }
+  });
+
   it("clears a form left for the bot once the hold ends, in the browser's lane, and keeps refusing eval until it has", async () => {
     const value = runtime();
     const daemon = daemonSpec();

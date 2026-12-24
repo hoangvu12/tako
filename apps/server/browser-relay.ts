@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { browserDaemonFile, inRunningBrowser } from "./browser-engine.ts";
+import { BOTS_SCRIPT_RAN_AT } from "./browser-bots-script.ts";
 import { processAlive } from "./browser-processes.ts";
 import type { BrowserLiveDevTools } from "./browser-live.ts";
 import { browserRuntimeEnv, TransportError, type BrowserSpawnSpec, type RelayCommand } from "./browser-runtime.ts";
@@ -233,6 +234,18 @@ export function relayInput(spec: Pick<BrowserSpawnSpec, "command" | "env">, sess
   return {
     insertText: (text: string) => typeText(relayPorts, target, text),
     press: (key: string) => act({ action: "press", key }, "The browser did not take the key."),
+    async reloadIfBotsScriptRan(): Promise<boolean> {
+      let dropped = false;
+      for (const load of ["navigate", "reload"]) {
+        const answer = await runCommand(relayPorts, target, { action: "evaluate", script: BOTS_SCRIPT_RAN_AT }, 15_000);
+        const url = answer.data?.result;
+        if (typeof url !== "string") throw new Error("The browser did not say what ran on the page.");
+        if (!url) return dropped;
+        await act({ action: load, url }, "The page did not load anew.");
+        dropped = true;
+      }
+      return dropped;
+    },
     click: (selector: string) => act({ action: "click", selector }, "The browser did not take the click."),
   };
 }

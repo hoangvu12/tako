@@ -38,6 +38,7 @@ export interface StepCall {
   stopped(): boolean;
   alive(): boolean;
   resize(): Promise<void>;
+  hidesPage(): Promise<boolean>;
   /** Whether the browser was up before the call's own tab step ran: agent-browser's tab_list starts a dead Chrome again
    * and reports it as reused, so a relaunch is only seen against this reading. */
   aliveBefore?: boolean | null;
@@ -536,6 +537,7 @@ export class BrowserSteps {
       else if (steps.codeUntil > this.now()) imageSkipped = "code-recently-typed";
       else if (call.stopped()) imageSkipped = "person-took-control";
       else if (!call.alive()) imageSkipped = "turn-ended";
+      else if (await call.hidesPage()) imageSkipped = "secret-on-screen";
     }
     let imagePath: string | null = null;
     let captureMs: number | undefined;

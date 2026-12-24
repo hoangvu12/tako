@@ -103,7 +103,7 @@ export interface SecretCardsDeps {
 /** What the bot is told when the person answered a login card; never a value. */
 export function loginCardUpdateText(site: string, outcome: "provided" | "dismissed", kept?: "vault" | "once"): string {
   return outcome === "provided"
-    ? `Tako app login update: the person typed their login for ${site} on the secure card${kept === "vault" ? " and saved it to their Vault, so next time no card is needed" : ", for this task only (not saved)"}. Open ${site}'s login page where you work (your browser, or Chromium on your own VPS desktop) and call fill_login: Tako types it and submits it, and you never see the password. Then check you are signed in and continue the task that paused for it. Never ask for the password in chat.`
+    ? `Tako app login update: the person typed their login for ${site} on the secure card${kept === "vault" ? " and saved it to their Vault, so next time no card is needed" : ", for this task only (not saved)"}. Open ${site}'s login page where you work and call fill_login: Tako types it and submits it, and you never see the password. Then check you are signed in and continue the task that paused for it. Never ask for the password in chat.`
     : `Tako app login update: the person declined to give their login for ${site}. If they would rather sign in themselves, call request_sign_in; otherwise say in one line what you cannot do without it. Do not ask for it in chat.`;
 }
 

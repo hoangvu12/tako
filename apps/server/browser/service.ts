@@ -13,13 +13,13 @@ import { scrubHeldSecrets } from "../../../packages/shared/redact.ts";
 import { BrowserLanes } from "../browser-lane.ts";
 import { trail } from "../trail.ts";
 import { BROWSER_CALL_DEFAULTS, PERSON_ACTED, PERSON_TYPED_ON_PAGE, type BrowserTiming } from "../browser-runtime.ts";
-import { SecretHolds, type SecretHold } from "../browser-secret-hold.ts";
+import { NO_PICTURE, SecretHolds, type SecretHold } from "../browser-secret-hold.ts";
 import { scrubBrowserResult } from "../browser-tool-shape.ts";
 import type { FillLoginDeps } from "../login-fill.ts";
 import type { Backend, OpenedBrowser } from "./backends.ts";
 import type { CdpBrowser } from "./cdp/browser.ts";
 import type { Download } from "./cdp/downloads.ts";
-import { isUnanswered } from "./cdp/errors.ts";
+import { DriverError, isUnanswered } from "./cdp/errors.ts";
 import type { CdpPage } from "./cdp/page.ts";
 import { browserRoot, profileDir, profileHash, profileKind, removeProfile, workspaceId } from "./chrome/profile.ts";
 import { BROWSER_CONTROL_REFUSAL, ProfileControl, type TakeResult } from "./control.ts";
@@ -43,6 +43,7 @@ export const BROWSER_STUCK = `The browser engine is stuck. Call ${RESTART_TOOL} 
 const RESTART_COST = "a restart closes every tab and loses page state such as form input";
 const PROBE_MS = 5_000;
 const CAPACITY_WAIT_MS = 30_000;
+const LOAD_ANEW_MS = 15_000;
 const SERVER_TAB_LIMIT = 32;
 const PROFILE_TAB_LIMIT = 8;
 
@@ -190,7 +191,11 @@ export class BrowserService {
     const profile = this.#bySession(session);
     if (!profile) return Promise.resolve(false);
     return this.#lanes.run(profile.key, () => profile.control.agent("every", clear), this.#options.laneWaitMs).then((ran) => ran !== null);
+  }, {
+    hide: (session, hidden) => this.#bySession(session)?.hub.hidePage(hidden),
+    frontTab: (session) => this.#bySession(session)?.active()?.page.targetId,
   });
+  readonly #loaderBotsScriptRanOn = new WeakMap<CdpPage, string | null>();
   readonly #scrub: (text: string) => string;
 
   constructor(options: BrowserServiceOptions) {
@@ -550,7 +555,11 @@ export class BrowserService {
       closeTab: (tab) => this.#closeTab(profile, tab),
       closeBrowser: () => this.#stop(profile, null),
       pointer: (tab) => profile.hub.pointer(tab),
-      paused: (tab, work) => profile.hub.paused(tab, work),
+      paused: async (tab, work) => {
+        if (await this.#holds.hidesPage(profile.session, tab.page.targetId)) throw new DriverError("secret-on-page", NO_PICTURE);
+        return profile.hub.paused(tab, work);
+      },
+      botsScriptRuns: (tab) => { this.#loaderBotsScriptRanOn.set(tab.page, tab.page.lifecycle.loaderId); },
       health: (tab) => this.#health(profile, tab),
       secretOnPage: (tab) => this.#holds.refuses(profile.session, async () => tab.page.url(), tab.page.targetId),
       secretNote: () => this.#holds.note(profile.session),
@@ -637,7 +646,7 @@ export class BrowserService {
     if (profile.control.agents > 0 || this.#lanes.held(profile.key)) throw new Error("The browser is busy with an agent action.");
     if (profile.control.owner !== null) throw new Error("a person holds the browser");
     return profile.control.agent(tab, async () => {
-      if (await tab.page.secrets.present(tab.page.frames)) throw new Error("a filled secret is on the page");
+      if (await this.#holds.hidesPage(session, tab.page.targetId) || await tab.page.secrets.present(tab.page.frames)) throw new Error("a filled secret is on the page");
       const shot = await profile.hub.paused(tab, () => tab.page.screenshot({ format: "jpeg", quality: 80 }));
       return { png: shot.data.toString("base64"), format: "jpeg" as const };
     });
@@ -650,9 +659,10 @@ export class BrowserService {
       await this.running(profile);
       const tab = profile.agentTab();
       return profile.control.agent(tab, async () => {
-        const filled = await fn();
-        if (filled.held) this.#holds.hold(profile.session, { ...filled.held, ...(tab ? { tab: tab.page.targetId } : {}) });
-        return filled;
+        return this.#holds.whileTyping(profile.session, async () => {
+          const filled = await fn();
+          return filled.held && tab ? { ...filled, held: { ...filled.held, tab: tab.page.targetId } } : filled;
+        });
       });
     }, this.#options.laneWaitMs);
     if (outcome === null) throw new Error(LANE_BUSY);
@@ -713,17 +723,21 @@ export class BrowserService {
     return outcome;
   }
 
-  /** fill_login's reads and typing, on the tab in front. */
-  loginDeps(target: BrowserTarget): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> {
+  loginDeps(target: BrowserTarget): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan"> {
     const profile = this.profile(target);
+    let pinned: Tab | null = null;
+    const pinnedTab = () => {
+      if (!pinned || pinned.page.closed) pinned = profile.run ? profile.agentTab() : null;
+      return pinned;
+    };
     const tab = () => {
-      const active = profile.run ? profile.agentTab() : null;
+      const active = pinnedTab();
       if (!active) throw new Error("The browser has no page open.");
       return active;
     };
     return {
       engine: async (args) => {
-        const active = profile.run ? profile.agentTab() : null;
+        const active = pinnedTab();
         if (!active) return null;
         if (args[0] === "get" && args[1] === "url") return { url: active.page.url() };
         if (args[0] === "eval" && typeof args[1] === "string") return { result: await active.page.evaluate(args[1]) };
@@ -732,6 +746,14 @@ export class BrowserService {
       insertText: (text) => tab().page.keyboard.insertText(text),
       press: async (key) => { await tab().page.press(key); },
       click: async (selector) => { await tab().page.click({ selector }); },
+      reloadIfBotsScriptRan: async () => {
+        const { page } = tab();
+        const ranOn = () => this.#loaderBotsScriptRanOn.has(page) && this.#loaderBotsScriptRanOn.get(page) === page.lifecycle.loaderId;
+        if (!ranOn()) return false;
+        await page.navigate(page.url(), { readiness: "load", timeoutMs: LOAD_ANEW_MS });
+        if (ranOn()) await page.reload({ readiness: "load", timeoutMs: LOAD_ANEW_MS });
+        return true;
+      },
     };
   }
 

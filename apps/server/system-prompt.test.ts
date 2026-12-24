@@ -256,7 +256,7 @@ describe("computerPrompt", () => {
   });
 
   it("prefers a saved login through fill_login, which submits the form, before asking the person", () => {
-    expect(SIGN_IN_PROMPT).toContain("When you have a saved login for the site, open its login page in your browser, or in Chromium on your own VPS desktop, and call fill_login there: Tako types the password and any one-time code (when the login has a 2FA key) itself and submits the form");
+    expect(SIGN_IN_PROMPT).toContain("When you have a saved login for the site, open its login page where you work and call fill_login there: Tako types the password and any one-time code (when the login has a 2FA key) itself and submits the form");
     expect(SIGN_IN_PROMPT.indexOf("fill_login")).toBeLessThan(SIGN_IN_PROMPT.indexOf("call request_sign_in"));
     // with no saved login the bot asks for one on the sealed card, then fills it; it never sends the person to Browser
     expect(SIGN_IN_PROMPT).toContain("With no saved login for the site, call request_credential with credential_id \"login\"");

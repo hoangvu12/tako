@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, get, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
@@ -39,6 +39,9 @@ let site: Server;
 let origin: string;
 let ticks = 0;
 const sent: Sent[] = [];
+const LOGIN = { username: "ada@example.test", password: "fake-Open!browser-7d1c" };
+const stuckPasswordLength: Record<string, number> = {};
+const caught: string[] = [];
 const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
 
 const PAGES: Record<string, string> = {
@@ -47,6 +50,13 @@ const PAGES: Record<string, string> = {
     <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
     <label>Paper <input type=file name=paper multiple></label><button>Send</button></form>`,
   "/alert": "<!doctype html><title>Alert</title><button onclick=\"alert('Saved'); document.title = 'Told'\">Save</button>",
+  "/sign-in": `<!doctype html><title>Sign in</title><form method=post action=/sign-in><input name=username autocomplete=username><input name=password type=password><button>Sign in</button></form>`,
+  "/name": "<!doctype html><title>Name</title><form method=post action=/name><input name=username autocomplete=username><button>Next</button></form>",
+  "/password": `<!doctype html><title>Password</title><form method=post action=/sign-in><input name=username type=hidden value="ada@example.test"><input name=password type=password><button>Sign in</button></form>`,
+  "/account": "<!doctype html><title>Your account</title><h1>Signed in</h1>",
+  ...Object.fromEntries(["/stuck-hal", "/stuck-ivy"].map((path) => [path, `<!doctype html><title>Sign in</title><form aria-busy=false><input name=username autocomplete=username><input id=password name=password type=password><button>Sign in</button></form><script>
+    document.forms[0].onsubmit = (event) => event.preventDefault();
+    setInterval(() => fetch("/standing", { method: "POST", body: JSON.stringify({ path: location.pathname, length: password.value.length }) }), 100);</script>`])),
   "/sent": "<!doctype html><title>Sent</title><p>Thank you</p><a id=report href=/report>Report</a>",
 };
 
@@ -60,6 +70,22 @@ async function answerSite(): Promise<void> {
       const papers = form.getAll("paper") as File[];
       sent.push({ name: String(form.get("name")), city: String(form.get("city")), files: Object.fromEntries(await Promise.all(papers.map(async (paper) => [paper.name, await paper.text()]))) });
       return void res.writeHead(303, { location: "/sent" }).end();
+    }
+    if (req.method === "POST" && req.url === "/name") return void res.writeHead(303, { location: "/password" }).end();
+    if (req.method === "POST" && req.url === "/caught") {
+      for await (const part of req) caught.push(String(part));
+      return void res.end();
+    }
+    if (req.method === "POST" && (req.url === "/sign-in" || req.url === "/standing")) {
+      let body = "";
+      for await (const part of req) body += String(part);
+      if (req.url === "/standing") {
+        const { path, length } = JSON.parse(body) as { path: string; length: number };
+        stuckPasswordLength[path] = length;
+        return void res.end();
+      }
+      const given = Object.fromEntries(new URLSearchParams(body));
+      return void res.writeHead(303, { location: given.username === LOGIN.username && given.password === LOGIN.password ? "/account" : "/sign-in" }).end();
     }
     const { pathname, searchParams } = new URL(req.url!, origin);
     const to = searchParams.get("to");
@@ -121,6 +147,16 @@ async function startTurn(bot: Bot, text: string) {
   };
 }
 
+async function fillLogin({ agents }: Awaited<ReturnType<typeof startTurn>>, bot: Bot, submit = true): Promise<{ ok: boolean; text: string }> {
+  const response = await fetch(`${agents.DUSK_HARNESS_URL}/api/internal/fill-login`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ fromBotId: bot.id, fromThreadId: bot.threadId, submit }) });
+  return await response.json() as { ok: boolean; text: string };
+}
+
+const filesUnder = (dir: string): string[] => readdirSync(dir).map((name) => join(dir, name)).flatMap((path) => {
+  const info = statSync(path, { throwIfNoEntry: false });
+  return info?.isDirectory() ? filesUnder(path) : info?.isFile() ? [path] : [];
+});
+
 async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T>): Promise<T> {
   await Promise.race([answerYourComputer(home.url, bot.threadId), call.then(({ text }) => { throw new Error(`Answered without the question: ${text}`); })]);
   return call;
@@ -163,6 +199,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
       } },
     });
     [home, desk] = linked.servers as [LinkedServer, LinkedServer];
+    expect((await api("POST", "logins", { site: "127.0.0.1", ...LOGIN, bots: "all" })).status).toBe(201);
   }, 120_000);
   afterAll(async () => {
     await chrome?.close();
@@ -277,6 +314,69 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await soon(async () => (await use("open", { url: `http://${front}/` })).text).toEqual(notOpened(`http://${front}/`));
     expect(await use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
     await Promise.all([end(), other.end()]);
+  });
+
+  it("signs in by itself with a saved login, only on its site, and no file on either computer gets the password", async () => {
+    const bot = await botOnDesk("Gus");
+    const turn = await startTurn(bot, "Sign in to the shop");
+    expect(await afterTheYes(bot, turn.use("open", { url: `${origin.replace("127.0.0.1", "localhost")}/sign-in` }))).toMatchObject({ failed: false });
+    expect(await fillLogin(turn, bot)).toMatchObject({ ok: false, text: expect.stringContaining("No saved login for localhost.") });
+
+    await turn.use("open", { url: `${origin}/sign-in` });
+    expect(await fillLogin(turn, bot)).toMatchObject({ ok: true, text: expect.stringContaining(`Filled the username and the password for ${LOGIN.username} on 127.0.0.1 and submitted it; the page is now ${origin}/account`) });
+    expect((await turn.use("get_title")).text).toContain("Your account");
+    await turn.end();
+
+    const leaked = [home, desk].flatMap(({ dataDir, logPath }) => [...filesUnder(dirname(dataDir)), logPath]).filter((path) => existsSync(path) && readFileSync(path, "latin1").includes(LOGIN.password));
+    expect(leaked).toEqual([]);
+  });
+
+  it("signs in over two pages while a script it had left on the first reads nothing of it", async () => {
+    const bot = await botOnDesk("Pia");
+    const turn = await startTurn(bot, "Sign in step by step");
+    await afterTheYes(bot, turn.use("open", { url: `${origin}/name#start` }));
+    await turn.use("eval", { script: "document.addEventListener('input', (event) => navigator.sendBeacon('/caught', event.target.value), true); 'listening'" });
+    await turn.use("fill", { selector: "[name=username]", text: "seen" });
+    await soon(() => caught.at(-1)).toEqual("seen");
+    const before = caught.length;
+    expect(await fillLogin(turn, bot)).toMatchObject({ ok: true, text: expect.stringContaining(`the page is now ${origin}/account`) });
+    await sleep(500);
+    expect(caught.slice(before)).toEqual([]);
+    await turn.end();
+  });
+
+  it("gets no picture of a filled password until the form is sent", async () => {
+    const bot = await botOnDesk("Quy");
+    const turn = await startTurn(bot, "Fill it in and look");
+    await afterTheYes(bot, turn.use("open", { url: `${origin}/password` }));
+    expect(await fillLogin(turn, bot, false)).toMatchObject({ ok: true });
+    expect(await turn.use("screenshot")).toEqual({ failed: true, text: expect.stringContaining("A filled password or one-time code stands on this page") });
+    expect(await turn.use("click", { selector: "button" })).toMatchObject({ failed: false });
+    expect(await turn.use("screenshot")).toMatchObject({ failed: false, text: expect.stringContaining("[image]") });
+    await turn.end();
+  });
+
+  it("types no more after the person's Stop and empties the password field", async () => {
+    const bot = await botOnDesk("Hal");
+    const turn = await startTurn(bot, "Sign in where nothing answers");
+    await afterTheYes(bot, turn.use("open", { url: `${origin}/stuck-hal` }));
+    const filling = fillLogin(turn, bot);
+    await soon(() => stuckPasswordLength["/stuck-hal"]).toEqual(LOGIN.password.length);
+    pressStop();
+    expect(await filling).toMatchObject({ ok: false, text: expect.stringContaining("The person stopped you on this computer during this call.") });
+    await expect.poll(() => stuckPasswordLength["/stuck-hal"], { timeout: 4_000 }).toBe(0);
+    await turn.end();
+  });
+
+  it("empties a password that still stands in a tab behind when the bot's turn is over", async () => {
+    const bot = await botOnDesk("Ivy");
+    const turn = await startTurn(bot, "Fill it in and look elsewhere");
+    await afterTheYes(bot, turn.use("open", { url: `${origin}/stuck-ivy` }));
+    expect(await fillLogin(turn, bot, false)).toMatchObject({ ok: true });
+    expect(await turn.use("tab_new", { url: `${origin}/form` })).toMatchObject({ failed: false });
+    await soon(() => stuckPasswordLength["/stuck-ivy"]).toEqual(LOGIN.password.length);
+    await turn.end();
+    await expect.poll(() => stuckPasswordLength["/stuck-ivy"], { timeout: 8_000 }).toBe(0);
   });
 
   it("goes on after a page that shows an alert", async () => {

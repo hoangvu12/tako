@@ -72,6 +72,7 @@ export interface ToolContext {
   secretOnPage(tab: Tab): Promise<boolean>;
   /** What the bot is told when `secretOnPage` says yes, when it is not a saved password. */
   secretNote?(): string | null;
+  botsScriptRuns(tab: Tab): void;
   saveScreenshot(data: Buffer, pageUrl: string): string;
   downloads(): Download[];
   /** Whether cookie banners on `tab` are answered for the bot: a tab it opened, never one a person opened or holds. */
@@ -557,7 +558,8 @@ export async function executeTool(context: ToolContext, call: ToolCall): Promise
       const tab = tabOf(context, call.input.tab);
       return act(context, tab, async () => {
         if (await context.secretOnPage(tab)) return errorResult(context.secretNote?.() ?? SECRET_ON_PAGE_EVAL);
-        const value = await tab.page.evaluate(call.input.expression, { world: call.input.world ?? "isolated", timeoutMs: remaining(context) });
+        context.botsScriptRuns(tab);
+        const value = await tab.page.evaluate(call.input.expression, { world: call.input.world ?? "isolated", timeoutMs: remaining(context) }).finally(() => context.botsScriptRuns(tab));
         return textResult(value === undefined ? "undefined" : JSON.stringify(value));
       });
     }

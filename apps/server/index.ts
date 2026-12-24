@@ -359,7 +359,7 @@ import {
 } from "./system-prompt.ts";
 import { shellTimeoutHookResult } from "./shell-timeout-hint.ts";
 import { desktopPort, receiveDesktopMessages } from "./desktop-port.ts"; import { createDesktopApp } from "./desktop-app.ts"; import { startScreens } from "./screens/screens.ts";
-import { createDeviceComputers } from "./computers/device-computers.ts"; import type { ComputerPromptKind } from "./computers/computer-page.ts"; import { createComputerTools } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
+import { createDeviceComputers } from "./computers/device-computers.ts"; import type { ComputerPromptKind } from "./computers/computer-page.ts"; import { createComputerTools, NO_COMPUTER } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
 import { dismissRetiredCards, removeRetiredSuggestions } from "./retired-cards.ts";
 import { askToUseComputer, cancelYourComputerAsks, dismissStaleYourComputerCards } from "./your-computer-consent.ts"; import { askFirst, dismissStaleAskFirstCards, resolveAskFirst, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { discoverExistingPerBotLocalVms, localVmInventoryEntry } from "./local-vm-inventory.ts";
@@ -381,7 +381,7 @@ import { HeldSecrets, LoginStore } from "./login-store.ts";
 import { OnePasswordLogins, onePasswordUnavailable, sdkOnePasswordClient, type OnePasswordSdk } from "./onepassword.ts";
 import { nativeRequire } from "./data/engine.ts";
 import { createFillLoginTurn } from "./host/fill-login-turn.ts";
-import { createDesktopLogin, DESKTOP_FILL_BUSY } from "./host/desktop-login.ts";
+import { createDesktopLogin, DESKTOP_FILL_BUSY, DESKTOP_SHOWS_SECRET } from "./host/desktop-login.ts";
 import { createSignInRequests } from "./host/sign-in-requests.ts";
 import { createHumanCheckWatch, readHumanCheckPage, reloadHumanCheckPage } from "./host/human-check-watch.ts";
 import { runSiteBlockLadder } from "./host/site-block-ladder.ts";
@@ -1904,7 +1904,7 @@ const {
   browserRuntime, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
   browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser, browserEngineSwitched, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
-} = createBrowserHost({ cfg, store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
+} = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(teamComputerTurns.get(capability.threadId) ? { teamComputerId: teamComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
 }), DESKTOP_MANAGED, PORT, engineMemory, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
@@ -4755,7 +4755,7 @@ function botComputerControlKey(bot: BotRecord): string {
 }
 
 /** Waits here up to COMPUTER_CALL_WAIT_MS; a call that waited through a person's hold, or whose turn ended, is never performed. */
-async function computerCallGate(internalCapability: InternalCapability, signal?: AbortSignal): Promise<ControlState> {
+async function computerCallGate(internalCapability: InternalCapability, signal?: AbortSignal, inBrowser = false): Promise<ControlState> {
   const { botId, threadId, generation } = internalCapability;
   const askedAt = Date.now();
   const deadline = askedAt + COMPUTER_CALL_WAIT_MS;
@@ -4773,6 +4773,8 @@ async function computerCallGate(internalCapability: InternalCapability, signal?:
       held = { held: true, helpOpen };
     } else if (desktopLogin.filling(threadId)) { // no screenshot or input while fill_login types on this desktop
       held = { held: true, helpOpen, blockedReason: DESKTOP_FILL_BUSY };
+    } else if (!inBrowser && await desktopLogin.showsSecret(threadId)) {
+      held = { held: true, helpOpen, blockedReason: DESKTOP_SHOWS_SECRET };
     } else if (lazyClaim?.failed) {
       // A rejected lazy claim refuses every screen call for the rest of the generation: never forward onto a desktop this turn never claimed.
       return {
@@ -6640,6 +6642,7 @@ function startScreenPoller(
       const isCurrent = () => turnResourceOwners.get(threadId)?.generation === owner.generation &&
         turnResources.owns(resource, owner) && Boolean(store.taskByThread(botId, threadId));
       if (!isCurrent()) throw new Error("this thread does not own that screen");
+      if (desktopLogin.filling(threadId) || await desktopLogin.showsSecret(threadId)) throw new Error("a filled secret is on that screen");
       const frame = await capture();
       if (!isCurrent()) throw new Error("this thread no longer owns that screen");
       return frame;
@@ -6695,7 +6698,7 @@ const browserCall = createBrowserCall<InternalCapability>({
     return browserCallComputerResource({ mountedResource: remote?.generation === turn.generation ? mountedVpsResource(remote) : undefined, ownBoxResource: vpsResourceKey(bot.id, vpsSshAliasForBot(cfg, bot) ?? ""),
       ownCloudBox: browsesInOwnBox(bot), teamComputer: Boolean(inheritedTeamComputer(bot)) });
   },
-  computerCallGate, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
+  computerCallGate: (turn, signal) => computerCallGate(turn, signal, true), botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
   device: (turn) => deviceComputers.target(turn),
   uploadToDevice: ({ botId, threadId, generation, turnStartedAt }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files, Date.now() - (turnStartedAt ?? Date.now())),
   computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
@@ -9376,8 +9379,9 @@ async function botBrowserTarget(bot: BotRecord): Promise<{ session: string; spec
   return target && { ...target, env: browserRuntimeEnv({ ...target.spec.env, AGENT_BROWSER_SESSION: target.session }) };
 }
 
-const desktopLogin = createDesktopLogin<InternalCapability>({ mounted: (threadId) => turnVpsTargets.get(threadId), gate: (capability) => computerCallGate(capability), boxChrome: botBoxChrome,
-  personHolds: (botId, computerId) => botComputerControlSnapshot(botId, computerId).held, active: internalCapabilityIsActive, touched: noteVpsTurnActivity });
+const desktopLogin = createDesktopLogin<InternalCapability>({ mounted: (threadId) => turnVpsTargets.get(threadId), gate: (capability) => computerCallGate(capability, undefined, true), boxChrome: botBoxChrome,
+  personHolds: (botId, computerId) => botComputerControlSnapshot(botId, computerId).held, active: internalCapabilityIsActive, touched: noteVpsTurnActivity,
+  holdInBrowserTools: async (turn, held) => browserRuntime.leftOnBoxPage(currentBrowserSession(turn.botId, store.bot(turn.botId)?.browserProfile), held) });
 const { fillLoginForTurn } = createFillLoginTurn({
   place: signInPlace, current: (bot, threadId) => botForThread(bot.id, threadId) ?? bot, builtInBrowserOn: () => builtInBrowserEnabled(cfg),
   browserSelectable, moveToBrowser: (turn) => selectTurnPlace(turn, "browser"),
@@ -9386,6 +9390,8 @@ const { fillLoginForTurn } = createFillLoginTurn({
   stepContext: (bot, turn) => stepContext(bot, turn, () => liveTurnByThread.get(turn.threadId) ?? null),
   desktop: (bot, capability: InternalCapability) => desktopLogin.openDesktopLogin(bot, capability),
   loginRejected: (botId, threadId, rejection) => secretCards.loginRejected(botId, threadId, rejection),
+  theirComputer: async (capability) => { const state = await computerCallGate(capability); return state.held ? { refusal: controlRefusal(state) } : deviceComputers.target(capability) ?? { refusal: NO_COMPUTER }; },
+  requireActive: requireActiveCapability,
 });
 
 async function localVmPayload(target: LocalVmTarget, auth: RequestAuth) {
@@ -11418,8 +11424,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         request: (site, reason, check) => requestSignIn(internalSender, internalCapability.threadId, site, reason, Boolean(check), check?.otherRoutes),
       })], { req, res, url, path, method, auth, json, readBody })) return;
       if (method === "POST" && path === "/api/internal/fill-login") {
-        const body = await readInternalBody();
-        const outcome = await fillLoginForTurn(internalSender, internalCapability, body.username, body.submit);
+        const body = await readInternalBody(), abort = new AbortController();
+        res.once("close", () => { if (!res.writableEnded) abort.abort(); });
+        const outcome = await fillLoginForTurn(internalSender, internalCapability, body.username, body.submit, abort.signal);
         // A turn stopped while the page was filled receives no answer.
         requireActiveInternalCapability();
         return json(res, 200, outcome);

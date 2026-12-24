@@ -86,6 +86,7 @@ export interface BrowserHostDeps {
   signingIn?(botId: string): boolean;
   /** Where a browser reaches Tako on the person's devices. */
   webAddresses(): WebAddresses;
+  rememberSecret: FillLoginDeps["remember"];
   /** The turn works on one of the person's own computers, so its calls go to the browser they have open there. */
   onDevice?(turn: BrowserTurn): boolean;
 }
@@ -186,7 +187,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     relay: { program: process.execPath, script: resolveProxy("browser/open-browser/relay") },
   });
   const deviceBrowser = createDeviceBrowser({
-    dataDir: DATA_DIR, personsBrowser: extensionSetup,
+    dataDir: DATA_DIR, personsBrowser: extensionSetup, remember: deps.rememberSecret,
     takosAddresses() {
       const { ports, hosts } = deps.webAddresses();
       return { ports: [...new Set([...listeningPorts(), linkPort(), ...ports])], hosts };
@@ -216,7 +217,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   /** Quits the bots' browsers so their cookies reach disk. agent-browser's are closed only when the app is surely going:
    * its runtime keeps a client for a browser closed under it. `pictures` keeps each tab's last screen for Recent tabs. */
   async function flushBrowsers(final: boolean, pictures = false): Promise<void> {
-    await Promise.all([chromeEngine.service.closeAll({ pictures }), ...(final ? [agentBrowserSweep.closeOwned(), extensionSetup.stop()] : [])]);
+    await Promise.all([chromeEngine.service.closeAll({ pictures }), deviceBrowser.letGoOfAll(), ...(final ? [agentBrowserSweep.closeOwned(), extensionSetup.stop()] : [])]);
   }
   // The viewer and the agent must address the SAME temporary browser.
   const temporaryBrowserSessions = new Map<string, string>();
@@ -379,7 +380,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     return { session, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP ? used : spec };
   }
   /** fill_login's reads and typing, on whichever engine runs the session. */
-  function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> {
+  function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan"> {
     if (chromeTarget(session, spec)) {
       const deps = chromeEngine.loginDeps(session);
       if (deps) return deps;

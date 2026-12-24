@@ -7,7 +7,9 @@ export { BROWSER_CONTROL_REFUSAL, BROWSER_RESTART_TOOL, browserRefusal };
 export { formatBrowserTiming, type BrowserTiming } from "./browser-runtime-results.ts";
 import { trail } from "./trail.ts";
 import { PageSizes, type PageSize } from "./browser-page-size.ts";
-import { SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
+import { markedBotsScript } from "./browser-bots-script.ts";
+import { isPointNameScript } from "./purchase-gate.ts";
+import { NO_PICTURE, SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-hold.ts";
 import type { BrowserSteps, StepCall, StepContext } from "./browser-steps.ts";
 import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
@@ -45,6 +47,12 @@ const PERSON_RESTARTED = "The person restarted your browser; this call ran in th
 export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
 const LATE = Symbol("late"), HOLD_POLL_MS = 500;
 const WAIT_MS_TOOL = "agent_browser_wait_ms";
+
+function withMarkedScript(params: unknown): unknown {
+  const call = params as { arguments: Record<string, unknown> };
+  const { script } = call.arguments;
+  return typeof script !== "string" || isPointNameScript(script) ? params : { ...call, arguments: { ...call.arguments, script: markedBotsScript(script) } };
+}
 
 const PAGE_ACTIONS: ReadonlySet<string> = new Set([
   "agent_browser_click", "agent_browser_fill", "agent_browser_type", "agent_browser_press",
@@ -302,7 +310,8 @@ export class BrowserRuntime {
     lane: (session, work) => this.lanes.run(session, work, this.options.laneWaitMs, "page_size"),
     watched: (session) => { const gate = this.gates.get(session); return Boolean(gate && gate.watchers > 0 && !gate.closing); },
   });
-  private holds = new SecretHolds((session, clear) => this.lanes.run(session, () => this.agentAction(session, clear, false), this.options.laneWaitMs, "secret_clear").then((ran) => ran !== null));
+  private holds = new SecretHolds((session, clear) => this.lanes.run(session, () => this.agentAction(session, clear, false), this.options.laneWaitMs, "secret_clear").then((ran) => ran !== null), { hide: (session, hidden) => this.pageHidden(session, hidden) });
+  private pageHidden: (session: string, hidden: boolean) => void = () => {};
   /** Strips held secrets (a filled password, a one-time code) from every tool result before the bot reads it. */
   private scrub: (text: string) => string;
   private onTiming?: (timing: BrowserTiming) => void;
@@ -420,9 +429,7 @@ export class BrowserRuntime {
   async withSecretInput<T extends { ok: boolean; text: string; host?: string; filled?: string[]; held?: SecretHold }>(session: string, spec: Pick<BrowserSpawnSpec, "command" | "env">, fn: () => Promise<T>, ctx?: StepContext): Promise<T> {
     const outcome = await this.lanes.run(session, async () => {
       const value = await this.withAgentAction(session, async () => {
-        const filled = await fn();
-        if (filled.held) this.holds.hold(session, filled.held);
-        return filled;
+        return this.holds.whileTyping(session, fn);
       });
       const step = await this.steps?.signIn({ session, spec, ctx }, value).catch(() => null);
       return step ? { ...value, text: `${value.text} Recorded as step ${step}.` } : value;
@@ -437,6 +444,7 @@ export class BrowserRuntime {
     if (this.gate(session).agents > 0 || this.lanes.held(session)) throw new Error("The browser is busy with an agent action.");
     const phases: Partial<BrowserTiming> = {};
     return this.timed(session, "preview_frame", phases, () => this.agentAction(session, async () => {
+      if (await this.holds.hidesPage(session)) throw new Error("a filled secret is on the page");
       const frame = (this.steps?.recentFrame(session) as T | null | undefined) ?? await capture();
       const png = (frame as { png?: unknown } | null)?.png;
       if (typeof png === "string") phases.chars = png.length;
@@ -556,6 +564,7 @@ export class BrowserRuntime {
           .then((result) => firstText(result).trim(), (error: unknown) => { if (error instanceof TransportError) throw error; return ""; });
         const heldNote = this.holds.note(session);
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
+        if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
         // Launch and session parameters dusk bot owns never reach the engine from a call.
         const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutDialogAnswer(params))) : params;
         const labelled = toolName === "agent_browser_tab_new" && ctx
@@ -564,13 +573,14 @@ export class BrowserRuntime {
         const picked = method === "tools/call" ? await pickPageSelector(prepared, (name, pickArgs, ms) => entry.client.rpc("tools/call", { name, arguments: pickArgs }, ms), followUpMs) : { params: prepared };
         if ("refusal" in picked) return { isError: true, content: [{ type: "text", text: picked.refusal }] };
         beforeDispatch?.();
-        const request = picked.params;
-        const args = (request as { arguments?: unknown } | null)?.arguments;
+        const args = (picked.params as { arguments?: unknown } | null)?.arguments;
+        const request = toolName === "agent_browser_eval" ? withMarkedScript(picked.params) : picked.params;
         const call: StepCall | null = this.steps && method === "tools/call" && toolName !== undefined ? {
           session, spec, tool: toolName, args: args && typeof args === "object" ? args as Record<string, unknown> : {}, ctx,
           stopped: () => gate.owner !== null || gate.uncertain || gate.closing,
           alive: () => { try { beforeDispatch?.(); return true; } catch { return false; } },
           resize: () => this.pageSizes.again(session),
+          hidesPage: () => this.holds.hidesPage(session),
           aliveBefore,
         } : null;
         const stepsStarted = performance.now();
@@ -946,6 +956,18 @@ export class BrowserRuntime {
     if (acted) { gate.personActed = true; this.steps?.personTook(session); }
     gate.lastUsed = Date.now();
     try { return await fn(); } finally { gate.lastUsed = Date.now(); }
+  }
+
+  hidesPage(session: string): Promise<boolean> {
+    return this.holds.hidesPage(session);
+  }
+
+  leftOnPage(session: string, held: SecretHold): Promise<void> {
+    return this.holds.leftOnPage(session, held);
+  }
+
+  onPageHidden(listener: (session: string, hidden: boolean) => void): void {
+    this.pageHidden = listener;
   }
 
   /** The person typed on `url` beside the bot: page scripts there are refused for a while, as after a saved password. */
