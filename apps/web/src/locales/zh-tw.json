@@ -507,7 +507,7 @@
   "approval.action.allowChat": "在此對話中允許",
   "approval.computer.line": "{name} 想使用 {computer}",
   "approval.computer.detail": "它會看到螢幕，並在你的應用程式和檔案中工作。",
-  "approval.computer.alwaysHint": "你可以在「設定」→「電腦」中變更。",
+  "approval.computer.alwaysHint": "你可以在「設定」›「電腦」中變更。",
   "approval.computer.always": "{name} 一律可以使用 {computer}",
   "approval.computer.chat": "{name} 可以在此對話中使用 {computer}",
   "approval.computer.denied": "你拒絕讓 {name} 使用 {computer}",

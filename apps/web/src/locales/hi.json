@@ -918,7 +918,7 @@
   "approval.action.allowChat": "इस चैट के लिए अनुमति दें",
   "approval.computer.line": "{name} {computer} का इस्तेमाल करना चाहता है",
   "approval.computer.detail": "वह स्क्रीन देखता है और आपके ऐप और फ़ाइलों में काम करता है।",
-  "approval.computer.alwaysHint": "इसे सेटिंग्स → Computer में बदला जा सकता है।",
+  "approval.computer.alwaysHint": "इसे सेटिंग्स › Computer में बदला जा सकता है।",
   "approval.computer.always": "{name} हमेशा {computer} का इस्तेमाल कर सकता है",
   "approval.computer.chat": "{name} इस चैट में {computer} का इस्तेमाल कर सकता है",
   "approval.computer.denied": "आपने {name} को {computer} इस्तेमाल करने से मना किया",

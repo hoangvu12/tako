@@ -493,7 +493,7 @@
   "approval.action.allowChat": "Zezwól w tym czacie",
   "approval.computer.line": "{name} chce użyć: {computer}",
   "approval.computer.detail": "Widzi ekran i pracuje w twoich aplikacjach i plikach.",
-  "approval.computer.alwaysHint": "Możesz to zmienić w Ustawienia → Computer.",
+  "approval.computer.alwaysHint": "Możesz to zmienić w Ustawienia › Computer.",
   "approval.computer.always": "{name} może zawsze używać: {computer}",
   "approval.computer.chat": "{name} może używać w tym czacie: {computer}",
   "approval.computer.denied": "Nie pozwolono, aby {name} używał: {computer}",

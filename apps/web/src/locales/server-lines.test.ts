@@ -397,7 +397,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/computer-engine-removal.ts", "…   …  can't reply on  …  while its Works on is Cloud desktop."],
     ["apps/server/computer-engine-removal.ts", "Choose a model that can use a desktop, or set Works on to Auto."],
     ["apps/server/computer-engine-removal.ts", "…   …  can't reply here while this conversation is pinned to its cloud"],
-    ["apps/server/computer-engine-removal.ts", "Choose a model that can use a desktop, or clear this conversation's pl"],
+    ["apps/server/computer-engine-removal.ts", "Choose a model that can use a desktop, or start a new conversation."],
     ["apps/server/computer-engine-removal.ts", "… 's permissions are now Ask, but this conversation's stay as they wer"],
     ["apps/server/computer-engine-removal.ts", "Its permissions are now Ask."],
     ["apps/server/drivers/acp/cursor.ts", "…  isn't available here, so this chat uses  … ."],

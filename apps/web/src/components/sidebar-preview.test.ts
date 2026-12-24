@@ -50,6 +50,11 @@ describe("sidebar previews", () => {
     expect(waitingLine({ ...bot, busy: true }, [request], [])).toBe("Create event in Google Calendar: Gym");
   });
 
+  it("names the computer a bot asks to use", () => {
+    const request = message({ kind: "options", card: { title: "", subtitle: "It sees the screen.", options: [], requestId: "r1", tool: "use_your_computer", computer: { deviceId: "d1", name: "Workshop" } } } as unknown as Partial<Message>);
+    expect(waitingLine({ ...bot, busy: true }, [request], [])).toBe("Wants to use Workshop");
+  });
+
   it("quotes what a job from another bot asks the person, after the bot's own open question", () => {
     const job = (side: "asked" | "received", label?: string) => message({ text: "Banner", botJob: { id: "j1", side, state: "needs-answer", title: "Banner", peer: { botId: "otto", name: "Otto" }, at: { botId: "ada", threadId: "with-otto", messageId: "q9", ...(label ? { label } : {}) } } } as unknown as Partial<Message>);
     const closing = message({ text: "I'll carry on once I know." });

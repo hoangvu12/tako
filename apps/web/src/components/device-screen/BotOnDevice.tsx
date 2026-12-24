@@ -44,7 +44,7 @@ function Followed({ bot, wide, children }: { bot: Bot; wide: boolean; children: 
       {shown ? (
         <div data-bot-on-device={shown.watch} className="flex min-w-0 flex-1 flex-col">
           {shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} /> : <Screen bot={bot} using={shown} />}
-          <p className="m-0 flex min-h-6 shrink-0 items-center justify-center px-3 pb-2 text-pretty text-center text-[12px] leading-4 text-ink/[0.56]">
+          <p className="m-0 flex min-h-6 shrink-0 items-center justify-center px-3 py-2 text-pretty text-center text-[12px] leading-4 text-ink/[0.56]">
             {t("computer.botUsing", { name: bot.name, computer: shown.name })}
           </p>
         </div>

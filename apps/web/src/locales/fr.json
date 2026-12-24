@@ -917,7 +917,7 @@
   "approval.action.allowChat": "Autoriser pour ce chat",
   "approval.computer.line": "{name} veut utiliser {computer}",
   "approval.computer.detail": "Il voit l'écran et travaille dans vos applications et vos fichiers.",
-  "approval.computer.alwaysHint": "Vous pouvez changer cela dans Réglages → Computer.",
+  "approval.computer.alwaysHint": "Vous pouvez changer cela dans Réglages › Computer.",
   "approval.computer.always": "{name} peut toujours utiliser {computer}",
   "approval.computer.chat": "{name} peut utiliser {computer} dans ce chat",
   "approval.computer.denied": "Vous avez refusé que {name} utilise {computer}",

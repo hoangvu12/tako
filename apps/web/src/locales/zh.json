@@ -578,7 +578,7 @@
   "approval.action.allowChat": "在此对话中允许",
   "approval.computer.line": "{name} 想使用 {computer}",
   "approval.computer.detail": "它会看到屏幕，并在你的应用和文件中工作。",
-  "approval.computer.alwaysHint": "你可以在“设置”→“电脑”中更改。",
+  "approval.computer.alwaysHint": "你可以在“设置”›“电脑”中更改。",
   "approval.computer.always": "{name} 始终可以使用 {computer}",
   "approval.computer.chat": "{name} 可以在此对话中使用 {computer}",
   "approval.computer.denied": "你拒绝让 {name} 使用 {computer}",

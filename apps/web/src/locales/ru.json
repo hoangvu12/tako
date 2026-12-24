@@ -499,7 +499,7 @@
   "approval.action.allowChat": "Разрешить для этого чата",
   "approval.computer.line": "{name} хочет использовать {computer}",
   "approval.computer.detail": "Он видит экран и работает в ваших приложениях и файлах.",
-  "approval.computer.alwaysHint": "Это можно изменить в разделе Настройки → Computer.",
+  "approval.computer.alwaysHint": "Это можно изменить в разделе Настройки › Computer.",
   "approval.computer.always": "{name} всегда может использовать {computer}",
   "approval.computer.chat": "{name} может использовать {computer} в этом чате",
   "approval.computer.denied": "Вы не разрешили {name} использовать {computer}",

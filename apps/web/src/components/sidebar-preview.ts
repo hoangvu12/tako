@@ -1,4 +1,5 @@
 import { approvalCardOutcome } from "./ApprovalCard";
+import { questionUnderName } from "./PendingApproval";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 import { peerLine } from "@/lib/peer-message";
@@ -10,6 +11,7 @@ import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/li
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
 import { appActionLine } from "@/lib/app-action";
+import { yourComputerAsk } from "@/lib/your-computer";
 import { sidebarConnectorPreview } from "@/lib/sidebar-layout";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { plainPreviewText } from "@/lib/plain-preview";
@@ -106,8 +108,9 @@ export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInf
   const asksElsewhere = bot.tasks?.some((task) => task.threadId === bot.threadId && task.activity !== "waiting-on-you");
   if (asksElsewhere) return plainPreviewText(jobAsk(visible)?.label ?? "");
   const wait = openWait(bot, visible);
-  const appLine = wait?.kind === "approval" && appActionLine(visible.find(({ id }) => id === wait.messageId)?.card);
-  return appLine || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
+  const card = wait?.kind === "approval" ? visible.find(({ id }) => id === wait.messageId)?.card : undefined;
+  if (card?.computer) return questionUnderName(yourComputerAsk(card, bot.name)!.line, bot.name);
+  return appActionLine(card) || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
 }
 
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */

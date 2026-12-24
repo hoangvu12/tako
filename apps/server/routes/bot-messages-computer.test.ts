@@ -24,7 +24,7 @@ async function askedFor() {
   const { requestId } = store.messagesFor(bot.threadId).find((message) => message.card)!.card!;
   let auth = ownShell;
   const routes = [createBotMessageRoutes({
-    store, desktopManaged: false,
+    store, desktopManaged: false, routines: () => ({}),
     requestBehavior: (value: unknown) => value,
     answeredIn: (threadId: string) => threadId,
     cardAnswerRefusal: () => null,

@@ -500,7 +500,7 @@
   "approval.action.allowChat": "このチャットで許可",
   "approval.computer.line": "{name} が {computer} を使おうとしています",
   "approval.computer.detail": "画面を見て、あなたのアプリやファイルで作業します。",
-  "approval.computer.alwaysHint": "設定 → Computer で変更できます。",
+  "approval.computer.alwaysHint": "設定 › Computer で変更できます。",
   "approval.computer.always": "{name} はいつでも {computer} を使えます",
   "approval.computer.chat": "{name} はこのチャットで {computer} を使えます",
   "approval.computer.denied": "{name} が {computer} を使うことを拒否しました",

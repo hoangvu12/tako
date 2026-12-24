@@ -420,7 +420,7 @@
   "approval.action.allowChat": "Cho phép trong cuộc trò chuyện này",
   "approval.computer.line": "{name} muốn dùng {computer}",
   "approval.computer.detail": "Bot thấy màn hình và làm việc trong ứng dụng và tệp của bạn.",
-  "approval.computer.alwaysHint": "Bạn có thể đổi trong Cài đặt → Computer.",
+  "approval.computer.alwaysHint": "Bạn có thể đổi trong Cài đặt › Computer.",
   "approval.computer.always": "{name} luôn được dùng {computer}",
   "approval.computer.chat": "{name} được dùng {computer} trong cuộc trò chuyện này",
   "approval.computer.denied": "Bạn không cho {name} dùng {computer}",

@@ -799,7 +799,7 @@
   "approval.action.allowChat": "Allow for this chat",
   "approval.computer.line": "{name} wants to use {computer}",
   "approval.computer.detail": "It sees the screen and works in your apps and files.",
-  "approval.computer.alwaysHint": "You can change this in Settings → Computer.",
+  "approval.computer.alwaysHint": "You can change this in Settings › Computer.",
   "approval.computer.always": "{name} may always use {computer}",
   "approval.computer.chat": "{name} may use {computer} in this chat",
   "approval.computer.denied": "You said no to {name} using {computer}",

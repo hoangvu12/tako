@@ -46,7 +46,7 @@ afterEach(() => {
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 async function show(children: ReactNode, state: Partial<AppState> = {}) {
-  const value = { state: { ...initialState, hydrated: true, bots: [nova], selectedId: nova.id, rightSide: emptyRightSide, ...state },
+  const value = { state: { ...initialState, hydrated: true, bots: [nova], selectedId: nova.id, rightSide: emptyRightSide, ...state } as AppState,
     dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children })));
   await pass(50);

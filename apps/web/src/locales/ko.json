@@ -538,7 +538,7 @@
   "approval.action.allowChat": "이 채팅에서 허용",
   "approval.computer.line": "{name}이(가) {computer}을(를) 사용하려고 해요",
   "approval.computer.detail": "화면을 보고 내 앱과 파일에서 작업해요.",
-  "approval.computer.alwaysHint": "설정 → 컴퓨터에서 바꿀 수 있어요.",
+  "approval.computer.alwaysHint": "설정 › 컴퓨터에서 바꿀 수 있어요.",
   "approval.computer.always": "{name}은(는) {computer}을(를) 항상 사용할 수 있어요",
   "approval.computer.chat": "{name}은(는) 이 채팅에서 {computer}을(를) 사용할 수 있어요",
   "approval.computer.denied": "{name}이(가) {computer}을(를) 사용하는 것을 거부했어요",

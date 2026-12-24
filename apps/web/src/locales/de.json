@@ -760,7 +760,7 @@
   "approval.action.allowChat": "Für diesen Chat erlauben",
   "approval.computer.line": "{name} möchte {computer} benutzen",
   "approval.computer.detail": "Er sieht den Bildschirm und arbeitet in deinen Apps und Dateien.",
-  "approval.computer.alwaysHint": "Du kannst das unter Einstellungen → Computer ändern.",
+  "approval.computer.alwaysHint": "Du kannst das unter Einstellungen › Computer ändern.",
   "approval.computer.always": "{name} darf {computer} immer benutzen",
   "approval.computer.chat": "{name} darf {computer} in diesem Chat benutzen",
   "approval.computer.denied": "Du hast {name} nicht erlaubt, {computer} zu benutzen",

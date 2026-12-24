@@ -420,7 +420,7 @@
   "approval.action.allowChat": "Bu sohbet için izin ver",
   "approval.computer.line": "{name} {computer} bilgisayarını kullanmak istiyor",
   "approval.computer.detail": "Ekranı görür, uygulamalarınızda ve dosyalarınızda çalışır.",
-  "approval.computer.alwaysHint": "Bunu Ayarlar → Computer bölümünden değiştirebilirsiniz.",
+  "approval.computer.alwaysHint": "Bunu Ayarlar › Computer bölümünden değiştirebilirsiniz.",
   "approval.computer.always": "{name} her zaman {computer} bilgisayarını kullanabilir",
   "approval.computer.chat": "{name} bu sohbette {computer} bilgisayarını kullanabilir",
   "approval.computer.denied": "{name} için {computer} kullanımını reddettiniz",
