@@ -147,12 +147,14 @@ export async function boxChromeRelay(spawnRelay: () => ChildProcess, failed?: ()
     sockets.add(client);
     client.setNoDelay(true);
     const child = spawnRelay();
+    let endedFirst: "client" | "relay" | undefined;
     const drop = () => { client.destroy(); if (child.exitCode === null && !child.killed) child.kill("SIGTERM"); };
     client.once("error", drop);
-    client.once("close", () => { sockets.delete(client); drop(); });
+    client.once("close", () => { endedFirst ??= "client"; sockets.delete(client); drop(); });
     child.once("error", () => { failed?.(); drop(); });
-    child.once("close", code => { if (code && !child.killed) failed?.(); drop(); });
-    child.stdin?.on("error", drop);
+    child.once("close", code => { if (code && endedFirst !== "client") failed?.(); drop(); });
+    child.stdin?.on("error", () => { endedFirst ??= "relay"; drop(); });
+    child.stdout?.once("end", () => { endedFirst ??= "relay"; });
     if (!child.stdin || !child.stdout) return drop();
     client.pipe(child.stdin);
     child.stdout.pipe(client);
