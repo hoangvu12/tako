@@ -1,4 +1,4 @@
-import { accountWithoutPick, workingAccounts, type ConnectedAccount } from "../../packages/shared/connected-apps.ts";
+import { accountForBotWithoutPick, workingAccountsOldestFirst, type ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { appServerWorks } from "../../packages/shared/connector-directory.ts";
 import { DATA_DIR } from "./config.ts";
 import { isDirectLink, readAccountChoices, writeAccountChoices, type AccountChoices } from "./connector-account-choice.ts";
@@ -9,7 +9,7 @@ const VENDOR_SERVERS = /^mcp-(.+)$/;
 export interface DefaultAccountDeps {
   bots(): Array<{ id: string }>;
   accounts(): Promise<ConnectedAccount[]>;
-  servers(): Array<{ name: string; url?: string; enabled: boolean; auth?: string }>;
+  servers(): Array<{ name: string; url?: string; enabled: boolean; auth?: "signed-in" | "needs-sign-in" }>;
 }
 
 interface AppsAccounts { all: Array<{ id: string }>; working: Array<{ id: string }> }
@@ -26,14 +26,14 @@ async function accountsOf(slug: string, deps: DefaultAccountDeps): Promise<AppsA
   const appId = VENDOR_SERVERS.exec(slug)?.[1];
   if (appId) return vendorServers(appId, deps.servers());
   const all = (await deps.accounts().catch(() => [])).filter((account) => account.app === slug);
-  return { all, working: workingAccounts(all) };
+  return { all, working: workingAccountsOldestFirst(all) };
 }
 
 async function accountInUse(slug: string, stored: string | undefined, deps: DefaultAccountDeps): Promise<string | undefined> {
   if (isDirectLink(stored)) return stored;
   const { all, working } = await accountsOf(slug, deps);
   const storedIsGone = stored !== undefined && !all.some((account) => account.id === stored);
-  return storedIsGone ? undefined : accountWithoutPick(working, stored)?.id;
+  return storedIsGone ? undefined : accountForBotWithoutPick(working, stored)?.id;
 }
 
 const pinnedTo = (account: string, slug: string, bots: Array<{ id: string }>, picks: AccountChoices["bots"]): AccountChoices["bots"] =>

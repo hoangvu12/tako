@@ -16,8 +16,7 @@ export interface DirectoryApp {
   auth?: "oauth" | "none";
 }
 
-/** Whether bots can use one of the app's servers now, as GET /api/mcp/servers lists it. */
-export const appServerWorks = (app: DirectoryApp, server: { enabled: boolean; auth?: string }): boolean =>
+export const appServerWorks = (app: DirectoryApp, server: { enabled: boolean; auth?: "signed-in" | "needs-sign-in" }): boolean =>
   server.enabled && (app.auth === "none" || server.auth === "signed-in");
 
 export interface DirectoryAnswer {

@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { Bot } from "@/state/store";
-import { accountWithoutPick, workingAccounts, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
+import { accountForBotWithoutPick, workingAccountsOldestFirst, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { BotAvatar } from "../Avatar";
 import { Icon } from "../Icon";
 import { MissingDevicesLine } from "../MissingDevicesLine";
@@ -22,8 +22,8 @@ import { phoneApp } from "@/lib/store-app";
 interface Choice { id: string; name: string }
 
 function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonly Bot[]) {
-  const { choices, choose, forget } = useAccountChoices();
-  const usual = accountWithoutPick(accounts, choices.defaults[slug])?.id;
+  const { choices, choose, forgetPicksHere } = useAccountChoices();
+  const usual = accountForBotWithoutPick(accounts, choices.defaults[slug])?.id;
   const [failed, setFailed] = useState(false);
   const holds = (id: string | undefined) => accounts.some((account) => account.id === id);
   const pickOf = (bot: Bot) => choices.bots[bot.id]?.[slug];
@@ -51,11 +51,11 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonl
       return picked.length ? t("connectApps.account.leaving.many", { count: formatCount(picked.length), account }) : "";
     },
     afterDisconnect: async (id: string) => {
-      forget(slug, id);
+      forgetPicksHere(slug, id);
       const next = accounts.find((account) => account.id !== id)?.id;
       if (id !== usual || !next) return;
       await save(next);
-      forget(slug, id);
+      forgetPicksHere(slug, id);
     },
   };
 }
@@ -97,7 +97,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
   const service = listing.label;
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [target, setTarget] = useState<ConnectTarget | null>(null);
-  const named = workingAccounts(accounts).map((account) => ({ id: account.id, name: account.label }));
+  const named = workingAccountsOldestFirst(accounts).map((account) => ({ id: account.id, name: account.label }));
   const use = useBotAccounts(listing.id, named, bots);
   const flow = connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
   const addWay = phoneApp() ? "sign-in" : accounts.at(-1)?.way ?? "sign-in";

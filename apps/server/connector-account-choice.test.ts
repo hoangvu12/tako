@@ -51,7 +51,7 @@ describe("account choices", () => {
 
   describe("a new default", () => {
     const bots = () => [{ id: "nova" }, { id: "quill" }];
-    const linear = (name: string, auth = "signed-in") => ({ name, url: "https://mcp.linear.app/mcp", enabled: true, auth });
+    const linear = (name: string, auth: "signed-in" | "needs-sign-in" = "signed-in") => ({ name, url: "https://mcp.linear.app/mcp", enabled: true, auth });
 
     it("goes to new bots only: one that followed the default before keeps that account, one with a pick keeps its pick", async () => {
       const dir = fresh();
@@ -62,7 +62,7 @@ describe("account choices", () => {
     });
 
     it.each<[string, string, Partial<DefaultAccountDeps>]>([
-      ["is disconnected", "gmail", { accounts: async () => [account("two"), account("three")] }],
+      ["is disconnected", "gmail", { accounts: async () => [account("three"), account("two")] }],
       ["can't be checked", "gmail", { accounts: async () => { throw new Error("Home is offline"); } }],
       ["was an app's own server that is removed", "mcp-linear", { servers: () => [linear("linear"), linear("two")] }],
     ])("takes every bot along when the account before %s", async (_, slug, connected) => {

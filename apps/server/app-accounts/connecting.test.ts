@@ -135,6 +135,7 @@ describe("reconnecting", () => {
   it("connects a new account when the one to reconnect is gone, by sign-in and by key", async () => {
     const { account } = await connect("ada@example.test");
     expect((await request(`${device.url}/api/connectors/accounts/${account.id}`, "DELETE")).status).toBe(200);
+    expect(await signIn({ replaces: account.id })).toHaveProperty("url");
     const again = await connect("ada@example.test", { replaces: account.id });
     expect(again).toMatchObject({ status: "connected", account: { identity: "ada@example.test" } });
     const keyed = await post("apps/notes/key", { replaces: account.id, values: { site: "acme.example", key: "good-ada-7f3a9c" } });

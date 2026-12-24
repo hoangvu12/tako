@@ -40,7 +40,6 @@ export function useAccountChoices() {
   const choose = (slug: string, accountId: string | null, botId?: string): Promise<boolean> =>
     (apiOf(device)<AccountChoices>(`/api/connectors/${encodeURIComponent(slug)}/account-choice`, { method: "PUT", body: JSON.stringify({ accountId, ...(botId ? { botId } : {}) }) }))
       .then((answer) => { changes += 1; publish(device, answer); return true; }, () => false);
-  /** Drops the bots' picks of a disconnected account, as each device does itself once it hears of it. */
-  const forget = (slug: string, accountId: string): void => { changes += 1; publish(device, withoutPicksOf(now(), slug, accountId)); };
-  return { choices, choose, forget };
+  const forgetPicksHere = (slug: string, accountId: string): void => { changes += 1; publish(device, withoutPicksOf(now(), slug, accountId)); };
+  return { choices, choose, forgetPicksHere };
 }

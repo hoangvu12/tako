@@ -44,13 +44,11 @@ export interface ConnectedAccount {
   needsReconnect?: true;
 }
 
-/** The accounts bots can use now, the one connected first leading. */
-export const workingAccounts = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
+export const workingAccountsOldestFirst = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
   accounts.filter((account) => !account.needsReconnect).sort((one, other) => one.connectedAt - other.connectedAt);
 
-/** Of the accounts that work, the one a bot without a pick uses: the stored default, else the first. */
-export const accountWithoutPick = <T extends { id: string }>(working: readonly T[], stored: string | undefined): T | undefined =>
-  working.find((account) => account.id === stored) ?? working[0];
+export const accountForBotWithoutPick = <T extends { id: string }>(working: readonly T[], storedDefault: string | undefined): T | undefined =>
+  working.find((account) => account.id === storedDefault) ?? working[0];
 
 export type AppSignIn =
   | { status: "waiting" }
