@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { noteDevices } from "@/lib/devices";
 import { forgetStops, sendStop } from "@/lib/stop-turn";
-import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
+import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message, type Task } from "@/state/store";
 import type { ComputerInUse } from "../../../../packages/shared/computer-use";
 import { ChatView } from "./ChatView";
 
@@ -61,12 +61,12 @@ const question = (answer?: "chat"): Message => ({
 });
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-async function draw(messages: Message[], how: Partial<Bot> = {}) {
+async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}) {
   const bot = {
     id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
     busy: true, activity: "working", turnStartedAt: START, messages: [ask, ...messages], modelSelection: { instanceId: "test", model: "m" }, ...how,
   } as Bot;
-  bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask" }];
+  bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask", ...chat }];
   const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };
   const dispatch = (action: Action) => { sent.push(action); };
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
@@ -179,6 +179,49 @@ it.each([
   } finally {
     delete window.duskDesktop;
     noteDevices({ tailnet: true, devices: [] });
+  }
+});
+
+it("keeps the row above the message box inside a 300 px chat with the longest computer name, and gives the name back with the room", async () => {
+  const name = "The workshop computer behind the second door upstairs", JUMP = 40, STARTED = 128, MARGINS = 16;
+  let chat = 300;
+  const resized = new Set<() => void>();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private readonly tell: () => void) { resized.add(tell); }
+    observe() {}
+    unobserve() {}
+    disconnect() { resized.delete(this.tell); }
+  });
+  const inFlow = (element: Element) => [...element.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.style.position !== "absolute");
+  const widthOf = (element: HTMLElement): number => {
+    if (element.matches("[data-started-pill]")) return STARTED;
+    if (element.matches("[data-pill-words]")) return Math.min(180, element.textContent!.length * 7) + 6;
+    const inside = inFlow(element).reduce((sum, child) => sum + widthOf(child), 0);
+    return element.matches("[data-computer-pill] button") ? inside + 30 : element.matches("[data-pill-row]") ? inside + 8 : inside;
+  };
+  const offsetWidth = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) { return widthOf(this) - (this.matches("[data-pill-words]") ? 6 : 0); });
+  const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => chat - MARGINS);
+  const words = () => [...pill()!.querySelectorAll<HTMLElement>("[data-pill-words]")].filter((one) => one.style.visibility !== "hidden").map((one) => one.textContent);
+  const row = () => JUMP + widthOf(pill()!.closest<HTMLElement>("[data-pill-row]")!);
+  try {
+    using = { deviceId: "d1", name, watch: "screen" };
+    const running = { commands: [{ id: "c1", label: "export", command: "npm run export", startedAt: START, state: "running", canStop: true }] } satisfies Partial<Task>;
+    await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")], {}, running);
+    act(() => look(false));
+    await pass(1_000);
+    expect(container.querySelector("[data-started-pill]")).not.toBeNull();
+    expect(row()).toBeLessThanOrEqual(chat);
+    expect(words()).toEqual(["Stop"]);
+    const open = pill()!.querySelector("button")!;
+    expect([open.getAttribute("aria-label"), open.title]).toEqual([`Using ${name}`, `Using ${name}`]);
+
+    chat = 900;
+    act(() => { for (const tell of resized) tell(); });
+    expect(words()).toEqual([`Using ${name}`, "Stop"]);
+    expect(row()).toBeLessThanOrEqual(chat);
+  } finally {
+    offsetWidth.mockRestore();
+    clientWidth.mockRestore();
   }
 });
 

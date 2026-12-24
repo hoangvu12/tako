@@ -137,6 +137,8 @@ export function StartedWorkCard({ threadId, botId, joined }: { threadId: string;
 }
 
 const PAIR_GAP = 8;
+const jumpWidth = () => (phoneApp() ? 44 : 32);
+export const jumpRoom = () => jumpWidth() + PAIR_GAP;
 export const PILL_PART = "flex h-7 items-center rounded-full outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-focus";
 export const PILL = "chat-jump pointer-events-auto flex h-8 items-center gap-0.5 whitespace-nowrap rounded-full bg-composer p-0.5 text-[13px] text-ink shadow-[0_1px_3px_rgb(28_28_28/0.12)]";
 
@@ -147,15 +149,14 @@ export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadI
   const shown = useMarked(cardMounted, threadId) && panel.tabs.length > 0 && !panel.shown;
   const paired = (shown || Boolean(beside)) && jumpShown;
   const glide = played.glide ?? { duration: 0 };
-  const jumpWidth = phoneApp() ? 44 : 32;
   return <>
     <MotionDiv className="relative z-10" initial={false} animate={{ x: paired ? -((pillWidth ?? 0) + PAIR_GAP) / 2 : 0 }} transition={glide}>{jump}</MotionDiv>
     <AnimatePresence>
       {(shown || beside) && (
         <MotionDiv key="pill" className="relative z-10" initial={false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: played.travel(8), transition: played.leave }}>
-          <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
-            <MotionDiv initial={false} animate={{ x: paired ? (jumpWidth + PAIR_GAP) / 2 : 0 }} transition={glide}>
-              <div ref={pillRef} className="flex items-center gap-2">
+          <div data-pill-room="" className="absolute inset-x-2 bottom-2 flex justify-center">
+            <MotionDiv className="shrink-0" initial={false} animate={{ x: paired ? jumpRoom() / 2 : 0 }} transition={glide}>
+              <div ref={pillRef} data-pill-row="" className="flex items-center gap-2">
                 {beside}
                 {shown && <div data-started-pill="" role="group" aria-label={t("startedWork.title")} className={PILL}>
                   {panel.tabs.map((tab) => (
