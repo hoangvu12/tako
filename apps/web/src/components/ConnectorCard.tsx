@@ -20,12 +20,15 @@ import { appLogo } from "./connect-apps/logos";
 import { openConnectApps } from "./connect-apps/open";
 import { Icon } from "./Icon";
 import { friendlyError } from "@/lib/plain-error";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 
 const STATUS_CHECK_MS = 4_000;
 const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
 export function ConnectorCard({ botId, threadId, message, hideNote = false }: { botId: string; color?: Bot["color"]; threadId: string; message: Message; hideNote?: boolean }) {
   const connector = message.connector!;
+  const elsewhere = useOtherDevice();
   const answerFailed = useAnswerFailed();
   const gone = connector.dismissed || connector.superseded;
   const isMcp = connector.source === "mcp";
@@ -106,7 +109,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
 
   if (gone) return null;
 
-  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug, forBot: connector.status !== "connected" });
+  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug, forBot: connector.status !== "connected" }, elsewhere ?? undefined);
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 
@@ -114,7 +117,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
     if (!listing || !connectsInOneClick(listing)) { openApp(); return; }
-    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) });
+    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) }, elsewhere?.id ?? THIS_DEVICE);
     if (!started) notSent(() => {});
   };
 

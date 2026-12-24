@@ -5,9 +5,11 @@ import { connectorDescription } from "@/lib/app-catalog";
 import { loadAppListings } from "@/lib/app-listings";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
+import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import { listLogins } from "@/lib/logins";
 import { useMcpServers } from "@/lib/mcp-servers";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId } from "../../../../../packages/shared/app-tokens";
 import type { AppListing } from "../../../../../packages/shared/connected-apps";
@@ -30,7 +32,7 @@ const READY_WAIT_MS = 1_200;
 const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 
 // what the last open learned, so the next one draws its first frame with it instead of filling in
-const memory: { hosted: HostedConnections | null; onePassword: OnePasswordStatus | null } = { hosted: null, onePassword: null };
+const memory = { hosted: new Map<string, HostedConnections>(), onePassword: new Map<string, OnePasswordStatus>() };
 // a row keeps the place it was first drawn in for the whole session, whichever source answers later
 const rowOrder = new Map<string, number>();
 
@@ -55,7 +57,7 @@ export function prepareConnectApps(): Promise<void> {
     loadAppListings().then((listings) => icons(listings.map(listingEntry))),
     preloadConnectedApps(),
     prefetchRemoteApps(),
-    memory.onePassword ? null : listLogins().then((answer) => { memory.onePassword ??= answer.onePassword ?? { connected: false }; }),
+    memory.onePassword.has(THIS_DEVICE) ? null : listLogins().then((answer) => { if (!memory.onePassword.has(THIS_DEVICE)) memory.onePassword.set(THIS_DEVICE, answer.onePassword ?? { connected: false }); }),
   ]).then(() => {});
 }
 
@@ -93,13 +95,15 @@ export interface Apps {
 /** Every app the window lists, whichever system connects it, and where each stands. */
 export function useApps({ forBot, open, openServers }: { forBot: boolean; open: (id: string) => void; openServers: () => void }): Apps {
   const { state } = useStore();
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const request = useDeviceApi();
   const connections = useAppConnections();
   const tokens = useTokenApps();
   const mailboxes = useMailboxes();
   const remote = useRemoteApps({ needsPanel: () => window.duskDesktop?.remoteClient?.active === true, openPanel: openServers });
   const mcpServers = useMcpServers().servers;
-  const [hosted, setHosted] = useState<HostedConnections | null>(() => memory.hosted);
-  const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => memory.onePassword);
+  const [hosted, setHosted] = useState<HostedConnections | null>(() => memory.hosted.get(device) ?? null);
+  const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => memory.onePassword.get(device) ?? null);
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   const [waited, setWaited] = useState(false);
 
@@ -108,14 +112,14 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (hosted) memory.hosted = hosted;
-    if (onePassword) memory.onePassword = onePassword;
-  }, [hosted, onePassword]);
+    if (hosted) memory.hosted.set(device, hosted);
+    if (onePassword) memory.onePassword.set(device, onePassword);
+  }, [device, hosted, onePassword]);
   useEffect(() => {
     let alive = true;
-    listLogins().then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); }).catch(() => { if (alive) setOnePassword(null); });
+    listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); }).catch(() => { if (alive) setOnePassword(null); });
     return () => { alive = false; };
-  }, []);
+  }, [request]);
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
   const ready = (connections.ready && remote.settled && mcpServers !== null) || waited;

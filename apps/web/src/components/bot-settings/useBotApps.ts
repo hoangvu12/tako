@@ -82,7 +82,7 @@ export function useBotApps(bot: Bot): BotApps {
   const [mailbox, setMailbox] = useState<{ deviceId: string; email: EmailStatus } | null>(null);
   useEffect(() => {
     let alive = true;
-    void preloadConnectedApps();
+    void preloadConnectedApps({ device: deviceId });
     void loadAppCards().then((found) => { if (alive) setCards(found); });
     apiOf(deviceId)<EmailStatus>("/api/email").then((email) => { if (alive) setMailbox({ deviceId, email }); }).catch(() => {});
     return () => { alive = false; };

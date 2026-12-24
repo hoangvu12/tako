@@ -21,7 +21,9 @@ import { mcpServersRead, updateMcpServers } from "@/lib/mcp-servers";
 import { ownServerHint } from "@/lib/own-mcp-servers";
 import { completeMcpSignIn, mcpSignInLink, runMcpSignIn, type McpSignInStatus } from "@/lib/mcp-sign-in";
 import { listenLiveFrames } from "@/lib/live-events";
-import { api, useStore } from "@/state/store";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useStore } from "@/state/store";
 
 import { askConfirm } from "./ConfirmDialog";
 import { McpAppsSwitch } from "./McpAppsSwitch";
@@ -122,6 +124,8 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
   refreshKey?: number;
 } = {}) {
   const { state: store, dispatch } = useStore();
+  const request = useDeviceApi();
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const botName = (id: string) => store.bots?.find((bot) => bot.id === id)?.name ?? id;
   const [servers, setServers] = useState<McpServerListing[] | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -154,14 +158,14 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
 
   const listed = (next: McpServerListing[] | undefined) => {
     setServers(next ?? []);
-    updateMcpServers(next ?? []);
+    updateMcpServers(next ?? [], device);
     return next ?? [];
   };
   const read = useCallback((answer: { servers?: McpServerListing[]; own?: OwnMcpServerRow[] }) => {
     setServers(answer.servers ?? []);
     setOwn(answer.own ?? []);
-    mcpServersRead(answer);
-  }, []);
+    mcpServersRead(answer, device);
+  }, [device]);
   const forgetProbe = (name: string) => setProbe((current) => {
     const next = { ...current };
     delete next[name];
@@ -172,7 +176,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     const generation = ++loadGeneration.current;
     setBusy("load");
     setError(null);
-    return api("/api/mcp/servers")
+    return request("/api/mcp/servers")
       .then((result) => {
         if (generation === loadGeneration.current) read(result);
       })
@@ -182,7 +186,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
       .finally(() => {
         if (generation === loadGeneration.current) setBusy(null);
       });
-  }, [read]);
+  }, [request, read]);
 
   useEffect(() => {
     mounted.current = true;
@@ -196,7 +200,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     const refresh = () => {
       if (busyNow.current !== null) return;
       const generation = loadGeneration.current;
-      void api("/api/mcp/servers").then((result) => {
+      void request("/api/mcp/servers").then((result) => {
         if (!mounted.current || busyNow.current !== null || generation !== loadGeneration.current) return;
         read(result);
       }).catch(() => {});
@@ -205,7 +209,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
       onFrame: (frame) => { if (frame.kind === "mcp.changed") refresh(); },
       onMissedFrames: refresh,
     });
-  }, [read]);
+  }, [request, read]);
 
   const closeEditor = () => { setEditing(null); setFixingKeys(false); };
   const openEditor = (name: string | "new", keys = false) => {
@@ -244,10 +248,10 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
   /** Tests a server and turns it on when it answers; what it said stays on its row. `saved`: it was just saved. */
   const connect = async (name: string, saved = false): Promise<ProbeResult | null> => {
     let result = await runTest(name, true, async (signal) => {
-      const tested = await toolsCheck(name, api, signal);
+      const tested = await toolsCheck(name, request, signal);
       if (!tested.ok) return tested;
       try {
-        listed((await api(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }), signal })).servers);
+        listed((await request(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }), signal })).servers);
         switchedOn.current[name] = Date.now();
         return tested;
       } catch (cause) {
@@ -274,11 +278,11 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
         const body = item.ownKey
           ? { ...item.body, headers: Object.fromEntries(Object.keys(item.body.headers ?? {}).map((name) => [name, ""])) }
           : item.body;
-        latest = listed((await api("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: item.name, ...body }) })).servers);
+        latest = listed((await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: item.name, ...body }) })).servers);
         if (item.ownKey) {
-          await api("/api/team/connection-scopes", { method: "PUT", body: JSON.stringify({ kind: "mcp", id: item.name, scope: "person" }) });
-          await api(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: item.ownKey, url: body.url }) });
-          latest = listed((await api(`/api/mcp/servers/${encodeURIComponent(item.name)}`, {
+          await request("/api/team/connection-scopes", { method: "PUT", body: JSON.stringify({ kind: "mcp", id: item.name, scope: "person" }) });
+          await request(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: item.ownKey, url: body.url }) });
+          latest = listed((await request(`/api/mcp/servers/${encodeURIComponent(item.name)}`, {
             method: "PUT", body: JSON.stringify({ ...body, enabled: false }),
           })).servers);
         }
@@ -307,7 +311,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
       let body = item.body;
       let ownKey: string | undefined;
       if (store.config?.team && existing.scope !== "team" && typeof body.url === "string" && !body.oauth) {
-        const connections = await api("/api/team/my-connections");
+        const connections = await request("/api/team/my-connections");
         if (connections.mcp.some((connection: { name: string }) => connection.name === item.name)) {
           const headers = (body.headers ?? {}) as Record<string, string | true>;
           if (Object.keys(headers).length > 1) {
@@ -318,8 +322,8 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
           body = { ...body, headers: Object.fromEntries(Object.keys(headers).map((name) => [name, ""])) };
         }
       }
-      listed((await api(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...body, enabled: existing.enabled }) })).servers);
-      if (ownKey) await api(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: ownKey, url: body.url }) });
+      listed((await request(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...body, enabled: existing.enabled }) })).servers);
+      if (ownKey) await request(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: ownKey, url: body.url }) });
       closeEditor();
     } catch (cause) {
       setError(friendlyError(cause));
@@ -345,7 +349,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     loadGeneration.current += 1;
     setError(null);
     try {
-      listed((await api(`/api/mcp/servers/${server.name}`, {
+      listed((await request(`/api/mcp/servers/${server.name}`, {
         method: "PATCH",
         body: JSON.stringify({ enabled: !server.enabled }),
       })).servers);
@@ -362,7 +366,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
   };
 
   const test = async (server: McpServerListing) => {
-    const result = await runTest(server.name, false, (signal) => toolsCheck(server.name, api, signal));
+    const result = await runTest(server.name, false, (signal) => toolsCheck(server.name, request, signal));
     if (result) setProbe((current) => ({ ...current, [server.name]: result }));
   };
 
@@ -379,7 +383,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     forgetProbe(server.name);
     const hosted = hostedOf(server);
     try {
-      const result = await runMcpSignIn(server.name, { api, open: openExternalLink, signal: controller.signal, onStarted: (status, complete) => {
+      const result = await runMcpSignIn(server.name, { api: request, open: openExternalLink, signal: controller.signal, onStarted: (status, complete) => {
         setSignInFlow(status);
         signInComplete.current = complete;
       } });
@@ -387,11 +391,11 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
       if (result.phase === "succeeded" && "source" in server) return;
       if (result.phase === "succeeded") {
         setSignInFlow({ ...result, flowId: null, authorizationUrl: null });
-        const tested = hosted ? await signedInToolsCheck(server.name, api, controller.signal, hosted.label) : await toolsCheck(server.name, api, controller.signal);
+        const tested = hosted ? await signedInToolsCheck(server.name, request, controller.signal, hosted.label) : await toolsCheck(server.name, request, controller.signal);
         if (controller.signal.aborted || !mounted.current) return;
         setProbe((current) => ({ ...current, [server.name]: tested }));
         if (!tested.ok) return;
-        const enabled = await api(`/api/mcp/servers/${server.name}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) });
+        const enabled = await request(`/api/mcp/servers/${server.name}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) });
         if (!mounted.current) return;
         listed(enabled.servers);
         if (hosted) setNotice({ key: "hostedMcp.connected", params: { service: hosted.label } });
@@ -426,7 +430,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     let added: McpServerListing | undefined;
     try {
       const name = hostedServerName(app, servers);
-      const result = await api("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name, type: "http", url: app.url, enabled: false }) });
+      const result = await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name, type: "http", url: app.url, enabled: false }) });
       if (!mounted.current) return;
       added = listed(result.servers).find((server: McpServerListing) => server.name === name && hostedOf(server) === app);
       if (!added) throw new Error(t("hostedMcp.setupFailed", { service: app.label }));
@@ -442,7 +446,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     setCompletingSignIn(true);
     setCallbackError(null);
     try {
-      const result = await completeMcpSignIn(signingIn, signInFlow.flowId, callbackUrl, api);
+      const result = await completeMcpSignIn(signingIn, signInFlow.flowId, callbackUrl, request);
       if (signInAbort.current === controller) signInComplete.current?.(result);
     } catch (cause) {
       if (signInAbort.current === controller) setCallbackError(friendlyError(cause));
@@ -460,9 +464,9 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     forgetProbe(server.name);
     try {
       if (hostedOf(server)) {
-        listed((await api(`/api/mcp/servers/${server.name}`, { method: "PATCH", body: JSON.stringify({ enabled: false }) })).servers);
+        listed((await request(`/api/mcp/servers/${server.name}`, { method: "PATCH", body: JSON.stringify({ enabled: false }) })).servers);
       }
-      read(await api(`/api/mcp/servers/${server.name}/sign-out`, { method: "POST" }));
+      read(await request(`/api/mcp/servers/${server.name}/sign-out`, { method: "POST" }));
     } catch (cause) {
       const message = friendlyError(cause);
       if (card) setCardFailure({ id: card.id, message }); else setError(message);
@@ -479,7 +483,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     loadGeneration.current += 1;
     setError(null);
     try {
-      listed((await api(`/api/mcp/servers/${server.name}`, { method: "DELETE" })).servers);
+      listed((await request(`/api/mcp/servers/${server.name}`, { method: "DELETE" })).servers);
       forgetProbe(server.name);
       if (editing === server.name) closeEditor();
     } catch (cause) {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
 import { loadAppActions } from "@/lib/app-listings";
+import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
 import type { LocaleKey } from "@/locales";
 import type { AppActionListing, AppEffect } from "../../../../../packages/shared/connected-apps";
 import { Pill } from "./AppRow";
@@ -17,6 +19,7 @@ const SHOWN = 12;
 
 /** What bots can do with an app: one folded line with its count, opening to a search and the list. */
 export function AppAbilities({ app, name }: { app: string; name: string }) {
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [actions, setActions] = useState<AppActionListing[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
@@ -25,9 +28,9 @@ export function AppAbilities({ app, name }: { app: string; name: string }) {
   useEffect(() => {
     let alive = true;
     setFailed(false);
-    loadAppActions(app).then((found) => { if (alive) setActions(found); }, () => { if (alive) setFailed(true); });
+    loadAppActions(app, device).then((found) => { if (alive) setActions(found); }, () => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [app, tries]);
+  }, [app, device, tries]);
   if (failed) {
     return (
       <Group tight>

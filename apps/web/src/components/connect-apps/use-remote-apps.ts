@@ -4,7 +4,9 @@ import { api } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
 import { runMcpSignIn } from "@/lib/mcp-sign-in";
 import { updateMcpServers } from "@/lib/mcp-servers";
+import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { whenServerHas } from "@/lib/server-compat";
 import type { DirectoryAnswer, DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import { isRemoteMcpListing, type McpServerListing, type RemoteMcpListing } from "../mcp-draft";
@@ -16,7 +18,7 @@ let directory: Promise<DirectoryApp[]> | null = null;
 // kept across opens, so the window's first frame already has them
 let directoryApps: DirectoryApp[] | null = null;
 let directoryFailed = false;
-let serverList: McpServerListing[] | null = null;
+const serverLists = new Map<string, McpServerListing[]>();
 
 /** The vendors' own MCP servers the directory kept, read once per session. */
 function loadRemoteApps(): Promise<DirectoryApp[]> {
@@ -30,7 +32,7 @@ function loadRemoteApps(): Promise<DirectoryApp[]> {
 export function prefetchRemoteApps(): Promise<unknown> {
   return Promise.allSettled([
     loadRemoteApps(),
-    serverList ? null : api("/api/mcp/servers").then((answer) => { serverList ??= answer.servers ?? []; }),
+    serverLists.has(THIS_DEVICE) ? null : api("/api/mcp/servers").then((answer) => { if (!serverLists.has(THIS_DEVICE)) serverLists.set(THIS_DEVICE, answer.servers ?? []); }),
   ]);
 }
 
@@ -101,10 +103,12 @@ export interface RemoteApps {
 /** Adds the vendor's server and signs in with the person's own account, the same flow as Add MCP server's Sign in.
  * `needsPanel`: a remote browser pastes the callback back, which only the MCP servers page can take. */
 export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: () => void }): RemoteApps {
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const request = useDeviceApi();
   const [apps, setApps] = useState<DirectoryApp[]>(() => directoryApps ?? []);
   const [appsSettled, setAppsSettled] = useState(() => directoryApps !== null);
-  const [servers, setServersNow] = useState<McpServerListing[] | null>(() => serverList);
-  const setServers = useCallback((next: McpServerListing[]) => { serverList = next; setServersNow(next); }, []);
+  const [servers, setServersNow] = useState<McpServerListing[] | null>(() => serverLists.get(device) ?? null);
+  const setServers = useCallback((next: McpServerListing[]) => { serverLists.set(device, next); setServersNow(next); }, [device]);
   const [busy, setBusy] = useState<Record<string, true>>({});
   const [stalled, setStalled] = useState<Record<string, true>>({});
   const stalledIds = useRef(new Set<string>());
@@ -115,18 +119,18 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
 
   const listed = useCallback((next: McpServerListing[] | undefined) => {
     setServers(next ?? []);
-    updateMcpServers(next ?? []);
+    updateMcpServers(next ?? [], device);
     return next ?? [];
-  }, [setServers]);
-  const reload = useCallback(() => api("/api/mcp/servers").then((answer) => listed(answer.servers)), [listed]);
+  }, [setServers, device]);
+  const reload = useCallback(() => request("/api/mcp/servers").then((answer) => listed(answer.servers)), [request, listed]);
 
   useEffect(() => {
     let alive = true;
     loadRemoteApps().then((list) => { if (alive) setApps(list); }).catch(() => {}).finally(() => { if (alive) setAppsSettled(true); });
-    api("/api/mcp/servers").then((answer) => { if (alive) setServers(answer.servers ?? []); }).catch(() => { if (alive) setServers([]); });
+    request("/api/mcp/servers").then((answer) => { if (alive) setServers(answer.servers ?? []); }).catch(() => { if (alive) setServers([]); });
     const running = signIns.current;
     return () => { alive = false; for (const controller of running.values()) controller.abort(); running.clear(); };
-  }, [setServers]);
+  }, [setServers, request]);
 
   const serversOf = (app: DirectoryApp) => (servers ?? []).filter((server): server is RemoteMcpListing =>
     isRemoteMcpListing(server) && server.type === "http" && sameEndpoint(server.url, app.url!));
@@ -174,18 +178,18 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
       const name = server?.name ?? freeServerName(app.id, servers ?? []);
       if (!server) {
         const account = target.account?.trim().slice(0, 64);
-        const added = listed((await api("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name, type: "http", url: app.url, enabled: app.auth === "none", ...(account ? { account } : {}) }) })).servers);
+        const added = listed((await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name, type: "http", url: app.url, enabled: app.auth === "none", ...(account ? { account } : {}) }) })).servers);
         server = added.find((entry): entry is RemoteMcpListing => entry.name === name && isRemoteMcpListing(entry));
         if (!server) throw new Error(t("hostedMcp.setupFailed", { service: app.label }));
       }
       if (app.auth === "oauth" && server.auth !== "signed-in") {
         if (latest.current.needsPanel()) { latest.current.openPanel(); return; }
-        const result = await runMcpSignIn(name, { api, open: openExternalLink, signal: controller.signal });
+        const result = await runMcpSignIn(name, { api: request, open: openExternalLink, signal: controller.signal });
         if (gaveUp) throw new Error(t("mcp.auth.failed"));
         if (result.phase === "cancelled" || controller.signal.aborted) return;
         if (result.phase !== "succeeded") throw new Error(result.message || t("mcp.auth.failed"));
       }
-      if (!server.enabled || app.auth === "oauth") listed((await api(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) })).servers);
+      if (!server.enabled || app.auth === "oauth") listed((await request(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) })).servers);
     } catch (cause) {
       if (!controller.signal.aborted || gaveUp) setError(friendlyError(cause));
       void reload().catch(() => {});
@@ -209,7 +213,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
   };
 
   const disconnect = async (server: string) => {
-    listed((await api(`/api/mcp/servers/${encodeURIComponent(server)}`, { method: "DELETE" })).servers);
+    listed((await request(`/api/mcp/servers/${encodeURIComponent(server)}`, { method: "DELETE" })).servers);
   };
 
   const byId = new Map(apps.map((app) => [app.id, app]));

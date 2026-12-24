@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api } from "@/state/store";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { EmailAccountView, EmailStatus } from "../../../../../packages/shared/email";
 
 const GMAIL_ADDRESS = /@(gmail|googlemail)\.com$/i;
-let remembered: EmailStatus | null = null;
+const remembered = new Map<string, EmailStatus>();
 
 export interface Mailboxes {
   status: EmailStatus | null;
@@ -17,14 +18,16 @@ export const gmailBoxes = (accounts: readonly EmailAccountView[]): EmailAccountV
 
 /** The mailboxes connected to Tako's own Email, which are Gmail's too when they are Gmail addresses. */
 export function useMailboxes(): Mailboxes {
-  const [status, setStatus] = useState<EmailStatus | null>(() => remembered);
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const request = useDeviceApi();
+  const [status, setStatus] = useState<EmailStatus | null>(() => remembered.get(device) ?? null);
   const [failed, setFailed] = useState(false);
   const show = useCallback((next: EmailStatus) => {
-    remembered = next;
+    remembered.set(device, next);
     setStatus(next);
     setFailed(false);
-  }, []);
-  const reload = useCallback(() => api<EmailStatus>("/api/email").then(show, () => setFailed(true)), [show]);
+  }, [device]);
+  const reload = useCallback(() => request<EmailStatus>("/api/email").then(show, () => setFailed(true)), [request, show]);
   useEffect(() => { void reload(); }, [reload]);
   return { status, failed, reload, show };
 }

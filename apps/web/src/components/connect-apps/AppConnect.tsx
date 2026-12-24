@@ -3,6 +3,8 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNod
 import { reopenAppSignIn, sendAppSignInAddress, signInProblem, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
 import { connectWithKey } from "@/lib/connected-apps";
 import { t } from "@/lib/i18n";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { AppFieldsForm, HelpText } from "./app-fields";
@@ -94,6 +96,7 @@ function KeyHelp({ text }: { text: string }) {
 function KeyForm({ listing, target, onDone }: { listing: AppListing; target: ConnectTarget; onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const way = keyWay(listing);
   if (!way) return null;
   if (phoneApp()) return <Note>{t("connectApps.key.onComputer", { name: listing.label })}</Note>;
@@ -102,7 +105,7 @@ function KeyForm({ listing, target, onDone }: { listing: AppListing; target: Con
     setProblem(null);
     const { app: _app, ...request } = requestOf(listing, target);
     try {
-      await connectWithKey(listing.id, { values, ...request });
+      await connectWithKey(listing.id, { values, ...request }, device);
       onDone?.();
     } catch (cause) {
       setProblem(signInProblem(cause));

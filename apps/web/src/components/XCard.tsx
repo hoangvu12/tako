@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 
-import { api, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
+import { useBotDeviceConfigSaver } from "@/lib/config-saver";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
-import { looksLikeKey, saveCredential, tregVerdict } from "./keys/key-save";
+import { keyEntry } from "./keys/key-catalog";
+import { looksLikeKey, tregVerdict } from "./keys/key-save";
 import { Pill } from "./connect-apps/AppRow";
 import { AccountRow, FormField, SubmitRow } from "./connect-apps/detail-kit";
 import { Group } from "./connect-apps/window-parts";
 import { friendlyError } from "@/lib/plain-error";
 
 const TREG_URL = "https://treg.to";
+const TREG = keyEntry("treg").target!;
 
 export function XCard() {
   const { state, dispatch } = useStore();
+  const request = useDeviceApi();
+  const { saveKey } = useBotDeviceConfigSaver(dispatch);
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +32,7 @@ export function XCard() {
     setBusy("test");
     setVerdict(null);
     try {
-      const result = await api("/api/keys/test", { method: "POST", body: JSON.stringify({ provider: "treg" }) });
+      const result = await request("/api/keys/test", { method: "POST", body: JSON.stringify({ provider: "treg" }) });
       if (mounted.current) setVerdict(tregVerdict(result));
     } catch (cause) {
       if (mounted.current) setVerdict(friendlyError(cause));
@@ -43,7 +49,7 @@ export function XCard() {
     setError(null);
     setVerdict(null);
     try {
-      dispatch({ type: "configStatus", config: await saveCredential("treg", value, !ownConfigured) });
+      await saveKey(TREG.slot, value, TREG.patch(value, !ownConfigured));
       if (!mounted.current) return;
       setKey("");
       await test();
@@ -56,7 +62,7 @@ export function XCard() {
 
   const remove = async () => {
     setVerdict(null);
-    dispatch({ type: "configStatus", config: await saveCredential("treg", "", false) });
+    await saveKey(TREG.slot, "", TREG.patch("", false));
   };
 
   useEffect(() => {

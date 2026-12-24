@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 import { ApiError, snapshotArrays } from "@/state/api";
-import { api } from "@/state/store";
 import { lacksAdminScope, unlessRefused } from "@/lib/admin-scope";
+import { apiOf } from "@/lib/device-api";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
 
 export type ConnectedAppsState = "unread" | "ready" | "home-offline" | "failed" | "refused";
@@ -11,47 +13,54 @@ export interface ConnectedApps { state: ConnectedAppsState; accounts: ConnectedA
 const ROUTE = "/api/connectors/accounts";
 const FRESH_MS = 30_000;
 
-let current: ConnectedApps = { state: "unread", accounts: [] };
-let readAt = 0;
-let request: Promise<ConnectedApps> | null = null;
+interface Kept { current: ConnectedApps; readAt: number; request: Promise<ConnectedApps> | null }
+const kept = new Map<string, Kept>();
 const watchers = new Set<() => void>();
 
-function publish(next: ConnectedApps): ConnectedApps {
-  current = next;
+function keptOf(device: string): Kept {
+  const found = kept.get(device) ?? { current: { state: "unread", accounts: [] }, readAt: 0, request: null };
+  kept.set(device, found);
+  return found;
+}
+
+function publish(next: ConnectedApps, device: string): ConnectedApps {
+  keptOf(device).current = next;
   for (const watch of Array.from(watchers)) watch();
   return next;
 }
 
 export const homeIsOffline = (cause: unknown): boolean => cause instanceof ApiError && cause.body?.code === "home_offline";
 
-export function noteConnectedAccounts(accounts: ConnectedAccount[]): ConnectedApps {
-  readAt = Date.now();
-  return publish({ state: "ready", accounts });
+export function noteConnectedAccounts(accounts: ConnectedAccount[], device = THIS_DEVICE): ConnectedApps {
+  keptOf(device).readAt = Date.now();
+  return publish({ state: "ready", accounts }, device);
 }
 
-export function noteConnectedAccount(account: ConnectedAccount): ConnectedApps {
+export function noteConnectedAccount(account: ConnectedAccount, device = THIS_DEVICE): ConnectedApps {
+  const { accounts } = keptOf(device).current;
   const { id } = account;
-  const known = current.accounts.some((one) => one.id === id);
-  return noteConnectedAccounts(known ? current.accounts.map((one) => one.id === id ? account : one) : [...current.accounts, account]);
+  const known = accounts.some((one) => one.id === id);
+  return noteConnectedAccounts(known ? accounts.map((one) => one.id === id ? account : one) : [...accounts, account], device);
 }
 
-export function preloadConnectedApps(force = false, background = false): Promise<ConnectedApps> {
-  if (!force && current.state === "ready" && Date.now() - readAt < FRESH_MS) return Promise.resolve(current);
-  request ??= unlessRefused<{ accounts: ConnectedAccount[] } | null>(ROUTE, () => api(ROUTE, background ? { background: true } : undefined), null)
-    .then((answer) => answer ? noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts) : publish({ state: "refused", accounts: [] }))
-    .catch((cause: unknown) => publish({ state: homeIsOffline(cause) ? "home-offline" : lacksAdminScope(cause) ? "refused" : "failed", accounts: current.accounts }))
-    .finally(() => { request = null; });
-  return request;
+export function preloadConnectedApps({ force = false, background = false, device = THIS_DEVICE } = {}): Promise<ConnectedApps> {
+  const mine = keptOf(device);
+  if (!force && mine.current.state === "ready" && Date.now() - mine.readAt < FRESH_MS) return Promise.resolve(mine.current);
+  mine.request ??= unlessRefused<{ accounts: ConnectedAccount[] } | null>(`${device}${ROUTE}`, () => apiOf(device)(ROUTE, background ? { background: true } : undefined), null)
+    .then((answer) => answer ? noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts, device) : publish({ state: "refused", accounts: [] }, device))
+    .catch((cause: unknown) => publish({ state: homeIsOffline(cause) ? "home-offline" : lacksAdminScope(cause) ? "refused" : "failed", accounts: mine.current.accounts }, device))
+    .finally(() => { mine.request = null; });
+  return mine.request;
 }
 
-export async function disconnectAccount(id: string): Promise<void> {
-  const answer = await api<{ accounts: ConnectedAccount[] }>(`${ROUTE}/${encodeURIComponent(id)}`, { method: "DELETE" });
-  noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts);
+export async function disconnectAccount(id: string, device: string): Promise<void> {
+  const answer = await apiOf(device)<{ accounts: ConnectedAccount[] }>(`${ROUTE}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts, device);
 }
 
-export async function connectWithKey(app: string, how: { values: Record<string, unknown>; label?: string; replaces?: string }): Promise<ConnectedAccount> {
-  const { account } = await api<{ account: ConnectedAccount }>(`/api/connectors/apps/${encodeURIComponent(app)}/key`, { method: "POST", body: JSON.stringify(how) });
-  noteConnectedAccount(account);
+export async function connectWithKey(app: string, how: { values: Record<string, unknown>; label?: string; replaces?: string }, device: string): Promise<ConnectedAccount> {
+  const { account } = await apiOf(device)<{ account: ConnectedAccount }>(`/api/connectors/apps/${encodeURIComponent(app)}/key`, { method: "POST", body: JSON.stringify(how) });
+  noteConnectedAccount(account, device);
   return account;
 }
 
@@ -59,10 +68,11 @@ const subscribe = (watch: () => void) => {
   watchers.add(watch);
   return () => { watchers.delete(watch); };
 };
-const snapshot = () => current;
 
-export const connectedAppsNow = snapshot;
+/** The accounts of the device whose bot or settings this is drawn for. */
 export function useConnectedApps(): ConnectedApps {
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const snapshot = () => keptOf(device).current;
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { api } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { EMAIL_ACCOUNTS_MAX, type EmailConnectAnswer, type EmailServerFields, type EmailStatus } from "../../../../packages/shared/email";
 import { Pill } from "./connect-apps/AppRow";
 import { AccountRow, AddRow, FormField, Note, SubmitRow } from "./connect-apps/detail-kit";
@@ -30,6 +30,7 @@ export function EmailServerInputs({ value, onChange, className }: { value: Email
  * password form and lists the Gmail addresses only. */
 export function EmailCard({ mailboxes, guided = false }: { mailboxes: Mailboxes; guided?: boolean }) {
   const { status, failed, reload, show } = mailboxes;
+  const request = useDeviceApi();
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState("");
@@ -45,7 +46,7 @@ export function EmailCard({ mailboxes, guided = false }: { mailboxes: Mailboxes;
     setError(null);
     setDone(null);
     try {
-      const answer = await api<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ address: address.trim(), password, ...server }) });
+      const answer = await request<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ address: address.trim(), password, ...server }) });
       if (!answer.ok) {
         setError(answer.error);
         if (answer.needsServer) setNeedsServer(true);
@@ -82,7 +83,7 @@ export function EmailCard({ mailboxes, guided = false }: { mailboxes: Mailboxes;
           {accounts.map((account) => (
             <AccountRow key={account.address} name={account.address} hint={account.problem ?? t(account.smtpHost ? "connectApps.email.readsAndSends" : "connectApps.email.readsOnly")}
               tone={account.problem || !account.smtpHost ? "warn" : undefined} leaving={t("connectApps.email.leaving")} disconnectLabel={t("email.disconnect", { address: account.address })}
-              onDisconnect={async () => { setDone(null); show(await api<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
+              onDisconnect={async () => { setDone(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
           ))}
           {!adding && <AddRow name={t("email.addAnother")} hint={t("connectApps.email.count", { count: status.accounts.length, max: EMAIL_ACCOUNTS_MAX })} busy={full} onAdd={() => { setAdding(true); setError(null); setDone(null); }} />}
         </Group>

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-import { api } from "@/state/store";
+import { apiOf } from "@/lib/device-api";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import { externalOpener } from "@/lib/app-links";
 import { homeIsOffline, noteConnectedAccount } from "@/lib/connected-apps";
 import { opensPagesExternally } from "@/lib/connector-oauth";
@@ -25,6 +27,8 @@ export interface AppSignInRequest {
 
 export interface AppSignInFlow {
   request: AppSignInRequest;
+  /** The device that keeps the account: every step of the sign-in is asked of it. */
+  device: string;
   step: "opening" | "waiting" | "finishing" | "connected" | "failed";
   askAddress: boolean;
   popupBlocked: boolean;
@@ -33,7 +37,7 @@ export interface AppSignInFlow {
 }
 
 interface SignInStart { handle: string; url: string; page: string }
-interface Attempt extends SignInStart { since: number }
+interface Attempt extends SignInStart { since: number; device: string }
 
 let flow: AppSignInFlow | null = null;
 let attempt: Attempt | null = null;
@@ -56,15 +60,18 @@ function keep(): void {
 
 const place = (): "desktop" | "phone" | "browser" => opensPagesExternally() ? "desktop" : externalOpener() ? "phone" : "browser";
 
+/** The one-button page answers on this device only; another device's sign-in goes to the app itself, and its address is pasted. */
+const takesCodeItself = (device: string) => place() === "browser" || (place() === "desktop" && device === THIS_DEVICE);
+
 const openWindow = (url: string) => window.open(url, "dusk-app-sign-in", "popup,width=520,height=720");
 
-function addressToOpen(start: SignInStart, page: "one-button" | "provider"): string | null {
-  if (place() !== "desktop" || page === "provider") return mcpSignInLink(start.url);
+function addressToOpen(start: Attempt, page: "one-button" | "provider"): string | null {
+  if (place() !== "desktop" || page === "provider" || start.device !== THIS_DEVICE) return mcpSignInLink(start.url);
   const oneButton = new URL(start.page, window.location.origin);
   return oneButton.protocol === "https:" || oneButton.protocol === "http:" ? oneButton.href : null;
 }
 
-async function openPage(start: SignInStart, page: "one-button" | "provider"): Promise<boolean> {
+async function openPage(start: Attempt, page: "one-button" | "provider"): Promise<boolean> {
   const address = addressToOpen(start, page);
   if (!address) throw new Error(t("connectors.invalidAuthorizationUrl"));
   const external = externalOpener();
@@ -87,7 +94,7 @@ function settle(step: "connected" | "failed", part: Partial<AppSignInFlow>): voi
 
 function take(answer: AppSignIn): void {
   if (answer.status === "connected") {
-    noteConnectedAccount(answer.account);
+    noteConnectedAccount(answer.account, attempt?.device);
     settle("connected", { account: answer.account });
   } else if (answer.status === "failed") settle("failed", { problem: friendlyError(new Error(answer.message)) });
 }
@@ -99,7 +106,7 @@ async function finish(body: { code: string } | { address: string }): Promise<voi
   if (!mine || flow?.step === "finishing") return;
   update({ step: "finishing", problem: undefined });
   try {
-    const answer = await api<AppSignIn>(`/api/connectors/sign-ins/${encodeURIComponent(mine.handle)}`, { method: "POST", body: JSON.stringify(body) });
+    const answer = await apiOf(mine.device)<AppSignIn>(`/api/connectors/sign-ins/${encodeURIComponent(mine.handle)}`, { method: "POST", body: JSON.stringify(body) });
     if (attempt !== mine) return;
     if (answer.status === "waiting") update({ step: "waiting" });
     else take(answer);
@@ -118,7 +125,7 @@ function wait(mine: Attempt): void {
     if (popup?.closed && !flow.askAddress) update({ askAddress: true });
     reading = true;
     try {
-      const answer = await api<AppSignIn>(`/api/connectors/sign-ins/${encodeURIComponent(mine.handle)}`);
+      const answer = await apiOf(mine.device)<AppSignIn>(`/api/connectors/sign-ins/${encodeURIComponent(mine.handle)}`);
       if (attempt === mine && flow?.step === "waiting") take(answer);
     } catch {} finally { reading = false; }
   };
@@ -150,20 +157,20 @@ function wait(mine: Attempt): void {
 }
 
 /** Call it from the click itself: a browser opens a window only then. */
-export async function startAppSignIn(request: AppSignInRequest): Promise<boolean> {
+export async function startAppSignIn(request: AppSignInRequest, device: string): Promise<boolean> {
   cancelAppSignIn();
   if (place() === "browser") popup = openWindow("");
-  const mine: AppSignInFlow = { request, step: "opening", askAddress: false, popupBlocked: false };
+  const mine: AppSignInFlow = { request, device, step: "opening", askAddress: false, popupBlocked: false };
   show(mine);
   const { app, ...body } = request;
   try {
-    const start = await api<SignInStart>(`/api/connectors/apps/${encodeURIComponent(app)}/sign-in`, { method: "POST", body: JSON.stringify(body) });
+    const start = await apiOf(device)<SignInStart>(`/api/connectors/apps/${encodeURIComponent(app)}/sign-in`, { method: "POST", body: JSON.stringify(body) });
     if (flow !== mine) return true;
-    const started = { ...start, since: Date.now() };
+    const started = { ...start, device, since: Date.now() };
     attempt = started;
-    const opened = await openPage(start, "one-button");
+    const opened = await openPage(started, "one-button");
     if (attempt !== started) return true;
-    show({ ...mine, step: "waiting", popupBlocked: !opened, askAddress: place() === "phone" });
+    show({ ...mine, step: "waiting", popupBlocked: !opened, askAddress: !takesCodeItself(device) });
     keep();
     wait(started);
     return true;
@@ -203,7 +210,7 @@ function resumeAfterReload(): void {
     const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as { attempt: Attempt; app: string; label?: string; replaces?: string } | null;
     if (!kept || Date.now() - kept.attempt.since >= SIGN_IN_MS) return;
     attempt = kept.attempt;
-    flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}) }, step: "waiting", askAddress: true, popupBlocked: false };
+    flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}) }, device: kept.attempt.device, step: "waiting", askAddress: true, popupBlocked: false };
     wait(kept.attempt);
   } catch {}
 }
@@ -219,8 +226,11 @@ const subscribe = (watch: () => void) => {
 };
 const snapshot = () => flow;
 
+/** The sign-in under way on the device whose bot or settings this is drawn for. */
 export function useAppSignIn(): AppSignInFlow | null {
-  return useSyncExternalStore(subscribe, snapshot, snapshot);
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const shown = useSyncExternalStore(subscribe, snapshot, snapshot);
+  return shown?.device === device ? shown : null;
 }
 
 export function clearSettledSignIn(): void {

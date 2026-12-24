@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { connectOnePassword, disconnectOnePassword, refreshOnePassword } from "@/lib/logins";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { onePasswordSummary } from "@/lib/one-password-summary";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
@@ -16,6 +17,8 @@ export function OnePasswordBody({ status, onChange, onManage }: {
   onChange: (status: OnePasswordStatus) => void;
   onManage: () => void;
 }) {
+  const request = useDeviceApi();
+  const elsewhere = useOtherDevice() !== null;
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState<"connect" | "refresh" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +42,10 @@ export function OnePasswordBody({ status, onChange, onManage }: {
     return (
       <Group title={t("connectApps.accounts")} data-onepassword="">
         <AccountRow name="1Password" hint={problem ?? onePasswordSummary(status)} tone={problem ? "danger" : undefined} busy={busy !== null}
-          leaving={t("settings.logins.onePassword.disconnectBody")} disconnectLabel={t("tokenApps.disconnect", { name: "1Password" })} onDisconnect={() => disconnectOnePassword().then(onChange)}>
-          <Pill label={busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")} words={[t("common.checking"), t("settings.logins.onePassword.refresh")]} disabled={busy !== null} onClick={() => void run("refresh", refreshOnePassword)} />
+          leaving={t("settings.logins.onePassword.disconnectBody")} disconnectLabel={t("tokenApps.disconnect", { name: "1Password" })} onDisconnect={() => disconnectOnePassword(request).then(onChange)}>
+          <Pill label={busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")} words={[t("common.checking"), t("settings.logins.onePassword.refresh")]} disabled={busy !== null} onClick={() => void run("refresh", () => refreshOnePassword(request))} />
         </AccountRow>
-        {!phoneApp() && <LinkRow label={t("connectApps.onePassword.manage")} onOpen={onManage} />}
+        {!phoneApp() && !elsewhere && <LinkRow label={t("connectApps.onePassword.manage")} onOpen={onManage} />}
       </Group>
     );
   }
@@ -51,7 +54,7 @@ export function OnePasswordBody({ status, onChange, onManage }: {
     <Group data-onepassword="">
       <form onSubmit={(event) => {
         event.preventDefault();
-        if (token.trim()) void run("connect", () => connectOnePassword(token.trim()));
+        if (token.trim()) void run("connect", () => connectOnePassword(token.trim(), request));
       }}>
         <div className="ca-form">
           <FormField label={t("settings.logins.onePassword.token")} help={t("settings.logins.onePassword.guide")} name="onePasswordToken" type="password" maxLength={8192}

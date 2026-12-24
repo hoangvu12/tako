@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 
 import { disconnectAccount } from "@/lib/connected-apps";
 import { activeLocale, t } from "@/lib/i18n";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import type { Bot } from "@/state/store";
 import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { BotAvatar } from "../Avatar";
@@ -96,6 +98,7 @@ function AccountsCard({ children, use }: { children: ReactNode; use: BotAccounts
 /** The accounts of an app of the list, and which one each bot uses. */
 export function ListAccounts({ listing, accounts, bots, connections }: { listing: AppListing; accounts: ConnectedAccount[]; bots: Bot[]; connections: AppConnections }) {
   const service = listing.label;
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [target, setTarget] = useState<ConnectTarget | null>(null);
   const { choices } = useAccountChoices();
   const working = workingAccounts(accounts);
@@ -125,7 +128,7 @@ export function ListAccounts({ listing, accounts, bots, connections }: { listing
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : account.identity !== account.label ? account.identity : undefined} tone={account.needsReconnect ? "warn" : undefined}
               leaving={sentences(account.needsReconnect ? "" : use.leaving(account.id), t(account.way === "key" ? "connectApps.account.leaving.key" : "connectApps.account.leaving.signIn", { name: service }))}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
-              onDisconnect={() => disconnectAccount(account.id).then(() => use.left(account.id))}>
+              onDisconnect={() => disconnectAccount(account.id, device).then(() => use.left(account.id))}>
               {account.needsReconnect && <Pill label={t("connectApps.signInAgain")} aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
             </AccountRow>
           ))}
