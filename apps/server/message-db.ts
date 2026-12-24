@@ -19,7 +19,7 @@ import { rollbackKeeping } from "./sqlite-rollback.ts"; import { closedOnThrow, 
 import type { Notification, NotificationLogEntry } from "../../packages/shared/notification.ts";
 export { closeMessageDb, closeMessageSearch } from "./message-db-connection.ts";
 export type { SearchHit } from "./message-search-query.ts";
-export type { ThreadRows, ThreadTailRows } from "./message-db-rows.ts"; import { missingMediaRows, setMediaRow } from "./message-media-rows.ts";
+export type { ThreadRows, ThreadTailRows } from "./message-db-rows.ts"; import { setMediaRow, visitMissingMediaRows } from "./message-media-rows.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
 /** The rows the Today page reads, and among them the failed tool calls. JSON.stringify escapes every quote inside a
@@ -448,7 +448,7 @@ export function updateMessage(threadId: string, message: Message): void {
   prepared("UPDATE messages SET at = ?, role = ?, kind = ?, text = ?, json = ? WHERE thread_id = ? AND id = ?").run(message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), threadId, message.id);
 }
 
-export const messagesMissingMediaSizes = (maxBlockMs: number) => missingMediaRows(db, maxBlockMs);
+export const visitMessagesMissingMediaSizes = (maxBlockMs: number, visit: (threadId: string, message: Message) => void) => visitMissingMediaRows(db, maxBlockMs, visit);
 export const setMessageMediaSizes = (threadId: string, messageId: string, media: NonNullable<Message["media"]>) => setMediaRow(db(), threadId, messageId, media);
 
 export function workingGoalRunMessages(): Array<{ threadId: string; message: Message }> {

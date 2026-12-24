@@ -13,10 +13,10 @@ function nextCandidateOrPause(db: DatabaseSync, afterRowid: number, pauseAt: num
   }
 }
 
-export async function* missingMediaRows(db: () => DatabaseSync, maxBlockMs: number): AsyncGenerator<{ threadId: string; message: Message }> {
+export async function visitMissingMediaRows(db: () => DatabaseSync, maxBlockMs: number, visit: (threadId: string, message: Message) => void): Promise<void> {
   let pauseAt = performance.now() + maxBlockMs;
   for (let found = nextCandidateOrPause(db(), 0, pauseAt); found; found = nextCandidateOrPause(db(), found.rowid, pauseAt)) {
-    if (found.candidate) yield found.candidate;
+    if (found.candidate) visit(found.candidate.threadId, found.candidate.message);
     if (performance.now() < pauseAt) continue;
     await nextTurn();
     pauseAt = performance.now() + maxBlockMs;

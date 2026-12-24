@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { ATTACHMENTS_DIR } from "../attachments.ts";
@@ -117,18 +118,42 @@ describe("stored picture sizes", () => {
     expect(await reopened.backfillMediaSizes()).toBe(0);
   });
 
-  it("lets other work in while the backfill runs, and still measures a picture that arrives meanwhile", async () => {
-    mkdirSync(ATTACHMENTS_DIR, { recursive: true });
+  describe("while the backfill runs", () => {
     const picture = "77777777-7777-4777-8777-777777777777.png";
-    writeFileSync(join(ATTACHMENTS_DIR, picture), pngHeader(640, 360));
-    const store = new Store(() => sonnet);
-    const row = (id: string, text: string) => ({ id, at: Date.now(), role: "bot" as const, kind: "text" as const, text });
-    for (const id of ["plain-1", "plain-2", "plain-3"]) mdb.appendMessage("t-plain", row(id, "no pictures"));
+    const sized = { [picture]: { w: 640, h: 360 } };
+    const save = (id: string, text: string) => mdb.appendMessage("t-old", { id, at: Date.now(), role: "bot", kind: "text", text });
+    const savePicture = (id: string) => save(id, `![shot](/api/attachments/${picture})`);
+    const mediaOf = (id: string) => mdb.readMessage("t-old", id)?.media;
+    beforeEach(() => {
+      mkdirSync(ATTACHMENTS_DIR, { recursive: true });
+      writeFileSync(join(ATTACHMENTS_DIR, picture), pngHeader(640, 360));
+    });
 
-    const pass = store.backfillMediaSizes(0);
-    mdb.appendMessage("t-arrives", row("late", `![shot](/api/attachments/${picture})`));
+    it("keeps letting other work in, and measures every picture, also one that arrives meanwhile", async () => {
+      const store = new Store(() => sonnet);
+      save("plain-1", "no picture");
+      savePicture("picture-1");
+      savePicture("picture-2");
+      for (const id of ["plain-2", "plain-3", "plain-4"]) save(id, "no picture");
 
-    expect(await pass).toBe(1);
-    expect(mdb.readMessage("t-arrives", "late")?.media).toEqual({ [picture]: { w: 640, h: 360 } });
+      const pass = store.backfillMediaSizes(0);
+      for (let turn = 0; turn < 4; turn += 1) await nextTurn();
+      savePicture("arrives");
+
+      expect(await pass).toBe(3);
+      expect(["picture-1", "picture-2", "arrives"].map(mediaOf)).toEqual([sized, sized, sized]);
+    });
+
+    it("never gives a message that replaces a picture the old picture's sizes", async () => {
+      const store = new Store(() => sonnet);
+      savePicture("replaced");
+
+      const pass = store.backfillMediaSizes();
+      save("replaced", "no picture any more");
+      await pass;
+
+      expect(mdb.readMessage("t-old", "replaced")?.text).toBe("no picture any more");
+      expect(mediaOf("replaced")).toBeUndefined();
+    });
   });
 });

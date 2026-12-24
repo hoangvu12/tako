@@ -718,12 +718,12 @@ export class Store {
 
   async backfillMediaSizes(maxBlockMs = 4): Promise<number> {
     let filled = 0;
-    for await (const { threadId, message } of mdb.messagesMissingMediaSizes(maxBlockMs)) {
+    await mdb.visitMessagesMissingMediaSizes(maxBlockMs, (threadId, message) => {
       const media = missingMediaSizes(message);
-      if (!media) continue;
+      if (!media) return;
       this.keepMediaSizes(threadId, message.id, media);
       filled += 1;
-    }
+    });
     return filled;
   }
 
