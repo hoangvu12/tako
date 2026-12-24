@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { tightenRoutes, tightenSizes } from "../tighten-ratchets.mjs";
 
-const SIZES = `const LINES: Record<string, number> = {
+const SIZES = `const MAX_LINES = {
   "apps/server/index.ts": 16200,
   "apps/web/src/a.tsx": 1300,
   "apps/web/src/b.ts": 1100,
@@ -14,7 +14,7 @@ describe("tighten-ratchets", () => {
   it("lowers a shrunk file's number, keeps a grown one, and drops files gone or under 1,000 lines", () => {
     const counts: Record<string, number | null> = { "apps/server/index.ts": 16150, "apps/web/src/a.tsx": 1310, "apps/web/src/b.ts": 900, "apps/web/src/gone.ts": null };
     const { text, changes } = tightenSizes(SIZES, (file: string) => counts[file] ?? null);
-    expect(text).toBe(`const LINES: Record<string, number> = {
+    expect(text).toBe(`const MAX_LINES = {
   "apps/server/index.ts": 16150,
   "apps/web/src/a.tsx": 1300,
 };

@@ -1,9 +1,9 @@
 # To do: file splits behind the size-ratchet exception
 
 On 2026-11-14 fourteen files were over their line limit in
-`scripts/testing/file-size-ratchet.test.ts` while several agents were editing them at the same time. Splitting them
-then would have caused conflicts, so their numbers were raised to their size plus a small margin, under a
-"DELIBERATE EXCEPTION" note in that test. This is the plan to pay that back. The numbers still only go down:
+`scripts/file-size-limits.mjs` while several agents were editing them at the same time. Splitting them
+then would have caused conflicts, so their numbers were raised to their size plus a small margin.
+This is the plan to pay that back. The numbers still only go down:
 `scripts/tighten-ratchets.mjs` lowers them at each release, and nothing may grow past them meanwhile.
 
 Later on 2026-11-14 three more files grew past their numbers under active work and were raised the same way:
