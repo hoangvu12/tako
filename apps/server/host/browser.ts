@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { AppConfig } from "../config.ts";
-import { browserEngineAttachCdpUrl, browserProfilePartitionId, browserProfilePartitionTarget, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
+import { browserEngineAttachCdpUrl, browserProfilePartitionId, browserProfilePartitionTarget, browserToolsEnabled, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
 import { BrowserRuntime, TransportError, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
 import { RelayTimeout, relay, relayCommand, relayInput, relayPorts, relayTarget } from "../browser-relay.ts";
 import { RECENT_TABS_LIMIT, recentTabs, within, type ClosingTab } from "../browser-recent-tabs.ts";
@@ -325,7 +325,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const assignedProfile = store.bot(botId)?.browserProfile;
     const isCurrent = () => {
       const current = store.bot(botId);
-      return !!current && current.browser !== false && current.computer !== "off" && builtInBrowserEnabled(cfg)
+      return !!current && current.browser !== false && current.computer !== "off" && browserToolsEnabled(cfg)
         && current.browserProfile === assignedProfile && currentBrowserSession(current.id, profile) === session
         && (!turn || activeInternalGenerationByThread.get(turn.threadId) === turn.generation);
     };
@@ -337,7 +337,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     assertCurrent();
     if (inBox === false) return null;
     // tools that could only answer "Chrome not found" are not offered at all
-    if (!inBox && !hostBrowserUsable(profile)) return null;
+    if (!inBox && !(builtInBrowserEnabled(cfg) && hostBrowserUsable(profile))) return null;
     if (!inBox && onChrome(profile)) {
       const { session, spec } = chromeSpec(botId, profile);
       usedBrowserSessions.set(session, spec);
@@ -361,7 +361,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec; personsOwn: boolean } | null> {
     const inBox = await boxChromeOf(botId);
     if (inBox === false) return null;
-    if (!inBox && !hostBrowserUsable(profile)) return null;
+    if (!inBox && !(builtInBrowserEnabled(cfg) && hostBrowserUsable(profile))) return null;
     if (!inBox && onChrome(profile)) return { ...chromeSpec(botId, profile), personsOwn: false };
     const engine = browserEngineStatus();
     if (engine.kind !== "ready") return null;
