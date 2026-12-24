@@ -277,6 +277,26 @@ it("phone: a chat opened from the saved copy is marked read, with its New line, 
   expect(app.state.unreadDivider).toEqual({ threadId: other.threadId, messageId: "r2" });
 });
 
+it("shows what a bot on another device said while that device could not be heard, in the chat that is open", async () => {
+  const said = (id: string, at: number) => ({ id, at, role: "bot", kind: "text", text: id });
+  const elsewhere = { ...bot, device: { id: "laptop", name: "laptop-c" } };
+  let there = [said("before", 1)];
+  const chat = { bots: [elsewhere], loadedThreads: [] };
+  const { app, render } = await mount(async (path) => {
+    if (path.startsWith("/api/boot?")) return bootReply({ chat: { ...chat, cursor: "boot-7" } });
+    if (path.startsWith("/api/bots?")) return json(chat);
+    if (path.startsWith(`/api/threads/${bot.threadId}/messages`)) return json({ messages: there, hasMore: false });
+    return json({});
+  });
+  await render();
+  const shown = () => app.state.bots[0]?.messages.map(({ id }) => id);
+  await vi.waitFor(() => expect(shown()).toEqual(["before"]));
+
+  there = [...there, said("said unheard", 2)];
+  await act(async () => { FixtureEventSource.opened[0]!.send({ kind: "lists.stale", chats: true, relayedFrom: "laptop" }, "fixture:2"); });
+  await vi.waitFor(() => expect(shown()).toEqual(["before", "said unheard"]));
+});
+
 it("a reread of the notifications drops those of a device that is gone, but not while a device is missing from the answer", async () => {
   const entry = (id: string, at: number) => ({ id, at, kind: "done", botId: "fixture", botName: "Fixture", threadId: "fixture-thread", title: id, body: "", read: false });
   let answer: object = { notifications: [], missingDevices: [{ id: "laptop", name: "laptop-c" }] };

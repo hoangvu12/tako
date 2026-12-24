@@ -913,8 +913,9 @@ export type ServerFrame =
   | { kind: "webhook.deleted"; webhookId: string }
   /** Another Device's routines and webhooks may have changed unseen: read the lists again. */
   | { kind: "automations.stale" }
-  /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again. */
-  | { kind: "lists.stale" }
+  /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again.
+   * `chats`: messages there may have gone by unheard too, so read the chats again. */
+  | { kind: "lists.stale"; chats?: true }
   /** A tracked task of this bot was added or changed: read the list of tasks again. */
   | { kind: typeof TRACKED_TASKS_FRAME; botId: string }
   | { kind: typeof SKILLS_FRAME }
