@@ -72,6 +72,7 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
   function sessionFor(key: string, program: DesktopProgram): DesktopSession {
     const open = sessions.get(key) ?? { session: openDesktopSession(program), idle: setTimeout(() => endSession(key), KEPT_MS).unref() };
     sessions.set(key, open);
+    open.session.reachThrough(program);
     open.idle.refresh();
     return open.session;
   }

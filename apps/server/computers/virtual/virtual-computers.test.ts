@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,9 +26,9 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   const pointers: BotPointer[] = [];
   const wakes: { woken(): void; failed(why: string): void }[] = [];
   let awake: AwakeComputer | null = null;
-  const desktop: AwakeComputer = { runId: "box started at noon", program: {
-    command: process.execPath, args: [FAKE], env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home }, realMouse: "always", sessionName: "tako", forget() {},
-  } };
+  const desktop = (entry = FAKE): AwakeComputer => ({ runId: "box started at noon", program: {
+    command: process.execPath, args: [entry], env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home }, realMouse: "always", sessionName: "tako", forget() {},
+  } });
   const requests = (): { tool?: string; arguments?: object; cancelled?: string }[] => {
     const file = join(home, ".agent-desktop", "asked.jsonl");
     return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
@@ -36,12 +36,18 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   const asked = () => requests().map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
   const open = (turn: typeof ONE) => computers.open(turn, {
     awake: () => awake,
-    wake: () => new Promise((resolve, reject) => wakes.push({ woken: () => { awake = desktop; resolve(desktop); }, failed: (why) => reject(new Error(why)) })),
+    wake: () => new Promise((resolve, reject) => wakes.push({ woken: () => { awake = desktop(); resolve(awake); }, failed: (why) => reject(new Error(why)) })),
     pointed: (pointer) => { pointers.push(pointer); },
   });
   const act = (args: Record<string, unknown>, { turn = ONE, signal = new AbortController().signal } = {}) => computers.target(turn)!.call("desktop_act", args, signal);
   open(ONE);
-  return { computers, open, act, requests, asked, wakes, pointers };
+  const loggedIn = (name: string) => {
+    const entry = join(home, `${name}.mts`);
+    copyFileSync(FAKE, entry);
+    awake = desktop(entry);
+    return { gone: () => rmSync(entry) };
+  };
+  return { computers, open, act, requests, asked, wakes, pointers, loggedIn };
 }
 const CLICK = { command: "click", ref_id: "@s1:e1" };
 
@@ -62,6 +68,17 @@ describe("a bot's own computer", () => {
     expect(textOf(await act({ command: "hover", ref_id: "@s1:e1" }, { turn: TWO }))).toBe(DONE);
     expect(wakes).toHaveLength(1);
     expect(asked().filter((tool) => tool === "desktop_session_start")).toHaveLength(1);
+  });
+
+  it("goes on in a kept session with the login of the turn that calls", async () => {
+    const { computers, open, act, loggedIn } = cloudComputer();
+    const first = loggedIn("first");
+    expect(textOf(await act(CLICK))).toBe(DONE);
+    computers.close(ONE);
+    first.gone();
+    loggedIn("second");
+    open(TWO);
+    expect(textOf(await act({ command: "click", ref_id: "@page:e1" }, { turn: TWO }))).toBe(DONE);
   });
 
   it("runs nothing of a call cancelled during the wake, and stops there what a cancelled call had begun", async () => {

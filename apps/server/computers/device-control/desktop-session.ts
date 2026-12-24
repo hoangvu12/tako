@@ -142,6 +142,7 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
   started.catch(() => {});
 
   return {
+    reachThrough(current: DesktopProgram): void { program = current; },
     async call({ name, arguments: args, headed: realMouse }: ProgramCall, signal: AbortSignal): Promise<DesktopAnswer> {
       const session = await started;
       const accessibility = () => headless ??= openServer(program, [`--session=${session}`]);
