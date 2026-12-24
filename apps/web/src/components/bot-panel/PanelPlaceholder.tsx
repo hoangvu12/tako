@@ -1,8 +1,6 @@
 import { useEffect } from "react";
 
-import { t } from "@/lib/i18n";
-import { Icon } from "../Icon";
-import { Card, roundButtonCls } from "./rows";
+import { Card } from "./rows";
 import { PanelAdvancedTab, PanelComputerTab, PanelDetailsTab } from "./PanelShell";
 import { PANEL_TABS } from "./page-registry";
 import { SIDE_PANEL_CLS } from "./side-panel";
@@ -11,7 +9,7 @@ const bar = "block rounded-md bg-ink/[0.06] motion-safe:animate-pulse";
 
 /** The docked bot panel while the window loads: its frame and the shapes of what it will hold, never a guess at which
  * bot it will show. */
-export function PanelPlaceholder({ onClose }: { onClose: () => void }) {
+export function PanelPlaceholder() {
   useEffect(() => {
     void PanelDetailsTab.preload().catch(() => {});
     void PanelAdvancedTab.preload().catch(() => {});
@@ -20,12 +18,6 @@ export function PanelPlaceholder({ onClose }: { onClose: () => void }) {
   return (
     <aside data-panel-placeholder aria-busy="true" className={SIDE_PANEL_CLS}>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="relative flex h-[60px] shrink-0 items-center gap-2 p-3">
-          <span className="ms-auto" />
-          <button type="button" onClick={onClose} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
         <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col overflow-hidden px-4">
           <div className="flex flex-col items-center pb-3 pt-2">
             <span className={`${bar} size-16 rounded-full`} />

@@ -4210,8 +4210,6 @@
   "browser.auth.realm": "{origin} solicita “{realm}”",
   "browser.auth.username": "Nome de usuário",
   "remoteAgent.updateFailed": "Não foi possível atualizar este agente.",
-  "remoteAgent.title": "Configurações do agente remoto",
-  "remoteAgent.close": "Fechar configurações do agente remoto",
   "remoteAgent.notificationsHint": "Ative as notificações de conclusão e de atenção para este agente no host e nos clientes pareados.",
   "chat.markdown.diagramFailed": "Não foi possível exibir o diagrama:",
   "chat.markdown.legacyFile": "Referência a arquivo antigo indisponível",

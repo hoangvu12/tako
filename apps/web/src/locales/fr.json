@@ -2287,8 +2287,6 @@
   "browser.auth.realm": "{origin} demande « {realm} »",
   "browser.auth.username": "Nom d’utilisateur",
   "remoteAgent.updateFailed": "Impossible de mettre à jour cet agent.",
-  "remoteAgent.title": "Réglages de l’agent distant",
-  "remoteAgent.close": "Fermer les réglages de l’agent distant",
   "remoteAgent.notificationsHint": "Activer les notifications de fin de tâche et d’attention pour cet agent sur l’hôte et les clients associés.",
   "chat.markdown.diagramFailed": "Impossible d’afficher le diagramme :",
   "chat.markdown.legacyFile": "Ancienne référence de fichier indisponible",

@@ -765,7 +765,7 @@ const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.h
 const lostRow = (row: Bot | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
-  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
+  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats));
 }
 
 function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
