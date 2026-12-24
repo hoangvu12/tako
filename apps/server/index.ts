@@ -9891,7 +9891,7 @@ ROUTES.push(createBotLifecycleRoutes({
   store, routines: () => routines, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread, deleteBotWithLifecycle,
 }));
 const skillImport = createSkillImport({ link: deviceLink }); const skillsChanged = () => broadcast({ kind: SKILLS_FRAME }); onAppSkillsChange(skillsChanged); startSkillFiles(deviceLink, skillsChanged); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, imports: skillImport, shared: () => Boolean(home?.home()), stagedSkillListing }));
-ROUTES.push(createEmailRoutes({ service: emailService }), messengerHost.routes);
+ROUTES.push(createEmailRoutes({ service: emailService, sealer }), messengerHost.routes);
 ROUTES.push(createMemoryLibraryRoutes({
   dataDir: DATA_DIR, bot: (id) => store.bot(id), owner: () => aboutOwner(), today: () => memoryDate(),
   aboutMe: { read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); } },

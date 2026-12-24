@@ -28,6 +28,10 @@ export interface EmailConnectRequest extends EmailServerFields {
   password: string;
 }
 
+/** What a mailbox's password is sealed for, so a relay can't have it tried at another mail server. */
+export const emailSealTarget = ({ address, imapHost, imapPort, smtpHost, smtpPort, username }: Omit<EmailConnectRequest, "password">): string[] =>
+  [address, imapHost, imapPort, smtpHost, smtpPort, username].map((part) => String(part ?? "").trim());
+
 export interface EmailAccountView {
   address: string;
   imapHost: string;

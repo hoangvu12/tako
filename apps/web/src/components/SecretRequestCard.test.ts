@@ -278,6 +278,20 @@ describe("SecretRequestCard key analytics", () => {
     expect(alert()).toBeUndefined();
   });
 
+  it("asks for the mail servers when none was found for a mailbox, and sends them on the next press", async () => {
+    const sealKey = { version: 1, keyId: "k1", x: "x", y: "y" };
+    fixture.api.mockResolvedValueOnce({ sealKey }).mockRejectedValueOnce(new ApiError("No mail server was found.", 400, { error: "No mail server was found.", needsServer: true }));
+    await submit("customSecret", "ZZtestSECRET0123456789", { delivery: "email", helpUrl: "", address: "me@shop.example" });
+    const server = [...document.querySelectorAll("label")].find((label) => label.textContent === "Incoming mail server (IMAP)")!.control as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(server, "mail.shop.example");
+      server.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    fixture.api.mockResolvedValueOnce({ sealKey }).mockResolvedValueOnce({ provided: true });
+    await press();
+    expect(JSON.parse(fixture.api.mock.calls.at(-1)![1].body)).toMatchObject({ address: "me@shop.example", imapHost: "mail.shop.example" });
+  });
+
   it("seals again for a server that restarted between the two steps", async () => {
     fixture.api.mockResolvedValueOnce({ sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } })
       .mockRejectedValueOnce(Object.assign(new Error("restarted"), { body: { sealKey: { version: 1, keyId: "k2", x: "x", y: "y" } } }))

@@ -49,7 +49,7 @@ export function sealKeySigningInput(key: Pick<CardSealKey, "keyId" | "x" | "y">,
 export const SEALED_VALUE_INFO = "dusk bot sealed value v1";
 
 /** Where a sealed login, token or key may be opened: a relay cannot move it to another purpose or target. */
-export type SealPurpose = "login.create" | "login.update" | "login.card" | "onepassword.connect" | "config" | "model-provider" | "vault.secret" | "card.secret" | "key.test" | "instance.key";
+export type SealPurpose = "login.create" | "login.update" | "login.card" | "onepassword.connect" | "config" | "model-provider" | "vault.secret" | "card.secret" | "key.test" | "instance.key" | "email.connect";
 
 export const vaultLabelKey = (label: string): string => label.trim().toLowerCase();
 export const VAULT_SECRET_TARGET = (label: string): string[] => [vaultLabelKey(label)];
