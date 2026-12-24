@@ -8,6 +8,7 @@ import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "../routes/table.ts";
 
 const CHOICE = "/api/internal/computer/choice";
+const deviceId = z.uuid();
 
 export interface ComputerChoiceContext {
   method: string;
@@ -31,6 +32,8 @@ export function createComputerChoice(deps: { dataDir: string; computers(): WireC
 
   return {
     alias: (botId: string, threadId: string): string | null => chosen(botId, threadId)?.alias ?? null,
+    /** The person's own device a chat works on. */
+    deviceId: (botId: string, threadId: string): string | null => deviceId.safeParse(load()[key(botId, threadId)]).data ?? null,
     chosenByThreadsOf: (botId: string): Set<string> => new Set(Object.entries(load()).filter(([pinned]) => pinned.startsWith(`${botId} `)).map(([, id]) => id)),
     of: (botId: string): Record<string, string> => Object.fromEntries(Object.entries(load()).filter(([pinned]) => pinned.startsWith(`${botId} `)).map(([pinned, id]) => [pinned.slice(botId.length + 1), id])),
     keep(botId: string, choices: Record<string, string>): void {

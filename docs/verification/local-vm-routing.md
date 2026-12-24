@@ -52,7 +52,7 @@ user's own VPS; there is no paid desktop agent runner.
 Run the regression coverage without a container engine:
 
 ```sh
-pnpm exec vp test run apps/server/chat-vps.e2e.test.ts apps/server/host-lazy-claim.e2e.test.ts apps/server/runtime-roots.e2e.test.ts apps/server/vps-routing.test.ts apps/server/local-vm-lease.test.ts
+pnpm exec vp test run apps/server/chat-vps.e2e.test.ts apps/server/runtime-roots.e2e.test.ts apps/server/vps-routing.test.ts apps/server/local-vm-lease.test.ts
 ```
 
 The test-only Node loader in `apps/server/testing/local-vm-hooks.mjs` replaces
