@@ -244,9 +244,13 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
 
   const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void } = {
     keepBaseline(routine, output) {
-      const url = probeSource(routine.probe!);
-      if (state[routine.id]?.url === url) return;
-      state[routine.id] = { url, kind: routine.probe!.kind, value: sha(output), last: output, at: now() };
+      const { kind } = routine.probe!, url = probeSource(routine.probe!), before = state[routine.id];
+      const reading = { at: now(), value: sha(output), last: output };
+      const unanswered = Object.keys(before?.pending ?? {});
+      state[routine.id] = !unanswered.length ? { url, kind, ...reading } : {
+        ...(before!.url === url && before!.value ? before! : { url, kind, value: sha(""), at: now() }),
+        pending: Object.fromEntries(unanswered.map((key) => [key, reading])),
+      };
       save();
     },
     async check(routine, context): Promise<RoutineCheckResult> {

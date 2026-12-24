@@ -68,19 +68,28 @@ async function watching(world: World) {
   const outcomes = () => manager.listRoutines()[0]!.strip?.map((entry) => entry.outcome) ?? [];
   return {
     manager, outcomes, id: routine.id,
-    async promptAfterNextHour(): Promise<string | null> {
+    async saveScript(code: string) {
+      const saved = manager.update(routine.id, { probe: { kind: "apps", url: "", code } })!;
+      const result = await runAppScript("b", code, read);
+      if (result.ok) probes.keepBaseline(saved, result.output);
+    },
+    async promptAfterNextHour({ during, fails }: { during?: () => Promise<void>; fails?: boolean } = {}): Promise<string | null> {
       const before = prompts.length;
       now += HOUR;
       await manager.tick();
       await Promise.all(checks.splice(0));
       await expect.poll(async () => { await manager.tick(); return manager.listRuns().every((run) => run.status !== "queued"); }).toBe(true);
+      await during?.();
       for (const run of manager.listRuns().filter((one) => one.status === "running")) {
-        manager.handleRuntimeEvent({ eventId: `done-${run.id}`, provider: "fake", threadId: run.threadId!, createdAt: new Date(now).toISOString(), type: "turn.completed", ok: true } as never);
+        if (fails) manager.failThread(run.threadId!, "the AI stopped");
+        else manager.handleRuntimeEvent({ eventId: `done-${run.id}`, provider: "fake", threadId: run.threadId!, createdAt: new Date(now).toISOString(), type: "turn.completed", ok: true } as never);
       }
       return prompts.slice(before).join("\n") || null;
     },
   };
 }
+
+const renameColumn = (world: World) => { world.sheet!.rows = orders().map(({ Address, ...row }) => ({ ...row, "Ship to": Address })); };
 
 describe("a routine whose script reads the orders sheet", () => {
   it("sleeps while nothing is new, wakes once for a new order, and not for what was there when it was saved", async () => {
@@ -104,7 +113,7 @@ describe("a routine whose script reads the orders sheet", () => {
   });
 
   it.each([
-    ["a renamed column", (world: World) => { world.sheet!.rows = orders().map(({ Address, ...row }) => ({ ...row, "Ship to": Address })); }, 'no field "Address" here, only: Order, Name, Ship to'],
+    ["a renamed column", renameColumn, 'no field "Address" here, only: Order, Name, Ship to'],
     ["a half-answered read", (world: World) => { world.sheet!.pageSize = 1; }, "There are more rows than were read"],
     ["a signed-out app", (world: World) => { world.sheet!.signedIn = false; }, "Google Sheets is signed out."],
   ])("%s wakes the bot to do the whole job, with the reason, and never counts as nothing new", async (_name, breakIt, why) => {
@@ -118,6 +127,26 @@ describe("a routine whose script reads the orders sheet", () => {
     expect(h.outcomes()).not.toContain("quiet");
     world.sheet = { rows: [...orders(), { Order: "1043", Name: "Ida", Address: "" }], signedIn: true };
     expect(await h.promptAfterNextHour()).toContain("1043, Ida");
+  });
+
+  it.each([
+    ["ends well, it sleeps on", false, null],
+    ["fails, the next check brings it again", true, "1042, Ben"],
+  ])("what a mended script found counts as seen once the run that mended it is done: when that %s", async (_name, fails, next) => {
+    const world = sheetWorld(), h = await watching(world);
+    renameColumn(world);
+    await h.promptAfterNextHour({ during: () => h.saveScript(WITHOUT_ADDRESS.replace("row.Address", 'row["Ship to"]')), fails });
+    const asked = await h.promptAfterNextHour();
+    if (next) expect(asked).toContain(next);
+    else expect(asked).toBeNull();
+  });
+
+  it("starts from today's reading when the same script is saved again after it was removed", async () => {
+    const world = sheetWorld(), h = await watching(world);
+    h.manager.update(h.id, { probe: null });
+    world.sheet.rows.push({ Order: "1043", Name: "Ida", Address: "" });
+    await h.saveScript(WITHOUT_ADDRESS);
+    expect(await h.promptAfterNextHour()).toBeNull();
   });
 
   it("loses the script with new instructions, keeps it with a new name, and remembers that the person removed it", async () => {

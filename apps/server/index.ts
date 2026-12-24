@@ -10910,7 +10910,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const personHere = internalCapability.depth === 0 && ownersOwnAsk(store.activePath(fromThreadId)) && !isUnattended(from.id, fromThreadId) && !automationReports.reportsElsewhere(fromThreadId);
         if (request.suggested && !personHere) return json(res, 409, { error: "Nobody is here to add it. Say in your answer what you would set up." });
         if (request.suggested) return json(res, 201, { ...(await routineRequests.propose({ botId: from.id, threadId: fromThreadId, proposal: proposedInput, suggested: true, from: { botId: from.id, name: from.name, color: from.color }, canCommit: () => internalCapabilityIsActive(internalCapability) })), state: "suggested" });
+        const editedAt = () => routines!.listRoutines().find((routine) => routine.id === request.proposal.routineId)?.updatedAt, before = editedAt();
         const tried = appScript === undefined ? null : await routineHost.tryAppScript(from.id, appScript);
+        if (editedAt() !== before) return json(res, 409, { error: "The routine was changed while its script was tried, so nothing was saved. Read it again first." });
         if (tried && !tried.ok) return json(res, 400, { error: `The script was tried once and failed, so nothing was saved. ${tried.error}` });
         const proposed = await routineRequests.submit({
           botId: from.id,
