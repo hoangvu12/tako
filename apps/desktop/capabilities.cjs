@@ -1,6 +1,5 @@
 const DESKTOP_PLATFORMS = new Set(["darwin", "linux", "win32"]);
 
-/** What a page of a server on the last two releases still reads (bridge-contract.json). */
 const FOR_PAGES_OF_OLDER_SERVERS = Object.freeze({
   screenPreview: Object.freeze({ available: false, interaction: "none", reasonCode: "remote-server" }),
   localComputer: Object.freeze({ available: false, support: "unsupported", enabled: false, status: "unavailable", reasonCode: "remote-server" }),
@@ -36,7 +35,6 @@ function desktopCapabilities({
   homeDir = require("node:os").homedir(),
   // Whether the page draws the window's frame now.
   frame = true,
-  // A remote server's page: this computer's voice is on offer only to a place the person chose.
   remote = false,
   placeSpeech = false,
 } = {}) {

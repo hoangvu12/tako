@@ -220,21 +220,19 @@ describe("buildMcpServers", () => {
     expect(scoped.env.DUSK_GATE_DIRECTORY).toBe("1");
     expect(JSON.parse(JSON.parse(scoped.env.DUSK_GATE_UPSTREAM).env.DUSK_REMOTE_MCP_DIRECTORY)).toEqual({ name: "whop", toolScope });
   });
-
 });
 
 describe("PiDriver config + install", () => {
   it("defaults to the `pi` binary", () => {
-    expect(PiDriver.decodeConfig({})).toEqual({ cli: "pi", fullAuto: false });
-    expect(PiDriver.decodeConfig(undefined)).toEqual({ cli: "pi", fullAuto: false });
-    expect(PiDriver.decodeConfig(null)).toEqual({ cli: "pi", fullAuto: false });
-    expect(PiDriver.decodeConfig({ cli: "  " })).toEqual({ cli: "pi", fullAuto: false });
+    expect(PiDriver.decodeConfig({})).toEqual({ cli: "pi" });
+    expect(PiDriver.decodeConfig(undefined)).toEqual({ cli: "pi" });
+    expect(PiDriver.decodeConfig(null)).toEqual({ cli: "pi" });
+    expect(PiDriver.decodeConfig({ cli: "  " })).toEqual({ cli: "pi" });
   });
 
   it("rejects invalid config (throws → shadow snapshot)", () => {
     expect(() => PiDriver.decodeConfig(5)).toThrow(/object/);
     expect(() => PiDriver.decodeConfig({ cli: 5 })).toThrow(/string/);
-    expect(() => PiDriver.decodeConfig({ fullAuto: "yes" })).toThrow(/boolean/);
   });
 
   it("publishes the npm installer on every platform and points docs at pi.dev", () => {
@@ -298,7 +296,7 @@ describe("PiDriver catalog (fake CLI)", () => {
       displayName: undefined,
       environment: { HOME: home, FAKE_PI_DUMP: dump },
       enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
+      config: { cli: FAKE_CLI },
     });
     try {
       const startup = readFileSync(dump, "utf8").trim().split("\n").map((line) => JSON.parse(line));
@@ -337,14 +335,13 @@ describe("PiDriver turns (fake CLI)", () => {
   const create = async (
     mode?: string,
     environment: Record<string, string> = {},
-    fullAuto = false,
   ) => {
     instance = await PiDriver.create({
       instanceId: "pi-test",
       displayName: "pi Test",
       environment: { ...environment, ...(mode ? { FAKE_PI_MODE: mode } : {}) },
       enabled: true,
-      config: { cli: FAKE_CLI, fullAuto },
+      config: { cli: FAKE_CLI },
     });
     recorder = recordEvents(instance.adapter);
   };
@@ -996,22 +993,6 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(true);
   });
 
-  it("asks on a full-auto instance when the bot is set to Ask", async () => {
-    await create("permission", {}, true);
-    await instance.adapter.sendTurn({
-      threadId: "t-pi-ask-override",
-      text: "go",
-      approvalMode: "ask",
-    });
-    const opened = await recorder.until((e) => e.type === "request.opened");
-    await instance.adapter.respondToRequest(
-      "t-pi-ask-override",
-      (opened as { requestId: string }).requestId,
-      { behavior: "allow" },
-    );
-    await recorder.until((e) => e.type === "turn.completed");
-  });
-
   it("registers an ask before emitting it so synchronous auto-approval works", async () => {
     await create("permission");
     let unsubscribe = () => {};
@@ -1324,7 +1305,7 @@ describe("PiDriver mid-turn steer (fake CLI)", () => {
       displayName: "pi Steer Test",
       environment,
       enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
+      config: { cli: FAKE_CLI },
     });
     recorder = recordEvents(instance.adapter);
   };
@@ -1409,7 +1390,7 @@ describe("PiDriver snapshot", () => {
       displayName: undefined,
       environment: {},
       enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
+      config: { cli: FAKE_CLI },
     });
     const snap = await instance.snapshot();
     expect(snap.state).toBe("available");
@@ -1424,7 +1405,7 @@ describe("PiDriver snapshot", () => {
       displayName: undefined,
       environment: {},
       enabled: true,
-      config: { cli: "pi-definitely-not-on-path-xyz", fullAuto: false },
+      config: { cli: "pi-definitely-not-on-path-xyz" },
     });
     const snap = await instance.snapshot();
     expect(snap.state).toBe("unavailable");

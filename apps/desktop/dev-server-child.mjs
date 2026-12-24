@@ -1,8 +1,6 @@
 import net from "node:net";
 import { UTILITY_NAMES } from "./utility-names.mjs";
 
-// `pnpm dev:app` (DUSK_DEV_OWN_SERVER=1): a source checkout runs the harness as this app's own utility child, the way
-// the packaged app does, so what only the app's own server gets reaches it over the child's private port and nowhere else.
 export const DEV_OWN_SERVER = "DUSK_DEV_OWN_SERVER";
 const QUICK_EXIT_MS = 10_000;
 const MAX_QUICK_EXITS = 5;
@@ -34,10 +32,8 @@ export function devServerConflictMessage(port) {
     "Stop it and run `pnpm dev:app` again, or keep it and use `pnpm dev:desktop` (bots can't use this computer's apps there).";
 }
 
-/** `fork(entry, args, options)` is Electron's utilityProcess.fork; `spawned(proc)` hands a child what only the
- * app's own server gets. A child that dies is started again; one that keeps dying right away stops after a few tries (`gaveUp`). */
 export function createDevServerChild({
-  fork, entry, env, spawned, taken = portTaken, port, conflict = () => {}, gaveUp = () => {}, log = () => {},
+  fork, entry, env, connectToApp, taken = portTaken, port, conflict = () => {}, gaveUp = () => {}, log = () => {},
   restartDelayMs = 1_000, stopTimeoutMs = 6_500, now = Date.now,
 }) {
   let current = null;
@@ -57,7 +53,7 @@ export function createDevServerChild({
     exited = new Promise((resolve) => { markExited = resolve; });
     proc.once("spawn", () => {
       log(`dev server pid=${proc.pid} port=${port}`);
-      if (proc === current) spawned(proc);
+      if (proc === current) connectToApp(proc);
     });
     proc.once("exit", (code) => {
       markExited();

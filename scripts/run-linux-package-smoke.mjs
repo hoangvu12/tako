@@ -31,10 +31,8 @@ const installedDeb = process.env.DUSK_SMOKE_INSTALLED_DEB === "1" ? ["/opt/dusk-
 
 const lanes = [
   ...[unpacked, appImage, ...installedDeb].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
-  // a desktop watchdog or package manager sends SIGTERM to Electron itself, not a window close
-  { name: "SIGTERM", executable: appImage, env: { DUSK_SMOKE_SIGNAL_SHUTDOWN: "1" } },
-  // SIGKILL bypasses Electron's quit hooks: a stale data-directory lease must not strand the next launch
-  { name: "hard-death", executable: unpacked, env: { DUSK_SMOKE_HARD_DEATH: "1" } },
+  { name: "shuts down on SIGTERM", executable: appImage, env: { DUSK_SMOKE_SIGNAL_SHUTDOWN: "1" } },
+  { name: "starts again after SIGKILL", executable: unpacked, env: { DUSK_SMOKE_HARD_DEATH: "1" } },
   { name: "wayland", executable: unpacked, env: { DUSK_SMOKE_WAYLAND: "1" } },
 ];
 

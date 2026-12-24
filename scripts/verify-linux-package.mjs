@@ -236,9 +236,6 @@ try {
     );
   }
   const appImageResources = path.join(squashRoot, "resources");
-  // Depending on the pinned appimagetool runtime, SquashFS directories are
-  // emitted as root:root 0755 or 0775. Require one mode consistently across
-  // the reviewed resource tree.
   requireDirectoryMode(appImageResources, appImageDirectoryMode);
   const appImageCloudflaredHash = verifyCloudflaredResources(appImageResources, "AppImage", {
     directoryMode: appImageDirectoryMode,

@@ -249,20 +249,14 @@ export async function updatePiModelCatalog(
 
 export interface PiConfig {
   cli: string;
-  /** Full-auto: never ask before an action. Host control is unavailable in this mode. */
-  fullAuto: boolean;
 }
 
 function decodeConfig(raw: unknown): PiConfig {
-  if (raw === null || raw === undefined) return { cli: "pi", fullAuto: false };
+  if (raw === null || raw === undefined) return { cli: "pi" };
   if (typeof raw !== "object") throw new Error("pi config must be an object");
-  const obj = raw as { cli?: unknown; fullAuto?: unknown };
+  const obj = raw as { cli?: unknown };
   if (obj.cli !== undefined && typeof obj.cli !== "string") throw new Error("pi config `cli` must be a string");
-  if (obj.fullAuto !== undefined && typeof obj.fullAuto !== "boolean") throw new Error("pi config `fullAuto` must be a boolean");
-  return {
-    cli: obj.cli && obj.cli.trim() ? obj.cli.trim() : "pi",
-    fullAuto: obj.fullAuto === true,
-  };
+  return { cli: obj.cli && obj.cli.trim() ? obj.cli.trim() : "pi" };
 }
 
 const EMPTY: ModelCatalog = { default: "", options: [] };
@@ -380,7 +374,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       if (!selection.ok) throw new Error(selection.error);
       const toolScope = selection.scope;
       if (active.has(threadId)) throw new Error("a turn is already running on this thread");
-      const fullAuto = turn.approvalMode === undefined ? config.fullAuto : false;
       const turnId = newId();
       const pending = new Map<string, (decision: { behavior: "allow" | "deny" | "answer"; message?: string }) => void>();
       const askTimers = new Set<ReturnType<typeof setTimeout>>();

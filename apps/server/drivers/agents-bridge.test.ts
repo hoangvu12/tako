@@ -39,8 +39,6 @@ const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; 
     DUSK_COMPUTER_SELECTION: "1",
   });
 
-/** Every switch combination the harness can ask for, as the wire test's
- * matrix does, plus the ones the matrix leaves out: memory off, Watcher and the page reader. */
 function everyProfile(): Array<{ name: string; profile: CatalogProfile }> {
   const all: Array<{ name: string; profile: CatalogProfile }> = [];
   for (const chief of [true, false]) for (const skills of [false, true]) for (const voice of [false, true]) {

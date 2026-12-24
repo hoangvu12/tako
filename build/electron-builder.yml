@@ -16,8 +16,6 @@ directories:
   buildResources: build
   output: release
 
-# electron-builder makes copied directories group-writable by default; the
-# folders of programs the app starts must be 0755.
 afterPack: ./scripts/after-pack.mjs
 
 files:
@@ -244,8 +242,7 @@ deb:
   # Add the narrow browser policy's parser without replacing Electron's
   # default shared-library dependencies.
   fpm: ["--depends", "apparmor"]
-  # dpkg can preserve legacy directory modes during an upgrade. This
-  # idempotent hook repairs only the package's own folders.
+  # dpkg can preserve legacy directory modes during an upgrade.
   afterInstall: build/linux-after-install.sh
   afterRemove: build/linux-after-remove.sh
 

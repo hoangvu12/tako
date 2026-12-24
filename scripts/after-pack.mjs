@@ -44,9 +44,6 @@ async function validateCloudflared(resources, platform, required) {
   try {
     await lstat(root);
   } catch (error) {
-    // Unit fixtures do not carry every packaged resource. A real
-    // electron-builder context must fail closed because its copier only warns
-    // when an extraResources `from` path is missing.
     if (error?.code === "ENOENT" && !required) return;
     throw error;
   }

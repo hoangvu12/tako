@@ -305,7 +305,6 @@ const __APP_VERSION__: string;
       permStatus(): Promise<{ mic: string; pageMic?: "allowed" | "refused" }>;
       /** Triggers the macOS microphone prompt; resolves true when granted. */
       permRequestMic(): Promise<boolean>;
-      /** Opens System Settings on a privacy pane: mic|speech. */
       permOpenSettings(pane: "mic" | "speech"): Promise<void>;
       /** Relaunch the local desktop app through its normal shutdown cleanup. */
       relaunch?(): Promise<boolean>;
@@ -423,5 +422,4 @@ const __APP_VERSION__: string;
   }
 }
 
-/** `off`: remote access is off (it can start); `signed-out`: no dusk account to make the relay with; `error`: the link
- * service refused, `message` says why. */
+export {};

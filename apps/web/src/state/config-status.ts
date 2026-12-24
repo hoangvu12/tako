@@ -143,7 +143,6 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  /** False on a server whose own computer no bot can control: the desktop app does not run there, or runs on a Mac or Linux. */
   offersThisComputer?: boolean;
   /** A Team Cloud: the team this server is the home of, and the Plan page (dusk cloud) where its people and plan
    * are managed. Absent everywhere else. */

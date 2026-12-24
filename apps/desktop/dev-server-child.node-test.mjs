@@ -19,7 +19,7 @@ function harness({ taken = false, ...options } = {}) {
   };
   const child = createDevServerChild({
     fork, entry: "/repo/server/dev-server.ts", env: { DUSK_PORT: "8871" }, port: 8871,
-    spawned: (proc) => proc.postMessage("the app's keys"), taken: async () => taken, restartDelayMs: 1, ...options,
+    connectToApp: (proc) => proc.postMessage("the app's keys"), taken: async () => taken, restartDelayMs: 1, ...options,
   });
   return { child, forked };
 }

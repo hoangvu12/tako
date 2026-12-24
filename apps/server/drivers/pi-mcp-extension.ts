@@ -797,7 +797,6 @@ export default async function (pi: PiExtensionApi): Promise<void> {
                 (directoryTool && toolName === CALL_TOOL ? (params as { arguments?: unknown } | undefined)?.arguments : params) ?? {})))) {
               throw new Error("Tool selection excludes this tool");
             }
-            // Asked first through pi's native card (ctx.ui.confirm → extension_ui_request).
             if (gated && target !== undefined) {
               const shown = target;
               const detail = summarizeParams(directoryTool && toolName === CALL_TOOL ? (params as { arguments?: unknown } | undefined)?.arguments : params);

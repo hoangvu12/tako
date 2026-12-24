@@ -2,8 +2,7 @@
 set -eu
 
 # dpkg preserves an existing directory's mode during an in-place upgrade.
-# Dusk Bot 0.1.7 installed the application ancestors as 0775. A configured
-# DEB also needs Electron's Chromium sandbox to be root-owned and setuid. The
+# A configured DEB also needs Electron's Chromium sandbox to be root-owned and setuid. The
 # bot's separate Chrome uses its normal user-namespace sandbox, with an exact
 # root-owned AppArmor allowlist on Ubuntu 24.04. Never disable the sandbox or
 # change the machine-wide user-namespace restriction.

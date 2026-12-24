@@ -1,4 +1,3 @@
-// Anything that touches THIS computer (files, logins, helpers) answers only the local server's UI.
 let localOrigin = null;
 
 function setLocalOrigin(origin) {

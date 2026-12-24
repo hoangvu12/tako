@@ -1,4 +1,3 @@
-// Disposable real-Electron check. No workspace, server or credentials.
 // Run with Node: node scripts/verify-startup-tray.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";

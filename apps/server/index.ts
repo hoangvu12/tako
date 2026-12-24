@@ -7414,7 +7414,6 @@ async function beginTurn(
         );
       };
 
-      // Local VM must never fall through to this computer's own desktop.
       const attachLocalVm = async (strict: boolean): Promise<boolean> => {
         const removed = computerPlaceRefusal("localVm");
         if (removed) {

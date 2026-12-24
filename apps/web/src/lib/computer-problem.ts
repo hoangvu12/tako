@@ -9,7 +9,6 @@ export type ComputerFix = "replace" | "retry" | "settings";
 export interface ComputerProblem {
   line: LocaleKey;
   fix: ComputerFix;
-  /** A desktop from before the home volume keeps nothing when Fix replaces it. */
   keepsFiles: boolean;
 }
 
