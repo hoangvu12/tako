@@ -962,6 +962,8 @@
   "chat.line.deviceLost": "Связь с {name} потеряна",
   "chat.line.deviceLocked": "{name} заблокирован",
   "chat.line.deviceStopped": "Вы нажали «Стоп» на {name}",
+  "chat.line.deviceInterrupted": "Остановлено на {name}: вы использовали мышь или клавиатуру",
+  "chat.line.deviceFailed": "Остановлено на {name}: Tako не удалось показать там кнопку «Стоп»",
   "chat.line.deviceNoApp": "Tako не открыт на {name}",
   "chat.line.deviceOlder": "Нужно обновить Tako на {name}",
   "chat.line.deviceUnsupported": "Боты не могут использовать {name}",

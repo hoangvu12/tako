@@ -30,8 +30,8 @@ describe("what the person decided about bots on this device", () => {
 
   it.each(["chat", "always"] as const)("ends with Stop for that turn and is asked again from the next one, after %s", (answer) => {
     computerPermissions(dataDir).allow("ada", "letters", answer);
-    computerPermissions(dataDir).stop({ bot: "ada", chat: "letters", turn: "turn-1" });
-    expect(refusal("letters", "turn-1")).toBe("stopped");
+    computerPermissions(dataDir).stop({ bot: "ada", chat: "letters", turn: "turn-1" }, "used");
+    expect(refusal("letters", "turn-1")).toEqual({ stopped: "used" });
     expect(refusal("letters", "turn-2")).toBe("ask");
     expect(refusal("invoices")).toBe(answer === "always" ? null : "ask");
     computerPermissions(dataDir).allow("ada", "letters", "chat");
@@ -47,9 +47,9 @@ describe("what the person decided about bots on this device", () => {
 
   it("keeps a stopped turn stopped when the person then sets the bot to always", () => {
     computerPermissions(dataDir).allow("ada", "letters", "chat");
-    computerPermissions(dataDir).stop({ bot: "ada", chat: "letters", turn: "turn-1" });
+    computerPermissions(dataDir).stop({ bot: "ada", chat: "letters", turn: "turn-1" }, "pressed");
     computerPermissions(dataDir).change("ada", "always");
-    expect(refusal("letters", "turn-1")).toBe("stopped");
+    expect(refusal("letters", "turn-1")).toEqual({ stopped: "pressed" });
     expect(refusal("invoices")).toBeNull();
   });
 });

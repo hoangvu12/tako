@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
-import { COMPUTER_MAY, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
+import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import type { PersonsDesktop } from "../../browser/extension-setup/extension-setup.ts";
 import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
 import { isBrowserTool } from "../../browser/tools.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
-import type { DeviceAnswer, DeviceCall, DeviceControl } from "../device-computers.ts";
+import { whyStopped, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
 import type { ComputerApp } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
@@ -20,9 +20,10 @@ import { computerPermissions } from "./permissions.ts";
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
 const IDLE_MS = 5 * 60_000;
-const BY_THE_PERSON = "stopped by the person";
 const LOOK_FIRST = "Part of it may have happened: check before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
+const TAKES_THE_WINDOW_IN_FRONT = ["press", "minimize", "maximize", "restore", "resize-window", "move-window"].map(programTool);
+const NAME_A_WINDOW = `On this computer that command needs window_id or app: without one it goes to the window the person has in front. Nothing happened. desktop_observe {command: "list-windows"} lists the windows.`;
 const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
 
 const wireId = z.string().min(1).max(200);
@@ -33,14 +34,15 @@ const deviceCall = deviceTurn.extend({
   tool: wireId,
   arguments: z.record(z.string(), z.unknown()),
 });
-const refusal = z.strictObject({ refused: z.enum(["ask", "never", "stopped", "locked", "no-app", "unsupported", "older-version"]) });
+const stopped = z.strictObject({ stopped: z.enum(COMPUTER_STOPS) });
+const refusal = z.strictObject({ refused: z.union([z.enum(["ask", "never", "locked", "no-app", "unsupported", "older-version"]), stopped]) });
 const answer: z.ZodType<DesktopAnswer & Pick<DeviceAnswer, "cut">> = z.object({
   content: z.array(z.discriminatedUnion("type", [
     z.object({ type: z.literal("text"), text: z.string() }),
     z.object({ type: z.literal("image"), data: z.string(), mimeType: z.string() }),
   ])),
   isError: z.boolean(),
-  cut: z.literal("stopped").optional(),
+  cut: stopped.optional(),
 });
 type Answer = z.infer<typeof answer>;
 const useView: z.ZodType<ComputerUseView> = z.object({
@@ -72,6 +74,11 @@ export interface DeviceBrowser {
 }
 /** The call never ran. */
 type DeviceRefusal = z.infer<typeof refusal>;
+
+class StoppedHere {
+  readonly why: ComputerStop;
+  constructor(why: ComputerStop) { this.why = why; }
+}
 
 interface Use {
   chat: string;
@@ -135,23 +142,23 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return use;
   }
 
-  async function stoppedByThePerson(chats: string[]): Promise<void> {
+  async function stopChats(chats: string[], why: ComputerStop): Promise<void> {
     const calls = [...running.values()].filter((call) => chats.includes(call.chat));
-    for (const call of calls) call.stop.abort(BY_THE_PERSON);
+    for (const call of calls) call.stop.abort(new StoppedHere(why));
     for (const [key, use] of uses) {
       if (!chats.includes(use.chat)) continue;
-      permissions.stop(use);
+      permissions.stop(use, why);
       letGo(key, use);
     }
     await Promise.all(calls.map((call) => call.answered));
   }
 
-  app.onStopped((chats) => {
+  app.onStopped((chats, why) => {
     for (const use of uses.values()) closeDesktop(use);
-    void stoppedByThePerson(chats);
+    void stopChats(chats, why);
   });
   browser?.onStopped(async (chats) => {
-    await stoppedByThePerson(chats);
+    await stopChats(chats, "pressed");
     for (const chat of chats) app.done(chat).catch(inTheLog);
   });
 
@@ -177,9 +184,12 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
         return await run(use, signal);
       } finally { await app.end(id, how.stays).catch(inTheLog); }
     } catch (error) {
-      if (stop.reason === BY_THE_PERSON) return { ...inWords("The person stopped you on this computer during this call. Part of it may have happened. Nothing more runs there in this turn."), cut: "stopped" };
-      const why = stop.aborted ? "Stopped." : signal.aborted ? `Stopped after ${CALL_LIMIT_MS / 1_000} seconds.` : error instanceof Error ? error.message : String(error);
-      return inWords(`${why} ${began ? LOOK_FIRST : "Nothing happened."}`);
+      if (stop.reason instanceof StoppedHere) {
+        const { why } = stop.reason;
+        return { ...inWords(`${whyStopped(why, "this computer")} during this call. Part of it may have happened. Nothing more runs there in this turn.`), cut: { stopped: why } };
+      }
+      const reason = stop.aborted ? "Stopped." : signal.aborted ? `Stopped after ${CALL_LIMIT_MS / 1_000} seconds.` : error instanceof Error ? error.message : String(error);
+      return inWords(`${reason} ${began ? LOOK_FIRST : "Nothing happened."}`);
     }
   }
 
@@ -189,6 +199,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     if (!program) return { refused: await unavailable() ?? "unsupported" };
     const asked = programCall(tool, call.arguments);
     if ("refused" in asked) return inWords(asked.refused);
+    if (TAKES_THE_WINDOW_IN_FRONT.includes(asked.name) && !asked.arguments.window_id && !asked.arguments.app) return inWords(NAME_A_WINDOW);
     return guarded(call, { real: asked.headed, stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name) }, async (use, signal) => {
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {

@@ -870,6 +870,8 @@
   "chat.line.deviceLost": "Mất liên lạc với {name}",
   "chat.line.deviceLocked": "{name} đang khóa",
   "chat.line.deviceStopped": "Bạn đã nhấn Dừng trên {name}",
+  "chat.line.deviceInterrupted": "Đã dừng trên {name} vì bạn đã dùng chuột hoặc bàn phím",
+  "chat.line.deviceFailed": "Đã dừng trên {name} vì Tako không thể hiển thị nút Dừng ở đó",
   "chat.line.deviceNoApp": "Tako chưa mở trên {name}",
   "chat.line.deviceOlder": "Tako trên {name} cần cập nhật",
   "chat.line.deviceUnsupported": "Bot không dùng được {name}",

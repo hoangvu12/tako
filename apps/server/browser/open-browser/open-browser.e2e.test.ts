@@ -120,7 +120,7 @@ async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T
 }
 
 const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
-const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), String(Date.now()));
+const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), "pressed");
 
 /** What a live view of the chat's tab shows until `enough`. */
 async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {

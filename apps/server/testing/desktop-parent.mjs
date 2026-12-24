@@ -4,7 +4,8 @@
 // DUSK_TEST_DESKTOP_CUA_CONNECTION: a file holding the app's driver record; the app hands it to its own server, and again
 // each time the file changes, as the real app does each time its driver changes.
 // DUSK_TEST_DESKTOP_COMPUTER_USE=1: the app shows bots at work on this computer. In <data folder>/stand-in-app, told.jsonl is
-// what it was told, writing to `stop` is the person's Stop, and while `locked` exists the computer is locked.
+// what it was told, a reason written to `stop` ("pressed" is the person's Stop) ends what bots do there, and while `locked`
+// exists the computer is locked.
 // The person's default browser is Chrome, or the program whose path is in `default-browser`.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unwatchFile, watchFile } from "node:fs";
 import { join } from "node:path";
@@ -49,9 +50,10 @@ function appThatShowsComputerUse(post) {
   });
   told("end", () => null);
   told("done", ({ chat }) => { shown.delete(chat); });
-  watchFile(join(folder, "stop"), { interval: 25, persistent: false }, (now) => {
-    if (!now.mtimeMs) return;
-    post({ type: COMPUTER_USE_STOPPED, chats: [...shown] });
+  const stop = join(folder, "stop");
+  watchFile(stop, { interval: 25, persistent: false }, (now) => {
+    if (!now.size) return;
+    post({ type: COMPUTER_USE_STOPPED, chats: [...shown], why: readFileSync(stop, "utf8") });
     shown.clear();
   });
   return commands;

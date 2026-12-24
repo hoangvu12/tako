@@ -494,6 +494,8 @@
   "chat.line.deviceLost": "{name} से संपर्क टूट गया",
   "chat.line.deviceLocked": "{name} लॉक है",
   "chat.line.deviceStopped": "आपने {name} पर रोकें दबाया",
+  "chat.line.deviceInterrupted": "{name} पर रुक गया, क्योंकि आपने माउस या कीबोर्ड इस्तेमाल किया",
+  "chat.line.deviceFailed": "{name} पर रुक गया, क्योंकि Tako वहाँ अपना “रोकें” बटन नहीं दिखा सका",
   "chat.line.deviceNoApp": "{name} पर Tako खुला नहीं है",
   "chat.line.deviceOlder": "{name} पर Tako को अपडेट चाहिए",
   "chat.line.deviceUnsupported": "बॉट {name} का इस्तेमाल नहीं कर सकते",

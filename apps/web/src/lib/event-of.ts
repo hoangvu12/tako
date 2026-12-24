@@ -120,6 +120,7 @@ const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routine
 
 const COMPUTER = {
   offline: "chat.line.deviceOff", lost: "chat.line.deviceLost", locked: "chat.line.deviceLocked", stopped: "chat.line.deviceStopped",
+  interrupted: "chat.line.deviceInterrupted", failed: "chat.line.deviceFailed",
   "no-app": "chat.line.deviceNoApp", "older-version": "chat.line.deviceOlder", unsupported: "chat.line.deviceUnsupported",
 } as const;
 

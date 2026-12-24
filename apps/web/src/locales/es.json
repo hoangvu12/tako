@@ -1328,6 +1328,8 @@
   "chat.line.deviceLost": "Se perdió el contacto con {name}",
   "chat.line.deviceLocked": "{name} está bloqueado",
   "chat.line.deviceStopped": "Pulsaste Detener en {name}",
+  "chat.line.deviceInterrupted": "Se detuvo en {name} porque usaste el ratón o el teclado",
+  "chat.line.deviceFailed": "Se detuvo en {name} porque Tako no pudo mostrar allí su botón Detener",
   "chat.line.deviceNoApp": "Tako no está abierto en {name}",
   "chat.line.deviceOlder": "Tako en {name} necesita actualizarse",
   "chat.line.deviceUnsupported": "Los bots no pueden usar {name}",

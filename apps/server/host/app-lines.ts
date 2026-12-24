@@ -31,6 +31,8 @@ const COMPUTER_TROUBLE: Record<ComputerTrouble, (name: string) => string> = {
   lost: (name) => `Lost contact with ${name}`,
   locked: (name) => `${name} is locked`,
   stopped: (name) => `You pressed Stop on ${name}`,
+  interrupted: (name) => `Stopped on ${name}, because you used the mouse or keyboard`,
+  failed: (name) => `Stopped on ${name}, because Tako couldn't show its Stop there`,
   "no-app": (name) => `Tako isn't open on ${name}`,
   "older-version": (name) => `Tako on ${name} needs an update`,
   unsupported: (name) => `Bots can't use ${name}`,

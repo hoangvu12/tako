@@ -913,6 +913,8 @@
   "chat.line.deviceLost": "Contatto perso con {name}",
   "chat.line.deviceLocked": "{name} è bloccato",
   "chat.line.deviceStopped": "Hai premuto Ferma su {name}",
+  "chat.line.deviceInterrupted": "Interrotto su {name}, perché hai usato il mouse o la tastiera",
+  "chat.line.deviceFailed": "Interrotto su {name}, perché Tako non è riuscito a mostrare lì il pulsante Interrompi",
   "chat.line.deviceNoApp": "Tako non è aperto su {name}",
   "chat.line.deviceOlder": "Tako su {name} va aggiornato",
   "chat.line.deviceUnsupported": "I bot non possono usare {name}",

@@ -1,13 +1,14 @@
-import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, ComputerUnavailable, ComputerUseView } from "../../../packages/shared/computer-use.ts";
+import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, ComputerStop, ComputerUnavailable, ComputerUseView } from "../../../packages/shared/computer-use.ts";
+import type { WireEvent } from "../../../packages/shared/bot-work.ts";
 import { settledWithin } from "../auto-vm-claims.ts";
 import { isBrowserTool } from "../browser/tools.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
 
-export type ComputerRefusal = "ask" | "never" | "stopped" | ComputerUnavailable;
-export interface DeviceAnswer extends ToolResult { cut?: "stopped" | "lost" }
-type ComputerTrouble = Exclude<ComputerRefusal, "ask" | "never"> | "lost";
+export type ComputerRefusal = "ask" | "never" | ComputerUnavailable | { stopped: ComputerStop };
+export interface DeviceAnswer extends ToolResult { cut?: { stopped: ComputerStop } | "lost" }
+type ComputerTrouble = Extract<WireEvent, { kind: "computer" }>["state"];
 
 export interface DeviceCall {
   chat: string;
@@ -40,7 +41,22 @@ export interface DeviceComputersDeps {
 const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
 const SAID_NO = "The person said no to using this computer, so nothing ran.";
 
-export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | "stopped">, name: string): string {
+const STOP_IN_CHAT: Record<ComputerStop, ComputerTrouble> = {
+  pressed: "stopped", used: "interrupted", locked: "locked", asleep: "offline", "app-closed": "no-app", failed: "failed",
+};
+
+export function whyStopped(why: ComputerStop, name: string): string {
+  switch (why) {
+    case "pressed": return `The person stopped you on ${name}`;
+    case "used": return `You were stopped because the person used the mouse or keyboard on ${name}`;
+    case "locked": return `You were stopped because ${name} was locked`;
+    case "asleep": return `You were stopped because ${name} went to sleep`;
+    case "app-closed": return `You were stopped because Tako was closed on ${name}`;
+    case "failed": return `You were stopped because Tako's Stop no longer worked on ${name}`;
+  }
+}
+
+export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | { stopped: ComputerStop }>, name: string): string {
   switch (refusal) {
     case "never": return `The person doesn't let you use ${name}, so nothing ran.`;
     case "locked": return `${name} is locked, so nothing ran.`;
@@ -84,8 +100,12 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
 
   function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
     if (refusal === "ask") return refuse(STILL_ASKING);
+    if (typeof refusal === "object") {
+      tellOnce(entry, STOP_IN_CHAT[refusal.stopped]);
+      return refuse(`${whyStopped(refusal.stopped, entry.computer.name)}. Nothing more runs there in this turn.`);
+    }
     if (refusal !== "never") tellOnce(entry, refusal);
-    return refuse(refusal === "stopped" ? `The person stopped you on ${entry.computer.name}. Nothing more runs there in this turn.` : whyNotUsed(refusal, entry.computer.name));
+    return refuse(whyNotUsed(refusal, entry.computer.name));
   }
 
   /** A yes is used up once the device has it: whoever takes it back there later is asked again. A no counts for the turn. */
@@ -120,7 +140,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     if ("refused" in answer) return refused(entry, answer.refused);
     noteUse(entry, name);
     const { cut, ...result } = answer;
-    if (cut) tellOnce(entry, cut);
+    if (cut) tellOnce(entry, cut === "lost" ? cut : STOP_IN_CHAT[cut.stopped]);
     return result;
   }
 

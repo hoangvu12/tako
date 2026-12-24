@@ -88,7 +88,7 @@ describe("a bot on one of the person's own computers", () => {
 
   it("says why the computer can't be used", async () => {
     const pc = studioPc([]);
-    pc.refuse("stopped");
+    pc.refuse({ stopped: "pressed" });
     expect(await pc.use()).toMatchObject({ isError: true, endsScript: true });
     expect(textOf(await pc.use())).toContain("The person stopped you on Studio PC");
     expect(pc.questions()).toBe(0);
@@ -106,13 +106,18 @@ describe("a bot on one of the person's own computers", () => {
     expect(pc.troubles).toHaveLength(3);
   });
 
-  it.each([["stopped", "stopped"], ["lost", "offline"]] as const)("tells the person once that a running call was cut off (%s), also when the bot tries again, and keeps that from the bot", async (how, after) => {
+  it.each([
+    ["stopped", { stopped: "pressed" }, { stopped: "pressed" }],
+    ["interrupted", { stopped: "used" }, { stopped: "used" }],
+    ["lost", "lost", "offline"],
+    ["lost", "lost", { stopped: "asleep" }],
+  ] as const)("tells the person once that a running call was cut off (%s), also when the bot tries again, and keeps that from the bot", async (trouble, cut, after) => {
     const pc = studioPc(["chat"]);
-    pc.cut(how);
+    pc.cut(cut);
     expect(await pc.use()).toEqual(done);
     pc.refuse(after);
     await pc.use();
-    expect(pc.troubles).toEqual([`chat: Studio PC ${how}`]);
+    expect(pc.troubles).toEqual([`chat: Studio PC ${trouble}`]);
   });
 
   it("tells the person nothing about their own no", async () => {
