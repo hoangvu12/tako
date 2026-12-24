@@ -276,10 +276,10 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     if (use?.turn !== turn.turn || !use.shows) return null;
     const { shows } = use;
     const call = { ...turn, id: randomUUID() };
-    const look = shows.in === "browser" ? () => browser!.picture(turn.chat) : shows.unchangedPicture ? async () => shows.unchangedPicture! : undefined;
-    const answer = await (look
-      ? runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look))
-      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...(shows as Extract<Shown, { in: "window" }>).window } }, from));
+    const seen = (look: () => Promise<string>) => runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look));
+    const answer = await (shows.in === "browser" ? seen(() => browser!.picture(turn.chat))
+      : shows.unchangedPicture ? seen(async () => shows.unchangedPicture!)
+      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows.window } }, from));
     const picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
     if (use.shows.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
     return picture ? app.smallPicture(picture) : null;
