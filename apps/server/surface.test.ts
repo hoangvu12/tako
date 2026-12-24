@@ -222,7 +222,7 @@ describe("surfacePrompt", () => {
   });
 
   it("calls the person's device by its name, and works in a tab of the browser they have open there", () => {
-    const text = surfacePrompt({ computer: "local", browser: true }, { device: "Studio PC" });
+    const text = surfacePrompt({ computer: "local", browser: true }, { deviceName: "Studio PC" });
     expect(text).toContain("Everything you do on screen happens on Studio PC: web pages through agent_browser_*, in a tab of your own in the browser the person has open there");
     expect(text).toContain("tell them it is on Studio PC");
     expect(text).not.toContain("this computer");
@@ -264,7 +264,7 @@ describe("surfacePrompt", () => {
   });
 
   it("moves to another computer through select_computer, and through the person's settings where it can't pick", () => {
-    const picks = surfacePrompt({ computer: "local", browser: false }, { device: "Studio PC", canSelect: true });
+    const picks = surfacePrompt({ computer: "local", browser: false }, { deviceName: "Studio PC", canSelect: true });
     expect(picks).toContain("A request that names another computer does not move them: choose it with select_computer and end this turn on a pending result");
     expect(picks).not.toContain("ask the user to change where this conversation works");
     expect(surfacePrompt({ computer: "cloud", browser: false }))

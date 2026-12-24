@@ -36,7 +36,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
       return said ? Promise.resolve(said) : new Promise((resolve) => { answer = resolve; });
     },
     changed: (_turn, using) => { told.push(using); },
-    trouble: ({ threadId }, computer, trouble) => { troubles.push(`${threadId}: ${computer} ${trouble}`); },
+    tellPerson: ({ threadId }, computer, trouble) => { troubles.push(`${threadId}: ${computer} ${trouble}`); },
     waitMs,
   });
   computers.open(TURN, "pc");

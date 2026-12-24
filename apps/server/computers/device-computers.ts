@@ -32,7 +32,7 @@ export interface DeviceComputersDeps {
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
-  trouble(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
+  tellPerson(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
   waitMs?: number;
 }
 
@@ -78,7 +78,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
   function tellOnce({ turn, computer, troubles }: OpenTurn, trouble: ComputerTrouble): void {
     if (troubles.has(trouble) || (trouble === "offline" && troubles.has("lost"))) return;
     troubles.add(trouble);
-    deps.trouble(turn, computer.name, trouble);
+    deps.tellPerson(turn, computer.name, trouble);
   }
 
   function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {

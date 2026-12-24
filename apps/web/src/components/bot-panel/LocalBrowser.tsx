@@ -86,9 +86,9 @@ export interface MorphFrom { top: number; left: number; width: number; height: n
  * click on it opens the browser as a tab of its own. What it last showed is kept, so coming back paints at once and goes
  * live after.
  */
-export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, onComputer, onClosed, onEnded }: {
+export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, computerInUse, onClosed, onEnded }: {
   bot: Bot; from?: MorphFrom | null; wide: boolean;
-  onComputer?: ComputerInUse;
+  computerInUse?: ComputerInUse;
   /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;
   /** A sign-in card asked the person to take over this browser. */
@@ -101,7 +101,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const { state, dispatch } = useStore();
   const [fallback, setFallback] = useState(false);
   const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;
-  const scopedThread = onComputer ? bot.threadId : browserScope(state.config?.team, bot.threadId).threadId;
+  const scopedThread = computerInUse ? bot.threadId : browserScope(state.config?.team, bot.threadId).threadId;
   const key = keptKey(bot.id, bot.threadId);
   const fixture = localBrowserFixture();
   const [attempt, setAttempt] = useState(0);
@@ -295,7 +295,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const heldTab = strip.find((tab) => tab.tabId === selected && tab.held) ?? strip.find((tab) => tab.held) ?? null;
   const shownNav = fixture ? { url: strip.find((tab) => tab.tabId === selected)?.url ?? "", loading: false, canGoBack: true, canGoForward: false } : nav;
   const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
-  const words = onComputer ? t("computer.botUsing", { name: bot.name, computer: onComputer.name })
+  const words = computerInUse ? t("computer.botUsing", { name: bot.name, computer: computerInUse.name })
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
   const lastFrame = keptView(key).frame ?? frame;
 
@@ -327,8 +327,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               if (url) send({ type: "navigate", url });
               else if (text.trim()) setError(t("browser.panel.enterAddress"));
             }} />
-          <div ref={screenRef} data-local-browser-page="" style={onComputer && { aspectRatio: String(ownShape) }}
-            className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", onComputer ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
+          <div ref={screenRef} data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
+            className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", computerInUse ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
             {fixture ? <FixturePage tab={strip.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
               <div data-local-browser-surface={painted ? "painted" : "waiting"} className={cn("absolute inset-0 flex flex-col transition-opacity duration-150 ease-out", !interactive && "pointer-events-none", !painted && "opacity-0")} inert={!interactive || undefined}>
                 <StreamSurface

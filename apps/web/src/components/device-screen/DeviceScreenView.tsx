@@ -51,7 +51,7 @@ function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: 
   return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
 }
 
-export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?: { name: string } }) {
+export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice; botAtWork?: { name: string } }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
   const visible = usePageVisible();
@@ -102,10 +102,10 @@ export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?:
   const pictureShows = live && playing !== null && playing === state.stream;
   const refusal = pictureShows && state.refused ? t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name: device.name }) : null;
   const atRest = whyAtRest(state, device);
-  const status = statusOf(state, device.name, pictureShows, bot?.name);
+  const status = statusOf(state, device.name, pictureShows, botAtWork?.name);
   const bar = (
     <div data-device-screen-bar="" className="flex min-h-9 items-center justify-center gap-1.5">
-      <p className={cn(PICTURE_LINE, bot ? "text-center" : "flex-1")}>{status}</p>
+      <p className={cn(PICTURE_LINE, botAtWork ? "text-center" : "flex-1")}>{status}</p>
       {controlling && (
         <>
           <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
@@ -118,7 +118,7 @@ export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?:
           <button type="button" onClick={() => screen.control(false)} className={rowButtonCls}>{t("deviceScreen.giveBack")}</button>
         </>
       )}
-      {!bot && <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>}
+      {!botAtWork && <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>}
     </div>
   );
 
@@ -126,10 +126,10 @@ export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?:
     <section aria-label={t("deviceScreen.label", { name: device.name })} data-device-screen={device.id}
       className="flex min-w-0 flex-1 flex-col gap-2 px-3 pb-3 text-ink">
       <p role="status" className="sr-only">{live ? refusal ?? status : atRest.closed ?? atRest.ended}</p>
-      {live && !bot && bar}
-      <div className={cn("flex min-h-0 flex-1 items-center [container-type:size]", bot ? "flex-col gap-1.5" : "justify-center")}>
+      {live && !botAtWork && bar}
+      <div className={cn("flex min-h-0 flex-1 items-center [container-type:size]", botAtWork ? "flex-col gap-1.5" : "justify-center")}>
         <div data-device-screen-picture="" className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
-          style={{ aspectRatio: String(ratio), width: `min(100cqw, ${bot ? "(100cqh - 3rem)" : "100cqh"} * ${ratio})` }}>
+          style={{ aspectRatio: String(ratio), width: `min(100cqw, ${botAtWork ? "(100cqh - 3rem)" : "100cqh"} * ${ratio})` }}>
           {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
           {live && (
             <video ref={video} muted autoPlay playsInline disablePictureInPicture aria-label={t("deviceScreen.picture", { name: device.name })}
@@ -143,7 +143,7 @@ export function DeviceScreenView({ device, bot }: { device: WatchedDevice; bot?:
           <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
             className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
         </div>
-        {bot && bar}
+        {botAtWork && bar}
       </div>
       {state.displays.length > 1 && state.access === "ready" && (
         <SegmentedTabs label={t("deviceScreen.screens")} className="self-center" value={state.display ?? ""} onChange={(display) => screen.choose(display)}

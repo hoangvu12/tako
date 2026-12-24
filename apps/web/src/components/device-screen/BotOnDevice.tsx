@@ -34,7 +34,8 @@ function Followed({ bot, wide, children }: { bot: Bot; wide: boolean; children: 
   const use = () => { usedAt.current = performance.now(); };
   useEffect(() => {
     if (using === undefined || using === shown) return;
-    const follow = () => { if (performance.now() - usedAt.current >= IN_HAND_MS && !controlsScreen(shown)) setShown(using); };
+    const personIsUsingIt = () => performance.now() - usedAt.current < IN_HAND_MS || controlsScreen(shown);
+    const follow = () => { if (!personIsUsingIt()) setShown(using); };
     follow();
     const timer = setInterval(follow, LOOK_AGAIN_MS);
     return () => clearInterval(timer);
@@ -60,7 +61,7 @@ function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: Computer
   if (ended) return <Resting bot={bot} wide={wide} using={using}>{t("browser.panel.connecting")}</Resting>;
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "overflow-y-auto px-3 pb-3")}>
-      <LocalBrowserLive bot={bot} wide={wide} onComputer={using} onEnded={() => setEnded(true)} />
+      <LocalBrowserLive bot={bot} wide={wide} computerInUse={using} onEnded={() => setEnded(true)} />
       {wide && <Under>{botUsing(bot, using)}</Under>}
     </div>
   );
@@ -83,7 +84,7 @@ function Watched({ device, bot }: { device: WireDevice; bot: Bot }) {
     const screen = deviceScreen(device.id);
     if (!screen.read().watching) screen.watch();
   }, [device.id]);
-  return <DeviceScreenView device={device} bot={bot} />;
+  return <DeviceScreenView device={device} botAtWork={bot} />;
 }
 
 const Resting = ({ bot, wide, using, children }: { bot: Bot; wide: boolean; using: ComputerInUse; children: ReactNode }) => (

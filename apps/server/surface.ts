@@ -230,12 +230,12 @@ const onlyTheseTools = (howToSwitch: string) =>
 export function surfacePrompt(
   mounted: MountedSurfaces,
   opts: { note?: string; canSelect?: boolean; botOpened?: boolean;
-    device?: string;
+    deviceName?: string;
     /** A Browser tab beside the chat shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
     browserInComputerTab?: boolean } = {},
 ): string {
   const { computer, browser } = mounted;
-  const where = computer && (computer === "local" && opts.device ? opts.device : surfaceLabel(computer));
+  const where = computer && (computer === "local" && opts.deviceName ? opts.deviceName : surfaceLabel(computer));
   let text = "";
   if (where && browser) {
     text = ` Everything you do on screen happens on ${where}: web pages through agent_browser_*, ${computer === "local" ? "in a tab of your own in the browser the person has open there" : "in its own Chromium"}, everything else through desktop_observe and desktop_act.`;

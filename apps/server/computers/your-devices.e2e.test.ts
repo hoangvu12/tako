@@ -14,7 +14,7 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../t
 import { askMountedComputer } from "../testing/mounted-computer.ts";
 import { agentsEnv } from "../testing/mounted-mcp.ts";
 import { soon } from "../testing/scripted-bots.ts";
-import { answerYourComputer, openYourComputerCard } from "../testing/your-computer.ts";
+import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
 const CLICK = { name: "desktop_act", arguments: { command: "click", ref_id: "@s1:e1" } };
@@ -31,11 +31,6 @@ type Headers = Record<string, string>;
 async function api(server: LinkedServer, method: string, path: string, body?: unknown, headers: Headers = {}): Promise<{ status: number; body: any }> {
   const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: response.status, body: await response.json() };
-}
-async function signIn(): Promise<Headers> {
-  const { code } = (await api(home, "POST", "auth/pairing", { label: "The person", scopes: ["admin"] })).body;
-  const { token } = (await api(home, "POST", "auth/pair", { code, label: "The person" })).body;
-  return { authorization: `Bearer ${token}` };
 }
 
 const lines = (file: string): any[] => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
@@ -134,7 +129,7 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
 
   it("can't pick one the person keeps from it, or one nobody has", async () => {
     const kept = await scriptedBot("Noa");
-    expect((await api(home, "PUT", `computer-use/${desk.id}/bots/${kept.id}`, { may: "never" }, await signIn())).status).toBe(200);
+    expect((await api(home, "PUT", `computer-use/${desk.id}/bots/${kept.id}`, { may: "never" }, await signInAsPerson(home.url))).status).toBe(200);
     await askToCall(kept, [pick({ computer: "desktop-d" }), pick({ computer: "Attic" })]);
     await soon(answers).toEqual([
       refused("The person doesn't let you use desktop-d, so nothing ran."),
@@ -272,7 +267,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
   it("follows what the person set for it on that device, which only a person can change", async () => {
     const bot = await botOn(desk, "Di");
     const computer = await turn(bot, "Read my screen");
-    const person = await signIn();
+    const person = await signInAsPerson(home.url);
     const set = (may: string, headers?: Headers) => api(home, "PUT", `computer-use/${desk.id}/bots/${bot.id}`, { may }, headers);
     expect(await set("always")).toEqual({ status: 403, body: { error: "Only a person can change which bots may use a computer." } });
     expect((await set("never", person)).body).toEqual({ unavailable: null, bots: [{ botId: bot.id, may: "never" }] });

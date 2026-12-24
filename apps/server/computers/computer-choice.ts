@@ -28,9 +28,9 @@ export interface ComputerChoiceContext {
   botId: string;
   threadId: string;
   readBody: () => Promise<unknown>;
-  refusal: string | undefined;
+  whyNoComputer: string | undefined;
   mounted: Surface | undefined;
-  continuesOn(surface: Surface): boolean;
+  moveAfterTurn(surface: Surface): boolean;
 }
 
 export interface ComputerChoiceDeps {
@@ -67,14 +67,14 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
     ];
   }
 
-  async function chooseDevice({ botId, threadId, mounted, continuesOn }: ComputerChoiceContext, device: WireDevice) {
+  async function chooseDevice({ botId, threadId, mounted, moveAfterTurn }: ComputerChoiceContext, device: WireDevice) {
     const view = await deps.devices.use(device.id);
     const why = view.unavailable ?? (mayUse(view, botId) === "never" ? "never" : null);
     if (why) return { status: 409, body: { error: whyNotUsed(why, device.name) } };
     if (mounted === "local" && device.id === (chosenDevice(botId, threadId) ?? deps.devices.list().find(({ self }) => self)?.id)) {
       return { status: 200, body: { status: "ready", computer: device.name, message: "You already work there. Use its mounted tools." } };
     }
-    if (!continuesOn("local")) return { status: 409, body: { error: computerPickRefusal(undefined) } };
+    if (!moveAfterTurn("local")) return { status: 409, body: { error: computerPickRefusal(undefined) } };
     pin(botId, threadId, device.id);
     return { status: 200, body: pending(device.name) };
   }
@@ -92,12 +92,12 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
     async route(ctx: ComputerChoiceContext): Promise<typeof PASS | void> {
       if (ctx.path !== CHOICE) return PASS;
       if (ctx.method === "GET") {
-        if (ctx.refusal) return void ctx.json(ctx.res, 200, { computers: [], chosen: null });
+        if (ctx.whyNoComputer) return void ctx.json(ctx.res, 200, { computers: [], chosen: null });
         return void ctx.json(ctx.res, 200, { computers: await listed(ctx.botId),
           chosen: chosen(ctx.botId, ctx.threadId)?.name ?? deviceName(chosenDevice(ctx.botId, ctx.threadId)) ?? null });
       }
       if (ctx.method !== "POST") return void ctx.json(ctx.res, 405, { error: "method not allowed" });
-      if (ctx.refusal) return void ctx.json(ctx.res, 403, { error: ctx.refusal });
+      if (ctx.whyNoComputer) return void ctx.json(ctx.res, 403, { error: ctx.whyNoComputer });
       const body = await ctx.readBody().catch(() => null) as { name?: unknown } | null;
       const name = typeof body?.name === "string" ? body.name.trim().toLowerCase() : "";
       const named = <T extends { name: string }>(all: T[]) => all.find((one) => one.name.toLowerCase() === name);
@@ -111,7 +111,7 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
         return void ctx.json(ctx.res, 404, { error: `No computer has that name. The person's computers: ${names.join(", ")}.` });
       }
       pin(ctx.botId, ctx.threadId, computer.id);
-      if (ctx.continuesOn("cloud")) return void ctx.json(ctx.res, 200, pending(computer.name));
+      if (ctx.moveAfterTurn("cloud")) return void ctx.json(ctx.res, 200, pending(computer.name));
       return void ctx.json(ctx.res, 200, { status: "chosen", computer: computer.name, message: `${computer.name} is chosen for this conversation. Its next screen action uses it.` });
     },
   };
