@@ -56,7 +56,7 @@ async function answerOf(url: string): Promise<Response> {
 
 const bytesOf = async (url: string) => new Uint8Array(await (await answerOf(url)).arrayBuffer());
 
-function createReader({ size }: ImageSizer, stepOver: (pixelWidth: number) => number): Engine["read"] {
+function createReader({ size }: ImageSizer, widthToHold: (pixelWidth: number) => number): Engine["read"] {
   const reading = new Map<string, Promise<FileContent>>();
   async function read(botId: string, file: string, pixelWidth: number): Promise<FileContent> {
     if (isBundled(file)) return bytesOf(FONT_URLS[NODE_MODULES + file]!);
@@ -64,7 +64,7 @@ function createReader({ size }: ImageSizer, stepOver: (pixelWidth: number) => nu
     return file.endsWith(".woff2") ? bytesOf(url) : size({ file: await (await answerOf(url)).blob(), pixelWidth });
   }
   return (botId, file, pixelWidth) => {
-    const step = stepOver(pixelWidth), name = `${botId}/${file}/${step}`;
+    const step = widthToHold(pixelWidth), name = `${botId}/${file}/${step}`;
     const content = reading.get(name) ?? read(botId, file, step).finally(() => reading.delete(name));
     reading.set(name, content);
     return content;
@@ -72,7 +72,7 @@ function createReader({ size }: ImageSizer, stepOver: (pixelWidth: number) => nu
 }
 
 async function loadEngine(): Promise<Engine> {
-  const [CK, { createTexts }, { createFiles }, { openFrames, TUNING }, { createHeldFiles, createImageSizer, stepOver }, { createLayouts }, { partsOf }, inter] = await Promise.all([
+  const [CK, { createTexts }, { createFiles }, { openFrames, TUNING }, { createHeldFiles, createImageSizer, widthToHold }, { createLayouts }, { partsOf }, inter] = await Promise.all([
     import("canvaskit-wasm").then(({ default: start }) => start({ locateFile: () => canvaskitWasm })),
     import("../../../../../packages/shared/design-drawing/text"),
     import("../../../../../packages/shared/design-drawing/files"),
@@ -88,7 +88,7 @@ async function loadEngine(): Promise<Engine> {
   const texts = createTexts(CK, files), layouts = createLayouts(texts), held = createHeldFiles(CK, files, layouts.forget), sizer = createImageSizer();
   return {
     CK, texts, layouts, held, openFrames, TUNING, partsOf,
-    read: createReader(sizer, stepOver),
+    read: createReader(sizer, widthToHold),
     close() {
       sizer.close();
       held.close();

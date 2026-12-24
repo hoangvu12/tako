@@ -3,6 +3,8 @@ import { fontsOf } from "../../../../../packages/shared/design-drawing/files";
 
 export interface SizedImage { pixels: Uint8ClampedArray<ArrayBuffer>; width: number; height: number; isWhole: boolean }
 
+export type PixelWidth = number | "any";
+
 export interface HeldFiles<Content> {
   has(file: string): boolean;
   isRightAt(file: string, pixelWidth: number): boolean;
@@ -43,16 +45,18 @@ export function bringFiles<Content>(held: HeldFiles<Content>, read: ReadFile<Con
     }
   }
 
+  const isGoodEnough = (file: string, pixelWidth: PixelWidth, isMoving: boolean): boolean =>
+    (isMoving || pixelWidth === "any" ? held.has(file) : held.isRightAt(file, pixelWidth));
+
   return {
     bringFonts(design: Design): void {
       if (design === shown) return;
       shown = design;
       for (const file of new Set(Object.values(design.nodes).flatMap(fontsOf))) if (!held.has(file) && !coming.has(file)) void bring(design.botId, file, 0);
     },
-    /** While something moves, and for an image out of view (0), any size will do. */
-    bringImages(botId: string, pixelWidths: ReadonlyMap<string, number>, isMoving: boolean): void {
-      for (const [file, width] of pixelWidths) {
-        if (!coming.has(file) && !(isMoving || !width ? held.has(file) : held.isRightAt(file, width))) void bring(botId, file, width);
+    bringImages(botId: string, pixelWidths: ReadonlyMap<string, PixelWidth>, isMoving: boolean): void {
+      for (const [file, pixelWidth] of pixelWidths) {
+        if (!coming.has(file) && !isGoodEnough(file, pixelWidth, isMoving)) void bring(botId, file, pixelWidth === "any" ? 0 : pixelWidth);
       }
     },
     close(): void {

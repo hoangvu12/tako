@@ -9,6 +9,7 @@ import { nodesOf, sameNode } from "../../../../../packages/shared/design-drawing
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { DesignValues } from "../../../../../packages/shared/design-drawing/values";
 import type { DesignBox } from "./renderer";
+import type { PixelWidth } from "./renderer-files";
 import type { PlaceNodes } from "./renderer-layouts";
 import { areaShown, LARGEST_SMALL_PICTURE_SCALE, touch, type PixelSize, type Place } from "./renderer-place";
 
@@ -16,14 +17,12 @@ const LARGEST_MARGIN = 512;
 
 interface SmallPicture { image: Image | null; scale: number; mostPixels: number }
 
-/** A picture of a Screen with its images in the sizes that are right at one scale. */
-interface Drawing { picture: SkPicture; scale: number; images: ReadonlyMap<string, Image | undefined> }
+interface Drawing { picture: SkPicture; sharpAtScale: number; images: ReadonlyMap<string, Image | undefined> }
 
 interface Look {
   box: DesignBox;
   drawing: Drawing;
-  /** Has smaller images, for when the view is zoomed out again. */
-  coarser?: Drawing;
+  zoomedOutDrawing?: Drawing;
   imageWidths: ReadonlyMap<string, number>;
   glassReach: number;
   isComplete: boolean;
@@ -67,7 +66,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
         return images.get(file);
       };
       drawScreen(CK, canvas, design, placed, { ...texts, files: { ...texts.files, image } });
-      return { box: { x, y, w: placed.w, h: placed.h }, drawing: { picture: recorder.finishRecordingAsPicture(), scale, images }, imageWidths, glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
+      return { box: { x, y, w: placed.w, h: placed.h }, drawing: { picture: recorder.finishRecordingAsPicture(), sharpAtScale: scale, images }, imageWidths, glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
     } finally {
       recorder.delete();
       texts.freeParagraphs();
@@ -77,9 +76,9 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
   const backgroundOf = (design: Design, id: string): Look =>
     ({ ...lookOf({ ...design, nodes: { [id]: { ...design.nodes[id]!, children: [] } } }, id, lastScale, (empty) => layOut(empty, id, texts.measure)), isComplete: false });
 
-  function free({ drawing, coarser, small }: Look): void {
+  function free({ drawing, zoomedOutDrawing, small }: Look): void {
     drawing.picture.delete();
-    coarser?.picture.delete();
+    zoomedOutDrawing?.picture.delete();
     small?.image?.delete();
   }
 
@@ -129,25 +128,20 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
     [...imageWidths].every(([file, width]) => images.get(file) === imageOf(file, width * scale));
 
   function drawWithRightImages({ id, look }: Screen, scale: number): void {
-    const { drawing, coarser = drawing } = look;
-    if (coarser !== drawing) drawing.picture.delete();
-    look.coarser = undefined;
-    if (coarser !== drawing && hasRightImages(coarser, look, scale)) {
-      look.drawing = coarser;
-      return;
-    }
-    look.drawing = lookOf(last!, id, scale).drawing;
-    changed.push(look.box);
-    if (coarser.scale < scale) look.coarser = coarser;
-    else coarser.picture.delete();
+    const { drawing, zoomedOutDrawing } = look, coarsest = zoomedOutDrawing ?? drawing;
+    const isCoarsestRight = hasRightImages(coarsest, look, scale);
+    look.drawing = isCoarsestRight ? coarsest : lookOf(last!, id, scale).drawing;
+    look.zoomedOutDrawing = !isCoarsestRight && coarsest.sharpAtScale < scale ? coarsest : undefined;
+    if (!isCoarsestRight) changed.push(look.box);
+    for (const before of new Set([drawing, coarsest])) if (before !== look.drawing && before !== look.zoomedOutDrawing) before.picture.delete();
   }
 
   const nextBlurry = (scale: number, area: DesignBox): Screen | undefined =>
     [...screens.values()].find(({ look, behind }) => !behind && touch(look.box, area) && !hasRightImages(look.drawing, look, scale));
 
-  const pictureAt = ({ drawing, coarser }: Look, scale: number): SkPicture => (coarser && scale < drawing.scale ? coarser : drawing).picture;
+  const pictureAt = ({ drawing, zoomedOutDrawing }: Look, scale: number): SkPicture => (zoomedOutDrawing && scale < drawing.sharpAtScale ? zoomedOutDrawing : drawing).picture;
 
-  function smallPictureOf({ drawing, coarser = drawing, box }: Look, surface: Surface, mostPixels: number): SmallPicture {
+  function smallPictureOf({ drawing, zoomedOutDrawing = drawing, box }: Look, surface: Surface, mostPixels: number): SmallPicture {
     const area = box.w * box.h;
     if (!area || !mostPixels) return { image: null, scale: 0, mostPixels };
     const scale = Math.min(LARGEST_SMALL_PICTURE_SCALE, Math.sqrt(mostPixels / area));
@@ -156,7 +150,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
     const canvas = paper.getCanvas();
     canvas.clear(CK.TRANSPARENT);
     canvas.scale(width / box.w, height / box.h);
-    canvas.drawPicture(coarser.picture);
+    canvas.drawPicture(zoomedOutDrawing.picture);
     const image = paper.makeImageSnapshot();
     paper.delete();
     return { image, scale, mostPixels };
@@ -230,14 +224,16 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
     drawAgainWith(files: ReadonlySet<string>): void {
       for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => filesOf(node).some((file) => files.has(file) && !screen.look.drawing.images.get(file)));
     },
-    /** How many pixels wide each image has to be at this scale, 0 for one out of view. */
-    imagesAt(scale: number, area: DesignBox): Map<string, number> {
-      const pixels = new Map<string, number>();
+    imagePixelWidthsAt(scale: number, area: DesignBox): Map<string, PixelWidth> {
+      const pixelWidths = new Map<string, PixelWidth>();
       for (const { look } of screens.values()) {
         const isInView = touch(look.box, area);
-        for (const [file, width] of look.imageWidths) pixels.set(file, Math.max(pixels.get(file) ?? 0, isInView ? width * scale : 0));
+        for (const [file, width] of look.imageWidths) {
+          const known = pixelWidths.get(file) ?? "any";
+          pixelWidths.set(file, isInView ? Math.max(known === "any" ? 0 : known, width * scale) : known);
+        }
       }
-      return pixels;
+      return pixelWidths;
     },
     takeBoxesChanged(): boolean {
       const taken = boxesChanged;
