@@ -5,15 +5,14 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { desktopCapabilities } = require("./capabilities.cjs");
 
-test("a remote server's page is told this computer offers no screen, voice or local control", () => {
-  const local = desktopCapabilities({ platform: "darwin", env: {}, packaged: true, localConnection: { status: "ready", enabled: true } });
-  const remote = desktopCapabilities({ platform: "darwin", env: {}, packaged: true, localConnection: { status: "ready", enabled: true }, remote: true });
+test("a remote server's page is told this computer offers no voice, and one of an older release finds no screen or local control", () => {
+  const local = desktopCapabilities({ platform: "darwin", env: {}, packaged: true });
+  const remote = desktopCapabilities({ platform: "darwin", env: {}, packaged: true, remote: true });
   assert.equal(local.remote, false);
-  assert.equal(local.screenPreview.available, true);
   assert.equal(remote.remote, true);
-  assert.deepEqual(remote.screenPreview, { available: false, interaction: "none", reasonCode: "remote-server" });
   assert.equal(remote.dictation.available, false);
   assert.equal(remote.dictation.reasonCode, "remote-server");
+  assert.deepEqual(remote.screenPreview, { available: false, interaction: "none", reasonCode: "remote-server" });
   assert.equal(remote.localComputer.available, false);
   assert.equal(remote.localComputer.enabled, false);
   assert.equal(remote.localComputer.reasonCode, "remote-server");
@@ -24,10 +23,9 @@ test("a remote server's page is told this computer offers no screen, voice or lo
 
 test("a place the person chose listens through this computer's own recognizer, nothing else", () => {
   for (const platform of ["darwin", "win32"]) {
-    const place = desktopCapabilities({ platform, env: {}, packaged: true, localConnection: { status: "ready", enabled: true }, remote: true, placeSpeech: true });
+    const place = desktopCapabilities({ platform, env: {}, packaged: true, remote: true, placeSpeech: true });
     assert.equal(place.dictation.available, true, platform);
     assert.equal(place.dictation.onDevice, true, platform);
-    assert.equal(place.screenPreview.available, false);
     assert.equal(place.localComputer.available, false);
     assert.equal(place.host.homeDir, "");
   }

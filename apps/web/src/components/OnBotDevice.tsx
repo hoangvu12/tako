@@ -93,13 +93,11 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   );
 }
 
-const LEFT_TO_ITS_SERVER: DesktopCapabilities["localComputer"] = { available: true, support: "supported", enabled: true, status: "ready" };
 const PLATFORMS = ["darwin", "win32", "linux"] as const;
 
 function capabilitiesThere(here: DesktopCapabilities, platform: string | undefined): DesktopCapabilities {
   return {
     ...here,
     host: { ...here.host, platform: PLATFORMS.find((known) => known === platform) ?? "other", homeDir: undefined },
-    localComputer: LEFT_TO_ITS_SERVER,
   };
 }

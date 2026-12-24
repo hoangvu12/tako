@@ -81,14 +81,13 @@ App Review refuses:
 
 | What the desktop app does | Under the sandbox |
 |---|---|
-| Computer control through the bundled cua-driver (Accessibility, Screen Recording, synthetic input to other apps) | Accessibility control of other apps is not available to sandboxed apps |
 | Spawning docker or podman, ssh to the person's servers, the bundled cloudflared | Child processes inherit the sandbox; they cannot reach the docker socket, other users' files, or arbitrary binaries outside the container |
 | A local HTTP server run as `ELECTRON_RUN_AS_NODE`, a headless Chromium | Both are separate executables that would each need signing into the sandbox, and the server's file access would be confined to the container |
 | `osascript` Apple Events to other apps | Needs a temporary-exception entitlement per target app, which App Review rarely grants |
 | Downloading and running engines and tools after install | Guideline 2.5.2 (no downloaded code that changes features) |
 
 **Verdict: ship the Mac app outside the store, Developer ID signed and notarized** (being set up separately; see
-`docs/releasing.md`). A Mac App Store "lite" build would have to drop computer use, local containers, ssh and remote
+`docs/releasing.md`). A Mac App Store "lite" build would have to drop local containers, ssh and remote
 servers, the tunnel, Apple Events automation and Android control, which leaves a chat client for bots running
 elsewhere. That is what the iPhone app already is, so it is not worth a second Mac build now.
 

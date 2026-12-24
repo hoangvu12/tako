@@ -15,7 +15,8 @@ import { whyNotUsed } from "./device-computers.ts";
 
 const CHOICE = "/api/internal/computer/choice";
 const deviceId = z.uuid();
-const STATE = { offline: "off", locked: "locked", "older-version": "needs a Tako update" } as const;
+const STATE = { offline: "off", locked: "locked", "older-version": "needs a Tako update",
+  unsupported: "bots can't control its desktop yet, only Windows so far; run_command works there for commands and files" } as const;
 const PERMISSION: Record<ComputerMay, string> = {
   always: "given", ask: "Tako asks the person before your first action there", never: "the person doesn't let you use it",
 };
@@ -60,7 +61,7 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
     const devices = await Promise.all(deps.devices.list().map(async (device) => ({ device, view: await deps.devices.use(device.id) })));
     return [
       ...deps.computers().map(({ name, kind }) => ({ name, kind, system: systemName("linux"), whose: "yours alone" })),
-      ...devices.flatMap(({ device, view }) => view.unavailable === "no-app" || view.unavailable === "unsupported" ? [] : [{
+      ...devices.flatMap(({ device, view }) => view.unavailable === "no-app" ? [] : [{
         name: device.name, kind: "device", system: systemName(device.platform), whose: "the person's own, with their apps, files and sign-ins",
         state: view.unavailable ? STATE[view.unavailable] : "on", permission: PERMISSION[mayUse(view, botId)],
       }]),

@@ -16,6 +16,8 @@ export const agentDesktopEnv = canShowAndStopBots ? { DUSK_AGENT_DESKTOP_PATH: A
 
 const isLocked = () => powerMonitor.getSystemIdleState(1) === "locked";
 
+const NEWS_OF_GUARD = { esc: "pressed", bar: "pressed", keyboard: "used", mouse: "used", alone: "failed" };
+
 function createComputerUse({ prefs, server, log }) {
   const working = new Map();
   const stoppedTurns = new Map();
@@ -23,29 +25,31 @@ function createComputerUse({ prefs, server, log }) {
   let use = null;
   let lastGuardGone = Promise.resolve();
 
-  const tellServer = (chats) => { try { server()?.postMessage({ type: COMPUTER_USE_STOPPED, chats }); } catch {} };
+  const tellServer = (chats, why) => { try { server()?.postMessage({ type: COMPUTER_USE_STOPPED, chats, why }); } catch {} };
 
   function startUse() {
     const closing = new AbortController();
     const guard = startGuard({
       file: STOP_GUARD,
       programs: [AGENT_DESKTOP],
-      onOver(by) {
+      onOver(news) {
+        const why = NEWS_OF_GUARD[news] ?? news;
         const chats = [...working.keys()];
-        for (const [chat, { turn }] of working) stoppedTurns.set(chat, turn);
+        for (const [chat, { turn }] of working) stoppedTurns.set(chat, { turn, why });
         working.clear();
         finish();
-        log(`computer use: stopped (${by})`);
-        tellServer(chats);
+        log(`computer use: stopped (${news})`);
+        tellServer(chats, why);
       },
     });
     const bar = showInUseBar({
       signal: closing.signal, language: () => prefs().language() || app.getLocale(), onPlaced: guard.barAt,
-      onStop: () => { if (use?.guard === guard) guard.stop(); },
+      onStop: () => { if (use?.guard === guard) guard.stop("pressed"); },
+      onGone: () => { if (use?.guard === guard) guard.stop("failed"); },
     }).catch((error) => {
       if (closing.signal.aborted) return null;
       log(`computer use: no bar (${error.message})`);
-      guard.stop();
+      guard.stop("failed");
       return null;
     });
     function finish() {
@@ -63,21 +67,22 @@ function createComputerUse({ prefs, server, log }) {
     if (bots.size > 0) shown?.say([...bots.values()]);
     return shown;
   };
-  const stop = () => use?.guard.stop();
-  powerMonitor.on("lock-screen", stop);
-  powerMonitor.on("suspend", stop);
+  const stop = (why) => use?.guard.stop(why);
+  powerMonitor.on("lock-screen", () => stop("locked"));
+  powerMonitor.on("suspend", () => stop("asleep"));
 
   return {
-    stop,
+    serverExited: () => stop("app-closed"),
     stopBeforeServerEnds() {
-      tellServer([...working.keys()]);
-      stop();
+      tellServer([...working.keys()], "app-closed");
+      stop("app-closed");
     },
     state: () => ({ unavailable: isLocked() ? "locked" : null }),
     "default-browser": () => app.getApplicationInfoForProtocol("https://").then(({ path: program }) => ({ program }), () => ({ program: null })),
     async begin({ call, chat, turn, bot, real }) {
       await lastGuardGone;
-      if (stoppedTurns.get(chat) === turn) return "stopped";
+      const stopped = stoppedTurns.get(chat);
+      if (stopped?.turn === turn) return { stopped: stopped.why };
       if (isLocked()) return "locked";
       stoppedTurns.delete(chat);
       working.set(chat, { turn, bot });
@@ -85,6 +90,7 @@ function createComputerUse({ prefs, server, log }) {
       const { guard } = use;
       const bar = await sayWho(use);
       const { id, answer } = await guard.begin(real);
+      if (answer === "stopped") return { stopped: stoppedTurns.get(chat).why };
       if (answer !== "go") return answer;
       if (real) bar.letClicksThrough(true);
       calls.set(call, { guard, bar, id, real });
@@ -110,5 +116,5 @@ export function addComputerUse(commands, deps) {
   let computerUse = null;
   const ready = () => (computerUse ??= createComputerUse(deps));
   if (canShowAndStopBots) for (const action of ["state", "default-browser", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
-  return { serverExited: () => computerUse?.stop(), appQuits: () => computerUse?.stopBeforeServerEnds() };
+  return { serverExited: () => computerUse?.serverExited(), appQuits: () => computerUse?.stopBeforeServerEnds() };
 }

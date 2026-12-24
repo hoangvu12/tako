@@ -1,6 +1,5 @@
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
-import { t } from "@/lib/i18n";
-import { instanceSupportsLocalComputer, localComputerDisabledReason, localComputerSelectable } from "@/lib/local-computer";
+import { instanceSupportsLocalComputer, localComputerDisabledReason } from "@/lib/local-computer";
 import { useOtherDevice } from "@/lib/other-device";
 import { placeOffered, type Place } from "@/lib/place";
 import { placeBlocked, placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
@@ -11,12 +10,9 @@ export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reacha
   const { state } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const seat = usePlaceSeat(capabilities.host.platform);
-  const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
   const device = useOtherDevice();
-  const local = {
-    ready: localComputerSelectable({ capabilities, providerSupportsLocal }),
-    reason: localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse, device }) ?? t("computer.unavailableLocal"),
-  };
+  const reason = localComputerDisabledReason({ capabilities, providerSupportsLocal: instanceSupportsLocalComputer(state.instances, bot), device });
+  const local = reason === null ? { ready: true } : { ready: false, reason };
   const entry = (place: Place) => {
     const view = placeViewFor(placeFacts({ bot, place, seat, config: state.config, instances: state.instances, local }));
     const offered = placeOffered(place, state.config);

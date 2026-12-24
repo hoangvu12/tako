@@ -7,7 +7,6 @@ import { schemaBytes, toolSchemaProfile } from "./tool-schema-profile.ts";
 const MOONSHOT = toolSchemaProfile("moonshot")!;
 const ANTIGRAVITY = toolSchemaProfile("antigravity")!;
 
-// Verbatim from `cua-driver describe browser_prepare`, cua-driver 0.22.1: strict providers reject its root anyOf.
 const BROWSER_PREPARE_0_22_1 = {
   additionalProperties: true,
   anyOf: [

@@ -52,7 +52,6 @@ export interface AcpTurn {
   turnId: string;
   turn: SendTurnInput;
   turnConfig: AcpConfig;
-  controlsHost: boolean;
   directoryServers: ReadonlySet<string>;
   state: {
     settled: boolean; promptSent: boolean; text: string; textMessageId: string | null; producedItem: boolean; repliedText: boolean; startupActivity: boolean; stopped: boolean;

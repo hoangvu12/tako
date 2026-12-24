@@ -268,21 +268,6 @@ describe("the compact browser in the Computer tab", () => {
     expect(f.dispatched).toEqual([opened, opened]);
   });
 
-  it("starts at once on a Mac that has not allowed Screen Recording or Accessibility, which the browser never needs", async () => {
-    f.open = false;
-    const missing = { supported: true as const, screen: "missing" as const, accessibility: "missing" as const };
-    const shell = window as unknown as { duskDesktop?: unknown };
-    shell.duskDesktop = { platform: "darwin", macPermissions: { status: async () => missing, request: async () => missing } };
-    try {
-      await render();
-      await click("[data-local-browser-action=start]");
-      expect(document.body.querySelector("[data-mac-permissions-dialog]")).toBeNull();
-      expect(q("[data-local-browser=live]")).not.toBeNull();
-    } finally {
-      delete shell.duskDesktop;
-    }
-  });
-
   it("marks the tab the person holds, and hands it back", async () => {
     await render({}, { wide: true });
     await message({ type: "tabs", tabs: [{ ...TABS[0], held: true }, TABS[1]] });

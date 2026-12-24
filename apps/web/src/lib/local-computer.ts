@@ -1,6 +1,5 @@
 import { t } from "./i18n";
-import type { Bot, ConfigStatus, InstanceInfo } from "@/state/store";
-import { WINUSE_INSTALL } from "../../../../packages/shared/winuse";
+import type { Bot, InstanceInfo } from "@/state/store";
 
 export function instanceSupportsLocalComputer(
   instances: InstanceInfo[],
@@ -12,47 +11,20 @@ export function instanceSupportsLocalComputer(
   return capabilities?.localComputerMcp === true || capabilities?.computerMcp === true;
 }
 
-export function localComputerSelectable({
-  capabilities,
-  providerSupportsLocal,
-}: {
-  capabilities: DesktopCapabilities;
-  providerSupportsLocal: boolean;
-}): boolean {
-  if (!providerSupportsLocal) return false;
-  if (capabilities.localComputer.available) return true;
-  // The desktop app's own computer can't serve bots running on another server; no permission fixes that.
-  if (capabilities.localComputer.reasonCode === "remote-server") return false;
-  return capabilities.host.platform === "darwin" || capabilities.host.platform === "win32";
-}
-
 /** Why a bot can't use this computer, in words for the person: what to do, never the parts underneath. */
 export function localComputerDisabledReason({
   capabilities,
   providerSupportsLocal,
-  winuse,
   device,
 }: {
   capabilities: DesktopCapabilities;
   providerSupportsLocal: boolean;
-  winuse?: ConfigStatus["thisComputerWinuse"];
   device?: { name: string } | null;
 }): string | null {
   if (!providerSupportsLocal) return device ? t("computer.problem.deviceAiCannot", { device: device.name }) : t("computer.problem.localAiCannot");
-  if (capabilities.localComputer.available) return null;
-  if (capabilities.localComputer.reasonCode === "remote-server") return t("computer.problem.localRemoteServer");
-  if (capabilities.host.platform === "linux") {
-    if (capabilities.localComputer.reasonCode === "linux-wayland-seat-safety-blocked") return t("computer.problem.localWaylandBlocked");
-    if (capabilities.localComputer.reasonCode === "wayland-compositor-unsupported") return t("computer.problem.localWaylandDesktop");
-    if (!capabilities.localComputer.enabled) return t("computer.problem.localTurnOn");
-    return capabilities.localComputer.message ?? t("computer.problem.localNotReady");
-  }
-  if (capabilities.host.label === "browser") return t("computer.problem.localNeedsApp");
-  if (capabilities.host.platform === "win32") {
-    if (!winuse) return t("computer.problem.localWindows");
-    return winuse.installed ? null : t("computer.problem.localWinuseMissing", { command: WINUSE_INSTALL });
-  }
-  return t("computer.problem.localMac");
+  if (device) return null;
+  if (capabilities.remote) return t("computer.problem.localRemoteServer");
+  return capabilities.host.label === "browser" ? t("computer.problem.localNeedsApp") : null;
 }
 
 /** A stale ready phase can survive one render, so preview POSTs also need the durable, explicit Cloud choice. */
@@ -94,18 +66,4 @@ export function persistedComputerSelectionMatches({
 }): boolean {
   return persistedBot.computer === computer
     && (persistedBot.cloudBackend === "box" ? "vps" : persistedBot.cloudBackend ?? "vps") === cloudBackend;
-}
-
-export function autoSelectsLocalComputer({
-  platform,
-  computer,
-  capabilitiesReady,
-  localSelectable,
-}: {
-  platform: DesktopCapabilities["host"]["platform"];
-  computer: Bot["computer"];
-  capabilitiesReady: boolean;
-  localSelectable: boolean;
-}): boolean {
-  return platform !== "linux" && computer !== "cloud" && capabilitiesReady && localSelectable;
 }

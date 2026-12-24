@@ -22,7 +22,6 @@ vi.mock("../DesktopCapabilities", async (importOriginal) => ({
     capabilities: {
       dictation: { available: false },
       host: { packaged: false, platform: "other", label: "browser" },
-      localComputer: { available: false, support: "unsupported", enabled: false, status: "unavailable" },
     },
     ready: true,
   }),

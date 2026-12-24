@@ -19,15 +19,6 @@ describe("startAutoVmClaim", () => {
     expect(claim).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
-  it("hands the claim what the first screen call would open, so the person's question can name it", async () => {
-    const table: AutoVmClaimTable = new Map();
-    const claim = vi.fn(async () => undefined);
-    table.set("t1", slot(claim));
-    startAutoVmClaim(table, "t1", "gen-1", { app: "Chrome", site: "calendar.google.com" });
-    await table.get("t1")!.begin;
-    expect(claim).toHaveBeenCalledExactlyOnceWith({ app: "Chrome", site: "calendar.google.com" });
-  });
-
   it("takes a person's No as an answer: the slot refuses later calls, and no failed turn is reported", async () => {
     const table: AutoVmClaimTable = new Map();
     const onRejected = vi.fn();

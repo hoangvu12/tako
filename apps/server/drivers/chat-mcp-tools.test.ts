@@ -645,17 +645,13 @@ describe("Chat MCP shutdown verdict", () => {
 const grantFor = (server: string, tool: string) => expect.stringMatching(new RegExp(`^\\["${server}","[0-9a-f]{64}","${tool}"\\]$`));
 
 describe("Chat MCP approvals by server", () => {
-  it("asks nothing for the servers that ask the person themselves, and grants no session-wide allow on the person's computer", async () => {
-    const agents = fixture(); const apps = fixture(); const audit = fixture(); const computer = fixture();
-    const session = await mountChatTools({
-      agents: agents.server, apps: apps.server, custom: { audit: audit.server },
-      localComputer: { ...computer.server, scope: "local-computer" },
-    }, agents.controller.signal, true);
+  it("asks nothing for the servers that ask the person themselves", async () => {
+    const agents = fixture(); const apps = fixture(); const audit = fixture();
+    const session = await mountChatTools({ agents: agents.server, apps: apps.server, custom: { audit: audit.server } }, agents.controller.signal, true);
     sessions.push(session);
-    expect(session.definitions.map((tool) => tool.function.name).sort()).toEqual(["agents_write", "apps_write", "audit_write", "computer_write"]);
+    expect(session.definitions.map((tool) => tool.function.name).sort()).toEqual(["agents_write", "apps_write", "audit_write"]);
     for (const title of ["agents_write", "apps_write"]) expect(session.view(title, { value: "x" })).toEqual({ title, input: { value: "x" }, ask: false });
     expect(session.view("audit_write", { value: "x" })).toEqual({ title: "audit_write", input: { value: "x" }, ask: true, grant: grantFor("audit", "write") });
-    expect(session.view("computer_write", { value: "x" })).toEqual({ title: "computer_write", input: { value: "x" }, ask: true });
   });
 
   it("ties an allow to the server as launched: the same server keeps it, a changed one under the same name does not", async () => {

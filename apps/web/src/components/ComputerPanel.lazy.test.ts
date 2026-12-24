@@ -9,7 +9,7 @@ const fixture = vi.hoisted(() => ({
   container: "missing" as string,
   configured: true,
   imageMatches: true,
-  desktop: "bot-desktop" as string,
+  keepsFiles: true,
   posts: [] as string[],
   actions: [] as Action[],
   shared: false,
@@ -34,9 +34,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     capabilities: {
       host: { platform: "darwin", label: "Host", session: "unknown", packaged: true, homeDir: "/Users/me" },
       windowChrome: "native",
-      screenPreview: { available: false, interaction: "none" },
       dictation: { available: false, engine: "none", onDevice: false },
-      localComputer: { available: false, support: "unsupported", enabled: false, status: "unavailable" },
     },
   }),
 }));
@@ -66,7 +64,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
       return { surface: "cloud", backend: "vps", configured: fixture.configured, ready: fixture.container === "running" && fixture.imageMatches && !fixture.screenStopped,
         ...(fixture.screenStopped ? { state: "stopped", viewerKey: "unallocated" } : {}),
         ...(fixture.shared ? { teamComputer: { id: "shared", name: "Shared desktop" } } : {}),
-        container: fixture.container, managed: fixture.container !== "missing", imageMatches: fixture.imageMatches, desktop: fixture.desktop, problem: "Fixture desktop is not running",
+        container: fixture.container, managed: fixture.container !== "missing", imageMatches: fixture.imageMatches, keepsFiles: fixture.keepsFiles, problem: "Fixture desktop is not running",
         ...(fixture.outdated ? { outdated: true } : {}), ...(fixture.updating ? { updating: true } : {}), ...(fixture.daemonUp ? { daemonUp: true } : {}) };
     }
     return {};
@@ -129,7 +127,7 @@ afterEach(() => {
   fixture.container = "missing";
   fixture.configured = true;
   fixture.imageMatches = true;
-  fixture.desktop = "bot-desktop";
+  fixture.keepsFiles = true;
   fixture.looks = 0;
   fixture.instancesLoaded = true;
   fixture.owner = true;
@@ -359,7 +357,7 @@ describe("VPS computer preparation", () => {
   it("asks before a Fix that would lose an older desktop's files, and changes nothing on No", async () => {
     fixture.container = "running";
     fixture.imageMatches = false;
-    fixture.desktop = "cua";
+    fixture.keepsFiles = false;
     const confirm = vi.fn(() => false);
     const before = window.confirm;
     window.confirm = confirm;

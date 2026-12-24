@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { CLOUD_SWATCHES } from "../../packages/shared/billing-api.ts";
+import { COMPUTER_STOPS, type ComputerStop } from "../../packages/shared/computer-use.ts";
 import { COMPUTER_USE_STOPPED, DESKTOP_COMMAND, DESKTOP_COMMAND_RESULT, DESKTOP_COMMANDS_OFFER, DESKTOP_COMMANDS_WANTED } from "../desktop/desktop-commands.mjs";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
@@ -32,7 +33,6 @@ export const DESKTOP_APP_COMMANDS = {
   workspaceOpen: { method: "POST", path: "/api/desktop-app/workspaces/open", fields: { id: z.string().min(1).max(200) } },
   workspaceRemove: { method: "POST", path: "/api/desktop-app/workspaces/remove", fields: { id: z.string().min(1).max(200) } },
   workspaceColor: { method: "PUT", path: "/api/desktop-app/workspaces/color", fields: { swatch: z.enum(CLOUD_SWATCHES).nullable() } },
-  localControl: { method: "PUT", path: "/api/desktop-app/local-control", fields: { on: z.boolean() } },
 } as const satisfies Record<string, DesktopAppCommand>;
 
 export interface ParentPort {
@@ -46,7 +46,7 @@ type Reply = { ok: true; state: unknown } | { ok: false; error: string };
 export function createDesktopApp(deps: { port: ParentPort | undefined; deviceName: () => string }) {
   let offered: ReadonlySet<string> | null = null;
   const waiting = new Map<string, (reply: Reply) => void>();
-  let computerUseStopped: (chats: string[]) => void = () => {};
+  let computerUseStopped: (chats: string[], why: ComputerStop) => void = () => {};
   const commands: readonly DesktopAppCommand[] = Object.values(DESKTOP_APP_COMMANDS);
   const notRunning = () => `the app on ${deps.deviceName()} isn't running`;
 
@@ -87,7 +87,7 @@ export function createDesktopApp(deps: { port: ParentPort | undefined; deviceNam
     } else if (message?.type === DESKTOP_COMMAND_RESULT && typeof message.requestId === "string") {
       waiting.get(message.requestId)?.(message.ok === true ? { ok: true, state: message.state ?? null } : { ok: false, error: typeof message.error === "string" ? message.error : "the app could not change it" });
     } else if (message?.type === COMPUTER_USE_STOPPED) {
-      computerUseStopped(z.array(z.string()).parse(message.chats));
+      computerUseStopped(z.array(z.string()).parse(message.chats), z.enum(COMPUTER_STOPS).parse(message.why));
     }
   }
 
@@ -97,6 +97,7 @@ export function createDesktopApp(deps: { port: ParentPort | undefined; deviceNam
   return {
     routes,
     ask,
+    running: (): boolean => offered !== null,
     /** null while no app runs here. */
     offers: (name: string): boolean | null => offered && offered.has(name),
     onComputerUseStopped(listener: typeof computerUseStopped): void { computerUseStopped = listener; },

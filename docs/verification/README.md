@@ -166,10 +166,6 @@ reads the recorded steps back through the server.
 The [Local VM resume fixture](local-vm-resume.md) checks idle stop, restart
 recovery, guarded resume and the stopped-to-ready Computer panel flow.
 
-The [local computer launch regression](local-computer-launch.md) checks how the
-desktop app starts and stops its driver, without controlling the user's
-computer.
-
 The [bot desktop interaction fixture](bot-desktop-interaction.md) has two bots work on two screens of one desktop at the same time, with agent-desktop and the app's browser relay, and checks what survives a restart.
 
 The [remote desktop viewer fixture](desktop-viewer.md) checks the bundled

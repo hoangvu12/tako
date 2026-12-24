@@ -832,7 +832,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         }
       };
 
-      const controlsHost = turn.integrations?.localComputer?.scope === "local-computer";
       const handleServerRequest = (msg: any) => {
         if (sideForks.endsOnRequest(msg)) {
           send({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: "declined" } });
@@ -970,7 +969,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           )),
           choices,
           ...(protocolQuestions ? { questions: protocolQuestions.map((pair) => pair.question) } : {}),
-          approvalScope: controlsHost ? "local-computer" : undefined,
           requiresExplicitApproval: isAdditionalPermission || (
             (method === "execCommandApproval" || method === "item/commandExecution/requestApproval") &&
             (params.additionalPermissions != null || params.networkApprovalContext != null)

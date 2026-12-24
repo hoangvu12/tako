@@ -1,7 +1,7 @@
 import { app, desktopCapturer, powerMonitor, screen, session } from "electron";
 
+import { openBar } from "./bar-window.mjs";
 import { startControl } from "./control.mjs";
-import { showWatchedBar } from "./watched-bar.mjs";
 import { openPage } from "./window.mjs";
 
 const PAGE_ANSWERS_WITHIN_MS = 10_000;
@@ -60,7 +60,10 @@ function createScreens({ prefs, log }) {
 
     const tell = (message) => page?.webContents.send("tell", message);
     const area = () => displays().find((display) => display.id === displayId);
-    const sayWho = () => bar?.say(`${viewer} is ${controlled ? "controlling" : "watching"} this screen`, { clicksGoThrough: controlled });
+    function sayWho() {
+      bar?.show(`${viewer} is ${controlled ? "controlling" : "watching"} this screen`);
+      bar?.letClicksThrough(controlled);
+    }
 
     function stopControl() {
       controlWanted = false;
@@ -110,18 +113,18 @@ function createScreens({ prefs, log }) {
       const now = area();
       if (!now) return end("display");
       control?.move(now);
-      bar?.place();
       tell({ displays: displays() });
     }
 
     async function start({ offer, path }) {
       const { signal } = over;
+      const stopThere = () => end("stopped-there");
       const late = setTimeout(() => end("failed"), PAGE_ANSWERS_WITHIN_MS);
       signal.addEventListener("abort", () => clearTimeout(late));
       const [source] = await Promise.all([
         sourceOf(displayId),
         openPage("./capture.html", { session: captureSession(), signal }).then((win) => { page = win; }),
-        showWatchedBar({ displayId, signal, onStop: () => end("stopped-there") }).then((shown) => { bar = shown; }),
+        openBar("./bar.html", { signal, display: () => screen.getAllDisplays().find(({ id }) => String(id) === displayId), onStop: stopThere, onGone: stopThere }).then((shown) => { bar = shown; }),
       ]);
       signal.throwIfAborted();
       if (!source) throw new Error("That screen isn't there any more.");

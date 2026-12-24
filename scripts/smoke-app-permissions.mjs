@@ -10,7 +10,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { appPermissionHandlers } from "../apps/desktop/app-permissions.mjs";
-import screenPreview from "../apps/desktop/screen-preview.cjs";
 
 // Chromium can write cache files after app.quit. The Node parent owns cleanup
 // so the disposable profile is removed only after the Electron child exits.
@@ -44,7 +43,6 @@ async function run() {
     await Promise.all(servers.map(server => new Promise(resolve => server.listen(0, "127.0.0.1", resolve))));
     const [origin, foreignOrigin] = servers.map(server => `http://127.0.0.1:${server.address().port}`);
     await app.whenReady();
-    const guard = screenPreview.createDisplayMediaGuard();
     // perm:status's `pageMic`, asked over real IPC as the app's preload asks it:
     // a blocked Live call says "the app refused this page" only where it did.
     const preload = join(data, "page-mic-preload.cjs");
@@ -55,13 +53,6 @@ async function run() {
     session.defaultSession.setPermissionCheckHandler(permissions.check);
     session.defaultSession.setPermissionRequestHandler(permissions.request);
     ipcMain.handle("smoke:page-mic", event => permissions.pageMicrophone(event));
-    const displayDecisions = [];
-    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-      const allowed = guard.consume(request, origin);
-      displayDecisions.push(allowed);
-      // Electron can capture this fixture's WebContents without screen access.
-      screenPreview.invokeDisplayMediaCallback(callback, allowed ? { video: request.frame } : {});
-    });
     const capture = expression => win.webContents.executeJavaScript(`
       (${expression}).then(stream => {
         const tracks = stream.getTracks().map(track => track.kind);
@@ -75,18 +66,12 @@ async function run() {
     assert.equal(await pageMic(), "allowed", "this computer's page is told the app allows it");
     assert.deepEqual(await capture(microphone), { tracks: ["audio"] });
     assert.deepEqual(await capture(camera), { error: "NotAllowedError" });
-    assert.ok((await capture(display)).error, "screen capture needs an intent");
-    assert.equal(guard.begin(win.webContents.mainFrame), true);
-    assert.deepEqual(await capture(display), { tracks: ["video"] });
-    assert.ok((await capture(display)).error, "screen intent is one-shot");
-    assert.deepEqual(displayDecisions, [false, true, false]);
+    assert.ok((await capture(display)).error, "no page captures the screen");
     await win.loadURL(foreignOrigin);
     assert.equal(await pageMic(), "refused", "another server's page is told the app refused it");
     assert.deepEqual(await capture(microphone), { error: "NotAllowedError" });
-    assert.equal(guard.begin(win.webContents.mainFrame), true);
     assert.ok((await capture(display)).error, "another origin must not capture");
-    assert.deepEqual(displayDecisions, [false, true, false], "foreign capture must not reach source selection");
-    console.log(JSON.stringify({ electron: process.versions.electron, microphone: "allowed", camera: "denied", display: "intent-bound", foreignOrigin: "denied" }));
+    console.log(JSON.stringify({ electron: process.versions.electron, microphone: "allowed", camera: "denied", display: "denied", foreignOrigin: "denied" }));
   } finally {
     clearTimeout(timeout);
     win?.destroy();

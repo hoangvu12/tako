@@ -69,7 +69,7 @@ export interface ChatToolSession {
 
 /** `box`: the paths it writes (and the bot whose folder it may use) where the bot box is on. */
 type Server = { command: string; args: string[]; env: Record<string, string>; box?: { rw: string[]; botId?: string } };
-type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; hostComputer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
+type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
 }
@@ -604,8 +604,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
       const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer, asksInServer: descriptor === agentsServer || descriptor === integrations?.apps,
-        hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer,
-        hostComputer: descriptor === integrations?.localComputer && integrations?.localComputer?.scope === "local-computer", searched: searchable.has(name) };
+        hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer, searched: searchable.has(name) };
       return { origin, tools };
     }));
     const skip = async (server: string, error: unknown, builtIn = false) => {
@@ -735,9 +734,9 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   const viewOf = (tool: RegisteredTool, args: Record<string, unknown>, title: string): ChatToolCallView => {
     const runs = target(tool, args);
     if (runs === undefined || tool.asksInServer) return { title, input: args, ask: false };
-    const grant = !tool.hostComputer ? JSON.stringify([tool.server, tool.launch, runs]) : undefined;
-    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, ...(grant ? { grant } : {}) };
-    return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, ...(grant ? { grant } : {}) };
+    const grant = JSON.stringify([tool.server, tool.launch, runs]);
+    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant };
+    return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, grant };
   };
   const view = (calledName: string, calledArgs: Record<string, unknown>): ChatToolCallView => {
     const { name, args } = onShell(calledName, calledArgs);

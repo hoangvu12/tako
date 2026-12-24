@@ -31,9 +31,11 @@ const COMPUTER_TROUBLE: Record<ComputerTrouble, (name: string) => string> = {
   lost: (name) => `Lost contact with ${name}`,
   locked: (name) => `${name} is locked`,
   stopped: (name) => `You pressed Stop on ${name}`,
+  interrupted: (name) => `Stopped on ${name}, because you used the mouse or keyboard`,
+  failed: (name) => `Stopped on ${name}, because Tako couldn't show its Stop there`,
   "no-app": (name) => `Tako isn't open on ${name}`,
   "older-version": (name) => `Tako on ${name} needs an update`,
-  unsupported: (name) => `Bots can't use ${name}`,
+  unsupported: (name) => `Bots can't control ${name} yet`,
 };
 
 const sameThing = (a: WireEvent, b: WireEvent) => a.kind === b.kind && "state" in a && "state" in b && a.state === b.state;

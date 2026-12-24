@@ -21,8 +21,6 @@ import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 // the card's second way on, next to its one main action: the same pill, without the fill until hovered
 const QUIET_CARD_ACTION = "ui-button ui-button-sm ui-button-pill border-transparent bg-transparent text-ink-secondary hover:bg-ink/[0.06] hover:text-ink";
 import { ClaudeUpdatePrompt } from "./ClaudeUpdatePrompt";
-import { ScreenAccessCard, useScreenAccessMissing } from "./ScreenAccessNotice";
-import { isThisComputerNotReady } from "../../../../packages/shared/your-computer";
 import { aiRunsOnServer } from "./ComposerSignInNotice";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { useLimitResetContinue } from "./EngineUsage";
@@ -118,7 +116,6 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const worksOn = useWorksOnInline(lead?.bot?.computer);
   const resume = useLimitResetContinue(leadBotId, threadId, lead?.kind === "usage_limit" ? tool?.limitResetsAt : undefined);
   const signInNotice = notices.find((m) => m.tool?.setup === true || m.tool?.signIn === true);
-  const screenAccessMissing = useScreenAccessMissing();
   const close = () => {
     for (const item of items) dismissed.add(item.message.id);
     for (const notice of notices) dismissed.add(notice.id);
@@ -156,10 +153,6 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
       </div>
     );
   }
-
-  // a turn lost to screen access before the bot chatted without it: the one way on is allowing it
-  const placeCause = lead.kind === "place" ? tool.place?.params.cause : undefined;
-  if (screenAccessMissing && typeof placeCause === "string" && isThisComputerNotReady(placeCause)) return <ScreenAccessCard onDismiss={close} />;
 
   // the free backup ran out while the person has a working AI of their own: never leave the bot on the free one
   const instead = tool.reason === "no_ai" && lead.bot && (!lead.engine || freeFallback(lead.engine)) ? ownAiInstead(state.instances) : undefined;

@@ -8,6 +8,11 @@ export type ComputerAnswer = "deny" | "always" | "chat";
 /** Why no bot can use a device now. `no-app`: only the server runs there, so nobody could see or stop a bot. */
 export type ComputerUnavailable = "offline" | "no-app" | "locked" | "unsupported" | "older-version";
 
+/** Why a bot had to stop on a device before it was done. `pressed`: the person's own Stop or Esc. `used`: they used the mouse or
+ * keyboard while the bot had them. `failed`: the app could no longer show or stop the bot. */
+export const COMPUTER_STOPS = ["pressed", "used", "locked", "asleep", "app-closed", "failed"] as const;
+export type ComputerStop = (typeof COMPUTER_STOPS)[number];
+
 /** `GET /api/computer-use/:deviceId`. A bot that isn't listed is asked about. */
 export interface ComputerUseView {
   unavailable: ComputerUnavailable | null;

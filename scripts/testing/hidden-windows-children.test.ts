@@ -6,7 +6,6 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const STARTED_FROM_A_WINDOWLESS_PROCESS = [
   "apps/server/computers/device-control/desktop-session.ts",
   "apps/server/container-computer.ts",
-  "apps/desktop/cua.mjs",
   "apps/server/device-link/network-addresses.ts",
   "apps/server/drivers/pi-mcp-extension.ts",
 ];

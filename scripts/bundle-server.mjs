@@ -54,7 +54,6 @@ const ENTRY_POINTS = [
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
-  "local-computer.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/dusk-hook.ts",
   "hooks/own-hook.ts",
