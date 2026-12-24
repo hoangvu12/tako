@@ -182,7 +182,7 @@ describe("browser takeover gate", () => {
     await value.take("s", "owner");
     await expect(value.withHumanAction("s", "owner", async () => { throw new Error("navigation timed out"); })).rejects.toThrow(/timed out/);
     value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/restart_browser/);
     await expect(value.take("s", "owner")).rejects.toThrow(/may still be running/);
     await value.close("s");
     value.release("s", "owner");
@@ -197,7 +197,7 @@ describe("browser takeover gate", () => {
     value.abandonHumanInput("s", "owner");
     expect(value.canControl("s", "owner")).toBe(false);
     value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "click with stuck modifier")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("s", async () => "click with stuck modifier")).rejects.toThrow(/restart_browser/);
     await value.restart("s", "new-viewer", async () => {});
     value.abandonHumanInput("s", "owner");
     await expect(value.withAgentAction("s", async () => "fresh input state")).resolves.toBe("fresh input state");
@@ -392,7 +392,7 @@ describe("server-owned browser MCP runtime", () => {
     await expect(value.agentRpc("hung-snapshot", failing, "tools/call", {
       name: "agent_browser_open", arguments: { url: "https://example.com" },
     })).resolves.toMatchObject({ isError: true, content: [{ text: expect.stringContaining("did not answer this agent_browser_open call") }] });
-    await expect(value.withAgentAction("hung-snapshot", async () => "no")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("hung-snapshot", async () => "no")).rejects.toThrow(/restart_browser/);
   });
   it("does not claim page verification when the snapshot is empty", async () => {
     const empty = spec();
@@ -572,7 +572,7 @@ describe("server-owned browser MCP runtime", () => {
     await value.take("s", "owner");
     await expect(value.withHumanAction("s", "owner", async () => { throw new Error("navigation timed out"); })).rejects.toThrow(/timed out/);
     value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/restart_browser/);
   });
 
   it("initializes once, reuses its own session client, and supports concurrent ids", async () => {
@@ -669,7 +669,7 @@ describe("server-owned browser MCP runtime", () => {
     await expect(value.agentRpc("s", spec(), "tools/call", { name: "restart_browser" })).resolves.toMatchObject(refusedWith(/could not be closed/));
     await expect(value.agentRpc("s", spec(), "tools/call", { name: "echo" })).resolves.toMatchObject({
       isError: true,
-      content: [{ text: expect.stringMatching(/Restart/) }],
+      content: [{ text: expect.stringMatching(/restart_browser/) }],
     });
     expect(value.heldBy("s")).toBeNull();
     await value.restart("s", "person", async () => {});
