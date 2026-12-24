@@ -71,7 +71,7 @@ export interface BotMessageRouteDeps {
   /** The turn running in a thread now, as its runtime events name it. */
   liveTurn(threadId: string): string | undefined;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasThread">;
-  personWrote?(threadId: string): void;
+  personWrote?(threadId: string, inPerson: boolean): void;
   directTurnDispatchClaims: { get(threadId: string): { threadId: string } | undefined };
   desktopManaged: boolean;
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
@@ -258,7 +258,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const answeredBack = onCard || appSent || pointed || referred || voiceCall || namesAnotherBot ? null
         : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : { error: answeredBack.error });
-      if (!onCard && !appSent) deps.personWrote?.(threadId);
+      const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
+      if (!onCard && !appSent) deps.personWrote?.(threadId, personPresent);
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
       const records = press && target ? pressRecords(bot, press.action) : null;
       const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action, ...(records ? { records } : {}) } }
@@ -283,7 +284,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           }
         : undefined;
       const sender = messageSender(auth);
-      const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
       if (personPresent && sendId && !onCard && !appSent) noteTypedSend(threadId, sendId, text);
       if (pressKey) sendIdOfPressInFlight.set(pressKey, sendId);
       try {

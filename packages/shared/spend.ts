@@ -39,8 +39,6 @@ export interface RoutineForecast {
   /** Of what everything spent in the last seven days, 0 to 1; null while that is nothing. */
   shareOfWeek: number | null;
   warnings: ForecastWarning[];
-  /** Each recent run's own cost, by run id. */
-  runCosts: Record<string, number>;
   capUsd?: number;
   /** What it spent in the last seven days. */
   spentUsd: number;

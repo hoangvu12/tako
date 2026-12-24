@@ -1496,6 +1496,21 @@ describe("ACP turns (fake CLI)", () => {
     }
   });
 
+  it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {
+    await create(GrokAgentDriver, "permission");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", cwd: scratch, approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await recorder.until((e) => e.type === "request.opened");
+      await vi.advanceTimersByTimeAsync(29 * 60_000);
+      expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await recorder.until((e) => e.type === "request.resolved")).toMatchObject({ behavior: "deny", source: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("surfaces a permission ask as request.opened and completes once allowed", async () => {
     await create(GrokAgentDriver, "permission");
     await instance.adapter.sendTurn({ threadId: "t-perm", text: "go", cwd: scratch });

@@ -833,7 +833,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           const timer = setTimeout(() => {
             emit({ ...base(threadId, current.turnId), type: "runtime.error", message: DENY_TIMEOUT_NOTE });
             finish("deny", "timeout");
-          }, 15 * 60_000);
+          }, (isQuestion ? undefined : current.turn.approvalWaitMs) ?? 15 * 60_000);
           timer.unref?.();
           current.asks.set(requestId, finish);
           emit({

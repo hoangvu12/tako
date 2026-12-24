@@ -77,14 +77,13 @@ describe("schedulerDueOf: when this process's scheduler next has work", () => {
 });
 
 describe("enabledHereOf: the routines the desktop's keep-awake while plugged in waits on", () => {
-  it("counts enabled routines on this machine, not paused, held or cloud ones", () => {
+  it("counts enabled routines on this machine, not paused or cloud ones", () => {
     expect(enabledHereOf([])).toBe(0);
     expect(enabledHereOf([
       { enabled: true, runOn: "maus" },
       { enabled: true, runOn: "maus" },
       { enabled: false, runOn: "maus" },
       { enabled: true, runOn: "cloud" },
-      { enabled: true, runOn: "maus", heldFor: "limit" as never },
     ])).toBe(2);
   });
 });

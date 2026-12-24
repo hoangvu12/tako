@@ -5,7 +5,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ProviderInstance, SendTurnInput } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
@@ -121,6 +121,21 @@ describe("a tool call a local model wrote as text", () => {
     expect(f.effects()).toEqual([]);
     expect(ask).toMatchObject({ requestType: "permission" });
     expect(f.opened()).toHaveLength(1);
+  });
+
+  it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {
+    const f = await fixture((_body, response, round) => round === 1 ? say(response, TAGGED) : say(response, "Done."));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await f.start({ approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await f.recorder.until((e) => e.type === "request.opened");
+      await vi.advanceTimersByTimeAsync(29 * 60_000);
+      expect(f.recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await f.recorder.until((e) => e.type === "request.resolved")).toMatchObject({ behavior: "deny", source: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("checks it against the tool's schema", async () => {

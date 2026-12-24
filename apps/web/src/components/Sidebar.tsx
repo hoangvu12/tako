@@ -69,7 +69,7 @@ import { SidebarToggle, useSidebarToggle } from "./SidebarToggle";
 import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
-import { AvatarActivityDot, FadedWhenOffline, RowDot, RowStatusText, rowSurface } from "./SidebarRowMarkers";
+import { AvatarMark, FadedWhenOffline, RowStatusText, rowSurface, type RowMark } from "./SidebarRowMarkers";
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
@@ -244,9 +244,8 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
     simpleRow ? rowSurface(selected) : selected ? "bg-raised" : "hover:bg-raised/50",
   );
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
-  // grok's expanded row shows no corner dot while working: the mascot works and the preview says what it does
-  const rowActivity = working ? (simpleRow ? null : "working") : teammateWait ? "teammate" : queued && !waiting ? "queued" : null;
   const { unread } = useBotUnread(bot);
+  const rowMark: RowMark | null = waiting ? "waiting" : teammateWait && !working ? "teammate" : queued && !working ? "queued" : unread ? "unread" : null;
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const workingLabel = useWorkingLabel(bot, simpleRow && working);
   const slot = useShortcutSlot(bot.id, simpleRow && !renaming && !deleting);
@@ -273,7 +272,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           />
         </FadedWhenOffline>
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
-        {simpleRow && <AvatarActivityDot activity={rowActivity} />}
+        {simpleRow && rowMark && <AvatarMark mark={rowMark} />}
         {!simpleRow && working && (
           <span
             data-testid="working-dot"
@@ -289,7 +288,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
         {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
-        {main && simpleRow && !rowActivity && (
+        {main && simpleRow && !rowMark && (
           <span data-testid="main-bot-star" className="absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px] ring-[var(--row)]">
             <Icon name="star" variant="filled" size={4.8} aria-label={t("sidebar.grok.mainBot")} />
           </span>
@@ -306,7 +305,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
       </span>
       <div data-row-words className={cn("min-w-0 flex-1", iconOnly && "hidden", simpleRow && "flex flex-col gap-px")}>
-        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : unread || waiting ? "pr-7" : "group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"))}>
+        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"))}>
           <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-ink", simpleRow ? `text-[14px] ${bold ? "font-semibold" : "font-medium"} leading-5 tracking-[0.01em]` : "text-[15px] font-semibold leading-5")}>
             {!simpleRow && bot.pinned && <Pin size={12} className="shrink-0 text-ink-secondary" />}
             {simpleRow && !nameField ? <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span> : <RenameTitle
@@ -349,7 +348,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               {formatTime(last.at)}
             </span>
           )}
-          {simpleRow && (slot ? <ShortcutBadge n={slot} /> : (unread || waiting) && <RowDot waiting={waiting} />)}
+          {simpleRow && slot && <ShortcutBadge n={slot} />}
         </div>
         <div className={cn("flex items-center justify-between gap-2", slot && "pr-11")}>
           {deleting ? (

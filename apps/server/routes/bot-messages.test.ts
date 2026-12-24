@@ -248,6 +248,15 @@ describe("a line typed while a routine waits", () => {
   });
 });
 
+describe("who wrote a line", () => {
+  it.each([[true, true], [false, false]])("with the desktop app %s, a plain local send counts as the person being there: %s", async (desktopManaged, expected) => {
+    const there: boolean[] = [];
+    const { threadId, post } = await fixture({ personWrote: (_thread: string, inPerson: boolean) => { there.push(inPerson); } }, desktopManaged);
+    await post({ threadId, sendId: SEND, text: "good morning" });
+    expect(there).toEqual([expected]);
+  });
+});
+
 describe("POST /api/bots/:id/messages with widgetAction", () => {
   it("lets the server answer a press on its own card with no turn, refuses it for someone else, and reads no widget in another bot's chat", async () => {
     const { store, threadId, state, post, show, sent } = await fixture();

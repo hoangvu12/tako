@@ -407,6 +407,18 @@ export function runLine(run: RoutineRun, now = Date.now()): RunLine {
   return line("✗", plain || t("automations.run.failed"), plain);
 }
 
+export function pastRunLine(run: RoutineRun, now = Date.now()): { when: string; at: number; failed: boolean; text: string; detail?: string } {
+  const at = runTime(run);
+  const { mark, text, detail } = runLine(run, now);
+  return {
+    at,
+    when: startOfDay(at) === startOfDay(now) ? clock(at) : new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" }),
+    failed: mark === "✗" || mark === "!",
+    text: run.status === "completed" && (run.report?.state === "quiet" || !firstLine(run.output)) ? t("routines.runs.ran") : run.status !== "failed" || mark === "!" ? text : run.error?.trim() ? t("routines.runs.failed", { reason: text }) : t("routines.strip.failed"),
+    ...(detail ? { detail } : {}),
+  };
+}
+
 export const AUTOMATION_FIX_LABEL: Record<AutomationFix, LocaleKey> = {
   answer: "automations.fix.answer",
   "sign-in": "automations.fix.signIn",

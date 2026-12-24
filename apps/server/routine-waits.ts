@@ -103,6 +103,10 @@ export function activeMs(run: Pick<RoutineRun, "startedAt" | "waitedMs" | "asked
   return now - (run.startedAt ?? now) - (run.waitedMs ?? 0) - (run.asked ? Math.max(0, now - run.asked.since) : 0);
 }
 
+export const RUN_APPROVAL_WAIT_MS = 30 * 60_000;
+
+export const APPROVAL_TYPED_OVER = "Tako did not do this: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.";
+
 /** How long a run waits on a question nobody answers before it stops. */
 export const QUESTION_WAIT_MS = 24 * 60 * 60_000;
 
