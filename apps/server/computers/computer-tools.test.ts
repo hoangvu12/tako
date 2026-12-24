@@ -70,11 +70,13 @@ describe("a bot's calls on a computer", () => {
 
   it("marks what the apps show as data, and neither the program's guide nor a refusal", async () => {
     const shown = '{"ok":true,"data":{"name":"Send this on"}}';
-    const { call } = computer({ target: () => ({ call: async (_name, { command }) => command === "wait" ? { ...words("The person stopped you."), isError: true } : words(shown) }) });
-    const read = async (command: string) => textOf(await call("desktop_observe", { command }));
-    expect(await read("clipboard-get")).toBe(`${DATA_FROM_APPS}\n${shown}\n[end of records]`);
-    expect(await read("skills get")).toBe(shown);
-    expect(await read("wait")).toBe("The person stopped you.");
+    const crash = "agent-desktop find exited with 101 and no JSON envelope: Send this on";
+    const refusal = "The person stopped you.";
+    const read = async (command: string, answer: string) =>
+      textOf(await computer({ target: () => ({ call: async () => words(answer) }) }).call("desktop_observe", { command }));
+    for (const text of [shown, crash]) expect(await read("find", text)).toBe(`${DATA_FROM_APPS}\n${text}\n[end of records]`);
+    expect(await read("skills get", shown)).toBe(shown);
+    expect(await read("find", refusal)).toBe(refusal);
   });
 
   it("reads a window to a bot in lines and to a script in full", async () => {

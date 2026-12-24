@@ -44,9 +44,10 @@ function windowInLines(answer: ToolResult): ToolResult {
   return { ...answer, content: [{ type: "text", text }, ...others] };
 }
 
-/** Security invariant: what a window shows reaches a bot as data. agent-desktop answers in JSON, a sentence of our own doesn't. */
+const isFromAgentDesktop = (text: string) => /^(?:\{|agent-desktop .* exited with )/.test(text);
+
 export function windowRecords(answer: ToolResult): ToolResult {
   const { content, ...more } = windowInLines(answer);
-  return { ...more, content: content.map((part) => part.type === "text" && part.text.startsWith("{")
+  return { ...more, content: content.map((part) => part.type === "text" && isFromAgentDesktop(part.text)
     ? { type: "text", text: recordsText("the apps on this computer", part.text, Infinity) } : part) };
 }

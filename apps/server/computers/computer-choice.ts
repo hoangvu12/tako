@@ -29,8 +29,7 @@ export interface ComputerChoiceContext {
   threadId: string;
   readBody: () => Promise<unknown>;
   whyNoComputer: string | undefined;
-  /** Whether this turn works on one of the person's devices, or its request goes on there after it. */
-  onDevice: "now" | "next" | null;
+  personsDevice: "in-use" | "after-this-turn" | null;
   moveAfterTurn(surface: Surface): boolean;
 }
 
@@ -72,14 +71,14 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
   }
 
   async function chooseDevice(ctx: ComputerChoiceContext, device: WireDevice) {
-    const { botId, threadId, onDevice, moveAfterTurn } = ctx;
+    const { botId, threadId, personsDevice, moveAfterTurn } = ctx;
     const view = await deps.devices.use(device.id);
     const why = view.unavailable ?? (mayUse(view, botId) === "never" ? "never" : null);
     if (why) return { status: 409, body: { error: whyNotUsed(why, device.name) } };
-    if (onDevice === "now" && device.id === workplace(botId, threadId)) {
+    if (personsDevice === "in-use" && device.id === workplace(botId, threadId)) {
       return { status: 200, body: { status: "ready", computer: device.name, message: "You already work there. Use its mounted tools." } };
     }
-    if (!moveAfterTurn("local")) return { status: 409, body: { error: onDevice ? staysOnDevice(ctx, device.name) : computerPickRefusal(undefined) } };
+    if (!moveAfterTurn("local")) return { status: 409, body: { error: personsDevice ? staysOnDevice(ctx, device.name) : computerPickRefusal(undefined) } };
     pin(botId, threadId, device.id);
     return { status: 200, body: pending(device.name) };
   }
@@ -116,7 +115,7 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
         return void ctx.json(ctx.res, 404, { error: `No computer has that name. The person's computers: ${names.join(", ")}.` });
       }
       const moves = ctx.moveAfterTurn("cloud");
-      if (!moves && ctx.onDevice) return void ctx.json(ctx.res, 409, { error: staysOnDevice(ctx, computer.name) });
+      if (!moves && ctx.personsDevice) return void ctx.json(ctx.res, 409, { error: staysOnDevice(ctx, computer.name) });
       pin(ctx.botId, ctx.threadId, computer.id);
       if (moves) return void ctx.json(ctx.res, 200, pending(computer.name));
       return void ctx.json(ctx.res, 200, { status: "chosen", computer: computer.name, message: `${computer.name} is chosen for this conversation. Its next screen action uses it.` });
