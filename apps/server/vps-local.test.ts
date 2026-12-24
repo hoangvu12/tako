@@ -98,14 +98,13 @@ it("uses the generation-locked guest relay for an independent browser", () => {
   expect(() => boxChromeExecArgs(id, { ...target, cdpPort: 9222 })).toThrow(/identity changed/);
 });
 
-it("reports a failed guest browser relay so readiness can be rechecked", async () => {
+it("reports a failed guest browser relay so readiness can be rechecked, also when its output ends before it has exited", async () => {
   const failed = vi.fn();
-  const relay = await boxChromeRelay(() => spawn(process.execPath, ["-e", "process.exit(3)"], { stdio: ["pipe", "pipe", "ignore"] }), failed);
+  const outputEndsThenFails = "process.on('SIGTERM', () => process.exit(3)); setInterval(() => {}, 1000); require('node:fs').closeSync(1)";
+  const relay = await boxChromeRelay(() => spawn(process.execPath, ["-e", outputEndsThenFails], { stdio: ["pipe", "pipe", "ignore"] }), failed);
   try {
-    const client = createConnection({ host: "127.0.0.1", port: Number(new URL(relay.url).port) });
-    await new Promise<void>(resolve => client.once("close", () => resolve()));
-    // the relay's output ends the connection before the exited relay's close event can land, so wait for the report
-    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    createConnection({ host: "127.0.0.1", port: Number(new URL(relay.url).port) });
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce(), 10_000);
   } finally { relay.close(); }
 });
 
