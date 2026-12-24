@@ -12,6 +12,10 @@ interface Frame { id?: number; result?: DesktopAnswer; error?: { message: string
 
 const STOPPED_BY_ITSELF = "agent-desktop stopped on that computer.";
 
+function wholeFrame(line: string): Frame | null {
+  try { return JSON.parse(line) as Frame; } catch { return null; }
+}
+
 export const inWords = (text: string): DesktopAnswer => ({ content: [{ type: "text", text }], isError: true });
 
 function openServer(program: DesktopProgram, flags: string[] = []) {
@@ -28,8 +32,8 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
   child.once("exit", end);
   child.stdin.on("error", () => {});
   createInterface({ input: child.stdout }).on("line", (line) => {
-    const frame = JSON.parse(line) as Frame;
-    waiting.get(frame.id!)?.(frame);
+    const frame = wholeFrame(line);
+    if (frame) waiting.get(frame.id!)?.(frame);
   });
   send({ id: 0, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "tako", version: "1" } } });
   send({ method: "notifications/initialized" });
