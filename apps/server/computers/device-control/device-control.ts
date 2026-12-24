@@ -81,6 +81,7 @@ interface Running extends DeviceTurn {
   answered: Promise<unknown>;
 }
 
+const isOfAnAdministrator = ({ content, isError }: DesktopAnswer) => isError && content.some((part) => part.type === "text" && part.text.includes("higher integrity level"));
 const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error instanceof Error ? error.message : String(error)}`); };
 
 export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
@@ -183,7 +184,8 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return guarded(call, { real: asked.headed, stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name) }, async (use, signal) => {
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {
-        return await desktop.call(asked, signal);
+        const answer = await desktop.call(asked, signal);
+        return isOfAnAdministrator(answer) ? inWords("That window belongs to a program with administrator rights, which Windows lets no other program read or control. Nothing happened. Ask the person to do this step.") : answer;
       } catch (error) {
         if (!signal.aborted && use.desktop === desktop) closeDesktop(use);
         throw error;
