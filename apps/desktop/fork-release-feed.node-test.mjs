@@ -51,6 +51,13 @@ test("a nightly is newer than the one before it and older than the release it le
   assert.equal(newer("0.2.47-beta.1", "0.2.46"), false);
 });
 
+test("a release is newer than every nightly before it and older than the release after it", () => {
+  assert.equal(newer("1.0.0", "0.2.49-nightly.202612240219"), true);
+  assert.equal(newer("0.2.49-nightly.202612240219", "1.0.0"), false);
+  assert.equal(newer("1.0.1", "1.0.0"), true);
+  assert.equal(newer("1.0.0", "1.0.0"), false);
+});
+
 test("a windows install takes the next nightly's installer from the fork's releases and asks nothing else", async () => {
   const w = windowsInstall();
   assert.equal(await w.updater.check(), NEXT);

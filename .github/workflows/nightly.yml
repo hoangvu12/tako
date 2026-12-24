@@ -2,12 +2,10 @@ name: nightly
 
 # The fork's main: dusk bot with our changes as commits. Tested with the
 # repo's own suite, built as a Windows installer, the Linux server package and
-# the Android app, and published as a prerelease. A red job stops the run
+# the Android app, and published as a release. A red job stops the run
 # before `publish`, so the last good release stays.
 
 on:
-  schedule:
-    - cron: "0 20 * * *" # 03:00 in Vietnam
   workflow_dispatch:
     inputs:
       force:
@@ -26,9 +24,6 @@ concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'nightly' || github.ref }}
   cancel-in-progress: false
 
-env:
-  TAG_MATCH: '-nightly[.]'
-
 jobs:
   prepare:
     runs-on: ubuntu-24.04
@@ -46,8 +41,7 @@ jobs:
         id: version
         working-directory: src
         run: |
-          echo "upstream=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
-          echo "version=$(python3 .github/nightly/version.py --next "$(date -u +%Y%m%d%H%M)")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
           echo "fingerprint=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       - name: skip when nothing changed
         id: changed
@@ -55,9 +49,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FINGERPRINT: ${{ steps.version.outputs.fingerprint }}
           FORCE: ${{ inputs.force }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.publish }}
         run: |
+          if [ "$RELEASE" = true ] && gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::v$VERSION is already released: raise the version in package.json first"; exit 1
+          fi
           tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
-            --jq "[.[] | select(.tagName | test(\"$TAG_MATCH\"))] | sort_by(.createdAt) | last | .tagName // empty")
+            --jq '[.[] | select(.tagName | test("^v[0-9]"))] | sort_by(.createdAt) | last | .tagName // empty')
           last=""
           if [ -n "$tag" ]; then
             last=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
@@ -74,17 +73,16 @@ jobs:
         if: steps.changed.outputs.build == 'true'
         working-directory: src
         env:
-          UPSTREAM: ${{ steps.version.outputs.upstream }}
           PREVIOUS: ${{ steps.changed.outputs.previous }}
           FINGERPRINT: ${{ steps.version.outputs.fingerprint }}
         run: |
           {
-            echo "On upstream [dusk bot](https://github.com/DuskBotAI/duskbot) $UPSTREAM."
+            echo "Forked from [dusk bot](https://github.com/DuskBotAI/duskbot) 0.2.48."
             echo
             echo "Personal, noncommercial build under the PolyForm Noncommercial License 1.0.0 (see LICENSE)."
             echo
             if [ -n "$PREVIOUS" ] && git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
-              echo "### Changes since the last nightly"
+              echo "### Changes since the last release"
               git log --first-parent --reverse --format='- %s' "$PREVIOUS..HEAD" | head -300
             else
               echo "The first nightly built from the fork's own main. Earlier nightlies were assembled from a patch queue, kept on the \`patches\` branch."
@@ -110,8 +108,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - working-directory: src
         run: |
           pnpm i18n:check
@@ -137,8 +133,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - id: electron
         working-directory: src
         run: echo "version=$(node -p 'require("electron/package.json").version')" >> "$GITHUB_OUTPUT"
@@ -177,8 +171,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - working-directory: src
         run: pnpm test:mail
 
@@ -195,8 +187,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - name: package (unsigned)
         working-directory: src
         env:
@@ -257,8 +247,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - working-directory: src
         id: packaged
         continue-on-error: true
@@ -318,8 +306,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - name: package
         working-directory: src
         env:
@@ -364,8 +350,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - name: the browser part's file name
         working-directory: src
         run: echo "PART=$(node --input-type=module -e 'import { partFileName } from "./scripts/pack-browser-part.mjs"; console.log(partFileName("darwin-arm64"))')" >> "$GITHUB_ENV"
@@ -425,9 +409,9 @@ jobs:
 
   # Upstream's release.yml "Android APK builds", signed with our key when the run
   # publishes and with a throwaway key otherwise. Both use upstream's stand-in
-  # Firebase file: the nightly app has no push while it is closed.
-  # versionCode is the nightly stamp in minutes since 2026-01-01T00:00Z (UTC):
-  # it goes up with every nightly and stays under Android's 2,100,000,000.
+  # Firebase file: the app has no push while it is closed.
+  # versionCode is the build's time in minutes since 2026-01-01T00:00Z (UTC):
+  # it goes up with every release and stays under Android's 2,100,000,000.
   android:
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
@@ -437,15 +421,13 @@ jobs:
       code: ${{ steps.build.outputs.code }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      RELEASE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish) }}
+      RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.publish }}
       APP_ID: bot.dusk.mobile.nightly
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -481,8 +463,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          stamp=${VERSION##*.}
-          code=$(( ($(date -u -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:8:2}:${stamp:10:2}:00Z" +%s) - $(date -u -d 2026-01-01T00:00:00Z +%s)) / 60 ))
+          code=$(( ($(date -u +%s) - $(date -u -d 2026-01-01T00:00:00Z +%s)) / 60 ))
           export DUSK_ANDROID_VERSION_NAME="$VERSION" DUSK_ANDROID_VERSION_CODE="$code"
           export DUSK_ANDROID_KEYSTORE="$RUNNER_TEMP/android.keystore" DUSK_ANDROID_GOOGLE_SERVICES="$RUNNER_TEMP/google-services.json"
           export DUSK_ANDROID_APK_OUT="$RUNNER_TEMP/apk"
@@ -508,7 +489,7 @@ jobs:
             sleep 60
             apps/mobile/scripts/build-android-apk.sh; }
           rm -f "$DUSK_ANDROID_KEYSTORE"
-          apk="$DUSK_ANDROID_APK_OUT/Tako-Nightly-$VERSION.apk"
+          apk="$DUSK_ANDROID_APK_OUT/Tako-$VERSION.apk"
           mv "$DUSK_ANDROID_APK_OUT/dusk-bot-$VERSION.apk" "$apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${tools}aapt2" dump badging "$apk" | grep -q "package: name='$APP_ID' versionCode='$code' versionName='$VERSION'" || {
@@ -522,12 +503,12 @@ jobs:
         with:
           name: android
           compression-level: 0
-          path: ${{ runner.temp }}/apk/Tako-Nightly-*
+          path: ${{ runner.temp }}/apk/Tako-*
           if-no-files-found: error
 
   release-files:
     needs: [prepare, windows, linux-server, linux-desktop, mac-desktop, android]
-    if: ${{ !(github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)) }}
+    if: ${{ !(github.ref == 'refs/heads/main' && inputs.publish) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -552,7 +533,7 @@ jobs:
 
   publish:
     needs: [prepare, static, vitest, windows, linux-server, linux-desktop, mac-desktop, android]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
+    if: github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -583,22 +564,15 @@ jobs:
             import { readFileSync, writeFileSync } from "node:fs";
             import { releaseManifest } from "./src/scripts/release-manifest.ts";
             const { VERSION, ANDROID_CODE, GITHUB_REPOSITORY } = process.env;
-            const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Tako-Nightly-${VERSION}.apk` };
+            const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Tako-${VERSION}.apk` };
             const manifest = releaseManifest(readFileSync("dist/SHA256SUMS", "utf8"), VERSION, process.env.DUSK_RELEASE_SIGNING_KEY, Date.now(), { android });
             writeFileSync("dist/latest.json", `${JSON.stringify(manifest, null, 2)}\n`);'
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Tako nightly $VERSION" --notes-file dist/report.md --prerelease --latest=false \
+            --title "Tako $VERSION" --notes-file dist/report.md --latest \
             $files dist/latest.json
       - name: point the update feed at this release
         run: |
           gh release view feed --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
             gh release create feed --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "update feed" --notes "The signed latest.json installed Tako nightly apps and servers update from."
+              --title "update feed" --notes "The signed latest.json installed Tako apps and servers update from."
           gh release upload feed dist/latest.json --repo "$GITHUB_REPOSITORY" --clobber
-      - name: keep the last 14 nightlies
-        run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
-            --jq "[.[] | select(.tagName | test(\"$TAG_MATCH\"))] | sort_by(.createdAt) | reverse | .[14:] | .[].tagName" |
-          while read -r tag; do
-            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
-          done

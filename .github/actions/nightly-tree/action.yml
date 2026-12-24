@@ -1,10 +1,7 @@
 name: nightly tree
-description: In the checkout at src/, stamp the nightly version and install its dependencies with Vite+ (Node 24, pnpm).
+description: In the checkout at src/, install its dependencies with Vite+ (Node 24, pnpm).
 
 inputs:
-  version:
-    description: The nightly version stamped into package.json
-    required: true
   install:
     description: Run vp install
     default: "true"
@@ -12,12 +9,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: stamp the nightly version
-      shell: bash
-      working-directory: src
-      env:
-        VERSION: ${{ inputs.version }}
-      run: python3 .github/nightly/version.py --set "$VERSION"
     - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
       with:
         working-directory: src

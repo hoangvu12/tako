@@ -24,20 +24,18 @@ assembled from upstream plus a patch queue. It is kept for its history.
   left out of this repo: some run on a push to main or on a release, and
   would publish under this repo.
 - `.github/workflows/check.yml`: runs one command on a branch, by hand.
-- `.github/actions/nightly-tree`: in each job, stamps the nightly version and
-  installs dependencies.
-- `.github/nightly/version.py`: the nightly version, upstream `0.2.48` →
-  `0.2.49-nightly.YYYYMMDDHHMM`.
+- `.github/actions/nightly-tree`: in each job, installs dependencies.
 - `.github/nightly/check-license.py`: fails unless an artifact carries
   `LICENSE`.
 
-## How a nightly is made
+## How a release is made
 
-`nightly.yml` runs at 20:00 UTC (03:00 in Vietnam) and on demand (Actions →
-nightly → Run workflow; tick *force* to rebuild unchanged code).
+`nightly.yml` runs on demand (Actions → nightly → Run workflow; tick *force*
+to rebuild unchanged code).
 
-1. The version becomes the next patch release's prerelease of upstream's
-   version. If the code is unchanged since the last release, the run stops.
+1. The version is the one in `package.json`: raise it there before each
+   release. A version is released once. If the code is unchanged since the
+   last release, the run stops.
 2. The repo's checks run: locale check, lint, typecheck, every vitest
    file on Linux in 14 shards, the broker and Electron tests, and the
    packaged-server test.
@@ -45,8 +43,8 @@ nightly → Run workflow; tick *force* to rebuild unchanged code).
    server package (`duskbot-<version>.tgz`) and the Android app are built.
    The server package is installed and started, and each artifact is
    checked for `LICENSE`.
-4. Only when every job passed, the prerelease `v<version>` is published,
-   with the commits since the last nightly as its notes. The last 14 are kept.
+4. Only when every job passed, the release `v<version>` is published and
+   marked latest, with the commits since the last release as its notes.
 5. The release's `latest.json` is signed with the `DUSK_RELEASE_SIGNING_KEY`
    secret and copied into the `feed` release, which installed apps and
    servers update from.
@@ -55,6 +53,4 @@ A run on a `check/*` branch with *publish* off tests without releasing.
 
 ## Notes
 
-- GitHub disables scheduled workflows in a repo with no activity for 60 days.
-  Any commit here resets that.
 - Builds are unsigned, so Windows SmartScreen may warn on the installer.
