@@ -844,7 +844,7 @@ describe("VPS computer", () => {
     const fake = fixture();
     mockTransport(async (args, options) => {
       // Every command is healthy, but the full inspection outlasts the preview's budget.
-      await new Promise((resolve) => setTimeout(resolve, 9_000));
+      await new Promise((resolve) => setTimeout(resolve, 19_000));
       return fake.runner(args, options);
     });
     try {

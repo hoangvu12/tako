@@ -69,6 +69,7 @@ const statusCache = new Map<string, { status: VpsComputerStatus; expiresAt: numb
 // the last passing desktop probe per container: opening a viewer right after a wake need not repeat it
 const verifiedDesktops = new Map<string, { containerId: string; startedAt: string | undefined; at: number }>();
 const JOIN_REUSES_PROBE_MS = 10_000;
+const REPLACEMENT_STARTS_WITHIN_MS = 30_000;
 export const vpsTransportTiming = { retryDelays: [400, 1_500] as readonly number[] };
 const pendingStatuses = new Map<string, Promise<VpsComputerStatus>>();
 const pendingFreshStatuses = new Map<string, Promise<VpsComputerStatus>>();
@@ -864,7 +865,10 @@ export async function vpsComputerAction(
         try {
           await replaceOutdatedDesktop(before, containerRef, {
             run, restore: (args) => runner(vpsDockerArgs(alias, args), { timeoutMs: 2 * 60_000 }),
-            provision: (beforeCreate) => provision((step) => { if (step === "strict") guard.onProgress?.(step); }, beforeCreate),
+            provision: async (beforeCreate) => {
+              await provision((step) => { if (step === "strict") guard.onProgress?.(step); }, beforeCreate);
+              await run(desktopProbeOn(before.container_name, REPLACEMENT_STARTS_WITHIN_MS), REPLACEMENT_STARTS_WITHIN_MS + 15_000);
+            },
           });
         } catch (error) {
           if (action !== "update" && (error as { code?: unknown }).code !== "vps_action_cancelled") guard.onProgress?.("unchanged");
@@ -925,7 +929,7 @@ async function prefetchUpdateImage(cfg: AppConfig, botId: string, alias: string,
 /**
  * Swaps an outdated bot desktop for one from the current image on the same home volume. The new image is pulled (or built)
  * first, while the old desktop is untouched; only then is the old one stopped and set aside under another name. If the new
- * one cannot be created the old one is put back as it was, so a failed update loses nothing and is tried again later.
+ * one does not come up the old one is put back as it was, so a failed update loses nothing and is tried again later.
  */
 export async function replaceOutdatedDesktop(
   before: Pick<VpsComputerStatus, "container_name" | "container" | "sshAlias">,

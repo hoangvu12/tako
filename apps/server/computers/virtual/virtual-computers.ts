@@ -104,17 +104,22 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     return within(done, deadline, signal);
   }
 
+  async function started(owner: TurnOwner, open: OpenTurn, signal: AbortSignal): Promise<{ computer: AwakeComputer } | { whyNot: string }> {
+    try {
+      return { computer: await awake(owner.threadId, open, signal) };
+    } catch (error) {
+      if (signal.aborted) return { whyNot: "Stopped before it began. Nothing happened." };
+      if (error instanceof StillStarting) return { whyNot: error.message };
+      return { whyNot: `The computer could not be started: ${plainComputerFailure(error instanceof Error ? error.message : String(error))}` };
+    }
+  }
+
   async function call(owner: TurnOwner, open: OpenTurn, tool: DesktopTool, args: Record<string, unknown>, signal: AbortSignal) {
     const asked = programCall(tool, args);
     if ("refused" in asked) return inWords(asked.refused);
-    let computer: AwakeComputer;
-    try {
-      computer = await awake(owner.threadId, open, signal);
-    } catch (error) {
-      if (signal.aborted) return inWords("Stopped before it began. Nothing happened.");
-      if (error instanceof StillStarting) return inWords(error.message);
-      return inWords(`The computer could not be started: ${plainComputerFailure(error instanceof Error ? error.message : String(error))}`);
-    }
+    const start = await started(owner, open, signal);
+    if ("whyNot" in start) return inWords(start.whyNot);
+    const { computer } = start;
     if (turnOf(owner) !== open) return inWords("This turn ended before the computer was ready, so nothing ran.");
     const key = `${owner.threadId}:${computer.id}`;
     const session = sessionFor(key, computer.program);
@@ -141,6 +146,13 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     },
     asleep(owner: TurnOwner): boolean {
       return turnOf(owner)?.turn.awake() === null;
+    },
+    /** Starts the turn's computer when it sleeps, or joins its start: why a call can't run on it yet, or null. */
+    async whyNotAwake(owner: TurnOwner, signal: AbortSignal): Promise<string | null> {
+      const open = turnOf(owner);
+      if (!open) return null;
+      const start = await started(owner, open, signal);
+      return "whyNot" in start ? start.whyNot : null;
     },
     async wake(owner: TurnOwner): Promise<void> {
       const open = turnOf(owner);

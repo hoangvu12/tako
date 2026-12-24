@@ -440,7 +440,7 @@ describe("bot desktop on the VPS path", () => {
 
   function daemon() {
     const state = { image: false, container: false, running: false, secret: "", containerImageId: IMAGE_ID, pidsLimit: undefined as number | undefined,
-      previous: null as null | { running: boolean; containerImageId: string; labels: Record<string, string> }, failRun: false };
+      previous: null as null | { running: boolean; containerImageId: string; labels: Record<string, string> }, fails: null as null | "run" | "exec" };
     const calls: string[][] = [];
     const runner: VpsCommandRunner = async (args) => {
       const docker = args.slice(2);
@@ -477,7 +477,7 @@ describe("bot desktop on the VPS path", () => {
         return { stdout: "", stderr: "" };
       }
       if (command === "run") {
-        if (state.failRun) throw new Error("Error: the new desktop could not start");
+        if (state.fails === "run") throw new Error("Error: the new desktop could not start");
         state.containerImageId = IMAGE_ID;
         state.container = true;
         state.running = true;
@@ -502,7 +502,10 @@ describe("bot desktop on the VPS path", () => {
           stderr: "",
         };
       }
-      if (command === "exec") return { stdout: "", stderr: "" };
+      if (command === "exec") {
+        if (state.fails === "exec") throw new Error("the new desktop could not start");
+        return { stdout: "", stderr: "" };
+      }
       throw new Error(`unexpected docker ${command}`);
     };
     return { calls, runner, state };
@@ -551,17 +554,17 @@ describe("bot desktop on the VPS path", () => {
     expect(inspected(name)._mounts[0].Name).toBe(botDesktopVolume(name));
   });
 
-  it("puts the old computer back as it was when the new one fails, says so, never starts it, and swaps it at the next use", async () => {
+  it.each([["can't be made", "run"], ["is made but doesn't come up", "exec"]] as const)("puts the old computer back as it was when the new one %s, says so, never starts it, and swaps it at the next use", async (_when, fails) => {
     const fake = daemon();
     const oldImage = await makeV1(fake);
-    fake.state.failRun = true;
+    fake.state.fails = fails;
     const progress: string[] = [];
     await expect(vpsComputerAction("provision", CONFIG, BOT, fake.runner, { onProgress: step => progress.push(step) })).rejects.toThrow("the new desktop could not start");
     expect(progress.at(-1)).toBe("unchanged");
     expect(fake.calls.some((args) => args[0] === "start")).toBe(false);
     expect(fake.state).toMatchObject({ container: true, running: false, containerImageId: oldImage, previous: null });
     expect((fake.state as unknown as { labels: Record<string, string> }).labels[BOT_DESKTOP_LABEL]).toBe("1");
-    fake.state.failRun = false;
+    fake.state.fails = null;
     expect(await vpsComputerAction("provision", CONFIG, BOT, fake.runner)).toMatchObject({ ready: true, imageMatches: true, outdated: false });
   });
 
