@@ -16,10 +16,15 @@ const LARGEST_MARGIN = 512;
 
 interface SmallPicture { image: Image | null; scale: number; mostPixels: number }
 
+/** A picture of a Screen with its images in the sizes that are right at one scale. */
+interface Drawing { picture: SkPicture; scale: number; images: ReadonlyMap<string, Image | undefined> }
+
 interface Look {
   box: DesignBox;
-  picture: SkPicture;
-  images: ReadonlyMap<string, number>;
+  drawing: Drawing;
+  /** Has smaller images, for when the view is zoomed out again. */
+  coarser?: Drawing;
+  imageWidths: ReadonlyMap<string, number>;
   glassReach: number;
   isComplete: boolean;
   small?: SmallPicture;
@@ -39,31 +44,30 @@ function glassReachOf(nodes: DesignNode[]): number {
   }));
 }
 
-function notesImages(texts: Texts, canvas: Canvas, images: Map<string, number>): Texts {
-  const image = (file: string, width: number) => {
-    const [across, , , down] = canvas.getTotalMatrix() as [number, number, number, number];
-    images.set(file, Math.max(images.get(file) ?? 0, width * Math.hypot(across, down)));
-    return texts.files.image(file, width);
-  };
-  return { ...texts, files: { ...texts.files, image } };
-}
-
-export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNodes) {
+export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf }: { placeNodes: PlaceNodes; imageOf(file: string, pixelWidth: number): Image | undefined }) {
   const smooth = new CK.Paint();
   smooth.setAntiAlias(true);
   let screens = new Map<string, Screen>();
   let last: Design | undefined;
   let changed: DesignBox[] = [];
   let boxesChanged = false;
+  let lastScale = 1;
 
-  function lookOf(design: Design, id: string, place = placeNodes): Look {
+  function lookOf(design: Design, id: string, scale: number, place = placeNodes): Look {
     const recorder = new CK.PictureRecorder();
     try {
       const placed = place(design, id);
       const { left: x = 0, top: y = 0 } = placed.node as { left?: number; top?: number };
-      const canvas = recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), images = new Map<string, number>();
-      drawScreen(CK, canvas, design, placed, notesImages(texts, canvas, images));
-      return { box: { x, y, w: placed.w, h: placed.h }, picture: recorder.finishRecordingAsPicture(), images, glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
+      const canvas = recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true);
+      const imageWidths = new Map<string, number>(), images = new Map<string, Image | undefined>();
+      const image = (file: string, width: number) => {
+        const [across, , , down] = canvas.getTotalMatrix() as [number, number, number, number];
+        imageWidths.set(file, Math.max(imageWidths.get(file) ?? 0, width * Math.hypot(across, down)));
+        images.set(file, imageOf(file, imageWidths.get(file)! * scale));
+        return images.get(file);
+      };
+      drawScreen(CK, canvas, design, placed, { ...texts, files: { ...texts.files, image } });
+      return { box: { x, y, w: placed.w, h: placed.h }, drawing: { picture: recorder.finishRecordingAsPicture(), scale, images }, imageWidths, glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
     } finally {
       recorder.delete();
       texts.freeParagraphs();
@@ -71,16 +75,17 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
   }
 
   const backgroundOf = (design: Design, id: string): Look =>
-    ({ ...lookOf({ ...design, nodes: { [id]: { ...design.nodes[id]!, children: [] } } }, id, (empty) => layOut(empty, id, texts.measure)), isComplete: false });
+    ({ ...lookOf({ ...design, nodes: { [id]: { ...design.nodes[id]!, children: [] } } }, id, lastScale, (empty) => layOut(empty, id, texts.measure)), isComplete: false });
 
-  function free({ picture, small }: Look): void {
-    picture.delete();
+  function free({ drawing, coarser, small }: Look): void {
+    drawing.picture.delete();
+    coarser?.picture.delete();
     small?.image?.delete();
   }
 
   function catchUp(screen: Screen): void {
     const { x, y, w, h } = screen.box;
-    replace(screen, lookOf(last!, screen.id));
+    replace(screen, lookOf(last!, screen.id, lastScale));
     const { box } = screen;
     boxesChanged ||= box.x !== x || box.y !== y || box.w !== w || box.h !== h;
   }
@@ -92,7 +97,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
   }
 
   function add(design: Design, id: string, nodes: DesignNode[]): Screen {
-    const look = hasFixedSize(design.nodes[id]!) ? backgroundOf(design, id) : lookOf(design, id);
+    const look = hasFixedSize(design.nodes[id]!) ? backgroundOf(design, id) : lookOf(design, id, lastScale);
     changed.push(look.box);
     return { id, nodes, box: look.box, look, behind: !look.isComplete };
   }
@@ -101,7 +106,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
     const same = screen.nodes.length === nodes.length && screen.nodes.every((node, i) => sameNode(node, nodes[i]));
     screen.nodes = nodes;
     if (same) return screen;
-    if (!hasFixedSize(design.nodes[screen.id]!)) replace(screen, lookOf(design, screen.id));
+    if (!hasFixedSize(design.nodes[screen.id]!)) replace(screen, lookOf(design, screen.id, lastScale));
     else {
       const background = backgroundOf(design, screen.id);
       if (screen.look.isComplete) {
@@ -120,7 +125,29 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
     screens = new Map();
   }
 
-  function smallPictureOf({ picture, box }: Look, surface: Surface, mostPixels: number): SmallPicture {
+  const hasRightImages = ({ images }: Drawing, { imageWidths }: Look, scale: number): boolean =>
+    [...imageWidths].every(([file, width]) => images.get(file) === imageOf(file, width * scale));
+
+  function drawWithRightImages({ id, look }: Screen, scale: number): void {
+    const { drawing, coarser = drawing } = look;
+    if (coarser !== drawing) drawing.picture.delete();
+    look.coarser = undefined;
+    if (coarser !== drawing && hasRightImages(coarser, look, scale)) {
+      look.drawing = coarser;
+      return;
+    }
+    look.drawing = lookOf(last!, id, scale).drawing;
+    changed.push(look.box);
+    if (coarser.scale < scale) look.coarser = coarser;
+    else coarser.picture.delete();
+  }
+
+  const nextBlurry = (scale: number, area: DesignBox): Screen | undefined =>
+    [...screens.values()].find(({ look, behind }) => !behind && touch(look.box, area) && !hasRightImages(look.drawing, look, scale));
+
+  const pictureAt = ({ drawing, coarser }: Look, scale: number): SkPicture => (coarser && scale < drawing.scale ? coarser : drawing).picture;
+
+  function smallPictureOf({ drawing, coarser = drawing, box }: Look, surface: Surface, mostPixels: number): SmallPicture {
     const area = box.w * box.h;
     if (!area || !mostPixels) return { image: null, scale: 0, mostPixels };
     const scale = Math.min(LARGEST_SMALL_PICTURE_SCALE, Math.sqrt(mostPixels / area));
@@ -129,7 +156,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
     const canvas = paper.getCanvas();
     canvas.clear(CK.TRANSPARENT);
     canvas.scale(width / box.w, height / box.h);
-    canvas.drawPicture(picture);
+    canvas.drawPicture(coarser.picture);
     const image = paper.makeImageSnapshot();
     paper.delete();
     return { image, scale, mostPixels };
@@ -149,7 +176,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
   function drawOn(canvas: Canvas, place: Place, size: PixelSize, roughly = false): void {
     const { x, y, scale } = place, area = areaShown(place, size);
     for (const { look } of screens.values()) {
-      const { box, picture, small } = look;
+      const { box, small } = look;
       if (!touch(box, area)) continue;
       if (small?.image && (roughly || isSmallEnough(look, scale))) {
         const { image } = small;
@@ -158,7 +185,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
       }
       canvas.save();
       canvas.concat([scale, 0, x + box.x * scale, 0, scale, y + box.y * scale, 0, 0, 1]);
-      canvas.drawPicture(picture);
+      canvas.drawPicture(pictureAt(look, scale));
       canvas.restore();
     }
   }
@@ -181,7 +208,8 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
   }
 
   return {
-    use(design: Design): void {
+    use(design: Design, scale = lastScale): void {
+      lastScale = scale;
       if (design === last) return;
       if (design.id !== last?.id) clear();
       const before = screens;
@@ -200,14 +228,14 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
       last = design;
     },
     drawAgainWith(files: ReadonlySet<string>): void {
-      for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => filesOf(node).some((file) => files.has(file)));
+      for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => filesOf(node).some((file) => files.has(file) && !screen.look.drawing.images.get(file)));
     },
-    /** How many pixels wide each image has to be at this scale. Any size will do for one out of view. */
+    /** How many pixels wide each image has to be at this scale, 0 for one out of view. */
     imagesAt(scale: number, area: DesignBox): Map<string, number> {
       const pixels = new Map<string, number>();
       for (const { look } of screens.values()) {
         const isInView = touch(look.box, area);
-        for (const [file, width] of look.images) pixels.set(file, Math.max(pixels.get(file) ?? 1, isInView ? width * scale : 1));
+        for (const [file, width] of look.imageWidths) pixels.set(file, Math.max(pixels.get(file) ?? 0, isInView ? width * scale : 0));
       }
       return pixels;
     },
@@ -225,6 +253,11 @@ export function createScreens(CK: CanvasKit, texts: Texts, placeNodes: PlaceNode
       else changed.push(next.look.box);
       next.look.small?.image?.delete();
       next.look.small = smallPictureOf(next.look, surface, mostPixels);
+    },
+    haveRightImages: (scale: number, area: DesignBox): boolean => !nextBlurry(scale, area),
+    drawNextWithRightImages(scale: number, area: DesignBox): void {
+      const next = nextBlurry(scale, area);
+      if (next) drawWithRightImages(next, scale);
     },
     takeChangedAreas(): DesignBox[] {
       const taken = changed;

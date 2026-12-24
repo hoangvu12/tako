@@ -20,7 +20,6 @@ export interface DrawingFiles {
   image(file: string, width: number): Image | undefined;
   has(file: string): boolean;
   add(file: string, bytes: Uint8Array): void;
-  hold(file: string, image: Image | null): void;
   dropImagesExcept(files: ReadonlySet<string>): void;
   close(): void;
 }
@@ -35,22 +34,20 @@ export function createFiles(CK: CanvasKit): DrawingFiles {
     images.delete(file);
   }
 
-  function hold(file: string, image: Image | null): void {
-    if (!image) throw new Error(`${file} can't be drawn.`);
-    images.get(file)?.delete();
-    images.set(file, image);
-  }
-
   return {
     fonts,
     image: (file) => images.get(file),
     has: (file) => registered.has(file) || images.has(file),
     add(file, bytes) {
-      if (!file.endsWith(".woff2")) return hold(file, CK.MakeImageFromEncoded(bytes));
-      fonts.registerFont(bytes, file);
-      registered.add(file);
+      if (file.endsWith(".woff2")) {
+        fonts.registerFont(bytes, file);
+        registered.add(file);
+        return;
+      }
+      const image = CK.MakeImageFromEncoded(bytes);
+      if (!image) throw new Error(`${file} can't be drawn.`);
+      images.set(file, image);
     },
-    hold,
     dropImagesExcept(files) {
       for (const [file, image] of images) if (!files.has(file)) drop(file, image);
     },

@@ -6,9 +6,9 @@ import { designFilePath } from "../../../../../packages/shared/design/routes";
 import { INTER, isBundled } from "../../../../../packages/shared/design-drawing/fonts";
 import type { partsOf, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
-import { bringFiles, type HeldFiles, type SizedImage } from "./renderer-files";
+import { bringFiles, type SizedImage } from "./renderer-files";
 import type { Tuning } from "./renderer-frames";
-import type { ImageSizer } from "./renderer-images";
+import type { HeldImages, ImageSizer } from "./renderer-images";
 import type { createLayouts } from "./renderer-layouts";
 
 export interface DesignView { x: number; y: number; zoom: number }
@@ -43,7 +43,7 @@ interface Engine extends Pick<typeof import("./renderer-frames"), "openFrames" |
   texts: Texts;
   layouts: ReturnType<typeof createLayouts>;
   partsOf: typeof partsOf;
-  held: HeldFiles<FileContent>;
+  held: HeldImages;
   read(botId: string, file: string, pixelWidth: number): Promise<FileContent>;
   close(): void;
 }
@@ -56,7 +56,7 @@ async function answerOf(url: string): Promise<Response> {
 
 const bytesOf = async (url: string) => new Uint8Array(await (await answerOf(url)).arrayBuffer());
 
-function createReader({ size }: ImageSizer): Engine["read"] {
+function createReader({ size }: ImageSizer, stepOver: (pixelWidth: number) => number): Engine["read"] {
   const reading = new Map<string, Promise<FileContent>>();
   async function read(botId: string, file: string, pixelWidth: number): Promise<FileContent> {
     if (isBundled(file)) return bytesOf(FONT_URLS[NODE_MODULES + file]!);
@@ -64,15 +64,15 @@ function createReader({ size }: ImageSizer): Engine["read"] {
     return file.endsWith(".woff2") ? bytesOf(url) : size({ file: await (await answerOf(url)).blob(), pixelWidth });
   }
   return (botId, file, pixelWidth) => {
-    const name = `${botId}/${file}/${pixelWidth}`;
-    const content = reading.get(name) ?? read(botId, file, pixelWidth).finally(() => reading.delete(name));
+    const step = stepOver(pixelWidth), name = `${botId}/${file}/${step}`;
+    const content = reading.get(name) ?? read(botId, file, step).finally(() => reading.delete(name));
     reading.set(name, content);
     return content;
   };
 }
 
 async function loadEngine(): Promise<Engine> {
-  const [CK, { createTexts }, { createFiles }, { openFrames, TUNING }, { createHeldFiles, createImageSizer }, { createLayouts }, { partsOf }, inter] = await Promise.all([
+  const [CK, { createTexts }, { createFiles }, { openFrames, TUNING }, { createHeldFiles, createImageSizer, stepOver }, { createLayouts }, { partsOf }, inter] = await Promise.all([
     import("canvaskit-wasm").then(({ default: start }) => start({ locateFile: () => canvaskitWasm })),
     import("../../../../../packages/shared/design-drawing/text"),
     import("../../../../../packages/shared/design-drawing/files"),
@@ -85,13 +85,13 @@ async function loadEngine(): Promise<Engine> {
   ]);
   const files = createFiles(CK);
   files.add(INTER, inter);
-  const texts = createTexts(CK, files), layouts = createLayouts(texts), sizer = createImageSizer();
+  const texts = createTexts(CK, files), layouts = createLayouts(texts), held = createHeldFiles(CK, files, layouts.forget), sizer = createImageSizer();
   return {
-    CK, texts, layouts, openFrames, TUNING, partsOf,
-    held: createHeldFiles(CK, files, layouts.forget),
-    read: createReader(sizer),
+    CK, texts, layouts, held, openFrames, TUNING, partsOf,
+    read: createReader(sizer, stepOver),
     close() {
       sizer.close();
+      held.close();
       texts.close();
     },
   };
@@ -121,7 +121,7 @@ export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Parti
     throw error;
   });
   const files = bringFiles(held, read, (arrived) => frames.drawAgainWith(arrived));
-  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, { placeNodes: layouts.of, onImages: files.bringImages, onScreenBoxesChanged });
+  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, { placeNodes: layouts.of, imageOf: held.image, onImages: files.bringImages, onScreenBoxesChanged });
   return {
     screens(design) {
       const plain = plainDesign(design);
