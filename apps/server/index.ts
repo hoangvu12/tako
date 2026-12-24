@@ -557,7 +557,7 @@ import { createPersonReplies } from "./person-replies.ts";
 import { personKey } from "./person-key.ts";
 import { createOutsideLineage, OUTSIDE_STAYS_HERE } from "./host/outside-lineage.ts"; import { OUTSIDE_REFUSAL, outsideRouteRefused } from "./host/outside-fence.ts"; import { createOutsideWrites } from "./host/outside-writes.ts";
 import { messagePerson } from "./host/message-person.ts"; import { createPlaceInbox, guestNameIn, placeInboxViewer } from "./host/place-inbox.ts";
-import { createAppSettings } from "./host/app-settings.ts"; import { createDuskManage } from "./host/dusk-manage.ts"; import { createDuskActions, type ActionDecision } from "./host/dusk-actions.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { ownerControlRefusal, type ControlledWrite } from "./host/owner-control.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
+import { createAppSettings } from "./host/app-settings.ts"; import { createDuskManage } from "./host/dusk-manage.ts"; import { createDuskActions, type ActionDecision, type NamedKind } from "./host/dusk-actions.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { ownerControlRefusal, type ControlledWrite } from "./host/owner-control.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
 import { createCardRequester, linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts"; import { createActingPeople, HANDED_PEOPLE_FILE, HandedPeople, withPerson } from "./host/acting-person.ts";
 import { createThreadRoutes } from "./routes/threads.ts"; import { createPullRequests } from "./pull-requests.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
@@ -4118,7 +4118,7 @@ const compactionRows = createCompactionRows({
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
 });
 compactionRows.stopLeftRunning(runningCompactionMessages());
-const logDecided = ({ asked, ...row }: ActionDecision) => appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : "level" });
+const logDecided = ({ asked, ...row }: ActionDecision) => appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : asked === "always-allowed" ? "tool-allowlist" : "level" });
 const designs = createDesigns({
   dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(), hasWorkLeft: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId) || cutOffContinue.carryOnPending(threadId) || hasQueuedSteeredMessages(botId, threadId) || resultWakes.waiting(threadId) || threadResults.owed(threadId),
   stopped: (threadId, turnId) => personStops.stopped(threadId, turnId),
@@ -8705,6 +8705,10 @@ async function undoAppliedChange(res: ServerResponse, threadId: string, requestI
     result = refused ? { claimed: true, state: "invalid", error: refused.error, status: 409, ...(refused.error === UNDO_STALE ? { stale: true as const } : {}) } : { claimed: true, state: "undone" };
   } else if (card.skillsChange) {
     result = { claimed: true, state: "already_undone" };
+  } else if (card.settingsChange && canUndoSettings(card.settingsChange)) {
+    const refused = card.undone ? null : await settingsCards.undo(card.settingsChange);
+    result = refused ? { claimed: true, state: "invalid", error: refused.error, status: 409, ...(refused.stale ? { stale: true as const } : {}) } : { claimed: true, state: card.undone ? "already_undone" : "undone" };
+    if (!refused) store.patchMessage(threadId, message.id, { card: { ...card, undone: true } });
   } else if (card.teamSetupRequest) {
     result = await teamSetupRequests.undo({ botId, threadId, requestId });
   }
@@ -9860,6 +9864,7 @@ ROUTES.push(createBotCreateRoutes({
   personaliseSetupCard: (bot) => setupSuggestions.personalise(bot.id),
 }));
 ROUTES.push(createBotSettingsRoutes({
+  desktopManaged: DESKTOP_MANAGED,
   store, cfg, registry, commandAllowlist, commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS,
   supportsApprovalMode, directTurnBots, broadcast, wireBot, storedAvatarExists,
   requestedTaskBot, threadBusy, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
@@ -10044,7 +10049,13 @@ const settingsSync = createSettingsSync({ dataDir: DATA_DIR, config: () => cfg, 
   // the desktop brings the person's other places level at once
   changed: () => { settingsChangedSoon ??= setTimeout(() => { settingsChangedSoon = null; postDesktopPrivateMessage({ type: "duskbot:settings-changed" }); }, 500); settingsChangedSoon.unref?.(); } });
 settingsSyncRef = settingsSync; const computers = startComputers({ dataDir: DATA_DIR, homeStore: savedSecrets, home: homeVaults, store, devices: { list: deviceLink.devices, use: deviceControl.view }, movedAway: (id) => Boolean(movedOut.get(id)), language: appLanguage, botChanged: (bot) => broadcast({ kind: "bot", bot: wireBot(bot) }), hasComputersChanged: () => broadcast({ kind: "config", ...configStatus() }) }); home = startHome({ dataDir: DATA_DIR, link: deviceLink, planFor: homePlan.planFor, docs: [...sharedDocs({ dataDir: DATA_DIR, savedSecrets, logins, connectors: connectorSync, tokenApps, appAccounts: appAccounts.store, newBotDefaults: { here: () => cfg, save: (value) => { saveConfig({ newBotDefaults: value }); Object.assign(cfg, loadConfig()); } } }), computers.doc, personZone.shared, skillsDoc({ deviceName: () => deviceLink.devices().find((device) => device.self)!.name, store })] }); homeVaults.serve(deviceLink, home.state); appAccounts.start(deviceLink, home.state); startDeletedBots({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, vault: homeVaults, grants: [logins, savedSecrets], otherDevicesListing: (id) => deviceBots.botsElsewhere().filter((row) => row.id === id).map((row) => row.owner) }); retireClaudeCodeSwitch(DATA_DIR, (wasOn) => { for (const { botId, ...lists } of claudeCodeListsConverted(store.bots, ownMcpServers(cfg.mcpServers ?? NO_MCP_SERVERS), (bot) => wasOn && engineKindOf(bot) === "claudeAgent")) store.patchBot(botId, lists); }); pinMcpListsOnce(DATA_DIR, () => mcpListsToPin(store.bots.filter((bot) => botsBeforeStart.has(bot.id)), cfg.mcpServers), (botId, mcpServers) => store.patchBot(botId, { mcpServers })); const sidebarOnHome = startSidebarOnHome({ link: deviceLink, home: homeVaults, state: home.state, store, teamComputers, settings: settingsSync, indexedSections: () => deviceBots.index.lastRead()?.sections ?? null }); ROUTES.push(computers.routes, home.routes, createSidebarSectionRoutes({ store, teamComputers, onHome: sidebarOnHome, maxBots: MAX_WORKSPACE_BOTS, assertTeamComputerChangeIdle: prepareTeamComputerChange, wireBot })); serveIndexOnHome({ dataDir: DATA_DIR, link: deviceLink, isHome: () => indexHome(deviceLink, home!.home()) === deviceLink.id, homeChosenAt: () => home!.chosenAt(), store });
+function showChangedSettings(bot: Pick<BotRecord, "id" | "name"> & { color?: BotRecord["color"] }, threadId: string, requestId: string, change: SettingsChange): void {
+  const card = settingsChangedCard(change, conversationLanguage(threadId), requestId), asking = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
+  if (asking) store.patchMessage(threadId, asking.id, { card: { ...asking.card, ...card } });
+  else store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: bot.id, name: bot.name, color: bot.color ?? store.bot(bot.id)!.color }, card });
+}
 const appSettings = createAppSettings({ sync: () => settingsSync, changed: () => broadcast({ kind: "ui-prefs" }),
+  showChangedSettings: (botId, threadId, change) => { const bot = store.bot(botId); if (bot) showChangedSettings(bot, threadId, randomUUID(), change); },
   refusal: ownerControl }); const answerAs = createAnswerAs(PORT); const duskManage = createDuskManage({ config: () => cfg as unknown as Record<string, unknown> });
 const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHome(deviceLink, home?.home() ?? null), bots: botsHere, runsCommands: (bot) => runsCommands(bot, registry.get(bot.modelSelection.instanceId)?.driverKind), lastKnown: teammates.elsewhere, skills: (bot) => listBotSkills(bot).filter((skill) => skill.enabled).map((skill) => skill.name), mcpServers: (bot) => Object.keys(engineMcpServers(bot)), approvalMode: approvalModeForTurn, automations: (botId) => listTriggers({ botId, routines: routines!.listRoutines(), webhooks: webhooks.list(), runs: [], timeZone: "UTC", now: Date.now() }).triggers?.length ?? 0, engines: async () => selectableInstances(await registry.describe()) });
 const triggerKind = (id: string) => routines!.listRoutines().some((routine) => routine.id === id) ? "schedule" as const : "webhook" as const;
@@ -10052,18 +10063,23 @@ const automationsAcross = createAutomationsAcross({ link: deviceLink, directory:
   chainRefusal: (bot, proposal) => chainRefusal(requestedChain(proposal), { from: bot, owner: bot.id, routineId: proposal.routineId, routines: routines!.listRoutines(), bot: (id) => store.bot(id), confined: false }),
   schedule: async (input) => ({ ...await routineRequests.submit(input) }), webhook: (input) => ({ ...webhookRequests.submit(input) }) }) } });
 const triggerFor = async (from: BotRecord, threadId: string, forBotId: unknown): Promise<TriggerTarget> => { const reach = crossBotReach(from.id, threadId), target = triggerTarget(from, forBotId, (id) => (runsHere(id) ? store.bot(id) : undefined), botsHere(), reach); return "error" in target && target.status === 404 ? (await automationsAcross.target(from, forBotId, reach)) ?? target : target; };
-const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.answer,
+const nameOnDevices = (kind: NamedKind, id: string): string | undefined => {
+  const view = deviceBots.index.lastRead();
+  const listed = (rows: readonly { id: string; name?: unknown }[] | undefined) => { const name = rows?.find((row) => row.id === id)?.name; return typeof name === "string" ? name : undefined; };
+  if (kind === "bot") return store.bot(id)?.name ?? listed(view?.bots);
+  if (kind === "conversation") { const bot = store.botByThread(id); return (bot && store.taskByThread(bot.id, id)?.title) ?? view?.threads.find((row) => row.id === id)?.title; }
+  if (kind === "computer") return computers.computerName(id);
+  if (kind === "device") return deviceLink.devices().find((device) => device.id === id)?.name;
+  return registry.get(id)?.displayName;
+};
+const settingsCards = createSettingsCards({ answer: answerAs.answer, nameOf: nameOnDevices });
+const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, nameOf: nameOnDevices,
   actingAs() { return { auth: OWNER, person: false }; },
-  device: (wanted) => deviceLink.devices().find((device) => device.id === wanted || device.name.toLowerCase() === wanted.toLowerCase()),
-  nameOf(kind, id) {
-    const view = deviceBots.index.lastRead();
-    const listed = (rows: readonly { id: string; name?: unknown }[] | undefined) => { const name = rows?.find((row) => row.id === id)?.name; return typeof name === "string" ? name : undefined; };
-    if (kind === "bot") return store.bot(id)?.name ?? listed(view?.bots);
-    if (kind === "conversation") { const bot = store.botByThread(id); return (bot && store.taskByThread(bot.id, id)?.title) ?? view?.threads.find((row) => row.id === id)?.title; }
-    if (kind === "computer") return computers.computerName(id);
-    if (kind === "device") return deviceLink.devices().find((device) => device.id === id)?.name;
-    return registry.get(id)?.displayName;
+  cardInWords(threadId, requestId) {
+    const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
+    return card && `${card.title}\n${card.subtitle}`;
   },
+  device: (wanted) => deviceLink.devices().find((device) => device.id === wanted || device.name.toLowerCase() === wanted.toLowerCase()),
   decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, home: () => home?.home() ?? null, botsHere, everyBot: botDirectory.members, ownerControl, imports: skillImport, skills: skillsHost,
   requestMessageId: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id, personsWords: (threadId) => personsOwnWords(store.activePath(threadId)),
   tell: ({ id, name, color }, threadId, change) => { store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: id, name, color }, card: skillsChangeCard(change) }); } });
@@ -10559,6 +10575,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (workerWriteRefused(method, path) && openedThread(internalCapability.threadId)) return json(res, 403, { error: WORKER_WRITE_REFUSAL });
       const askPerson = (request: AskFirstRequest) => {
         if (!request.evenWithFullAccess && liveApprovalMode(internalSender, internalCapability.threadId, internalCapability.depth > 0) === "full") return Promise.resolve("allowed-by-full-access" as const);
+        if (request.allowKey && store.bot(internalSender.id)?.alwaysAllow?.includes(request.allowKey)) return Promise.resolve("always-allowed" as const);
         const ended = new AbortController();
         res.once("close", () => ended.abort());
         return askFirst(approvalBus, internalSender, internalCapability.threadId, request, ended.signal);

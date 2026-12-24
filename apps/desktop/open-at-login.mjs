@@ -112,7 +112,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
 
 export function installOpenAtLogin({ ipcMain, guard, loginItem, changed }) {
   const state = () => ({ available: loginItem.available(), on: loginItem.chosen() });
-  const set = (on) => { loginItem.choose(on === true); const now = state(); changed(now); return now; };
+  const set = (on) => { if (on === undefined) return state(); loginItem.choose(on === true); const now = state(); changed(now); return now; };
   ipcMain.handle("open-at-login:state", guard("open-at-login:state", state));
   ipcMain.handle("open-at-login:set", guard("open-at-login:set", (_event, on) => set(on)));
   return set;

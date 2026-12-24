@@ -1,6 +1,7 @@
 import { approvalModeFor, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { botAvatarUrlFromStoredPath } from "../../../packages/shared/bot-avatar.ts";
 import type { CommandAllowlistResponse } from "../../../packages/shared/command-allowlist.ts";
+import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { deleteAttachment, saveImage } from "../attachments.ts";
 import { avatarGenerationRequestSchema, avatarGenerationStateMatches, generateAvatarImage, snapshotAvatarGenerationState } from "../avatar-image.ts";
@@ -12,7 +13,7 @@ import type { createApprovalModeSupport } from "../harness-capabilities.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { pressedByPerson, type RequestAuth } from "../request-auth.ts";
 import type { BotRecord, Store } from "../store.ts";
 import type { ModelSelectionCheck } from "./bots-create.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -20,7 +21,10 @@ import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { sawThread } from "../thread-presence.ts";
 import { readThreadNotifications } from "./notifications.ts";
 
+export const ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS = "Only the person switches on \"Always allow settings\", on the card.";
+
 export interface BotSettingsRouteDeps {
+  desktopManaged: boolean;
   store: Store;
   cfg: AppConfig;
   registry: Pick<ProviderRegistry, "get">;
@@ -184,6 +188,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       const allowKey = typeof body.allowKey === "string" ? body.allowKey : "";
       const bot = requestedTaskBot(m[1], body.threadId);
       if (!allowKey) return json(res, 400, { error: "allowKey required" });
+      if (allowKey === SETTINGS_ALLOW_KEY && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS });
       const pending = store.messagesFor(bot.threadId).find((message) =>
         message.card?.requestId &&
         !message.card.answered &&

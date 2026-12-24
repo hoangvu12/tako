@@ -90,7 +90,7 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
         pager={pager}
         locale={activeLocale()}
         actions={
-          <fieldset disabled={running} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <fieldset disabled={running} className="flex min-w-0 grow flex-wrap items-center justify-end gap-2">
             <PendingApprovalActions part="primary" {...actions} allowAll={allowAll} arrowSpace={arrowSpace} />
           </fieldset>
         }

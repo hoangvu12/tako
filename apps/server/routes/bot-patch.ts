@@ -21,7 +21,9 @@ import type { ProviderRegistry } from "../harness/registry.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
-import { fromBrowser, madeByPerson, memberBotPatchViolation, type RequestAuth } from "../request-auth.ts"; import { defaultBotPatchRefusal, ownsDefaultBot } from "../default-bot.ts";
+import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
+import { ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS } from "./bot-settings.ts";
+import { fromBrowser, madeByPerson, pressedByPerson, memberBotPatchViolation, type RequestAuth } from "../request-auth.ts"; import { defaultBotPatchRefusal, ownsDefaultBot } from "../default-bot.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
@@ -128,6 +130,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.keepThreadModels !== "boolean") return json(res, 400, { error: "keepThreadModels must be true or false" });
         if (body.keepThreadModels && rawSelection === undefined) return json(res, 400, { error: "keepThreadModels goes with modelSelection" });
       }
+      if (body.nextTurn !== undefined && (typeof body.nextTurn !== "boolean" || rawSelection === undefined)) return json(res, 400, { error: "nextTurn must be true or false and goes with modelSelection" });
+      const modelWaitsForTheTurn = (task: BotRecord) => body.nextTurn !== true && threadBusy(task.id, task.threadId);
       const movedTask = selectedTask && !(body.keepThreadModels === true &&
         store.taskByThread(selectedTask.id, selectedTask.threadId)?.modelSelection !== undefined) ? selectedTask : null;
       if (
@@ -143,7 +147,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (rawSelection !== undefined) {
         const checked = checkedModelSelection(
           rawSelection,
-          movedTask ? { selection: movedTask.modelSelection, busy: threadBusy(movedTask.id, movedTask.threadId) } : undefined,
+          movedTask ? { selection: movedTask.modelSelection, busy: modelWaitsForTheTurn(movedTask) } : undefined,
           body.requireAvailableModel === true,
         );
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
@@ -554,6 +558,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (!Array.isArray(body.alwaysAllow) || body.alwaysAllow.some((t: unknown) => typeof t !== "string")) {
           return json(res, 400, { error: "alwaysAllow must be a list of tool keys" });
         }
+        if (body.alwaysAllow.includes(SETTINGS_ALLOW_KEY) && !existingBot?.alwaysAllow?.includes(SETTINGS_ALLOW_KEY) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS });
         patch.alwaysAllow = [...new Set(body.alwaysAllow as string[])].slice(0, 200);
       }
       if (existingBot?.computer === "local" && computerSpecified && requestedComputer !== "local") {
@@ -598,7 +603,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (normalizedSelection && movedTask) {
         const current = store.projectBotForTask(movedTask.id, movedTask.threadId);
         if (!current) return json(res, 404, { error: "no such task" });
-        const checked = checkedModelSelection(normalizedSelection, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) });
+        const checked = checkedModelSelection(normalizedSelection, { selection: current.modelSelection, busy: modelWaitsForTheTurn(current) });
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
       }
       if (freshBrowserBot && body.browserProfile !== undefined &&

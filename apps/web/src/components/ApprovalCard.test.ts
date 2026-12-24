@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { appliedLines, ApprovalCard } from "./ApprovalCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt, type Pending } from "./PendingApproval";
-import { StoreProvider, type Bot, type InstanceInfo, type Message, type OptionCardData } from "@/state/store";
+import { StoreProvider, type Bot, type Message, type OptionCardData } from "@/state/store";
 import { skillRequestBehavior } from "../../../../packages/shared/skill-request";
 import type { SkillsChange } from "../../../../packages/shared/skills-change";
 
@@ -673,7 +673,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(run).not.toContain(">Undo<");
   });
 
-  it("names profile fields, the model, and the skill in plain words", () => {
+  it("shows a changed profile and model as old and new values, and the skill in plain words", () => {
     const profile = render(applied({
       tool: "update_profile",
       profileRequest: {
@@ -682,9 +682,10 @@ describe("ApprovalCard for a change that applied on its own", () => {
         expectedRevision: "r", undo: { appliedRevision: "r2" },
       },
     }));
-    expect(profile).toContain(">Updated settings<");
-    expect(profile).not.toContain("title, standing instructions");
-    expect(profile).not.toContain(">Undo<");
+    expect(profile).toContain(">Changed 2 settings<");
+    expect(profile).toContain(">Researcher<");
+    expect(profile).toContain(">1 line added<");
+    expect(profile).toContain(">Undo<");
     const model = render(applied({
       tool: "update_model",
       modelRequest: {
@@ -692,7 +693,8 @@ describe("ApprovalCard for a change that applied on its own", () => {
         createdAt: 1, reason: "asked", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" },
       },
     }));
-    expect(model).toContain(">Switched to gpt-fixture<");
+    expect(model).toContain(">sonnet<");
+    expect(model).toContain(">gpt-fixture<");
     const skill = render(applied({
       tool: "stage_skill",
       skillRequest: {
@@ -704,14 +706,8 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(skill).toContain(">Undo<");
   });
 
-  it("names a model the way its AI's list does, and leads to the bot or the settings a line names", () => {
-    const request = { version: 1 as const, botId: "bot-1", threadId: "thread-1", targetBotId: "bot-2", targetName: "Mira", createdAt: 1, reason: "asked" };
+  it("leads to the bot a line names", () => {
     const card = (more: Partial<OptionCardData>): OptionCardData => ({ title: "", subtitle: "", options: [], ...more });
-    const codex = { models: { options: [{ id: "gpt-fixture", label: "GPT Fixture" }] } } as InstanceInfo;
-    const model = card({ modelRequest: { ...request, requestId: "m", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" } } });
-    expect(appliedLines(model, [codex]).map((line) => line.words)).toEqual(["Switched to GPT Fixture for Mira"]);
-    const profile = card({ profileRequest: { ...request, requestId: "p", changes: { title: "Researcher" }, before: { title: "" }, expectedRevision: "r" } });
-    expect(appliedLines(profile).map((line) => [line.arrow, line.opens])).toEqual([[true, { kind: "settings", botId: "bot-2" }]]);
     const setup = { version: 1 as const, requestId: "t", botId: "bot-1", threadId: "thread-1", reason: "asked", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [], resumed: true };
     const made = (...names: string[]) => card({ teamSetupRequest: { ...setup, result: { state: "applied", newTeams: [], bots: names.map((name) => ({ id: name.toLowerCase(), name, action: "created" as const })) } } });
     expect(appliedLines(made("Mira")).map((line) => [line.words, line.arrow, line.opens])).toEqual([["Created Mira", true, { kind: "bot", botId: "mira" }]]);

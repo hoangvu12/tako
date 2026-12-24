@@ -1,7 +1,6 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ShieldCheck, X } from "../icons";
-import { api, StoreContext, type Bot, type InstanceInfo, type Message, type OptionCardData } from "@/state/store";
-import { modelName } from "@/lib/model-label";
+import { api, type Bot, type Message, type OptionCardData } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -26,6 +25,8 @@ import { CardHint } from "./CardHint";
 import { lowerFirst } from "../lib/lower-first";
 import { appActionLine } from "@/lib/app-action";
 import { RevealedText } from "./RevealedText";
+import { settledSettings } from "@/lib/settings-change";
+import { SettingsChangedCard } from "./SettingsChangeCard";
 import { ServiceTile } from "./ServiceIcon";
 import { appLogo } from "./connect-apps/logos";
 import { friendlyError } from "@/lib/plain-error";
@@ -157,7 +158,7 @@ function skillsLine({ did, skills, bots }: SkillsChange): EventLine {
   return forBot(line, bots === "everyone" ? { name: t("chat.line.everyBot") } : bots?.length ? { name: listOf(bots) } : undefined);
 }
 
-export function appliedLines(card: OptionCardData, instances: readonly InstanceInfo[] = []): EventLine[] {
+export function appliedLines(card: OptionCardData): EventLine[] {
   const routine = card.routineRequest;
   if (routine) {
     const operation = routine.operation;
@@ -177,10 +178,6 @@ export function appliedLines(card: OptionCardData, instances: readonly InstanceI
     return [{ ...quiet(glyph("skills"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
   }
   if (card.skillsChange) return [skillsLine(card.skillsChange)];
-  const profile = card.profileRequest;
-  if (profile) return [forBot(leading(quiet(glyph("settings-gear"), t("chat.event.settingsUpdated")), { kind: "settings", botId: profile.targetBotId }), profile.targetBotId !== profile.botId ? { name: profile.targetName } : undefined)];
-  const model = card.modelRequest;
-  if (model) return [forBot(quiet(glyph("chip"), t("chat.line.switchedTo", { name: modelName(model.selection.model, instances) })), model.targetBotId !== model.botId ? { name: model.targetName } : undefined)];
   const setup = card.teamSetupRequest;
   if (setup?.deletion) return [quiet({ kind: "bot", name: setup.deletion.name }, t("chat.line.botDeleted", { name: setup.deletion.name }))];
   if (setup?.result) {
@@ -207,7 +204,6 @@ function AppliedChangeLine({
 }) {
   const [error, setError] = useState<string>();
   const [undoing, setUndoing] = useState(false);
-  const store = useContext(StoreContext);
   const undone = card.undone === true;
   const skill = card.skillRequest;
   const undoable = Boolean((skill || card.skillsChange) && card.autoApplied) || card.routineRequest?.operation.action === "delete";
@@ -220,7 +216,7 @@ function AppliedChangeLine({
       .catch((failure: unknown) => setError(friendlyError(failure)))
       .finally(() => setUndoing(false));
   };
-  const lines = appliedLines(card, store?.state.instances);
+  const lines = appliedLines(card);
   const last = lines.length - 1;
   const note = "shrink-0 whitespace-nowrap text-ink-tertiary";
   return (
@@ -239,12 +235,14 @@ function AppliedChangeLine({
 }
 
 export function showsSettledChange(card: OptionCardData | undefined): card is OptionCardData {
-  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && appliedLines(card).length > 0);
+  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && (settledSettings(card) || appliedLines(card).length > 0));
 }
 
 export function SettledChangeEvent({ message, threadId }: { message: Message; threadId?: string }) {
   const card = message.card;
   if (!showsSettledChange(card)) return null;
+  const change = settledSettings(card);
+  if (change) return <SettingsChangedCard change={change} at={message.at} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} />;
   return <AppliedChangeLine card={card} threadId={threadId} />;
 }
 
@@ -403,7 +401,7 @@ export function ApprovalCard({
   if (!card) return null;
   if (showsReviewRecord(card)) return <ReviewRecord card={card} />;
   if (cardAutomation(card)) return <TriggerCard card={card} threadId={threadId} />;
-  if (card.autoApplied === true && card.answered === "allow" && !card.held && appliedLines(card).length > 0) return <AppliedChangeLine card={card} threadId={threadId} />;
+  if (showsSettledChange(card) && (card.autoApplied === true || card.settingsChange)) return <SettledChangeEvent message={message} threadId={threadId} />;
   const settled = card.answered;
   const expired = card.expired === true || staleRoutineCard(card);
   const via = card.answeredBy?.via;
@@ -439,7 +437,7 @@ export function ApprovalCard({
     const allowed = settled === "allow" && !expired;
     const done = !waiting && allowed && !ask && !outbound ? doneStepLine(displayTool) : null;
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
-    const settledWords = waiting ? null : expired ? t("chat.line.didntRun") : allowed ? null : deniedLine(displayTool);
+    const settledWords = waiting ? null : expired ? t("chat.line.didntRun") : allowed ? null : card.settingsChange ? t("chat.line.deniedSettings") : deniedLine(displayTool);
     const header = (waiting || expired ? undefined : computerAnswerLine(card, bot?.name ?? t("approval.someone"))) ?? settledWords ?? done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
       ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
       : bot

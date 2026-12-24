@@ -20,6 +20,8 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useInboxOrigin } from "./InboxLine";
 import { EmailApprovalMenu } from "./EmailApprovalMenu";
 import { yourComputerAsk } from "@/lib/your-computer";
+import { settingsTitle, settingWords } from "@/lib/settings-change";
+import { SettingRows, SettingsTitle } from "./SettingsChangeCard";
 import { askFirstLine } from "@/lib/ask-first";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 import { draftEdits, draftKey, draftOf, EmailProblemLine, EmailReviewView, MessageReviewView, messageDraftEdits, messageDraftOf, PurchaseSummaryView, useEmailDraft } from "./ReviewCards";
@@ -168,6 +170,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   if (card?.messageReview) return { line: t(card.messageReview.post ? "messageReview.postTitle" : "messageReview.title"), detail: "" };
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
   if (ask) return { line: ask.line, summary: ask.detail, detail: "" };
+  if (card?.settingsChange) return { line: settingsTitle(card.settingsChange, settingWords([])), detail: "" };
   const askLine = askFirstLine(card, botName ?? t("approval.someone"));
   if (askLine) return { line: askLine, inline: detail, detail };
   // a connected app's call reads as what it does; its raw input folds behind Details
@@ -219,6 +222,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const open = openFor === pending.requestId;
   const outbound = pending.message.card ? outboundSummary(pending.message.card) : undefined;
   const review = pending.message.card?.purchase || pending.message.card?.email || pending.message.card?.messageReview;
+  const settings = pending.message.card?.settingsChange;
   const waits = pending.message.card?.waits, problem = pending.message.card?.emailProblem;
   const buys = Boolean(review || waits || pending.message.card?.outboundRequest?.purchase);
   const heldNote = buys ? undefined : outbound?.opaque && pending.heldCode === "approval.held.outbound"
@@ -267,7 +271,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       </> : undefined} />}
       <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className={cn("px-4 py-1", !titled && "pt-3.5")} aria-live="polite">
-        {pending.message.card?.appAction && !outbound ? (
+        {settings ? <SettingsTitle change={settings} /> : pending.message.card?.appAction && !outbound ? (
           <p dir="auto" className="flex items-start gap-2 break-words text-[15px] font-semibold leading-[22px] text-ink">
             <span className="mt-px flex shrink-0"><AppActionLogo card={pending.message.card} /></span>
             <span className="min-w-0">{line}</span>
@@ -275,6 +279,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
         ) : <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{line}</p>}
         {summary && <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary">{summary}</p>}
       </div>
+      {settings && <div className="px-4 pb-1.5 pt-2"><SettingRows change={settings} /></div>}
       {review && (
         <div className="px-4 pt-2">
           {pending.message.card?.purchase
@@ -353,6 +358,7 @@ export function PendingApprovalActions({
   const message = pending.message.card?.messageReview;
   const waits = pending.message.card?.waits === true;
   const computer = pending.message.card?.computer;
+  const settings = Boolean(pending.message.card?.settingsChange);
   const decide = (behavior: "allow" | "deny" | "answer", always = false, rememberCommand = false, edits?: EmailEdits | MessageEdits) =>
     dispatch({
       type: "decideRequest",
@@ -376,6 +382,8 @@ export function PendingApprovalActions({
   const showMore = part !== "primary";
   const always = (durableRequest && !(titled && pending.allowTask)) || purchase || email || message || (computer && ownerOrAdmin === false) ? null
     : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
+    : bot && pending.allowKey && settings
+      ? { name: t("settingsCard.always"), hint: t("settingsCard.alwaysHint", { name: bot.name }), run: () => decide("allow", true) }
     : bot && pending.allowKey
       ? { name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: pending.allowKey }), run: () => decide("allow", true) }
       : canRememberCommand && pending.commandAllowlist
@@ -398,9 +406,9 @@ export function PendingApprovalActions({
       onClick={always.run}
       aria-label={always.name}
       title={always.hint}
-      className={cardSecondary(CARD_BUTTON_MD)}
+      className={settings ? cn(cardTertiary(CARD_BUTTON_MD), "-ms-3.5 me-auto") : cardSecondary(CARD_BUTTON_MD)}
     >
-      {pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
+      {settings ? always.name : pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
     </button>
   );
   const primary = showPrimary ? [
