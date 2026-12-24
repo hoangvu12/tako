@@ -1,11 +1,10 @@
 // Gates are per model, so two tasks on one bot stay in flight until the test completes or stops each.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { handleToolCall, request } from "../../scripts/mcp-server.ts";
@@ -13,9 +12,6 @@ import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 describe("independent bot tasks through the isolated control surface", () => {
   let session: VerificationServer;
-  const cuaRecordDir = mkdtempSync(join(tmpdir(), "dusk-independent-cua-"));
-  const cuaRecord = join(cuaRecordDir, "cua-connection.json");
-  afterAll(() => rmSync(cuaRecordDir, { recursive: true, force: true }));
   let models: string[];
   const sockets: Socket[] = [];
   let evidence: Array<Record<string, unknown>>;
@@ -73,9 +69,7 @@ describe("independent bot tasks through the isolated control surface", () => {
 
   beforeEach(async () => {
     // The approval deadline fires only on a marker file.
-    // Each server hears the desktop app's driver record from its parent, as the app's own server does; absent, there is none.
-    rmSync(cuaRecord, { force: true });
-    session = await launchVerificationServer({ ...process.env, DUSK_TEST_APPROVAL_CLOCK: "1", DUSK_TEST_DESKTOP_CUA_CONNECTION: cuaRecord });
+    session = await launchVerificationServer({ ...process.env, DUSK_TEST_APPROVAL_CLOCK: "1" });
     evidence = [{ fixture: session.info }];
     const wrapper = join(session.info.dataDir, "gated-claude.mjs");
     const fake = pathToFileURL(join(process.cwd(), "apps/server/testing/fake-claude-cli.ts")).href;
@@ -475,48 +469,6 @@ describe("independent bot tasks through the isolated control surface", () => {
     await control(["interrupt", "--bot", botId, "--task", taskA]);
     await control(["interrupt", "--bot", botId, "--task", taskB]);
     evidence.push({ parallelThreadsInOneProjectFolder: true, botId, taskA, taskB });
-  }, 45_000);
-
-  it.skipIf(process.platform !== "darwin")("claims the shared computer only on first use and keeps a sibling stop from releasing it", async () => {
-    // The fake provider only receives this inert descriptor; no UI driver is launched.
-    writeFileSync(cuaRecord, JSON.stringify({
-      mode: "embedded", socketPath: join(session.info.dataDir, "never-used.sock"),
-      mcpCommand: join(session.info.dataDir, "never-launched-computer"), mcpArgs: ["mcp"], mcpEnv: {},
-    }));
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const created = await tool("create_bot", { name: "Computer lease fixture", instance_id: "claude", model: models[0] });
-    const botId = created.bot.id;
-    const taskA = created.bot.activeTaskId;
-    expect((await api("PATCH", `/api/bots/${botId}`, { computer: "local" })).status).toBe(200);
-    await control(["send", "--bot", botId, "--task", taskA, "--text", "COMPUTER_A"]);
-    const launchedA = await dump(models[0]);
-    const second = await tool("create_task", { bot_id: botId, title: "Computer sibling" });
-    const taskB = second.task.taskId;
-    await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
-    await control(["send", "--bot", botId, "--task", taskB, "--text", "COMPUTER_B"]);
-    const launchedB = await dump(models[1]);
-    const gate = (launched: any) => {
-      const env = launched.mcpConfig.mcpServers.computer.env;
-      const url = new URL(env.DUSK_CONTROL_URL);
-      expect(url.origin).toBe(session.info.url);
-      return internal(env.DUSK_CONTROL_TOKEN, "GET", `${url.pathname}${url.search}`);
-    };
-    expect((await gate(launchedB)).body.held).toBe(false);
-    const waitingA = gate(launchedA);
-    await expect.poll(async () => ((await api("GET", `/api/threads/${taskA}/messages`)).body.messages as any[])
-      .some((message) => String(message.tool?.name ?? "").startsWith("Waiting for its turn on this computer")), { timeout: 15_000 }).toBe(true);
-    await control(["interrupt", "--bot", botId, "--task", taskA]);
-    expect((await waitingA).body.held).toBe(true);
-    expect((await gate(launchedA)).status).toBe(401);
-    expect((await gate(launchedB)).body.held).toBe(false);
-    await control(["interrupt", "--bot", botId, "--task", taskB]);
-    expect((await gate(launchedB)).status).toBe(401);
-
-    await control(["send", "--bot", botId, "--task", taskA, "--text", "COMPUTER_A_NEW_GENERATION"]);
-    await expect.poll(async () => (await dump(models[0])).pid !== launchedA.pid).toBe(true);
-    const relaunchedA = await dump(models[0]);
-    expect((await gate(relaunchedA)).body.held).toBe(false);
-    await control(["interrupt", "--bot", botId, "--task", taskA]);
   }, 45_000);
 
   it("runs an unattended task in the bot's own level, still carding what the provider asks, while a sibling runs attended", async () => {

@@ -255,7 +255,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
   const hook = (file: string) => ["--import", pathToFileURL(join(ROOT, "apps", "server", "testing", file)).href];
   return [
     "--experimental-strip-types",
-    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION ? hook("desktop-parent.mjs") : []),
+    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION || childEnv.DUSK_TEST_DESKTOP_COMPUTER_USE ? hook("desktop-parent.mjs") : []),
     ...(childEnv.DUSK_TEST_APPROVAL_CLOCK === "1" ? hook("approval-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),

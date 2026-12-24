@@ -2,11 +2,12 @@ import type { MarkState } from "@/components/mascot-engine";
 import { botShowsUnread } from "./bot-unread";
 import { lastNonReceipt } from "./receipts";
 import type { MausColor } from "../../../../packages/shared/wire";
-import { ELECTRIC } from "../../../../packages/shared/pixel-bodies";
+import { MASCOT_INK } from "../../../../packages/shared/bot-colors";
 import { PINNABLE_TAKO_FACES } from "../../../../packages/shared/tako-faces";
 import type { LocaleKey } from "@/locales";
 
 export { MAUS_COLOR_NAMES, type MausColor } from "../../../../packages/shared/wire";
+export { MASCOT_INK };
 
 /** The states a bot's face can be pinned to or streamed as. */
 export const MAUS_STATES = [
@@ -17,28 +18,6 @@ export const MAUS_STATES = [
 ] as const satisfies readonly MarkState[];
 
 export type MausState = MarkState;
-
-/** The paint of a mascot's body in each bot colour: the electric palette, so a pixel bot reads at 16 px. */
-export const MASCOT_INK: Record<MausColor, string> = {
-  green: ELECTRIC.emerald,
-  blue: ELECTRIC.blue,
-  red: "#ef3a3f",
-  orange: ELECTRIC.tangerine,
-  purple: ELECTRIC.violet,
-  cyan: ELECTRIC.sky,
-  pink: ELECTRIC.pink,
-  yellow: ELECTRIC.sun,
-  teal: ELECTRIC.mint,
-  coral: ELECTRIC.coral,
-  brown: "#a8672f",
-  silver: "#a3aab3",
-  chrome: "#b3bac4",
-  plum: "#604878",
-  lavender: "#9078c0",
-  indigo: "#4744e2",
-  lime: "#7ac70f",
-  grey: "#786c90",
-};
 
 /** Each bot colour's base paint for avatars, messages, mentions, and identity tokens. */
 export const MAUS_COLORS: Record<MausColor, string> = MASCOT_INK;

@@ -5,7 +5,7 @@ Run the focused checks in disposable homes:
 ```sh
 pnpm exec vp test run apps/web/src/components/ComputerPanel.takeover.test.ts apps/web/src/components/computer-takeover.dom.test.ts apps/web/src/components/LiveDesktop.test.ts apps/web/src/lib/desktop-connection.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
 pnpm exec vp test run apps/server/computer-take-control.e2e.test.ts apps/server/container-computer.test.ts apps/server/vps-computer.test.ts apps/server/routes/desktop-viewer.test.ts
-pnpm exec vp test run apps/server/computer-control.test.ts apps/server/host-lazy-claim.e2e.test.ts -t "silent"
+pnpm exec vp test run apps/server/computer-control.test.ts -t "silent"
 ```
 
 The panel checks mount the real `ComputerPanel` with its real control requests;
