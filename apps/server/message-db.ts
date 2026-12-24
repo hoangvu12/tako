@@ -694,7 +694,7 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
   const rows = db()
     .prepare(
       `SELECT thread_id, id FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' AND json_extract(json, '$.card.tool') IN (${tools.map(() => "?").join(", ")}) ` +
-      "AND coalesce(json_extract(json, '$.card.answered'), '') = '' AND coalesce(json_extract(json, '$.card.dismissed'), 0) = 0 ORDER BY rowid",
+      "AND coalesce(json_extract(json, '$.card.answered'), 0) IN (0, '') AND coalesce(json_extract(json, '$.card.dismissed'), 0) IN (0, '') ORDER BY rowid",
     )
     .all(...tools) as Array<{ thread_id: string; id: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
