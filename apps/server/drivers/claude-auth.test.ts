@@ -1,14 +1,14 @@
 // These tests inject the CLI runner, so they never read or change the developer's real credentials.
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeAuthStatus, claudeSignedIn } from "./claude-auth-status.ts";
+import { claudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeAuthFailure } from "./claude-auth-recovery.ts";
 import { claudeVersionTooOld } from "./claude-limits.ts";
 import { claudeResultError } from "./claude.ts";
 import { claudeApiErrorMessage, claudeEngineReset, claudeLimitFacts, claudeLimitMessage, claudeLimitRefusal, claudeUsageLimit } from "./claude-limits.ts";
 import { classifyError } from "./retry.ts";
 
-describe("claudeSignedIn", () => {
+describe("claudeAuthStatus", () => {
   it("uses the CLI's machine-readable auth status", async () => {
     const run = ((cli, args, options, callback) => {
       expect(cli).toBe("claude-custom");
@@ -17,7 +17,7 @@ describe("claudeSignedIn", () => {
       callback(null, '{"loggedIn":true}');
     }) satisfies typeof import("../procs.ts").execCli;
 
-    expect(await claudeSignedIn("claude-custom", { PATH: "/custom/bin" }, run)).toBe(true);
+    expect(await claudeAuthStatus("claude-custom", { PATH: "/custom/bin" }, run)).toEqual({ authenticated: true });
   });
 
   it("uses loggedIn:false even though the real CLI exits with code 1", async () => {
@@ -25,7 +25,7 @@ describe("claudeSignedIn", () => {
       callback(new Error("exit code 1"), '{"loggedIn":false,"authMethod":"none"}');
     }) satisfies typeof import("../procs.ts").execCli;
 
-    expect(await claudeSignedIn("claude", {}, run)).toBe(false);
+    expect(await claudeAuthStatus("claude", {}, run)).toEqual({ authenticated: false });
   });
 
   it("leaves sign-in unknown, not signed out, when the command gives no readable status", async () => {
@@ -35,7 +35,6 @@ describe("claudeSignedIn", () => {
 
     for (const [error, stdout] of [[new Error("auth status unavailable"), ""], [null, "not json"], [null, "null"], [null, "{}"], [null, '{"loggedIn":"yes"}']] as const) {
       expect(await claudeAuthStatus("claude", {}, answering(error, stdout)), stdout).toEqual({});
-      expect(await claudeSignedIn("claude", {}, answering(error, stdout)), stdout).toBe(false);
     }
     expect(await claudeAuthStatus("claude", {}, answering(new Error("exit code 1"), '{"loggedIn":false}'))).toEqual({ authenticated: false });
   });

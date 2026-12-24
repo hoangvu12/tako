@@ -1,38 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { enabledHereOf, nextDueOf, schedulerDueOf, wakeHoldOf, withHeldTurn } from "./routine-due.ts";
+import { enabledHereOf, schedulerDueOf, wakeHoldOf, withHeldTurn } from "./routine-due.ts";
 
 const MINUTE = 60_000;
 const NOW = Date.UTC(2026, 9, 24, 9, 0);
 const watch = (fields: Record<string, unknown> = {}) =>
-  ({ enabled: true, nextRunAt: NOW + 10 * MINUTE, checks: ["calendar", "mail", "runs"] as const, ...fields }) as Parameters<typeof nextDueOf>[0][number];
-
-describe("nextDueOf: a Cloud home wakes for its checks exactly on their schedule", () => {
-  it("is null with no routines, or none with checks or a next run", () => {
-    expect(nextDueOf([], [], NOW)).toBeNull();
-    expect(nextDueOf([{ enabled: true, nextRunAt: null }], [], NOW)).toBeNull();
-    expect(nextDueOf([watch({ nextRunAt: null })], [], NOW)).toBeNull();
-  });
-
-  it("at the routine's next check, however recently it last checked", () => {
-    expect(nextDueOf([watch({ checkedAt: NOW - 20 * MINUTE })], [], NOW)).toBe(NOW + 10 * MINUTE);
-    expect(nextDueOf([watch({ checkedAt: NOW })], [], NOW)).toBe(NOW + 10 * MINUTE);
-    expect(nextDueOf([watch()], [], NOW)).toBe(NOW + 10 * MINUTE);
-    expect(nextDueOf([watch({ checkedAt: NOW, nextRunAt: NOW + 3 * 60 * MINUTE })], [], NOW)).toBe(NOW + 3 * 60 * MINUTE);
-  });
-
-  it("a sooner meeting prep wins", () => {
-    expect(nextDueOf([watch({ checkedAt: NOW, wakeAt: NOW + 5 * MINUTE })], [], NOW)).toBe(NOW + 5 * MINUTE);
-    expect(nextDueOf([watch({ checkedAt: NOW, wakeAt: NOW + 3 * 60 * MINUTE })], [], NOW)).toBe(NOW + 10 * MINUTE);
-  });
-
-  it("ignores paused routines", () => {
-    expect(nextDueOf([watch({ enabled: false, checkedAt: NOW })], [], NOW)).toBeNull();
-  });
-
-  it("stays due while an overdue check waits for the scheduler", () => {
-    expect(nextDueOf([watch({ checkedAt: NOW - 2 * 60 * MINUTE, nextRunAt: NOW - 5 * MINUTE })], [], NOW)).toBe(NOW - 5 * MINUTE);
-  });
-});
+  ({ enabled: true, nextRunAt: NOW + 10 * MINUTE, checks: ["calendar", "mail", "runs"] as const, ...fields }) as Parameters<typeof wakeHoldOf>[0][number];
 
 describe("wakeHoldOf: the desktop", () => {
   it("is held only for a meeting prep, never for a plain check", () => {

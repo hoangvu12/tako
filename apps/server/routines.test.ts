@@ -3700,14 +3700,10 @@ describe("run on startup", () => {
     expect(booted.listRuns()).toHaveLength(0);
   });
 
-  it("tells a Cloud home's sleep check what runs and when the next one is due", async () => {
+  it("says whether a run is active", async () => {
     const h = harness(start);
     expect(h.manager.hasActiveRuns()).toBe(false);
-    expect(h.manager.nextDueAt()).toBeNull();
     const first = h.manager.create(daily());
-    const later = h.manager.create(daily({ name: "Evening check", schedule: { type: "daily", time: "23:30", weekdays: [0, 1, 2, 3, 4, 5, 6] } }));
-    h.manager.create(daily({ name: "Paused", schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, enabled: false }));
-    expect(h.manager.nextDueAt()).toBe(Math.min(first.nextRunAt!, later.nextRunAt!));
     h.manager.runNow(first.id);
     await expect.poll(() => h.manager.listRuns()[0]?.status).toBe("running");
     expect(h.manager.hasActiveRuns()).toBe(true);

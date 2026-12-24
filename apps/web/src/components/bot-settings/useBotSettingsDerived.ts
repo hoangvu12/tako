@@ -1,5 +1,4 @@
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { browserAvailable, builtInBrowserEnabled } from "@/lib/feature-flags";
 import { stateForBot } from "@/lib/mascot";
 import { useStore, type Bot } from "@/state/store";
 import { approvalModeFor } from "../../../../../packages/shared/approval-mode";
@@ -73,12 +72,6 @@ export function useBotSettingsDerived(bot: Bot) {
   const canUseConnectedApps = engine?.capabilities?.appsMcp === true || engine?.capabilities?.emailMcp === true;
   const connectedAppsEnabled = bot.composio !== false;
   const connectorGrantState: ConnectorGrantsState = connectorGrantsState(bot);
-  const canUseBrowser = engine?.capabilities?.browserMcp === true;
-  const desktopBrowser = browserAvailable(state.config);
-  const browserBlockedOnWindows = window.duskDesktop?.platform === "win32" && !desktopBrowser;
-  const browserFeature = builtInBrowserEnabled(state.config);
-  const browserAllowed = bot.browser !== false;
-  const browserEnabled = browserFeature && browserAllowed;
   // one Chief of Staff for the whole workspace (per person on a Team Cloud), whatever sidebar section a bot is in
   const currentChief = state.bots.find((candidate) => candidate.chiefOfStaff && chiefScope(candidate) === chiefScope(bot));
   const botRoutines = state.routines.filter((routine) => routine.botId === bot.id);
@@ -93,12 +86,6 @@ export function useBotSettingsDerived(bot: Bot) {
     canUseConnectedApps,
     connectedAppsEnabled,
     connectorGrantState,
-    canUseBrowser,
-    desktopBrowser,
-    browserBlockedOnWindows,
-    browserFeature,
-    browserAllowed,
-    browserEnabled,
     currentChief,
     botRoutines,
     activeBotRoutines,

@@ -69,7 +69,7 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], t
   const startsOnAsk = draft.bot.approvalMode === "auto" && draft.bot.computer === "local";
   if (startsOnAsk) draft.patch({ approvalMode: "ask" });
   const reportsTo = team ? reportsToFor(null, draft.bot.section, bots, team) ?? undefined : undefined;
-  return { ...await createConfiguredBot(draft, request, undefined, undefined, undefined, reportsTo, choices?.look, choices?.body), startsOnAsk };
+  return { ...await createConfiguredBot(draft, request, undefined, undefined, reportsTo, choices?.look, choices?.body), startsOnAsk };
 }
 
 /** New bot: a bot made at once from the New bot defaults, with its chat open and ready for the first message. */

@@ -6,7 +6,7 @@ import type { WebhookManager } from "./webhooks.ts";
 
 export interface BotMovesDeps {
   store: { bot(id: string): BotRecord | null | undefined; patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null };
-  routines(): Pick<RoutineManager, "listRoutines" | "update" | "removeForBot"> | null;
+  routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "list" | "update"> | null;
   waits(): Pick<WaitManager, "all" | "cancel"> | null;
   /** A turn or a routine run of this bot is going. */
@@ -97,19 +97,5 @@ export function createBotMoves(deps: BotMovesDeps) {
       deps.store.patchBot(botId, { movedTo: undefined });
       return { released: true };
     },
-    /** The bot lives in the team now: archived here as the line that opens it there, its routines and waits gone from here. */
-    moved(botId: string, team: Team): { movedTo: Held } | { refused: string } {
-      const bot = deps.store.bot(botId);
-      const held = bot?.movedTo;
-      if (!bot || !held || held.team.id !== team.id) return { refused: "This bot is not moving to that team." };
-      if (held.state === "moved") return { movedTo: held };
-      deps.routines()?.removeForBot(botId);
-      cancelWaits(botId);
-      const movedTo: Held = { ...held, state: "moved", at: now() };
-      deps.store.patchBot(botId, { movedTo, hidden: true });
-      return { movedTo };
-    },
   };
 }
-
-export type BotMoves = ReturnType<typeof createBotMoves>;

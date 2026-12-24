@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
 import { createEventWorld } from "./testing/event-world.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
-import { nextDueOf, wakeHoldOf } from "./routine-due.ts";
+import { wakeHoldOf } from "./routine-due.ts";
 import "./server-line-packs.ts";
 
 let app: StandInApp;
@@ -66,13 +66,12 @@ describe("a routine that starts on an app's event", () => {
     expect(await world.afterMinutes(20)).toContain("While signed out");
   });
 
-  it("neither keeps the computer awake nor wakes a Cloud every minute", async () => {
+  it("doesn't keep the computer awake", async () => {
     await world.save(NEW_NOTE);
     await world.afterMinutes(2);
     const routines = world.manager.listRoutines(), { nextRunAt, wakeAt } = routines[0]!;
     expect(wakeAt).toBeLessThan(nextRunAt!);
     expect(wakeHoldOf(routines, [], wakeAt! - 1, 60_000)).toEqual({ hold: false });
-    expect(nextDueOf(routines, [], wakeAt! - 1)).toBe(nextRunAt);
   });
 });
 

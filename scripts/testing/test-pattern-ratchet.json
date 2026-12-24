@@ -370,7 +370,6 @@
   "apps/web/src/components/bot-settings/ConnectorGrantRows.dom.test.ts": {"fake": 1},
   "apps/web/src/components/bot-settings/PermissionsSection.test.ts": {"fake": 1},
   "apps/web/src/components/bot-settings/ProposalStatus.test.ts": {"markup": 2, "fake": 3},
-  "apps/web/src/components/bot-settings/ToolBudgetLine.dom.test.ts": {"fake": 1},
   "apps/web/src/components/bot-settings/UsageSection.test.ts": {"fake": 1},
   "apps/web/src/components/bot-settings/useBotSettingsDerived.test.ts": {"fake": 2},
   "apps/web/src/components/browser-install-opt-in.test.ts": {"fake": 2},

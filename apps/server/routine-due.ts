@@ -23,31 +23,21 @@ export const missedError = (routine: CatchUp) => {
     : `This computer could not start the run within ${minutes} minutes of the scheduled time`;
 };
 
-type Due = Pick<Routine, "enabled" | "nextRunAt" | "checks" | "wakeAt" | "checkedAt"> & Partial<Pick<Routine, "timing" | "schedule" | "probe">>;
-/** The latest a run may start: its time, or the end of its window when it may move. */
-const latestOf = (routine: Due): number | null => routine.nextRunAt == null ? null : routine.nextRunAt + (routine.schedule ? flexOf(routine as Pick<Routine, "timing" | "schedule" | "checks">) : 0);
+type Due = Pick<Routine, "enabled" | "nextRunAt" | "checks" | "wakeAt" | "checkedAt"> & Partial<Pick<Routine, "probe">>;
 type Run = Pick<RoutineRun, "status" | "retryAt">;
 const startsLater = (run: Run, now: number) => run.status === "queued" && (run.retryAt ?? 0) > now;
-/** Every time a run is due: enabled routines' next runs and queued runs' retries. A routine with checks counts only the
- * next time they have something to do on time (`checksDue`). */
-const dueTimes = (routines: readonly Due[], runs: readonly Run[], now: number, checksDue: (routine: Due) => number | undefined, at: (routine: Due) => number | null = (routine) => routine.nextRunAt) =>
-  [...routines.filter((routine) => routine.enabled).map((routine) => routine.checks ? checksDue(routine) : at(routine)),
-    ...runs.filter((run) => startsLater(run, now)).map((run) => run.retryAt)].filter((at): at is number => typeof at === "number");
-
-const onTime = (routine: Due) => routine.probe?.kind === "event" ? undefined : routine.wakeAt;
 /** On the desktop, plain checks run whenever the computer is awake and never keep it awake. */
-const meetingsDue = onTime;
-/** A Cloud home wakes for its routines' checks exactly on their schedule (the routine's next check), or sooner when a
- * check has something to do on time. One already past stays due until the scheduler runs it. */
-const cloudChecksDue = (_now: number) => (routine: Due) => {
-  if (routine.nextRunAt == null || !routine.checks?.length) return onTime(routine);
-  return Math.min(onTime(routine) ?? Infinity, routine.nextRunAt);
-};
+const onTime = (routine: Due) => routine.probe?.kind === "event" ? undefined : routine.wakeAt;
+/** Every time a run is due: enabled routines' next runs and queued runs' retries. A routine with checks counts only the
+ * next time they have something to do on time. */
+const dueTimes = (routines: readonly Due[], runs: readonly Run[], now: number) =>
+  [...routines.filter((routine) => routine.enabled).map((routine) => routine.checks ? onTime(routine) : routine.nextRunAt),
+    ...runs.filter((run) => startsLater(run, now)).map((run) => run.retryAt)].filter((at): at is number => typeof at === "number");
 
 /** Hold the desktop awake: a run that started (or waits on a person), or one due within the horizon. */
 export function wakeHoldOf(routines: readonly Due[], runs: readonly Run[], now: number, horizonMs: number): { hold: boolean; reason?: "running" | "due"; at?: number } {
   if (runs.some((run) => ["queued", "running", "waiting"].includes(run.status) && !startsLater(run, now))) return { hold: true, reason: "running" };
-  const due = dueTimes(routines, runs, now, meetingsDue).filter((at) => at <= now + horizonMs).sort((a, b) => a - b)[0];
+  const due = dueTimes(routines, runs, now).filter((at) => at <= now + horizonMs).sort((a, b) => a - b)[0];
   return due === undefined ? { hold: false } : { hold: true, reason: "due", at: due };
 }
 
@@ -65,12 +55,6 @@ export const enabledHereOf = (routines: readonly Pick<Routine, "enabled" | "runO
 /** A Cloud home's sleep check: a run queued to start now, or running, keeps it awake. One waiting for a person does
  * not: their answer wakes the home. */
 export const activeRunsOf = (runs: readonly Run[], now: number) => runs.some((run) => run.status === "running" || (run.status === "queued" && !startsLater(run, now)));
-
-/** The earliest time a run is due; null when none. A run that may move counts at the end of its window. */
-export function nextDueOf(routines: readonly Due[], runs: readonly Run[], now: number): number | null {
-  const due = dueTimes(routines, runs, now, cloudChecksDue(now), latestOf);
-  return due.length ? Math.min(...due) : null;
-}
 
 type Started = Run & Pick<RoutineRun, "startedAt" | "timeoutMinutes" | "waitedMs" | "asked">;
 /** When this process's scheduler next has work: a routine's next run, or its checks once `checksFrom` has passed; a queued

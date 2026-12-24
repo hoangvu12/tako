@@ -9,7 +9,7 @@ not read the user's dusk bot data or connect a real mail account.
 pnpm exec vp test run packages/shared/tool-scope.test.ts apps/server/mcp-gate.test.ts apps/server/mcp-gate-config.test.ts apps/server/mcp-remote-proxy.test.ts
 pnpm exec vp test run apps/server/store.test.ts apps/server/tool-scope.e2e.test.ts apps/server/drivers/tool-scope-coverage.test.ts apps/server/drivers/acp/tool-scope.test.ts
 pnpm exec vp test run apps/server/drivers/pi.test.ts apps/server/drivers/pi-mcp-extension.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat.test.ts apps/server/openai-tools.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/bot-settings/AccessSection.test.ts apps/web/src/state/store.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/bot-creation-draft.test.ts
+pnpm exec vp test run apps/web/src/state/store.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/bot-creation-draft.test.ts
 DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/tool-selection-ui.e2e.test.ts
 ```
 
