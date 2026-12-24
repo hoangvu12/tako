@@ -110,7 +110,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     open(turn: ComputerTurn, deviceId: string): void {
       open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) } });
     },
-    target(turn: ComputerTurn): ComputerTarget | null {
+    target(turn: Pick<ComputerTurn, "threadId" | "generation">): ComputerTarget | null {
       const entry = of(turn);
       return entry ? { call: (name, args, signal) => call(entry, name, args, signal) } : null;
     },

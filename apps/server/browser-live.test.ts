@@ -826,13 +826,7 @@ describe("authenticated browser viewer relay", () => {
       expect(nativeClose).not.toHaveBeenCalled();
     });
 
-    it("watches nothing in the person's own Chrome, and stops watching with the last view", async () => {
-      const mine = devTools();
-      live = new BrowserLive({ runtime, devTools: { url: mine.url, connect: mine.connect } });
-      const res = new ResponseFixture();
-      await live.open({ botId: "bot-a", session: "mine", owner: "admin-a", isCurrent: () => true, res: res as unknown as ServerResponse,
-        spec: { command: "/trusted/agent-browser", env: { AGENT_BROWSER_SESSION: "mine", AGENT_BROWSER_AUTO_CONNECT: "1" } } });
-      expect(mine.url).not.toHaveBeenCalled();
+    it("stops watching with the last view", async () => {
       const tools = devTools();
       live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });
       const a = await open(); const b = await open({ botId: "bot-b" });

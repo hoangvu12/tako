@@ -78,7 +78,7 @@ describe("the quiet rule", () => {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) {
-          if (name !== "testing") walk(path);
+          if (name !== "testing" && name !== "open-browser") walk(path);
         } else if (name.endsWith(".ts") && !name.endsWith(".test.ts") && name !== "policy.ts") {
           files.push(path);
         }

@@ -70,7 +70,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
   });
   const live = new BrowserLive({ runtime, devTools: relayDevTools });
 
-  const sessionOf = (chat: string) => sessions + shortHash(chat, 16);
+  const sessionOf = (chat: string) => sessions + shortHash(chat, 12);
   const closeEngine = (session: string, { command, env }: BrowserSpawnSpec) => closeBrowserSession(command, browserRuntimeEnv({ ...env, AGENT_BROWSER_SESSION: session }), CLOSE_MS);
   const tabsOf = async ({ tabs }: Engine) => (await tabs.send("Target.getTargets")).targetInfos as Array<{ targetId: string }>;
 
