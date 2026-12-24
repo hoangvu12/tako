@@ -735,7 +735,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   let exited = null;
   proc.once("exit", (code) => {
     exited = { code, problem: stderrTail.problem() }; lastServerExit = exited;
-    trustedApprovalMode.rejectProcess(proc); computerUse.stop();
+    trustedApprovalMode.rejectProcess(proc); computerUse.serverExited();
     resolveServerExit();
     slog(`exited code=${exitCodeText(code)}${exited.problem ? `: ${exited.problem}` : ""}`);
   });
@@ -797,7 +797,7 @@ async function startDevServer() {
     entry: path.join(root, "apps", "server", "dev-server.ts"),
     env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
     port: SERVER_PORT,
-    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.stop); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, isCurrent); },
+    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, isCurrent); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -2568,7 +2568,7 @@ ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (
 void app.whenReady().then(() => { companionWake.watchPower(powerMonitor); });
 void app.whenReady().then(() => installSessionEndFlush({ app, windows: () => BrowserWindow.getAllWindows(), powerMonitor, flusher: browsersFlush, quit: () => app.quit(), log: slog, onSessionEnd: () => { windowsSessionEnding = true; } }));
 app.on("before-quit", (e) => {
-  talk.close(); pointAndChat.close(); ambientSurfaces.close(); computerUse.quit();
+  talk.close(); pointAndChat.close(); ambientSurfaces.close(); computerUse.appQuits();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
   ownServers.close();

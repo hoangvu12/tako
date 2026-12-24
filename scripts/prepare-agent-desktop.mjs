@@ -1,4 +1,3 @@
-// Stages the pinned agent-desktop for the Windows app: the program bots control apps on this computer with.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";

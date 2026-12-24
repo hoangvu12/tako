@@ -10,10 +10,9 @@ import { startGuard } from "./guard.mjs";
 const program = (name) => (app.isPackaged ? path.join(process.resourcesPath, `${name}.exe`) : fileURLToPath(new URL(`../../../dist-native/${name}/${name}.exe`, import.meta.url)));
 const STOP_GUARD = program("stop-guard");
 const AGENT_DESKTOP = program("agent-desktop");
-const isSupported = process.platform === "win32" && existsSync(STOP_GUARD) && existsSync(AGENT_DESKTOP);
+const canShowAndStopBots = process.platform === "win32" && existsSync(STOP_GUARD) && existsSync(AGENT_DESKTOP);
 
-/** For the server's start: the program bots control this computer with, where the app can show and stop them. */
-export const agentDesktopEnv = isSupported ? { DUSK_AGENT_DESKTOP_PATH: AGENT_DESKTOP } : {};
+export const agentDesktopEnv = canShowAndStopBots ? { DUSK_AGENT_DESKTOP_PATH: AGENT_DESKTOP } : {};
 
 const isLocked = () => powerMonitor.getSystemIdleState(1) === "locked";
 
@@ -70,7 +69,7 @@ function createComputerUse({ prefs, server, log }) {
 
   return {
     stop,
-    quit() {
+    stopBeforeServerEnds() {
       tellServer([...working.keys()]);
       stop();
     },
@@ -106,11 +105,9 @@ function createComputerUse({ prefs, server, log }) {
   };
 }
 
-/** `stop` is for the end of the server's process, whose bots nobody else would stop. `quit` is for the app's end, before it
- * ends the server, which still has to write down that these chats are asked again. */
 export function addComputerUse(commands, deps) {
   let computerUse = null;
   const ready = () => (computerUse ??= createComputerUse(deps));
-  if (isSupported) for (const action of ["state", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
-  return { stop: () => computerUse?.stop(), quit: () => computerUse?.quit() };
+  if (canShowAndStopBots) for (const action of ["state", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
+  return { serverExited: () => computerUse?.stop(), appQuits: () => computerUse?.stopBeforeServerEnds() };
 }

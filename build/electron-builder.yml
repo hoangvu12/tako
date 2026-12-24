@@ -188,8 +188,7 @@ win:
       to: stop-guard.exe
     - from: dist-native/agent-desktop/agent-desktop.exe
       to: agent-desktop.exe
-    # agent-desktop is a separate Apache-2.0 executable; the upstream code uses the same full license text
-    - from: third_party/openmausbot/OpenMausBot-Apache-2.0.txt
+    - from: third_party/agent-desktop/LICENSE
       to: licenses/agent-desktop-LICENSE.txt
     - from: dist-native/cloudflared/win32-x64/cloudflared.exe
       to: cloudflared/cloudflared.exe
