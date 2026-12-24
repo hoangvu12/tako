@@ -79,7 +79,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?:
     ...(routine.checkTrouble ? { checkProblem: redactSecretsInText(routine.checkTrouble) } : {}),
     ...(routine.strip?.length ? { lastOutcomes: routine.strip.map((entry) => `${localIso(entry.at)} ${entry.outcome}`) } : {}),
     ...(whole && routine.probe?.code ? { script: routine.probe.code } : {}),
-    ...(routine.scriptRemoved ? { scriptRemoved: "The person removed its script. Save a new one only when they ask." } : {}),
+    ...(routine.scriptRemoved ? { scriptRemoved: "Its script was removed. Save a new one only when the person asks." } : {}),
     ...(routine.chain ? { chain: routine.chain } : {}),
     ...(concern ? { concern } : {}),
     latestRun: latestRun ? agentRun(latestRun) : null,

@@ -420,7 +420,7 @@ import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
 import { WebhookManager } from "./webhooks.ts";
-import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, maySaveScript } from "./routine-app-script.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptCheckGate, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager, type WaitRecord } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH, type JobTurn } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
+import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptCheckGate, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager, type WaitRecord } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH, type JobTurn } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts"; import { commandEnvironment, hostShellLaunch, mountsHostShell, SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
 import { currentTrailId, startServerTrail, trail, withRequestTrail } from "./trail.ts"; import { traceRuntimeEvents } from "./trail-events.ts";
 import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
@@ -7698,7 +7698,7 @@ async function beginTurn(
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
         { id: "tako", label: "tako command", text: integrations.takoCli ? TAKO_CLI_PROMPT : "" },
-        { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT + (routineOfRun(threadId, maySaveScript) ? SAVE_SCRIPT_PROMPT : "") : "") : "" },
+        { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT + (routineOfRun(threadId, runMaySaveScript) ? SAVE_SCRIPT_PROMPT : "") : "") : "" },
         { id: "profile", label: "Profile changes", text: profilePrompt },
         { id: "learn", label: "Skill authoring", text: learnPrompt },
         { id: "memory", label: "Memory", text: heldTurnMemory.core },
@@ -10930,7 +10930,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           decision: "auto-approved",
           source: proposed.appliedBy ?? "routine",
         });
-        if (tried?.ok && proposed.result) routineHost.scriptStartsFrom(proposed.result.resultId, tried.output);
+        if (tried?.ok && proposed.result) routineHost.keepTrialAsBaseline(proposed.result.resultId, tried.output);
         return json(res, 201, { ...proposed, ...(tried?.ok ? { scriptReturned: tried.output && recordsText("the script", tried.output) } : {}) });
       }
       if (method === "POST" && path === "/api/internal/profile-requests") {

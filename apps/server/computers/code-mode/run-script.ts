@@ -17,7 +17,6 @@ export const SCRIPT_LIMITS = {
 const SANDBOX_START_TIMEOUT_MS = 30_000;
 const LISTED_STEPS = 30;
 
-/** What a script may call: `desktop` and `browser`, or `app`, which only reads connected apps. */
 export type ScriptCommands = "computer" | "apps";
 export interface WorkerInput { script: string; commands: ScriptCommands }
 export interface Picture { data: string; mimeType: string }

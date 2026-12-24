@@ -1,8 +1,8 @@
 // A routine's probe check (Routine.probe): plain code reads one public page (or part of it), feed, price or script output
-// before any AI turn, or connected apps through a script of the bot's own (`apps`). A posting script (`post`) is not compared: what it prints is each run's reply. Otherwise the same
+// before any AI turn. A posting script (`post`) is not compared: what it prints is each run's reply. Otherwise the same
 // reading as last time is nothing new and wakes no model; a change becomes one run, and the reading is kept only once
 // that run's answer is, so a run that fails sees the change again. A read that fails is a failed check, never "nothing
-// new", and says so once per streak; a failed `apps` script starts an ordinary run instead, which does the whole job. State is a hash or a price and a few item ids per routine (routine-probes.json).
+// new", and says so once per streak; one that fails in an `apps` script starts an ordinary run instead. State is a hash or a price and a few item ids per routine (routine-probes.json).
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -164,7 +164,6 @@ export interface RoutineProbesDeps {
   fetch?: (url: string) => Promise<PublicPage>;
   /** Runs a script check's command; absent, script checks fail with NO_SCRIPTS. */
   script?: (routine: Routine, command: string, dryRun: boolean) => Promise<ScriptResult>;
-  /** Runs an apps check's code for this bot: what it returned, "" for nothing. */
   apps?: (botId: string, code: string) => Promise<ScriptResult>;
   /** Waits before a script's one retry; tests pass a quick one. */
   pause?: (ms: number) => Promise<void>;
@@ -243,8 +242,8 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
     recordsText("the routine's own script", code),
   ].join("\n");
 
-  const checks: RoutineChecks & { startFrom(routine: Routine, output: string): void } = {
-    startFrom(routine, output) {
+  const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void } = {
+    keepBaseline(routine, output) {
       const url = probeSource(routine.probe!);
       if (state[routine.id]?.url === url) return;
       state[routine.id] = { url, kind: routine.probe!.kind, value: sha(output), last: output, at: now() };

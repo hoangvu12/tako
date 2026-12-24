@@ -82,13 +82,12 @@ export const flexOf = (routine: Pick<Routine, "timing" | "schedule" | "checks">)
 /** The probe and timing a patch leaves: its own, or the routine's when it names none. */
 export function quietPatch(patch: { probe?: RoutineProbe | null; timing?: RoutineTiming | null; prompt?: string }, routine: Pick<Routine, "probe" | "timing" | "prompt">) {
   return {
-    probe: Object.hasOwn(patch, "probe") ? patch.probe : outlivesInstructions(routine.probe, routine.prompt, patch.prompt ?? routine.prompt) ? routine.probe : null,
+    probe: Object.hasOwn(patch, "probe") ? patch.probe : checkFitsInstructions(routine.probe, routine.prompt, patch.prompt ?? routine.prompt) ? routine.probe : null,
     timing: Object.hasOwn(patch, "timing") ? patch.timing : routine.timing,
   };
 }
 
-/** An apps check was written for these instructions: new instructions without a check of their own leave it behind. */
-export const outlivesInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "apps" || before.trim() === after.trim();
+export const checkFitsInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "apps" || before.trim() === after.trim();
 
 /** Drops the quiet fields an update cleared, and the probe's ticks once it has no checks. */
 export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "timing" | "checks">, removed: RoutineProbe | undefined): void {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto"; import { shapeNewRoutine } from "./routine-shape.ts"; import { guardAgainst, jitter, repeatRefusal } from "./routine-bot-guard.ts"; const withJitter = (changes: RoutineRequestChanges, current: Routine): RoutineRequestChanges => (changes.schedule ? { ...changes, schedule: jitter(changes.schedule, changes.name ?? current.name, changes.instructions ?? current.prompt) } : changes); import { cleanProbe, outlivesInstructions } from "./routine-quiet.ts";
+import { createHash } from "node:crypto"; import { shapeNewRoutine } from "./routine-shape.ts"; import { guardAgainst, jitter, repeatRefusal } from "./routine-bot-guard.ts"; const withJitter = (changes: RoutineRequestChanges, current: Routine): RoutineRequestChanges => (changes.schedule ? { ...changes, schedule: jitter(changes.schedule, changes.name ?? current.name, changes.instructions ?? current.prompt) } : changes); import { cleanProbe, checkFitsInstructions } from "./routine-quiet.ts";
 import { cleanChain } from "./routine-chain.ts"; import { chainLines, consequenceLine } from "./routine-request-copy.ts"; export { consequenceLine } from "./routine-request-copy.ts"; import { serverLine } from "./server-lines.ts";
 import { isDeepStrictEqual } from "node:util";
 
@@ -602,7 +602,7 @@ function effectiveDefinition(operation: RoutineRequestOperation, manager: Routin
   if (timeoutMinutes === null) delete merged.timeoutMinutes;
   else if (timeoutMinutes !== undefined) merged.timeoutMinutes = timeoutMinutes;
   if (catchUpMinutes === null) delete merged.catchUpMinutes; else if (catchUpMinutes !== undefined) merged.catchUpMinutes = catchUpMinutes;
-  if (probe) merged.probe = probe; else if (probe === null || !outlivesInstructions(existing.probe, existing.prompt, merged.instructions)) delete merged.probe;
+  if (probe) merged.probe = probe; else if (probe === null || !checkFitsInstructions(existing.probe, existing.prompt, merged.instructions)) delete merged.probe;
   if (chain === null) delete merged.chain; else if (chain !== undefined) merged.chain = chain;
   if (runsOnce(merged.schedule)) delete merged.runOnStartup;
   return merged;

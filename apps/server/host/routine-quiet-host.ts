@@ -46,7 +46,6 @@ export interface RoutineHostDeps {
   language(threadId: string | undefined): string | undefined;
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
-  /** One reading action of a connected app, within this bot's limits. */
   readApp: ReadApp;
   /** Only a verification fixture sets this (control-dusk): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
@@ -129,10 +128,9 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     wakingHours,
     checks: (inner: RoutineChecks | undefined): RoutineChecks => withProbes(inner, probes),
     tryAppScript: (botId: string, code: string) => runAppScript(botId, code, deps.readApp),
-    /** What a routine's new script returned when it was tried: only what changes after that wakes the bot. */
-    scriptStartsFrom(routineId: string, output: string): void {
+    keepTrialAsBaseline(routineId: string, output: string): void {
       const routine = list().find((one) => one.id === routineId);
-      if (routine?.probe?.kind === "apps") probes.startFrom(routine, output);
+      if (routine?.probe?.kind === "apps") probes.keepBaseline(routine, output);
     },
     shape: <T>(input: T): T => shapeNewRoutine(input as never) as T,
     /** The person's quiet hours, which the waking hours new routines are shaped to leave out. */

@@ -33,7 +33,6 @@ export interface World {
   channelMessages?: Record<string, string[]>;
   emails?: Email[];
   events?: string[];
-  /** the orders sheet, read a page at a time; without `signedIn` the app turns every read down */
   sheet?: { rows: Record<string, string>[]; pageSize?: number; signedIn: boolean };
   /** files the person has, by path, for the file tools */
   files?: Record<string, string>;

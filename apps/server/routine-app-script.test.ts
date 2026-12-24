@@ -63,13 +63,12 @@ async function watching(world: World) {
   const routine = manager.create({ name: "Orders without an address", prompt: "Tell me about orders without an address.", botId: "b",
     schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "apps", url: "", code: WITHOUT_ADDRESS } });
   const tried = await runAppScript("b", WITHOUT_ADDRESS, read);
-  if (tried.ok) probes.startFrom(routine, tried.output);
+  if (tried.ok) probes.keepBaseline(routine, tried.output);
   now += CHECK_BOOT_HOLD_MS;
   const outcomes = () => manager.listRoutines()[0]!.strip?.map((entry) => entry.outcome) ?? [];
   return {
     manager, outcomes, id: routine.id,
-    /** The next hour's check, then any run it started answers. Returns what the AI was asked, or null when it slept. */
-    async hour(): Promise<string | null> {
+    async promptAfterNextHour(): Promise<string | null> {
       const before = prompts.length;
       now += HOUR;
       await manager.tick();
@@ -86,22 +85,22 @@ async function watching(world: World) {
 describe("a routine whose script reads the orders sheet", () => {
   it("sleeps while nothing is new, wakes once for a new order, and not for what was there when it was saved", async () => {
     const world = sheetWorld(), h = await watching(world);
-    expect(await h.hour()).toBeNull();
-    expect(await h.hour()).toBeNull();
+    expect(await h.promptAfterNextHour()).toBeNull();
+    expect(await h.promptAfterNextHour()).toBeNull();
     expect(h.outcomes()).toEqual(["quiet", "quiet"]);
     world.sheet.rows.push({ Order: "1043", Name: "Ida", Address: "" });
-    const asked = await h.hour();
+    const asked = await h.promptAfterNextHour();
     expect(asked).toContain("Tell me about orders without an address.");
     expect(asked).toContain("1043, Ida");
-    expect(await h.hour()).toBeNull();
+    expect(await h.promptAfterNextHour()).toBeNull();
   });
 
   it("sleeps when the last one is dealt with, and wakes when the same one comes back", async () => {
     const world = sheetWorld(), h = await watching(world);
     world.sheet.rows[1]!.Address = "7 Mill Rd";
-    expect(await h.hour()).toBeNull();
+    expect(await h.promptAfterNextHour()).toBeNull();
     world.sheet.rows[1]!.Address = "";
-    expect(await h.hour()).toContain("1042, Ben");
+    expect(await h.promptAfterNextHour()).toContain("1042, Ben");
   });
 
   it.each([
@@ -111,14 +110,14 @@ describe("a routine whose script reads the orders sheet", () => {
   ])("%s wakes the bot to do the whole job, with the reason, and never counts as nothing new", async (_name, breakIt, why) => {
     const world = sheetWorld(), h = await watching(world);
     breakIt(world);
-    const asked = await h.hour();
+    const asked = await h.promptAfterNextHour();
     expect(asked).toContain("Tell me about orders without an address.");
     expect(asked).toContain("do the whole job yourself now");
     expect(asked).toContain(why);
     expect(asked).toContain(h.id);
     expect(h.outcomes()).not.toContain("quiet");
     world.sheet = { rows: [...orders(), { Order: "1043", Name: "Ida", Address: "" }], signedIn: true };
-    expect(await h.hour()).toContain("1043, Ida");
+    expect(await h.promptAfterNextHour()).toContain("1043, Ida");
   });
 
   it("loses the script with new instructions, keeps it with a new name, and remembers that the person removed it", async () => {
