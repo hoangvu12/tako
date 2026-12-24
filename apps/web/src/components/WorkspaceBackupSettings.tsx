@@ -173,7 +173,7 @@ export function WorkspaceBackupSettings() {
           {/* the native picker, drawn as the row's pill */}
           <label className={cn("ui-button cursor-pointer", disabled && "pointer-events-none opacity-45")}>
             {t("settings.s2.backup.chooseFile")}
-            <input type="file" accept=".duskbackup,.ombbackup" disabled={disabled} className="sr-only"
+            <input type="file" accept=".takobackup" disabled={disabled} className="sr-only"
               onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); }} />
           </label>
         </ItemRow>

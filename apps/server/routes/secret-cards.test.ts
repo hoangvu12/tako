@@ -38,7 +38,7 @@ describe("POST /api/bots/<bot>/secret-cards/<card>/save", () => {
     const openSealed = vi.fn(async () => "sk_live_canary");
     const cards = { secretMessage: vi.fn(() => ({ id: "card-1" })), saveCustomSecret, openSealed, sealKey: () => ({ version: 1, keyId: "k".repeat(22), x: "x", y: "y" }) } as unknown as SecretCards;
     const handler = createSecretCardRoutes({
-      cards, phoneSecretSubmissions: { has: () => false },
+      cards, phoneSecretSubmissions: { has: () => false }, backup: { start: () => {}, cancel: () => {} },
       threadVisible: () => over.visible ?? true,
       answerContext: () => over.context ?? team("p:ada", "p:ada"),
     });

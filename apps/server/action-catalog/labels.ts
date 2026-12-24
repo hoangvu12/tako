@@ -169,6 +169,7 @@ export const ACTION_LABELS = {
   "storage.clean": { noControl: "Storage has no button for everything at once, only one for each chat" },
   "storage.clean-chat": [["settings.pane.storage", "storage.clean"]],
   "engine.leftover-files-remove": ["engines.freeSpace.title"],
+  "backup.make": ["backup.export"],
   "custom-domain.set": { noControl: "no screen has the server's own domain" },
   "custom-domain.remove": { noControl: "no screen has the server's own domain" },
   "thread.undo": ["automations.card.undo"],

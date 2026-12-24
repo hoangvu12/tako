@@ -12,14 +12,14 @@ import {
   removeWorkspaceBackupJob,
   type WorkspaceBackupSummary,
 } from "./workspace-backup.ts";
-import { localDay } from "./local-time.ts";
+import { backupFileName, type ChatBackup } from "./host/chat-backup.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
 const PREFIX = "/api/workspace-backup";
 const MAX_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_UPLOAD_BYTES;
 const MAX_CLIENT_STATE_BYTES = 2 * 1024 ** 2;
 const EXPIRES_MS = 60 * 60_000;
-const passwordSchema = z.string().min(12, "Use a password of at least 12 characters.").max(1024);
+export const passwordSchema = z.string().min(12, "Use a password of at least 12 characters.").max(1024);
 const failure = (message: string, status = 400) => Object.assign(new Error(message), { status });
 type Artifact = { owner: string; kind: "download" | "upload" | "staged"; path?: string; expires: number; summary?: WorkspaceBackupSummary };
 type RestoreResult = { id?: string; restored?: boolean; safetyCopyPath?: string; clientState?: Record<string, string> };
@@ -35,6 +35,17 @@ export function tracksWorkspaceRequest(method: string, path: string): boolean {
     && !isWorkspaceBackupSessionControl(method, path);
 }
 
+export async function sendBackupFile(res: ServerResponse, path: string, name: string): Promise<void> {
+  res.writeHead(200, {
+    "content-type": "application/octet-stream",
+    "content-length": statSync(path).size,
+    "content-disposition": `attachment; filename="${name}"`,
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  });
+  await pipeline(createReadStream(path), res);
+}
+
 /** Admin-only; passwords and raw credential metadata never appear in URLs, responses, logs or broadcasts. */
 export function createWorkspaceBackupRoutes(options: {
   dataDir: string;
@@ -44,6 +55,7 @@ export function createWorkspaceBackupRoutes(options: {
   authorized: (req: IncomingMessage, auth: RequestAuth) => boolean;
   status: () => { busy: boolean; pendingRestore: boolean };
   restored: RestoreResult;
+  chat: Pick<ChatBackup, "ready" | "status">;
 }) {
   const artifacts = new Map<string, Artifact>();
   let operating = false;
@@ -66,13 +78,13 @@ export function createWorkspaceBackupRoutes(options: {
     if (!existsSync(root) || lstatSync(root).isSymbolicLink()) return;
     for (const entry of readdirSync(root, { withFileTypes: true })) {
       if (!entry.isDirectory() || !/^[a-f0-9-]{36}$/.test(entry.name)) continue;
-      if (statSync(join(root, entry.name)).mtimeMs + EXPIRES_MS > Date.now()) continue;
+      if (options.chat.ready(entry.name) || statSync(join(root, entry.name)).mtimeMs + EXPIRES_MS > Date.now()) continue;
       try { removeWorkspaceBackupJob(options.dataDir, entry.name); } catch {}
     }
     const uploads = join(root, "uploads");
     if (!existsSync(uploads) || lstatSync(uploads).isSymbolicLink()) return;
     for (const entry of readdirSync(uploads, { withFileTypes: true })) {
-      if (!entry.isFile() || !/^[a-f0-9-]{36}\.duskbackup$/.test(entry.name)) continue;
+      if (!entry.isFile() || !/^[a-f0-9-]{36}\.takobackup$/.test(entry.name)) continue;
       const file = join(uploads, entry.name);
       if (statSync(file).mtimeMs + EXPIRES_MS <= Date.now()) { try { unlinkSync(file); } catch {} }
     }
@@ -112,6 +124,7 @@ export function createWorkspaceBackupRoutes(options: {
           ...options.status(),
           lastRestoreId: options.restored.restored ? options.restored.id : null,
           safetyCopyPath: options.restored.safetyCopyPath ?? null,
+          askedInChat: options.chat.status(),
         });
         return true;
       }
@@ -134,20 +147,13 @@ export function createWorkspaceBackupRoutes(options: {
         }));
         try { check(req, auth); } catch (error) { removeWorkspaceBackupJob(options.dataDir, result.id); throw error; }
         artifacts.set(result.id, { owner: owner(auth), kind: "download", path: result.path, summary: result.summary, expires: Date.now() + EXPIRES_MS });
-        json(res, 200, { id: result.id, filename: `DuskBot-${localDay(Date.parse(result.summary.createdAt))}.duskbackup`, bytes: statSync(result.path).size, summary: result.summary });
+        json(res, 200, { id: result.id, filename: backupFileName(result.summary), bytes: statSync(result.path).size, summary: result.summary });
         return true;
       }
       const download = /^\/api\/workspace-backup\/download\/([\w-]+)$/.exec(path);
       if (method === "GET" && download) {
         const artifact = get(download[1], auth, "download");
-        const file = artifact.path!;
-        res.writeHead(200, {
-          "content-type": "application/octet-stream",
-          "content-length": statSync(file).size,
-          "content-disposition": `attachment; filename="DuskBot-${localDay(Date.parse(artifact.summary!.createdAt))}.duskbackup"`,
-          "x-content-type-options": "nosniff",
-        });
-        await pipeline(createReadStream(file), res);
+        await sendBackupFile(res, artifact.path!, backupFileName(artifact.summary!));
         return true;
       }
       if (method === "POST" && path === `${PREFIX}/upload`) {
@@ -163,7 +169,7 @@ export function createWorkspaceBackupRoutes(options: {
           mkdirSync(directory, { recursive: true, mode: 0o700 });
           if (lstatSync(directory).isSymbolicLink()) throw failure("Backup storage must not be a symbolic link.");
           const id = randomUUID();
-          const file = join(directory, `${id}.duskbackup`);
+          const file = join(directory, `${id}.takobackup`);
           let bytes = 0;
           try {
             const limit = new Transform({ transform(chunk, _encoding, callback) {

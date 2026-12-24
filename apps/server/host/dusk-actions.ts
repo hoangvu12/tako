@@ -27,6 +27,7 @@ const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
 };
 
 const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
+const IN_THE_ASKING_CHAT: ReadonlySet<string> = new Set(["backup.make"]);
 const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
 
 const callSchema = z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() });
@@ -93,7 +94,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
     const plan = planAction ? await deps.answer(acting.auth, routeCall(planAction, input.data, device?.id)) : null;
     if (plan && plan.status !== 200) return { status: plan.status, error: `${action.title}: ${errorOf(plan)}` };
     const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
-    return { action, input: input.data, title: action.title, staysBehind, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
+    return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
   }
 
   const run = (auth: RequestAuth, { action, input, device, confirm }: PreparedCall) => deps.answer(auth, routeCall(action, { ...input, ...(confirm ? { confirm } : {}) }, device?.id));

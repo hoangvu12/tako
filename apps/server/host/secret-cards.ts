@@ -40,6 +40,7 @@ import {
   type PhoneSecretSubmissionRegistry,
 } from "../phone-secret.ts";
 import type { BotLogins } from "../bot-logins.ts";
+import { passwordSchema } from "../workspace-backup-http.ts";
 import { normalizeSignInSite } from "../../../packages/shared/sign-in-request.ts";
 import { parseLoginFields, parseTotpField } from "../routes/logins.ts";
 import type { SavedLogin } from "../login-store.ts";
@@ -185,6 +186,18 @@ function customRequest(body: Record<string, unknown>): { label: string; reason: 
   return { label, reason, placeholder: text(body.placeholder, CUSTOM_SECRET_LABEL_MAX), delivery: body.delivery as SecretDelivery };
 }
 
+function whyClosed(secret: SecretRequestCardData, already: string): { status: 409; body: { error: string } } | null {
+  const error = secret.dismissed ? "this request was declined"
+    : secret.superseded ? "this request was replaced by a newer one"
+      : secret.stopped ? "this request stopped with its task"
+        : secret.provided || secret.savedAt !== undefined ? already : null;
+  return error === null ? null : { status: 409, body: { error } };
+}
+
+const backupUpdateText = (outcome: "provided" | "dismissed"): string => outcome === "provided"
+  ? "Tako app backup update: the person typed the password. Tako makes the backup by itself as soon as every bot is quiet, you included, and says so in this chat with the download. Don't wait for it or check on it: carry on with what is left, or end your turn."
+  : "Tako app backup update: the person chose not to make a backup now. Carry on without it, and don't ask again.";
+
 export function createSecretCards(deps: SecretCardsDeps) {
   const { store, cfg, botLogins, phoneSecrets, phoneSecretSubmissions, connectorThread, answerCardNode } = deps;
   const vault = new SecretVault();
@@ -204,6 +217,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     if (!custom(secret)) return credentialUpdateText(secret.label, outcome);
     if (secret.delivery === "login") return loginCardUpdateText(secret.site ?? secret.label, outcome, secret.kept);
     if (secret.delivery === "email") return emailUpdateText(secret, outcome);
+    if (secret.delivery === "backup") return backupUpdateText(outcome);
     return outcome === "provided"
       ? `Tako app secret update: ${savedSecretText(secret.label, vault.savedFor(messageId))}${secret.kept === "vault" ? " It is also saved in the person's Vault: next time, request_credential with the same label gets it without a card." : ""} Continue the task that paused for it.`
       : `Tako app secret update: the person declined to provide ${secret.label}. Continue without it if you can, or say briefly what you cannot do. Do not ask for it in chat.`;
@@ -259,10 +273,8 @@ export function createSecretCards(deps: SecretCardsDeps) {
     if (phoneSecretSubmissions.has(phoneSecretSubmissionKey(threadId, message.id, secret.requestKey))) {
       return { status: 409, body: { error: "this secret is currently being saved from a phone" } };
     }
-    if (secret.dismissed) return { status: 409, body: { error: "this request was declined" } };
-    if (secret.superseded) return { status: 409, body: { error: "this request was replaced by a newer one" } };
-    if (secret.stopped) return { status: 409, body: { error: "this request stopped with its task" } };
-    if (secret.provided || secret.savedAt !== undefined) return { status: 409, body: { error: "this secret was already saved" } };
+    const closed = whyClosed(secret, "this secret was already saved");
+    if (closed) return closed;
     const value = typeof raw === "string" ? raw.trim() : "";
     if (!value || Buffer.byteLength(value) > SECRET_VALUE_MAX_BYTES) {
       return { status: 400, body: { error: `Enter the secret: up to ${SECRET_VALUE_MAX_BYTES} bytes.` } };
@@ -285,10 +297,8 @@ export function createSecretCards(deps: SecretCardsDeps) {
     if (!message?.secret || message.secret.delivery !== "email") return { status: 404, body: { error: "no such credential request" } };
     const secret = message.secret;
     if (phoneSecretSubmissions.has(phoneSecretSubmissionKey(threadId, message.id, secret.requestKey))) return { status: 409, body: { error: "this secret is currently being saved from a phone" } };
-    if (secret.dismissed) return { status: 409, body: { error: "this request was declined" } };
-    if (secret.superseded) return { status: 409, body: { error: "this request was replaced by a newer one" } };
-    if (secret.stopped) return { status: 409, body: { error: "this request stopped with its task" } };
-    if (secret.provided || secret.savedAt !== undefined) return { status: 409, body: { error: "this mailbox was already connected" } };
+    const closed = whyClosed(secret, "this mailbox was already connected");
+    if (closed) return closed;
     const password = typeof fields.value === "string" ? fields.value : "";
     const address = typeof fields.address === "string" && fields.address.trim() ? fields.address.trim() : secret.address ?? "";
     if (!address || !password.trim() || Buffer.byteLength(password) > SECRET_VALUE_MAX_BYTES) return { status: 400, body: { error: "Enter your email address and its password." } };
@@ -300,6 +310,45 @@ export function createSecretCards(deps: SecretCardsDeps) {
     store.patchMessage(threadId, message.id, { secret: { ...current.secret, address: answer.account.address, savedAt: Date.now() } });
     if (!resumeSecretCard(botId, threadId, message.id, "provided")) return { status: 409, body: { error: "this credential request is no longer available" } };
     return { status: 200, body: { ...currentSecretState(botId, threadId, message.id), ...(answer.sending.ok ? {} : { sendingProblem: answer.sending.problem }) } };
+  }
+
+  function requestBackup(botId: string, threadId: string): { status: number; body: Record<string, unknown> } {
+    if (!connectorThread(botId, threadId)) return { status: 404, body: { error: "no such conversation" } };
+    const language = deps.threadLanguage?.(threadId);
+    const label = serverLine(language, "server.backup.label");
+    const message = store.appendMessage(threadId, {
+      role: "bot",
+      kind: "secret",
+      text: credentialDesktopHandoff(label, language),
+      secret: {
+        target: CUSTOM_SECRET_TARGET,
+        label,
+        description: serverLine(language, "server.backup.card"),
+        placeholder: "",
+        helpUrl: "",
+        delivery: "backup",
+        requestKey: randomUUID(),
+      },
+    });
+    for (const prior of store.activePath(threadId)) {
+      if (prior.id === message.id || !prior.secret || !isPendingCustomSecretRequest(prior, label)) continue;
+      store.patchMessage(threadId, prior.id, { secret: { ...prior.secret, superseded: true } });
+      deps.followCard(threadId, prior.id, message.id);
+    }
+    return { status: 201, body: { shown: true } };
+  }
+
+  function startBackup(botId: string, threadId: string, messageId: string, typed: unknown, start: (password: string) => void): { status: number; body: Record<string, unknown> } {
+    const message = secretMessage(botId, threadId, messageId);
+    if (message?.secret?.delivery !== "backup") return { status: 404, body: { error: "no such credential request" } };
+    const closed = whyClosed(message.secret, "this backup already has its password");
+    if (closed) return closed;
+    const password = passwordSchema.safeParse(typed);
+    if (!password.success) return { status: 400, body: { error: password.error.issues[0]!.message } };
+    start(password.data);
+    store.patchMessage(threadId, messageId, { secret: { ...message.secret, savedAt: Date.now(), backup: "waiting" } });
+    resumeSecretCard(botId, threadId, messageId, "provided");
+    return { status: 200, body: currentSecretState(botId, threadId, messageId)! };
   }
 
   /** mcp_server's fields with every secretRef swapped for its value. */
@@ -425,6 +474,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       }
       if (opened !== null) {
         if (current.secret.stopped) throw new PhoneSecretError("This request stopped with its task", 409);
+        if (current.secret.delivery === "backup") throw new PhoneSecretError("Type this password in Tako on your computer.", 409);
         if (current.secret.delivery === "login") throw new PhoneSecretError("Type this login in Tako on your computer.", 409);
         if (current.secret.delivery === "email") {
           if (!current.secret.address || !deps.email) throw new PhoneSecretError("Type your email address and password on your computer.", 409);
@@ -612,10 +662,8 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const message = secretMessage(botId, threadId, messageId);
     if (!message?.secret || message.secret.delivery !== "login" || !message.secret.site) return { status: 404, body: { error: "no such credential request" } };
     const secret = message.secret;
-    if (secret.dismissed) return { status: 409, body: { error: "this request was declined" } };
-    if (secret.superseded) return { status: 409, body: { error: "this request was replaced by a newer one" } };
-    if (secret.stopped) return { status: 409, body: { error: "this request stopped with its task" } };
-    if (secret.provided || secret.savedAt !== undefined) return { status: 409, body: { error: "this login was already saved" } };
+    const closed = whyClosed(secret, "this login was already saved");
+    if (closed) return closed;
     if (!deps.logins) return { status: 409, body: { error: "Logins can't be saved here." } };
     let opened: { password?: unknown; totp?: unknown } = {};
     try { opened = typeof fields.value === "string" ? JSON.parse(fields.value) as typeof opened : {}; } catch {}
@@ -801,7 +849,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
 
   return {
     sealKey, openSealed,
-    phoneSecretSubmissionKey, secretMessage, currentSecretState, resumeSecretCard, provideSecretFromPhone, requestCredential, saveCustomSecret, saveEmailSecret, saveLoginSecret,
+    phoneSecretSubmissionKey, secretMessage, currentSecretState, resumeSecretCard, provideSecretFromPhone, requestCredential, requestBackup, startBackup, saveCustomSecret, saveEmailSecret, saveLoginSecret,
     secretSaved, updateText, redeemMcpServer, loginRejected,
   };
 }

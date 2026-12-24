@@ -1,11 +1,1 @@
-{
-  "api": [
-    "GET /api/workspace-backup",
-    "GET /api/workspace-backup/download/([\\w-]+)",
-    "GET /api/workspace-backup/status",
-    "POST /api/workspace-backup/export",
-    "POST /api/workspace-backup/preview",
-    "POST /api/workspace-backup/restore",
-    "POST /api/workspace-backup/upload"
-  ]
-}
+{}

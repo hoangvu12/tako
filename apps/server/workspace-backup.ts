@@ -427,7 +427,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
     };
     writeJson(join(snapshot, "manifest.json"), manifest);
     validateManifest(privateJson(join(snapshot, "manifest.json")));
-    const path = join(job.directory, "workspace.duskbackup");
+    const path = join(job.directory, "workspace.takobackup");
     const iv = randomBytes(12);
     const header = Buffer.concat([MAGIC, salt, iv]);
     const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -813,6 +813,8 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
           if (json !== row.json) update.run(json, record(message) && typeof message.text === "string" ? message.text : null, row.thread_id, row.id);
         }
       }
+      db.exec("UPDATE messages SET json = json_set(json, '$.secret.backup', 'made') WHERE json_extract(json, '$.secret.backup') = 'waiting'");
+      db.exec("UPDATE messages SET json = json_set(json, '$.backup.gone', json('true')) WHERE json_extract(json, '$.backup.id') IS NOT NULL");
       // Import is not a restart: the source may still be running, so never execute a copy of its pending work.
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chat_followups'").get()) {
         const pause = db.prepare("UPDATE chat_followups SET status = 'interrupted', payload = ? WHERE id = ?");
