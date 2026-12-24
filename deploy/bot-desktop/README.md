@@ -1,10 +1,10 @@
 # Bot desktop
 
-The bot's own computer: a small dark Linux desktop in a hardened container, one per bot, on the person's VPS (or
-locally in Docker). Bots drive it through Cua Driver exactly as they drive the Cua XFCE image (screenshots, clicks,
-typing, AT-SPI, Chromium over CDP); people see it through noVNC when they take control.
+The bots' virtual computer: a small dark Linux desktop in a hardened container, on the person's server or as the Local VM
+on their own computer. Bots drive its windows with agent-desktop and its Chromium with agent-browser; people see it
+through noVNC when they take control.
 
-Image: `ghcr.io/hoangvu12/dusk-desktop:v6` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
+Image: `ghcr.io/hoangvu12/dusk-desktop:v7` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
 linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public. Earlier builds were tagged `ghcr.io/sidddevz/omb-bot-desktop` (up to v5) and `ghcr.io/duskbotai/bot-desktop` (v5); desktops made from those keep running.
 
 ## What is inside
@@ -20,8 +20,8 @@ linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymo
 | Browser | Chromium (both arches) | Google Chrome has no Linux arm64 build; one browser everywhere |
 | Terminal | xfce4-terminal | software-rendered VTE (kitty/alacritty need GL), no menubar, `#111111`, block cursor |
 | Files | Thunar | behind the middle dock icon; Papirus-Dark icons here and in every GTK file dialog |
-| Control | Cua Driver 0.47.24 (pinned wheel from its GitHub release, SHA-256 checked) | the harness speaks it already, nothing changes for bots |
-| Pointer | none drawn on the desktop: cursor theme `omb-hidden` (`blank-cursors.py`), Cua Driver `--no-overlay` | no frozen system pointer or Cua's agent cursor in the picture, screenshots or recordings; the app draws the bot's pointer over its live view from where Cua Driver says each action landed (`apps/server/bot-pointer.ts`) |
+| Control | agent-desktop 1.4.1 and its clipboard helper (pinned by version and SHA-256) | the tool a bot has on every computer; the server starts it per chat with `docker exec`, nothing of it runs before that |
+| Pointer | none drawn on the desktop: cursor theme `omb-hidden` (`blank-cursors.py`) | no frozen system pointer in the picture, screenshots or recordings; the app draws the bot's pointer over its live view from where each action landed (`apps/server/computers/virtual/bot-pointer.ts`) |
 
 The image keeps Papirus icons for installed applications, their symlink targets, and every file, folder and action
 icon. Unused application icons are removed at build time by `trim-icons.py`; newly installed applications can supply
@@ -29,8 +29,8 @@ their own icons through the normal hicolor fallback. A disposable arm64 image ch
 from 104,082,850 to 21,207,756 bytes without leaving broken icon links. This is an icon payload measurement, not a
 compressed image size or a VPS transfer benchmark.
 
-Wayland (labwc, sway) was ruled out: Cua Driver's capture and input paths here are X11 (XTest, AT-SPI over X), and
-VNC over X is the most mature thing to stream from.
+Wayland (labwc, sway) was ruled out: agent-desktop's screenshots and input here go over X11, and VNC over X is the most
+mature thing to stream from.
 
 ## Wallpaper: one file
 
@@ -81,13 +81,12 @@ makes `sudo` inert. Read-only root filesystem; same network rules plus the host'
 The placeholders below use `apps/desktop/legacy-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
 `<desktop-network>` is `DOCKER_NAMES.desktopNetwork`, and each `<...-label>` is `DOCKER_NAMES.label("...")`.
 
-1. `docker pull ghcr.io/hoangvu12/dusk-desktop:v6` unless present. If the pull fails (not published, private
+1. `docker pull ghcr.io/hoangvu12/dusk-desktop:v7` unless present. If the pull fails (not published, private
    package, registry down) it builds the image on the docker host from this folder as shipped with the server
    (`deploy/bot-desktop/` beside `dist-server/`, or `DUSK_BOT_DESKTOP_KIT`), only when its Dockerfile's
    `ARG BOT_DESKTOP_VERSION` equals `BOT_DESKTOP_VERSION`; the turn's chat says the build is running. When neither
    works (or the server reaches docker through the docker gate, which forwards no build), provisioning refuses with a
-   short try-again message (docker's own output goes to the server log) and creates nothing; it never falls back to the Cua XFCE desktop.
-   `DUSK_VPS_DESKTOP=cua` forces Cua.
+   short try-again message (docker's own output goes to the server log) and creates nothing.
 2. `docker network create --driver bridge --opt com.docker.network.bridge.enable_icc=false
    --opt com.docker.network.bridge.name=omb-desk0 --label <vps-network-label>=1 <desktop-network>`
 3. `docker info` for `runsc` (gVisor) and `name=userns` (remapping); `DUSK_VPS_GVISOR=off` skips gVisor.
@@ -99,8 +98,8 @@ The placeholders below use `apps/desktop/legacy-names.mjs`: `<name>` uses `DOCKE
 ```sh
 docker run -d --name <name> --hostname bot \
   --label <vps-label>=1 --label <container-label>=<name> --label <environment-label>=<id> \
-  --label <vps-viewer-label>=1 --label <bot-desktop-label>=2 \
-  --label <bot-desktop-mode-label>=free --label <cua-driver-label>=0.47.24 \
+  --label <vps-viewer-label>=1 --label <bot-desktop-label>=7 \
+  --label <bot-desktop-mode-label>=free \
   [--runtime runsc] --network <desktop-network> --dns 1.1.1.1 --dns 9.9.9.9 \
   --tmpfs /tmp:rw,nosuid,nodev,size=1g --tmpfs /run:rw,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=0755 \
   --mount type=volume,source=<name>-home,target=/home/cua \
@@ -115,10 +114,14 @@ docker run -d --name <name> --hostname bot \
    one-shot `ip -o addr show scope global` probe in the host's network namespace.
 
 The status check (`apps/server/vps-computer.ts`) refuses a container whose flags, mounts, network, labels or image differ
-from these, as it does for Cua. Everything after creation is unchanged: `docker exec -u cua ... cua-driver mcp` for the
-bot, `get_desktop_state` screenshots, the SSH `-L 127.0.0.1:<port>:<box ip>:6901` tunnel for Take control. The volume
+from these. Everything after creation is the same in both modes: `docker exec -i -u cua ... agent-desktop mcp --headed` on
+the bot's own screen (`apps/server/computers/virtual/virtual-screen.ts`), small JPEG previews, the SSH `-L 127.0.0.1:<port>:<box ip>:6901` tunnel for Take control. The volume
 `<name>-home` (saved files, browser profile, history) outlives the container; delete it with
 `docker volume rm <name>-home` when the bot's files should go too.
+
+The Local VM (`apps/server/container-computer.ts`) starts the same image with Docker, Podman or Apple `container` on the
+person's own computer: `DUSK_MODE=free` with only `SETUID` and `SETGID`, the viewer on a loopback port, and a folder of
+the person's computer at `/home/cua/workspace`, where `omb-session` keeps Chromium's profile and `~/.local`.
 
 ## Host setup the box expects
 
@@ -192,12 +195,12 @@ out in this order:
    `<name>-previous`, the new one is created on the same home volume, and the old one is removed once the new one is
    up. If the new one fails, the old one is put back as it was and the update is tried again 30 minutes later. A wake
    never downloads: it swaps in the new version only when its image is already on the host, and otherwise (or when the
-   swap fails) starts the old desktop as it is, on its own image and Cua Driver. Saved files and browser sign-ins stay; anything installed outside the home is gone.
-   An older Cua desktop keeps nothing inside it, so a person still updates that one with the update button.
+   swap fails) starts the old desktop as it is, on its own image; before a bot's first action on
+   it the image is fetched and the desktop replaced, or the chat says why that failed. Saved files and browser sign-ins stay; anything installed outside the home is gone.
+   A desktop from the time before this image has no home volume, so nothing replaces it: the chat says a new one is
+   needed, and its files stay where they are.
 
 The desktop app talking to a VPS over an SSH alias ships no kit, so it can only pull; when the registry refuses, the
 problem says to build on the VPS with `build.sh`.
 
-Measured on Apple Silicon (arm64, OrbStack, 2026-11-07): build about 90 s from a warm Debian base; image 1.8 GB
-unpacked, about 500 MB compressed; Cua Driver answers 0.3 to 0.5 s after `docker run`, Chromium has google.com up
-about 2 s after; idle with Chromium open about 340 MiB and under 1% of a core.
+Measured on a GitHub runner (amd64, 2026-12-24): image 1.25 GB unpacked.

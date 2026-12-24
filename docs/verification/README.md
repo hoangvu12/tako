@@ -171,7 +171,7 @@ The [local computer launch regression](local-computer-launch.md) checks how the
 desktop app starts and stops its driver, without controlling the user's
 computer.
 
-The [bot desktop interaction fixture](bot-desktop-interaction.md) exercises real CUA input and the app's structured browser tools in fresh network-none Linux desktops, with independent HTTP receipts and an accessibility flag comparison.
+The [bot desktop interaction fixture](bot-desktop-interaction.md) has two bots work on two screens of one desktop at the same time, with agent-desktop and the app's browser relay, and checks what survives a restart.
 
 The [remote desktop viewer fixture](desktop-viewer.md) checks the bundled
 noVNC page, authenticated WebSocket proxy, desktop input, reconnect and logout
@@ -271,7 +271,7 @@ flow, credential rotation, account ownership, and native Responses routing.
 The [mention fixture](mentions.md) checks candidate selection, composer highlighting,
 sent mentions, multiline scrolling and responsive wrapping in real chat views.
 
-The [Local VM routing recipe](local-vm-routing.md) checks per-bot
+The [Local VM routing notes](local-vm-routing.md) say which tests cover per-bot
 desktop routing, cancellation, and computer authority cleanup.
 
 ## Evidence
@@ -289,12 +289,6 @@ and packaged-worker checks. It is not a production capacity qualification.
 
 The [backup responsiveness benchmark](backup-responsiveness.md) compares in-process
 and worker exports using synthetic data, with isolated backup workflow checks.
-
-The [Japanese desktop font recipe](japanese-desktop.md) checks real Firefox and
-XFCE glyph rendering in disposable managed desktops, including fresh recreation.
-
-The [Podman Firefox sandbox recipe](podman-firefox.md) checks the capability set a
-managed desktop keeps so Firefox can start, with before/after acceptance evidence.
 
 Keep the JSON from `wait` and `messages`, the exact command sequence, and the
 fixture's printed log path. Evidence must show both the action and the resulting
