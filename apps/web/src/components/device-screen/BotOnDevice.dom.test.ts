@@ -43,6 +43,7 @@ afterEach(() => {
   document.body.replaceChildren();
   delete window.duskDesktop;
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -73,6 +74,9 @@ describe("the Computer tab of a bot that works on one of the person's computers"
   });
 
   it("watches the browser of this chat, since each chat can work on another computer", async () => {
+    vi.stubGlobal("ResizeObserver", class { constructor(readonly resized: () => void) {} observe() { this.resized(); } disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 800, height: 500 } as DOMRect);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as never);
     await showTab();
     const view = watched.map((address) => new URL(address, "http://localhost")).find(({ pathname }) => pathname === "/api/bots/nova/browser/live");
     expect(view?.searchParams.get("threadId")).toBe("t1");

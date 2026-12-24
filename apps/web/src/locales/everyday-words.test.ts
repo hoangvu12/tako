@@ -45,8 +45,7 @@ const EVERYDAY_KEYS: Record<string, readonly string[]> = {
     "keys.cerebras.desc", "keys.groq.desc", "keys.meta.desc",
   ],
   "the Settings pages Simple mode shows": [
-    "settings.profiles.temporaryHint",
-    "settings.profiles.myChromeUnavailable", "remote.serverPairing.error",
+    "remote.serverPairing.error",
   ],
 };
 

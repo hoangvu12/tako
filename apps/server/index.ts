@@ -4975,7 +4975,7 @@ function mountOwnDevice(owner: TurnOwner, botId: string, modelCanUse: boolean) {
 }
 const chosenDevice = (botId: string, threadId: string) => computers.threadComputers.deviceId(botId, threadId);
 const deviceInUse = (botId: string, threadId: string) => deviceLink.devices().find(({ id }) => id === (chosenDevice(botId, threadId) ?? deviceLink.id));
-const placeName = (surface: Surface, botId: string, threadId: string) => surface === "local" ? deviceInUse(botId, threadId)?.name ?? "that computer" : surfaceLabel(surface);
+const placeName = (surface: Surface, botId: string, threadId: string) => (surface === "local" && deviceInUse(botId, threadId)?.name) || surfaceLabel(surface);
 const whyNoComputer = (bot: BotRecord) => bot.computer === "off" ? COMPUTER_OFF_REFUSAL
   : (cloudPlaceRefusal(cloudEngine(registry.get(bot.modelSelection.instanceId), bot.modelSelection.model), "works-on", bot.name) ?? computerToolsRefusal(bot.toolScope, "works-on", bot.name))?.message;
 

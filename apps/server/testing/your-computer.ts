@@ -6,7 +6,7 @@ const post = (url: string, body: object, headers: Record<string, string> = {}) =
   fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 export async function signInAsPerson(base: string): Promise<{ authorization: string }> {
-  const { code } = await (await post(`${base}/api/auth/pairing`, { label: "The person", scopes: ["admin"] })).json() as { code: string };
+  const { code } = await (await post(`${base}/api/auth/pairing`, { label: "The person", scopes: ["admin", "client"] })).json() as { code: string };
   const { token } = await (await post(`${base}/api/auth/pair`, { code, label: "The person" })).json() as { token: string };
   return { authorization: `Bearer ${token}` };
 }
