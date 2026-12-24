@@ -44,6 +44,7 @@ const APPS: AppListing[] = [
     { name: "limit", label: "Page size", kind: "number", required: false },
   ] }] }),
   listing("hackernews", "Hacker News", "other", { ways: [{ kind: "none" }] }),
+  listing("zendesk", "Zendesk", "customer support", { ways: [{ kind: "sign-in", fields: [{ name: "subdomain", label: "Subdomain", kind: "text", required: true }] }] }),
   listing("jira", "Jira", "productivity", { ways: [{ kind: "key", fields: [{ name: "token", label: "API token", kind: "secret", required: true }] }] }),
 ];
 const ACTIONS: Record<string, AppActionListing[]> = {
@@ -339,6 +340,8 @@ describe("the Connect Apps window", () => {
     expect(document.activeElement).toBe(button("Open Linear"));
     await key(document.activeElement!, "ArrowUp");
     expect(document.activeElement).toBe(searchField());
+    await key(searchField(), "ArrowUp");
+    expect(document.activeElement, "the list ends here").toBe(searchField());
   });
 
   it("offers Tako's own Email and a server of your own when no app is called that", async () => {
@@ -411,6 +414,12 @@ describe("the Connect Apps window", () => {
     await type(searchField(), "sla");
     await key(searchField(), "Escape");
     expect(searchField().value).toBe("");
+    expect(onClose).not.toHaveBeenCalled();
+    await type(searchField(), "lin");
+    button("Open Linear")!.focus();
+    await key(document.activeElement!, "Escape");
+    expect(searchField().value, "from a row too").toBe("");
+    expect(document.activeElement).toBe(searchField());
     expect(onClose).not.toHaveBeenCalled();
     await key(searchField(), "Escape");
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -516,6 +525,43 @@ describe("signing in to an app", () => {
     expect(home.sent).toHaveLength(1);
   });
 
+  describe("to an app that asks for fields first", () => {
+    const comeBack = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); await flush(); };
+    const connectAs = async (subdomain: string) => { await type(labelled("Subdomain"), subdomain); await press("Connect"); };
+
+    it("keeps what was typed for another try, also after leaving the page", async () => {
+      await open({ kind: "detail", id: "zendesk" });
+      await connectAs("acme");
+      home.answer = { status: "failed", message: "Zendesk said no." };
+      await comeBack();
+      await draw({ kind: "home" });
+      await draw({ kind: "detail", id: "zendesk" });
+      expect(alerts()).toEqual(["Zendesk said no."]);
+      home.answer = { status: "waiting" };
+      await press("Connect");
+      expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/zendesk/sign-in", body: { values: { subdomain: "acme" } } });
+    });
+
+    it("closes the form once connected, and opens an empty one for the next account", async () => {
+      await open({ kind: "detail", id: "zendesk" });
+      await connectAs("acme");
+      home.answer = { status: "connected", account: home.connect("zendesk") };
+      await comeBack();
+      expect(dialog().querySelector("[data-account='acc_zendesk']")).not.toBeNull();
+      home.answer = { status: "waiting" };
+      await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-add-account]")!.click(); });
+      await type(dialog().querySelector<HTMLInputElement>("[data-accounts] input")!, "Side job");
+      await press("Continue");
+      expect(labelled("Subdomain").value).toBe("");
+      await connectAs("side");
+      expect(home.sent.at(-1)?.body).toEqual({ label: "Side job", values: { subdomain: "side" } });
+      home.answer = { status: "connected", account: home.connect("zendesk", { id: "acc_side", label: "Side job" }) };
+      await comeBack();
+      expect([...dialog().querySelectorAll<HTMLElement>("[data-account]")].map((row) => row.dataset.account)).toEqual(["acc_zendesk", "acc_side"]);
+      expect(dialog().querySelector("form")).toBeNull();
+    });
+  });
+
   it("signs in again in the refused account's place", async () => {
     fixture.accounts = [{ ...SLACK, needsReconnect: true }];
     await open({ kind: "detail", id: "slack" });
@@ -567,7 +613,7 @@ describe("an app's accounts", () => {
     expect(acme()?.textContent).toContain("ada@acme.test");
     await press("Disconnect Acme from Slack");
     expect(home.sent).toEqual([]);
-    expect(acme()?.textContent).toContain("Bots can't use it until you connect one again. Also remove Activepieces at Slack.");
+    expect(acme()?.textContent).toContain("Bots can't use it until you connect one again.");
     await press("Cancel");
     expect(acme()?.textContent).toContain("ada@acme.test");
     await press("Disconnect Acme from Slack");
@@ -575,6 +621,20 @@ describe("an app's accounts", () => {
     expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }]);
     expect(acme()).toBeNull();
     expect(button("Connect Slack")).toBeDefined();
+    expect(dialog().textContent, "what is left to do there, once it is gone here").toContain("Also remove Activepieces at Slack.");
+  });
+
+  it("asks in the phone app's own sheet before it disconnects there", async () => {
+    document.documentElement.dataset.mobileApp = "ios";
+    await open({ kind: "detail", id: "slack" });
+    const sheetButton = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !dialog().contains(one) && one.textContent === name);
+    await press("Disconnect Acme from Slack");
+    expect(document.body.textContent).toContain("Bots can't use it until you connect one again. Also remove Activepieces at Slack.");
+    expect(home.sent).toEqual([]);
+    await act(async () => { sheetButton("Disconnect")!.click(); });
+    await flush();
+    expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }]);
+    expect(dialog().querySelector("[data-account='acc_1']")).toBeNull();
   });
 
   describe("two of one app", () => {
@@ -655,6 +715,17 @@ describe("connected apps that could not be read", () => {
     await press("Try again");
     expect(sideItem("Your apps").textContent).toBe("Your apps1");
     expect(dialog().textContent).not.toContain("Home is offline");
+  });
+
+  it("offers no way to connect on an app's own page while Home is offline, only Try again", async () => {
+    home.offline = true;
+    await open({ kind: "detail", id: "attio" });
+    expect(dialog().textContent).toContain("Home is offline");
+    expect(dialog().querySelector("form")).toBeNull();
+    expect(button("Connect")).toBeUndefined();
+    home.offline = false;
+    await press("Try again");
+    expect(labelled("Workspace")).toBeDefined();
   });
 
   it.each([["failed", () => { throw new ApiError("no", 500, {}); }], ["came back without a list", () => ({})]])("says it could not check when the read %s", async (_, answer) => {

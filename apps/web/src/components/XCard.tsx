@@ -43,7 +43,8 @@ export function XCard() {
 
   const save = async () => {
     const value = key.trim();
-    if (busy || !value) return;
+    if (busy) return;
+    if (!value) return setError(t("connectApps.field.required", { field: t("keys.treg.label") }));
     if (!looksLikeKey(value)) return setError(t("keys.notAKey"));
     setBusy("save");
     setError(null);

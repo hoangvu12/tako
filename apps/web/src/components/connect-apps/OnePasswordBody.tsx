@@ -53,7 +53,9 @@ export function OnePasswordBody({ status, onChange, onManage }: {
     <Group data-onepassword="">
       <form onSubmit={(event) => {
         event.preventDefault();
-        if (token.trim()) void run("connect", () => connectOnePassword(token.trim(), request));
+        const typed = token.trim();
+        if (typed) void run("connect", () => connectOnePassword(typed, request));
+        else setError(t("connectApps.field.required", { field: t("settings.logins.onePassword.token") }));
       }}>
         <div className="ca-form">
           <FormField label={t("settings.logins.onePassword.token")} help={t("settings.logins.onePassword.guide")} name="onePasswordToken" type="password" maxLength={8192}

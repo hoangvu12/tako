@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
+import { useHome } from "@/lib/use-home";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../packages/shared/app-tokens";
 import { useDialogExit } from "../dialog-exit";
@@ -15,7 +16,7 @@ import { Icon } from "../Icon";
 import { McpServersPanel } from "../McpServersPanel";
 import { takeConnectAppsReturn } from "../SidebarTemplates";
 import { XCard } from "../XCard";
-import { AppPage } from "./AppPage";
+import { AppPage, type OwnCardHow } from "./AppPage";
 import { AppRow, LinkRow, Pill, RowWords, type RowState } from "./AppRow";
 import { byPopularity, CATEGORY_LABEL, categoryCounts, inCategory, popularity, searchApps, type AppEntry, type Connection } from "./catalog";
 import { CUSTOM_MCP, EMAIL, GMAIL } from "./native-entries";
@@ -67,7 +68,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   onTemplates: () => void;
 }) {
   const { dispatch } = useStore();
-  const device = useOtherDevice()?.name;
+  const otherDevice = useOtherDevice()?.name;
+  const eachDeviceOwn = useHome() === null;
+  const device = eachDeviceOwn ? otherDevice : undefined;
   const compact = useMediaQuery(NARROW) || phoneApp();
   const { page, trail, view, nav, go, back } = useConnectAppsNav(requested, nonce, compact);
   const openServers = () => go({ kind: "detail", id: MCP_SERVERS_ID });
@@ -178,10 +181,11 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const row = (entry: AppEntry) => <AppRow key={entry.id} entry={entry} tile={compact ? 40 : 32} state={stateOf(entry)} dimmed={offline} onOpen={() => openEntry(entry)} />;
   const rows = (list: AppEntry[]) => list.length > WINDOWED_ROWS_MIN ? <WindowedRows items={list} pitch={compact ? 66 : 52} scroller={scroller} render={row} /> : list.map(row);
 
+  const searchField = () => dialog.current?.querySelector<HTMLInputElement>(".ca-field input");
   const onListKey = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const at = document.activeElement;
-    const field = dialog.current?.querySelector<HTMLInputElement>(".ca-field input");
+    const field = searchField();
     const stops = [...(scroller.current?.querySelectorAll<HTMLElement>(".ca-row-open, .ca-row-link") ?? [])];
     const from = stops.indexOf(at as HTMLElement);
     if (from < 0 && at !== field) return;
@@ -191,21 +195,23 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     else stops[to]?.focus();
   };
   const onSearchKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape" && query) {
-      event.preventDefault();
-      setQuery("");
-    } else if (event.key === "Enter" && hits[0]) {
+    if (event.key === "Enter" && hits[0]) {
       event.preventDefault();
       openEntry(hits[0]);
     }
   };
 
-  useEscapeWhenFocusIsLost(onClose);
+  const onEscape = () => {
+    if (page.kind === "detail" || !query) { onClose(); return; }
+    setQuery("");
+    searchField()?.focus();
+  };
+  useEscapeWhenFocusIsLost(onEscape);
   const onDialogKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
+      onEscape();
       return;
     }
     if (event.key !== "Tab" || !dialog.current) return;
@@ -223,7 +229,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     <Group tight>
       <div className="ca-row" role="alert">
         <RowWords name={t(offline ? "connectApps.homeOffline.short" : "connectApps.unchecked")} hint={t(offline ? "connectApps.homeOffline.hint" : "connectApps.unchecked.hint")} />
-        <Pill label={t("connectApps.retry")} onClick={connections.reload} />
+        <Pill label={t("connectApps.retry")} data-again="" onClick={connections.reload} />
       </div>
     </Group>
   );
@@ -266,26 +272,27 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
 
   const hostedShown = detail?.kind === "hosted" ? detail.id : null;
   const hostedCards = <McpServersPanel hostedCards={{ shown: (id) => id === hostedShown, onConnections: apps.setHosted }} />;
-  const ownCard = (entry: AppEntry, how: { tokenFirst: boolean }) => {
+  const ownCard = (entry: AppEntry, how: OwnCardHow) => {
     if (entry.kind === "hosted") return hostedCards;
     if (entry.kind === "logins") return <OnePasswordBody status={apps.onePassword} onChange={apps.setOnePassword} onManage={() => leaveFor({ type: "toggleAppSettings", open: true, section: "logins" })} />;
     if (entry.kind === "token") {
       const replacing = apps.replacing?.app === entry.id ? apps.replacing.id : undefined;
-      return <TokenCard key={replacing} app={entry.id as TokenAppId} tokens={apps.tokens} replacing={replacing} preferToken={how.tokenFirst} takesNew={apps.tokenCardConnects(entry)} />;
+      return <TokenCard key={replacing} app={entry.id as TokenAppId} tokens={apps.tokens} replacing={replacing} preferToken={how.tokenFirst} />;
     }
     if (entry.id === "x") return <XCard />;
-    return entry.id === GMAIL ? <GmailPassword mailboxes={apps.mailboxes} /> : <EmailCard mailboxes={apps.mailboxes} />;
+    return entry.id === GMAIL ? <GmailPassword mailboxes={apps.mailboxes} say={how.say} /> : <EmailCard mailboxes={apps.mailboxes} say={how.say} />;
   };
   const detailPage = () => {
     if (isServersPage(page)) {
       return (
         <div className="ca-servers" data-own-servers-page="">
-          <McpServersPanel hideHosted />
+          {offline && unreadCard}
+          <McpServersPanel hideHosted noNew={offline} />
         </div>
       );
     }
     if (!detail) return ready ? null : <p className="ca-loading">{t("connectors.loadingCatalog")}</p>;
-    return <AppPage entry={detail} apps={apps} compact={compact} ownCard={ownCard} />;
+    return <AppPage entry={detail} apps={apps} compact={compact} unreadCard={unreadCard} ownBotsOnly={eachDeviceOwn} ownCard={ownCard} />;
   };
 
   const sub = page.kind === "detail" || trail.length > 0;

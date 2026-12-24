@@ -25,7 +25,7 @@ import { prefetchRemoteApps, useRemoteApps, type RemoteApps } from "./use-remote
 import { useTokenApps, type TokenApps } from "./use-token-apps";
 import { formatCount } from "./window-parts";
 
-export type WayKey = "own" | "token" | "remote" | "sign-in" | "key" | "none";
+export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
 
 const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
 const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
@@ -76,8 +76,8 @@ export interface Apps {
   listingOf: (entry: AppEntry) => AppListing | undefined;
   vendorOf: (entry: AppEntry) => DirectoryApp | undefined;
   signsInItself: (entry: AppEntry) => boolean;
-  tokenCardConnects: (entry: AppEntry) => boolean;
   waysOf: (entry: AppEntry) => WayKey[];
+  wayInUse: (entry: AppEntry, way: WayKey) => boolean;
   rowOf: (entry: AppEntry) => RowState;
 }
 
@@ -113,10 +113,9 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
   const ready = (connections.ready && remote.settled && mcpServers !== null) || waited;
-  const ownServerNames = JSON.stringify((mcpServers ?? [])
-    .filter((server) => !server.bot && !remote.ownsServer(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
-    .map((server) => server.name));
-  const ownServers = useMemo(() => JSON.parse(ownServerNames) as string[], [ownServerNames]);
+  const ownServers = useMemo(() => (mcpServers ?? [])
+    .filter((server) => !server.bot && !remote.servers.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
+    .map((server) => server.name), [mcpServers, remote.servers]);
   const entries = useMemo<AppEntry[]>(() => {
     const catalog = (connections.listings ?? []).map(listingEntry);
     const vendors = remote.apps
@@ -176,9 +175,15 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     return vendor ? remote.accounts(vendor.id) : [];
   };
 
+  const wayInUse = (entry: AppEntry, way: WayKey) => {
+    if (way === "own") return ownConnected(entry);
+    if (way === "remote") return vendorAccounts(entry).some((account) => account.signedIn || account.stale);
+    const listing = listingOf(entry);
+    return listing !== undefined && connections.accountsOf(listing.id).some((account) => account.way === way);
+  };
+
   const waysOf = (entry: AppEntry): WayKey[] => {
     const listing = listingOf(entry);
-    const accounts = listing ? connections.accountsOf(listing.id) : [];
     const own = hasOwnCard(entry) && (entry.kind !== "token" || tokenCardConnects(entry) || ownConnected(entry));
     const ownFirst = own && entry.ownCardInOneClick === true && (entry.kind !== "token" || (!listing && tokens.status?.native[entry.id] !== false));
     const fromList: WayKey[] = [];
@@ -192,8 +197,7 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     if (own && !ownFirst) ordered.push("own");
     const takesSecret = (key: WayKey) => key === "key"
       || (key === "own" && (entry.id === GMAIL || (entry.kind === "token" && tokenApp(entry.id)!.fields.length > 0 && !signsInItself(entry))));
-    const inUse = (key: WayKey) => key === "own" ? ownConnected(entry) : key === "remote" ? vendorAccounts(entry).some((account) => account.signedIn || account.stale)
-      : accounts.some((account) => account.way === key);
+    const inUse = (key: WayKey) => wayInUse(entry, key);
     const here = phoneApp() ? ordered.filter((key) => inUse(key) || !takesSecret(key)) : ordered;
     const offered = here.length ? here : ordered;
     const inUseFirst = [...offered.filter(inUse), ...offered.filter((key) => !inUse(key))];
@@ -262,7 +266,7 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     const vendor = vendorOf(entry);
     if (vendor && remote.busy[vendor.id]) return waiting(entry, () => remote.cancel(vendor.id));
     const again = againOf(entry);
-    if (again) return { hint: t("connectApps.signInRanOut"), tone: "warn", action: { label: t("connectApps.signInAgain"), "aria-label": t("connectApps.signInAgain.aria", { name: entry.label }), onClick: again } };
+    if (again) return { hint: t("connectApps.signInRanOut"), tone: "warn", action: { label: t("connectApps.signInAgain"), "data-again": "", "aria-label": t("connectApps.signInAgain.aria", { name: entry.label }), onClick: again } };
     if (connection(entry) === "connected") return connectedState(entry);
     const connect = () => startConnect(entry);
     const lead = waysOf(entry)[0];
@@ -278,6 +282,6 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
 
   return {
     entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, setHosted, replacing,
-    ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, tokenCardConnects, waysOf, rowOf,
+    ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, waysOf, wayInUse, rowOf,
   };
 }

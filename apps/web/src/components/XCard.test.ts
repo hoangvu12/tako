@@ -120,6 +120,13 @@ describe("the X card in Apps", () => {
     expect(server.calls).toEqual([]);
   });
 
+  it("says the key is missing when nothing was pasted", async () => {
+    await mount({});
+    await submit();
+    expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/^Fill in /);
+    expect(server.calls).toEqual([]);
+  });
+
   it("Test shows treg's plain reason", async () => {
     await mount({ own: true, check: { ok: false, check: "treg", message: "treg rejected this key. Copy it again from treg.to." } });
     expect(card().dataset.xState).toBe("own");

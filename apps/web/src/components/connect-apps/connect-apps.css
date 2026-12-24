@@ -32,7 +32,6 @@
   width: min(900px, 100vw - 32px);
   max-height: calc(100vh - 2 * var(--dialog-edge, 16px));
   overflow: hidden;
-  border: 1px solid transparent;
   border-radius: 14px;
   background: var(--color-app);
   color: var(--color-ink);
@@ -51,7 +50,7 @@
 .ca-layout {
   position: relative;
   display: flex;
-  height: min(700px, 100vh - 34px);
+  height: min(700px, 100vh - 32px);
   min-height: 0;
 }
 
@@ -251,6 +250,7 @@
   text-align: start;
 }
 .ca-row[data-one] { min-height: var(--ca-row-one); }
+.ca-row[data-account-row] { padding-block: 0; }
 .ca-row-open {
   display: flex;
   flex: 1 1 auto;
@@ -299,7 +299,7 @@
   color: var(--color-ink-secondary);
 }
 .ca-who { width: 32px; height: 32px; background: var(--ca-control); }
-.ca-face { width: 24px; height: 24px; margin-inline: 4px; }
+.ca-face { width: 24px; height: 24px; margin-inline: 4px; translate: 0 -1px; }
 .ca-who[data-add],
 .ca-face[data-new] { border: 1px dashed var(--color-hairline); background: none; }
 
@@ -321,6 +321,7 @@
   cursor: pointer;
 }
 .ca-pill[data-wide] { min-width: 124px; }
+.ca-pill[data-again] { min-width: 104px; }
 .ca-pill > span { grid-area: 1 / 1; }
 .ca-pill > span[aria-hidden] { visibility: hidden; }
 .ca-pill:enabled:hover { background: color-mix(in srgb, var(--color-ink) 6%, var(--ca-control)); }
@@ -532,8 +533,11 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-card { border-radius: 16px; }
 .ca-dialog[data-compact] .ca-row { gap: 16px; padding: 10px 16px; }
 .ca-dialog[data-compact] .ca-row-open { gap: 16px; }
-.ca-dialog[data-compact] .ca-row:has(> .ca-pill ~ .ca-pill) { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
-.ca-dialog[data-compact] .ca-row:has(> .ca-pill ~ .ca-pill) > :is(.ca-row-main, .ca-input) { flex-basis: calc(100% - 56px); }
+.ca-dialog[data-compact] .ca-row[data-one] { padding-block: 8px; }
+.ca-dialog[data-compact] .ca-row[data-account-row]:not(:has(> .ca-pill ~ .ca-pill)) { padding-block: 0; }
+.ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> .ca-pill ~ .ca-pill)) { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
+.ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> .ca-pill ~ .ca-pill)) > :is(.ca-row-main, .ca-input) { flex-basis: calc(100% - 56px); }
+.ca-dialog[data-compact] .ca-row:is([data-sign-in-row], :has(> [data-again])) .ca-row-hint { min-height: 40px; }
 .ca-dialog[data-compact] :is(.ca-note, .ca-abilities, .ca-foot, .ca-form, .ca-help, .ca-guide-step) { padding-inline: 16px; }
 .ca-dialog[data-compact] :is(.ca-row-hint, .ca-note, .ca-hero p, .ca-form-field > label, .ca-form-field > small) { font-size: 14px; line-height: 20px; }
 .ca-dialog[data-compact] .ca-row-value { font-size: 15px; }
@@ -569,7 +573,6 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
   width: 100%;
   height: 100%;
   max-height: none;
-  border: 0;
   border-radius: 0;
   background: var(--m-sheet-page, var(--color-app));
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
@@ -47,6 +47,8 @@ export function sameEndpoint(a: string, b: string): boolean {
   }
 }
 
+const isServerOf = (app: DirectoryApp, server: McpServerListing) => isRemoteMcpListing(server) && server.type === "http" && sameEndpoint(server.url, app.url!);
+
 /** `linear`, then `linear-2`…: never an existing server's name. */
 export function freeServerName(id: string, servers: ReadonlyArray<{ name: string }>): string {
   const names = new Set(servers.map((server) => server.name));
@@ -90,8 +92,8 @@ export interface RemoteApps {
   accounts: (id: string) => RemoteAccount[];
   /** The app's entry to sign in to again, when none of its entries works any more. */
   toReconnect: (id: string) => RemoteAccount | undefined;
-  /** True when this MCP server is one of these apps, so Your apps lists it once. */
-  ownsServer: (name: string) => boolean;
+  /** The MCP servers that are one of these apps, by name, so Your apps lists each once. */
+  servers: ReadonlySet<string>;
   /** Signs in: `server` again to that entry, `account` to a new entry of its own named so, else to the app's entry. */
   connect: (app: DirectoryApp, target?: { server?: string; account?: string }) => Promise<void>;
   disconnect: (server: string) => Promise<void>;
@@ -131,8 +133,8 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
     return () => { alive = false; for (const controller of running.values()) controller.abort(); running.clear(); };
   }, [setServers, request]);
 
-  const serversOf = (app: DirectoryApp) => (servers ?? []).filter((server): server is RemoteMcpListing =>
-    isRemoteMcpListing(server) && server.type === "http" && sameEndpoint(server.url, app.url!));
+  const serversOf = (app: DirectoryApp) => (servers ?? []).filter((server): server is RemoteMcpListing => isServerOf(app, server));
+  const appServers = useMemo(() => new Set((servers ?? []).filter((server) => apps.some((app) => isServerOf(app, server))).map((server) => server.name)), [apps, servers]);
   // the entry that answers for the app: one that works, else the first
   const serverOf = (app: DirectoryApp) => {
     const all = serversOf(app);
@@ -235,7 +237,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
       const stale = serversOf(app).find((server) => needsReconnect(app, server));
       return stale ? { name: stale.name, ...(stale.account ? { account: stale.account } : {}), signedIn: false, stale: true } : undefined;
     },
-    ownsServer: (name) => apps.some((app) => serversOf(app).some((server) => server.name === name)),
+    servers: appServers,
     connect,
     disconnect,
     cancel,

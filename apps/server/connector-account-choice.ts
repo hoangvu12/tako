@@ -35,7 +35,7 @@ export function onAccountChoice(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-function writeAccountChoices(choices: AccountChoices, dir: string): void {
+export function writeAccountChoices(choices: AccountChoices, dir: string): void {
   mkdirSync(dir, { recursive: true });
   const temporary = `${file(dir)}.${process.pid}.tmp`;
   writeFileSync(temporary, JSON.stringify(choices, null, 2), { mode: 0o600 });
@@ -83,7 +83,7 @@ const choiceBody = z.object({ accountId: z.string().regex(ACCOUNT_ID).nullable()
 
 /** GET /api/connectors/account-choices: every default and pick. PUT …/<slug>/account-choice {accountId, botId?}: set one
  * (null clears it). */
-export function createAccountChoiceRoutes(dir?: string): RouteHandler {
+export function createAccountChoiceRoutes({ dir, setDefault }: { dir?: string; setDefault: (choice: { slug: string; accountId: string | null }) => Promise<AccountChoices> }): RouteHandler {
   return async ({ res, path, method, json, readBody, req }) => {
     if (path === "/api/connectors/account-choices" && method === "GET") return json(res, 200, readAccountChoices(dir));
     const m = CHOICE.exec(path);
@@ -91,6 +91,7 @@ export function createAccountChoiceRoutes(dir?: string): RouteHandler {
     const parsed = choiceBody.safeParse(await readBody(req));
     if (!parsed.success) return json(res, 400, { error: "accountId must be an account id or null; botId a bot id" });
     if (parsed.data.accountId && entries(readAccountChoices(dir)) >= MAX_ENTRIES) return json(res, 409, { error: "Too many account choices" });
-    return json(res, 200, setAccountChoice({ slug: m[1]!, accountId: parsed.data.accountId, botId: parsed.data.botId ?? null }, dir));
+    const { accountId, botId } = parsed.data;
+    return json(res, 200, botId ? setAccountChoice({ slug: m[1]!, accountId, botId }, dir) : await setDefault({ slug: m[1]!, accountId }));
   };
 }

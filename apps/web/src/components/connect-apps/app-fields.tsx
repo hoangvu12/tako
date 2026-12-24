@@ -7,7 +7,7 @@ import { Select } from "../Select";
 import { Switch } from "../SettingsPrimitives";
 import { ActionRow, FormField, SubmitRow } from "./detail-kit";
 
-export type FieldValues = Record<string, string | boolean>;
+export type FieldValues = Record<string, unknown>;
 
 interface FormWords { labels: Record<string, LocaleKey>; placeholders?: Record<string, LocaleKey>; start?: FieldValues; hint?: LocaleKey }
 
@@ -25,7 +25,8 @@ export function fieldValues(fields: readonly AppField[], typed: FieldValues): Re
   for (const field of fields) {
     const value = typed[field.name];
     if (field.kind === "yes-no") { values[field.name] = value === true; continue; }
-    const text = typeof value === "string" ? (field.kind === "secret" ? value : value.trim()) : "";
+    const written = String(value ?? "");
+    const text = field.kind === "secret" ? written : written.trim();
     if (!text) continue;
     values[field.name] = field.kind === "number" ? Number(text) : text;
   }
@@ -63,9 +64,10 @@ function inOrder(fields: readonly AppField[]): AppField[] {
   return [...typed, ...fields.filter((field) => field.kind === "yes-no")];
 }
 
-export function AppFieldsForm({ app, fields: asked, top, busyLabel, busy, problem, onSubmit, onCancel }: {
+export function AppFieldsForm({ app, fields: asked, start, top, busyLabel, busy, problem, onSubmit, onCancel }: {
   app: string;
   fields: readonly AppField[];
+  start?: FieldValues;
   top?: ReactNode;
   busyLabel: string;
   busy: boolean;
@@ -76,7 +78,7 @@ export function AppFieldsForm({ app, fields: asked, top, busyLabel, busy, proble
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const words = MAIL_FORMS[app];
-  const [typed, setTyped] = useState<FieldValues>(() => words?.start ?? {});
+  const [typed, setTyped] = useState<FieldValues>(() => ({ ...words?.start, ...start }));
   const [checked, setChecked] = useState(false);
   const fields = inOrder(asked).map((field) => words?.labels[field.name] ? { ...field, label: t(words.labels[field.name]!), help: undefined } : field);
   const problems = checked ? fieldProblems(fields, typed) : {};

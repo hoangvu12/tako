@@ -20,7 +20,7 @@ const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
 
 /** One app connected with the person's own token or a sign-in to dusk bot's own app: its accounts, then a guide.
  * `preferToken` picks the token steps over a ready sign-in; the page's other ways switch it. */
-export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false, takesNew = true }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean; takesNew?: boolean }) {
+export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean }) {
   const spec = tokenApp(app)!;
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -48,6 +48,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   }
   const guiding = accounts.length === 0 || adding || flow !== null || replacing !== undefined;
   const byToken = spec.fields.length > 0 && (!nativeReady || preferToken);
+  const onComputer = byToken && phoneApp();
 
   const submit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
@@ -118,16 +119,16 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")} tone={account.needsReconnect ? "warn" : undefined}
               leaving={t("connectApps.account.leaving.key", { name: spec.label })} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => tokens.remove(account.id)}>
               {account.needsReconnect && replacing !== account.id && (
-                <Pill label={t("connectApps.signInAgain")} aria-label={t("connectApps.signInAgain.account", { service: spec.label, account: account.label })} onClick={() => reconnect(account.id)} />
+                <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service: spec.label, account: account.label })} onClick={() => reconnect(account.id)} />
               )}
             </AccountRow>
           ))}
-          {takesNew && !guiding && <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} onAdd={() => { setAdding(true); setError(null); setJustConnected(false); }} />}
+          {!guiding && !onComputer && <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} onAdd={() => { setAdding(true); setError(null); setJustConnected(false); }} />}
         </Group>
       )}
       {guiding && (
         <Group>
-          {byToken && phoneApp() ? <Note>{t("connectApps.key.onComputer", { name: spec.label })}</Note>
+          {onComputer ? <Note>{t("connectApps.key.onComputer", { name: spec.label })}</Note>
             : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />}
           {error && <Note tone="danger">{error}</Note>}
           {flow?.state === "waiting" && <Note>{t("tokenApps.device.waiting")}</Note>}
@@ -142,7 +143,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   );
 }
 
-export function GmailPassword({ mailboxes }: { mailboxes: Mailboxes }) {
+export function GmailPassword({ mailboxes, say }: { mailboxes: Mailboxes; say: (result: string | null) => void }) {
   const [opened, setOpened] = useState(false);
   const connected = gmailBoxes(mailboxes.status?.accounts ?? []).length > 0;
   return (
@@ -157,7 +158,7 @@ export function GmailPassword({ mailboxes }: { mailboxes: Mailboxes }) {
           ]} />
         </Group>
       )}
-      <EmailCard mailboxes={mailboxes} gmailOnly />
+      <EmailCard mailboxes={mailboxes} say={say} gmailOnly />
       {!connected && <p className="ca-foot">{t("tokenApps.gmail.work")}</p>}
     </>
   );

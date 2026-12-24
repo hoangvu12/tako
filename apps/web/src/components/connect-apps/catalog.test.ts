@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { listingEntry, nativeEntries } from "./native-entries";
 import { byPopularity, categoryCounts, grokCategories, grokCategory, inCategory, matchRank, searchApps, type AppEntry, type Category } from "./catalog";
 
 const app = (id: string, categories: Category[], kind: AppEntry["kind"] = "app", description = `${id} for your bots`): AppEntry =>
@@ -72,6 +73,17 @@ describe("search", () => {
   it("puts the well-known app and our own before others whose name fits as well", () => {
     const entries = [app("mailbluster", ["marketing"]), app("mailchimp", ["marketing"]), { ...app("gmail", ["communication"]), label: "Gmail" }, app("notes", ["other"], "app", "Mail your notes")];
     expect(searchApps(entries, "mail").map((entry) => entry.id)).toEqual(["gmail", "mailbluster", "mailchimp", "notes"]);
+  });
+
+  it("answers mail with the apps that reach a mailbox, before the ones that only have mail in their name", () => {
+    const listed = [["emailoctopus", "EmailOctopus"], ["imap", "IMAP"], ["mailchimp", "Mailchimp"], ["outlook", "Microsoft Outlook"], ["smtp", "SMTP"]]
+      .map(([id, label]) => listingEntry({ id: id!, label: label!, about: "", categories: ["communication"], ways: [], actions: 1 }));
+    for (const query of ["mail", "email"]) {
+      const found = searchApps([...nativeEntries(), ...listed], query).map((entry) => entry.id);
+      expect(found[0], query).toBe("email");
+      expect(new Set(found.slice(0, 5)), query).toEqual(new Set(["email", "gmail", "imap", "smtp", "outlook"]));
+      expect(found, query).toContain("emailoctopus");
+    }
   });
 
   it("lists every app that fits", () => {

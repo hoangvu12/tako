@@ -6,7 +6,7 @@ import { TOKEN_APPS, type TokenAppId } from "../../../../../packages/shared/app-
 import { NATIVE_CONNECTORS } from "../../../../../packages/shared/native-connectors";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import type { AppListing } from "../../../../../packages/shared/connected-apps";
-import { grokCategories, type AppEntry } from "./catalog";
+import { grokCategories, MAIL_APPS, type AppEntry } from "./catalog";
 import { appLogoAddress, listingDomain } from "@/lib/site-icon";
 import { appLogo } from "./logos";
 
@@ -32,7 +32,7 @@ export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website"
 export function listingEntry(listing: AppListing): AppEntry {
   return {
     id: listing.id, kind: "app", label: listing.label, description: connectorDescription({ label: listing.label, blurb: listing.about }),
-    categories: grokCategories(listing.categories), icon: listingIcon(listing), website: listingDomain(listing.website) ?? undefined, keywords: listing.id,
+    categories: grokCategories(listing.categories), icon: listingIcon(listing), website: listingDomain(listing.website) ?? undefined, keywords: MAIL_APPS.has(listing.id) ? `${listing.id} email mail` : listing.id,
   };
 }
 
@@ -53,7 +53,7 @@ export function nativeEntries(): AppEntry[] {
     { id: "1password", kind: "logins", label: "1Password", description: t("connectApps.onePassword.description"), categories: ["credentials"], icon: logoIcon("1password"), website: "1password.com", keywords: "password vault logins" },
     { id: EMAIL, kind: "native", label: t("email.title"), description: t("email.description"), categories: ["communication"], icon: { glyph: { name: "envelope", paint: "#2f6fed" } }, keywords: "email mail imap smtp mailbox" },
     { id: "x", kind: "native", label: t("apps.x.title"), description: t("apps.x.description"), categories: ["marketing"], icon: logoIcon("x"), website: "x.com", keywords: "x twitter posts", ownCardInOneClick: true },
-    { id: GMAIL, kind: "native", label: "Gmail", description: t("tokenApps.gmail.description"), categories: ["communication"], icon: logoIcon("gmail"), website: "mail.google.com", keywords: "gmail google mail app password imap" },
+    { id: GMAIL, kind: "native", label: "Gmail", description: t("tokenApps.gmail.description"), categories: ["communication"], icon: logoIcon("gmail"), website: "mail.google.com", keywords: "gmail google email mail app password imap" },
     ...TOKEN_APPS.map((app): AppEntry => ({
       id: app.id, kind: "token", label: app.label, description: t(`tokenApps.description.${app.id}` as LocaleKey), categories: grokCategories([TOKEN_CATEGORY[app.id]]),
       icon: logoIcon(app.id, app.label).image ? logoIcon(app.id, app.label) : { domain: app.domain }, website: app.domain, keywords: `${app.id} token api key`,

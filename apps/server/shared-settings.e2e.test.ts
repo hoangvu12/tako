@@ -83,6 +83,13 @@ it("a section order and sections changed on Laptop C are read back on Server A s
   expect(onHome).not.toContain("Clients");
 }, 60_000);
 
+it("a default account chosen on another device reaches Laptop C, where a bot that followed the one before keeps it", async () => {
+  expect((await api(laptopC, "/api/connectors/gmail/account-choice", { method: "PUT", body: { accountId: "mcp-studio" } })).status).toBe(200);
+  expect((await api(laptopC, "/api/settings-sync/values", { method: "PUT", body: { key: "app.gmail.account", value: "mcp-shop", at: Date.now() + 1_000 } })).body).toEqual({ ok: true });
+  const { body } = await api(laptopC, "/api/connectors/account-choices");
+  expect(body).toMatchObject({ defaults: { gmail: "mcp-shop" }, bots: { [writerId]: { gmail: "mcp-studio" } } });
+}, 30_000);
+
 it("keeps Home's section list and section order only in Home's data folder", async () => {
   for (const server of [laptopC, serverA]) {
     expect(holding(server, EMPTY_SECTION), server.host).toEqual([]);

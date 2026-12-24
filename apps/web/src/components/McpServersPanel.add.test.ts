@@ -303,6 +303,7 @@ describe("Adding an MCP server on a Team Cloud", () => {
     expect(fixture.sharedHeaders.mail).toEqual({ [header]: "" });
     expect(calls("POST", "/api/mcp/servers/mail/test")).toHaveLength(1);
     expect(fixture.servers).toEqual([expect.objectContaining({ name: "mail", enabled: true })]);
+    expect(host.textContent).toContain(`Headers saved: ${header}`);
     expect(host.textContent).toContain("Connected: 12 tools");
     fixture.test = { ok: false, error: "Could not reach this address.", reason: "unreachable" };
     await click("Test");

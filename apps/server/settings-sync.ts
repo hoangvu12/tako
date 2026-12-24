@@ -86,7 +86,7 @@ export interface SettingsSyncDeps {
   /** Saves a settings patch as Settings would, with every check and effect a save has. */
   saveConfig(patch: Record<string, unknown>): Promise<Applied>;
   /** Which account each app uses by default, when it has more than one. */
-  appAccounts?: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): void };
+  appAccounts?: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): Promise<unknown> };
   place: { id: string; label: string };
   /** A setting changed here, by hand or from another place. */
   changed?(): void;
@@ -195,7 +195,7 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
       if (typeof value === "string") state.ui[name] = value; else delete state.ui[name];
     } else if (/^app\.[a-z0-9_-]{1,80}\.account$/u.test(key)) {
       if (!deps.appAccounts || (value !== null && value !== undefined && typeof value !== "string")) return refuse(400, "send an account id");
-      try { deps.appAccounts.set(key.slice(4, -8), typeof value === "string" ? value : null); } catch (error) { return refuse(400, (error as Error).message); }
+      try { await deps.appAccounts.set(key.slice(4, -8), typeof value === "string" ? value : null); } catch (error) { return refuse(400, (error as Error).message); }
     } else if ((ENDPOINTS as readonly string[]).includes(key)) {
       if (local(at(deps.config(), key))) return refuse(409, "This place reaches its own address.");
       if (local(value)) return refuse(400, "An address only one place reaches stays there.");

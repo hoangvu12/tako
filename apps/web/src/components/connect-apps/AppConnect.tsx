@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { reopenAppSignIn, sendAppSignInAddress, signInProblem, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
 import { connectWithKey } from "@/lib/connected-apps";
@@ -53,7 +53,7 @@ export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
       : <span role="status">{t(flow.step === "opening" ? "connectApps.signIn.opening" : flow.step === "finishing" ? "connectApps.address.finishing" : "connectApps.signIn.finishHere")}</span>;
     return (
       <div data-app-sign-in="waiting">
-        <ActionRow mark={mark} name={t("connectApps.signIn.waitingFor", { name })} hint={hint} tone={flow.popupBlocked ? "danger" : undefined}>
+        <ActionRow data-sign-in-row="" mark={mark} name={t("connectApps.signIn.waitingFor", { name })} hint={hint} tone={flow.popupBlocked ? "danger" : undefined}>
           <Pill label={t("common.cancel")} tone="quiet" onClick={connections.cancel} />
           <Pill label={t("connectApps.via.openAgain")} tone={flow.popupBlocked ? "primary" : undefined} data-wide="" disabled={flow.step === "opening"} onClick={reopenAppSignIn} />
         </ActionRow>
@@ -62,7 +62,7 @@ export function SignInRow({ listing, target = {}, connections, mark, onStop }: {
     );
   }
   return (
-    <ActionRow mark={mark} name={t("connectors.card.signInTo", { label: name })} tone={flow ? "danger" : undefined} data-app-sign-in={flow ? "failed" : "ready"}
+    <ActionRow mark={mark} name={t("connectors.card.signInTo", { label: name })} tone={flow ? "danger" : undefined} data-sign-in-row="" data-app-sign-in={flow ? "failed" : "ready"}
       hint={flow ? <span role="alert">{flow.problem}</span> : t("connectApps.signIn.about", { name })}>
       {flow && onStop && <Pill label={t("common.cancel")} tone="quiet" onClick={onStop} />}
       <Pill label={t(flow ? "connectApps.retry" : "connectors.action.connect")} tone="primary" data-wide="" disabled={connections.state === "unread"}
@@ -91,13 +91,22 @@ function KeyHelp({ text }: { text: string }) {
   );
 }
 
+export function OnComputer({ name, onCancel }: { name: string; onCancel?: () => void }) {
+  return (
+    <>
+      <Note>{t("connectApps.key.onComputer", { name })}</Note>
+      {onCancel && <div className="ca-row" data-one=""><Pill label={t("common.cancel")} onClick={onCancel} /></div>}
+    </>
+  );
+}
+
 function KeyForm({ listing, target, onDone }: { listing: AppListing; target: ConnectTarget; onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const way = keyWay(listing);
   if (!way) return null;
-  if (phoneApp()) return <Note>{t("connectApps.key.onComputer", { name: listing.label })}</Note>;
+  if (phoneApp()) return <OnComputer name={listing.label} onCancel={onDone} />;
   const submit = async (values: Record<string, unknown>) => {
     setBusy(true);
     setProblem(null);
@@ -122,13 +131,17 @@ export function ConnectWay({ listing, way, target = {}, connections, mark, onDon
   mark?: ReactNode;
   onDone?: () => void;
 }) {
+  const latest = connections.flow?.request.app === listing.id ? connections.flow : null;
+  const [doneBefore] = useState(() => latest?.step === "connected" ? latest : null);
+  const flow = latest === doneBefore ? null : latest;
+  const connected = way === "sign-in" && flow?.step === "connected";
+  useEffect(() => { if (connected) onDone?.(); }, [connected]);
   if (way === "none") return <Note>{t("connectApps.needsNothing", { name: listing.label })}</Note>;
   if (way === "key") return <KeyForm listing={listing} target={target} onDone={onDone} />;
-  const flow = connections.flow?.request.app === listing.id ? connections.flow : null;
   if (connectsInOneClick(listing) || flow?.step === "waiting" || flow?.step === "finishing") return <SignInRow listing={listing} target={target} connections={connections} mark={mark} onStop={onDone && (() => { connections.cancel(); onDone(); })} />;
   const opening = flow?.step === "opening";
   return (
-    <AppFieldsForm app={listing.id} fields={signInWay(listing)?.fields ?? []} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : null}
+    <AppFieldsForm app={listing.id} fields={signInWay(listing)?.fields ?? []} start={flow?.request.values} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : null}
       onSubmit={(values) => connections.signIn({ ...requestOf(listing, target), values })} onCancel={opening ? connections.cancel : onDone} />
   );
 }

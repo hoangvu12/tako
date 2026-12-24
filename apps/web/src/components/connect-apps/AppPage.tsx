@@ -4,16 +4,15 @@ import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
-import { useHome } from "@/lib/use-home";
 import type { LocaleKey } from "@/locales";
 import { tokenApp } from "../../../../../packages/shared/app-tokens";
 import { AppAbilities } from "./AppAbilities";
-import { ListAccounts, RemoteAccounts } from "./AppAccounts";
+import { ListAccounts, RemoteAccounts, WaitingRow } from "./AppAccounts";
 import { ConnectWay } from "./AppConnect";
 import { AppTile, Pill } from "./AppRow";
 import type { AppEntry } from "./catalog";
 import { botsUsingService } from "./connector-helpers";
-import { ActionRow } from "./detail-kit";
+import { AccountRow, ActionRow } from "./detail-kit";
 import { EMAIL, GMAIL } from "./native-entries";
 import { connectsInOneClick } from "./use-app-connections";
 import type { Apps, WayKey } from "./use-apps";
@@ -33,45 +32,51 @@ function RemoteConnect({ entry, apps }: { entry: AppEntry; apps: Apps }) {
   const vendor = apps.vendorOf(entry)!;
   const { id, auth } = vendor;
   const name = entry.label;
-  const busy = remote.busy[id] === true;
+  if (remote.busy[id]) return <WaitingRow data-way="remote" name={name} onCancel={() => remote.cancel(id)} />;
   return (
-    <ActionRow data-way="remote" name={busy ? t("connectApps.signIn.waitingFor", { name }) : auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })}
-      hint={busy ? <span role="status">{t("connectApps.signIn.finishHere")}</span> : t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
-      {busy ? <Pill label={t("common.cancel")} data-wide="" onClick={() => remote.cancel(id)} />
-        : <Pill label={t(remote.stalled[id] ? "connectApps.retry" : "connectors.action.connect")} tone="primary" data-wide="" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)} />}
+    <ActionRow data-sign-in-row="" data-way="remote" name={auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })} hint={t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
+      <Pill label={t(remote.stalled[id] ? "connectApps.retry" : "connectors.action.connect")} tone="primary" data-wide="" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)} />
     </ActionRow>
   );
 }
 
-export function AppPage({ entry, apps, compact, ownCard }: {
+export interface OwnCardHow { tokenFirst: boolean; say: (result: string | null) => void }
+
+export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard }: {
   entry: AppEntry;
   apps: Apps;
   compact: boolean;
-  ownCard: (entry: AppEntry, how: { tokenFirst: boolean }) => ReactNode;
+  unreadCard: ReactNode;
+  ownBotsOnly: boolean;
+  ownCard: (entry: AppEntry, how: OwnCardHow) => ReactNode;
 }) {
   const { state } = useStore();
   const { connections, remote, tokens } = apps;
   const [picked, setPicked] = useState<WayKey | null>(null);
   const [tokenFirst, setTokenFirst] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
   const listing = apps.listingOf(entry);
   const vendor = apps.vendorOf(entry);
   const accounts = listing ? connections.accountsOf(listing.id) : [];
   const vendorAccounts = vendor ? remote.accounts(vendor.id).filter((account) => account.signedIn || account.stale) : [];
+  const flow = listing && connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
   const ways = apps.waysOf(entry);
-  const inUse = (key: WayKey) => key === "own" ? apps.ownConnected(entry) : key === "remote" ? vendorAccounts.length > 0 : accounts.some((account) => account.way === key);
-  const main = ways.filter((key, index) => index === 0 || inUse(key));
-  const others = ways.filter((key) => !main.includes(key));
+  const offline = connections.state === "home-offline";
+  const unread = !flow && ways[0] !== "none" && (offline || (connections.state === "failed" && listing !== undefined));
+  const showable = (key: WayKey) => apps.wayInUse(entry, key) && !(offline && isListWay(key));
+  const main = ways.filter((key, index) => unread ? showable(key) : index === 0 || apps.wayInUse(entry, key));
+  const others = unread ? [] : ways.filter((key) => !main.includes(key));
   const listWay = main.find(isListWay);
   const spec = entry.kind === "token" ? tokenApp(entry.id) : undefined;
-  const twoOwnWays = !phoneApp() && spec !== undefined && spec.fields.length > 0 && !listing && apps.signsInItself(entry);
+  const twoOwnWays = !unread && !phoneApp() && spec !== undefined && spec.fields.length > 0 && !listing && apps.signsInItself(entry);
 
-  const signingIn = listing !== undefined && !listWay && connections.flow?.request.app === listing.id && connections.flow.step !== "connected";
+  const signingIn = !listWay && flow !== null;
   const signInLabel = t("tokenApps.signIn", { name: entry.label });
   const labelOf = (key: WayKey): string => {
     if (key === "sign-in") return signInLabel;
     if (key === "key") return t("connectApps.way.key");
     if (key === "none") return t("connectors.action.included");
-    const own: LocaleKey = entry.kind === "logins" ? "connectApps.way.vault" : spec ? (apps.signsInItself(entry) ? "connectApps.way.device" : "connectApps.way.token")
+    const own: LocaleKey = entry.kind === "logins" ? "connectApps.way.vault" : spec && !apps.signsInItself(entry) ? "connectApps.way.token" : spec && !entry.ownCardInOneClick ? "connectApps.way.device"
       : entry.id === GMAIL ? "connectApps.way.appPassword" : "connectApps.way.builtIn";
     return t(own);
   };
@@ -88,9 +93,9 @@ export function AppPage({ entry, apps, compact, ownCard }: {
       </div>
     );
   };
+  const how: OwnCardHow = { tokenFirst, say: setResult };
   const device = useOtherDevice()?.id;
-  const home = useHome();
-  const nearBots = home === null ? state.bots.filter((bot) => bot.device?.id === device) : state.bots;
+  const nearBots = ownBotsOnly ? state.bots.filter((bot) => bot.device?.id === device) : state.bots;
   const bots = (service: string) => botsUsingService(nearBots, state.instances, service);
   const usedBy = listing && connections.isConnected(listing.id) ? bots(listing.id).map((bot) => bot.name) : [];
 
@@ -103,19 +108,29 @@ export function AppPage({ entry, apps, compact, ownCard }: {
           <p>{aboutOf(entry, accounts.length)}</p>
         </div>
       </header>
+      {unread && unreadCard}
       {main.map((key) => {
-        if (key === "own") return <div key={key}>{ownCard(entry, { tokenFirst })}</div>;
+        if (key === "own") return <div key={key}>{ownCard(entry, how)}</div>;
         if (key === "remote") {
           return vendor && vendorAccounts.length > 0 && vendor.auth !== "none"
             ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={nearBots.filter((bot) => !bot.hidden)} busy={remote.busy[vendor.id] === true}
-              onReconnect={(server) => void remote.connect(vendor, { server })} onAdd={(account) => void remote.connect(vendor, { account })} onDisconnect={remote.disconnect} />
-            : vendorAccounts.length > 0 ? <Group key={key} title={t("connectApps.accounts")}><ActionRow name={t("apps.connected")} hint={t("connectApps.remote.open", { name: entry.label })} /></Group>
+              onReconnect={(server) => void remote.connect(vendor, { server })} onAdd={(account) => void remote.connect(vendor, { account })}
+              onCancel={() => remote.cancel(vendor.id)} onDisconnect={remote.disconnect} onGone={setResult} />
+            : vendorAccounts.length > 0 ? (
+              <Group key={key} title={t("connectApps.accounts")}>
+                {vendorAccounts.map(({ name: server }) => (
+                  <AccountRow key={server} data-remote-account={server} name={t("apps.connected")} hint={t("connectApps.remote.open", { name: entry.label })} leaving={t("connectApps.account.leaving.last")}
+                    disconnectLabel={t("tokenApps.disconnect", { name: entry.label })} onDisconnect={() => remote.disconnect(server)} />
+                ))}
+              </Group>
+            )
               : <Group key={key}><RemoteConnect entry={entry} apps={apps} /></Group>;
         }
         if (key !== listWay || !listing) return null;
-        return accounts.length > 0 ? <ListAccounts key={key} listing={listing} accounts={accounts} bots={bots(listing.id)} connections={connections} />
+        return accounts.length > 0 ? <ListAccounts key={key} listing={listing} accounts={accounts} bots={bots(listing.id)} connections={connections} onGone={setResult} />
           : <Group key={key} data-connect=""><ConnectWay listing={listing} way={key} connections={connections} /></Group>;
       })}
+      {result && <p className="ca-foot" role="status" data-result="">{result}</p>}
       {(listing || entry.id === EMAIL) && <AppAbilities app={listing?.id ?? entry.id} name={entry.label} />}
       {(others.length > 0 || twoOwnWays) && (
         <Fold label={t("connectApps.otherWays")} forced={signingIn} data-other-ways="">
@@ -129,7 +144,7 @@ export function AppPage({ entry, apps, compact, ownCard }: {
           )}
         </Fold>
       )}
-      {picked === "own" && others.includes("own") && ownCard(entry, { tokenFirst })}
+      {picked === "own" && others.includes("own") && ownCard(entry, how)}
       <Foot website={entry.website} usedBy={usedBy} />
     </div>
   );

@@ -116,7 +116,7 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { renameItem.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    const input = host.querySelector<HTMLInputElement>("[data-rename-place-input]")!;
+    const input = host.querySelector<HTMLInputElement>("[data-name-input]")!;
     expect(input).not.toBeNull();
     expect(input.value).toBe("MacBook-Pro-Karol-3.local");
 
@@ -125,7 +125,7 @@ describe("Settings Computers row 3-dots menu", () => {
       setter.call(input, "Karol's MacBook");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const save = host.querySelector<HTMLButtonElement>("[data-rename-place-save]")!;
+    const save = host.querySelector<HTMLButtonElement>("[data-name-save]")!;
     await act(async () => { save.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
@@ -175,8 +175,8 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
     await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-label='Clear name']")!.click(); });
-    const input = host.querySelector<HTMLInputElement>("[data-rename-place-input]")!;
-    const save = host.querySelector<HTMLButtonElement>("[data-rename-place-save]")!;
+    const input = host.querySelector<HTMLInputElement>("[data-name-input]")!;
+    const save = host.querySelector<HTMLButtonElement>("[data-name-save]")!;
     expect(input.value).toBe("");
     expect(save.disabled).toBe(true);
   });
@@ -234,7 +234,7 @@ describe("Settings Computers row 3-dots menu", () => {
       title: "Rename",
       fields: [expect.objectContaining({ id: "name", value: "Studio Mac", required: true })],
     }));
-    expect(host.querySelector("[data-rename-place-input]")).toBeNull();
+    expect(host.querySelector("[data-name-input]")).toBeNull();
     expect(host.querySelector("[data-testid='mobile-place']")?.textContent).toContain("Renamed Mac");
 
     choice = "remove";

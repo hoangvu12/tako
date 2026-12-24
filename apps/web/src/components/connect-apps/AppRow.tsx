@@ -22,6 +22,7 @@ export interface PillAction extends Omit<ButtonHTMLAttributes<HTMLButtonElement>
   label: string;
   widthReservedFor?: readonly string[];
   tone?: "primary" | "danger" | "quiet";
+  [mark: `data-${string}`]: string | undefined;
 }
 
 export function Pill({ label, widthReservedFor = [], tone, ...button }: PillAction) {

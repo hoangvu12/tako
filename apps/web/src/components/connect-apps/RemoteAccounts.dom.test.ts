@@ -23,13 +23,13 @@ const type = (input: HTMLInputElement, value: string) => {
 };
 
 let choices: AccountChoices = { defaults: {}, bots: {} };
-const calls = { reconnect: [] as string[], add: [] as string[] };
+const calls = { reconnect: [] as string[], add: [] as string[], cancelled: 0 };
 const bot = (id: string, name: string, patch: Partial<Bot> = {}) => ({ id, name, ...patch }) as Bot;
 
-async function mount(accounts: RemoteAccount[], bots = [bot("nova", "Nova")]) {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
+async function mount(accounts: RemoteAccount[], bots = [bot("nova", "Nova")], busy = false) {
+  root ??= createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => {
-    root!.render(createElement(RemoteAccounts, { appId: "notion", name: "Notion", accounts, bots, busy: false,
+    root!.render(createElement(RemoteAccounts, { appId: "notion", name: "Notion", accounts, bots, busy, onGone: () => {}, onCancel: () => { calls.cancelled += 1; },
       onReconnect: (server) => calls.reconnect.push(server), onAdd: (account) => calls.add.push(account), onDisconnect: async () => {} }));
   });
   await flush();
@@ -39,6 +39,7 @@ beforeEach(() => {
   choices = { defaults: {}, bots: {} };
   calls.reconnect = [];
   calls.add = [];
+  calls.cancelled = 0;
   fixture.api.mockReset();
   fixture.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
     if (init?.method === "PUT") {
@@ -68,6 +69,24 @@ describe("a vendor app's accounts", () => {
     expect(calls.reconnect).toEqual(["notion"]);
   });
 
+  it("can end a sign-in that is waiting for the browser, in the row it was started from", async () => {
+    const accounts = [{ name: "notion", signedIn: false, stale: true }, { name: "notion-2", account: "Work", signedIn: true, stale: false }];
+    await mount(accounts);
+    await act(async () => { button("Sign in again to Notion as Notion")!.click(); });
+    await mount(accounts, undefined, true);
+    expect(document.querySelector("[data-remote-account='notion']")?.textContent).toContain("Waiting for Notion");
+    await act(async () => { button("Cancel")!.click(); });
+    expect(calls.cancelled).toBe(1);
+  });
+
+  it("can end the sign-in of one more account, which waits after the others", async () => {
+    await mount([{ name: "notion", signedIn: true, stale: false }], undefined, true);
+    expect(document.querySelector("[data-remote-account='notion']")?.textContent).not.toContain("Waiting");
+    expect(document.querySelector("[data-accounts]")?.textContent).toContain("Waiting for Notion");
+    await act(async () => { button("Cancel")!.click(); });
+    expect(calls.cancelled).toBe(1);
+  });
+
   it("adds another account by name, keeping the first as every bot's own", async () => {
     await mount([{ name: "notion", signedIn: true, stale: false }]);
     await act(async () => { document.querySelector<HTMLButtonElement>("[data-add-account]")!.click(); });
@@ -95,5 +114,6 @@ describe("a vendor app's accounts", () => {
       [bot("nova", "Nova"), bot("juniper", "Juniper", { deviceOffline: true })]);
     expect(document.body.textContent).toContain("laptop-c can't be reached, so this may be incomplete.");
     expect([pick("Nova").disabled, pick("Juniper").disabled]).toEqual([false, true]);
+    expect(pick("Juniper").textContent, "its pick is not known, so none is claimed").toBe("Offline");
   });
 });

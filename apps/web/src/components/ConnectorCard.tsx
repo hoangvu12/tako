@@ -121,7 +121,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
     setLocalError(null);
     if (!listing) { openApp(); return; }
     if (!connectsInOneClick(listing)) { setFilling(true); return; }
-    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) }, device);
+    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}), ...(connector.account ? { replaces: connector.account } : {}) }, device);
     if (!started) notSent(() => {});
   };
 

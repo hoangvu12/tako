@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
+import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -18,7 +18,6 @@ import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../co
 import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease, spring } from "../motion";
-import { WorkingDots } from "@/components/WorkingIndicator";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
 import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
@@ -26,7 +25,7 @@ import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
 import { useNativePush } from "../chrome";
 import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
-import { SheetPush, useSheetPushSettled } from "../SheetPush";
+import { SheetPush } from "../SheetPush";
 import { NavStack } from "../NavStack";
 import { useSystemControl } from "@/lib/system-control";
 import { AboutYouPage } from "./AboutYouPage";
@@ -36,6 +35,7 @@ import { RoutinesSheet } from "./RoutinesSheet";
 import { openConnectApps } from "@/components/connect-apps/open";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmPage } from "./ConfirmPage";
+import { NamePage } from "./NamePage";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
@@ -113,7 +113,8 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
-    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <RenamePlacePage key={shownPage.place.key} place={shownPage.place}
+    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <NamePage key={shownPage.place.key} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
+      value={shownPage.place.name} maxLength={60} action={t("mobile.settings.save")} errorMessage={t("mobile.settings.renamePlaceError", { name: shownPage.place.name })}
       onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok; }} onCancel={pop} />
     : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.key} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
       body={removeCopy.body} action={t("mobile.settings.removeComputerAction")} errorMessage={t("mobile.settings.removePlaceError", { name: removeTarget.name })}
@@ -351,80 +352,6 @@ function LanguagePage() {
           </button>
         ))}
       </SettingsSection>
-    </Sheet>
-  );
-}
-
-function RenamePlacePage({ place, onSave, onCancel }: { place: Place; onSave: (name: string) => Promise<boolean>; onCancel: () => void }) {
-  const [name, setName] = useState(place.name);
-  const [working, setWorking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const nameId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const settled = useSheetPushSettled();
-  const trimmed = name.trim();
-  useEffect(() => {
-    if (!settled) return;
-    inputRef.current?.focus({ preventScroll: true });
-  }, [settled]);
-  const cancel = () => {
-    inputRef.current?.blur();
-    onCancel();
-  };
-  const save = async () => {
-    if (working || !trimmed) return;
-    if (trimmed === place.name) { cancel(); return; }
-    setWorking(true);
-    setFailed(false);
-    haptic("tap");
-    const ok = await onSave(trimmed).catch(() => false);
-    if (!ok) { haptic("error"); setFailed(true); setWorking(false); return; }
-    inputRef.current?.blur();
-    haptic("success");
-  };
-  return (
-    <Sheet open onClose={working ? () => {} : cancel} title={t("mobile.settings.renamePlace")}>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <SettingsSection card title={t("mobile.settings.placeName")}>
-          <div className="flex min-h-[52px] items-center gap-2 px-4 py-2">
-            <input
-              ref={inputRef}
-              id={nameId}
-              type="text"
-              data-rename-place-input=""
-              aria-label={t("mobile.settings.placeName")}
-              autoComplete="off"
-              enterKeyHint="done"
-              maxLength={60}
-              disabled={working}
-              value={name}
-              placeholder={t("mobile.settings.placeNamePlaceholder")}
-              onChange={(event) => { setName(event.target.value); setFailed(false); }}
-              className="min-h-9 min-w-0 flex-1 border-0 bg-transparent text-[17px] font-medium text-ink outline-none placeholder:text-ink-tertiary"
-            />
-            {name.length > 0 && !working && (
-              <button
-                type="button"
-                data-no-press=""
-                aria-label={t("mobile.settings.clearName")}
-                onClick={() => { setName(""); setFailed(false); inputRef.current?.focus(); }}
-                className="mobile-press flex size-7 shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-ink-secondary"
-              >
-                <X size={14} aria-hidden />
-              </button>
-            )}
-          </div>
-        </SettingsSection>
-        <div className="px-4 pt-4" aria-busy={working}>
-          {failed && <p role="alert" className="mb-3 px-1 text-[14px] leading-5 text-danger">{t("mobile.settings.renamePlaceError", { name: place.name })}</p>}
-          <div className="flex gap-2">
-            <button type="button" disabled={working} onClick={cancel} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink/[0.06] px-4 text-[15px] font-semibold text-ink">{t("mobile.settings.cancel")}</button>
-            <button type="submit" data-rename-place-save="" disabled={working || !trimmed} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-app disabled:opacity-40">
-              {working ? <WorkingDots size={4} /> : t("mobile.settings.save")}
-            </button>
-          </div>
-        </div>
-      </form>
     </Sheet>
   );
 }

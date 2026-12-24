@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
+import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { setLocale } from "@/lib/i18n";
 import { ConnectorCard } from "./ConnectorCard";
 
@@ -21,14 +22,15 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path.endsWith("/api/connectors/apps")) return Response.json(listings);
-    if (!path.endsWith("/key")) return Response.json({ connected: false });
+    if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
     sent.push({ path, body: JSON.parse(String(init?.body)) });
+    if (path.endsWith("/sign-in")) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
     return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ account: { id: "a1", app: "imap", label: "shop", way: "key", connectedAt: 1 } });
   });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => { cancelAppSignIn(); root.unmount(); }); host.remove(); vi.unstubAllGlobals(); });
 
 async function show(slug: string, label: string, connector: Partial<NonNullable<Message["connector"]>> = {}) {
   const message: Message = { id: slug, role: "bot", kind: "connector", at: 1,
@@ -66,6 +68,13 @@ it("takes a mailbox's server and password in the card, for the account the bot n
 it("says that Gmail's sign-in opens in the browser", async () => {
   await show("gmail", "Gmail");
   expect(host.textContent).toContain("Opens Gmail's sign-in in your browser.");
+});
+
+it("signs in again in the place of the account that stopped working, not to one more", async () => {
+  vi.stubGlobal("open", () => null);
+  await show("gmail", "Gmail", { alias: "shop", account: "a7" });
+  await press("Connect");
+  expect(sent).toEqual([{ path: "/api/connectors/apps/gmail/sign-in", body: { label: "shop", replaces: "a7" } }]);
 });
 
 it("names the account once connected, unless it only repeats the app", async () => {

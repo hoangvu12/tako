@@ -102,9 +102,10 @@ export interface HostedCardsProps {
 
 /** `hostedCards`: render the one-click card of each hosted MCP app (one instance, one server load, one sign-in at a time)
  * instead of the server list. `hideHosted`: leave hosted apps' servers out of the list, since their cards show them. */
-export function McpServersPanel({ hostedCards, hideHosted = false }: {
+export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false }: {
   hostedCards?: HostedCardsProps;
   hideHosted?: boolean;
+  noNew?: boolean;
 } = {}) {
   const { state: store, dispatch } = useStore();
   const request = useDeviceApi();
@@ -582,7 +583,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false }: {
               <RefreshCw size={13} aria-hidden="true" />
             </button>
             <button type="button" className="ui-button"
-              disabled={busy !== null}
+              disabled={busy !== null || noNew}
               onClick={() => openEditor("new")}>
               {t("apps.mcp.add")}
             </button>
@@ -596,6 +597,12 @@ export function McpServersPanel({ hostedCards, hideHosted = false }: {
             && (auth === "needs-sign-in" || result?.auth === "required" || ((Boolean(hosted) || Boolean(server.oauth)) && auth !== "signed-in"));
           const where = server.runsOn ? t("mcp.runsOn", { computer: server.runsOn.label })
               : isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ");
+          const keys = isRemoteMcpListing(server) ? server.headerKeys : server.envKeys;
+          const oauth = isRemoteMcpListing(server) && server.oauth;
+          const saved = [
+            keys.length > 0 && t(isRemoteMcpListing(server) ? "mcp.headersSaved" : "mcp.secretsSaved", { keys: keys.join(", ") }),
+            oauth && t(oauth.clientSecretConfigured ? "mcp.oauth.savedWithSecret" : "mcp.oauth.saved", { clientId: oauth.clientId }),
+          ].filter((line): line is string => Boolean(line));
           const underTest = testing.has(server.name);
           const locked = busy !== null || signingIn !== null || underTest;
           const signInWord = hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn");
@@ -614,7 +621,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false }: {
             <div key={server.name} data-hosted-server={hosted?.id} className={cn(rowCls, "flex-col items-stretch gap-0")}>
               <div data-panel-row={`mcp:${server.name}`} className="flex min-h-[30px] items-center gap-x-4 gap-y-2 max-sm:flex-wrap">
                 <RowText title={<>{hosted ? hosted.label : server.name}{auth && <span className="text-ink-secondary"> · {t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}{server.bot && <span data-mcp-own-bot className="text-ink-secondary"> · {t("mcp.onlyFor", { bot: botName(server.bot) })}</span>}{server.offFor?.length ? <span className="text-ink-secondary"> · {t("mcp.offFor", { bots: server.offFor.map(botName).join(", ") })}</span> : null}</>}
-                  hint={said || <span className="block truncate">{where}</span>} />
+                  hint={<>{said || <span className="block truncate">{where}</span>}{saved.map((line) => <span key={line} className="block truncate" title={line}>{line}</span>)}</>} />
                 <div className="flex shrink-0 items-center gap-2 max-sm:shrink max-sm:basis-full max-sm:flex-wrap max-sm:justify-end">
                   {fix && (
                     <button type="button" disabled={locked} className="ui-button"

@@ -26,7 +26,7 @@ export function EmailServerInputs({ value, onChange, className }: { value: Email
   );
 }
 
-export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailboxes; gmailOnly?: boolean }) {
+export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Mailboxes; say: (result: string | null) => void; gmailOnly?: boolean }) {
   const { status, failed, reload, show } = mailboxes;
   const request = useDeviceApi();
   const [adding, setAdding] = useState(false);
@@ -36,13 +36,15 @@ export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailbox
   const [server, setServer] = useState<EmailServerFields>({});
   const [needsServer, setNeedsServer] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const passwordLabel = t(gmailOnly ? "connectApps.way.appPassword" : "email.password");
 
   const connect = async () => {
     if (busy) return;
+    const missing = !address.trim() ? t("email.address") : !password ? passwordLabel : null;
+    if (missing) { setError(t("connectApps.field.required", { field: missing })); return; }
     setBusy(true);
     setError(null);
-    setDone(null);
+    say(null);
     try {
       const answer = await request<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ address: address.trim(), password, ...server }) });
       if (!answer.ok) {
@@ -55,7 +57,7 @@ export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailbox
       setNeedsServer(false);
       setServer({});
       setAddress("");
-      setDone(t(answer.sending.ok ? "email.connected" : "email.connectedNoSending", { count: answer.inbox.messages }));
+      say(t(answer.sending.ok ? "email.connected" : "email.connectedNoSending", { count: answer.inbox.messages }));
       await reload();
     } catch (cause) {
       setError(friendlyError(cause));
@@ -81,9 +83,9 @@ export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailbox
           {accounts.map((account) => (
             <AccountRow key={account.address} name={account.address} hint={account.problem ?? t(account.smtpHost ? "connectApps.email.readsAndSends" : "connectApps.email.readsOnly")}
               tone={account.problem || !account.smtpHost ? "warn" : undefined} leaving={t("connectApps.email.leaving")} disconnectLabel={t("email.disconnect", { address: account.address })}
-              onDisconnect={async () => { setDone(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
+              onDisconnect={async () => { say(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
           ))}
-          {!adding && <AddRow name={t("email.addAnother")} hint={t("connectApps.email.count", { count: status.accounts.length, max: EMAIL_ACCOUNTS_MAX })} busy={full} onAdd={() => { setAdding(true); setError(null); setDone(null); }} />}
+          {!adding && <AddRow name={t("email.addAnother")} hint={t("connectApps.email.count", { count: status.accounts.length, max: EMAIL_ACCOUNTS_MAX })} busy={full} onAdd={() => { setAdding(true); setError(null); say(null); }} />}
         </Group>
       )}
       {formShown && (
@@ -91,7 +93,7 @@ export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailbox
           <form data-email-form="" onSubmit={(event) => { event.preventDefault(); void connect(); }}>
             <div className="ca-form">
               <FormField label={t("email.address")} type="email" dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} />
-              <FormField label={t(gmailOnly ? "connectApps.way.appPassword" : "email.password")} type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
+              <FormField label={passwordLabel} type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
               {needsServer && <div className="ca-form-field"><EmailServerInputs value={server} onChange={setServer} className="ca-input" /></div>}
               {!needsServer && !gmailOnly && <button type="button" className="ca-link" onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</button>}
             </div>
@@ -99,7 +101,6 @@ export function EmailCard({ mailboxes, gmailOnly = false }: { mailboxes: Mailbox
           </form>
         </Group>
       )}
-      {done && <p className="ca-foot" role="status">{done}</p>}
     </div>
   );
 }
