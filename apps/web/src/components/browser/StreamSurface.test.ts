@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { PreviewStreamControl, PreviewStreamEvents, PreviewStreamInput } from "@/lib/browser-stream-client";
-import { controlPill } from "./ChromeRow";
 import { letterbox, mapToPage, mapToSurface, StreamSurface } from "./StreamSurface";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,8 +49,7 @@ async function mount(props: Partial<Parameters<typeof StreamSurface>[0]> = {}) {
   const client = { send: vi.fn<(message: PreviewStreamInput) => boolean>(() => true), stop: vi.fn() };
   let events!: PreviewStreamEvents;
   const connect = vi.fn((_target: unknown, handlers: PreviewStreamEvents) => { events = handlers; return client; });
-  const onLeave = vi.fn();
-  await act(async () => root.render(createElement(StreamSurface, { connect, input, onLeave, ...props })));
+  await act(async () => root.render(createElement(StreamSurface, { connect, input, ...props })));
   await flush();
   const canvas = host.querySelector("canvas")!;
   const page = host.querySelector("textarea")!;
@@ -64,7 +62,7 @@ async function mount(props: Partial<Parameters<typeof StreamSurface>[0]> = {}) {
     });
     await flush();
   };
-  return { input, client, connect, onLeave, canvas, page, show, events: () => events };
+  return { input, client, connect, canvas, page, show, events: () => events };
 }
 
 const pointer = (canvas: HTMLCanvasElement, type: string, x: number, y: number) => act(async () => {
@@ -132,15 +130,14 @@ describe("the picture and the page", () => {
   });
 
   it("returns to the app's controls on Shift+Escape, and keeps Escape alone in the page", async () => {
-    const { input, onLeave, page, show } = await mount();
+    const { input, page, show } = await mount();
     await show(control("you"));
     page.focus();
     await act(async () => { page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); });
     expect(input).toHaveBeenCalledWith(expect.objectContaining({ type: "key", action: "down", key: "Escape" }));
-    expect(onLeave).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(page);
     input.mockClear();
     await act(async () => { page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", shiftKey: true, bubbles: true })); });
-    expect(onLeave).toHaveBeenCalledOnce();
     expect(input).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(page);
   });
@@ -262,19 +259,5 @@ describe("what the page asks of the person", () => {
     expect(cursor.style.transform).toMatch(/translateX\(800px\) translateY\(500px\)/);
     await show(control("you"));
     expect(host.querySelector("[data-agent-cursor]")).toBeNull();
-  });
-});
-
-describe("who has the browser", () => {
-  it("names each state from this viewer's side", () => {
-    expect(controlPill(false, null, "")).toBe("connecting");
-    expect(controlPill(false, null, "", true)).toBe("disconnected");
-    expect(controlPill(true, control("unclaimed"), "")).toBe("watching");
-    expect(controlPill(true, control("agent"), "")).toBe("bot");
-    expect(controlPill(true, control("you"), "")).toBe("yours");
-    expect(controlPill(true, control("another-viewer"), "")).toBe("elsewhere");
-    expect(controlPill(true, control("agent", { owned: true }), "")).toBe("held");
-    expect(controlPill(true, control("agent"), "pending")).toBe("taking");
-    expect(controlPill(true, control("agent"), "slow")).toBe("waiting");
   });
 });

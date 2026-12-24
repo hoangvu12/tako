@@ -14,7 +14,7 @@ export const viewportArgs = (size: PageSize): string[] => ["set", "viewport", St
  * busy page can pass the 5 MB that Claude's API (2026) takes for one image. */
 const ENLARGED_PICTURE = { format: "jpeg", quality: 80 } as const;
 
-/** agent-browser's live stream sends frames at the page's own size (0.37.0 ignores a size cap), and a frame of a page of
+/** agent-browser's live stream sends frames at the page's own size, and a frame of a page of
  * noise this large is about 2.8 MB of base64: a larger panel gets this many pixels in its shape, drawn larger. */
 export const MAX_PAGE_PIXELS = 1280 * 2560;
 

@@ -83,4 +83,10 @@ describe("the app's own lines", () => {
     expect(rows()).toEqual([{ name: expect.stringMatching(/^notice: Paused “Digest”/), event: { kind: "routine", state: "paused", name: "Digest", why: "„Digest“ pausiert." } }]);
     expect(JSON.stringify(sent)).toContain("„Digest“ pausiert.");
   });
+
+  it("says in the chat what happened to the person's computer the bot worked on", () => {
+    const { lines, thread, rows } = chat();
+    lines.computerTrouble(thread, "Workshop", "lost");
+    expect(rows()).toEqual([{ name: "notice: Lost contact with Workshop", event: { kind: "computer", state: "lost", name: "Workshop" } }]);
+  });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { browserRefusal } from "../browser-refusals.ts";
 import { CarriedRefs, carriedRefMissing, refsOf, translateRefs } from "./agent-browser-refs.ts";
 
-/** agent-browser 0.37's snapshot answer, shaped as its MCP server returns it. */
+/** agent-browser 0.45.1's snapshot answer, shaped as its MCP server returns it. */
 function snapshot(lines: Array<[string, string, string]>) {
   const text = lines.map(([ref, role, name]) => `- ${role} ${JSON.stringify(name)} [ref=${ref}]`).join("\n");
   const refs = Object.fromEntries(lines.map(([ref, role, name]) => [ref, { role, name }]));

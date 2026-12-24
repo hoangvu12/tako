@@ -70,7 +70,7 @@ try {
   assert.notEqual(leases[0].target.display, leases[1].target.display);
   assert.notEqual(leases[0].target.chromiumProfile, leases[1].target.chromiumProfile);
   const app = async (target, flow) => {
-    const binary = process.env.DUSK_AGENT_BROWSER_PATH || join(root, ".dusk-scratch", "verify-tools", "tools", "agent-browser", "0.37.0", "agent-browser");
+    const binary = process.env.DUSK_AGENT_BROWSER_PATH || join(root, ".dusk-scratch", "verify-tools", "tools", "agent-browser", "0.45.1", "agent-browser");
     const home = join(evidence, `home-${flow.tag}`);
     const relay = await boxChromeRelay(() => spawn("docker", boxChromeExecArgs(container, target), { stdio: ["pipe", "pipe", "ignore"] }));
     try {

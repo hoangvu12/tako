@@ -4,7 +4,7 @@ import { refusedSignInNote, refusesAutomatedSignIn } from "./browser/agent-brows
 import { withDialogTool } from "./browser-relayed-tools.ts";
 import { BrowserRuntime, type BrowserSpawnSpec } from "./browser-runtime.ts";
 
-// agent-browser 0.37.0 as seen against real sites: tab_new answers before the tab has left about:blank, an open the site
+// agent-browser 0.45.1 as seen against real sites: tab_new answers before the tab has left about:blank, an open the site
 // answers 4xx/5xx fails with net::ERR_HTTP_RESPONSE_CODE_FAILURE and one whose page never fires load times out, although
 // the page is showing in both, and a snapshot narrowed to a missing element is an error.
 const FAKE = `
@@ -21,7 +21,7 @@ lines.on('line', (line) => {
   if (name === 'agent_browser_tab_new') { setTimeout(() => { url = args.url; }, 400); return send(m.id, text(args.url)); }
   if (name === 'agent_browser_get_url') return send(m.id, text(url));
   if (name === 'agent_browser_open' && args.url === 'https://walled.test/') { url = args.url; return send(m.id, text('Navigation failed: net::ERR_HTTP_RESPONSE_CODE_FAILURE', true)); }
-  if (name === 'agent_browser_open' && args.url === 'https://heavy.test/') { url = args.url; return send(m.id, text('Operation timed out. The page may still be loading or the element may not exist.', true)); }
+  if (name === 'agent_browser_open' && args.url === 'https://heavy.test/') { url = args.url; return send(m.id, text("Timed out after 25000ms waiting for load state 'load'", true)); }
   if (name === 'agent_browser_open') { url = args.url; return send(m.id, text('Opened')); }
   if (name === 'agent_browser_snapshot' && args.selector) return send(m.id, text("Selector '" + args.selector + "' did not match any element", true));
   if (name === 'agent_browser_snapshot') return send(m.id, text(url === 'about:blank' ? '' : '- heading "' + url + '" [ref=e1]'));

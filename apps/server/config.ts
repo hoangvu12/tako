@@ -601,10 +601,9 @@ export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boo
   return Boolean(env.DUSK_AGENT_BROWSER_PATH?.trim());
 }
 
-export function builtInBrowserEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = process.env): boolean {
-  return cfg.features?.browser !== false && builtInBrowserOffered(env);
-}
+export const browserToolsEnabled = (cfg: AppConfig): boolean => cfg.features?.browser !== false;
 
+export const builtInBrowserEnabled = (cfg: AppConfig, env = process.env): boolean => browserToolsEnabled(cfg) && builtInBrowserOffered(env);
 
 export function engineLaunches(configs: InstanceConfigMap, env: Record<string, string | undefined> = process.env): Record<string, unknown> {
   return Object.fromEntries(Object.entries(configs).map(([id, entry]) =>

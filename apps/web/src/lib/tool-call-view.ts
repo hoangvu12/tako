@@ -1,6 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { computerStep } from "@/lib/computer-step";
 import { toolStepLabel } from "@/lib/tool-step-label";
 import { isCancelledToolOutput } from "../../../../packages/shared/tool-cancel";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
@@ -59,6 +60,7 @@ const NAMES: Record<string, CallKind> = {
   websearch: "web", web_search: "web", search_web: "web", web_search_many: "web", x_search: "web", session_search: "search",
   webfetch: "fetch", web_fetch: "fetch", fetch: "fetch", read_url_content: "fetch", open_url: "fetch",
   screenshot: "screen", computer_screenshot: "screen", click: "screen", type_text: "screen", press_key: "screen", scroll: "screen", computer_batch: "screen",
+  desktop_observe: "screen", desktop_act: "screen", run_script: "screen",
   todowrite: "plan", update_plan: "plan",
   task: "agent", agent: "agent", invoke_subagent: "agent", manage_subagents: "agent", browser_subagent: "agent",
   think: "think",
@@ -166,7 +168,7 @@ const BROWSER_VERBS: Record<BrowserAction, [LocaleKey, LocaleKey]> = {
   other: ["advanced.verb.browser.running", "advanced.verb.browser.done"],
 };
 
-const tense = (keys: [LocaleKey, LocaleKey], state: CallState) => t(keys[state === "running" ? 0 : 1]);
+const tense = (keys: readonly [LocaleKey, LocaleKey], state: CallState) => t(keys[state === "running" ? 0 : 1]);
 
 export function callState(tool: Pick<Tool, "ok" | "output">, live: boolean): CallState {
   if (isCancelledToolOutput(tool.ok, tool.output)) return "stopped";
@@ -231,6 +233,8 @@ export function callView(tool: Tool, live = false): CallView {
     }
     case "browser":
     case "screen": {
+      const step = computerStep(bare, fields);
+      if (step) return { ...base, verb: tense(step.verb, state), target: step.target && (step.typed ? `"${clip(step.target, 40)}"` : clip(step.target, 50)) };
       const action = browserAction(bare);
       const url = field(fields, "url", "href");
       const said = field(fields, "text", "value", "key", "keys");

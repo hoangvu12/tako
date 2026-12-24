@@ -290,7 +290,7 @@ describe("the line a moved conversation shows", () => {
     expect(computerEngineMoveText({ scope: "conversation", cloud: false, noComputer: "pin", askNow: false }, "Scout", "Mistral")).toBe(
       "This conversation now uses Mistral. The Computer choice in the model list was removed. Mistral can't use a desktop, " +
       "so Scout can't reply here while this conversation is pinned to its cloud desktop. " +
-      "Choose a model that can use a desktop, or clear this conversation's place in the composer.");
+      "Choose a model that can use a desktop, or start a new conversation.");
   });
 
   it("tells the bot's open conversation on its own engine about the bot, not about itself", () => {

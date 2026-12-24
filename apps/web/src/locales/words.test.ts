@@ -16,7 +16,7 @@ const HARDCODED = [
   "apps/desktop/environments.cjs", "apps/desktop/main.mjs",
   "apps/web/src/components/DesktopWorkspaceSwitcher.tsx", "apps/web/src/components/ConnectedWorkspacesSettings.tsx",
   "apps/web/src/components/VoiceSettings.tsx", "apps/web/src/components/bot-settings/AccessSection.tsx",
-  "apps/web/src/components/BrowserPanel.tsx", "apps/web/src/lib/call-capability.ts", "apps/server/container-computer.ts",
+  "apps/web/src/lib/call-capability.ts", "apps/server/container-computer.ts",
 ];
 const RETIRED = [
   "hosted workspace", "Switch workspace", "Could not open workspaces", "Your workspaces", "Workspace address", "Connect workspace",

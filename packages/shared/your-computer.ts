@@ -21,7 +21,18 @@ export const YOUR_COMPUTER_WORDS = {
 
 export type YourComputerKey = keyof typeof YOUR_COMPUTER_WORDS;
 
-/** The card's tool name: no engine has a tool by this name, and "Always allow" is never offered for it. */
+const COMPUTER_QUESTION = {
+  "approval.computer.line": "{name} wants to use {computer}",
+  "approval.computer.detail": "It sees the screen and works in your apps and files.",
+} as const;
+
+export function computerQuestionText(name: string, computer: string): { title: string; subtitle: string } {
+  return {
+    title: COMPUTER_QUESTION["approval.computer.line"].replace("{name}", () => name).replace("{computer}", () => computer),
+    subtitle: COMPUTER_QUESTION["approval.computer.detail"],
+  };
+}
+
 export const YOUR_COMPUTER_TOOL = "use_your_computer";
 
 /** A failed turn's line starts with this when the desktop app's own driver is not ready; the app adds the permission fix. */

@@ -5,7 +5,7 @@ import { normalizeBrowserLiveMessage } from "./browser-live.ts";
 
 type Tab = { tabId: string; targetId: string; label: string | null; url: string; active: boolean };
 
-/** agent-browser 0.37's answers, shaped as its MCP server returns them. */
+/** agent-browser 0.45.1's answers, shaped as its MCP server returns them. */
 function engine(initial: Tab[] = []) {
   const tabs = [...initial];
   let next = tabs.length + 1;
@@ -101,7 +101,7 @@ describe("a conversation's own tabs", () => {
     const label = new ThreadTabs().labelNewTab("a", { url: "https://example.com/", label: "chat-b" }).label;
     expect(threadOfTabLabel(label)).toBe("a");
     const uuid = "21eddb13-14c0-4708-b5bb-bcdefd2e6b39", own = new ThreadTabs().labelNewTab(uuid, {}).label;
-    // the only labels agent-browser 0.37.0 accepts; anything else fails every new tab
+    // the only labels agent-browser 0.45.1 accepts; anything else fails every new tab
     expect(own).toMatch(/^[A-Za-z][A-Za-z0-9_-]*$/u);
     expect(threadOfTabLabel(own)).toBe(uuid);
   });

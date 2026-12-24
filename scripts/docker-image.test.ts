@@ -113,33 +113,26 @@ describe("container images", () => {
     expect(steps.slice(home).filter(step => step.op === "RUN")).toEqual([]);
   });
 
-  it.skipIf(process.platform === "win32")("keeps only agent-browser's native binary, and refuses when the command is not one", () => {
+  it.skipIf(process.platform === "win32")("refuses an agent-browser command that is not the native binary", () => {
     const { args } = browserRun();
     const start = args.indexOf("native=");
     const end = args.indexOf("&& agent-browser --version", start);
     expect(start).toBeGreaterThan(args.indexOf("agent-browser install"));
     expect(end).toBeGreaterThan(start);
-    const prune = args.slice(start, end);
-    const run = (target: string, elf = true) => {
+    const check = args.slice(start, end);
+    const status = (target: string, content: string) => {
       const root = mkdtempSync(join(tmpdir(), "dusk-agent-browser-"));
       temporaryDirectories.push(root);
       const bin = join(root, "lib/node_modules/agent-browser/bin");
       mkdirSync(bin, { recursive: true });
       mkdirSync(join(root, "bin"));
-      const names = ["agent-browser-darwin-arm64", "agent-browser-linux-arm64", "agent-browser-linux-musl-x64", "agent-browser-linux-x64", "agent-browser-win32-x64.exe", "agent-browser.js"];
-      for (const name of names) writeFileSync(join(bin, name), name === "agent-browser-linux-x64" && elf ? "\x7fELF\x02\x01" : "#!/usr/bin/env node\n", { mode: 0o755 });
+      writeFileSync(join(bin, target), content, { mode: 0o755 });
       symlinkSync(join(bin, target), join(root, "bin/agent-browser"));
-      const result = spawnSync("sh", ["-c", prune], { env: { PATH: `${join(root, "bin")}:/usr/bin:/bin` }, encoding: "utf8" });
-      return { status: result.status, left: readdirSync(bin).sort(), names };
+      return spawnSync("sh", ["-c", check], { env: { PATH: `${join(root, "bin")}:/usr/bin:/bin` }, encoding: "utf8" }).status;
     };
-    expect(run("agent-browser-linux-x64")).toMatchObject({ status: 0, left: ["agent-browser-linux-x64", "agent-browser.js"] });
-    // npm linking the JS wrapper instead must stop the build, not delete every native binary
-    const wrapper = run("agent-browser.js");
-    expect(wrapper.status).not.toBe(0);
-    expect(wrapper.left).toEqual(wrapper.names);
-    const script = run("agent-browser-linux-x64", false);
-    expect(script.status).not.toBe(0);
-    expect(script.left).toEqual(script.names);
+    expect(status("agent-browser-linux-x64", "\x7fELF\x02\x01")).toBe(0);
+    expect(status("agent-browser.js", "#!/usr/bin/env node\n")).not.toBe(0);
+    expect(status("agent-browser-linux-x64", "#!/usr/bin/env node\n")).not.toBe(0);
   });
 
   it("builds the server image for linux/arm64 too: the DuckDB tree and the browser follow the image's CPU", () => {

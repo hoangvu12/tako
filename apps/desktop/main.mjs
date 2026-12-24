@@ -31,7 +31,7 @@ import { bringToFront, windowToReveal } from "./single-instance.mjs";
 import { createWindowPlacement } from "./window-placement.mjs";
 import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TIMEOUT_MS, SERVER_LISTENING_GRACE_MS, SERVER_STARTING_GRACE_MS } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
-import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs";
+import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs"; import { addComputerUse, agentDesktopEnv } from "./computer-use/computer-use.mjs"; import { isInUseBar } from "./computer-use/bar.mjs";
 import { createBrowsersFlush, installSessionEndFlush } from "./browser-flush.mjs";
 import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHarnessProxy } from "./harness-proxy.mjs";
 import { waitForLocalStartup } from "./local-startup.mjs";
@@ -137,7 +137,7 @@ let desktopWorkspaceOwner = null;
 // a link with the old scheme opens like a new one
 process.argv.splice(0, process.argv.length, ...process.argv.map(fromLegacyLink));
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win) && !isInUseBar(win));
 }
 let pendingPackageInstallUrl = packageUrlFromCommandLine(process.argv);
 let pendingChatLink = chatLinkFromCommandLine(process.argv);
@@ -695,7 +695,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     DUSK_USER_DATA: app.getPath("userData"),
     DUSK_PREINSTALL_FREE_BACKUP: "1",
     DUSK_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
-    ...workspaceCredentialEnv(secureCredentials),
+    ...workspaceCredentialEnv(secureCredentials), ...agentDesktopEnv,
   };
   delete childEnv.DUSK_BROWSER_CONNECTION;
   delete childEnv.DUSK_SERVER_COMPILE_CACHE;
@@ -735,7 +735,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   let exited = null;
   proc.once("exit", (code) => {
     exited = { code, problem: stderrTail.problem() }; lastServerExit = exited;
-    trustedApprovalMode.rejectProcess(proc);
+    trustedApprovalMode.rejectProcess(proc); computerUse.serverExited();
     resolveServerExit();
     slog(`exited code=${exitCodeText(code)}${exited.problem ? `: ${exited.problem}` : ""}`);
   });
@@ -795,9 +795,9 @@ async function startDevServer() {
   devServer = createDevServerChild({
     fork: (entry, args, options) => utilityProcess.fork(entry, args, options),
     entry: path.join(root, "apps", "server", "dev-server.ts"),
-    env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir() },
+    env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
     port: SERVER_PORT,
-    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, isCurrent); },
+    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, isCurrent); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -2559,7 +2559,7 @@ ipcMain.handle("app-update:download", localOrAppPage("app-update:download", down
 desktopCommands.add("app-update/restart", restartToUpdate);
 desktopCommands.add("app-update/download", downloadUpdate);
 if (process.platform === "win32" && app.isPackaged) addFirewallCommands(desktopCommands);
-if (process.platform === "win32") addScreens(desktopCommands, { prefs: () => desktopPrefs, log: slog });
+if (process.platform === "win32") addScreens(desktopCommands, { prefs: () => desktopPrefs, log: slog }); const computerUse = addComputerUse(desktopCommands, { prefs: () => desktopPrefs, server: () => serverProc, log: slog });
 ipcMain.handle("app-update:open", localOrAppPage("app-update:open", () => { void shell.openExternal(releaseLinkOrDownloadPage(appUpdater?.state().manual?.url)); return true; }));
 ipcMain.handle("app-update:move", localOrAppPage("app-update:move", () => { try { return app.moveToApplicationsFolder(); } catch (error) { slog(`app update: could not move to Applications (${error instanceof Error ? error.message : String(error)})`); void shell.openExternal(DOWNLOAD_PAGE); return false; } }));
 ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (appUpdatedTo) { appUpdatedTo = null; tellAppUpdate(); } }));
@@ -2568,7 +2568,7 @@ ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (
 void app.whenReady().then(() => { companionWake.watchPower(powerMonitor); });
 void app.whenReady().then(() => installSessionEndFlush({ app, windows: () => BrowserWindow.getAllWindows(), powerMonitor, flusher: browsersFlush, quit: () => app.quit(), log: slog, onSessionEnd: () => { windowsSessionEnding = true; } }));
 app.on("before-quit", (e) => {
-  talk.close(); pointAndChat.close(); ambientSurfaces.close();
+  talk.close(); pointAndChat.close(); ambientSurfaces.close(); computerUse.appQuits();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
   ownServers.close();

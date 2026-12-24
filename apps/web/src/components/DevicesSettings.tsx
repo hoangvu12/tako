@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
@@ -7,73 +7,126 @@ import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { WireDevice } from "../../../../packages/shared/device-link";
 import type { ScreenSharing } from "../../../../packages/shared/screens";
-import { FormDialog, FormField, NavRow, NoteRow, SwitchRow } from "./ListRows";
+import { DeviceBots } from "./DeviceBots";
+import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { textFieldCls } from "./ui/GrokDialog";
 import { Laptop } from "../icons";
 
-const statusOf = (device: WireDevice) => device.unreachablePort !== undefined ? t("settings.devices.unreachable", { port: device.unreachablePort })
-  : t(device.self ? "settings.devices.thisDevice" : device.online ? "settings.devices.online" : "settings.devices.offline");
+const PAGE = "device:";
+export const deviceOnPage = (page: string | undefined) => (page?.startsWith(PAGE) ? page.slice(PAGE.length) : undefined);
+
+const unreachable = ({ unreachablePort }: WireDevice) => (unreachablePort === undefined ? undefined : t("settings.devices.unreachable", { port: unreachablePort }));
+const statusOf = (device: WireDevice) => unreachable(device)
+  ?? t(device.self ? "settings.devices.thisDevice" : device.online ? "settings.devices.online" : "settings.devices.offline");
 
 export function DevicesGroup() {
+  const { open } = useSubPage();
   const view = useDevices();
-  const [editing, setEditing] = useState<WireDevice | null>(null);
-  const [name, setName] = useState("");
-  const [alwaysOn, setAlwaysOn] = useState(false);
-  const [screenShared, setScreenShared] = useState<boolean>();
-  const [shareScreen, setShareScreen] = useState<boolean>();
-  const editingId = useRef<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   if (!view) return null;
-
-  const askSharing = (deviceId: string, change: Partial<ScreenSharing>) => api<ScreenSharing>(`/api/screens/${deviceId}/sharing`, { method: "POST", body: JSON.stringify(change) });
-  const edit = (device: WireDevice) => {
-    setEditing(device); setName(device.name); setAlwaysOn(device.alwaysOn); setError(null); setScreenShared(undefined); setShareScreen(undefined);
-    editingId.current = device.id;
-    if (device.platform === "win32") void askSharing(device.id, {}).then(({ on }) => { if (editingId.current === device.id) setScreenShared(on); }, () => {});
-  };
-  const close = () => { setEditing(null); editingId.current = null; };
-  async function save() {
-    if (!editing || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const saved = await api<WireDevice>(`/api/devices/${editing.id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), alwaysOn }) });
-      if (shareScreen !== undefined) {
-        const { on, saved: written } = await askSharing(editing.id, { on: shareScreen });
-        setScreenShared(on);
-        if (!written) return setError(t(on ? "settings.devices.screenSharedForNow" : "settings.devices.screenHiddenForNow", { name: editing.name }));
-      }
-      noteDevices({ ...view!, devices: view!.devices.map((device) => (device.id === saved.id ? saved : device)) });
-      close();
-    } catch (e) {
-      setError(t("settings.devices.saveError", { error: friendlyError(e) }));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
     <SettingsGroup label={t("settings.devices.title")} hint={t("settings.devices.hint")} block="devices">
       <SettingsRows>
         {view.devices.map((device) => (
           <NavRow key={device.id} data-device-row={device.id} icon={Laptop} title={device.name} hint={statusOf(device)}
-            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} disabled={!device.online} onClick={() => edit(device)} />
+            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => open(`${PAGE}${device.id}`, device.name)} />
         ))}
         {!view.tailnet && <NoteRow>{t("settings.devices.noTailscale")}</NoteRow>}
       </SettingsRows>
-      <AnimatePresence>{editing && (
-        <FormDialog key="device" data-panel-modal="device" title={editing.name} busy={saving} canSave={Boolean(name.trim())}
-          error={error ?? undefined} onSave={save} onClose={close}>
-          <FormField label={t("settings.devices.name")}>
-            <input autoFocus value={name} disabled={saving} maxLength={60} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
-          </FormField>
-          <SwitchRow title={t("settings.devices.alwaysOn")} hint={<span className="whitespace-normal">{t("settings.devices.alwaysOnHint")}</span>} checked={alwaysOn} disabled={saving} onChange={() => setAlwaysOn(!alwaysOn)} />
-          {screenShared !== undefined && <SwitchRow title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")} checked={shareScreen ?? screenShared}
-            disabled={saving} onChange={() => setShareScreen(!(shareScreen ?? screenShared))} />}
-        </FormDialog>
+    </SettingsGroup>
+  );
+}
+
+export function DevicePage({ deviceId }: { deviceId: string }) {
+  const { open } = useSubPage();
+  const view = useDevices();
+  const device = view?.devices.find(({ id }) => id === deviceId);
+  if (!view || !device) return null;
+  if (!device.online) return <DeviceBots device={device} unreachable={unreachable(device)} />;
+
+  async function change(settings: Partial<Pick<WireDevice, "name" | "alwaysOn">>) {
+    const saved = await api<WireDevice>(`/api/devices/${deviceId}`, { method: "PATCH", body: JSON.stringify(settings) });
+    noteDevices({ ...view!, devices: view!.devices.map((one) => (one.id === saved.id ? saved : one)) });
+    return saved;
+  }
+  return (
+    <>
+      <DeviceSettings device={device} change={change} onRenamed={(name) => open(`${PAGE}${deviceId}`, name)} />
+      <DeviceBots device={device} />
+    </>
+  );
+}
+
+const saveError = (error: unknown) => t("settings.devices.saveError", { error: friendlyError(error) });
+
+function DeviceSettings({ device, change, onRenamed }: {
+  device: WireDevice;
+  change: (settings: Partial<Pick<WireDevice, "name" | "alwaysOn">>) => Promise<WireDevice>;
+  onRenamed: (name: string) => void;
+}) {
+  const [naming, setNaming] = useState(false);
+  const [error, setError] = useState<string>();
+  return (
+    <SettingsGroup block="device">
+      <SettingsRows>
+        <NavRow data-panel-row="device-name" title={t("settings.devices.name")} value={device.name} onClick={() => setNaming(true)} />
+        <SwitchRow data-panel-row="device-always-on" title={t("settings.devices.alwaysOn")} hint={t("settings.devices.alwaysOnHint")} checked={device.alwaysOn}
+          onChange={() => { setError(undefined); change({ alwaysOn: !device.alwaysOn }).catch((failure) => setError(saveError(failure))); }} />
+        {device.platform === "win32" && <ShareScreenRow device={device} onError={setError} />}
+        {error && <NoteRow tone="danger">{error}</NoteRow>}
+      </SettingsRows>
+      <AnimatePresence>{naming && (
+        <NameDialog key="name" name={device.name} onClose={() => setNaming(false)} save={async (name) => onRenamed((await change({ name })).name)} />
       )}</AnimatePresence>
     </SettingsGroup>
+  );
+}
+
+const askSharing = (deviceId: string, change: Partial<ScreenSharing>) => api<ScreenSharing>(`/api/screens/${deviceId}/sharing`, { method: "POST", body: JSON.stringify(change) });
+
+function ShareScreenRow({ device, onError }: { device: WireDevice; onError: (error?: string) => void }) {
+  const [shared, setShared] = useState<boolean>();
+  useEffect(() => {
+    let live = true;
+    void askSharing(device.id, {}).then(({ on }) => { if (live) setShared(on); }, () => {});
+    return () => { live = false; };
+  }, [device.id]);
+  async function share() {
+    onError(undefined);
+    try {
+      const { on, saved } = await askSharing(device.id, { on: !shared });
+      setShared(on);
+      if (!saved) onError(t(on ? "settings.devices.screenSharedForNow" : "settings.devices.screenHiddenForNow", { name: device.name }));
+    } catch (failure) {
+      onError(saveError(failure));
+    }
+  }
+  return (
+    <SwitchRow data-panel-row="device-share" title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")}
+      checked={shared ?? false} disabled={shared === undefined} onChange={() => void share()} />
+  );
+}
+
+function NameDialog({ name: before, save, onClose }: { name: string; save: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState(before);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  async function submit() {
+    setSaving(true);
+    setError(undefined);
+    try {
+      await save(name.trim());
+      onClose();
+    } catch (failure) {
+      setError(saveError(failure));
+      setSaving(false);
+    }
+  }
+  return (
+    <FormDialog data-panel-modal="device" title={before} busy={saving} canSave={Boolean(name.trim())} error={error} onSave={submit} onClose={onClose}>
+      <FormField label={t("settings.devices.name")}>
+        <input autoFocus value={name} disabled={saving} maxLength={60} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
+      </FormField>
+    </FormDialog>
   );
 }

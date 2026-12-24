@@ -195,7 +195,7 @@ async function benchmark(count) {
       const appForm = async (target, recheck = false) => {
         const canonical = independentScreenTarget(target.botId, target.display, target.generation);
         const home = join(evidence, `home-${count}-${target.display}`);
-        const binary = process.env.DUSK_AGENT_BROWSER_PATH || join(root, ".dusk-scratch/verify-tools/tools/agent-browser/0.37.0/agent-browser");
+        const binary = process.env.DUSK_AGENT_BROWSER_PATH || join(root, ".dusk-scratch/verify-tools/tools/agent-browser/0.45.1/agent-browser");
         const relay = await boxChromeRelay(() => spawn("docker", boxChromeExecArgs(container, canonical), { stdio: ["pipe", "pipe", "ignore"] }));
         const transport = await connectMcp(container, canonical.socket);
         const started = performance.now();
