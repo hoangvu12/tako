@@ -39,6 +39,7 @@ jobs:
       - uses: ./src/.github/actions/nightly-tree
       - working-directory: src
         env:
+          DUSK_CDP_E2E: "1"
           DUSK_VITEST_E2E: all
           FILE: ${{ matrix.file }}
         run: node scripts/testing/repeat-listed.mjs "$FILE"
