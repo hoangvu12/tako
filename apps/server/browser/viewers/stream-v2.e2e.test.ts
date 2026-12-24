@@ -73,7 +73,7 @@ suite("the v2 stream on real Chrome", () => {
         answerFileChooser: (_browser, owner, chooser, paths) => real.service.answerFileChooser(target.session, owner, chooser, paths),
         download: (_browser, id) => real.service.download(target.session, id),
       },
-      browser: async (botId) => ({ botId, session: target.session, spec: { command: "dusk-cdp", args: [target.key], env: {} }, personsOwn: false }),
+      browser: async (botId) => ({ botId, session: target.session, spec: { command: "dusk-cdp", args: [target.key], env: {} } }),
       authorize: async () => null,
       current: () => true,
     });
@@ -210,34 +210,28 @@ suite("the v2 stream on real Chrome", () => {
     await holder.close();
   }, hostTimeout(90_000));
 
-  it("zooms a tab the person opens after zooming, so their click lands where they aim", async () => {
-    await opened("/zoom", STILL);
-    const client = await connect("width=1500&height=900&maxWidth=3000&maxHeight=1800");
+  it("lays a tab the person opens out at their narrow panel's tall page too, so their click lands where they aim", async () => {
+    await opened("/tall", STILL);
+    const client = await connect("width=400&height=700&maxWidth=800&maxHeight=1400");
     await takeControl(client);
-    await until(pageSize, same([1500, 900, 2]));
-    client.send({ type: "zoom", factor: 1.5 });
-    await until(pageSize, same([1000, 600, 3]));
-    const told = client.messages.filter((message) => message.type === "viewport").length;
-    client.send({ type: "tabNew", url: fx.page("/zoom-tab", REPORT) });
+    await until(pageSize, same([1280, 2240, 2]));
+    client.send({ type: "tabNew", url: fx.page("/tall-tab", REPORT) });
     await until(() => real.peek<string>(target, "document.title"), (title) => title === "report");
-    await until(pageSize, same([1000, 600, 3]));
-    await until(() => client.messages.filter((message) => message.type === "viewport").slice(told).at(-1), (message) => message?.width === 1000 && message.height === 600 && message.zoom === 1.5);
-    click(client, 500, 300);
-    expect(await until(() => real.peek<string>(target, "document.title"), (title) => title.startsWith("at "))).toBe("at 500,300 hit of 1000x600");
+    await until(pageSize, same([1280, 2240, 2]));
+    click(client, 640, 1120);
+    expect(await until(() => real.peek<string>(target, "document.title"), (title) => title.startsWith("at "))).toBe("at 640,1120 hit of 1280x2240");
     await client.close();
   }, hostTimeout(90_000));
 
-  it("plays the picture in picture of the person holding a zoomed page, whose smaller stills leave the zoom alone", async () => {
-    await opened("/pip", ANIMATED);
-    const panel = await connect("width=1500&height=900&maxWidth=3000&maxHeight=1800");
-    await takeControl(panel);
-    panel.send({ type: "zoom", factor: 1.5 });
-    await until(pageSize, same([1000, 600, 3]));
-    const pip = await connect("maxWidth=1280&maxHeight=1280&interactive=false");
-    await until(() => pip.frames.length, (count) => count >= 5);
+  it("shows a page taller than the screen in a small view too, whose smaller stills leave its size alone", async () => {
+    await opened("/small", ANIMATED);
+    const panel = await connect("width=400&height=700&maxWidth=800&maxHeight=1400");
+    await until(pageSize, same([1280, 2240, 2]));
+    const small = await connect("maxWidth=320&maxHeight=320&interactive=false");
+    await until(() => small.frames.length, (count) => count >= 5);
     await sleep(1_000);
-    expect(await pageSize()).toEqual([1000, 600, 3]);
-    await pip.close();
+    expect(await pageSize()).toEqual([1280, 2240, 2]);
+    await small.close();
     await panel.close();
   }, hostTimeout(90_000));
 
@@ -316,33 +310,21 @@ suite("the v2 stream on real Chrome", () => {
     expect(copied.text.trim()).toBe("copy these words");
     await client.close();
   }, hostTimeout(90_000));
-  it("keeps the panel's socket through an idle close and starts nothing by itself; the person's wake or the bot's next call shows the browser again", async () => {
+  it("keeps the panel's socket through an idle close and starts nothing by itself; the bot's next call shows the browser again", async () => {
     await opened("/still", STILL);
     const client = await connect("width=1200&height=800&maxWidth=2400&maxHeight=1600");
     await until(() => client.frames.length, (count) => count > 0);
-    const asleep = async () => {
-      const after = client.messages.length;
-      await sleep(60);
-      expect(await real.service.closeIdle(50)).toContain(target.key);
-      await client.next("asleep", after);
-      await sleep(1_000);
-      expect(client.socket.readyState).toBe(WebSocket.OPEN);
-      expect(real.service.profiles().find((profile) => profile.key === target.key)?.run).toBeNull();
-    };
-    const shown = async (wake: () => Promise<unknown>) => {
-      const after = client.messages.length;
-      const frames = client.frames.length;
-      await wake();
-      await client.next("awake", after);
-      await until(() => client.frames.length, (count) => count > frames);
-    };
-    await asleep();
-    await shown(async () => client.send({ type: "wake" }));
-    await asleep();
-    await shown(async () => {
-      const result = await real.call(target, "agent_browser_get_url");
-      expect(result.isError, real.text(result)).toBeUndefined();
-    });
+    const after = client.messages.length;
+    await sleep(60);
+    expect(await real.service.closeIdle(50)).toContain(target.key);
+    await client.next("asleep", after);
+    await sleep(1_000);
+    expect(client.socket.readyState).toBe(WebSocket.OPEN);
+    expect(real.service.profiles().find((profile) => profile.key === target.key)?.run).toBeNull();
+    const frames = client.frames.length;
+    const result = await real.call(target, "agent_browser_get_url");
+    expect(result.isError, real.text(result)).toBeUndefined();
+    await until(() => client.frames.length, (count) => count > frames);
     await client.close();
   }, hostTimeout(90_000));
 

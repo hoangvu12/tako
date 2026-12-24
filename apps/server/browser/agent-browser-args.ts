@@ -387,10 +387,5 @@ export async function newTabNavigated(url: () => Promise<string>, withinMs: numb
   while (Date.now() < until && /^(?:about:blank)?$/u.test(await url())) await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
-/** What the bot does when Google refuses sign-in in its browser: the person's own Chrome, never a workaround. */
-export function refusedSignInNote(myChrome: boolean): string {
-  const lead = "Google refuses every sign-in inside this automated browser, so do not retry it here.";
-  return myChrome
-    ? `${lead} On the person's own request Tako moves this sign-in to their own Chrome (My Chrome), asking them first unless they gave Full access; the line after this says what happened.`
-    : `${lead} Use a connected Google app (Gmail, Calendar, Drive) if one does the job; otherwise say in one plain line that Google blocks sign-in in the bot's browser and that their own Chrome (My Chrome, on their computer) can do it.`;
-}
+export const REFUSED_SIGN_IN =
+  "Google refuses every sign-in inside this automated browser, so do not retry it here. Use a connected Google app (Gmail, Calendar, Drive) if one does the job; otherwise work in the browser the person has open on their own computer, where they are often signed in already: choose that computer with select_computer. If you can't, say in one plain line that Google blocks sign-in in your browser.";

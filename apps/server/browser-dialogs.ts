@@ -1,6 +1,7 @@
 // agent-browser 0.45.1 answers a page's alert and beforeunload itself, but a confirm or prompt stays open and unseen in its
 // headless Chrome, which holds every input to that page until it is answered. A second DevTools client sees and answers
-// it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing.
+// it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. On Windows
+// alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
 import { answerJson } from "./browser-tool-shape.ts";
 
@@ -10,9 +11,9 @@ export interface PageDialog {
   defaultValue: string;
 }
 
-/** Only the engine's own Chrome on this machine is ever addressed. */
+/** Only what the engine drives through this machine is ever addressed. */
 export function localDevToolsUrl(value: unknown): string | null {
-  return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\/devtools\/browser\/[\w-]+$/u.test(value) ? value : null;
+  return typeof value === "string" && /^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\//u.test(value) ? value : null;
 }
 
 const MESSAGE_LIMIT = 2_000;
@@ -21,6 +22,7 @@ type Open = { session: string; dialog: PageDialog } | null;
 /** One browser's open page dialog, watched over its own DevTools connection. */
 export class DialogWatch {
   readonly #onChange: (dialog: PageDialog | null) => void;
+  readonly #closesAlerts: boolean;
   #cdp: Cdp | null = null;
   #open: Open = null;
   #waiters = new Set<() => void>();
@@ -28,8 +30,9 @@ export class DialogWatch {
   #opened = 0;
   readonly #pages = new Set<string>();
 
-  constructor(onChange: (dialog: PageDialog | null) => void) {
+  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false } = {}) {
     this.#onChange = onChange;
+    this.#closesAlerts = closesAlerts;
   }
 
   get dialog(): PageDialog | null { return this.#open?.dialog ?? null; }
@@ -43,6 +46,8 @@ export class DialogWatch {
         if (method === "Target.attachedToTarget" && (params?.targetInfo as { type?: unknown } | undefined)?.type === "page" && typeof params?.sessionId === "string") {
           this.#pages.add(params.sessionId);
           void cdp.send("Page.enable", {}, params.sessionId).catch(() => undefined);
+        } else if (method === "Page.javascriptDialogOpening" && this.#closesAlerts && (params?.type === "alert" || params?.type === "beforeunload")) {
+          void cdp.send("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => undefined);
         } else if (method === "Page.javascriptDialogOpening" && sessionId && (params?.type === "confirm" || params?.type === "prompt")) {
           this.#set({ session: sessionId, dialog: {
             type: params.type,
@@ -196,7 +201,7 @@ export class BotDialogs {
       if (!dialog || !call || this.#personHolds(session)) return;
       call.asked.push(dialog);
       void entry.watch.answer(call.accept, call.promptText);
-    }), call: null };
+    }, { closesAlerts: process.platform === "win32" }), call: null };
     kept?.watch.close();
     this.#watched.set(session, entry);
     await entry.watch.start(url, this.#connect).catch(() => entry.watch.close());

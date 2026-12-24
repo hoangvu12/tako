@@ -13,11 +13,10 @@ function harness(over: Partial<FillLoginTurnDeps> & { at?: Surface | null } = {}
   const moveToBrowser = vi.fn(over.moveToBrowser ?? (() => true));
   const target = vi.fn(over.target ?? (async () => null));
   const deps: FillLoginTurnDeps = {
-    place: () => (over.at === undefined ? "local" : over.at),
+    place: () => (over.at === undefined ? "vm" : over.at),
     current: (b) => b,
     builtInBrowserOn: () => true,
     browserSelectable: () => true,
-    myChrome: () => false,
     claim: () => true,
     withSecretInput: (_session, _spec, fill) => fill(),
     logins: { sitesFor: async () => [BANK], candidates: async () => [], markUsed: async () => {} },
@@ -33,7 +32,7 @@ function harness(over: Partial<FillLoginTurnDeps> & { at?: Surface | null } = {}
 }
 
 describe("fill_login outside the bot's own browser", () => {
-  it.each(["local", "vm", "cloud"] as const)("moves a request on %s to the bot's browser and tells the bot to end the turn", async (at) => {
+  it.each(["vm", "cloud"] as const)("moves a request on %s to the bot's browser and tells the bot to end the turn", async (at) => {
     const { fill, moveToBrowser, target } = harness({ at });
     const answer = await fill(bot, turn, undefined, undefined);
     expect(moveToBrowser).toHaveBeenCalledWith(turn);
@@ -45,9 +44,11 @@ describe("fill_login outside the bot's own browser", () => {
     expect(answer.text).not.toContain("request_sign_in");
   });
 
-  it("names the person's own Chrome when the bot's profile is My Chrome", async () => {
-    const { fill } = harness({ myChrome: () => true });
-    expect((await fill(bot, turn, undefined, undefined)).text).toContain("the person's own Chrome (My Chrome)");
+  it("asks for a sign-in in the browser the person has open when the request is on their computer", async () => {
+    const { fill, moveToBrowser } = harness({ at: "local" });
+    const answer = await fill(bot, turn, undefined, undefined);
+    expect(moveToBrowser).not.toHaveBeenCalled();
+    expect(answer).toMatchObject({ ok: false, text: expect.stringContaining("call request_sign_in and ask them to sign in in your tab") });
   });
 
   it("asks for a sign-in on the screen when this run cannot move, without moving it", async () => {
@@ -55,7 +56,7 @@ describe("fill_login outside the bot's own browser", () => {
     const answer = await fill(bot, turn, undefined, undefined);
     expect(moveToBrowser).toHaveBeenCalledOnce();
     expect(answer.text).toContain("this run cannot move to your browser");
-    expect(answer.text).toContain("Call request_sign_in so the person signs in on this computer.");
+    expect(answer.text).toContain("Call request_sign_in so the person signs in on the Local VM.");
   });
 
   it("never moves when the bot has no login to fill, and says 1Password could not be read", async () => {
@@ -65,7 +66,7 @@ describe("fill_login outside the bot's own browser", () => {
     });
     const answer = await fill(bot, turn, undefined, undefined);
     expect(moveToBrowser).not.toHaveBeenCalled();
-    expect(answer.text).toBe("You have no saved logins to fill (1Password could not be read just now: Could not reach 1Password. Check the internet connection and try again.). Call request_credential with credential_id \"login\" and the site: the person types the username and password on a secure card (saved to their Vault unless they untick it), you never see them, and you are resumed to call fill_login. Use request_sign_in instead only for a step no login can fill (a CAPTCHA, a passkey, an approval on their phone, an OAuth consent) or when they would rather sign in themselves. They can also sign in themselves on this computer with request_sign_in.");
+    expect(answer.text).toBe("You have no saved logins to fill (1Password could not be read just now: Could not reach 1Password. Check the internet connection and try again.). Call request_credential with credential_id \"login\" and the site: the person types the username and password on a secure card (saved to their Vault unless they untick it), you never see them, and you are resumed to call fill_login. Use request_sign_in instead only for a step no login can fill (a CAPTCHA, a passkey, an approval on their phone, an OAuth consent) or when they would rather sign in themselves. They can also sign in themselves on the Local VM with request_sign_in.");
   });
 
   it("never moves when the bot's browser cannot be its place, and says why", async () => {

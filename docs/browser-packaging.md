@@ -80,16 +80,13 @@ example `Google Chrome 155 (installed)`. **Rollback:** start the server with
 checks what sites see, in a throwaway home: the identity on a loopback probe
 page, then the four public bot-test pages, read-only.
 
-## Signed-in sites and My Chrome
+## Signed-in sites
 
 Each built-in browser lists its signed-in sites (Settings → Browser profiles,
 or a bot's Browser panel) with Sign out per site and Sign out of all. It works
-the same on desktop, a server and Cloud, for an open or a closed browser. A
-shared profile can instead use **My Chrome**, the person's own running Chrome,
-for sites that refuse the automated one, such as Google sign-in. That needs
-Chrome 144+ with remote debugging on at `chrome://inspect/#remote-debugging`,
-and the desktop app, where the bots run on the person's computer. On a Cloud
-and on self-hosted servers profiles stay built-in.
+the same on desktop, a server and Cloud, for an open or a closed browser. For
+sites that refuse the automated browser, such as Google sign-in, a bot works on
+the person's own computer, in the browser they have open there.
 
 ## What a bot's browser can reach
 
@@ -148,7 +145,7 @@ agent-browser 0.45.1 would fetch it with its own HTTP client, around the browser
 and the gate, so dusk bot does not offer that parameter and refuses a call
 that passes one; the bot opens the address first.
 
-My Chrome is the person's own browser and does not go through the gate; the
+The browser the person has open is their own and does not go through the gate; the
 server never treats a browser as its owner (see
 [self-hosting](self-hosting.md#a-browser-signs-in)), and the companion's
 control page needs its per-launch token.

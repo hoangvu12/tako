@@ -1,0 +1,250 @@
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+
+import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
+import { browserEngineStatus } from "../../browser-engine.ts";
+import { findChrome, launchPipeChrome, type PipeChrome } from "../../testing/chrome-pipe.ts";
+import { removeTempDir } from "../../testing/cleanup.ts";
+import { launchDumps } from "../../testing/launch-dumps.ts";
+import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../../testing/linked-servers.ts";
+import { agentsEnv, connectMcp, type McpMount } from "../../testing/mounted-mcp.ts";
+import { soon } from "../../testing/scripted-bots.ts";
+import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../../testing/your-computer.ts";
+import { openBrowsers } from "./address.ts";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const TESTING = join(HERE, "..", "..", "testing");
+const RELAY_NAME = "com.takodachi.browser_relay";
+const EXTENSION = "jgbjfehgebkpdhkhddhflpoikfkeanfh";
+
+const chromeProgram = findChrome();
+const engine = browserEngineStatus();
+const enabled = process.platform === "linux" && chromeProgram !== null && engine.kind === "ready";
+if (!enabled) console.info("skipping the person's open browser: it needs Linux, Google Chrome and agent-browser (DUSK_AGENT_BROWSER_PATH)");
+
+type Bot = Pick<WireBot, "id" | "threadId">;
+interface Sent { name: string; city: string; file: string; text: string }
+
+let scratch: string;
+let linked: LinkedServers;
+let home: LinkedServer;
+let desk: LinkedServer;
+let chrome: PipeChrome;
+let site: Server;
+let origin: string;
+const sent: Sent[] = [];
+const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
+
+const PAGES: Record<string, string> = {
+  "/person": "<!doctype html><title>The person's own tab</title><h1>Mine</h1>",
+  "/form": `<!doctype html><title>Form</title><form method=post enctype=multipart/form-data action=/send>
+    <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
+    <label>Paper <input type=file name=paper></label><button>Send</button></form>`,
+  "/alert": "<!doctype html><title>Alert</title><button onclick=\"alert('Saved'); document.title = 'Told'\">Save</button>",
+  "/sent": "<!doctype html><title>Sent</title><p>Thank you</p><a id=report href=/report>Report</a>",
+};
+
+async function answerSite(): Promise<void> {
+  site = createServer(async (req, res) => {
+    if (req.url === "/report") return void res.writeHead(200, { "content-type": "text/plain", "content-disposition": "attachment; filename=report.txt" }).end("the report");
+    if (req.url === "/send") {
+      const parts: Buffer[] = [];
+      for await (const part of req) parts.push(part as Buffer);
+      const form = await new Response(Buffer.concat(parts), { headers: { "content-type": String(req.headers["content-type"]) } }).formData();
+      const paper = form.get("paper") as File;
+      sent.push({ name: String(form.get("name")), city: String(form.get("city")), file: paper.name, text: await paper.text() });
+      return void res.writeHead(303, { location: "/sent" }).end();
+    }
+    const page = PAGES[req.url ?? ""];
+    res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(page);
+  });
+  await new Promise<void>((listening) => site.listen(0, "127.0.0.1", listening));
+  origin = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+}
+
+async function openPersonsBrowser(): Promise<void> {
+  chrome = await launchPipeChrome(chromeProgram!, ["--enable-unsafe-extension-debugging"]);
+  const hosts = join(chrome.profile, "NativeMessagingHosts"), starter = join(scratch, "relay.sh");
+  mkdirSync(hosts, { recursive: true });
+  writeFileSync(starter, `#!/bin/sh\nBROWSER_RELAY_DIR='${addresses()}' BROWSER_EXTENSION_BUILD='' exec '${process.execPath}' '${join(HERE, "relay.ts")}'\n`);
+  chmodSync(starter, 0o755);
+  writeFileSync(join(hosts, `${RELAY_NAME}.json`), JSON.stringify({ name: RELAY_NAME, description: "Tako", path: starter, type: "stdio", allowed_origins: [`chrome-extension://${EXTENSION}/`] }));
+  await chrome.send("Target.createTarget", { url: `${origin}/person` });
+  await chrome.send("Extensions.loadUnpacked", { path: join(HERE, "extension") });
+  await soon(() => openBrowsers(addresses()).length).toEqual(1);
+}
+
+async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
+  const response = await fetch(`${home.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return { status: response.status, body: await response.json() };
+}
+
+async function botOnDesk(name: string): Promise<Bot> {
+  const { bot } = (await api("POST", "bots", { name, greeting: false })).body;
+  expect((await api("PATCH", `bots/${bot.id}/tasks/${bot.threadId}`, { surface: "local" })).status).toBe(200);
+  const choices = join(home.dataDir, "thread-computers.json");
+  writeFileSync(choices, JSON.stringify({ ...(existsSync(choices) ? JSON.parse(readFileSync(choices, "utf8")) : {}), [`${bot.id} ${bot.threadId}`]: desk.id }));
+  return bot;
+}
+
+/** Starts a turn and gives the browser tools it has. */
+async function startTurn(bot: Bot, text: string) {
+  expect((await api("POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
+  const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers as Record<string, McpMount> | undefined;
+  await soon(() => Boolean(mounted())).toEqual(true);
+  const { browser, agents } = mounted()!;
+  const connection = connectMcp(browser!);
+  await connection.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "claude-code", version: "fixture" } });
+  return {
+    agents: agentsEnv(agents),
+    async use(tool: string, args: object = {}): Promise<{ text: string; failed: boolean }> {
+      const { result, error } = await connection.request("tools/call", { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: args });
+      if (!result) throw new Error(error?.message);
+      return { text: result.content!.map((part) => part.text ?? `[${part.type}]`).join("\n"), failed: result.isError === true };
+    },
+    async end(): Promise<void> {
+      await connection.close();
+      expect((await api("POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
+      await soon(async () => ((await api("GET", "bots?messages=0")).body.bots as WireBot[]).find(({ id }) => id === bot.id)!.tasks!.find(({ threadId }) => threadId === bot.threadId)!.busy ?? false).toEqual(false);
+    },
+  };
+}
+
+async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T>): Promise<T> {
+  await Promise.race([answerYourComputer(home.url, bot.threadId), call.then(({ text }) => { throw new Error(`Answered without the question: ${text}`); })]);
+  return call;
+}
+
+const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
+const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), String(Date.now()));
+
+/** What a live view of the chat's tab shows until `enough`. */
+async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {
+  const leave = new AbortController();
+  const response = await fetch(`${home.url}/api/bots/${bot.id}/browser/live?threadId=${bot.threadId}`, { headers: await signInAsPerson(home.url), signal: leave.signal });
+  if (response.status !== 200) throw new Error(`The view was refused: ${await response.text()}`);
+  const seen: Array<{ event: string; data: any }> = [];
+  let rest = "";
+  for await (const part of response.body!.pipeThrough(new TextDecoderStream())) {
+    const messages = (rest + part).split("\n\n");
+    rest = messages.pop()!;
+    for (const message of messages) {
+      const field = (name: string) => message.split("\n").find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+      if (field("data")) seen.push({ event: field("event") ?? "message", data: JSON.parse(field("data")!) });
+    }
+    if (!enough(seen)) continue;
+    leave.abort();
+    return seen;
+  }
+  throw new Error(`The view ended early: ${JSON.stringify(seen).slice(0, 1_000)}`);
+}
+
+describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_000 }, () => {
+  beforeAll(async () => {
+    scratch = mkdtempSync("/tmp/dusk-open-browser-");
+    await answerSite();
+    linked = await launchLinkedServers(["home", "desk"], {
+      env: { XDG_RUNTIME_DIR: scratch, DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { DUSK_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
+      instances: { claude: {
+        driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
+        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
+      } },
+    });
+    [home, desk] = linked.servers as [LinkedServer, LinkedServer];
+  }, 120_000);
+  afterAll(async () => {
+    await chrome?.close();
+    await linked?.close();
+    site?.close();
+    if (scratch) await removeTempDir(scratch);
+  }, 60_000);
+
+  it("is told when no browser there has the extension", async () => {
+    const bot = await botOnDesk("Ada");
+    const { use, end } = await startTurn(bot, "Look up the opening hours");
+    expect(await afterTheYes(bot, use("open", { url: `${origin}/form` }))).toEqual({ failed: true, text: "No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there." });
+    await end();
+  });
+
+  it("fills in a form in a tab of its own, with a file from home, and brings back what the browser downloaded", async () => {
+    await openPersonsBrowser();
+    const bot = await botOnDesk("Bo");
+    const paper = join(home.dataDir, "workspaces", bot.id, "Đơn.txt");
+    mkdirSync(dirname(paper), { recursive: true });
+    writeFileSync(paper, "written at home");
+    const { use, agents, end } = await startTurn(bot, "Send in the form");
+
+    const opened = use("open", { url: `${origin}/form` });
+    await openYourComputerCard(home.url, bot.threadId);
+    expect((await tabs()).map(({ url }) => url)).toEqual([`${origin}/person`]);
+    expect(await afterTheYes(bot, opened)).toMatchObject({ failed: false, text: expect.stringContaining('textbox "Name"') });
+
+    for (const [tool, args] of [["fill", { selector: "[name=name]", text: "Trần Thị Bưởi" }], ["select", { selector: "[name=city]", values: ["Huế"] }], ["upload", { selector: "[name=paper]", files: [paper] }], ["click", { selector: "button" }]] as const) {
+      expect(await use(tool, args)).toMatchObject({ failed: false });
+    }
+    await soon(() => sent).toEqual([{ name: "Trần Thị Bưởi", city: "Huế", file: "Đơn.txt", text: "written at home" }]);
+
+    const seen = await watch(bot, (all) => all.some(({ event }) => event === "frame") && all.some(({ event }) => event === "tabs"));
+    const shown = seen.filter(({ event }) => event === "tabs").flatMap(({ data }) => data.tabs.map(({ url }: { url: string }) => url));
+    expect([...new Set(shown)]).toEqual([`${origin}/sent`]);
+
+    let told = (await use("click", { selector: "#report" })).text;
+    await soon(async () => (told += (await use("get_title")).text)).toEqual(expect.stringContaining("Downloaded on this computer: "));
+    const path = /Downloaded on this computer: (.+)\. attach_file/.exec(told)![1];
+    const attached = await fetch(`${agents.DUSK_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ path }) });
+    expect(await attached.json()).toMatchObject({ name: "report.txt" });
+    const [file] = ((await api("GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages as WireMessage[]).flatMap(({ attachments = [] }) => attachments);
+    expect(readFileSync(file!.path, "utf8")).toBe("the report");
+
+    expect(await tabs()).toEqual(expect.arrayContaining([expect.objectContaining({ url: `${origin}/person`, attached: false }), expect.objectContaining({ url: `${origin}/sent`, attached: true })]));
+    await end();
+    await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+  });
+
+  it("sees only its own chat's tabs, and closes no other", async () => {
+    const [cy, di] = [await botOnDesk("Cy"), await botOnDesk("Di")];
+    const [first, second] = [await startTurn(cy, "Open the form for Cy"), await startTurn(di, "Open the form for Di")];
+    for (const [turn, bot, page] of [[first, cy, "form"], [second, di, "sent"]] as const) {
+      expect(await afterTheYes(bot, turn.use("open", { url: `${origin}/${page}` }))).toMatchObject({ failed: false });
+    }
+    const listed = (await first.use("tab_list")).text;
+    expect([listed.includes("/form"), listed.includes("/sent"), listed.includes("/person")]).toEqual([true, false, false]);
+    expect(await first.use("close")).toEqual({ failed: false, text: "Your tabs in the person's browser are closed." });
+    expect((await tabs()).map(({ url }) => new URL(url).pathname).sort()).toEqual(expect.arrayContaining(["/person", "/sent"]));
+    expect((await second.use("get_title")).text).toContain("Sent");
+    await Promise.all([first.end(), second.end()]);
+  });
+
+  it("goes on after a page that shows an alert", async () => {
+    const bot = await botOnDesk("Flo");
+    const { use, end } = await startTurn(bot, "Save the page");
+    await afterTheYes(bot, use("open", { url: `${origin}/alert` }));
+    expect(await use("click", { selector: "button" })).toMatchObject({ failed: false });
+    expect((await use("get_title")).text).toContain("Told");
+    await end();
+  });
+
+  it("ends at the person's Stop, and works again after the next yes", async () => {
+    const bot = await botOnDesk("Eli");
+    const { use, end } = await startTurn(bot, "Wait on the page");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    const waiting = use("wait_for_text", { text: "never there" });
+    setTimeout(pressStop, 1_000);
+    expect((await waiting).text).toContain("The person stopped you on this computer during this call.");
+    const stoppedAt = Date.now();
+    expect(await use("get_title")).toEqual({ failed: true, text: "The person stopped you on desk. Nothing more runs there in this turn." });
+    await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+    expect(Date.now() - stoppedAt).toBeLessThan(5_000);
+    await end();
+
+    const next = await startTurn(bot, "Carry on with the page");
+    expect(await afterTheYes(bot, next.use("get_title"))).toMatchObject({ failed: false, text: expect.stringContaining("Form") });
+    expect(await next.use("restart_browser")).toEqual({ failed: false, text: "Your tabs in the person's browser are closed." });
+    expect(await next.use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
+    await next.end();
+  });
+});

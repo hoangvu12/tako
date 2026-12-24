@@ -130,8 +130,8 @@ describe("the runtime router", () => {
       expect(chrome.service.agentRpc).toHaveBeenCalledTimes(OPENS_REDDIT.length);
     }
     const { runtime } = onHost("cloud");
-    const myChrome = { ...AGENT_BROWSER, env: { ...AGENT_BROWSER.env, AGENT_BROWSER_AUTO_CONNECT: "1" } };
-    await expect(runtime.agentRpc("s", myChrome, "tools/call", OPENS_REDDIT[0])).resolves.toBe("agent-browser");
+    const attached = { ...AGENT_BROWSER, env: { ...AGENT_BROWSER.env, AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } };
+    await expect(runtime.agentRpc("s", attached, "tools/call", OPENS_REDDIT[0])).resolves.toBe("agent-browser");
   });
 
   it("refusal and afterCall see the session", async () => {
@@ -197,18 +197,10 @@ describe("the live view router", () => {
     const { oldLive, chrome, live } = engines();
     const res = {} as never;
     const isCurrent = () => true;
-    await live.open({ botId: "a", session: "s", spec: CHROME, personsOwn: false, owner: "o", isCurrent, res });
+    await live.open({ botId: "a", session: "s", spec: CHROME, owner: "o", isCurrent, res });
     expect(chrome.live.open).toHaveBeenCalledWith({ botId: "a", session: "s", owner: "o", isCurrent, res });
-    await live.open({ botId: "a", session: "s", spec: AGENT_BROWSER, personsOwn: false, owner: "o", isCurrent, res });
+    await live.open({ botId: "a", session: "s", spec: AGENT_BROWSER, owner: "o", isCurrent, res });
     expect(oldLive.open).toHaveBeenCalledOnce();
-  });
-
-  it("ends a view of the person's own browser at once while the bot isn't in it, without opening it", async () => {
-    const { oldLive, live } = engines();
-    const res = { writeHead: vi.fn(), end: vi.fn() };
-    await live.open({ botId: "a", session: "not-running", spec: AGENT_BROWSER, personsOwn: true, owner: "o", isCurrent: () => true, res: res as never });
-    expect(res.end).toHaveBeenCalledWith(expect.stringContaining('"retryable":false'));
-    expect(oldLive.open).not.toHaveBeenCalled();
   });
 
   it("sends an action to the engine whose viewer sent it", async () => {

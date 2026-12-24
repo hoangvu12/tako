@@ -244,14 +244,13 @@ function ResearchCard({ bot, patch }: { bot: Bot; patch: (patch: { xResearch: bo
   );
 }
 
-function RecordStepsRow({ on, browserOn, myChrome, onChange }: { on: boolean; browserOn: boolean; myChrome: boolean; onChange: (on: boolean) => void }) {
+function RecordStepsRow({ on, browserOn, onChange }: { on: boolean; browserOn: boolean; onChange: (on: boolean) => void }) {
   return (
     <div className="mt-3 flex items-center justify-between gap-4 border-t border-transparent pt-3">
       <div>
         <div className="text-[14px] font-medium text-ink">{t("botAccess.recordSteps.title")}</div>
         <div className="mt-0.5 text-[13px] text-ink-secondary">
           {!browserOn ? t("botAccess.recordSteps.needsBrowser") : on ? t("botAccess.recordSteps.on") : t("botAccess.recordSteps.off")}
-          {browserOn && on && myChrome ? ` ${t("botAccess.recordSteps.myChrome")}` : ""}
         </div>
       </div>
       <Switch
@@ -509,7 +508,6 @@ export function AccessSection({
           <RecordStepsRow
             on={bot.recordBrowserSteps === true}
             browserOn={browserEnabled && bot.computer !== "off"}
-            myChrome={state.config?.browserEngine?.myChrome === true && (state.config?.browserProfiles ?? []).some((profile) => profile.id === bot.browserProfile && profile.browser === "chrome")}
             onChange={(recordBrowserSteps) => patch({ recordBrowserSteps })}
           />
         )}

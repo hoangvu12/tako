@@ -1,27 +1,29 @@
 const HOST = "com.takodachi.browser_relay";
+const BUILD = "";
+const TAKEN_OUT = "Specified native messaging host not found.";
 const QUICK_RECONNECT_AFTER_MS = 5000;
 const PING_EVERY_MS = 15000;
 const PONG_WAIT_MS = 5000;
 const KEEP_PERSONS_TAB_MS = 2000;
 // Chrome's popup blocker lets a page open a tab for this long after a click or key.
 const USER_ACTIVATION_MS = 5000;
+const CLOSE_TABS_AFTER_MIN = 10;
+const CLOSE_TABS_OF = "close tabs of ";
 
 const FAILED = -32000;
 const TURNED_OFF = -32011;
 const STOPPED = -32014;
 
-const ALLOWED_AFTER_STOP = new Set(["Target.getTargets", "Target.detachFromTarget"]);
-
 let port = null;
 let turnedOff = false;
 let hostProblem = "";
+let foundNoRelay = 0;
 let instance = "";
 const attached = new Map();
 const frames = new Map();
 const connections = new Map();
 const chunks = new Map();
 const owners = new Map();
-const stopped = new Set();
 const groups = new Map();
 const kept = new Map();
 const opening = new Map();
@@ -40,16 +42,15 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const restored = restore();
 
 async function restore() {
-  const saved = await chrome.storage.session.get(["owners", "stopped", "groups"]);
+  const saved = await chrome.storage.session.get(["owners", "groups"]);
   for (const [targetId, owner] of saved.owners ?? []) owners.set(targetId, owner);
-  for (const bot of saved.stopped ?? []) stopped.add(bot);
   for (const [bot, byWindow] of saved.groups ?? []) groups.set(bot, byWindow);
   // The browser keeps an ended service worker's debugger attached, and refuses to attach the same extension twice.
   await Promise.all([...owners.keys()].map((targetId) => chrome.debugger.detach({ targetId }).catch(() => {})));
 }
 
 function save() {
-  chrome.storage.session.set({ owners: [...owners], stopped: [...stopped], groups: [...groups] });
+  chrome.storage.session.set({ owners: [...owners], groups: [...groups] });
   showState();
 }
 
@@ -70,10 +71,12 @@ async function connect() {
   mine.onMessage.addListener(fromRelay);
   mine.onDisconnect.addListener(() => {
     if (port !== mine) return;
+    foundNoRelay = chrome.runtime.lastError?.message === TAKEN_OUT ? foundNoRelay + 1 : 0;
+    if (foundNoRelay === 2) return chrome.management.uninstallSelf();
     relayGone(chrome.runtime.lastError?.message ?? "Tako's program ended.");
     if (Date.now() - since > QUICK_RECONNECT_AFTER_MS) setTimeout(connect, 1000);
   });
-  mine.postMessage({ hello: { browser: browserName(), instance, userAgent: navigator.userAgent } });
+  mine.postMessage({ hello: { browser: browserName(), instance, build: BUILD, userAgent: navigator.userAgent } });
   pingsSent = lastPong = 0;
   clearInterval(pingTimer);
   pingTimer = setInterval(ping, PING_EVERY_MS);
@@ -96,9 +99,7 @@ function relayGone(why) {
   hostProblem = why;
   port = null;
   clearInterval(pingTimer);
-  connections.clear();
-  chunks.clear();
-  for (const targetId of attached.keys()) detach(targetId);
+  for (const connection of connections.keys()) closeConnection(connection);
   showState();
 }
 
@@ -110,16 +111,17 @@ function browserName() {
   return "chromium";
 }
 
-function send(connection, message) {
-  port?.postMessage({ c: connection, m: message });
+function send(to, message) {
+  if (to.length > 0) port?.postMessage({ to, m: message });
 }
 
 function tellEveryone(message) {
-  for (const connection of connections.keys()) send(connection, message);
+  send([...connections.keys()], message);
 }
 
 function fromRelay(envelope) {
   if (envelope.pong) lastPong = Math.max(lastPong, envelope.pong);
+  else if (envelope.reload) chrome.runtime.reload();
   else if (envelope.close) closeConnection(envelope.c);
   else if (envelope.chunk === undefined) answer(envelope.c, envelope.m);
   else {
@@ -132,12 +134,15 @@ function fromRelay(envelope) {
 }
 
 async function answer(connection, message) {
-  if (!connections.has(connection)) connections.set(connection, new Set());
+  if (!connections.has(connection)) {
+    connections.set(connection, { bot: message.bot, targets: new Set(), stopped: false });
+    chrome.alarms.clear(CLOSE_TABS_OF + message.bot);
+  }
   await restored;
   try {
-    send(connection, { id: message.id, result: (await run(connection, message)) ?? {} });
+    send([connection], { id: message.id, result: (await run(connection, message)) ?? {} });
   } catch (error) {
-    send(connection, { id: message.id, error: { code: error.code ?? FAILED, message: errorText(error) } });
+    send([connection], { id: message.id, error: { code: error.code ?? FAILED, message: errorText(error) } });
   }
 }
 
@@ -151,30 +156,41 @@ function errorText(error) {
 }
 
 function closeConnection(connection) {
-  const targets = connections.get(connection) ?? [];
-  connections.delete(connection);
   chunks.delete(connection);
-  for (const targetId of targets) {
-    if (attached.has(targetId) && ![...connections.values()].some((other) => other.has(targetId))) detach(targetId);
+  const closed = connections.get(connection);
+  if (!closed) return;
+  connections.delete(connection);
+  const others = [...connections.values()];
+  for (const targetId of closed.targets) {
+    if (attached.has(targetId) && !others.some(({ targets }) => targets.has(targetId))) detach(targetId);
+  }
+  if (!others.some(({ bot }) => bot === closed.bot)) chrome.alarms.create(CLOSE_TABS_OF + closed.bot, { delayInMinutes: CLOSE_TABS_AFTER_MIN });
+}
+
+async function closeTabsOf(bot) {
+  await restored;
+  for (const { bot: owner, tabId } of owners.values()) {
+    if (owner === bot && !(await chrome.tabs.get(tabId)).active) await chrome.tabs.remove(tabId);
   }
 }
 
 async function run(connection, { method, params = {}, sessionId, bot }) {
   if (turnedOff) throw new Refusal(TURNED_OFF, "The person turned Tako off in this browser.");
-  if (stopped.has(bot) && !ALLOWED_AFTER_STOP.has(method)) throw stoppedByPerson();
-  if (sessionId) return pageCall(sessionId, method, params, bot);
+  const own = connections.get(connection);
+  if (own.stopped) throw stoppedByPerson();
+  if (sessionId) return pageCall(own, sessionId, method, params);
   switch (method) {
     case "Target.getTargets":
       return { targetInfos: await tabsOf(bot) };
     case "Target.createTarget":
       return { targetId: await createTab(params, bot) };
     case "Target.attachToTarget":
+      own.targets.add(params.targetId);
       await attach(params.targetId);
-      connections.get(connection)?.add(params.targetId);
       await keepLoaded(params.targetId);
       return { sessionId: params.targetId };
     case "Target.detachFromTarget":
-      connections.get(connection)?.delete(params.sessionId);
+      own.targets.delete(params.sessionId);
       return {};
     case "Target.closeTarget":
       await closeTab(owners.get(params.targetId).tabId);
@@ -206,6 +222,7 @@ async function createTab({ url, group }, bot) {
   // Chrome refuses to group tabs while the person drags one.
   await joinGroup(tab, group, bot).catch(() => {});
   save();
+  tellOwner("Target.targetCreated", targetId);
   return targetId;
 }
 
@@ -306,13 +323,13 @@ async function showPersonsTab(windowId, insteadOf) {
   if (before !== undefined) await chrome.tabs.update(before, { active: true });
 }
 
-async function pageCall(sessionId, method, params, bot) {
+async function pageCall(own, sessionId, method, params) {
   const targetId = frames.get(sessionId) ?? sessionId;
   if (/^(Input|Runtime|Page\.navigate)/.test(method)) lastAct.set(targetId, Date.now());
   try {
     return await chrome.debugger.sendCommand(targetId === sessionId ? { targetId } : { targetId, sessionId }, method, params);
   } catch (error) {
-    throw stopped.has(bot) ? stoppedByPerson() : error;
+    throw own.stopped ? stoppedByPerson() : error;
   }
 }
 
@@ -327,8 +344,9 @@ function attach(targetId) {
 }
 
 function detach(targetId) {
+  const attaching = attached.get(targetId);
   letGo(targetId, "turned_off");
-  chrome.debugger.detach({ targetId }).catch(() => {});
+  attaching.then(() => chrome.debugger.detach({ targetId })).catch(() => {});
   showState();
 }
 
@@ -348,9 +366,7 @@ function letGo(targetId, reason) {
 }
 
 function forward(targetId, message) {
-  for (const [connection, targets] of connections) {
-    if (targets.has(targetId)) send(connection, message);
-  }
+  send([...connections].filter(([, { targets }]) => targets.has(targetId)).map(([connection]) => connection), message);
 }
 
 chrome.debugger.onEvent.addListener(({ targetId, sessionId = targetId }, method, params = {}) => {
@@ -359,14 +375,20 @@ chrome.debugger.onEvent.addListener(({ targetId, sessionId = targetId }, method,
   forward(targetId, { method, params, sessionId });
 });
 
-chrome.debugger.onDetach.addListener(async ({ targetId }, reason) => {
+chrome.debugger.onDetach.addListener(({ targetId }, reason) => {
+  if (reason === "canceled_by_user") stopBotIn(targetId);
   letGo(targetId, reason);
   showState();
-  await restored;
-  if (reason !== "canceled_by_user" || !owners.has(targetId)) return;
-  stopped.add(owners.get(targetId).bot);
-  save();
 });
+
+function stopBotIn(targetId) {
+  const bot = owners.get(targetId)?.bot;
+  for (const [connection, own] of connections) {
+    if (own.bot !== bot || own.stopped) continue;
+    own.stopped = true;
+    send([connection], { method: "Tako.stopped", params: {} });
+  }
+}
 
 const downloads = new Set();
 
@@ -386,11 +408,10 @@ chrome.downloads.onChanged.addListener(async ({ id, state }) => {
 });
 
 chrome.action.onClicked.addListener(async () => {
-  if (stopped.size > 0 && !turnedOff) stopped.clear();
-  else turnedOff = !turnedOff;
+  turnedOff = !turnedOff;
   await chrome.storage.local.set({ turnedOff });
   if (turnedOff) for (const targetId of attached.keys()) detach(targetId);
-  save();
+  showState();
 });
 
 function showState() {
@@ -401,7 +422,6 @@ function showState() {
   };
   if (turnedOff) show("OFF", "#5f6368", "Tako is off in this browser. Click to turn it on.");
   else if (!port) show("!", "#d93025", `Tako isn't reachable: ${hostProblem}`);
-  else if (stopped.size > 0) show("STOP", "#d93025", "You stopped a bot with Cancel. Click to let it work here again.");
   else if (attached.size > 0) show(String(attached.size), "#1a73e8", `Bots work in ${attached.size} of the tabs. Click to turn Tako off here.`);
   else show("", "#5f6368", "Tako is on. Click to turn it off in this browser.");
 }
@@ -410,5 +430,8 @@ chrome.runtime.onStartup.addListener(connect);
 chrome.runtime.onInstalled.addListener(connect);
 // An open native port keeps the worker alive (Chrome 105+), but a starved one is still ended; only an alarm starts it again.
 chrome.alarms.create("reconnect", { periodInMinutes: 0.1 });
-chrome.alarms.onAlarm.addListener(connect);
+chrome.alarms.onAlarm.addListener(({ name }) => {
+  if (name.startsWith(CLOSE_TABS_OF)) closeTabsOf(name.slice(CLOSE_TABS_OF.length));
+  else connect();
+});
 connect();
