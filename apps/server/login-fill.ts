@@ -5,14 +5,14 @@ import { randomBytes } from "node:crypto";
 import { loginLabel, loginOriginCheck, loginPageCheck, plainHost, type LoginPlace, type LoginSource } from "../../packages/shared/logins.ts";
 import { scrubHeldSecrets } from "../../packages/shared/redact.ts";
 import type { SecretHold } from "./browser-secret-hold.ts";
-import { totpCode, type TotpKey } from "./totp.ts";
+import { codeAt, type OneTimeCode, type TotpKey } from "./totp.ts";
 
 /** Its secrets are read only when it is about to be filled. */
 export interface FillCandidate extends LoginPlace {
   id: string;
   username: string;
   source: LoginSource;
-  secrets(): Promise<{ password: string; totp: TotpKey | null }>;
+  secrets(): Promise<{ password: string; totp: TotpKey | OneTimeCode[] | null }>;
 }
 
 export interface FillLoginDeps {
@@ -22,6 +22,7 @@ export interface FillLoginDeps {
   press(key: string): Promise<void>;
   /** A real click on the element a CSS selector names. */
   click(selector: string): Promise<void>;
+  reloadIfBotsScriptRan(): Promise<boolean>;
   remember(value: string, kind: "password" | "code"): void;
   /** Where the page a value was typed in may no longer be the one in front: runs a script in every tab. */
   inEveryTab?: (script: string) => Promise<void>;
@@ -240,6 +241,16 @@ const CLEAR_SECRETS = `((nonce) => {
   return JSON.stringify({ href: location.href, cleared });
 })`;
 
+const SECRET_STANDS = `((nonce, url) => {
+  ${PAGE_HELPERS}
+  const filled = (el) => el instanceof HTMLInputElement && el.type !== "hidden" && el.type !== "submit" && el.type !== "button" && Boolean(el.value);
+  const username = (el) => (el.getAttribute(MARK) || "").endsWith(":username");
+  const sameAddress = location.href.split("#", 1)[0] === url.split("#", 1)[0];
+  const fieldsThePageMayHaveSwappedIn = () => deepAll("input").filter((el) => !username(el) && el.type !== "checkbox" && el.type !== "radio");
+  const fields = sameAddress ? fieldsThePageMayHaveSwappedIn() : marked(nonce + ":").filter(secretField);
+  return JSON.stringify({ stands: fields.some(filled) });
+})`;
+
 const UNMARK = `((nonce) => {
   ${PAGE_HELPERS}
   for (const el of marked(nonce + ":")) el.removeAttribute(MARK);
@@ -282,6 +293,7 @@ function sameDocumentUrl(a: string, b: string): boolean {
 /** What a bot without a saved login for a site does next: ask for one on the sealed card, then fill it. */
 export const NO_LOGIN_NEXT = "Call request_credential with credential_id \"login\" and the site: the person types the username and password on a secure card (saved to their Vault unless they untick it), you never see them, and you are resumed to call fill_login. Use request_sign_in instead only for a step no login can fill (a CAPTCHA, a passkey, an approval on their phone, an OAuth consent) or when they would rather sign in themselves.";
 
+const LOADED_ANEW = " Your own script had run on this page, so it was loaded anew first: what you had opened or typed there is gone. Get to the sign-in form without agent_browser_eval.";
 const FIELD_WORDS: Record<FilledField, string> = { username: "the username", password: "the password", code: "the one-time code" };
 const CODE_FROM_INBOX = "If the site sent it to the person's own email or phone, read it from their connected email or messages and type it in yourself; otherwise call request_sign_in so the person enters it.";
 
@@ -339,7 +351,8 @@ export async function fillLogin(input: FillLoginInput, deps: FillLoginDeps): Pro
   const pageUrl = typeof page?.url === "string" ? page.url : "";
   const login = await chooseLogin(pageUrl, input);
   if ("ok" in login) return login;
-  return new LoginRun(login, { submit: input.submit !== false, host: plainHost(new URL(pageUrl).hostname), deps, now, sleep }).run();
+  const loadedAnew = await deps.reloadIfBotsScriptRan();
+  return new LoginRun(login, { submit: input.submit !== false, host: plainHost(new URL(pageUrl).hostname), loadedAnew, deps, now, sleep }).run();
 }
 
 interface Found {
@@ -371,15 +384,17 @@ class LoginRun {
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly host: string;
+  private readonly loadedAnew: boolean;
   private readonly deadline: number;
   private readonly done = new Set<FilledField>();
-  private secrets: { password: string; totp: TotpKey | null } | null = null;
+  private secrets: { password: string; totp: TotpKey | OneTimeCode[] | null } | null = null;
   private secretUrl: string | null = null;
 
-  constructor(login: FillCandidate, options: { submit: boolean; host: string; deps: FillLoginDeps; now: () => number; sleep: (ms: number) => Promise<void> }) {
+  constructor(login: FillCandidate, options: { submit: boolean; host: string; loadedAnew: boolean; deps: FillLoginDeps; now: () => number; sleep: (ms: number) => Promise<void> }) {
     this.login = login;
     this.submit = options.submit;
     this.host = options.host;
+    this.loadedAnew = options.loadedAnew;
     this.deps = options.deps;
     this.now = options.now;
     this.sleep = options.sleep;
@@ -412,6 +427,11 @@ class LoginRun {
     for (const script of [CLEAR_SECRETS, UNMARK]) await (this.deps.inEveryTab ? this.deps.inEveryTab(call(script, this.nonce)) : this.page(script, this.nonce));
   }
 
+  /** Security: a page that does not answer counts as one that still shows it. */
+  private async stands(): Promise<boolean> {
+    return (await this.page(SECRET_STANDS, this.nonce, this.secretUrl))?.stands !== false;
+  }
+
   private async finish(ok: boolean, text: string): Promise<FillLoginOutcome> {
     await this.page(UNMARK, this.nonce);
     return this.outcome(ok, text);
@@ -422,12 +442,12 @@ class LoginRun {
     return { ...this.outcome(false, `${text} The password was cleared from the page.`), ...(rejected ? { rejected } : {}) };
   }
 
-  /** The fields a page shows; for a later step, waits up to `waitMs` for a password or code box. */
   private async find(step: number, waitMs: number): Promise<Found | null> {
     const until = Math.min(this.deadline, this.now() + waitMs);
     for (;;) {
       const fields = found(await this.page(FIND_FIELDS, this.nonce, step));
-      const ready = fields && (fields.password || fields.code > 0 || fields.human || !this.stillHere(fields.href));
+      const startsWithUsername = step === 0 && fields?.username;
+      const ready = fields && (startsWithUsername || fields.password || fields.code > 0 || fields.human || !this.stillHere(fields.href));
       if (ready || this.now() >= until) return fields;
       await this.sleep(POLL_MS);
     }
@@ -443,7 +463,7 @@ class LoginRun {
   }
 
   private async steps(): Promise<FillLoginOutcome> {
-    let fields = await this.find(0, 0);
+    let fields = await this.find(0, this.loadedAnew ? NEXT_STEP_WAIT_MS : 0);
     for (let step = 0; ; step++) {
       if (!fields) {
         return step === 0
@@ -477,7 +497,7 @@ class LoginRun {
             : this.outcome(false, `This page on ${this.host} asks for a one-time code, and the saved login has no 2FA key. ${CODE_FROM_INBOX}`);
         }
         return !fields.username && !fields.password && fields.code === 0
-          ? this.outcome(false, `No login fields found on ${this.host}. Open its sign-in page (the one with the username, password or code box), then call fill_login again.`)
+          ? this.outcome(false, `No login fields found on ${this.host}.${this.loadedAnew ? LOADED_ANEW : ""} Open its sign-in page (the one with the username, password or code box), then call fill_login again.`)
           : this.outcome(false, `Could not fill the login fields on ${this.host}: the page did not take the typing. Click the field once, then call fill_login again, or call request_sign_in.`);
       }
       const codeMissing = fields.code > 0 && !this.secretsHaveTotp();
@@ -517,7 +537,7 @@ class LoginRun {
 
   /** The filled values stay for the bot or the person to submit, and are cleared if they are still there when the hold ends. */
   private leave(next: string): FillLoginOutcome {
-    const held = this.secretUrl ? { url: this.secretUrl, ms: SECRET_HOLD_MS, clear: () => this.clear() } : undefined;
+    const held = this.secretUrl ? { url: this.secretUrl, ms: SECRET_HOLD_MS, clear: () => this.clear(), unsentStands: () => this.stands() } : undefined;
     const kept = held ? ` The password is cleared from the page in ${SECRET_HOLD_MS / 1000} seconds.` : "";
     return this.outcome(true, `Filled ${this.filledWords()} for ${this.who()} on ${this.host}. ${next}${kept} You never see the password; do not read it back from the page.`, held);
   }
@@ -545,14 +565,15 @@ class LoginRun {
     if (!moved && (fields.password || fields.code > 0)) {
       this.secrets ??= await this.login.secrets();
       this.deps.remember(this.secrets.password, "password");
-      if (this.secrets.totp) this.deps.remember(this.secrets.totp.secret, "password");
+      if (this.secrets.totp && "secret" in this.secrets.totp) this.deps.remember(this.secrets.totp.secret, "password");
     }
     if (!moved && fields.password && this.secrets && await fill("password", this.secrets.password)) typed.push(["password", "password"]);
     if (!moved && fields.code > 0 && this.secrets?.totp) {
       const totp = this.secrets.totp;
-      const left = totp.period * 1000 - (this.now() % (totp.period * 1000));
-      if (left < 3_000) await this.sleep(left + 250);
-      const code = totpCode(totp, this.now());
+      const left = (codeAt(totp, this.now())?.until ?? 0) - this.now();
+      if (left > 0 && left < 3_000) await this.sleep(left + 250);
+      const code = codeAt(totp, this.now())?.code;
+      if (!code) throw new Error("The one-time codes ran out before the page asked for one. Call fill_login again.");
       this.deps.remember(code, "code");
       const boxes = fields.code === 1 ? 1 : Math.min(fields.code, code.length);
       let last = "";

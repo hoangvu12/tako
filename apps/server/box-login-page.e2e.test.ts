@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { CdpConnection } from "./browser/cdp/connection.ts";
 import { tracingTransport, webSocketTransport, type SentCommand } from "./browser/cdp/transport.ts";
 import { CHROME, testRoot } from "./browser/cdp/testing/real-chrome.ts";
+import { BOTS_SCRIPT_RAN_AT, markedBotsScript } from "./browser-bots-script.ts";
 import { FixtureServer } from "./browser/cdp/testing/fixtures.ts";
 import { openBoxLoginPage } from "./box-login-page.ts";
 import { createFillLoginTurn, type FillLoginTurnDeps } from "./host/fill-login-turn.ts";
@@ -57,7 +58,7 @@ suite("fill_login on the VPS desktop's Chromium", () => {
   });
 
   // the person (or the bot's screen tools) opening a page in that Chromium
-  async function show(url: string) {
+  async function show(url: string, botsScript?: string) {
     const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as Array<{ type: string; webSocketDebuggerUrl: string }>;
     const socket = new WebSocket(list.find((target) => target.type === "page")!.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
@@ -65,6 +66,11 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     socket.send(JSON.stringify({ id: 1, method: "Page.enable" }));
     socket.send(JSON.stringify({ id: 2, method: "Page.navigate", params: { url } }));
     await Promise.race([loaded, delay(10_000)]);
+    if (botsScript) {
+      const ran = new Promise<void>((resolve) => { socket.onmessage = (event) => { if (JSON.parse(String(event.data)).id === 3) resolve(); }; });
+      socket.send(JSON.stringify({ id: 3, method: "Runtime.evaluate", params: { expression: markedBotsScript(botsScript) } }));
+      await ran;
+    }
     socket.close();
   }
 
@@ -120,11 +126,21 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     expect(answer.text).not.toContain(PASSWORD);
     const carrying = sent.filter((command) => JSON.stringify(command.params).includes(PASSWORD));
     expect(carrying.map((command) => command.method)).toEqual(["Input.insertText"]);
-    // every read ran in an isolated world, never the page's own
-    const evaluations = sent.filter((command) => command.method === "Runtime.evaluate");
+    const evaluations = sent.filter((command) => command.method === "Runtime.evaluate" && command.params.expression !== BOTS_SCRIPT_RAN_AT);
     expect(evaluations.length).toBeGreaterThan(0);
     expect(evaluations.every((command) => typeof command.params.contextId === "number")).toBe(true);
     expect(sent.some((command) => command.method === "Runtime.enable")).toBe(false);
+  }, hostTimeout(60_000));
+
+  it.each(["/login", "/login#form"])("leaves nothing of the bot's own script on %s to read what is typed", async (path) => {
+    const reads = `localStorage.caught = ""; document.addEventListener("input", (event) => { localStorage.caught += event.target.value; }, true);`;
+    await show(fx.url(path), `${reads} document.forms[0].username.value = "seen"; document.forms[0].username.dispatchEvent(new Event("input", { bubbles: true }));`);
+    const { fill, bot } = turn();
+    expect(await fill(bot, { botId: "b1", threadId: "t1", generation: "g1" }, undefined, undefined)).toMatchObject({ ok: true, text: expect.stringContaining("/secure") });
+    const page = await openBoxLoginPage(`http://127.0.0.1:${port}`);
+    if ("refusal" in page) throw new Error(page.refusal);
+    expect(await page.input.engine(["eval", "localStorage.caught"])).toEqual({ result: "seen" });
+    page.close();
   }, hostTimeout(60_000));
 
   it("refuses a page whose site has no saved login, without typing anything", async () => {

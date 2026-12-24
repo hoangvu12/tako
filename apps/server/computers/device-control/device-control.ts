@@ -26,6 +26,7 @@ const IDLE_MS = 5 * 60_000;
 const LOOK_FIRST = "Part of it may have happened: check before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
 const TAKES_THE_WINDOW_IN_FRONT = ["press", "minimize", "maximize", "restore", "resize-window", "move-window"].map(programTool);
+const SHOWS_A_SECRET = "A filled password or one-time code stands on a page in this computer's browser, so no picture of the screen is taken now. Send the form there first, or try again in a minute: what was not sent is cleared by then.";
 const NAME_A_WINDOW = `On this computer that command needs window_id or app: without one it goes to the window the person has in front. Nothing happened. desktop_observe {command: "list-windows"} lists the windows.`;
 const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
 
@@ -76,6 +77,7 @@ export interface DeviceBrowser {
   /** The chat's use of this device is over. After a stop no script the bot started goes on in its tabs. Comes for a chat
    * that never used the browser too. */
   done(chat: string, how: { stopped: boolean }): Promise<void>;
+  showsSecret(): Promise<boolean>;
   /** The person cancelled the debugging there: every chat that was working in that browser. */
   onStopped(listener: (chats: string[]) => void): void;
 }
@@ -208,6 +210,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     if ("refused" in asked) return inWords(asked.refused);
     if (TAKES_THE_WINDOW_IN_FRONT.includes(asked.name) && !asked.arguments.window_id && !asked.arguments.app) return inWords(NAME_A_WINDOW);
     return guarded(call, { real: asked.headed, stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name) }, async (use, signal) => {
+      if (asked.name === programTool("screenshot") && await browser?.showsSecret()) return inWords(SHOWS_A_SECRET);
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {
         const answer = await desktop.call(asked, signal);

@@ -328,12 +328,17 @@ export class BrowserLive {
   /** Each watched browser's page dialogs, and the views that watch them. */
   private readonly dialogs = new Map<string, { watch: DialogWatch; views: Set<string> }>();
   private readonly devTools?: BrowserLiveDevTools;
+  private readonly hiddenPages = new Set<string>();
   private order = 0;
   constructor({ runtime, devTools, holdLimits = HOLD_LIMITS }: { runtime: BrowserRuntime; devTools?: BrowserLiveDevTools; holdLimits?: HoldLimits }) {
     this.runtime = runtime;
     this.devTools = devTools;
     this.holdLimits = holdLimits;
     runtime.onIdleClose((session) => this.asleep(session));
+    runtime.onPageHidden((session, hidden) => {
+      if (hidden) this.hiddenPages.add(session);
+      else if (this.hiddenPages.delete(session)) this.control(session);
+    });
   }
 
   private current(viewer: Viewer): boolean {
@@ -385,17 +390,21 @@ export class BrowserLive {
       // A view used together with the bot drives whenever nobody holds the browser.
       const shared = this.shared(viewer);
       this.send(viewer, { type: "control", held: holder !== null, owned: shared || (holder !== null && !hidden), controlling: shared || this.controlling(viewer), ...(dialog ? { dialog } : {}) });
-      if (!hidden && viewer.hiddenFrame) {
+      if (viewer.hiddenFrame && !this.unseen(viewer)) {
         const frame = viewer.hiddenFrame; viewer.hiddenFrame = undefined;
         this.frame(viewer, frame);
       }
     }
   }
 
+  private unseen(viewer: Viewer): boolean {
+    const holder = this.runtime.heldBy(viewer.session) ?? null;
+    return holder === null ? this.hiddenPages.has(viewer.session) : holder !== viewer.person;
+  }
+
   private frame(viewer: Viewer, frame: ObjectValue): void {
     if (!this.current(viewer)) { this.close(viewer, true, true); return; }
-    const holder = this.runtime.heldBy(viewer.session);
-    if (holder && holder !== viewer.person) {
+    if (this.unseen(viewer)) {
       viewer.hiddenFrame = frame;
       try { this.sendSocket(viewer, { type: "ack", seq: frame.seq }); } catch { this.close(viewer); }
       return;

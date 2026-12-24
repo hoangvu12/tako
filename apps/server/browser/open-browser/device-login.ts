@@ -11,7 +11,8 @@ export const loginToFill = z.strictObject({
     site: z.string(), hosts: z.array(z.string()), exactHost: z.boolean(),
     secrets: z.strictObject({
       password: z.string(),
-      totp: z.strictObject({ secret: z.string(), algorithm: z.enum(["SHA1", "SHA256", "SHA512"]), digits: z.number(), period: z.number() }).nullable(),
+      /** Security: never the authenticator key, which would make codes for good. */
+      codes: z.array(z.strictObject({ code: z.string(), leftMs: z.number() })).nullable(),
     }),
   }),
   submit: z.boolean(),
@@ -30,7 +31,8 @@ export function fillUnlessStopped({ login: { secrets, ...login }, submit }: Logi
     signal.throwIfAborted();
     await act(text);
   };
-  return fillLogin({ submit, candidates: async () => [{ ...login, secrets: async () => secrets }], available: async () => [] }, {
+  const totp = secrets.codes?.map(({ code, leftMs }) => ({ code, until: Date.now() + leftMs })) ?? null;
+  return fillLogin({ submit, candidates: async () => [{ ...login, secrets: async () => ({ password: secrets.password, totp }) }], available: async () => [] }, {
     ...deps,
     insertText: unlessStopped(deps.insertText), press: unlessStopped(deps.press), click: unlessStopped(deps.click),
     sleep: (ms) => sleep(ms, undefined, { signal }),

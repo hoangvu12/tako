@@ -299,6 +299,10 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
       await letGo(works.get(sessionOf(chat)), stopped);
     },
     onStopped(listener) { tellStopped = listener; },
+    async showsSecret() {
+      const shown = await Promise.all([...works.keys()].map((session) => runtime.hidesPage(session)));
+      return shown.includes(true);
+    },
   };
 
   return {

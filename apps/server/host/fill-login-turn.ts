@@ -13,11 +13,12 @@ import { classifyLoginFailure } from "../secret-failure.ts";
 import type { LoginRejection } from "./secret-cards.ts";
 import type { BotRecord } from "../store.ts";
 import { surfaceLabel } from "../surface.ts";
+import { codeNowAndNext, type OneTimeCode, type TotpKey } from "../totp.ts";
 
 type Spec = { command: string; env: Record<string, string> };
 type Turn = { botId: string; threadId: string; generation: string };
 type Answer = { ok: boolean; text: string };
-type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click">;
+type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan">;
 
 /** The page in front of the bot's own desktop Chromium, held for one fill: `finish` lets the computer go again and clears
  * what a fill left on the page once its hold ends. */
@@ -47,7 +48,7 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
   loginRejected?(botId: string, threadId: string, rejection: LoginRejection | null): string | null;
   /** Why 1Password's logins may be missing just now. */
   onePasswordTrouble(): Promise<string | undefined>;
-  loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click">;
+  loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): LoginInput;
   remember: FillLoginDeps["remember"];
   stepContext(bot: BotRecord, turn: Turn): StepContext;
   /** The bot's own VPS desktop: its Chromium's front page once this turn may use the screen, a refusal in words, or null
@@ -58,6 +59,10 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
 }
 
 const ONLY_IN_BROWSER = "fill_login types a password only into a page of your own browser, where Tako checks the page's site first";
+function codesOf(source: TotpKey | OneTimeCode[]) {
+  const now = Date.now();
+  return codeNowAndNext(source, now).map(({ code, until }) => ({ code, leftMs: until - now }));
+}
 const textsOf = ({ content }: ToolResult) => content.flatMap((part) => (part.type === "text" ? [part.text] : []));
 
 export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDeps<T>) {
@@ -151,11 +156,10 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     const chosen = await chooseLogin(texts.find((text) => URL.canParse(text)) ?? "", input);
     if ("ok" in chosen) return { ok: false, text: chosen.text };
     const { id, username, source, site, hosts, exactHost } = chosen;
-    const secrets = await chosen.secrets();
-    deps.remember(secrets.password, "password");
-    if (secrets.totp) deps.remember(secrets.totp.secret, "password");
+    const { password, totp } = await chosen.secrets();
+    deps.remember(password, "password");
     deps.requireActive(capability);
-    const filled = await computer.call(DEVICE_LOGIN_TOOL, { login: { id, username, source, site, hosts, exactHost, secrets }, submit } satisfies LoginToFill, signal);
+    const filled = await computer.call(DEVICE_LOGIN_TOOL, { login: { id, username, source, site, hosts, exactHost, secrets: { password, codes: totp && codesOf(totp) } }, submit } satisfies LoginToFill, signal);
     const outcome = loginOutcome.safeParse(filled.structuredContent);
     return outcome.success ? answer(bot, capability.threadId, outcome.data) : { ok: false, text: textsOf(filled).join("\n") };
   }

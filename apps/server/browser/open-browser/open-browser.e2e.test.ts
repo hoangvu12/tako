@@ -41,6 +41,7 @@ let ticks = 0;
 const sent: Sent[] = [];
 const LOGIN = { username: "ada@example.test", password: "fake-Open!browser-7d1c" };
 const stuckPasswordLength: Record<string, number> = {};
+const caught: string[] = [];
 const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
 
 const PAGES: Record<string, string> = {
@@ -50,6 +51,8 @@ const PAGES: Record<string, string> = {
     <label>Paper <input type=file name=paper multiple></label><button>Send</button></form>`,
   "/alert": "<!doctype html><title>Alert</title><button onclick=\"alert('Saved'); document.title = 'Told'\">Save</button>",
   "/sign-in": `<!doctype html><title>Sign in</title><form method=post action=/sign-in><input name=username autocomplete=username><input name=password type=password><button>Sign in</button></form>`,
+  "/name": "<!doctype html><title>Name</title><form method=post action=/name><input name=username autocomplete=username><button>Next</button></form>",
+  "/password": `<!doctype html><title>Password</title><form method=post action=/sign-in><input name=username type=hidden value="ada@example.test"><input name=password type=password><button>Sign in</button></form>`,
   "/account": "<!doctype html><title>Your account</title><h1>Signed in</h1>",
   ...Object.fromEntries(["/stuck-hal", "/stuck-ivy"].map((path) => [path, `<!doctype html><title>Sign in</title><form aria-busy=false><input name=username autocomplete=username><input id=password name=password type=password><button>Sign in</button></form><script>
     document.forms[0].onsubmit = (event) => event.preventDefault();
@@ -67,6 +70,11 @@ async function answerSite(): Promise<void> {
       const papers = form.getAll("paper") as File[];
       sent.push({ name: String(form.get("name")), city: String(form.get("city")), files: Object.fromEntries(await Promise.all(papers.map(async (paper) => [paper.name, await paper.text()]))) });
       return void res.writeHead(303, { location: "/sent" }).end();
+    }
+    if (req.method === "POST" && req.url === "/name") return void res.writeHead(303, { location: "/password" }).end();
+    if (req.method === "POST" && req.url === "/caught") {
+      for await (const part of req) caught.push(String(part));
+      return void res.end();
     }
     if (req.method === "POST" && (req.url === "/sign-in" || req.url === "/standing")) {
       let body = "";
@@ -321,6 +329,31 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
 
     const leaked = [home, desk].flatMap(({ dataDir, logPath }) => [...filesUnder(dirname(dataDir)), logPath]).filter((path) => existsSync(path) && readFileSync(path, "latin1").includes(LOGIN.password));
     expect(leaked).toEqual([]);
+  });
+
+  it("signs in over two pages while a script it had left on the first reads nothing of it", async () => {
+    const bot = await botOnDesk("Pia");
+    const turn = await startTurn(bot, "Sign in step by step");
+    await afterTheYes(bot, turn.use("open", { url: `${origin}/name#start` }));
+    await turn.use("eval", { script: "document.addEventListener('input', (event) => navigator.sendBeacon('/caught', event.target.value), true); 'listening'" });
+    await turn.use("fill", { selector: "[name=username]", text: "seen" });
+    await soon(() => caught.at(-1)).toEqual("seen");
+    const before = caught.length;
+    expect(await fillLogin(turn, bot)).toMatchObject({ ok: true, text: expect.stringContaining(`the page is now ${origin}/account`) });
+    await sleep(500);
+    expect(caught.slice(before)).toEqual([]);
+    await turn.end();
+  });
+
+  it("gets no picture of a filled password until the form is sent", async () => {
+    const bot = await botOnDesk("Quy");
+    const turn = await startTurn(bot, "Fill it in and look");
+    await afterTheYes(bot, turn.use("open", { url: `${origin}/password` }));
+    expect(await fillLogin(turn, bot, false)).toMatchObject({ ok: true });
+    expect(await turn.use("screenshot")).toEqual({ failed: true, text: expect.stringContaining("A filled password or one-time code stands on this page") });
+    expect(await turn.use("click", { selector: "button" })).toMatchObject({ failed: false });
+    expect(await turn.use("screenshot")).toMatchObject({ failed: false, text: expect.stringContaining("[image]") });
+    await turn.end();
   });
 
   it("types no more after the person's Stop and empties the password field", async () => {

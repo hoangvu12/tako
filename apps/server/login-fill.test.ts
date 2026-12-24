@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { loginMatchesHost, loginPlace, type LoginPlace } from "../../packages/shared/logins.ts";
 import { fillLogin, SECRET_HOLD_MS, type FillCandidate, type FillLoginDeps } from "./login-fill.ts";
 import { FakeLoginPage, LOGIN_FORM } from "./testing/fake-login-page.ts";
-import { parseTotpKey, totpCode, type TotpKey } from "./totp.ts";
+import { parseTotpKey, totpCode, type OneTimeCode, type TotpKey } from "./totp.ts";
 
 // Obvious fakes only.
 const PASSWORD = "fake-S3cret!pass";
@@ -14,7 +14,7 @@ const DASHBOARD = { url: "https://example.com/dashboard?session=abc", html: "<ti
 let page: FakeLoginPage | null = null;
 afterEach(() => { page?.close(); page = null; });
 
-type Login = Partial<LoginPlace> & { id?: string; host?: string; username: string; password?: string; totp?: TotpKey | null };
+type Login = Partial<LoginPlace> & { id?: string; host?: string; username: string; password?: string; totp?: TotpKey | OneTimeCode[] | null };
 function setup(url: string, html: string, saved: Login[], options: { submit?: boolean } = {}) {
   page = new FakeLoginPage(url, html);
   const remembered: Array<[string, string]> = [];
@@ -30,6 +30,7 @@ function setup(url: string, html: string, saved: Login[], options: { submit?: bo
     insertText: (text) => page!.insertText(text),
     press: (key) => page!.press(key),
     click: (selector) => page!.click(selector),
+    reloadIfBotsScriptRan: async () => false,
     remember: (value, kind) => { remembered.push([kind, value]); },
     now: () => clock,
     sleep: async (ms) => { clock += ms; },
@@ -321,6 +322,18 @@ describe("one-time codes and fields", () => {
     const { page, fill } = setup("https://example.com/2fa", `<form><div class="code">${boxes}</div></form>`, [{ host: "example.com", username: "alice", totp: KEY }], { submit: false });
     expect(await fill()).toMatchObject({ ok: true, filled: ["code"] });
     expect(Array.from({ length: 6 }, (_, index) => page.field(`input[name=d${index}]`).value).join("")).toBe(totpCode(KEY, NOW));
+  });
+
+  it("types the code that holds now or, just before that one ends, the next, from codes that came without their key", async () => {
+    const codes = [{ code: "111111", until: NOW + 2_000 }, { code: "222222", until: NOW + 32_000 }];
+    const typed = async (totp: OneTimeCode[]) => {
+      const { page, fill } = setup("https://example.com/2fa", `<input name="otp" autocomplete="one-time-code">`, [{ host: "example.com", username: "alice", totp }], { submit: false });
+      const outcome = await fill().catch((error: Error) => error.message);
+      return { typed: page.typed, outcome };
+    };
+    expect((await typed([{ ...codes[0]!, until: NOW + 20_000 }, codes[1]!])).typed).toEqual(["111111"]);
+    expect((await typed(codes)).typed).toEqual(["222222"]);
+    expect(await typed(codes.map((code) => ({ ...code, until: NOW - 1 })))).toEqual({ typed: [], outcome: "The one-time codes ran out before the page asked for one. Call fill_login again." });
   });
 
   it("points at the person's inbox, then the person, when a code is asked for and no 2FA key is saved", async () => {

@@ -48,14 +48,14 @@ function appThatShowsBots(told: unknown[], stoppedOnBar: string[]) {
   return computerApp(createDesktopApp({ port: { on: (_event, listener) => { heard.push(listener); }, postMessage: (message) => { commands.receive(server, message); } }, deviceName: () => "this computer" }));
 }
 
-function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["setupFor"] = async () => null) {
+function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["setupFor"] = async () => null, showsSecret = async () => false) {
   const told: unknown[] = [], stoppedOnBar: string[] = [];
   let cancelDebugging: (chats: string[]) => void = () => {};
   const control = startDeviceControl({
     link: { id: "pc", devices: () => [], call: () => Promise.reject(new Error("only this device")), handle() {}, rawRequest: () => Promise.reject(new Error("only this device")), handleRawRequest() {} },
     app: appThatShowsBots(told, stoppedOnBar),
     agentDesktop: { command: "agent-desktop", args: [], env: {} },
-    browser: call && { setupFor, call, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
+    browser: call && { setupFor, call, showsSecret, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
   });
   return { control, told, stoppedOnBar, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
@@ -73,6 +73,13 @@ describe("a call in the browser the person has open", () => {
     expect(told).toEqual([{ begin: "letters", real: false }, "end"]);
     control.turnOver("pc", { chat: OPEN.chat, turn: OPEN.turn, stopped: false });
     await expect.poll(() => told.slice(2)).toEqual([{ browserLeft: "letters", stopped: false }, { done: "letters" }]);
+  });
+
+  it("takes no picture of the screen while a filled secret stands on a page there", async () => {
+    const { control } = device(async () => done, undefined, async () => true);
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    const answer = await control.call("pc", { ...OPEN, tool: "desktop_observe", arguments: { command: "screenshot" } }, signal);
+    expect(answer).toMatchObject({ content: [{ type: "text", text: expect.stringContaining("no picture of the screen is taken now") }] });
   });
 
   it("stops when the person cancels the debugging in the browser, and is asked again in the next turn", async () => {
