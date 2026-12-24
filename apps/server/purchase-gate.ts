@@ -2,7 +2,7 @@
 // tapped "Confirm purchase" on the card confirm_purchase posts, at every access level. The gate reads the control a
 // call names from the page as the bot last saw it (the snapshot lines with refs and the page's address), so it holds
 // for both browser engines. A click by point (x, y) is named by the control the page has there (withPointNames); one
-// that cannot be named counts as the last step on a checkout page. Where the address decides, the page is asked for it.
+// that cannot be named counts as the last step on a checkout page. Where the address decides, the browser is asked for it.
 import { CHECKOUT_PAGE, finishesPurchase } from "../../packages/shared/purchase.ts";
 import { agentBrowserArguments } from "./browser/agent-browser-args.ts";
 import { stepAction } from "./browser/agent-browser-batch.ts";
@@ -20,21 +20,15 @@ const REF = /^\s*(?:@|ref=)?(e\d+)\s*$/u;
 const REF_LINE = /^[ \t]*-[^"\n]*"((?:[^"\\\n]|\\.)*)"[^\n]*?\[ref=(e\d+)\]/gmu;
 const PAGE_LINE = /\b(?:https?:\/\/[^\s"'<>]+)/u;
 const TITLE_LINE = /^Page t\d+: "((?:[^"\\]|\\.)*)"/mu;
-const BATCH_PART = /^(?:\d+\. (?!read|get_text)\w+|The page now):/u;
 const A_CHECKOUT = "/checkout";
 const ENTER = /(?:^|\+)(?:numpad)?(?:enter|return)$/iu;
 const SUBMITTING_TOOLS: ReadonlySet<string> = new Set(["click", "press", "fill", "type"].map((name) => `agent_browser_${name}`));
 
 const record = (value: unknown): Args => (value && typeof value === "object" && !Array.isArray(value) ? value as Args : {});
 
-function resultTexts(result: unknown): string[] {
+function resultText(result: unknown): string {
   const content = record(result).content;
-  return Array.isArray(content) ? content.flatMap((part) => (record(part).type === "text" && typeof record(part).text === "string" ? [String(record(part).text)] : [])) : [];
-}
-
-function addressIn(texts: readonly string[]): string | undefined {
-  const steps = texts.filter((text) => BATCH_PART.test(text));
-  return (steps.length ? steps : [texts.join("\n")]).flatMap((text) => PAGE_LINE.exec(text)?.[0] ?? []).at(-1);
+  return Array.isArray(content) ? content.flatMap((part) => (record(part).type === "text" && typeof record(part).text === "string" ? [String(record(part).text)] : [])).join("\n") : "";
 }
 
 /** Where a point click's control name is carried to the check: a string, or null when the page could not name it. */
@@ -47,11 +41,9 @@ export function pointNameScript(x: number, y: number): string {
   return `(() => { const el = document.elementFromPoint(${Number(x)}, ${Number(y)}); if (!el || el.tagName === "IFRAME") return "DUSK_HIT::END"; const c = el.closest("button,a,[role=button],[role=link],input[type=submit],input[type=button],summary") || el; const t = (c.getAttribute("aria-label") || c.value || c.innerText || c.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 200); return "DUSK_HIT:" + encodeURIComponent(t || "-") + ":END"; })()`;
 }
 
-const PAGE_NOW_SCRIPT = `"DUSK_HIT:" + encodeURIComponent(location.href + " " + document.title) + ":END"`;
-
-/** What an eval of pointNameScript or PAGE_NOW_SCRIPT returned, or null. */
-export function scriptAnswer(result: unknown): string | null {
-  const found = HIT_MARK.exec(resultTexts(result).join("\n"))?.[1];
+/** The name an eval of pointNameScript returned, or null. */
+export function pointName(result: unknown): string | null {
+  const found = HIT_MARK.exec(resultText(result))?.[1];
   if (!found) return null;
   try { return found === "-" ? "" : decodeURIComponent(found); } catch { return null; }
 }
@@ -95,6 +87,7 @@ const stepCall = (step: unknown): [name: string, args: Args] => {
   const { do: action, ...args } = record(stepAction(step));
   return [`agent_browser_${action}`, args];
 };
+const stepCalls = ({ steps }: Args) => Array.isArray(steps) ? steps.map(stepCall) : [];
 
 /** Could this step be a purchase's last one on a checkout page nobody has read yet, where a ref or a point has no name? */
 export function couldFinishPurchase(step: BatchStepOf): boolean {
@@ -137,30 +130,30 @@ export class PurchaseGate {
     const using = this.#using.get(session);
     this.#using.delete(session);
     if (using !== undefined && record(result).isError === true) this.#passes.set(session, using);
-    const texts = resultTexts(result);
-    const text = texts.join("\n");
-    if (!text) return;
-    const address = addressIn(texts);
+    const text = resultText(result);
+    const address = PAGE_LINE.exec(text)?.[0];
     const title = TITLE_LINE.exec(text)?.[1] ?? "";
     const refs = new Map<string, string>();
     for (const match of text.matchAll(REF_LINE)) refs.set(match[2]!, match[1]!.replace(/\\"/gu, "\""));
-    const page = this.#pages.get(session);
-    if (refs.size) this.#pages.set(session, { address: address ? `${address} ${title}` : page?.address ?? "", refs });
-    else if (address) this.movedTo(session, `${address} ${title}`);
+    const page = this.#page(session);
+    const samePage = !address || page.address.startsWith(`${address} `) && !title;
+    this.#pages.set(session, { address: samePage ? page.address : `${address} ${title}`, refs: refs.size ? refs : page.refs });
   }
 
-  movedTo(session: string, address: string): void {
-    this.#pages.set(session, { address, refs: this.#page(session).refs });
+  /** Has the bot used this browser since the server started? */
+  knows(session: string): boolean {
+    return this.#pages.has(session);
   }
 
   atCheckout(session: string): boolean {
     return CHECKOUT_PAGE.test(this.#page(session).address);
   }
 
-  /** Would this call finish a purchase on a checkout page only? */
+  /** Would this call finish a purchase on a checkout page only? A batch looks at the page itself before any step but a click. */
   dependsOnAddress(session: string, name: string, args: unknown): boolean {
     const { refs } = this.#page(session);
-    return finishes({ address: A_CHECKOUT, refs }, name, record(args)) && !finishes({ address: "", refs }, name, record(args));
+    const calls: [string, Args][] = name === "agent_browser_batch" ? stepCalls(record(args)).filter(([tool]) => tool === "agent_browser_click") : [[name, record(args)]];
+    return calls.some((call) => finishes({ address: A_CHECKOUT, refs }, ...call) && !finishes({ address: "", refs }, ...call));
   }
 
   forget(session: string): void {
@@ -175,20 +168,16 @@ export class PurchaseGate {
 
   #finishes(session: string, name: string, args: Args): boolean {
     const page = this.#page(session);
-    if (name !== "agent_browser_batch") return finishes(page, name, args);
-    const steps = Array.isArray(args.steps) ? args.steps : [];
-    return steps.some((step) => finishes(page, ...stepCall(step)));
+    return name === "agent_browser_batch" ? stepCalls(args).some((call) => finishes(page, ...call)) : finishes(page, name, args);
   }
 }
 
 /** One per server: a browser session belongs to one bot profile, and confirm_purchase grants by that session. */
 export const purchaseGate = new PurchaseGate();
 
-/** What a call that would finish a purchase is told; `evaluate` runs a script on the page the call is for. */
-export async function purchaseRefusal(session: string, { name = "", arguments: args }: { name: string | undefined; arguments: unknown }, evaluate: (script: string) => Promise<unknown>): Promise<string | null> {
-  const read = async (script: string) => scriptAnswer(await evaluate(script).catch(() => null));
-  const named = await withPointNames(name, args, (x, y) => read(pointNameScript(x, y)));
-  const address = purchaseGate.dependsOnAddress(session, name, named) ? await read(PAGE_NOW_SCRIPT) : null;
-  if (address) purchaseGate.movedTo(session, address);
+/** What a call that would finish a purchase is told; `ask` calls a tool of the browser the call is for. */
+export async function purchaseRefusal(session: string, { name = "", arguments: args }: { name: string | undefined; arguments: unknown }, ask: (tool: string, args: Args) => Promise<unknown>): Promise<string | null> {
+  const named = await withPointNames(name, args, async (x, y) => pointName(await ask("agent_browser_eval", { script: pointNameScript(x, y), timeoutMs: 3_000 }).catch(() => null)));
+  if (purchaseGate.dependsOnAddress(session, name, named)) purchaseGate.observe(session, await ask("agent_browser_get_url", {}).catch(() => null));
   return purchaseGate.check(session, name, named);
 }

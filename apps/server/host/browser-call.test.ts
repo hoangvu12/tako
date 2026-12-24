@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createVirtualComputers } from "../computers/virtual/virtual-computers.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
+import { createBrowserLoops } from "./browser-loops.ts";
 import { createBrowserCall, type BrowserCallDeps, type BrowserTurn } from "./browser-call.ts";
 import { browserBusyText, createBrowserSeats } from "./browser-seats.ts";
 
@@ -21,7 +22,7 @@ function browserCalls() {
   const attachedFor: string[] = [];
   const deps: Partial<BrowserCallDeps<BrowserTurn>> = {
     cfg: {} as BrowserCallDeps<BrowserTurn>["cfg"],
-    store: { bot: () => ({ id: "bot" }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
+    store: { bot: () => ({ id: "bot", memoryEnabled: false }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
     device: () => null,
@@ -29,6 +30,7 @@ function browserCalls() {
     whyNotAwake: computers.whyNotAwake,
     computerCallGate: async () => ({ held: true, helpOpen: false, blockedReason: "This turn could not claim the computer. Do not retry computer work in this turn." }),
     browserSeats: seats,
+    browserLoops: createBrowserLoops({ stop() {} }),
     browserIntegration: async (_bot, _profile, turn) => { attachedFor.push(turn!.threadId); return null; },
   };
   return { computers, seats, attachedFor, call: createBrowserCall(deps as BrowserCallDeps<BrowserTurn>) };

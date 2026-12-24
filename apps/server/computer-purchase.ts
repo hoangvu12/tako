@@ -50,8 +50,7 @@ class ScreenRead {
     return typeof ref === "string" ? this.#names.get(ref.split(":")[0]!)?.get(ref) : undefined;
   }
 
-  finishesPurchase({ command, ...args }: Args, browserAtCheckout: boolean): boolean {
-    const page = browserAtCheckout ? `${this.#page} checkout` : this.#page;
+  finishesPurchase({ command, ...args }: Args, page = this.#page): boolean {
     const checkout = CHECKOUT_PAGE.test(page);
     const does = programTool(String(command));
     if (does === programTool("press")) return checkout && ENTER.test(String(args.combo));
@@ -86,9 +85,11 @@ export function createComputerPurchases(now: () => number = Date.now) {
     seen(threadId: string, answer: { content: readonly { type: string }[] }): void {
       screenOf(threadId).see(partsOf(answer));
     },
-    refusal(threadId: string, args: Args, browserAtCheckout: boolean): string | null {
+    async refusal(threadId: string, args: Args, browserAtCheckout: () => Promise<boolean>): Promise<string | null> {
       if ((confirmedUntil.get(threadId) ?? 0) > now()) return null;
-      return screenOf(threadId).finishesPurchase(args, browserAtCheckout) ? COMPUTER_PURCHASE_REFUSAL : null;
+      const screen = screenOf(threadId);
+      const finishes = screen.finishesPurchase(args) || screen.finishesPurchase(args, "checkout") && await browserAtCheckout();
+      return finishes ? COMPUTER_PURCHASE_REFUSAL : null;
     },
   };
 }

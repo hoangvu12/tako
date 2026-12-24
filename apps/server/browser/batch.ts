@@ -31,7 +31,6 @@ export interface StepRunner<Call> {
   execute(call: Call, deadline: number): Promise<ToolResult>;
   /** A thrown error as the step's answer; null for one the engine must handle itself. */
   failure(error: unknown): ToolResult | null;
-  /** The address of the page that is open now. */
   pageAddress(): Promise<ToolResult>;
   /** The page's snapshot after a failure, or null when it cannot be read now. */
   pageAfter(): Promise<ToolResult | null>;

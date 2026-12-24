@@ -68,7 +68,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
 
   async function onDevice(turn: Turn, target: ComputerTarget, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const session = turn.browserSession!;
-    const purchase = await purchaseRefusal(session, { name, arguments: args }, (script) => target.call("agent_browser_eval", { script }, signal));
+    const purchase = await purchaseRefusal(session, { name, arguments: args }, (tool, given) => target.call(tool, given, signal));
     if (purchase) return refused(purchase);
     let sent = args;
     if (name === BROWSER_UPLOAD_TOOL) {

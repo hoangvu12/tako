@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { pointNameScript, PURCHASE_REFUSAL, PurchaseGate, purchaseGate, purchaseRefusal, scriptAnswer, withPointNames } from "./purchase-gate.ts";
+import { pointName, pointNameScript, PURCHASE_REFUSAL, PurchaseGate, purchaseGate, purchaseRefusal, withPointNames } from "./purchase-gate.ts";
 
 const checkout = {
   content: [{ type: "text", text: 'Page t1: "Checkout" at https://shop.example/checkout\n- textbox "Card number" [ref=e3]\n- button "Apply" [ref=e4]\n- button "Place your order" [ref=e7]' }],
@@ -62,11 +62,16 @@ describe("the browser's purchase gate", () => {
   });
 
   it("goes by the page that is open now where the address decides, not by the one the bot last read", async () => {
-    const enter = (page: string) => purchaseRefusal("s-now", { name: "agent_browser_press", arguments: { key: "Enter" } },
-      async () => ({ content: [{ type: "text", text: `DUSK_HIT:${encodeURIComponent(page)}:END` }] }));
-    purchaseGate.observe("s-now", agentBrowserSnapshot);
-    expect(await enter("https://shop.example/checkout Acme Home")).toBe(PURCHASE_REFUSAL);
-    expect(await enter("https://shop.example/search Acme Home")).toBeNull();
+    purchaseGate.observe("s-now", { content: [{ type: "text", text: 'Acme Home\n- textbox "Security code" [ref=e1]\n- button "Pay" [ref=e2]' }] });
+    const openIs = (address: string) => async (tool: string) => ({ content: [{ type: "text", text: tool === "agent_browser_get_url" ? address : "" }] });
+    for (const call of [
+      { name: "agent_browser_press", arguments: { key: "Enter" } },
+      { name: "agent_browser_click", arguments: { ref: "e2" } },
+      { name: "agent_browser_batch", arguments: { steps: [{ do: "fill", ref: "e1", text: "123" }, { do: "click", ref: "e2" }] } },
+    ]) {
+      expect(await purchaseRefusal("s-now", call, openIs("https://shop.example/checkout")), call.name).toBe(PURCHASE_REFUSAL);
+      expect(await purchaseRefusal("s-now", call, openIs("https://shop.example/bills")), call.name).toBeNull();
+    }
     purchaseGate.forget("s-now");
   });
 
@@ -86,11 +91,11 @@ describe("the browser's purchase gate", () => {
   });
 
   it("reads the name the page script returned through either engine's eval result", () => {
-    expect(scriptAnswer({ content: [{ type: "text", text: "DUSK_HIT:Place%20order:END" }] })).toBe("Place order");
-    expect(scriptAnswer({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Pay%20%2445:END" }) }] })).toBe("Pay $45");
-    expect(scriptAnswer({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Buy%20Ann's%20kettle:END" }) }] })).toBe("Buy Ann's kettle");
-    expect(scriptAnswer({ content: [{ type: "text", text: "DUSK_HIT::END" }] })).toBeNull();
-    expect(scriptAnswer({ isError: true, content: [{ type: "text", text: "agent_browser_eval is refused here" }] })).toBeNull();
+    expect(pointName({ content: [{ type: "text", text: "DUSK_HIT:Place%20order:END" }] })).toBe("Place order");
+    expect(pointName({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Pay%20%2445:END" }) }] })).toBe("Pay $45");
+    expect(pointName({ content: [{ type: "text", text: JSON.stringify({ result: "DUSK_HIT:Buy%20Ann's%20kettle:END" }) }] })).toBe("Buy Ann's kettle");
+    expect(pointName({ content: [{ type: "text", text: "DUSK_HIT::END" }] })).toBeNull();
+    expect(pointName({ isError: true, content: [{ type: "text", text: "agent_browser_eval is refused here" }] })).toBeNull();
     expect(pointNameScript(12.5, 40)).toContain("elementFromPoint(12.5, 40)");
   });
 
