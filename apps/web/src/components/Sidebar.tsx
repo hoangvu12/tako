@@ -89,7 +89,7 @@ export { PinnedBotCircle, PinnedCircleThreadSection } from "./PinnedCircleThread
 export { ArchivedBotRow, ArchivedBotsPanel, archivedDeleteAllCopy, botConfirmCopy, type BotConfirmKind } from "./ArchivedBotsPanel";
 import { friendlyError } from "@/lib/plain-error";
 import { useActivityReorder, useRailMorph } from "./sidebar-motion";
-import { openRowRevealer } from "@/lib/sidebar-reveal";
+import { useOpenRowReveal } from "@/lib/sidebar-reveal";
 
 /** The centre of macOS's traffic lights (14px tall) with the window's frame off, where the window puts them at 16,16. */
 export const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
@@ -457,11 +457,7 @@ export function Sidebar({ open, onClose, beside = minWidthBesideSidebar(false) }
   const sidebarRef = useRef<HTMLElement>(null);
   const drawer = usePhoneDrawer({ phone, open, onClose, ref: sidebarRef });
   const openRowId = state.activeView === "chat" ? state.selectedId : null;
-  const rowCount = state.bots.length;
-  const [revealOpenRow] = useState(openRowRevealer);
-  useEffect(() => {
-    revealOpenRow(sidebarRef.current, openRowId);
-  }, [revealOpenRow, openRowId, rowCount]);
+  const notePressedRow = useOpenRowReveal(sidebarRef, openRowId, state.bots.length);
   // a plain aside on a wide screen; only the phone's drawer is a motion element, which follows a drag
   // SAFETY: off a phone no motion prop is passed (drawer.props is null), so the plain aside sees only DOM props
   const Aside = (phone ? motion.aside : "aside") as typeof motion.aside;
@@ -844,7 +840,7 @@ export function Sidebar({ open, onClose, beside = minWidthBesideSidebar(false) }
         })} style={windowNoDragStyle} />}
 
       <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
-        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}
+        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
           {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>

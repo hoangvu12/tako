@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { isEditable } from "@/lib/composer-focus";
 import { openThread, useStore, type Bot, type Task } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { COMPOSER_INSTEAD } from "./ComposerInstead";
 import { FoldTree, type TreeBranch } from "./FoldTree";
 import { useOpenHelper } from "./right-side/use-open-helper";
 import { WORK_STATE } from "./strip-rows";
@@ -71,7 +72,7 @@ const SUBAGENT_STATE = {
 export function SubagentReadOnly({ subagent }: { subagent: NonNullable<Task["subagent"]> }) {
   const { Icon, iconClass, key } = SUBAGENT_STATE[subagent.status];
   return (
-    <div role="status" data-subagent-footer={subagent.status} className="pointer-events-auto mx-5 mb-4 flex items-center justify-center gap-2 py-2">
+    <div role="status" data-subagent-footer={subagent.status} className={cn(COMPOSER_INSTEAD, "gap-2")}>
       <Icon size={16} aria-hidden="true" className={cn("shrink-0", iconClass)} />
       <p className="min-w-0 text-[13px] text-ink-secondary">{t(key)}</p>
     </div>
