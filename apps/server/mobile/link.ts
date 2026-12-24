@@ -516,7 +516,8 @@ export function createMobileLink(deps: MobileLinkDeps) {
     pushed.add(notification.id);
     if (pushed.size > 500) pushed.delete(pushed.values().next().value!);
     const elsewhere = new Set(options.relayedPushedTo);
-    const targets = pushTargets(options.adminOnly === true).filter((target) => wants(target.push, notification.kind) && !elsewhere.has(pushDigest(target.push)));
+    const alreadyShows = (device: DeviceRecord) => shown.get(device.id)?.get(notification.threadId)?.ids.includes(notification.id);
+    const targets = pushTargets(options.adminOnly === true).filter((target) => wants(target.push, notification.kind) && !elsewhere.has(pushDigest(target.push)) && !alreadyShows(target.device));
     if (!targets.length) return;
     const message = pushMessageOf(notification);
     const preview = pushPreview(notification);
