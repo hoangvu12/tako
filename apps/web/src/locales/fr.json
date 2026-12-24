@@ -357,7 +357,6 @@
   "sidebar.connectionsToFinish": "Connexions à terminer dans Apps → MCP servers : {count}",
   "sidebar.nav.automations": "Automatisations",
   "sidebar.nav.connectedApps": "Applications connectées",
-  "sidebar.appSettings": "Paramètres de l'application",
   "sidebar.tools": "Outils",
   "sidebar.section.expand": "Déplier {name}",
   "sidebar.section.collapse": "Replier {name}",

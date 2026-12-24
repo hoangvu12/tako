@@ -687,7 +687,6 @@
   "sidebar.presetsImported": "Bot tạo sẵn đã thêm vào Bot mới: {count}",
   "sidebar.nav.automations": "Tự động hóa",
   "sidebar.nav.connectedApps": "Ứng dụng đã kết nối",
-  "sidebar.appSettings": "Cài đặt ứng dụng",
   "sidebar.tools": "Công cụ",
   "sidebar.section.expand": "Mở rộng {name}",
   "sidebar.section.collapse": "Thu gọn {name}",

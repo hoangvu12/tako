@@ -765,7 +765,6 @@
   "sidebar.presetsImported": "Bots predefinidos adicionados a Novo bot: {count}",
   "sidebar.nav.automations": "Automações",
   "sidebar.nav.connectedApps": "Apps conectados",
-  "sidebar.appSettings": "Configurações do app",
   "sidebar.tools": "Ferramentas",
   "sidebar.section.expand": "Expandir {name}",
   "sidebar.section.collapse": "Recolher {name}",

@@ -91,14 +91,9 @@ function AppFaceIcon({ face, className }: { face: AppFace; className?: string })
   );
 }
 
-
-/** `circle` is the collapsed rail's round button. */
-export function SidebarConnectApps({ circle = false }: { circle?: boolean }) {
-  return <ConnectAppsButton circle={circle} apps={useSidebarApps()} />;
-}
-
 /** The button for apps already read by its caller, as the footer does to fold it to a circle once one is connected. */
 export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, onEngage }: {
+  /** the folded list's round button, and the footer's once enough apps are connected */
   circle: boolean; apps: SidebarApps;
   /** grok's folded footer button: under the pointer or focus it widens into the Connect apps pill */
   engaged?: boolean; onEngage?: (engaged: boolean) => void;
