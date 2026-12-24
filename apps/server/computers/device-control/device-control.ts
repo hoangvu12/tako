@@ -18,7 +18,7 @@ const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
 const IDLE_MS = 5 * 60_000;
 const BY_THE_PERSON = "stopped by the person";
-const LOOK_FIRST = "Part of it may have happened: look at the screen before you repeat it.";
+const LOOK_FIRST = "Part of it may have happened: check before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
 const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
 
@@ -53,6 +53,15 @@ const allowRoute = linkRoute("device-control-allow", z.strictObject({ bot: wireI
 const changeRoute = linkRoute("device-control-change", z.strictObject({ bot: wireId, may: z.enum(COMPUTER_MAY) }), useView);
 
 type DeviceTurn = z.infer<typeof deviceTurn>;
+
+/** The bots' own tabs in the browser the person has open on this device. */
+export interface DeviceBrowser {
+  call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
+  /** The chat's use of this device is over, also after a Stop. Comes for a chat that never used the browser too. */
+  done(chat: string): Promise<void>;
+  /** The person cancelled the debugging there: every chat that was working in that browser. */
+  onStopped(listener: (chats: string[]) => void): void;
+}
 /** The call never ran. */
 type DeviceRefusal = z.infer<typeof refusal>;
 
@@ -72,10 +81,11 @@ interface Running extends DeviceTurn {
 
 const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error instanceof Error ? error.message : String(error)}`); };
 
-export function startDeviceControl({ link, app, dataDir, ...deps }: {
-  link: DeviceLink;
+export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
+  link: Pick<DeviceLink, "id" | "devices" | "call" | "handle" | "rawRequest" | "handleRawRequest">;
   app: ComputerApp;
   agentDesktop: Pick<DesktopProgram, "command" | "args" | "env"> | null;
+  browser: DeviceBrowser | null;
   dataDir: string;
 }): DeviceControl & { saveFile: ReturnType<typeof deviceFiles> } {
   const permissions = computerPermissions(dataDir);
@@ -93,11 +103,16 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
     use.desktop = undefined;
   }
 
-  function endUse(key: string): void {
-    const use = uses.get(key)!;
+  function letGo(key: string, use: Use): void {
     uses.delete(key);
     clearTimeout(use.idle);
     closeDesktop(use);
+    browser?.done(use.chat).catch(inTheLog);
+  }
+
+  function endUse(key: string): void {
+    const use = uses.get(key)!;
+    letGo(key, use);
     app.done(use.chat).catch(inTheLog);
   }
 
@@ -109,15 +124,24 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
     return use;
   }
 
-  app.onStopped((chats) => {
+  async function stoppedByThePerson(chats: string[]): Promise<void> {
+    const calls = [...running.values()].filter((call) => chats.includes(call.chat));
+    for (const call of calls) call.stop.abort(BY_THE_PERSON);
     for (const [key, use] of uses) {
-      closeDesktop(use);
       if (!chats.includes(use.chat)) continue;
-      for (const call of running.values()) if (call.chat === use.chat) call.stop.abort(BY_THE_PERSON);
-      uses.delete(key);
-      clearTimeout(use.idle);
       permissions.stop(use);
+      letGo(key, use);
     }
+    await Promise.all(calls.map((call) => call.answered));
+  }
+
+  app.onStopped((chats) => {
+    for (const use of uses.values()) closeDesktop(use);
+    void stoppedByThePerson(chats);
+  });
+  browser?.onStopped(async (chats) => {
+    await stoppedByThePerson(chats);
+    for (const chat of chats) app.done(chat).catch(inTheLog);
   });
 
   /** Security: every call on this device goes through here, so nothing runs that the person didn't allow, can't see or can't stop. */
@@ -137,7 +161,10 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
       if (said === "busy") return inWords(TYPING);
       if (said !== "go") return { refused: said };
       began = true;
-      try { return await run(use, signal); } finally { await app.end(id, how.stays).catch(inTheLog); }
+      try {
+        signal.throwIfAborted();
+        return await run(use, signal);
+      } finally { await app.end(id, how.stays).catch(inTheLog); }
     } catch (error) {
       if (stop.reason === BY_THE_PERSON) return inWords("The person stopped you on this computer during this call. Part of it may have happened. Nothing more runs there in this turn.");
       const why = stop.aborted ? "Stopped." : signal.aborted ? `Stopped after ${CALL_LIMIT_MS / 1_000} seconds.` : error instanceof Error ? error.message : String(error);
@@ -162,10 +189,16 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
     });
   }
 
+  async function inBrowser(call: DeviceCall & { id: string; key: string; stop: AbortSignal }): Promise<DesktopAnswer | DeviceRefusal> {
+    if (!browser) return { refused: await unavailable() ?? "unsupported" };
+    return guarded(call, { real: false, stays: false }, (_use, signal) => browser.call(call, call.tool, call.arguments, signal));
+  }
+
   function runHere(call: z.infer<typeof deviceCall>, from: string): Promise<DesktopAnswer | DeviceRefusal> {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
-    const answered = onDesktop({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal });
+    const run = call.tool.startsWith("agent_browser_") ? inBrowser : onDesktop;
+    const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal });
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));
   }
