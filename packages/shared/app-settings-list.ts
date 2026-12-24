@@ -88,7 +88,7 @@ export const BOT_SETTINGS = {
   avatarZoom: { notOnCard: "a picture, not a value" },
   avatarFocusX: { notOnCard: "a picture, not a value" },
   avatarFocusY: { notOnCard: "a picture, not a value" },
-  mascotFaceColor: NO_ROW,
+  mascotFaceColor: { label: "botIdentity.faceColor", shows: { white: "botIdentity.faceColor.white", black: "botIdentity.faceColor.black" }, whenUnset: null, emptyLabel: "botIdentity.faceColor.default" },
   mascotBody: { notOnCard: "read from older versions only" },
   cloudBackend: { notOnCard: "there is one cloud backend" },
   vpsAlias: { notOnCard: "moves the bot's desktop to another server, with its own card" },
@@ -249,6 +249,11 @@ export const DESKTOP_SETTINGS = {
     enabled: { label: "settings.talk.title", settingsPage: GENERAL, shows: "switch" },
     key: { label: "settings.talk.keyAria", settingsPage: GENERAL, shows: "capitalized" },
   },
+  "point-shortcut": {
+    enabled: { label: "settings.point.title", settingsPage: GENERAL, shows: "switch" },
+    key: { label: "settings.point.keyAria", settingsPage: GENERAL, shows: "capitalized" },
+  },
+  "phone-keep-awake": { on: { label: "remote.keepAwake", settingsPage: COMPUTER, shows: "switch" } },
   "keep-awake": {
     keepAwake: { label: "automations.wake", settingsPage: COMPUTER, shows: "switch" },
     pluggedIn: { label: "routines.sleep.awake", settingsPage: COMPUTER, shows: "switch" },

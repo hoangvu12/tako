@@ -29,22 +29,18 @@ export function installCloudRail({ ipcMain, guard, trusted, places, open, add, t
   }));
   ipcMain.handle("workspaces:places", guard((event) => (trusted(event) ? { places: places(), add: add.choices() }
     : { places: [], add: { link: false, address: false } })));
-  const openPlace = id => {
+  ipcMain.handle("workspaces:open", guard((event, id) => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
+    if (!trusted(event)) throw new Error("workspaces:open is only available in this app's window");
     const place = places().find(entry => entry.id === plain(id));
     if (!place) throw new Error("That place isn't here any more.");
     return open(place.id);
-  };
-  ipcMain.handle("workspaces:open", guard((event, id) => {
-    if (plain(id) !== environments.LOCAL_ID && !trusted(event)) throw new Error("workspaces:open is only available in this app's window");
-    return openPlace(id);
   }));
-  const removePlace = async id => {
+  handle("workspaces:remove", async (_event, id) => {
     const place = places().find(entry => entry.id === plain(id) && entry.forget);
     if (!place) throw new Error("That place isn't here any more.");
     return { outcome: (await forget(place.id)) === false ? "failed" : "removed" };
-  };
-  handle("workspaces:remove", (_event, id) => removePlace(id));
+  });
   // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
   // This computer's own page adds too: its add-a-server sheet (the Server menu's Connect to a server…) has no rail to ask.
   handle("workspaces:add", (_event, choice, link) => {
@@ -53,8 +49,6 @@ export function installCloudRail({ ipcMain, guard, trusted, places, open, add, t
     return pasted ? add.run(choice, pasted) : add.run(choice);
   });
   return {
-    openPlace,
-    removePlace,
     changed() {
       const key = JSON.stringify([places(), add.choices()]);
       if (key === sent) return;

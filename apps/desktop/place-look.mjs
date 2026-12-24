@@ -22,12 +22,13 @@ export function installPlaceLook({ ipcMain, guard, place, save, rail }) {
     return { outcome: "saved", look: placeLook(current()) };
   };
   const color = swatch => recolor(place, swatch);
+  const recolorSaved = (id, swatch) => recolor(() => rail.saved(id), swatch);
   ipcMain.handle("workspaces:look", guard(() => placeLook(place())));
   ipcMain.handle("workspaces:color", guard((_event, swatch) => color(swatch)));
   ipcMain.handle("workspaces:recolor", (event, id, swatch) => {
     if (!rail.owns(event)) throw new Error("workspaces:recolor is only available to the window's rail");
     if (!rail.places().some(listed => listed.id === id)) throw new Error("That place isn't here any more.");
-    return recolor(() => rail.saved(id), swatch);
+    return recolorSaved(id, swatch);
   });
-  return { color };
+  return { color, recolorSaved };
 }

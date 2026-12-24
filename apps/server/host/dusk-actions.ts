@@ -18,15 +18,15 @@ import { finishingAfterTheirAnswerLast, groupedByPlace, changesWhatTheBotMayDo, 
 import type { RequestAuth } from "../request-auth.ts";
 
 const MAX_ANSWER = 6_000;
-const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64"]);
+const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
 
 export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account";
 const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
   bots: "bot", "bot-moves": "bot", "device-moves": "bot", threads: "conversation", tasks: "conversation",
-  computers: "computer", devices: "device", instances: "engine account",
+  computers: "computer", devices: "device", instances: "engine account", "bot-files": "bot",
 };
 
-const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device" };
+const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
 const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
 
 const callSchema = z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() });
@@ -114,7 +114,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
     const { action, input, staysBehind } = call;
     const undone = action.id === "thread.undo" ? deps.cardInWords(String(input.id), String(input.requestId)) : undefined;
     const change = undone ?? changeInWords(call);
-    const asked = action.asksFirst(input) ? await ctx.ask({ tool: DUSK_ACTION_CARD, subject: action.title, change, ...(staysBehind.length ? { evenWithFullAccess: true } : {}) }) : undefined;
+    const asked = action.asksFirst(input) ? await ctx.ask({ tool: DUSK_ACTION_CARD, subject: action.title, change, ...(staysBehind.length || action.asksEvenWithFullAccess ? { evenWithFullAccess: true } : {}) }) : undefined;
     if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
     const answer = await run(auth, call);
     if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
