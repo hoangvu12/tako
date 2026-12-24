@@ -93,7 +93,8 @@ DUSK_VITEST_E2E=all DUSK_VITEST_SUBSET= DUSK_VITEST_WORKERS=4 pnpm exec vp test 
 
 A run of a chosen few files sets `DUSK_VITEST_SUBSET`, which suppresses the
 warning about missing weighted files; the command's file filters select the
-tests.
+tests. With `changed` the rule tests in `scripts/testing/rule-tests.ts` are
+left out, because `ready.yml` runs those in a job of their own.
 
 Deleting or renaming a test file in the weights fails
 `scripts/testing/duration-sequencer.test.ts` until its entry is removed or
