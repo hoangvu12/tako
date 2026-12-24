@@ -6,6 +6,7 @@ import type { LinkWire } from "./testing/link-wire.ts";
 
 const POLL = { timeout: 20_000, interval: 100 };
 const LONGER_THAN_EVERY_RETRY_MS = 7_000;
+const SOONER_THAN_A_POLL_ENDS_BY_ITSELF_MS = 5_000;
 interface Bot { id: string; threadId: string; name: string }
 
 let linked: LinkedServers;
@@ -26,7 +27,11 @@ const listed = async (server: LinkedServer, device: LinkedServer) => (await api(
 const botNames = async (server: LinkedServer) => new Map<string, string>((await api(server, "GET", "bots?messages=0")).bots.map((bot: Bot) => [bot.id, bot.name]));
 const pollsBothWays = () => [toHome, toLaptop].map((wire) => wire.passed.some(({ route }) => route === "app-events") && wire.open() > 0);
 
+const MINUTES_PER_READ = 4;
+const readsItsListAgain = (server: LinkedServer) => letLinkTimePass(server, 2 * MINUTES_PER_READ, MINUTES_PER_READ);
+
 async function nothingPasses(): Promise<void> {
+  await Promise.all([home, laptop].map(readsItsListAgain));
   await expect.poll(async () => [(await listed(home, laptop))?.online ?? false, (await listed(laptop, home))?.online ?? false], POLL).toEqual([false, false]);
   await expect.poll(() => [toHome.open(), toLaptop.open()], POLL).toEqual([0, 0]);
   toHome.passed.length = toLaptop.passed.length = 0;
@@ -63,7 +68,6 @@ describe("Home signed in to another Tailscale account", () => {
 
   it("still gets nothing once it is no longer in the Tailscale list", async () => {
     home.inTailnet(false);
-    await letLinkTimePass(laptop, 8);
     await nothingPasses();
     await letLinkTimePass(laptop, 64);
     await nothingPasses();
@@ -95,7 +99,8 @@ describe("a device that is not Home", () => {
 
   it("is sent nothing, open polls included, once it is not in the Tailscale list, before and after the hour", async () => {
     laptop.inTailnet(false);
-    await expect.poll(() => toLaptop.open(), POLL).toBe(0);
+    await readsItsListAgain(home);
+    await expect.poll(() => toLaptop.open(), { ...POLL, timeout: SOONER_THAN_A_POLL_ENDS_BY_ITSELF_MS }).toBe(0);
     toLaptop.passed.length = 0;
     await letLinkTimePass(home, 64);
     await expect.poll(() => listed(home, laptop), POLL).toBeUndefined();
