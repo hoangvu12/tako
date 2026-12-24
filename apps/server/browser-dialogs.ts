@@ -26,7 +26,10 @@ export class DialogWatch {
   #waiters = new Set<() => void>();
   #closed = false;
   #opened = 0;
-  readonly #pages = new Set<string>();
+  /** Each page's session, with its main frame. */
+  readonly #pages = new Map<string, unknown>();
+  /** When each page asked a site for its next document, until that document comes. */
+  readonly #asking = new Map<string, number>();
 
   constructor(onChange: (dialog: PageDialog | null) => void) {
     this.#onChange = onChange;
@@ -41,8 +44,12 @@ export class DialogWatch {
     const cdp = await connect(url, 10_000, {
       event: ({ method, params, sessionId }) => {
         if (method === "Target.attachedToTarget" && (params?.targetInfo as { type?: unknown } | undefined)?.type === "page" && typeof params?.sessionId === "string") {
-          this.#pages.add(params.sessionId);
+          this.#pages.set(params.sessionId, (params.targetInfo as { targetId?: unknown }).targetId);
           void cdp.send("Page.enable", {}, params.sessionId).catch(() => undefined);
+        } else if (method === "Page.frameStartedNavigating" && sessionId && params?.frameId === this.#pages.get(sessionId)) {
+          this.#asking.set(sessionId, Date.now());
+        } else if (method === "Page.frameNavigated" && sessionId && !(params?.frame as { parentId?: unknown }).parentId) {
+          this.#asking.delete(sessionId);
         } else if (method === "Page.javascriptDialogOpening" && sessionId && (params?.type === "confirm" || params?.type === "prompt")) {
           this.#set({ session: sessionId, dialog: {
             type: params.type,
@@ -52,7 +59,10 @@ export class DialogWatch {
         } else if ((method === "Page.javascriptDialogClosed" || method === "Target.detachedFromTarget") && this.#open && (sessionId ?? params?.sessionId) === this.#open.session) {
           this.#set(null);
         }
-        if (method === "Target.detachedFromTarget" && typeof params?.sessionId === "string") this.#pages.delete(params.sessionId);
+        if (method === "Target.detachedFromTarget" && typeof params?.sessionId === "string") {
+          this.#pages.delete(params.sessionId);
+          this.#asking.delete(params.sessionId);
+        }
       },
       closed: () => this.close(),
     });
@@ -69,11 +79,15 @@ export class DialogWatch {
     this.#onChange(open?.dialog ?? null);
   }
 
-  /** Stops every page's loading, as the browser's stop button does: a navigation waiting on a site that never answers
-   * then fails, which frees the engine waiting on it. */
+  /** Whether a page has asked a site for a document since `since` and got no answer yet. */
+  awaitsSite(since: number): boolean {
+    return [...this.#asking.values()].some((asked) => asked >= since);
+  }
+
+  /** Stops every page's loading, as the browser's stop button does. */
   async stopLoading(): Promise<void> {
     const cdp = this.#cdp;
-    if (cdp) await Promise.all([...this.#pages].map((session) => cdp.send("Page.stopLoading", {}, session).catch(() => undefined)));
+    if (cdp) await Promise.all([...this.#pages.keys()].map((session) => cdp.send("Page.stopLoading", {}, session).catch(() => undefined)));
   }
 
   /** False when there was no dialog to answer, or the browser did not take the answer. */
@@ -153,12 +167,13 @@ export type DevToolsOf = () => Promise<string | null>;
 type Watched = { watch: DialogWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
 type Connect = (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 const RETRY_MS = 15_000;
-/** How long a back, forward or reload waits for a site before dusk bot stops loading it. */
-const SITE_ANSWER_MS = 30_000;
 /** agent-browser 0.45.1 gives an address 25 s to answer, but leaves Chrome loading it, and until that is stopped the page
  * answers no other call. */
 const GAVE_UP = /^Timed out after (\d+)ms waiting for the page to start navigating/u;
-const NAVIGATIONS: ReadonlySet<string> = new Set(["open", "back", "forward", "reload", "tab_new"].map((name) => `agent_browser_${name}`));
+/** agent-browser 0.45.1 waits this long after a back, forward or reload, then answers as if it had arrived, with the
+ * address of the page it is still on. */
+const HISTORY_WAIT_MS = 10_000;
+const HISTORY_CALLS: ReadonlySet<unknown> = new Set(["agent_browser_back", "agent_browser_forward", "agent_browser_reload"]);
 
 export const siteDidNotAnswer = (ms: number) =>
   `The site did not answer within ${Math.round(ms / 1_000)} s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source.`;
@@ -203,8 +218,8 @@ export class BotDialogs {
     return entry.watch.closed ? null : entry;
   }
 
-  /** Runs one bot call with its page questions answered as `params` asks, and a navigation stopped after `stopAfterMs`. */
-  async during(session: string, params: unknown, devTools: DevToolsOf | null, run: () => Promise<unknown>, stopAfterMs = SITE_ANSWER_MS): Promise<unknown> {
+  /** Runs one bot call with its page questions answered as `params` asks, and stops loading a site that didn't answer it. */
+  async during(session: string, params: unknown, devTools: DevToolsOf | null, run: () => Promise<unknown>): Promise<unknown> {
     const name = (params as { name?: unknown } | null)?.name;
     const watched = devTools ? await this.#watch(session, devTools) : null;
     const call = { ...dialogAnswerOf(params), asked: [] as PageDialog[] };
@@ -213,25 +228,21 @@ export class BotDialogs {
       const open = watched.watch.dialog;
       if (open && !this.#personHolds(session)) { call.asked.push(open); void watched.watch.answer(call.accept, call.promptText); }
     }
-    let stoppedAfter = 0;
-    // the first open is what starts the browser, so its DevTools address is looked up only once it runs
-    const stop = async (waitedMs: number) => {
-      const watching = watched ?? (devTools && await this.#watch(session, devTools, true));
-      if (!watching || this.#personHolds(session)) return;
-      stoppedAfter = waitedMs;
-      await watching.watch.stopLoading();
-    };
-    const timer = devTools && typeof name === "string" && NAVIGATIONS.has(name) ? setTimeout(() => void stop(stopAfterMs), stopAfterMs) : null;
+    const began = Date.now();
     try {
       const result = await run();
       const gaveUp = GAVE_UP.exec(String((result as { content?: Array<{ text?: unknown }> } | null)?.content?.[0]?.text ?? ""));
-      if (gaveUp) await stop(Number(gaveUp[1]));
-      // agent-browser 0.45.1 answers a stopped back or forward as if it had gone there, naming the page it stayed on
-      if (stoppedAfter) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stoppedAfter) }] };
+      const waitedMs = gaveUp ? Number(gaveUp[1])
+        : HISTORY_CALLS.has(name) && Date.now() - began >= HISTORY_WAIT_MS && watched?.watch.awaitsSite(began) ? HISTORY_WAIT_MS : 0;
+      // the first open is what starts the browser, so its DevTools address is looked up only once it has run
+      const watching = waitedMs && !this.#personHolds(session) && (watched ?? (devTools && await this.#watch(session, devTools, true)));
+      if (watching) {
+        await watching.watch.stopLoading();
+        return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(waitedMs) }] };
+      }
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
       return call.asked.length ? withNote(withoutDialogWarning(result), dialogNote(call.asked[0]!, call)) : result;
     } finally {
-      if (timer) clearTimeout(timer);
       if (watched?.call === call) watched.call = null;
     }
   }
