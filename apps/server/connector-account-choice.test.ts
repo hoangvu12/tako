@@ -13,8 +13,8 @@ const fresh = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-accounts-"));
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 describe("account choices", () => {
-  const account = (id: string, app = "gmail"): ConnectedAccount => ({ id, app, label: id, way: "sign-in", connectedAt: 1 });
-  const holding = (given: Partial<DefaultAccountDeps>): DefaultAccountDeps => ({ bots: () => [], accounts: async () => [], servers: () => ({}), ...given });
+  const account = (id: string, app = "gmail", patch: Partial<ConnectedAccount> = {}): ConnectedAccount => ({ id, app, label: id, way: "sign-in", connectedAt: 1, ...patch });
+  const holding = (given: Partial<DefaultAccountDeps>): DefaultAccountDeps => ({ bots: () => [], accounts: async () => [], servers: () => [], ...given });
   const routesOf = (dir: string) => createAccountChoiceRoutes({ dir, setDefault: (choice) => changeDefaultKeepingBots(choice, holding({}), dir) });
 
   it("clearing a bot's pick leaves the app's default", () => {
@@ -51,7 +51,7 @@ describe("account choices", () => {
 
   describe("a new default", () => {
     const bots = () => [{ id: "nova" }, { id: "quill" }];
-    const linear = { type: "http", url: "https://mcp.linear.app/mcp" };
+    const linear = (name: string, auth = "signed-in") => ({ name, url: "https://mcp.linear.app/mcp", enabled: true, auth });
 
     it("goes to new bots only: one that followed the default before keeps that account, one with a pick keeps its pick", async () => {
       const dir = fresh();
@@ -64,7 +64,7 @@ describe("account choices", () => {
     it.each<[string, string, Partial<DefaultAccountDeps>]>([
       ["is disconnected", "gmail", { accounts: async () => [account("two"), account("three")] }],
       ["can't be checked", "gmail", { accounts: async () => { throw new Error("Home is offline"); } }],
-      ["was an app's own server that is removed", "mcp-linear", { servers: () => ({ linear, two: linear }) }],
+      ["was an app's own server that is removed", "mcp-linear", { servers: () => [linear("linear"), linear("two")] }],
     ])("takes every bot along when the account before %s", async (_, slug, connected) => {
       const dir = fresh();
       setAccountChoice({ slug, accountId: "one" }, dir);
@@ -79,10 +79,19 @@ describe("account choices", () => {
       expect(readAccountChoices(dir)).toEqual({ defaults: { gmail: "two" }, bots: { nova: { gmail: "mcp-gmail" }, quill: { gmail: "mcp-gmail" } } });
     });
 
-    it("keeps a bot on an app's own server it used without anyone picking it", async () => {
+    const acme = account("acme", "slack", { connectedAt: 1 }), studio = account("studio", "slack", { connectedAt: 2 }), shop = account("shop", "slack", { connectedAt: 3 });
+    const ranOut = (one: ConnectedAccount): ConnectedAccount => ({ ...one, needsReconnect: true });
+    it.each<[string, string | null, string, string, Partial<DefaultAccountDeps>]>([
+      ["the account connected first, when none was the default", null, "slack", "acme", { accounts: async () => [shop, studio, acme] }],
+      ["the first account that works, when the default's sign-in ran out", "acme", "slack", "studio", { accounts: async () => [ranOut(acme), shop, studio] }],
+      ["an app's own server it used without anyone picking it", null, "mcp-linear", "linear", { servers: () => [linear("linear"), linear("linear-2"), linear("shop")] }],
+      ["the first of an app's own servers that is signed in", null, "mcp-linear", "linear-2", { servers: () => [linear("linear", "needs-sign-in"), linear("linear-2"), linear("shop")] }],
+      ["the first of an app's own servers that is signed in, when the default's sign-in ran out", "linear", "mcp-linear", "linear-2", { servers: () => [linear("linear", "needs-sign-in"), linear("linear-2"), linear("shop")] }],
+    ])("keeps every bot on %s", async (_, stored, slug, kept, connected) => {
       const dir = fresh();
-      await changeDefaultKeepingBots({ slug: "mcp-linear", accountId: "linear-2" }, holding({ bots, servers: () => ({ linear, "linear-2": linear }) }), dir);
-      expect(readAccountChoices(dir)).toEqual({ defaults: { "mcp-linear": "linear-2" }, bots: { nova: { "mcp-linear": "linear" }, quill: { "mcp-linear": "linear" } } });
+      setAccountChoice({ slug, accountId: stored }, dir);
+      await changeDefaultKeepingBots({ slug, accountId: "shop" }, holding({ bots, ...connected }), dir);
+      expect(readAccountChoices(dir)).toEqual({ defaults: { [slug]: "shop" }, bots: { nova: { [slug]: kept }, quill: { [slug]: kept } } });
     });
   });
 

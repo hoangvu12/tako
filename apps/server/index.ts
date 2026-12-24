@@ -169,7 +169,7 @@ import {
   DATA_DIR,
   onConfigSaved,
   CLAUDE_API_INSTANCE,
-  openCodeProviderKeys, configFileProblem, customMcpServers,
+  openCodeProviderKeys, configFileProblem,
 } from "./config.ts";
 import { serveStatic } from "./static-files.ts";
 import { startUpkeep } from "./host/start-upkeep.ts"; import { afterFirstPaint, whenFirstSnapshotServed } from "./after-first-paint.ts";
@@ -10050,7 +10050,7 @@ async function saveConfigAsApp(patch: Record<string, unknown>): Promise<{ ok: tr
   const error = (done.body as { error?: unknown } | null)?.error;
   return { ok: false, status: done.status, error: typeof error === "string" ? error.slice(0, 300) : "could not save" };
 }
-const setAppDefaultAccount = (choice: { slug: string; accountId: string | null }) => changeDefaultKeepingBots(choice, { bots: () => store.bots, accounts: () => appAccounts.list(), servers: () => customMcpServers(cfg) }); ROUTES.push(createAccountChoiceRoutes({ setDefault: setAppDefaultAccount })); let settingsChangedSoon: NodeJS.Timeout | null = null;
+const setAppDefaultAccount = (choice: { slug: string; accountId: string | null }) => changeDefaultKeepingBots(choice, { bots: () => store.bots, accounts: () => appAccounts.list(), servers: () => mcpServerResponse().servers }); ROUTES.push(createAccountChoiceRoutes({ setDefault: setAppDefaultAccount })); let settingsChangedSoon: NodeJS.Timeout | null = null;
 const settingsSync = createSettingsSync({ dataDir: DATA_DIR, config: () => cfg, saveConfig: saveConfigAsApp, heldOnHome: () => sidebarOnHome.heldOnHome(),
   appAccounts: { defaults: () => readAccountChoices(DATA_DIR).defaults, set: (slug, accountId) => setAppDefaultAccount({ slug, accountId }) },
   place: { id: ENVIRONMENT_ID, label: (process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "Tako" },

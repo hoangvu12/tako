@@ -103,8 +103,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
   const signIn = useAppSignIn();
   const flow = !isMcp && signIn && signIn.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
   const { accounts, state } = useConnectedApps();
-  const accountGone = state === "ready" && !accounts.some((account) => account.id === connector.account);
-  const replaces = connector.account && !accountGone ? connector.account : undefined;
+  const replaces = connector.account;
   const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
   useEffect(() => {
     if (!arrived || gone || connector.status === "connected") return;

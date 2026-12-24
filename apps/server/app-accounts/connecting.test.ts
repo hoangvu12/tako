@@ -132,6 +132,16 @@ describe("reconnecting", () => {
     expect((await post("apps/helpdesk/sign-in", { replaces: account.id, values: { subdomain: "acme" } })).status).toBe(404);
   });
 
+  it("connects a new account when the one to reconnect is gone, by sign-in and by key", async () => {
+    const { account } = await connect("ada@example.test");
+    expect((await request(`${device.url}/api/connectors/accounts/${account.id}`, "DELETE")).status).toBe(200);
+    const again = await connect("ada@example.test", { replaces: account.id });
+    expect(again).toMatchObject({ status: "connected", account: { identity: "ada@example.test" } });
+    const keyed = await post("apps/notes/key", { replaces: account.id, values: { site: "acme.example", key: "good-ada-7f3a9c" } });
+    expect(keyed).toMatchObject({ status: 201, body: { account: { app: "notes" } } });
+    expect((await accounts()).map((one: { id: string }) => one.id)).toEqual([again.account.id, keyed.body.account.id]);
+  });
+
   it("is needed once the app refuses to renew, and works again after it, but not when the service is only away", async () => {
     const { account } = await connect("ada@example.test");
     ahead += 2 * 60 * 60_000;

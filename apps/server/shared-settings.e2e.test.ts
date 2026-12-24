@@ -114,14 +114,14 @@ describe("a default account chosen on another device reaches Laptop C", () => {
   }, 60_000);
 
   it("where a bot keeps the app's own server it used, until that server is removed", async () => {
-    for (const name of ["linear", "linear-2"]) {
-      expect((await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.linear.app/mcp" } })).status).toBe(201);
+    for (const name of ["deepwiki", "deepwiki-2"]) {
+      expect((await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.deepwiki.com/mcp" } })).status).toBe(201);
       expect((await api(laptopC, `/api/mcp/servers/${name}`, { method: "PATCH", body: { enabled: true } })).status).toBe(200);
     }
-    await takeDefault("mcp-linear", "linear-2");
-    expect(await writersPick("mcp-linear")).toBe("linear");
-    expect((await api(laptopC, "/api/mcp/servers/linear", { method: "DELETE" })).status).toBe(200);
-    expect(await writersPick("mcp-linear")).toBeUndefined();
+    await takeDefault("mcp-deepwiki", "deepwiki-2");
+    expect(await writersPick("mcp-deepwiki")).toBe("deepwiki");
+    expect((await api(laptopC, "/api/mcp/servers/deepwiki", { method: "DELETE" })).status).toBe(200);
+    expect(await writersPick("mcp-deepwiki")).toBeUndefined();
   }, 30_000);
 });
 

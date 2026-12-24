@@ -5,12 +5,12 @@ import { t } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { Bot } from "@/state/store";
-import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
+import { accountWithoutPick, workingAccounts, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { BotAvatar } from "../Avatar";
 import { Icon } from "../Icon";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { SelectPill } from "../ui/SelectPill";
-import { defaultAccount, useAccountChoices, workingAccounts } from "./account-choices";
+import { useAccountChoices } from "./account-choices";
 import { ConnectWay, type ConnectTarget } from "./AppConnect";
 import { Pill } from "./AppRow";
 import { AccountMark, AccountRow, ActionRow, AddRow, Note } from "./detail-kit";
@@ -21,16 +21,12 @@ import { phoneApp } from "@/lib/store-app";
 
 interface Choice { id: string; name: string }
 
-function useBotAccounts(slug: string, accounts: readonly Choice[], usualOf: (stored: string | undefined) => string | undefined, bots: readonly Bot[]) {
-  const { choices, choose } = useAccountChoices();
-  const usual = usualOf(choices.defaults[slug]);
+function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonly Bot[]) {
+  const { choices, choose, forget } = useAccountChoices();
+  const usual = accountWithoutPick(accounts, choices.defaults[slug])?.id;
   const [failed, setFailed] = useState(false);
-  const [disconnected, setDisconnected] = useState<string[]>([]);
   const holds = (id: string | undefined) => accounts.some((account) => account.id === id);
-  const pickOf = (bot: Bot) => {
-    const pick = choices.bots[bot.id]?.[slug];
-    return pick && disconnected.includes(pick) && !holds(pick) ? undefined : pick;
-  };
+  const pickOf = (bot: Bot) => choices.bots[bot.id]?.[slug];
   const save = async (accountId: string, botId?: string) => {
     setFailed(false);
     if (!(await choose(slug, accountId, botId))) setFailed(true);
@@ -55,9 +51,11 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], usualOf: (sto
       return picked.length ? t("connectApps.account.leaving.many", { count: formatCount(picked.length), account }) : "";
     },
     afterDisconnect: async (id: string) => {
-      setDisconnected((ids) => [...ids, id]);
+      forget(slug, id);
       const next = accounts.find((account) => account.id !== id)?.id;
-      if (id === usual && next) await save(next);
+      if (id !== usual || !next) return;
+      await save(next);
+      forget(slug, id);
     },
   };
 }
@@ -100,7 +98,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [target, setTarget] = useState<ConnectTarget | null>(null);
   const named = workingAccounts(accounts).map((account) => ({ id: account.id, name: account.label }));
-  const use = useBotAccounts(listing.id, named, (stored) => defaultAccount(accounts, stored)?.id, bots);
+  const use = useBotAccounts(listing.id, named, bots);
   const flow = connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
   const addWay = phoneApp() ? "sign-in" : accounts.at(-1)?.way ?? "sign-in";
   const wayOf = ({ replaces }: ConnectTarget) => replaces?.way ?? addWay;
@@ -163,7 +161,7 @@ export function RemoteAccounts({ appId, name, accounts, bots, signIn, onReconnec
   const shown = accounts.filter((account) => account.signedIn || account.stale)
     .map((account, index) => ({ ...account, title: account.account || (index === 0 ? name : `${t("connectApps.account.word")} ${index + 1}`) }));
   const named = shown.filter((account) => account.signedIn).map((account) => ({ id: account.name, name: account.title }));
-  const use = useBotAccounts(slug, named, (stored) => (named.find((account) => account.id === stored) ?? named[0])?.id, bots);
+  const use = useBotAccounts(slug, named, bots);
   const redoing = shown.find((account) => account.name === signIn?.againTo)?.name;
   return (
     <>

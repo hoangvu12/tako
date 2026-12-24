@@ -8,7 +8,7 @@ import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { whenServerHas } from "@/lib/server-compat";
-import type { DirectoryAnswer, DirectoryApp } from "../../../../../packages/shared/connector-directory";
+import { appServerWorks, type DirectoryAnswer, type DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import { isRemoteMcpListing, type McpServerListing, type RemoteMcpListing } from "../mcp-draft";
 import type { Connection } from "./catalog";
 import { SIGN_IN_DEADLINE_MS, OFFER_RETRY_AFTER_MS, watchReturn } from "./sign-in-return";
@@ -58,8 +58,7 @@ export function freeServerName(id: string, servers: ReadonlyArray<{ name: string
 }
 
 export function remoteConnection(app: DirectoryApp, server: RemoteMcpListing | undefined): Connection {
-  if (!server?.enabled) return "disconnected";
-  return app.auth === "none" || server.auth === "signed-in" ? "connected" : "disconnected";
+  return server && appServerWorks(app, server) ? "connected" : "disconnected";
 }
 
 /** A turned-on entry whose sign-in is one to redo: it was signed in (an entry is turned on only once it is) and the

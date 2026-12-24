@@ -105,6 +105,18 @@ describe("a vendor app's accounts", () => {
     expect(choices.bots).toEqual({ nova: { "mcp-notion": "notion-2" } });
   });
 
+  it.each(["notion", "notion-2"])("a server added under a disconnected one's name is no bot's pick, with %s for new bots", async (usual) => {
+    const [first, work] = [{ name: "notion", signedIn: true, stale: false }, { name: "notion-2", account: "Work", signedIn: true, stale: false }];
+    choices = { defaults: { "mcp-notion": usual }, bots: { nova: { "mcp-notion": "notion-2" } } };
+    await mount([first, work]);
+    expect(pick("Nova").textContent).toBe("Work");
+    for (const _press of ["asks first", "disconnects"]) await act(async () => { button("Disconnect Work from Notion")!.click(); });
+    await mount([first]);
+    expect(document.body.textContent).not.toContain("Its account is gone");
+    await mount([first, { ...work, account: "Shop" }]);
+    expect(pick("Nova").textContent).toBe("Notion");
+  });
+
   it("names a device whose bots' picks it could not read, and turns off the pick of a bot that is offline", async () => {
     choices = { defaults: { "mcp-notion": "notion" }, bots: {}, missingDevices: [{ id: "laptop-c", name: "laptop-c" }] };
     await mount([{ name: "notion", signedIn: true, stale: false }, { name: "notion-2", account: "Work", signedIn: true, stale: false }],

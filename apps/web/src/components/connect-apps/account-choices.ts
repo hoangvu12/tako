@@ -4,7 +4,6 @@ import { apiOf } from "@/lib/device-api";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { MissingDevices } from "../../../../../packages/shared/device-link";
-import type { ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
 /** Which account each app uses: a default per app, and a bot's own pick over it (apps/server/connector-account-choice.ts). */
 export interface AccountChoices extends MissingDevices { defaults: Record<string, string>; bots: Record<string, Record<string, string>> }
@@ -22,6 +21,8 @@ const publish = (device: string, answer: Partial<AccountChoices> | null | undefi
   known.set(device, { defaults: answer?.defaults ?? {}, bots: answer?.bots ?? {}, missingDevices: answer?.missingDevices });
   for (const watch of watchers) watch();
 };
+const withoutPicksOf = ({ bots, ...choices }: AccountChoices, slug: string, accountId: string): AccountChoices =>
+  ({ ...choices, bots: Object.fromEntries(Object.entries(bots).map(([bot, picks]) => [bot, Object.fromEntries(Object.entries(picks).filter(([app, pick]) => app !== slug || pick !== accountId))])) });
 function read(device: string): void {
   if (reading.has(device)) return;
   const asked = changes;
@@ -39,13 +40,7 @@ export function useAccountChoices() {
   const choose = (slug: string, accountId: string | null, botId?: string): Promise<boolean> =>
     (apiOf(device)<AccountChoices>(`/api/connectors/${encodeURIComponent(slug)}/account-choice`, { method: "PUT", body: JSON.stringify({ accountId, ...(botId ? { botId } : {}) }) }))
       .then((answer) => { changes += 1; publish(device, answer); return true; }, () => false);
-  return { choices, choose };
-}
-
-export const workingAccounts = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
-  accounts.filter((account) => !account.needsReconnect);
-
-export function defaultAccount(accounts: readonly ConnectedAccount[], stored: string | undefined): ConnectedAccount | undefined {
-  const working = workingAccounts(accounts);
-  return working.find((account) => account.id === stored) ?? [...working].sort((a, b) => a.connectedAt - b.connectedAt)[0];
+  /** Drops the bots' picks of a disconnected account, as each device does itself once it hears of it. */
+  const forget = (slug: string, accountId: string): void => { changes += 1; publish(device, withoutPicksOf(now(), slug, accountId)); };
+  return { choices, choose, forget };
 }
