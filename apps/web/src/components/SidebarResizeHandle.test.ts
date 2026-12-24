@@ -70,8 +70,8 @@ describe("a drag of the sidebar's edge", () => {
     await mount();
     await pointer("pointerdown", 320);
     expect(edge().getAttribute("data-sidebar-resize"), "the edge is marked while it is dragged").toBe("dragging");
-    expect(document.body.style.cursor, "the whole page shows the resize cursor").toBe("col-resize");
-    expect(document.body.style.userSelect).toBe("none");
+    expect(document.body.style.cursor).toBe("");
+    expect(document.body.style.userSelect).toBe("");
     await pointer("pointermove", 260);
     expect(width()).toBe("260px");
     await pointer("pointermove", 100);
@@ -80,8 +80,6 @@ describe("a drag of the sidebar's edge", () => {
     await pointer("pointerup", 100);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe("320");
     expect(edge().getAttribute("data-sidebar-resize")).toBe("");
-    expect(document.body.style.cursor, "and lets it go when the drag ends").toBe("");
-    expect(document.body.style.userSelect).toBe("");
   });
 
   it("out of the column of avatars, opens the sidebar at its last width, then follows the pointer past that edge, and keeps where it is left", async () => {

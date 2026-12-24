@@ -94,12 +94,6 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
   };
 }
 
-/** While the edge is dragged the whole page shows the resize cursor and selects no text, wherever the pointer is. */
-function holdPageCursor(held: boolean) {
-  document.body.style.cursor = held ? "col-resize" : "";
-  document.body.style.userSelect = held ? "none" : "";
-}
-
 /** The sidebar's edge: a 12px strip centred on the sidebar's hairline that draws nothing of its own. Dragged, it resizes the sidebar, and past AVATARS_BELOW it leaves the column of avatars or opens
  * the sidebar again at its last width. The arrow keys do the same, a step at a time. */
 export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth, onAvatars, style }: {
@@ -112,12 +106,10 @@ export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth,
 }) {
   const drag = useRef<{ state: EdgeDrag; from: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  useEffect(() => () => holdPageCursor(false), []);
   const end = () => {
     const ended = drag.current;
     drag.current = null;
     setDragging(false);
-    holdPageCursor(false);
     if (ended) sizing.finishResize();
   };
   return (
@@ -139,7 +131,6 @@ export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth,
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { state: { avatars, following: !avatars }, from: sizing.startResize() };
         setDragging(true);
-        holdPageCursor(true);
       }}
       onPointerMove={(event) => {
         const current = drag.current;
