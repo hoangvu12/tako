@@ -243,7 +243,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
               </div>
             )}
             {wakingLine && shown && <p role="status" data-home-waking="" className="px-6 pb-3 pt-1 text-center text-[13px] leading-[18px] text-balance text-ink-secondary">{t(wakingLine)}</p>}
-            {state.loadFailed && <EmptyState tone="error" art="signpost" className={shown ? "pb-4 pt-2" : "pt-16"} title={t(failedCard.title)} body={t(failedCard.body)}
+            {state.loadFailed && <EmptyState tone="error" tako={{ look: "plain", state: "sad" }} className={shown ? "pb-4 pt-2" : "pt-16"} title={t(failedCard.title)} body={t(failedCard.body)}
               action={failedCard.action === "update" ? { label: t("mobile.update.button"), onClick: () => void platform.openExternal(storeUrl(platform.kind)) }
                 : { label: t("mobile.home.retry"), icon: <RotateCcw size={17} aria-hidden />, onClick: retryLoad }}
               secondary={failedCard.action === "update" ? { label: t("mobile.home.retry"), onClick: retryLoad } : undefined} />}

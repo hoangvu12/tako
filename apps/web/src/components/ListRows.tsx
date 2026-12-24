@@ -13,7 +13,7 @@ import { SteadyLabel } from "./ui/SteadyLabel";
 import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
-import { ArtState, type ArtName } from "./ui/Art";
+import { EmptyNote, type TakoPictureProps } from "./ui/TakoPicture";
 import { useOffReason } from "./OfflineDevice";
 
 /* The one row list the side panel, Settings and the settings sheets all draw: a small grey label over a white 12px card,
@@ -96,8 +96,8 @@ export function Card({ label, action, anchor, footnote, className, children, ...
 }
 
 /** Grok's empty tab: centred 13/18 copy at 56% ink, right under the tabs and 16px in from each side. */
-export function PanelEmpty({ children, art, title, ...rest }: { children: ReactNode; art?: ArtName; title?: ReactNode; "data-panel-empty"?: string }) {
-  if (art && title) return <ArtState {...rest} data-art-state={rest["data-panel-empty"]} art={art} title={title}>{children}</ArtState>;
+export function PanelEmpty({ children, tako, title, ...rest }: { children: ReactNode; tako?: TakoPictureProps; title?: ReactNode; "data-panel-empty"?: string }) {
+  if (tako && title) return <EmptyNote {...rest} tako={tako} title={title}>{children}</EmptyNote>;
   return (
     <div {...rest} className="flex flex-col gap-2.5 px-4 py-4">
       <p className="text-pretty text-center text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{children}</p>

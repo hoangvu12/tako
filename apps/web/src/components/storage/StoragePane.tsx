@@ -17,7 +17,7 @@ import { Card as RowsCard, RowText, rowCls } from "../ListRows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
 import { SettingsGroup, SettingsRows } from "../SettingsPrimitives";
-import { ArtState } from "../ui/Art";
+import { EmptyNote } from "../ui/TakoPicture";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
 
 const CHATS_SHOWN = 3;
@@ -274,7 +274,7 @@ function BotFilesPage() {
 
       <RowsCard label={t("storage.bots.title")}>
         <MissingDevicesLine devices={report.missingDevices} />
-        {report.bots.length === 0 ? !report.missingDevices?.length && <ArtState data-art-state="storage" art="mug" title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</ArtState> : (
+        {report.bots.length === 0 ? !report.missingDevices?.length && <EmptyNote tako={{ look: "plain", body: "tiny" }} title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</EmptyNote> : (
           <ul className="contents">
             {report.bots.map((files) => {
               const bot = botOf(files);

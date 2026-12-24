@@ -19,7 +19,7 @@ import { LiveBadge, modelName, totalsStats } from "./usage/TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
 import { useLoadedState } from "@/lib/spend";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
-import { ArtState } from "./ui/Art";
+import { EmptyNote } from "./ui/TakoPicture";
 
 export type UsageGroupBy = "bot" | "model" | "day" | "engine" | "routine";
 const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "day", "engine", "routine"];
@@ -84,7 +84,7 @@ export function GroupBars({ groupBy, groups, missing }: { groupBy: UsageGroupBy;
   const top = [...groups].sort((a, b) => headlineTokens(b) - headlineTokens(a)).slice(0, 6);
   const max = Math.max(...top.map(headlineTokens), 0);
   if ((!top.length || max <= 0) && missing?.length) return <MissingDevicesLine devices={missing} />;
-  if (!top.length || max <= 0) return <ArtState data-art-state="where" art="coins" title={t("empty.where.title")} className="py-6">{t("empty.where.hint")}</ArtState>;
+  if (!top.length || max <= 0) return <EmptyNote tako={{ look: "suit" }} title={t("empty.where.title")} className="py-6">{t("empty.where.hint")}</EmptyNote>;
   return (
     <ul className="contents">
       {top.map((group) => {
@@ -237,7 +237,7 @@ export function UsageSection() {
           {list && <section aria-label={t("usage.page.runs")} className="contents">
             <RowsCard label={t("usage.page.runs")} footnote={untimed ? t("usage.page.untimedNote") : undefined}>
               {!list.roots.length && <MissingDevicesLine devices={list.missingDevices} />}
-              {!list.roots.length && !list.missingDevices?.length && <ArtState data-art-state="runs" art="receipt" title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</ArtState>}
+              {!list.roots.length && !list.missingDevices?.length && <EmptyNote title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</EmptyNote>}
               <ul className="contents">
                 {list.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}
               </ul>

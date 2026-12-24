@@ -192,8 +192,8 @@ export function ConnectorsSheet({ open, onClose }: SheetPageProps<"connectors">)
               {!searching && group.total > group.entries.length && <button type="button" onClick={() => setExpanded((current) => new Set([...current, group.key]))} className="mobile-row mt-1 flex min-h-11 w-full items-center gap-2 rounded-2xl px-4 text-left text-[15px] font-semibold text-ink-secondary"><ChevronDown aria-hidden size={18} />{t("mobile.connectors.showAll", { count: group.total })}</button>}
             </section>)}
             {empty && (searching
-              ? <EmptyState art="plug" title={t("mobile.connectors.noMatch")} body={t("mobile.connectors.noMatchHint")} className="pt-12" />
-              : !error && <EmptyState art="plug" title={t("mobile.connectors.emptyTitle")} body={t("mobile.connectors.emptyBody")} action={{ label: t("mobile.connectors.retry"), onClick: () => void load() }} className="pt-12" />)}
+              ? <EmptyState tako={{ look: "headphones", state: "suspicious" }} title={t("mobile.connectors.noMatch")} body={t("mobile.connectors.noMatchHint")} className="pt-12" />
+              : !error && <EmptyState tako={{ look: "headphones" }} title={t("mobile.connectors.emptyTitle")} body={t("mobile.connectors.emptyBody")} action={{ label: t("mobile.connectors.retry"), onClick: () => void load() }} className="pt-12" />)}
           </motion.div>
         )}
       </div>
