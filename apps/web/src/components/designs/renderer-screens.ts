@@ -18,6 +18,7 @@ interface SmallPicture { image: Image | null; scale: number; mostPixels: number 
 interface Look {
   box: DesignBox;
   picture: SkPicture;
+  images: ReadonlyMap<string, number>;
   glassReach: number;
   isComplete: boolean;
   small?: SmallPicture;
@@ -37,6 +38,15 @@ function glassReachOf(nodes: DesignNode[]): number {
   }));
 }
 
+function notesImages(texts: Texts, canvas: Canvas, images: Map<string, number>): Texts {
+  const image = (file: string, width: number) => {
+    const [across, , , down] = canvas.getTotalMatrix() as [number, number, number, number];
+    images.set(file, Math.max(images.get(file) ?? 0, width * Math.hypot(across, down)));
+    return texts.files.image(file, width);
+  };
+  return { ...texts, files: { ...texts.files, image } };
+}
+
 export function createScreens(CK: CanvasKit, texts: Texts) {
   const smooth = new CK.Paint();
   smooth.setAntiAlias(true);
@@ -50,8 +60,9 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
     try {
       const placed = layOut(design, id, texts.measure);
       const { left: x = 0, top: y = 0 } = placed.node as { left?: number; top?: number };
-      drawScreen(CK, recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), design, placed, texts);
-      return { box: { x, y, w: placed.w, h: placed.h }, picture: recorder.finishRecordingAsPicture(), glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
+      const canvas = recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), images = new Map<string, number>();
+      drawScreen(CK, canvas, design, placed, notesImages(texts, canvas, images));
+      return { box: { x, y, w: placed.w, h: placed.h }, picture: recorder.finishRecordingAsPicture(), images, glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
     } finally {
       recorder.delete();
       texts.freeParagraphs();
@@ -189,6 +200,15 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
     },
     drawAgainWith(files: ReadonlySet<string>): void {
       for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => filesOf(node).some((file) => files.has(file)));
+    },
+    /** How many pixels wide each image has to be at this scale. Any size will do for one out of view. */
+    imagesAt(scale: number, area: DesignBox): Map<string, number> {
+      const pixels = new Map<string, number>();
+      for (const { look } of screens.values()) {
+        const isInView = touch(look.box, area);
+        for (const [file, width] of look.images) pixels.set(file, Math.max(pixels.get(file) ?? 1, isInView ? width * scale : 1));
+      }
+      return pixels;
     },
     takeBoxesChanged(): boolean {
       const taken = boxesChanged;

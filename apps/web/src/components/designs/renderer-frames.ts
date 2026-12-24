@@ -56,7 +56,11 @@ export interface Frames extends Omit<DesignRenderer, "parts"> {
   drawAgainWith(files: ReadonlySet<string>): void;
 }
 
-export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, onScreenBoxesChanged?: RendererOptions["onScreenBoxesChanged"]): Frames {
+export interface FrameListeners extends RendererOptions {
+  onImages(botId: string, pixelWidths: ReadonlyMap<string, number>, isMoving: boolean): void;
+}
+
+export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, { onImages, onScreenBoxesChanged }: FrameListeners): Frames {
   const shown = canvas.getContext("bitmaprenderer")!;
   const screens = createScreens(CK, texts);
   const tiles = createTiles(CK, screens.pictureOf);
@@ -120,6 +124,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
       }
     }
     was = { isZooming, showsTiles };
+    onImages(design.botId, screens.imagesAt(scale, area), isMoving);
     while (isComplete && !screens.areDone(smallPixels) && haveTime()) screens.drawNext(surface, smallPixels);
     return { isNew, isDone: isComplete && !showsTiles && screens.areDone(smallPixels) };
   }
