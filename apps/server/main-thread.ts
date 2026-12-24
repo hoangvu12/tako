@@ -28,6 +28,10 @@ export function wasOldestThread(tasks: readonly MainThreadCandidate[], threadId:
   return saved !== undefined && !tasks.some((task) => !apartThread(task) && task.archivedAt === undefined && task.createdAt < saved.createdAt);
 }
 
+export function staysLastAsked<T extends Pick<MainThreadCandidate, "askedAt">>(tasks: readonly T[], task: T): boolean {
+  return tasks.every((other) => other === task || (other.askedAt ?? -1) < (task.askedAt ?? -1));
+}
+
 /** The thread a bot opens to when threads are hidden: the one the person chose (while it is open), else the open thread
  * they last wrote in, else the selected one, else the oldest. A chat app's thread (Telegram, Discord) and a job a bot
  * opened are the last one written in, or the selected one, only when the bot has no open thread of the person's own:

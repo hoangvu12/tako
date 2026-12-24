@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { openSse } from "./testing/sse.ts";
 
 async function launch() {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
@@ -297,6 +298,39 @@ it("deleting conversations makes another main, takes an empty /new one left behi
     expect(after.threadId).toBe(first.threadId);
     expect(after.mainThreadId).toBe(first.threadId);
   } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
+it("tells open pages at once when a word in another running conversation makes it main", async () => {
+  const { fixture, url, dataDir, api, cli, wire, said } = await launch();
+  const page = await openSse(`${url}/api/events`, { origin: url });
+  const gate = join(dataDir, "report.gate");
+  try {
+    const { bot } = await cli("new-bot", "--name", "Mover");
+    writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({
+      [bot.id]: { script: [
+        { key: "report", match: ["Write the long report."], gateFile: gate, reply: "Report written." },
+        { key: "invoice", match: ["Check the invoice."], reply: "Invoice checked." },
+      ] },
+    }));
+    const besides = async (text: string) => {
+      const { task } = await api("POST", `/api/bots/${bot.id}/tasks`, { select: false }, 201);
+      await cli("send", "--bot", bot.id, "--task", task.threadId, "--text", text);
+      return task.threadId as string;
+    };
+    const report = await besides("Write the long report.");
+    const invoice = await besides("Check the invoice.");
+    await expect.poll(() => said(invoice), { timeout: 20_000 }).toContain("Invoice checked.");
+    await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.activeTaskId}`, { archivedAt: Date.now() });
+    expect((await wire(bot.id)).mainThreadId).toBe(invoice);
+
+    await cli("send", "--bot", bot.id, "--task", report, "--text", "Keep it short.");
+    const told = await page.until((frame) => frame.kind === "bot" && frame.bot.id === bot.id && frame.bot.mainThreadId === report, 10_000);
+    expect(told.bot.tasks.find((task: any) => task.threadId === report).busy).toBe(true);
+  } finally {
+    writeFileSync(gate, "open");
+    page.close();
     await fixture.close();
   }
 }, 120_000);
