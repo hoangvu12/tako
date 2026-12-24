@@ -3035,7 +3035,6 @@
   "tokenApps.gmail.work": "İş ve okul hesapları uygulama şifresi oluşturamaz. Bunun yerine Google ile giriş yap.",
   "connectApps.signIn.blocked": "Giriş sayfası engellendi. Yeniden aç.",
   "connectApps.signIn.expired": "Giriş süresi doldu. Tekrar dene.",
-  "vpsLink.connectByAddress": "Adresle bağlan",
   "vpsLink.yourServer": "sunucun",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "bilgisayar",

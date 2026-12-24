@@ -1813,7 +1813,6 @@
   "tokenApps.gmail.work": "ऑफ़िस और स्कूल वाले खाते ऐप पासवर्ड नहीं बना सकते। इसके बजाय Google से साइन इन करें।",
   "connectApps.signIn.blocked": "साइन-इन पेज ब्लॉक हो गया। उसे फिर से खोलें।",
   "connectApps.signIn.expired": "साइन-इन का समय खत्म हो गया। फिर से कोशिश करें।",
-  "vpsLink.connectByAddress": "पते से जोड़ें",
   "vpsLink.yourServer": "आपका सर्वर",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "कंप्यूटर",

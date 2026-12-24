@@ -3537,7 +3537,6 @@
   "tokenApps.gmail.work": "Gli account di lavoro e scolastici non possono creare password per le app. Accedi con Google.",
   "connectApps.signIn.blocked": "La pagina di accesso è stata bloccata. Aprila di nuovo.",
   "connectApps.signIn.expired": "Il tempo per l'accesso è scaduto. Riprova.",
-  "vpsLink.connectByAddress": "Connetti tramite indirizzo",
   "vpsLink.yourServer": "il tuo server",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "computer",

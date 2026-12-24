@@ -402,7 +402,7 @@ export const ACTION_LABELS = {
   "desktop.set-outputs-here": { noControl: "no screen has this switch" },
   "desktop.answer-cloud-deletes": { noControl: "no screen asks this" },
   "desktop.list-workspaces": { noControl: "reads what the page shows" },
-  "desktop.add-workspace": ["settings.s2.servers.connect", "vpsLink.connectByAddress"],
+  "desktop.add-workspace": ["vpsLink.add"],
   "desktop.recolor-workspace": { noControl: "no screen has this colour" },
   "desktop.open-workspace": [["settings.docs.ws.title", "connectedWorkspaces.switch"]],
   "desktop.remove-workspace": [["settings.docs.ws.title", "vm.desktop.removeNamed"]],

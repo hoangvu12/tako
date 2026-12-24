@@ -2053,7 +2053,6 @@
   "tokenApps.gmail.work": "Робочі та навчальні облікові записи не можуть створювати паролі додатків. Натомість увійдіть через Google.",
   "connectApps.signIn.blocked": "Сторінку входу заблоковано. Відкрийте її знову.",
   "connectApps.signIn.expired": "Час на вхід минув. Спробуйте ще раз.",
-  "vpsLink.connectByAddress": "Під'єднати за адресою",
   "vpsLink.yourServer": "ваш сервер",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "комп'ютер",

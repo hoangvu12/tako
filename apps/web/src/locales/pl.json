@@ -3658,7 +3658,6 @@
   "tokenApps.gmail.work": "Konta służbowe i szkolne nie mogą tworzyć haseł do aplikacji. Zaloguj się przez Google.",
   "connectApps.signIn.blocked": "Strona logowania została zablokowana. Otwórz ją ponownie.",
   "connectApps.signIn.expired": "Czas na logowanie minął. Spróbuj ponownie.",
-  "vpsLink.connectByAddress": "Połącz przez adres",
   "vpsLink.yourServer": "Twój serwer",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "komputer",

@@ -1814,7 +1814,6 @@
   "tokenApps.gmail.work": "Les comptes professionnels et scolaires ne peuvent pas créer de mot de passe d'application. Connecte-toi plutôt avec Google.",
   "connectApps.signIn.blocked": "La page de connexion a été bloquée. Ouvre-la à nouveau.",
   "connectApps.signIn.expired": "Le temps de connexion est écoulé. Réessaie.",
-  "vpsLink.connectByAddress": "Se connecter par adresse",
   "vpsLink.yourServer": "votre serveur",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "ordinateur",

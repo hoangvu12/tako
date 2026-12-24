@@ -3035,7 +3035,6 @@
   "tokenApps.gmail.work": "Tài khoản cơ quan và trường học không tạo được mật khẩu ứng dụng. Hãy đăng nhập bằng Google.",
   "connectApps.signIn.blocked": "Trang đăng nhập đã bị chặn. Hãy mở lại.",
   "connectApps.signIn.expired": "Đã hết thời gian đăng nhập. Hãy thử lại.",
-  "vpsLink.connectByAddress": "Kết nối bằng địa chỉ",
   "vpsLink.yourServer": "máy chủ của bạn",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "máy tính",

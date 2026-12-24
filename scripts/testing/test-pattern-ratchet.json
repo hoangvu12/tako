@@ -213,7 +213,6 @@
   "apps/web/src/components/ComputerPanel.viewer-load.test.ts": {"fake": 5},
   "apps/web/src/components/ComputerPanel.watching.test.ts": {"fake": 5},
   "apps/web/src/components/ConfirmDialog.close.test.ts": {"markup": 1},
-  "apps/web/src/components/ConnectedWorkspacesSettings.test.ts": {"fake": 4},
   "apps/web/src/components/ConnectorCard.refusal.test.ts": {"fake": 1},
   "apps/web/src/components/ConnectorCard.watch.test.ts": {"fake": 1},
   "apps/web/src/components/ConversationSwitcher.dom.test.ts": {"markup": 2, "fake": 2},

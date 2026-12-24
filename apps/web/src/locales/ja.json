@@ -3677,7 +3677,6 @@
   "tokenApps.gmail.work": "職場や学校のアカウントではアプリ パスワードを作成できません。代わりに Google でサインインしてください。",
   "connectApps.signIn.blocked": "サインインページがブロックされました。もう一度開いてください。",
   "connectApps.signIn.expired": "サインインの制限時間が過ぎました。もう一度お試しください。",
-  "vpsLink.connectByAddress": "アドレスで接続",
   "vpsLink.yourServer": "あなたのサーバー",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "コンピュータ",

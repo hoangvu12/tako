@@ -3574,7 +3574,6 @@
   "tokenApps.gmail.work": "Contas de trabalho e de escola não podem criar senhas de app. Entre com o Google.",
   "connectApps.signIn.blocked": "A página de login foi bloqueada. Abra de novo.",
   "connectApps.signIn.expired": "O tempo para entrar acabou. Tente de novo.",
-  "vpsLink.connectByAddress": "Conectar por endereço",
   "vpsLink.yourServer": "seu servidor",
   "vpsLink.device.mac": "Mac",
   "vpsLink.device.computer": "computador",
