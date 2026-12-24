@@ -56,7 +56,7 @@ const ACTIONS: Record<string, AppActionListing[]> = {
 };
 const account = (id: string, app: string, patch: Partial<ConnectedAccount> = {}): ConnectedAccount => ({ id, app, label: "Work", way: "sign-in", connectedAt: 1, ...patch });
 const SLACK = account("acc_1", "slack", { label: "Acme", identity: "ada@acme.test" });
-const STRIPE_SERVER = { id: "stripe", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null, url: "https://mcp.stripe.com", auth: "oauth" };
+const STRIPE_SERVER = { id: "stripe_mcp", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null, url: "https://mcp.stripe.com", auth: "oauth" };
 const RETURN_PAGE = "https://secrets.activepieces.com";
 
 const home = {
@@ -231,7 +231,7 @@ describe("the Connect Apps window", () => {
     const ids = listedApps();
     expect(new Set(ids).size).toBe(ids.length);
     expect(sideItem("All apps").textContent).toBe(`All apps${ids.length}`);
-    expect(ids.filter((id) => id === "stripe"), "a vendor's own server and the list share a row").toHaveLength(1);
+    expect(ids.filter((id) => id?.startsWith("stripe")), "a vendor's own server and the list share a row").toEqual(["stripe"]);
     expect(ids.filter((id) => id === "linear"), "our own card and the list share a row").toHaveLength(1);
     expect(appRow("attio").textContent).toContain("A CRM built for you");
   });

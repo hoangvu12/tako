@@ -223,7 +223,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     <Group tight>
       <div className="ca-row" role="alert">
         <RowWords name={t(offline ? "connectApps.homeOffline.short" : "connectApps.unchecked")} hint={t(offline ? "connectApps.homeOffline.hint" : "connectApps.unchecked.hint")} />
-        <Pill label={t("connectApps.retry")} data-wide="" onClick={connections.reload} />
+        <Pill label={t("connectApps.retry")} onClick={connections.reload} />
       </div>
     </Group>
   );

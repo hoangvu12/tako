@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Bot, type Message } from "@/state/store";
 import { ApiError } from "@/state/api";
@@ -278,6 +278,8 @@ const CONNECTOR_PRIMARY = cn(CONNECTOR_BUTTON, "bg-ink text-app hover:bg-[color-
 const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:bg-ink/10");
 const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
+const breakingAfterAt = (text: string) => text.split("@").map((part, at) => at ? <Fragment key={at}>@<wbr />{part}</Fragment> : part);
+
 function ConnectorFrame({ state, label, tile, name, title, description, actions, note, children }: {
   state: "pending" | "settled";
   label: string;
@@ -296,7 +298,7 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
           {tile}
           <div className="min-w-0 grow basis-28 py-0.5" title={title}>
             <p className="m-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink"><bdi dir="auto">{name ?? label}</bdi></p>
-            <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{description}</div>
+            <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(description)}</div>
           </div>
           {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}
         </div>

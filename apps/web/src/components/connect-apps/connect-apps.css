@@ -285,6 +285,7 @@
 .ca-row-arrow { flex: 0 0 auto; margin-inline-start: -4px; color: var(--color-ink-tertiary); }
 [dir="rtl"] .ca-row-arrow { scale: -1 1; }
 .ca-row-link[aria-expanded="true"] > .ca-row-arrow { rotate: 90deg; }
+.ca-rail .settings-nav-item svg, .ca-back svg, .ca-row-link > .ca-row-arrow { translate: 0 -1px; }
 .ca-row[data-dimmed] > :not(.ca-pill) { opacity: 0.5; }
 .ca-glyph-tile { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; color: #ffffff; }
 .ca-who,
