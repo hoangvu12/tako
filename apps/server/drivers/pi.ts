@@ -406,7 +406,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         } catch {}
         throw err;
       }
-      const childArgs = [...PI_ARGS, "--no-skills", ...(turn.projectSkills ?? []).filter((skill) => skill.on).flatMap((skill) => ["--skill", dirname(skill.file)]), "-e", SPAWNED_PROXIES.piMcpExtension];
+      const onlyProjectSkills = ["--no-skills", ...(turn.projectSkills ?? []).filter((skill) => skill.on).flatMap((skill) => ["--skill", dirname(skill.file)])];
+      const childArgs = [...PI_ARGS, ...(turn.ownEngineSetup ? [] : onlyProjectSkills), "-e", SPAWNED_PROXIES.piMcpExtension];
 
       // spawnCli can throw synchronously, before settle() could remove the credential file.
       const child = (() => {

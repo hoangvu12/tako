@@ -126,5 +126,15 @@ export function skillsIn(folders: readonly string[]): ProjectSkill[] {
   });
 }
 
+function personalSkillFolders(engine: SkillEngine, home: string): string[] {
+  const env = { ...process.env, ...engine.environment }, shared = join(home, ".agents", "skills");
+  if (engine.driverKind === "claudeAgent") return [join(home, ".claude", "skills")];
+  if (engine.driverKind === "codex") return [join(env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : join(home, ".codex"), "skills"), shared];
+  if (engine.driverKind === "piAgent") return [join(piAgentDir(env, home), "skills"), ...piSettingsSkillFolders(piAgentDir(env, home), home), shared];
+  return [];
+}
+
+export const personalSkills = (engine: SkillEngine, home = homedir()): ProjectSkill[] => skillsIn(personalSkillFolders(engine, home));
+
 export const projectSkills = (engine: SkillEngine, cwd: string, home = homedir()): ProjectSkill[] =>
   skillsIn(projectSkillFolders(engine, cwd, home)).filter((skill) => !linksIntoApp(skill.folder));
