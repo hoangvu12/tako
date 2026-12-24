@@ -86,6 +86,13 @@ describe("what each host lets a bot's browser reach", () => {
     }
   });
 
+  it("never reaches the link between the person's devices, on any of them", async () => {
+    for (const host of ["desktop", "server", "cloud"] as const) {
+      expect(await decide(host, "100.64.0.7:8797", ["100.64.0.7"], { allowed: () => true, localNetwork: true }), host).toBe("dusk");
+    }
+    expect(await decide("desktop", "100.64.0.7:8798", ["100.64.0.7"])).toBeNull();
+  });
+
   it("never reaches cloud metadata, link-local or reserved addresses, whatever the allow-list says", async () => {
     for (const host of ["desktop", "server", "cloud"] as const) {
       const open = { allowed: () => true, localNetwork: true };

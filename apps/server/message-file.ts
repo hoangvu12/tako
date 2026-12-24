@@ -426,7 +426,7 @@ export async function openFileSavedSince(
   options: { since: number; refuse: readonly string[] },
 ): Promise<OpenedMessageFile> {
   const requested = referencedPath(href, false, false);
-  if (!isAbsolute(requested) || requested.startsWith("\\\\") || requested.startsWith("//")) throw outsideWorkspace();
+  if (!isAbsolute(requested) || /^[\\/]{2}/.test(requested)) throw outsideWorkspace();
   let canonical: string;
   try {
     canonical = await realpath(requested);

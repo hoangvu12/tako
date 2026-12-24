@@ -63,6 +63,12 @@ describe("whether a turn read outside content", () => {
     expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: "mcp__github__get_repo" } }])).toBe(true);
   });
 
+  it("counts what a bot read in the apps of a computer, under any engine's spelling", () => {
+    for (const name of ["desktop_observe", "run_script", "mcp__computer__desktop_observe", "computer.run_script"]) {
+      expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name } }]), name).toBe(true);
+    }
+  });
+
   it("counts whatever a connected app answered, under any engine's spelling", () => {
     for (const name of ["run_app_action", "mcp__apps__run_app_action", "duskbot_apps.run_app_action", "apps_run_app_action", "mcp__apps__find_app_actions", "googlecalendar_list_events"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name } }]), name).toBe(true);

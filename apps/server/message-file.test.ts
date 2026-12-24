@@ -15,6 +15,7 @@ import {
   messageReferencesFile,
   listMessageFolder,
   messageFolderEntryName,
+  openFileSavedSince,
   openMessageFile,
   openMessageFolderEntry,
 } from "./message-file.ts";
@@ -419,6 +420,12 @@ describe("message-linked files", () => {
     const opened = await openMessageFile(file, [workspace, outside]);
     await opened.handle.close();
     await expect(listMessageFolder(linkedFolder, [workspace, outside])).resolves.toMatchObject({ name: "2026-10-08_News" });
+  });
+
+  it("takes a file saved this turn only from this computer, however the path is spelled", async () => {
+    for (const path of ["\\\\host\\share\\report.txt", "/\\host\\share\\report.txt", "\\/host/share/report.txt"]) {
+      await expect(openFileSavedSince(path, { since: 0, refuse: [] }), path).rejects.toMatchObject({ status: 403, code: "outside_workspace" });
+    }
   });
 
   it("emits a safe UTF-8 attachment filename", () => {
