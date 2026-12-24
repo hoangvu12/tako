@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
-import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
+import { LIMIT_MODES, MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
 
 const givesInstructions = (input: Record<string, unknown>) => input.soul !== undefined;
@@ -45,7 +45,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: z.unknown(), keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { risk: "everyday", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
   action("bot.set-model-route", "PATCH /api/bots/:id/model", "Change a bot's default model through the model route", { modelSelection: z.unknown() }, { risk: "everyday" }),
   action("bot.set-fallback", "PATCH /api/bots/:id", "Set a bot's backup AIs", { fallback: z.unknown() }, { risk: "everyday" }),
-  action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(["wait", "ask", "free"]) }, { risk: "everyday" }),
+  action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(LIMIT_MODES) }, { risk: "everyday" }),
   action("bot.set-helper-model", "PATCH /api/bots/:id", "Turn a bot's helper model on or off", { helperModel: z.unknown() }, { risk: "everyday" }),
   action("bot.set-cache-keep-warm", "PATCH /api/bots/:id", "Keep a bot's cache warm", { cacheKeepWarm: z.unknown() }, { risk: "everyday" }),
   action("bot.set-memory", "PATCH /api/bots/:id", "Turn a bot's memory on or off", { memoryEnabled: z.boolean() }, { risk: "everyday" }),

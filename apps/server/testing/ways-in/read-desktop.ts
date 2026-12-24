@@ -2,6 +2,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
 import { eachNode, sourceOf, sourcesUnder, unique, type Source } from "./read-source.ts";
+import { kindsIn } from "./read-types.ts";
 
 export const PAGE_BRIDGE = "apps/desktop/preload.cjs";
 const PLATFORMS = ["darwin", "win32", "linux"] as const;
@@ -85,12 +86,29 @@ function menusIn(source: Source): string[] {
       ways.push(`${inFile}: ${shown && ts.isStringLiteralLike(shown) ? shown.text : shown?.getText() ?? `item without a name ${++unnamed}`}`);
     }
     if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && KEYS_OR_ICON.test(node.expression.getText())) ways.push(`${inFile}: ${node.expression.getText()}`);
+    if (ts.isCallExpression(node) && node.expression.getText() === "createShortcut") {
+      ways.push(`${inFile}: shortcut ${/\bkeys: ([\w.]+)/.exec(node.getText())?.[1] ?? "(unreadable keys)"}`);
+    }
     if (ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === "before-input-event") ways.push(`${inFile}: keys pressed in a window`);
   });
   return ways;
 }
 
-export const shellIn = (sources: readonly Source[]): string[] => unique([...windowFunctionsIn(sources), ...sources.flatMap(menusIn)]);
+const OUR_LINK = /^\^?duskbot:(?:\\?\/){2}([a-z][\w-]*)/;
+
+function linksIn(source: Source): string[] {
+  if (!/\bduskbot:/.test(source.text)) return [];
+  const hosts: string[] = [];
+  eachNode(source, (node) => {
+    const written = ts.isStringLiteralLike(node) ? node.text : ts.isRegularExpressionLiteral(node) ? node.text.slice(1) : "";
+    const host = OUR_LINK.exec(written)?.[1];
+    if (host) hosts.push(host);
+    if (ts.isBinaryExpression(node) && /\.hostname$/.test(node.left.getText()) && ts.isStringLiteralLike(node.right) && /^[a-z][\w-]*$/.test(node.right.text)) hosts.push(node.right.text);
+  });
+  return hosts.map((host) => `link duskbot://${host}`);
+}
+
+export const shellIn = (sources: readonly Source[]): string[] => unique([...windowFunctionsIn(sources), ...sources.flatMap(menusIn), ...sources.flatMap(linksIn)]);
 
 export const desktopWays = (): string[] => pageFunctionsIn(sourceOf(PAGE_BRIDGE));
-export const shellWays = (): string[] => shellIn(sourcesUnder("apps/desktop"));
+export const shellWays = (): string[] => unique([...shellIn(sourcesUnder("apps/desktop")), ...kindsIn("apps/web/src/ambient/types.ts", "AmbientAct", "kind").map((kind) => `ambient.act ${kind}`)]);

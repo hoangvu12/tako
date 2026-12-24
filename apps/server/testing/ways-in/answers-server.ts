@@ -10,6 +10,9 @@ export const API_ANSWERS = answers(
     ANY /api/threads/([\w-]+)/evidence/([A-Za-z0-9-]{8,64})/(step-\d{6,12}\.jpg)
     ANY /api/threads/${"${threadId}"}/evidence/${"${step.generation}"}/${"${step.image}"}`)],
   [action("evidence.archive"), [String.raw`ANY /api/threads/([\w-]+)/evidence\.tar`]],
+  [action("messenger.allow"), [String.raw`POST /api/bots/([\w-]{1,128})/messengers(?:/discord(?:/allowed(?:/([^/]{1,200}))?)?)?`]],
+  [action("messenger.disconnect"), [String.raw`DELETE /api/bots/([\w-]{1,128})/messengers(?:/discord(?:/allowed(?:/([^/]{1,200}))?)?)?`]],
+  [person({ place: "bot-chatApps" }, "a token the person types"), [String.raw`PUT /api/bots/([\w-]{1,128})/messengers(?:/discord(?:/allowed(?:/([^/]{1,200}))?)?)?`]],
   [action("section.set-members"), ["ANY /api/sidebar-sections"]],
   [tool("manage_bot_skills"), each(String.raw`
     DELETE /api/app-skills/([a-f0-9]{16})
@@ -90,7 +93,8 @@ export const API_ANSWERS = answers(
     POST /api/instances/refresh-models`)],
   [no("two devices talking to each other while a bot moves or a sign-in is lent; the person starts it with an Action of its own"), each(String.raw`
     ANY /api/cloud-send/chats/attachment/
-    ANY /api/sync/changes
+    GET /api/sync/changes
+    POST /api/sync/changes
     GET /api/cloud-send/chats
     GET /api/cloud-send/chats/
     GET /api/cloud-send/chats/attachment/([^/]+)
@@ -150,7 +154,7 @@ export const API_ANSWERS = answers(
     POST /api/tts/transcribe
     POST /api/voice/clean
     POST /api/voice/local/transcribe`)],
-  [no("the app, when the person opens the list of runs"), ["POST /api/routine-runs/seen-all"]],
+  [no("the app, when the person opens a run or the list of runs"), ["POST /api/routine-runs/seen-all", String.raw`POST /api/routine-runs/([\w-]+)/seen`]],
   [no("the updater on the server, not a person"), each(String.raw`
     GET /api/updates/busy
     POST /api/updates/busy
@@ -174,14 +178,35 @@ export const API_ANSWERS = answers(
     DELETE /api/app-tokens/([a-z]{2,20})/device
     DELETE /api/app-tokens/device/([a-f0-9]{32})
     DELETE /api/attachments
+    DELETE /api/bots/([\w-]+)/library(?:/digests(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/held(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/import(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/notes(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/rollback(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/search(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/undo(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/email/accounts
     DELETE /api/files
+    DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/sign-out(?:/([0-9a-f-]{36}))?
     DELETE /api/storage/bot-files
     GET /api/app-tokens
     PATCH /api/bots
     POST /api/app-tokens/accounts/([a-f0-9]{16})
     POST /api/app-tokens/device/([a-f0-9]{32})
     POST /api/attachments/([\w.-]+)
+    POST /api/bots/([\w-]+)(?:/model)?
+    POST /api/bots/([\w-]+)(?:/profile)?
+    POST /api/bots/([\w-]+)/browser/live
+    POST /api/bots/([\w-]+)/computer/exec
+    POST /api/bots/([\w-]+)/connector-cards/([\w-]+)/status
+    POST /api/bots/([\w-]+)/library(?:/digests(?:/([\w-]+)(?:/(keep))?)?)?
+    POST /api/bots/([\w-]+)/library(?:/search(?:/([\w-]+)(?:/(keep))?)?)?
+    POST /api/bots/([^/]+)/devices
+    POST /api/connectors/account-choices
+    POST /api/events
+    POST /api/health
+    POST /api/threads/([\w-]+)/commands/([\w-]+)/output
+    POST /api/webhooks/([\w-]+)(?:/address)?
     POST /api/bots/([\w-]+)/browser/download/([\w-]{1,64})
     POST /api/bots/([\w-]+)/browser/recent(?:/(\d{1,2}))?
     POST /api/bots/([\w-]+)/browser/stream

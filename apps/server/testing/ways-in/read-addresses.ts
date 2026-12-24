@@ -10,6 +10,13 @@ const FOR_BOTS_AND_TESTS = /^\/api\/(?:internal|testing)\//;
 
 const takes = (route: SourceRoute, one: Doable) => route.matches.test(samplePath(one.path));
 
+const WORDS = /\((?:\?:)?([a-z0-9][a-z0-9/-]*(?:\|[a-z0-9][a-z0-9/-]*)+)\)/;
+const eachWord = (shown: string): string[] => {
+  const words = WORDS.exec(shown);
+  return words ? words[1]!.split("|").flatMap((word) => eachWord(shown.replace(words[0], word))) : [shown];
+};
+const pattern = (shown: string) => new RegExp(`^${shown}$`);
+
 export function addressesIn<One extends Doable>(sources: readonly Source[], doable: readonly One[]): { counted: string[]; done: Map<string, One[]> } {
   const every = routesIn(sources.filter(({ file }) => !LETS_THROUGH_OR_REFUSES.has(file))).filter(({ shown }) => !FOR_BOTS_AND_TESTS.test(shown));
   const written = every.filter(({ shown }) => !shown.includes("${"));
@@ -22,8 +29,12 @@ export function addressesIn<One extends Doable>(sources: readonly Source[], doab
     for (const method of route.methods) {
       const way = `${method} ${route.shown}`;
       const same = method === "GET" ? doing : doing.filter((one) => one.method === method);
-      if (same.length) done.set(way, same);
-      else counted.push(way);
+      if (!same.length) { counted.push(way); continue; }
+      for (const one of method === "GET" ? [route.shown] : eachWord(route.shown)) {
+        const doingOne = one === route.shown ? same : same.filter(({ path }) => pattern(one).test(samplePath(path)));
+        if (doingOne.length) done.set(`${method} ${one}`, doingOne);
+        else counted.push(`${method} ${one}`);
+      }
     }
   }
   return { counted: unique(counted), done };

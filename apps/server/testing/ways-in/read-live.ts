@@ -1,6 +1,7 @@
 import ts from "typescript";
 
 import { eachNode, sourcesUnder, unique, type Source } from "./read-source.ts";
+import { kindsIn } from "./read-types.ts";
 
 const OPENS = new Set(["WebSocket", "EventSource", "RTCPeerConnection", "WebTransport"]);
 
@@ -32,5 +33,6 @@ export function takenIn(sources: readonly Source[]): string[] {
 export const liveWays = (): string[] => {
   const apps = ["apps/web/src", "apps/mobile/src", "apps/desktop"].flatMap(sourcesUnder);
   const server = sourcesUnder("apps/server");
-  return unique([...liveIn(apps), ...takenIn([...apps, ...server])]);
+  const browser = kindsIn("apps/web/src/lib/browser-stream-client.ts", "PreviewStreamInput", "type").map((kind) => `browser stream ${kind}`);
+  return unique([...liveIn(apps), ...takenIn([...apps, ...server]), ...browser]);
 };

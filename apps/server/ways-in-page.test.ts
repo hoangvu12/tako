@@ -4,7 +4,7 @@ import { pageAndPhoneSources } from "./testing/ways-in/page-sources.ts";
 import { PHONE_ANSWERS, phoneWays } from "./testing/ways-in/phone.ts";
 import { phoneFunctions } from "./testing/ways-in/phone-functions.ts";
 import { HOW_TO_ANSWER, NOTHING_WRONG, rollCall } from "./testing/ways-in/roll-call.ts";
-import { SAVED_ANSWERS, savedWays, unusedNames } from "./testing/ways-in/saved.ts";
+import { SAVED_ANSWERS, savedNames, savedWays, unusedNames } from "./testing/ways-in/saved.ts";
 
 describe("choices the page saves", () => {
   it("each has an answer for a bot", () => {
@@ -12,7 +12,7 @@ describe("choices the page saves", () => {
   });
 
   it("each listed name is one the page still uses", () => {
-    expect(unusedNames(savedWays(), pageAndPhoneSources()), "nothing is kept under these names any more: take them out of apps/web/src/lib/saved-names.ts").toEqual([]);
+    expect(unusedNames(savedNames(), pageAndPhoneSources()), "nothing is kept under these names any more: take them out of apps/web/src/lib/saved-names.ts").toEqual([]);
   });
 
   it("a new choice fails until it is answered, and its answer fails once the choice is gone", () => {

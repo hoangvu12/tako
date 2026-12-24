@@ -8,7 +8,9 @@ import { countDoors, score, scoreTable } from "./doors.ts";
 import { addressesIn, otherAddressesIn } from "./read-addresses.ts";
 import { pageFunctionsIn, shellIn } from "./read-desktop.ts";
 import { liveIn, takenIn } from "./read-live.ts";
+import { intentsIn } from "./read-phone-native.ts";
 import { messageBoxIn, chatAppIn, headlessIn, terminalIn } from "./read-typed.ts";
+import { fieldsOf, kindsOf } from "./read-types.ts";
 import { FIRST_GAPS, HOW_TO_ANSWER, NOTHING_WRONG, OPEN_GAPS, rollCall } from "./roll-call.ts";
 
 const counted = countDoors();
@@ -51,11 +53,25 @@ const bridge = (functions: string) => ({ file: "preload.cjs", text: `const { con
 const menu = (items: string) => [{ file: "apps/desktop/menu.mjs", text: `import { Menu } from "electron";\nMenu.buildFromTemplate([${items}]);` }];
 const route = (check: string) => `if (${check}) return json(res, 200, {});\n`;
 
+const SHELF_ACTIONS = ["fill", "clear"].map((word) => ({ method: "POST", path: `/api/shelf/${word}` }));
+
 const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; added: string }> = {
   "a route": {
     door: "api",
     before: addressesIn([{ file: "a.ts", text: route('path === "/api/shelf" && method === "POST"') }], []).counted,
     after: addressesIn([{ file: "a.ts", text: route('path === "/api/shelf" && method === "POST"') }, { file: "b.ts", text: route('path === "/api/shelf" && method === "DELETE"') }], []).counted,
+    added: "DELETE /api/shelf",
+  },
+  "an operation behind a route that has Actions": {
+    door: "api",
+    before: addressesIn([{ file: "a.ts", text: `const m = path.match(/^\\/api\\/shelf\\/(fill|clear)$/);\n${route('m && method === "POST"')}` }], SHELF_ACTIONS).counted,
+    after: addressesIn([{ file: "a.ts", text: `const m = path.match(/^\\/api\\/shelf\\/(fill|clear|burn)$/);\n${route('m && method === "POST"')}` }], SHELF_ACTIONS).counted,
+    added: "POST /api/shelf/burn",
+  },
+  "a method far below its route": {
+    door: "api",
+    before: addressesIn([{ file: "a.ts", text: `const m = path === "/api/shelf";\n${route('m && method === "POST"')}` }], []).counted,
+    after: addressesIn([{ file: "a.ts", text: `const m = path === "/api/shelf";\n${route('m && method === "POST"')}${"work();\n".repeat(200)}${route('m && method === "DELETE"')}` }], []).counted,
     added: "DELETE /api/shelf",
   },
   "an address outside /api/": {
@@ -87,6 +103,36 @@ const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; 
     before: shellIn(menu('{ label: "Quit", click: quit }')),
     after: shellIn(menu('{ label: "Quit", click: quit }, { label: "Erase", submenu: [{ label: "Erase it all", click: erase }] }')),
     added: "menu.mjs: Erase it all",
+  },
+  "a shortcut": {
+    door: "desktop-shell",
+    before: shellIn([{ file: "apps/desktop/a.mjs", text: "createShortcut({ globalShortcut, keys: TALK_KEYS, onPress })" }]),
+    after: shellIn([{ file: "apps/desktop/a.mjs", text: "createShortcut({ globalShortcut, keys: TALK_KEYS, onPress });\ncreateShortcut({ globalShortcut, keys: ERASE_KEYS, onPress })" }]),
+    added: "a.mjs: shortcut ERASE_KEYS",
+  },
+  "a link that opens the app": {
+    door: "desktop-shell",
+    before: shellIn([{ file: "apps/desktop/a.mjs", text: 'if (link.startsWith("duskbot://thread/")) open(link);' }]),
+    after: shellIn([{ file: "apps/desktop/a.mjs", text: 'if (link.startsWith("duskbot://thread/")) open(link);\nif (url.hostname === "erase") erase();' }]),
+    added: "link duskbot://erase",
+  },
+  "a kind of message over a live connection": {
+    door: "live",
+    before: kindsOf({ file: "a.ts", text: 'type Input = { type: "mouse" } | { type: "key" };' }, "Input", "type"),
+    after: kindsOf({ file: "a.ts", text: 'type Input = { type: "mouse" } | { type: "key" | "erase" };' }, "Input", "type"),
+    added: "erase",
+  },
+  "a choice inside a saved one": {
+    door: "saved",
+    before: fieldsOf({ file: "a.ts", text: "interface Prefs { speed: number }" }, "Prefs"),
+    after: fieldsOf({ file: "a.ts", text: "interface Prefs { speed: number; quiet?: boolean }" }, "Prefs"),
+    added: "quiet",
+  },
+  "a Siri or lock screen action": {
+    door: "phone",
+    before: intentsIn("struct OpenBotIntent: AppIntent {}"),
+    after: intentsIn("struct OpenBotIntent: AppIntent {}\nstruct EraseIntent: LiveActivityIntent {}\nstruct BotEntity: AppEntity {}"),
+    added: "iPhone EraseIntent",
   },
   "a terminal command": {
     door: "typed",

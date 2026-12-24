@@ -190,13 +190,13 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "other devices' frames are relayed into it",
     routes: [
-      "GET /api/events",
+      "GET /api/events", "POST /api/events",
     ],
   },
   {
     because: "this device's server",
     routes: [
-      "GET /api/health", "GET /api/version", "POST /api/version", "PUT /api/version", "PATCH /api/version", "DELETE /api/version",
+      "GET /api/health", "POST /api/health", "GET /api/version", "POST /api/version", "PUT /api/version", "PATCH /api/version", "DELETE /api/version",
     ],
   },
   {
@@ -350,7 +350,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's shared folders",
     routes: [
-      "GET /api/sync/changes", "POST /api/sync/changes", "PUT /api/sync/changes", "PATCH /api/sync/changes", "DELETE /api/sync/changes",
+      "GET /api/sync/changes", "POST /api/sync/changes",
     ],
   },
   {
@@ -417,7 +417,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "not a route: the check reads the method of the route written next to it",
     routes: [
-      "PATCH /api/bots", "DELETE /api/storage/bot-files", "POST /api/usage/traces",
+      "PATCH /api/bots", "POST /api/connectors/account-choices", "DELETE /api/storage/bot-files", "POST /api/usage/traces",
     ],
   },
 ];

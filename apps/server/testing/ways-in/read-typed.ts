@@ -33,7 +33,7 @@ export function terminalIn(source: Source): string[] {
     if (ts.isVariableDeclaration(node) && node.name.getText() === "COMMANDS" && node.initializer) for (const word of words(node.initializer)) commands.add(word);
     if (ts.isIfStatement(node)) {
       const check = node.expression.getText();
-      const under = /options\.command === "([\w-]+)"/.exec(check)?.[1];
+      const under = /\bcommand === "([\w-]+)"/.exec(check)?.[1];
       if (under) for (const [, word] of check.matchAll(/\barg === "([\w-]+)"/g)) underCommand.push(`tako ${under} ${word}`);
     }
   });
@@ -61,7 +61,7 @@ export function messageBoxIn(source: Source): string[] {
 }
 
 export const typedWays = (): string[] => unique([
-  ...terminalIn(sourceOf("apps/server/cli.ts")),
+  ...["apps/server/cli.ts", "apps/server/cli-update.ts"].flatMap((file) => terminalIn(sourceOf(file))),
   ...headlessIn(sourceOf("apps/server/headless/args.ts")),
   ...chatAppIn([sourceOf("apps/server/messengers/bridge.ts"), sourceOf("packages/shared/chat-commands.ts")]),
   ...messageBoxIn(sourceOf("apps/web/src/lib/composer-commands.ts")),
