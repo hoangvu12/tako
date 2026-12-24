@@ -21,6 +21,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 import type { Upgrades } from "./upgrades.ts";
 import { isScreenFallbackReason, type ScreenFallbackReason } from "../../../packages/shared/screen-direct.ts";
 
+const DEVICE_TAB = /^\/api\/bots\/([\w-]+)\/browser\/(live|action|close)$/;
 const LIVE = /^\/api\/bots\/([\w-]+)\/browser\/(live|action)$/;
 const STREAM = /^\/api\/bots\/([\w-]+)\/browser\/stream$/;
 const UPLOAD = /^\/api\/bots\/([\w-]+)\/browser\/upload$/;
@@ -37,6 +38,7 @@ type Failure = { status: number; error: string };
 export interface DeviceTab {
   watch(view: Omit<TabView, "chat">, res: ServerResponse): Promise<void>;
   act(action: Omit<TabAction, "chat">): Promise<unknown>;
+  close(): Promise<{ closed: boolean }>;
 }
 
 export interface BrowserViewerRouteDeps {
@@ -164,7 +166,8 @@ async function deviceRoute(deps: BrowserViewerRouteDeps, tab: DeviceTab, which: 
     req.socket.setTimeout(0);
     return tab.watch({ owner, person: deps.person(auth), resume: url.searchParams.get("resume"), together: url.searchParams.get("together") === "1" }, res);
   }
-  if (method !== "POST" || which !== "action") return json(res, 405, { error: "method not allowed" });
+  if (method !== "POST" || which === "live") return json(res, 405, { error: "method not allowed" });
+  if (which === "close") return json(res, 200, await tab.close());
   const body = await readBody(req, 32_768);
   if (typeof body?.viewerId !== "string") return json(res, 400, { error: "A live browser connection is required." });
   return json(res, 200, await tab.act({ owner, viewerId: body.viewerId, body }));
@@ -174,6 +177,12 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
   deps.upgrades.route((path) => STREAM.test(path));
   const uploading = new Set<string>();
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
+    const onDevice = DEVICE_TAB.exec(path), threadId = onDevice && url.searchParams.get("threadId");
+    const tab = threadId ? deps.deviceTab?.(onDevice[1]!, threadId, auth) : null;
+    if (tab) {
+      res.setHeader("cache-control", "no-store");
+      return "error" in tab ? json(res, tab.status, { error: tab.error }) : deviceRoute(deps, tab, onDevice![2]!, { req, res, url, method, auth, json, readBody });
+    }
     const recent = RECENT.exec(path);
     if (recent && deps.recent) return recentRoute(deps, recent[1]!, recent[2], { req, res, method, auth, json });
     const close = CLOSE.exec(path);
@@ -191,9 +200,6 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
       if (!pending) return json(res, 426, { error: "WebSocket upgrade required" });
       if (!isSameOrigin(req)) return json(res, 403, { error: "forbidden: cross-origin request" });
     }
-    const threadId = live && url.searchParams.get("threadId");
-    const tab = threadId ? deps.deviceTab?.(botId, threadId, auth) : null;
-    if (tab) return "error" in tab ? json(res, tab.status, { error: tab.error }) : deviceRoute(deps, tab, live![2]!, { req, res, url, method, auth, json, readBody });
     const browser = await deps.browser(botId);
     if ("error" in browser) return json(res, browser.status, { error: browser.error });
     // discovery may outlast revocation; never open a replacement on the earlier authorization.

@@ -18,14 +18,17 @@ export type TabView = z.infer<typeof view>;
 const action = z.strictObject({ chat: id, owner: id, viewerId: id, body: z.record(z.string(), z.unknown()) });
 export type TabAction = z.infer<typeof action>;
 const actRoute = linkRoute("device-browser-act", action, z.object({ answer: z.unknown() }));
+const closeRoute = linkRoute("device-browser-close", z.strictObject({ chat: id }), z.object({ closed: z.boolean() }));
 
 /** Shows a chat's own tab from the computer it works on. */
 export function deviceTabView({ link, browser }: {
   link: Pick<DeviceLink, "id" | "call" | "handle" | "rawRequest" | "handleRawRequest">;
-  browser: Pick<ReturnType<typeof createDeviceBrowser>, "watch" | "act">;
+  browser: Pick<ReturnType<typeof createDeviceBrowser>, "watch" | "act" | "close">;
 }) {
   const watchHere = ({ chat, ...about }: TabView, res: ServerResponse) => browser.watch(chat, about, res);
   const actHere = async ({ chat, ...about }: TabAction) => ({ answer: await browser.act(chat, about) });
+
+  const closeHere = async ({ chat }: { chat: string }) => ({ closed: await browser.close(chat) });
 
   link.handleRawRequest(WATCH, async (req, res) => {
     req.resume();
@@ -36,6 +39,7 @@ export function deviceTabView({ link, browser }: {
     }
   });
   link.handle(actRoute, actHere);
+  link.handle(closeRoute, closeHere);
 
   return {
     /** `allowed` is asked again while the view is open: a person who signed out sees no more. */
@@ -48,5 +52,6 @@ export function deviceTabView({ link, browser }: {
     async act(deviceId: string, about: TabAction): Promise<unknown> {
       return (await (deviceId === link.id ? actHere(about) : link.call(deviceId, actRoute, about))).answer;
     },
+    close: (deviceId: string, chat: string) => (deviceId === link.id ? closeHere({ chat }) : link.call(deviceId, closeRoute, { chat })),
   };
 }

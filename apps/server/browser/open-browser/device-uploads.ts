@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
 
-import { namedUploadPaths } from "../../browser-upload.ts";
+import { namedUploadPaths, sweepNamedCopies } from "../../browser-upload.ts";
 import type { BotTurn } from "../../computers/device-control/permissions.ts";
 import type { DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError } from "../../device-link/route.ts";
@@ -21,6 +21,12 @@ const upload = z.strictObject({ bot: id, chat: id, turn: id, name: z.string().mi
 /** Where the files wait that a chat may upload in the person's browser. */
 export const uploadsOf = (dataDir: string, chat: string) => join(dataDir, "browser-uploads", createHash("sha256").update(chat).digest("hex").slice(0, 16));
 
+function newUploadsOf(dataDir: string, chat: string): string {
+  const folder = uploadsOf(dataDir, chat);
+  sweepNamedCopies(dirname(folder), Date.now());
+  return folder;
+}
+
 /** Brings files from here to the computer whose browser uploads them, where only that chat can use them. */
 export function deviceUploads({ link, refused, dataDir }: {
   link: Pick<DeviceLink, "id" | "rawRequest" | "handleRawRequest">;
@@ -31,7 +37,7 @@ export function deviceUploads({ link, refused, dataDir }: {
     try {
       const { name, ...turn } = upload.parse(JSON.parse(decodeURIComponent(String(req.headers[ABOUT]))));
       if (refused(turn)) throw new DeviceLinkError(403, "The person doesn't let you use that computer now, so no file went there.");
-      const folder = join(uploadsOf(dataDir, turn.chat), randomUUID());
+      const folder = join(newUploadsOf(dataDir, turn.chat), randomUUID());
       await mkdir(folder, { recursive: true, mode: 0o700 });
       const path = join(folder, safeFileName(name));
       await pipeline(req, createWriteStream(path, { mode: 0o600 }));
@@ -51,7 +57,7 @@ export function deviceUploads({ link, refused, dataDir }: {
   }
 
   return async function uploadToDevice(deviceId: string, turn: BotTurn, files: Array<{ file: string; name: string | null }>): Promise<string[]> {
-    const copies = await namedUploadPaths(files, uploadsOf(dataDir, turn.chat), Date.now(), { everyFile: true });
+    const copies = await namedUploadPaths(files, newUploadsOf(dataDir, turn.chat), Date.now(), { everyFile: true });
     if (deviceId === link.id) return copies;
     try {
       const there: string[] = [];

@@ -10115,7 +10115,7 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, relayed: (r
     const using = deviceComputers.inUse(threadId);
     if (!using) return null;
     if (!madeByPerson(auth, DESKTOP_MANAGED) || !ownerOrAdmin(auth)) return { status: 403, error: "Only the person whose computer it is sees their browser." };
-    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, () => liveSignedIn(auth)), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }) };
+    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, () => liveSignedIn(auth)), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
   },
   current: (botId, session, auth) => {
     const current = store.bot(botId);

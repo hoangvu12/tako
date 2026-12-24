@@ -112,6 +112,14 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
     if (lettingGo.get(session) === gone) lettingGo.delete(session);
   }
 
+  async function closeChat(chat: string): Promise<boolean> {
+    const work = works.get(sessionOf(chat));
+    if (!work) return false;
+    await closeTabs(await work.engine);
+    await letGo(work);
+    return true;
+  }
+
   async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
     if (tool === BROWSER_UPLOAD_TOOL) {
       const files = uploadableFiles(args.files, [uploadsOf(dataDir, chat)]);
@@ -121,8 +129,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
     const engine = await work.engine;
     if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
     if (tool === CLOSE_TOOL) {
-      await closeTabs(engine);
-      await letGo(work);
+      await closeChat(chat);
       return { content: [{ type: "text", text: CLOSED }], isError: false };
     }
     work.began = true;
@@ -162,5 +169,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
       await live.open({ ...view, botId: chat, session, spec, res, isCurrent: () => works.get(session) === work });
     },
     act: (chat: string, action: Omit<TabAction, "chat">) => live.action({ ...action, botId: chat }),
+    /** Closes the chat's tabs and lets go of the browser; false when it wasn't working there. */
+    close: closeChat,
   };
 }
