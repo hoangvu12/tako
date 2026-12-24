@@ -34,10 +34,23 @@ export interface DeviceSettings {
 
 export type DeviceName = Pick<WireDevice, "id" | "name">;
 
-/** On an answer put together from several Devices: the ones whose part is not in it. */
-export interface MissingDevices {
-  missingDevices?: DeviceName[];
+/** A Device that has not answered. `partFrom`: what it said at that time (epoch ms) is counted in. */
+export interface UnheardDevice extends DeviceName {
+  partFrom?: number;
 }
+
+/** On an answer put together from several Devices. */
+export interface MissingDevices {
+  /** The ones that did not answer. */
+  missingDevices?: UnheardDevice[];
+  /** Only with `read=known`: the ones `read=now` still asks. */
+  notAskedYet?: UnheardDevice[];
+}
+
+/** `?read=` on a GET put together from several Devices. "known" answers at once, with what the others said last; "now"
+ * asks them all, and one that is silent keeps its last part. Without it a silent Device's part is left out. */
+export const READ_PARAM = "read";
+export type ReadHow = "known" | "now";
 
 export const ON_DEVICE_PARAM = "onDevice";
 export const UPLOAD_THREAD_PARAM = "threadId";

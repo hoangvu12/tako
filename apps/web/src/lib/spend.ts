@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { formatCost } from "@/lib/usage-trace";
 import { api } from "@/state/store";
-import type { AllowanceReport, BatteryReport, DailyUsageReport, RoutineForecast, SpendCapInput, UsagePeriod } from "../../../../packages/shared/spend";
+import type { AllowanceReport, RoutineForecast, SpendCapInput, UsagePeriod } from "../../../../packages/shared/spend";
 import type { RoutineSchedule } from "../../../../packages/shared/routines";
 import { formatTokens } from "@/lib/usage";
 import type { RoutinePause } from "../../../../packages/shared/routines";
@@ -10,8 +10,6 @@ import { deviceHourCycle } from "@/lib/format-time";
 
 export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../../../packages/shared/spend";
 
-export const fetchBattery = (): Promise<BatteryReport> => api("/api/usage/battery");
-export const fetchDaily = (days: number): Promise<DailyUsageReport> => api(`/api/usage/daily?days=${days}&tz=${new Date().getTimezoneOffset()}`);
 export const fetchForecast = (routineId: string): Promise<RoutineForecast> => api(`/api/routines/${encodeURIComponent(routineId)}/forecast`);
 export const saveCap = (input: SpendCapInput): Promise<unknown> => api("/api/usage/caps", { method: "PUT", body: JSON.stringify(input) });
 export const setSaver = (on: boolean): Promise<AllowanceReport> => api("/api/usage/allowance/saver", { method: "POST", body: JSON.stringify({ on }) });

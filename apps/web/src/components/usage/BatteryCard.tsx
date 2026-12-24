@@ -2,16 +2,20 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Repeat } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { fetchBattery, sharePercent, useLoadedState, type BatteryRow } from "@/lib/spend";
+import { isAsking, useDeviceParts } from "@/lib/device-parts";
+import { useHeldList, useKeptOrder } from "@/lib/kept-rows";
+import { sharePercent, type BatteryReport, type BatteryRow } from "@/lib/spend";
 import { formatTokens } from "@/lib/usage";
 import { formatCost } from "@/lib/usage-trace";
 import { MASCOT_INK } from "@/lib/mascot";
 import { useStore } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { Card as RowsCard, NavRow, NoteRow, rowCls } from "../ListRows";
-import { MissingDevicesLine } from "../MissingDevicesLine";
+import { DevicesHeard } from "../DevicesHeard";
+import { HeldPlaces } from "../HeldPlaces";
+import { MissingDevicesRow } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
-import { DeviceSplit } from "./DeviceSplit";
+import { DeviceSplit, devicesInSplit } from "./DeviceSplit";
 import { SpendCap } from "./SpendCap";
 import { LoadFailedRow } from "./LoadFailedRow";
 import { EmptyNote } from "../ui/TakoPicture";
@@ -24,9 +28,15 @@ export function BatteryCard({ version }: { version: number }) {
   const [saved, setSaved] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const { value: report, failed, retry } = useLoadedState(fetchBattery, `${version}:${saved}`);
+  const { value: report, failed, retry } = useDeviceParts<BatteryReport>("/api/usage/battery", `${version}:${saved}`);
   const bots = report?.rows.filter((row) => row.kind === "bot") ?? [];
   const routinesOf = (botId: string) => report?.rows.filter((row) => row.kind === "routine" && row.botId === botId) ?? [];
+  const withRoutines = (row: BatteryRow) => [row, ...routinesOf(row.id)];
+  const shown = useKeptOrder(all ? bots : bots.slice(0, SHOWN), (bot) => bot.id);
+  const asking = isAsking(report);
+  const { shows, places } = useHeldList("dusk-usage-rows", {
+    known: report !== null, asking, rows: bots.slice(0, SHOWN).flatMap(withRoutines).length, fixedRows: report ? devicesInSplit(report.devices, report) : 0,
+  });
   const amount = (row: Pick<BatteryRow, "usd" | "tokens">) => (report?.basis === "usd" ? formatCost(row.usd) : formatTokens(row.tokens));
 
   const line = (row: BatteryRow, nested: boolean) => {
@@ -65,16 +75,19 @@ export function BatteryCard({ version }: { version: number }) {
   };
 
   return (
-    <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery">
-      {!report && failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={retry} />
-        : !report ? <NoteRow>{t("common.checking")}</NoteRow> : !bots.length && report.missingDevices?.length ? null : !bots.length ? <EmptyNote tako={{ look: "mug", state: "sleeping" }} title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</EmptyNote> : (
-        <ul className="contents">
-          <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} />
-          {(all ? bots : bots.slice(0, SHOWN)).flatMap((bot) => [line(bot, false), ...routinesOf(bot.id).map((routine) => line(routine, true))])}
-        </ul>
-      )}
+    <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery" action={shows === "list" && <DevicesHeard of={report} />}>
+      {failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={retry} />
+        : shows === "list" ? (
+          <ul className="contents">
+            {report && <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} heard={report} />}
+            {shown.flatMap(withRoutines).map((row) => line(row, row.kind === "routine"))}
+            <HeldPlaces count={places} coming={!report || asking} />
+          </ul>
+        )
+        : !report || shows === "checking" ? <NoteRow>{t("common.checking")}</NoteRow>
+        : report.missingDevices?.length ? <MissingDevicesRow devices={report.missingDevices} />
+        : <EmptyNote tako={{ look: "mug", state: "sleeping" }} title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</EmptyNote>}
       {bots.length > SHOWN && !all && <NavRow drill={false} title={t("usage.battery.all", { count: String(bots.length) })} onClick={() => setAll(true)} />}
-      <MissingDevicesLine devices={report?.missingDevices} />
     </RowsCard>
   );
 }

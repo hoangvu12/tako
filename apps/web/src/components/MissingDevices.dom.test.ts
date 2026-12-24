@@ -3,7 +3,7 @@ import { act, createElement, type ComponentProps, type ReactElement } from "reac
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { setLocale } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
 import { BotEditorStore, initialState, type AppState, type Bot } from "@/state/store";
@@ -45,6 +45,9 @@ afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlob
 const settle = (ms = 0) => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, ms)); });
 async function show(screen: ReactElement, state: Partial<AppState> = {}) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
+  return rerender(screen, state);
+}
+async function rerender(screen: ReactElement, state: Partial<AppState> = {}) {
   const value = { state: { ...initialState, connected: true, bots: [atlas, juniper], routinesLoadState: "ready" as const, ...state },
     dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root!.render(createElement(BotEditorStore, { value, children: screen })));
@@ -167,6 +170,93 @@ it("the battery shows one total, each device's part under it, and the device tha
   const text = await show(createElement(BatteryCard, { version: 1 }));
   expect(text()).toMatch(/Total\s*5K.*desk-a\s*2K.*laptop-c\s*3K/i);
   expect(text()).toContain("server-a can't be reached");
+});
+
+describe("while the other devices are still asked", () => {
+  const HOUR = 3_600_000;
+  const DESK = { id: "desk-a", name: "desk-a" };
+  let answerNow: (answer: unknown) => Promise<void>;
+  function knownFirst(path: string, known: unknown) {
+    answers[`GET ${path}?read=known`] = known;
+    const now = new Promise<Response>((resolve) => { answerNow = async (answer) => { resolve(answer instanceof Response ? answer : new Response(JSON.stringify(answer))); await settle(); }; });
+    const answered = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => (String(input) === `${path}?read=now` ? now : answered(input, init))));
+  }
+  const inOrder = (text: string, ...parts: string[]) => parts.map((part) => text.indexOf(part)).every((at, nth, all) => at >= 0 && (nth === 0 || at > all[nth - 1]!));
+
+  it("the bots' files show an older part as older, and clean up only what was just measured", async () => {
+    const chat = (chatId: string, bytes: number) => ({ chatId, title: chatId, lastUsedAt: 1, contents: { bytes, items: [], otherCount: 0, otherBytes: 0 } });
+    const files = (bot: Bot, device: typeof DESK, bytes: number, { partFrom, measuring }: { partFrom?: number; measuring?: true } = {}) => ({ botId: bot.id, name: bot.name, device, partFrom, ownFolder: null, chats: [{ ...chat(`${bot.name} chat`, bytes), measuring }] });
+    const report = { folder: "/here", measuring: false, missingDevices: [] };
+    const partFrom = Date.now() - 2 * HOUR;
+    knownFirst("/api/storage/bot-files", { ...report, bots: [files(atlas, DESK, 4096, { measuring: true }), files(juniper, LAPTOP, 8192, { partFrom })], notAskedYet: [{ ...LAPTOP, partFrom }] });
+    const text = await show(createElement(StoragePane));
+    expect(text()).toContain("12 KBso far");
+    expect(text()).toContain("2 hours ago · laptop-c");
+    await act(async () => button(/Atlas/).click());
+    expect(button("Clean up Atlas chat").disabled).toBe(true);
+    await act(async () => button(/Juniper/).click());
+    expect(button("Clean up Juniper chat").disabled).toBe(true);
+    await answerNow({ ...report, bots: [files(juniper, LAPTOP, 1024 * 1024), files(atlas, DESK, 4096)] });
+    expect(button("Clean up Juniper chat").disabled).toBe(false);
+    expect(text()).toContain("on all your devices");
+    expect(text()).not.toContain("ago");
+    expect(inOrder(text(), "Atlas", "Juniper")).toBe(true);
+  });
+
+  it("the battery keeps a silent device's older part, says from when, and says it can't be reached", async () => {
+    const row = (bot: Bot, tokens: number) => ({ kind: "bot", id: bot.id, name: bot.name, usd: 0, tokens, share: tokens / 5000 });
+    const partFrom = Date.now() - HOUR;
+    const report = { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 5000, rows: [row(juniper, 3000), row(atlas, 2000)],
+      devices: [{ ...DESK, usd: 0, tokens: 2000 }, { ...LAPTOP, usd: 0, tokens: 3000 }] };
+    const server = { id: "server-a", name: "server-a" };
+    knownFirst("/api/usage/battery", { ...report, missingDevices: [], notAskedYet: [{ ...LAPTOP, partFrom }, server] });
+    const text = await show(createElement(BatteryCard, { version: 1 }));
+    expect(text()).toMatch(/Checking….*Total\s*5K.*desk-a\s*2K.*laptop-c\s*3K · 1 hour ago.*server-a\s*Checking…/i);
+    await answerNow({ ...report, missingDevices: [{ ...LAPTOP, partFrom }, server] });
+    expect(text()).toContain("laptop-c and server-a can't be reached");
+    expect(text()).toMatch(/laptop-c\s*3K · 1 hour ago.*server-a\s*-/i);
+    expect(text()).not.toContain("Checking…");
+  });
+
+  const nothingYet = { "/api/storage/bot-files": { folder: "/here", measuring: false, bots: [] }, "/api/usage/battery": { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 0, rows: [] } };
+  it.each<[string, keyof typeof nothingYet, ReactElement, string]>([
+    ["the bots' files", "/api/storage/bot-files", createElement(StoragePane), "Couldn't measure"],
+    ["the battery", "/api/usage/battery", createElement(BatteryCard, { version: 1 }), "Couldn't"],
+  ])("%s stop checking when the question fails", async (_what, path, screen, failure) => {
+    knownFirst(path, { ...nothingYet[path], missingDevices: [], notAskedYet: [LAPTOP] });
+    const text = await show(screen);
+    expect(text()).toContain("Checking…");
+    await answerNow(new Response(JSON.stringify({ error: "down" }), { status: 400 }));
+    expect(text()).toContain(failure);
+    expect(text()).not.toContain("Checking…");
+    expect(button("Try again")).toBeTruthy();
+  });
+
+  it("the bots' files say so when nothing is left of what was there last time", async () => {
+    const files = { botId: atlas.id, name: atlas.name, ownFolder: null, chats: [] };
+    answers["GET /api/storage/bot-files"] = { ...nothingYet["/api/storage/bot-files"], bots: [files] };
+    await show(createElement(StoragePane));
+    act(() => root!.unmount());
+    knownFirst("/api/storage/bot-files", { ...nothingYet["/api/storage/bot-files"], missingDevices: [], notAskedYet: [LAPTOP] });
+    const text = await show(createElement(StoragePane));
+    expect(document.querySelectorAll("[data-held-place]")).toHaveLength(1);
+    await answerNow({ ...nothingYet["/api/storage/bot-files"], missingDevices: [] });
+    expect(document.querySelectorAll("[data-held-place]")).toHaveLength(0);
+    expect(text()).toContain(t("storage.empty.title"));
+  });
+
+  it("the battery shows an answer that comes after it was asked again", async () => {
+    const battery = nothingYet["/api/usage/battery"];
+    knownFirst("/api/usage/battery", { ...battery, missingDevices: [], notAskedYet: [LAPTOP] });
+    const text = await show(createElement(BatteryCard, { version: 1 }));
+    const firstAnswer = answerNow;
+    knownFirst("/api/usage/battery", { ...battery, missingDevices: [], notAskedYet: [LAPTOP] });
+    await rerender(createElement(BatteryCard, { version: 2 }));
+    await firstAnswer({ ...battery, missingDevices: [LAPTOP] });
+    expect(text()).toContain("laptop-c can't be reached");
+    expect(text()).not.toContain("Checking…");
+  });
 });
 
 it("deletes a leftover chat folder on the device that holds it", async () => {
