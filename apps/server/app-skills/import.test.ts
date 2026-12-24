@@ -7,7 +7,7 @@ import { DATA_DIR } from "../config.ts";
 import { thisMachine } from "../setup-import.ts";
 import { aloneLink, skillInApp, skillMd } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
-import { createSkillImport } from "./import.ts";
+import { createSkillImport, type SkillImportDeps } from "./import.ts";
 import { addAppSkill, appSkill, appSkills, appSkillText, putBackAppSkill, removeAppSkill, replaceAppSkill } from "./list.ts";
 
 let home: string;
@@ -104,6 +104,28 @@ describe("an imported skill whose original changed", () => {
     expect([await updates(), await importable()]).toEqual([{}, []]);
     put(".claude/skills/pdf/SKILL.md", skillMd("pdf", "Claude reads PDFs."));
     expect(await updates()).toEqual({ pdf: { app: "claudeCode", changedHere: false } });
+  });
+
+  it("is known without waiting for another device, from the last look at the originals", async () => {
+    let answer = (_answer: any) => {}, giveUp = () => {};
+    const link: SkillImportDeps["link"] = { ...aloneLink, devices: () => [{ id: "desk", name: "Desk", alwaysOn: false, online: true, self: false }],
+      call: () => new Promise((resolve, reject) => { answer = resolve; giveUp = reject; }) };
+    const linked = createSkillImport({ link, machine: () => ({ ...thisMachine(), home, env: {} }) });
+    const text = { skillMd: skillMd("travel"), files: [] };
+    addAppSkill({ text, source: "test", nameSuffix: "test", origins: [{ device: "desk", app: "codex", path: ".codex/skills/travel" }] });
+    const travel = appSkill("travel")!.id, newer = "a".repeat(64);
+
+    const looking = linked.updates();
+    expect(linked.knownUpdates()).toEqual(new Map());
+    answer({ revisions: [newer] });
+    const news = new Map([[travel, { app: "codex", changedHere: false }]]);
+    expect(await looking).toEqual(news);
+    const again = linked.updates();
+    expect(linked.knownUpdates(), "while the device is asked again").toEqual(news);
+    giveUp();
+    expect(await again, "when it does not answer this time").toEqual(news);
+    replaceAppSkill(travel, { skillMd: skillMd("travel", "Plans trips."), files: [] }, { origins: [{ device: "desk", app: "codex", path: ".codex/skills/travel" }] });
+    expect(linked.knownUpdates(), "once the newer text is in").toEqual(new Map());
   });
 
   it("stays as it is when the original is gone", async () => {

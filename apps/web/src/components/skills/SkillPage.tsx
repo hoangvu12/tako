@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
@@ -12,7 +12,10 @@ import { skillAppName, switchKey, switchLocked, useSkillsRead } from "./use-skil
 export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWire; view: SkillsView }) {
   const { open, back } = useSubPage();
   const { name, everyBot } = skill;
-  const [update] = useState(skill.update);
+  const [updateAtFirst] = useState(skill.update);
+  const lastUpdate = useRef(skill.update);
+  lastUpdate.current = skill.update ?? lastUpdate.current;
+  const update = lastUpdate.current;
   const busy = saves.busy(skill.id);
   const users = bots.filter((bot) => switchIsOn(bot, skill));
 
@@ -21,15 +24,17 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
     if (await askConfirm({ title: t("appSkills.remove.title", { name }), body, confirmLabel: t("confirm.remove") }) && await saves.remove(skill)) back();
   }
 
+  const updateRow = update && (
+    <ItemRow title={update.app === "folder" ? t("appSkills.changedInFolder") : t("appSkills.changedIn", { app: skillAppName(update.app) })}>
+      <UpdateButton skill={skill} saves={saves} />
+    </ItemRow>
+  );
+
   return (
     <>
       <Card>
         <NavRow title={skill.description} value={t(skill.waiting === "read" ? "appSkills.review" : "appSkills.instructions")} onClick={() => open(`read:${skill.id}`, name)} />
-        {update && (
-          <ItemRow title={update.app === "folder" ? t("appSkills.changedInFolder") : t("appSkills.changedIn", { app: skillAppName(update.app) })}>
-            <UpdateButton skill={skill} saves={saves} />
-          </ItemRow>
-        )}
+        {updateAtFirst && updateRow}
         {skill.waiting === "read" && <NoteRow tone="warn">{t("appSkills.waits.read")}</NoteRow>}
         {skill.waiting === "files" && <NoteRow>{t("appSkills.waits.files")}</NoteRow>}
         {skill.personOnly && <NoteRow>{t("appSkills.personOnly", { command: `/${name}` })}</NoteRow>}
@@ -47,13 +52,14 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
         })}
       </Card>
       <Card><NavRow title={t("appSkills.remove.row")} drill={false} disabled={busy} onClick={() => void remove()} /></Card>
+      {!updateAtFirst && updateRow && <Card>{updateRow}</Card>}
     </>
   );
 }
 
 export function ReadSkill({ skill, view }: { skill: AppSkillWire; view: SkillsView }) {
   const { back } = useSubPage();
-  const { value, failed, reload } = useSkillsRead<{ text: string | null; files: Array<{ path: string; content: string }> }>(`/api/app-skills/${skill.id}`, view.deviceId);
+  const { value, failed, reload } = useSkillsRead<{ text: string | null; files: Array<{ path: string; content: string }> }>(`/api/app-skills/${skill.id}`, { deviceId: view.deviceId, startWith: "nothing" });
   const [waits] = useState(skill.waiting === "read");
   if (!value) return failed && <LoadFailed reload={reload} />;
   return (

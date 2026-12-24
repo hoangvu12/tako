@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { cn } from "@/lib/cn";
@@ -7,8 +7,8 @@ import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type api, type Bot } from "@/state/store";
-import { projectSwitchedOn, switchIsOn, type AppSkillList, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
-import { Card, NavRow, NoteRow, OpenRow, pillCls, RowValue, SwitchRow, useSubPage } from "../ListRows";
+import { projectSwitchedOn, switchIsOn, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
+import { Card, NavRow, NoteRow, OpenRow, pillCls, SwitchRow, useSubPage } from "../ListRows";
 import { OfflineText } from "../OfflineDevice";
 import { ArtState } from "../ui/Art";
 import { rowPrimaryCls } from "../ui/GrokDialog";
@@ -18,7 +18,7 @@ import { SteadyLabel } from "../ui/SteadyLabel";
 import { AddSkillLink, ImportSkills } from "./ImportSkills";
 import { BotFace, Description, LoadFailed, matchesSearch, NoMatches, SaveFailed, SkillHint } from "./parts";
 import { ReadSkill, SkillPage } from "./SkillPage";
-import { skillAppName, switchesLocked, switchKey, switchLocked, useKeptPlaces, useSkillSaves, useSkillsRead, type Place, type SkillSaves } from "./use-skills";
+import { skillAppName, switchesLocked, switchKey, switchLocked, useKeptPlaces, useSkillList, useSkillSaves, useSkillsRead, type Place, type SkillSaves } from "./use-skills";
 
 const ALL = "all";
 const FACES = { computer: { most: 4, whenMore: 4 }, phone: { most: 3, whenMore: 2 } };
@@ -40,21 +40,19 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   const [adding, setAdding] = useState(false);
   const everyone = state.bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const bot = everyone.find((one) => one.id === botId);
-  const here = useSkillsRead<AppSkillList>("/api/app-skills");
+  const here = useSkillList();
   const deviceId = here.value && !here.value.shared ? bot?.device?.id : undefined;
-  const there = useSkillsRead<AppSkillList>(deviceId && "/api/app-skills", deviceId);
+  const there = useSkillList(deviceId, Boolean(deviceId));
   const list = deviceId ? there : here;
-  const found = useSkillsRead<{ skills: ImportableSkill[] }>("/api/app-skills/import", deviceId);
   const ofBot = useSkillsRead<{ skills: ProjectSkill[] }>(bot && `/api/bots/${bot.id}/skills`);
+  const found = useSkillsRead<{ skills: ImportableSkill[] }>("/api/app-skills/import", { deviceId });
   const request = apiOf(deviceId ?? "");
   const saves = useSkillSaves(request, list.reload, at);
 
   const project = ofBot.value?.skills.filter((skill) => skill.project) ?? [];
-  const ready = list.value && (!bot || ofBot.value || ofBot.failed) ? list.value : undefined;
-  const places = useKeptPlaces(bot?.id ?? ALL, ready ? [
-    ...[...ready.skills].sort((a, b) => urgency(a) - urgency(b)).map((skill) => ({ id: skill.id, on: Boolean(bot && switchIsOn(bot, skill)), hasButton: Boolean(skill.update) || skill.waiting === "read" })),
-    ...project.map(({ name }) => ({ id: projectRow(name), on: Boolean(bot && projectSwitchedOn(bot, name)), hasButton: false })),
-  ] : []);
+  const projectKnown = !bot || ofBot.value || ofBot.failed;
+  const places = useKeptPlaces(bot?.id ?? ALL, [...list.value?.skills ?? []].sort((a, b) => urgency(a) - urgency(b))
+    .map((skill) => ({ id: skill.id, on: Boolean(bot && switchIsOn(bot, skill)), needsButton: Boolean(skill.update) || skill.waiting === "read" })));
 
   if (!here.value) return here.failed && <LoadFailed reload={here.reload} />;
   const { skills, shared } = list.value ?? { skills: [], shared: here.value.shared };
@@ -69,7 +67,7 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   const apps = [...new Set(found.value?.skills.map((one) => skillAppName(one.app)))];
   const link = <AnimatePresence>{adding && <AddSkillLink key="link" request={request} onClose={() => setAdding(false)} />}</AnimatePresence>;
   if (!deviceId && !skills.length && !project.length) {
-    return ready && (found.value || found.failed) && (
+    return list.value && projectKnown && (found.value || found.failed) && (
       <Card>
         <ArtState data-art-state="skills" art="cap" title={t("appSkills.none.title")} className="py-6" action={<>
           {apps.length > 0 && <button type="button" className={rowPrimaryCls} onClick={goImport}>{t("appSkills.import.row")}</button>}
@@ -81,8 +79,8 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   }
 
   const matches = matchesSearch(query);
-  const rows = places.map((place): Row => ({ ...place, skill: skills.find((one) => one.id === place.id), own: project.find((one) => projectRow(one.name) === place.id) }))
-    .filter(({ skill, own }) => (skill && matches(skill)) || (own && matches(own)));
+  const rows = places.flatMap((place): Row[] => { const skill = skills.find((one) => one.id === place.id); return skill && matches(skill) ? [{ ...place, skill }] : []; });
+  const projectRows = project.filter(matches);
   return (
     <>
       <Card>
@@ -96,13 +94,12 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
           <SelectPill className="h-8! max-sm:h-10!" aria-label={t("appSkills.whose")} value={bot?.id ?? ALL} onChange={(picked) => onPickBot(picked === ALL ? undefined : picked)}
             options={[{ value: ALL, label: t("appSkills.allBots") }, ...everyone.map((one) => ({ value: one.id, label: one.name }))]} />
         </div>
-        {!ready ? list.failed && <LoadFailed reload={list.reload} />
-          : !rows.length && !query ? <Card><NoteRow>{t("appSkills.none.title")}</NoteRow></Card>
-          : !rows.length ? <NoMatches query={query} onClear={() => setQuery("")} />
-          : bot ? <OneBot bot={bot} rows={rows} saves={saves} />
+        {!list.value ? list.failed && <LoadFailed reload={list.reload} />
+          : !rows.length && !projectRows.length ? projectKnown && (query ? <NoMatches query={query} onClear={() => setQuery("")} /> : <Card><NoteRow>{t("appSkills.none.title")}</NoteRow></Card>)
+          : bot ? <OneBot bot={bot} rows={rows} project={projectRows} saves={saves} />
           : (
             <Card footnote={t("appSkills.madeByBots")}>
-              {rows.map(({ id, skill, hasButton }) => skill && <SkillRow key={id} skill={skill} hasButton={hasButton} view={view} />)}
+              {rows.map(({ id, skill, button }) => <SkillRow key={id} skill={skill} button={button} view={view} />)}
             </Card>
           )}
       </div>
@@ -110,17 +107,24 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   );
 }
 
-interface Row extends Place { skill: AppSkillWire | undefined; own: ProjectSkill | undefined }
+interface Row extends Place { skill: AppSkillWire }
 
 const urgency = (skill: AppSkillWire) => (skill.update ? 0 : skill.waiting === "read" ? 1 : 2);
-const projectRow = (name: string) => `project ${name}`;
 
-function SkillRow({ skill, hasButton, view }: { skill: AppSkillWire; hasButton: boolean; view: SkillsView }) {
+function SkillName({ name, button }: { name: string; button: Place["button"] }) {
+  const text = useRef<HTMLSpanElement>(null), linesBefore = useRef<number>(undefined);
+  const lines = button === "came later" ? linesBefore.current : undefined;
+  useLayoutEffect(() => { if (button !== "came later") linesBefore.current = text.current!.getClientRects().length; });
+  return <span ref={text} className={cn("[overflow-wrap:anywhere]", lines && "line-clamp-1")} style={lines ? { WebkitLineClamp: lines, minHeight: `${lines}lh` } : undefined}>{name}</span>;
+}
+
+function SkillRow({ skill, button, view }: Pick<Row, "skill" | "button"> & { view: SkillsView }) {
   const { open } = useSubPage();
+  const buttonInstead = button === "came later" && Boolean(skill.update || skill.waiting === "read" || view.saves.done(skill));
   return (
     <>
-      <OpenRow data-panel-row={`skill:${skill.name}`} title={<span className="[overflow-wrap:anywhere]">{skill.name}</span>} hint={<SkillHint of={skill} />} value={<UsedBy skill={skill} bots={view.bots} />} onOpen={() => open(`skill:${skill.id}`, skill.name)}>
-        {hasButton && <SkillAction skill={skill} saves={view.saves} />}
+      <OpenRow data-panel-row={`skill:${skill.name}`} title={<SkillName name={skill.name} button={button} />} hint={<SkillHint of={skill} />} value={!buttonInstead && <UsedBy skill={skill} bots={view.bots} />} onOpen={() => open(`skill:${skill.id}`, skill.name)}>
+        {(button === "own place" || buttonInstead) && <SkillAction skill={skill} saves={view.saves} />}
       </OpenRow>
       <SaveFailed saves={view.saves} of={skill.id} />
     </>
@@ -158,26 +162,30 @@ export function UpdateButton({ skill, saves }: { skill: AppSkillWire; saves: Ski
   return <button type="button" aria-label={t("appSkills.updateNamed", { name: skill.name })} aria-busy={busy || undefined} disabled={busy} className={pillCls} onClick={() => void saves.update(skill)}><ActionWord shown="update" /></button>;
 }
 
-function OneBot({ bot, rows, saves }: { bot: Bot; rows: readonly Row[]; saves: SkillSaves }) {
+function OneBot({ bot, rows, project, saves }: { bot: Bot; rows: readonly Row[]; project: readonly ProjectSkill[]; saves: SkillSaves }) {
   const only = t("appSkills.onlyFor", { name: bot.name });
-  const drawn = (group: readonly Row[]) => group.map(({ id, skill, own, hasButton }) =>
-    skill ? <SkillSwitch key={id} bot={bot} skill={skill} hasButton={hasButton} saves={saves} /> : own && <ProjectSkillSwitch key={id} bot={bot} skill={own} saves={saves} />);
+  const drawn = (group: readonly Row[]) => group.map(({ id, skill, button }) => <SkillSwitch key={id} bot={bot} skill={skill} button={button} saves={saves} />);
   const on = rows.filter((row) => row.on), off = rows.filter((row) => !row.on);
   return (
     <>
       {bot.deviceOffline && <OfflineText name={bot.name} device={bot.device?.name ?? ""} />}
       {on.length > 0 && <Card footnote={!off.length && only}>{drawn(on)}</Card>}
       {off.length > 0 && <Card label={t("appSkills.off")} footnote={only} className={on.length ? "mt-3.5" : undefined}>{drawn(off)}</Card>}
+      {project.length > 0 && (
+        <Card label={t("appSkills.fromProject")} footnote={!rows.length && only} className={rows.length ? "mt-3.5" : undefined}>
+          {project.map((skill) => <ProjectSkillSwitch key={skill.name} bot={bot} skill={skill} saves={saves} />)}
+        </Card>
+      )}
     </>
   );
 }
 
-function SkillSwitch({ bot, skill, hasButton, saves }: { bot: Bot; skill: AppSkillWire; hasButton: boolean; saves: SkillSaves }) {
+function SkillSwitch({ bot, skill, button, saves }: Pick<Row, "skill" | "button"> & { bot: Bot; saves: SkillSaves }) {
   const on = switchIsOn(bot, skill), key = switchKey(bot, skill.id);
   return (
     <>
-      <SwitchRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<SkillHint of={skill} />} checked={on} disabled={switchLocked(bot, skill) || saves.busy(key)}
-        onChange={() => void saves.setForBot(bot, skill, !on)} extra={hasButton && <SkillAction skill={skill} saves={saves} />} />
+      <SwitchRow data-panel-row={`skill:${skill.name}`} title={<SkillName name={skill.name} button={button} />} label={skill.name} hint={<SkillHint of={skill} />} checked={on} disabled={switchLocked(bot, skill) || saves.busy(key)}
+        onChange={() => void saves.setForBot(bot, skill, !on)} extra={button && <SkillAction skill={skill} saves={saves} />} />
       <SaveFailed saves={saves} of={skill.id} />
       <SaveFailed saves={saves} of={key} />
     </>
@@ -189,7 +197,7 @@ function ProjectSkillSwitch({ bot, skill, saves }: { bot: Bot; skill: ProjectSki
   return (
     <>
       <SwitchRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<Description of={skill} />} checked={on} disabled={switchesLocked(bot) || saves.busy(key)}
-        onChange={() => void saves.setProjectSkill(bot, skill.name, !on)} extra={<RowValue value={t("appSkills.fromProject")} />} />
+        onChange={() => void saves.setProjectSkill(bot, skill.name, !on)} />
       <SaveFailed saves={saves} of={key} />
     </>
   );
