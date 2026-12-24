@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { RoutineManager, type RoutineManagerOptions } from "./routines.ts";
 import { createPersonZone, IDLE_BEFORE_OTHER_ZONE_WINS_MS, knownTimeZone, TIME_ZONE_FILE } from "./time-zone.ts";
 
-const HOME = "Asia/Ho_Chi_Minh", AWAY = "Europe/London";
+const HOME = "Asia/Bangkok", AWAY = "Europe/London";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const dirs: string[] = [];
 const tempDir = () => {
@@ -90,12 +90,12 @@ describe("the zone a server tells time in", () => {
 
   it("counts a use under the zone's other name as a use of it", () => {
     const s = server("2026-12-24T00:30:00Z");
-    s.zone.ownerActiveIn(HOME);
+    s.zone.ownerActiveIn("Asia/Kolkata");
     s.wait(IDLE_BEFORE_OTHER_ZONE_WINS_MS - 1);
-    s.zone.ownerActiveIn("Asia/Saigon");
+    s.zone.ownerActiveIn("Asia/Calcutta");
     s.wait(1);
     s.zone.ownerActiveIn(AWAY);
-    expect(s.zone.zone()).toBe(HOME);
+    expect(s.hour()).toBe(9);
   });
 
   it("follows the person once nobody used the app in the old zone for three hours", () => {

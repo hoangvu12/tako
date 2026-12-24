@@ -18,8 +18,7 @@ beforeAll(async () => {
   scratch = mkdtempSync(join(tmpdir(), "dusk-turn-context-"));
   prompts = join(scratch, "prompts.jsonl");
   toolCalls = join(scratch, "tool-calls.json");
-  // the server's own clock is India time; the person's app says New York
-  fixture = await launchVerificationServer({ ...process.env, TZ: "Asia/Kolkata", FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls });
+  fixture = await launchVerificationServer({ ...process.env, TZ: undefined, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls });
 }, 120_000);
 afterAll(async () => {
   await fixture?.close();

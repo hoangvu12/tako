@@ -33,33 +33,32 @@ const savedSchema = z.object({
 type Saved = z.infer<typeof savedSchema>;
 
 export interface PersonZone {
-  zone(): string | undefined;
+  zone(): string;
   ownerActiveIn(timeZone: string): void;
   shared: SharedDoc;
 }
 
-export function createPersonZone({ dataDir, setsServerClock, changed, now = Date.now, env = process.env }: {
+export function createPersonZone({ dataDir, setsServerClock, changed, now = Date.now }: {
   dataDir: string;
   setsServerClock: boolean;
   changed(): void;
   now?(): number;
-  env?: NodeJS.ProcessEnv;
 }): PersonZone {
   const file = join(dataDir, TIME_ZONE_FILE);
   let saved = readSavedStateOrEmpty<Saved>(file, savedSchema, null);
   // Assigning TZ moves Node's clock at once, and every engine, shell and browser started later inherits it.
-  if (setsServerClock && saved) env.TZ = saved.timeZone;
+  if (setsServerClock && saved) process.env.TZ = saved.timeZone;
 
   function take(next: NonNullable<Saved>): void {
     writeFileAtomic(file, `${JSON.stringify(next)}\n`, { mode: 0o600 });
     saved = next;
-    if (!setsServerClock || sameZone(env.TZ || hostTimeZone(), next.timeZone)) return;
-    env.TZ = next.timeZone;
+    if (!setsServerClock || sameZone(hostTimeZone(), next.timeZone)) return;
+    process.env.TZ = next.timeZone;
     changed();
   }
 
   return {
-    zone: () => knownTimeZone(env.TZ) ?? saved?.timeZone,
+    zone: () => (process.env.TZ || !saved ? hostTimeZone() : saved.timeZone),
     ownerActiveIn(timeZone) {
       const usedAt = now();
       if (!saved) return take({ timeZone, usedAt });
