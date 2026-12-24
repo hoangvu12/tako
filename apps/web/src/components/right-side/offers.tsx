@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { childThreads } from "@/lib/child-threads";
+import { useComputerInUse } from "@/lib/computer-in-use";
 import { configOf, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { filePreviewKind, isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
-import { emptyRightSide, openTabs } from "@/state/right-side";
+import { emptyRightSide, openTabs, tabOfWork } from "@/state/right-side";
 import { hasOwnBrowser, hasOwnComputer } from "@/lib/place";
 import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { collectMessageFiles, splitMessageAttachments } from "../AttachmentGallery";
@@ -70,11 +71,14 @@ export function HelperOffers({ bot }: { bot: Bot }) {
 export function BrowserOffers({ bot }: { bot: Bot }) {
   const { state } = useStore();
   useDeviceFacts(bot.device?.id ?? THIS_DEVICE);
-  return hasOwnBrowser(bot, configOf(bot, state.config)) && <OfferRows bot={bot} offers={[{ tab: { kind: "browser", botId: bot.id } }]} />;
+  const using = useComputerInUse(bot);
+  return !using && hasOwnBrowser(bot, configOf(bot, state.config)) && <OfferRows bot={bot} offers={[{ tab: { kind: "browser", botId: bot.id } }]} />;
 }
 
 export function ComputerOffers({ bot }: { bot: Bot }) {
   const { state } = useStore();
   useDeviceFacts(bot.device?.id ?? THIS_DEVICE);
+  const using = useComputerInUse(bot);
+  if (using) return <OfferRows bot={bot} offers={[{ tab: tabOfWork(state.rightSide ?? emptyRightSide, bot.id), note: using.name }]} />;
   return hasOwnComputer(bot, configOf(bot, state.config)) && <OfferRows bot={bot} offers={[{ tab: { kind: "computer", botId: bot.id, wake: true } }]} />;
 }

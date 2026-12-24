@@ -22,7 +22,19 @@ type ThreadRef = Message["threadRef"];
 type Wait = Extract<WireEvent, { kind: "wait" }>;
 type WaitFor = Wait["for"];
 
+type ComputerTrouble = Extract<WireEvent, { kind: "computer" }>["state"];
+
 const OPEN_WAIT_SEARCH_ROWS = 50;
+
+const COMPUTER_TROUBLE: Record<ComputerTrouble, (name: string) => string> = {
+  offline: (name) => `${name} is off or asleep`,
+  lost: (name) => `Lost contact with ${name}`,
+  locked: (name) => `${name} is locked`,
+  stopped: (name) => `You pressed Stop on ${name}`,
+  "no-app": (name) => `Tako isn't open on ${name}`,
+  "older-version": (name) => `Tako on ${name} needs an update`,
+  unsupported: (name) => `Bots can't use ${name}`,
+};
 
 const sameThing = (a: WireEvent, b: WireEvent) => a.kind === b.kind && "state" in a && "state" in b && a.state === b.state;
 
@@ -92,6 +104,9 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
       else if (event.kind !== "wait") appendOrReplaceRepeat(append, threadId, { ...notice, event });
       else if (!rewriteOpenWait(threadId, event.for, name, event)) append({ ...notice, event });
     },
+
+    computerTrouble: (threadId: string, name: string, state: ComputerTrouble) =>
+      store.appendMessage(threadId, row({ name: `notice: ${COMPUTER_TROUBLE[state](name)}`, ok: true }, { event: { kind: "computer", state, name } })),
 
     batch(threadId: string, line: BatchLine) {
       if (line.kind === "paused") say(threadId, "recovery", translatedLine({ kind: "batch", done: line.done, total: line.total, until: line.until },
