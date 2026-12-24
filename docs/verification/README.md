@@ -99,7 +99,7 @@ Use only mapped, tested commands:
 - [Shared-workspace governance: bot visibility and admin activity](shared-workspace-governance.md)
 - [Usage ledger](usage-ledger.md)
 - [Saved tool output](tool-output.md)
-- [PDF extraction and assigned library files](pdf-extraction.md)
+- [Reading documents and assigned library files](pdf-extraction.md)
 - [Memory: the library, recall, overnight updates and Vault contacts](memory-layer.md)
 
 `control-dusk ui` ([Chat UI, driven headlessly](chat-ui.md)) drives the real

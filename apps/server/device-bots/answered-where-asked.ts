@@ -136,7 +136,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's settings",
     routes: [
-      "PUT /api/config", "PATCH /api/config", "GET /api/config", "GET /api/decider/models", "POST /api/decider/test",
+      "PUT /api/config", "PATCH /api/config", "GET /api/config",
     ],
   },
   {

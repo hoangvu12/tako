@@ -42,7 +42,6 @@ const FIELDS = [
   "onboarding.hintsSeen", "onboarding.reelSeen",
   "anthropic.everyClaudeBot",
   "tts.provider", "tts.voice", "tts.model", "tts.fishModel",
-  "decider.enabled", "decider.provider", "decider.gatewayModel", "decider.gatewayApi", "decider.gatewayBaseUrl", "decider.workersAiAccountId", "decider.workersAiBaseUrl",
   "live.provider", "live.azureEndpoint", "live.azureDeployment", "live.voice", "live.readTypedReplies", "live.idleMinutes",
   "imageGen.provider", "imageGen.customUrl", "imageGen.customModel",
   "openaiCompat.model", "openaiCompat.provider",

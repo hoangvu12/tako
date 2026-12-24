@@ -425,7 +425,6 @@
     "apps/server/parallel-threads.e2e.test.ts": 34,
     "apps/server/parked-cards.e2e.test.ts": 27,
     "apps/server/past-chats.e2e.test.ts": 13,
-    "apps/server/pdf-extract.e2e.test.ts": 6,
     "apps/server/peer-allowlist.e2e.test.ts": 8,
     "apps/server/peer-approval.e2e.test.ts": 12,
     "apps/server/person-only-answers.e2e.test.ts": 3,

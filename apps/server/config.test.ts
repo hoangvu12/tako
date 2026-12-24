@@ -11,7 +11,7 @@ import { cacheUntilConfigChanges,
   customMcpServers,
   engineLaunches,
   DATA_DIR,
-  dropRetiredDesktopToken,
+  dropRetiredSettings,
   ensureDirs,
   instanceConfigs,
   isValidSshAlias,
@@ -1618,13 +1618,17 @@ describe("credential env preference", () => {
     rmSync(join(DATA_DIR, "config.json"), { force: true });
   });
 
-  it("removes a stored retired desktop provider token from config.json at startup and on the next save", () => {
+  it.each([
+    ["box", { token: "box_retired_fixture" }],
+    ["decider", { enabled: true, provider: "openrouter", openrouterKey: "box_retired_fixture" }],
+  ])("removes a stored retired %s section from config.json at startup and on the next save, and nothing else", (section, stored) => {
     const file = join(DATA_DIR, "config.json");
-    writeFileSync(file, JSON.stringify({ box: { token: "box_retired_fixture" }, profile: { name: "Ada" } }));
-    expect(loadConfig()).not.toHaveProperty("box");
-    dropRetiredDesktopToken(DATA_DIR);
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ profile: { name: "Ada" } });
-    writeFileSync(file, JSON.stringify({ box: { token: "box_retired_fixture" } }));
+    const kept = { profile: { name: "Ada" }, openrouter: { key: "sk-or-engine" } };
+    writeFileSync(file, JSON.stringify({ [section]: stored, ...kept }));
+    expect(loadConfig()).not.toHaveProperty(section);
+    dropRetiredSettings(DATA_DIR);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(kept);
+    writeFileSync(file, JSON.stringify({ [section]: stored }));
     saveConfig({ profile: { name: "Ada" } });
     expect(readFileSync(file, "utf8")).not.toContain("box_retired_fixture");
     expect(loadConfig().profile).toEqual({ name: "Ada" });

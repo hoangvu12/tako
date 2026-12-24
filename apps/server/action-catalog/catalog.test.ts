@@ -58,9 +58,6 @@ describe("the Action catalog", () => {
   });
 
   it("refuses a key typed into a settings change that isn't Person-only", () => {
-    const decider = findAction("config.set-decider")!;
-    expect(decider.input.safeParse({ decider: { model: "m1" } }).success).toBe(true);
-    expect(decider.input.safeParse({ decider: { model: "m1", key: "sk-secret" } }).success).toBe(false);
     expect(findAction("config.set-key")!.input.safeParse({ xai: { key: "xai-secret" } }).success).toBe(true);
     expect(findAction("config.remove-key")!.input.safeParse({ xai: { key: "" } }).success).toBe(true);
     expect(findAction("config.remove-key")!.input.safeParse({ xai: { key: "xai-secret" } }).success).toBe(false);

@@ -39,7 +39,6 @@ const EXCLUDED = new Set([
   "team-computers.json",
   SERVER_LEASE_NAME, "run-marker.json", "box-create-requests.lock", "messages.db-wal", "messages.db-shm",
   "runtime.db-wal", "runtime.db-shm",
-  "decider-log",
   "cloud-owner.json",
   "sync",
   "set-aside-bots",

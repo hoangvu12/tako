@@ -7,7 +7,6 @@ import { isDesignPick } from "../../../../packages/shared/design/pick";
 import { isScreenPick } from "../../../../packages/shared/screen-pick";
 import { AppMessage } from "./app/AppMessage";
 import { GoalRunRow } from "./GoalRunCard";
-import { HelperKeySuggestion } from "./HelperKeySuggestion";
 import { DesignCard } from "./designs/DesignCard";
 import { pickInWords } from "./designs/picks";
 import { MessageBoundary } from "./MessageBoundary";
@@ -20,7 +19,7 @@ import { WidgetMessage } from "./widget/WidgetMessage";
 export function richRowKind(message: Message): Message["kind"] {
   // Dusk's follow-up is text the model reads, drawn under its intro's card row (OptionsCardRow).
   if (message.helperFollowup) return "options";
-  if (message.setupSuggestion || message.offer || (message.kind === "goal.run" && message.goalRun)) return "widget";
+  if (message.setupSuggestion?.kind === "watch" || message.offer || (message.kind === "goal.run" && message.goalRun)) return "widget";
   if (message.kind === "widget" && message.products) return "widget";
   if (message.kind === "widget" && !message.widget) return "text";
   if (message.kind === "app" && !message.app) return "text";
@@ -38,8 +37,6 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
         ? <ProductsMessage message={message} />
         : message.setupSuggestion?.kind === "watch"
         ? <WatchSuggestion threadId={threadId} message={message} />
-        : message.setupSuggestion
-        ? <HelperKeySuggestion threadId={threadId} message={message} />
         : message.design
         ? <DesignCard design={message.design} isArriving={isArriving} />
         : message.kind === "goal.run"

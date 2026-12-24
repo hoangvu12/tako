@@ -27,7 +27,6 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealConfig } from "../sealed-fields.ts";
 import type { JsonValue } from "../schema.ts";
-import { DECIDER_KEY_REJECTED, deciderPatchKey, deciderSavePatch, deciderSharedKeyUsable, type Decider } from "../decider/index.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { forgetKey } from "../key-rejections.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";
@@ -60,7 +59,6 @@ export interface ConfigRouteDeps {
   closeBrowser(session: string, spec: { command: string; env: Record<string, string> }): Promise<boolean>;
   /** After browserEngine.engine changed: closes the viewers and the browsers the other engine ran. */
   browserEngineSwitched(): void;
-  decider: Pick<Decider, "testKey">;
   providerConfigs(): InstanceConfigMap;
   localVmIdleMs(): number;
   localVmIdles: { values(): Iterable<Pick<ComputerIdleTimer, "setIdleMs">> };
@@ -89,7 +87,7 @@ export interface ConfigRouteDeps {
 
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
-    store, cfg, registry, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
+    store, cfg, registry, browserCleanup, browserLive, browserRuntime, usedBrowserSessions,
     closeBrowser, browserEngineSwitched, providerConfigs,
     localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy, localVmImageBusy, localVmModeChangeBusy,
     providerConfigBusy, computerProviderConfigTransitions, managedVpsOwners, providerOperationConflict, vpsSharingChanged,
@@ -127,11 +125,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         patch.automaticRecovery.backup = checked.selection;
       }
       if (!Object.keys(patch).length) return json(res, 400, { error: "nothing to save" });
-      if (patch.decider) {
-        const planned = deciderSavePatch(patch.decider, cfg.decider, { shared: deciderSharedKeyUsable(cfg) });
-        if (!planned.ok) return json(res, 400, { error: planned.error });
-        patch.decider = planned.patch;
-      }
       const changingVoiceProvider = patch.tts?.provider !== undefined
         && patch.tts.provider !== tts.voiceProvider(cfg);
       if (changingVoiceProvider && patch.tts?.voice === undefined) {
@@ -260,14 +253,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         .flatMap(([provider, value]) => value?.trim() ? [tts.verifyKey(provider, value.trim())] : []));
       const refusedSpeechKey = speechChecks.find((check) => !check.ok);
       if (refusedSpeechKey && !refusedSpeechKey.ok) return json(res, 400, { error: refusedSpeechKey.message });
-      const deciderKey = patch.decider ? deciderPatchKey(patch.decider, cfg.decider) : null;
-      if (deciderKey) {
-        const check = await decider.testKey(deciderKey.check);
-        if (!check.ok && check.reason === "rejected") {
-          const error = DECIDER_KEY_REJECTED[deciderKey.provider];
-          return json(res, 400, { error, code: "decider_rejected" });
-        }
-      }
       if (patch.browserProfiles !== undefined) {
         // Revalidated: the awaits above let a turn claim a profile. No awaits from here through the save.
         const retained = new Set(patch.browserProfiles.map((profile) => profile.id));
@@ -339,10 +324,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           if (persisted.tts?.deepgramKey !== undefined) persisted.tts.deepgramKey = "";
           if (persisted.tts?.cartesiaKey !== undefined) persisted.tts.cartesiaKey = "";
           if (persisted.tts?.assemblyAiKey !== undefined) persisted.tts.assemblyAiKey = "";
-          if (persisted.decider?.key !== undefined) persisted.decider.key = "";
-          if (persisted.decider?.openrouterKey !== undefined) persisted.decider.openrouterKey = "";
-          if (persisted.decider?.workersAiToken !== undefined) persisted.decider.workersAiToken = "";
-          if (persisted.decider?.gatewayKey !== undefined) persisted.decider.gatewayKey = "";
           if (persisted.imageGen?.key !== undefined) persisted.imageGen.key = "";
           if (persisted.imageGen?.customApiKey !== undefined) persisted.imageGen.customApiKey = "";
           if (persisted.live?.key !== undefined) persisted.live.key = "";
