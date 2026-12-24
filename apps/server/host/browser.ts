@@ -54,6 +54,7 @@ import { AGENTS_NODE_FLAG, resolveProxy, SERVER_ROOT, SPAWNED_PROXIES } from "..
 import { diskUsedPercent, guardDisk, ScratchLedger, sweepScratch } from "../scratch.ts";
 import type { Store } from "../store.ts";
 import type { TurnResources } from "../turn-resources.ts";
+import { relayAddressForAgentBrowser } from "../vps-local.ts";
 
 export type BrowserTurn = { threadId: string; generation: string };
 
@@ -259,7 +260,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       binaryPath, session, encryptionKey: browserEngineEncryptionKey(), persistent: profile !== "guest", egressPort,
       env: { ...process.env, PATH: augmentedPath() },
       launcher: chromeLauncher.env(),
-      ...(boxCdpUrl ? { attach: { cdpUrl: boxCdpUrl } } : {}),
+      ...(boxCdpUrl ? { attach: { cdpUrl: relayAddressForAgentBrowser(boxCdpUrl) } } : {}),
     });
   }
   const attachedTo = new Map<string, { cdpUrl: string; free: Promise<void> }>();

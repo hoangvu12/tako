@@ -10,7 +10,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 
 import { vpsDockerArgs } from "./vps-computer.ts";
-import { THIS_SERVER_VPS, boxChromeExecArgs, boxChromeRelay, detectThisServerVps, forwardViewer } from "./vps-local.ts";
+import { THIS_SERVER_VPS, boxChromeExecArgs, boxChromeRelay, detectThisServerVps, forwardViewer, relayAddressForAgentBrowser } from "./vps-local.ts";
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -77,6 +77,18 @@ describe("a server on its own linked VPS", () => {
     relay.close();
     await closed;
   });
+});
+
+it("is reached at an address agent-browser takes for another machine's, so it leaves an upload's paths to the box", async () => {
+  const relay = await boxChromeRelay(() => spawn(process.execPath, ["-e", "process.stdin.pipe(process.stdout)"], { stdio: ["pipe", "pipe", "ignore"] }));
+  try {
+    const { hostname, port } = new URL(relayAddressForAgentBrowser(relay.url));
+    expect(hostname).not.toMatch(/^127\.|^\[::1\]$|(^|\.)localhost$/);
+    const client = createConnection({ host: hostname, port: Number(port) });
+    const got = await new Promise<string>((resolve, reject) => { client.once("error", reject); client.once("data", (data) => resolve(data.toString())); client.write("GET /json/version"); });
+    client.destroy();
+    expect(got).toBe("GET /json/version");
+  } finally { relay.close(); }
 });
 
 it("uses the generation-locked guest relay for an independent browser", () => {

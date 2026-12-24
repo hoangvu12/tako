@@ -133,6 +133,13 @@ export function boxChromeExecArgs(container: string, screen?: IndependentScreenT
   return ["exec", "-i", "-u", "1000:1000", container, "python3", "-I", "-c", BOX_CHROME_RELAY];
 }
 
+/** agent-browser 0.45.1 looks for the files of an upload on this machine when its browser's address is a loopback one, and
+ * leaves them to the browser at any other. This is a relay's address in a form it doesn't count as loopback; Windows
+ * can't connect to 0.0.0.0. */
+export function relayAddressForAgentBrowser(url: string): string {
+  return url.replace("127.0.0.1", process.platform === "win32" ? "localhost." : "0.0.0.0");
+}
+
 /** A loopback CDP address for the Chromium inside one box: every connection is piped through its own `docker exec`. */
 export async function boxChromeRelay(spawnRelay: () => ChildProcess, failed?: () => void): Promise<{ url: string; close: () => void }> {
   const sockets = new Set<Socket>();
