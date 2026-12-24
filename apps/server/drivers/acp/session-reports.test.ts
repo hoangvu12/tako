@@ -92,7 +92,7 @@ describe("readSessionReport: session_info_update", () => {
 
   it("marks the turn compacted from the update's meta or the notification's", () => {
     const inside = turn();
-    expect(readSessionReport(info({ reason: "compression" }), undefined, inside, live())).toEqual({});
+    expect(readSessionReport(info({ reason: "compression" }), undefined, inside, live())).toEqual({ compacted: true });
     expect(inside.usageCompacted).toBe(true);
     const beside = turn();
     readSessionReport(info(), meta({ reason: "compression" }), beside, live());

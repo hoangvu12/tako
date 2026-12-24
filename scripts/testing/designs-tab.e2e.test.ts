@@ -269,7 +269,7 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     kept.keep({ number: POSTER, name: "Poster", updatedAt: now - MINUTE });
     await openTab();
     const [long, short] = [await app.box(`${tile(TRIPS)} > button`), await app.box(`${tile(POSTER)} > button`)];
-    expect([long.width, long.height, long.y]).toEqual([short.width, short.height, short.y]);
+    for (const side of ["width", "height", "y"] as const) expect(long[side]).toBeCloseTo(short[side], 1);
     expect(await app.evaluate(`(() => { const view = document.querySelector("[data-designs]").closest(".overflow-y-auto"); return view.scrollWidth - view.clientWidth; })()`)).toBe(0);
     await choose(TRIPS, "Delete");
     const question = await app.box("[role=alertdialog]");

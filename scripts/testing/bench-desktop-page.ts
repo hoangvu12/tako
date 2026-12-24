@@ -47,10 +47,11 @@ class Cdp {
       this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
   }
-  on(method: string, listener: (params: Params, sessionId?: string) => void): void {
+  on(method: string, listener: (params: Params, sessionId?: string) => void) {
     const set = this.listeners.get(method) ?? new Set();
     set.add(listener);
     this.listeners.set(method, set);
+    return () => set.delete(listener);
   }
   close(): void { this.socket.close(); }
 }
@@ -251,6 +252,9 @@ export class Page {
     const result = await this.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise }) as { result?: { value?: T }; exceptionDetails?: { exception?: { description?: string }; text?: string } };
     if (result.exceptionDetails) throw new Error(`page: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`);
     return result.result?.value as T;
+  }
+  on(method: string, listener: (params: Params) => void) {
+    return this.cdp.on(method, (params, session) => { if (session === this.sessionId) listener(params); });
   }
   async metrics(): Promise<Record<string, number>> {
     const { metrics } = await this.send("Performance.getMetrics") as { metrics: Array<{ name: string; value: number }> };

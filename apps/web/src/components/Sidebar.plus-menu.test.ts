@@ -54,7 +54,7 @@ function words(value: ReactNode): string {
 }
 function render() {
   fixture.index = 0;
-  return nodes(Sidebar({ open: true, onClose: () => {} }));
+  return nodes(Sidebar({ beside: 300, open: true, onClose: () => {} }));
 }
 function plusMenu(admin: boolean | null) {
   fixture.values = [];

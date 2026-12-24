@@ -5,6 +5,7 @@ import { removePointedChips, usePointedChips, type PointedChip } from "@/lib/poi
 import { numbersOf, pointedLabel } from "../../../../../packages/shared/app-frame/point";
 import { isDesignPick } from "../../../../../packages/shared/design/pick";
 import { pickInWords, pickLabel } from "../designs/picks";
+import { ELEVATED_FLOAT } from "../elevated";
 
 function wordsOf(chip: PointedChip): { part: string; label: string; beside: string; title: string } {
   if (isDesignPick(chip)) {
@@ -35,7 +36,7 @@ export function PointedChips({ threadId }: { threadId: string }) {
         const { part, label, beside, title } = wordsOf(chip);
         return (
           <span key={chip.id} data-pointed-chip={part} title={title}
-            className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-ink/[0.06] ps-2 pe-1 text-[13px] text-ink-secondary">
+            className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2 pe-1 text-[13px] text-ink-secondary", ELEVATED_FLOAT)}>
             <NumberOrCrosshair number={numbers[index]!} />
             <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
             {beside && <bdi dir="auto" className="max-w-32 shrink-0 truncate text-[12px] text-ink-tertiary">{beside}</bdi>}

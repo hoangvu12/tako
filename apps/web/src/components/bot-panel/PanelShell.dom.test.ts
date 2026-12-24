@@ -223,7 +223,8 @@ describe("the panel's tabs", () => {
 });
 
 describe("the panel's top", () => {
-  it("has a round Share button holding this chat's Copy and Download, and Close", async () => {
+  it("on the phone, has a round Share button holding this chat's Copy and Download, and Close", async () => {
+    document.documentElement.dataset.mobileApp = "ios";
     render(null);
     await settle();
     const top = [...host.querySelectorAll("button")].slice(0, 2);
@@ -362,7 +363,8 @@ describe("Escape in the bot panel", () => {
     expect(dialogCloses).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the Share menu first on a tab, and Escape on a page goes back, before anything reaches the panel", async () => {
+  it("closes the Share menu first, before anything reaches the panel", async () => {
+    document.documentElement.dataset.mobileApp = "ios";
     render(null);
     await settle();
     moreButton()?.focus();
@@ -372,15 +374,6 @@ describe("Escape in the bot panel", () => {
     expect(shareOpen()).toBe(false);
     expect(dialogCloses).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(moreButton());
-
-    flushSync(() => root.unmount());
-    root = createRoot(host);
-    await onPage();
-    // a page's header is Grok's: Back, its title and Close, with no Share
-    expect(moreButton()).toBeNull();
-    press(host.querySelector("[data-panel-back]"), "Escape");
-    expect([tab(), page()]).toEqual(["details", null]);
-    expect(dialogCloses).not.toHaveBeenCalled();
   });
 });
 

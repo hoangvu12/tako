@@ -7,7 +7,7 @@ import { phoneApp } from "@/lib/store-app";
 import { useStoreRef } from "@/state/store-ref";
 import { hasItsLastPicture, type DesignCardPayload } from "../../../../../packages/shared/design/card";
 import { joinedCorners } from "../chat-bubble";
-import { kindOf, type SideTab } from "../right-side/tab-kinds";
+import { kindOf, type TabOf } from "../right-side/tab-kinds";
 import { useMotionReduced } from "../ui/SheetMotion";
 import { WorkingDots } from "../WorkingIndicator";
 import { CardPicture } from "./CardPicture";
@@ -42,7 +42,7 @@ export function DesignCard({ design, isArriving }: { design: DesignCardPayload; 
   const words = t(STATE[state]);
   const look = <CardLook design={design} />;
   const row = { "data-arrival": isArriving ? "start" : undefined, className: "flex justify-start" };
-  const tab = (takesFocus: boolean): SideTab => ({ kind: "design", botId, designId, name, look: { revision, screens, takesFocus } });
+  const tab = (takesFocus: boolean): TabOf<"design"> => ({ kind: "design", botId, designId, name, look: { revision, screens, takesFocus } });
   if (phoneApp()) return <div {...row}><div data-design-card={designId} className={CARD}>{look}</div></div>;
   return (
     <div {...row}>

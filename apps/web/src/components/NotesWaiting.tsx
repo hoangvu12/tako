@@ -8,9 +8,11 @@ import type { LocaleKey } from "@/locales";
 import { localSetupImport } from "@/lib/setup-import";
 import { arrivalFailed, dismissArrival, noteArrival, useNotesArrival, useNotesWork, type NotesVia } from "@/lib/notes-arrival";
 import { bringOfferedNotesIn, dismissNotesOffer, notesOfferLine, useNotesOffer, copyNotesPrompt, importNotes, notesWatch, takeNotesFromDownloads, WATCH_EVERY_MS, isNotesPrompt, notesErrorLine, notesOutcomeLine, scheduleNotesReminder, stopWaiting, useNotesWaiting } from "@/lib/assistant-notes";
+import { cn } from "@/lib/cn";
 import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
+import { ELEVATED_FLOAT } from "./elevated";
 
 export type NotesSay = (line: string, state: "working" | "done" | "failed") => void;
 
@@ -81,7 +83,7 @@ export function useNotesReminder() {
 
 const GOT: Record<NotesVia, LocaleKey> = { downloads: "composer.notes.got.downloads", drop: "composer.notes.got.drop", paste: "composer.notes.got.paste" };
 
-const cardClass = "mb-2 flex items-center gap-2 rounded-[14px] bg-ink/[0.04] py-1.5 pe-1.5 ps-3 text-[13px] leading-[18px] text-ink-secondary";
+const cardClass = cn("mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pe-1.5 ps-3 text-[13px] leading-[18px] text-ink-secondary", ELEVATED_FLOAT);
 const xClass = "grid size-7 shrink-0 place-items-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
 /** Above the message box: while notes are on their way (first bot's chat only), "waiting" with the prompt again and a

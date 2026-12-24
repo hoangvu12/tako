@@ -76,7 +76,7 @@ import type { ComputerStart } from "@/lib/computer-start";
 import { browserPartFromFrame, type BrowserPart } from "@/lib/browser-part";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { answerResponse, dismissResponse } from "@/lib/card-answer";
-import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply";
+import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply"; import { dropContextsTheRecordReplaces, forgetLiveContexts } from "@/state/live-context";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
 import { rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
 import { hasUnreadNotification, withdrawNotifications } from "@/lib/notify";
@@ -246,7 +246,7 @@ export interface TaskUsage {
   costUsd: number | null;
   turns: number;
   lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
-  context?: { tokens: number; window?: number };
+  context?: { tokens?: number; window?: number };
 }
 
 export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "skillsOn" | "skillsOff"> {
@@ -765,7 +765,7 @@ const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.h
 const lostRow = (row: Bot | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
-  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
+  return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats));
 }
 
 function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
@@ -2793,7 +2793,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
           break;
         case "bot": {
-          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement);
+          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);
@@ -2918,7 +2918,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         publishMissedFrames();
         // Frames buffered before a non-resumable stream belong to an abandoned generation, and so do the turns they named.
         pendingFrames.splice(0);
-        forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies();
+        forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies(); forgetLiveContexts();
         return hydrate();
       },
       onFrame: (frame) => {

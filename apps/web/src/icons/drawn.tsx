@@ -28,6 +28,7 @@ const ink = { fill: "currentColor", stroke: "none" } as const;
 export const Laptop = draw(<><rect x={2.75} y={2.75} width={10.5} height={7.5} rx={1.75} /><path d="M1.25 13.25h13.5" /></>);
 
 export const PanelLeft = draw(<><rect x={1.75} y={2.75} width={12.5} height={10.5} rx={2.25} /><path d="M6.25 2.75v10.5" /></>);
+export const PanelRight = draw(<><rect x={1.75} y={2.75} width={12.5} height={10.5} rx={2.25} /><path d="M9.75 2.75v10.5" /></>);
 
 export const Waveform = draw(<path d="M2 6.75v2.5M5 4.25v7.5M8 1.75v12.5M11 4.75v6.5M14 6.75v2.5" />);
 

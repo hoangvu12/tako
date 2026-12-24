@@ -14,7 +14,7 @@ import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
 import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
 import { usePhoneDrawer } from "./SidebarDrawer";
-import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
+import { SidebarBotRole } from "./BotRole";
 import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
 import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
@@ -88,7 +88,7 @@ export { PinnedBotCircle, PinnedCircleThreadSection } from "./PinnedCircleThread
 export { ArchivedBotRow, ArchivedBotsPanel, archivedDeleteAllCopy, botConfirmCopy, type BotConfirmKind } from "./ArchivedBotsPanel";
 import { friendlyError } from "@/lib/plain-error";
 import { useActivityReorder, useRailMorph } from "./sidebar-motion";
-import { openRowRevealer } from "@/lib/sidebar-reveal";
+import { useOpenRowReveal } from "@/lib/sidebar-reveal";
 
 /** The centre of macOS's traffic lights (14px tall) with the window's frame off, where the window puts them at 16,16. */
 export const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
@@ -286,11 +286,11 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
             )}
           />
         )}
-        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")} title={t("sidebar.preview.waiting")}
+        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")}
           className={cn("absolute -right-0.5 -bottom-0.5 flex items-center justify-center overflow-hidden rounded-full border-2 border-panel bg-warning font-black text-panel", iconOnly ? "size-5 text-[14px]" : "size-4 text-[12px]")}><span aria-hidden="true">!</span></span>}
-        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel} title={teammateWaitLabel}
+        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
-        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")} title={t("task.queued")}
+        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
         {main && simpleRow && !rowActivity && (
           <span data-testid="main-bot-star" className="absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px] ring-[var(--row)]">
@@ -299,16 +299,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
         {bot.chiefOfStaff && iconOnly && (
           <span className="absolute -left-1 -top-1 flex rounded-full bg-raised p-[3px]">
-            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown">
-              <title>{t("sidebar.bot.chiefOfStaff")}</title>
-            </Crown>
+            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown" />
           </span>
         )}
         {onLiveCall && iconOnly && (
           <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge">
-              <title>{t("call.live.badge")}</title>
-            </Phone>
+            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge" />
           </span>
         )}
       </span>
@@ -396,7 +392,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   return (
     <>
     <div className={cn("group relative", iconOnly && "mx-auto w-[52px]", drag && !renaming && "select-none", botRowDropClass(dragging))} data-bot-reorder-row={drag ? bot.id : undefined} data-bot-lifted={dragging || undefined}
-      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? botTooltip(bot, instances) : undefined}>
+      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? bot.name : undefined}>
       {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
       <div
         role={renaming ? undefined : "button"}
@@ -447,7 +443,8 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
 });
 
-export function Sidebar({ open, onClose }: {
+export function Sidebar({ open, onClose, beside }: {
+  beside: number;
   open: boolean;
   onClose: () => void;
 }) {
@@ -459,11 +456,7 @@ export function Sidebar({ open, onClose }: {
   const sidebarRef = useRef<HTMLElement>(null);
   const drawer = usePhoneDrawer({ phone, open, onClose, ref: sidebarRef });
   const openRowId = state.activeView === "chat" ? state.selectedId : null;
-  const rowCount = state.bots.length;
-  const [revealOpenRow] = useState(openRowRevealer);
-  useEffect(() => {
-    revealOpenRow(sidebarRef.current, openRowId);
-  }, [revealOpenRow, openRowId, rowCount]);
+  const notePressedRow = useOpenRowReveal(sidebarRef, openRowId, state.bots.length);
   // a plain aside on a wide screen; only the phone's drawer is a motion element, which follows a drag
   // SAFETY: off a phone no motion prop is passed (drawer.props is null), so the plain aside sees only DOM props
   const Aside = (phone ? motion.aside : "aside") as typeof motion.aside;
@@ -762,12 +755,12 @@ export function Sidebar({ open, onClose }: {
       tabIndex={-1}
       aria-label={t("sidebar.aria")}
       data-native-view-overlay
-      data-sidebar
+      data-sidebar data-tip-side={rail ? "right" : undefined}
       onClick={(event) => {
         // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
         if (phone && open && event.target instanceof Element && !(event.target instanceof HTMLInputElement) && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero]")) onClose();
       }}
-      style={{ ...drawer.props?.style, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
+      style={{ ...drawer.props?.style, ["--beside-sidebar" as string]: `${beside}px`, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
       className={cn(
         "relative flex h-full shrink-0 flex-col border-r-[0.5px] border-transparent bg-panel",
         sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--dusk-spring-soft) motion-reduce:transition-none",
@@ -845,8 +838,8 @@ export function Sidebar({ open, onClose }: {
           setSidebarDensity(avatars ? "icons" : "comfortable");
         })} style={windowNoDragStyle} />}
 
-      <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
-        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}
+      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
+        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
           {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>

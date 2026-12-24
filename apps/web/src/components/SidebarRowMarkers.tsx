@@ -50,7 +50,6 @@ export function RowStatusText({ working = false, unread }: { working?: boolean; 
   return text ? <span className="sr-only">{text}</span> : null;
 }
 
-export function FadedWhenOffline({ bot, children }: { bot: Pick<Bot, "device" | "deviceOffline">; children: ReactNode }) {
-  const offline = bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : undefined;
-  return <span data-testid={offline && "offline-mark"} title={offline} className={cn("flex shrink-0", offline && "opacity-40")}>{children}</span>;
+export function FadedWhenOffline({ bot, children }: { bot: Pick<Bot, "deviceOffline">; children: ReactNode }) {
+  return <span data-testid={bot.deviceOffline ? "offline-mark" : undefined} className={cn("flex shrink-0", bot.deviceOffline && "opacity-40")}>{children}</span>;
 }

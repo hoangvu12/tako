@@ -98,8 +98,7 @@ export function cachedUsageNote(total: TaskUsage): string | null {
 
 export type ContextTone = "quiet" | "warning" | "danger";
 
-export function contextShare(usage: TaskUsage | undefined): { tokens?: number; window?: number; fraction?: number; tone: ContextTone } {
-  const context = usage?.context;
+export function contextShare(context: TaskUsage["context"]): { tokens?: number; window?: number; fraction?: number; tone: ContextTone } {
   const tokens = context && hasFiniteCost(context.tokens) && context.tokens > 0 ? context.tokens : undefined;
   const window = context && hasFiniteCost(context.window) && context.window > 0 ? context.window : undefined;
   const fraction = tokens !== undefined && window !== undefined ? Math.min(1, tokens / window) : undefined;

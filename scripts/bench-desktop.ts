@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --experimental-strip-types
 // The desktop app's performance baseline, on isolated fixtures only: a temporary HOME and data folder per server, the
 // fake engine, and a headless Chrome with its own profile. Prints one JSON object, so a change can show before/after.
-//   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines]
+//   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines,interactions]
 //     [--chrome PATH] [--idle-seconds 30] [--bots 150] [--threads 300] [--messages 2000] [--advanced] [--out FILE] [--keep]
 //     [--screenshots DIR]
 // bundle: the production build's first-load JavaScript and which libraries it pulls in eagerly.
@@ -13,6 +13,7 @@
 //   server frame, long tasks, server frames and file writes, on a React profiling build of the same app.
 // big: a seeded workspace (bots, threads, one long conversation): start-up routes, page load, scrolling, memory,
 //   thread switch and read-marker writes, and a streamed reply there.
+// interactions: frame work, missed intervals and React renders while dragging all three edges, navigating and chatting.
 // routines: routines.json with a full run history: its route, and the bytes one run rewrites.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream } from "node:fs";
@@ -27,11 +28,12 @@ import { gzipSync } from "node:zlib";
 import { runControlDusk, verificationServerArgs, verificationServerEnvironment } from "./control-dusk.ts";
 import { installedChrome } from "./testing/control-dusk-ui.ts";
 import { FRAMES_START, FRAMES_STOP, launchChrome, switchExpression, TRANSCRIPT_BOX, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
+import { interactions } from "./testing/bench-interactions.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PHASES = ["bundle", "server", "start", "screens", "idle", "stream", "big", "routines"] as const;
+const PHASES = ["interactions", "bundle", "server", "start", "screens", "idle", "stream", "big", "routines"] as const;
 const { values } = parseArgs({
   options: {
     only: { type: "string" },
@@ -245,8 +247,8 @@ async function buildUi(outDir: string, profiling: boolean) {
   const started = performance.now();
   await build({
     configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production",
-    build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 },
-    ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] }, esbuild: { keepNames: true } } : {}),
+    build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, ...(profiling ? { rolldownOptions: { output: { keepNames: true } } } : {}) },
+    ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] } } : {}),
     plugins: [{
       name: "bench-stats",
       generateBundle(_options: unknown, bundle: Record<string, any>) {
@@ -501,13 +503,13 @@ async function main() {
   try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
   const chromePath = values.chrome ?? installedChrome() ?? "";
   result.meta = { commit, date: new Date().toISOString(), node: process.version, platform: `${process.platform}-${process.arch}`, cpu: cpus()[0]?.model, cores: cpus().length, memoryGb: round(totalmem() / 2 ** 30), chrome: chromePath, mode: values.advanced ? "advanced" : "simple", idleSeconds: IDLE_MS / 1000 };
-  const needsUi = ["start", "screens", "idle", "stream", "big"].some((phase) => only.has(phase));
+  const needsUi = ["start", "screens", "idle", "stream", "big", "interactions"].some((phase) => only.has(phase));
   const dist = join(work, "dist");
   const profileDist = join(work, "dist-profile");
   if (only.has("bundle") || needsUi) {
     log("building the app");
-    result.bundle = await buildUi(dist, false);
-    if (only.has("stream") || only.has("big")) {
+    result.bundle = only.size === 1 && only.has("interactions") ? {} : await buildUi(dist, false);
+    if (only.has("stream") || only.has("big") || only.has("interactions")) {
       log("building the profiling variant");
       (result.bundle as Record<string, unknown>).profilingBuildMs = (await buildUi(profileDist, true)).buildMs;
     }
@@ -657,13 +659,29 @@ async function main() {
     await fixture.close();
   }
 
-  if (chrome && only.has("big")) {
+  function seedWorkspace() {
     log("seeding the big workspace");
     const dataDir = newDataDir();
     const seedOut = execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "testing", "bench-desktop-seed.ts"), values.bots!, values.threads!, values.messages!], {
       cwd: ROOT, encoding: "utf8", env: { ...platformEnv(), PATH: dirname(process.execPath), HOME: dataDir, DUSK_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
     });
     const seeded = JSON.parse(seedOut.trim().split("\n").at(-1)!) as { bigBotId: string; bigThreadId: string; bigLastMessageId: string; otherBotId: string; otherThreadId: string; otherSideThreadId: string; bots: number; threads: number; bigMessages: number };
+    return { dataDir, seeded };
+  }
+  if (chrome && only.has("interactions")) {
+    const { dataDir, seeded } = seedWorkspace();
+    const sample = await startFixture({ dataDir, staticDir: profileDist, fake: STREAM_ENV });
+    const browser = await chrome.newPage({ storage: STORAGE });
+    await pageLoad(browser, sample.url);
+    result.interactions = await interactions(browser, seeded, async () => {
+      const reply = await streamTurn(chrome!, browser, sample, seeded.bigBotId);
+      if (!reply.drawn) throw new Error("Stream not drawn");
+    });
+    await browser.close();
+    await sample.close();
+  }
+  if (chrome && only.has("big")) {
+    const { dataDir, seeded } = seedWorkspace();
     const fixture = await startFixture({ dataDir, staticDir: dist, fake: STREAM_ENV });
     const booted = await fixture.tally();
     const big: Record<string, unknown> = { seeded: { bots: seeded.bots, threads: seeded.threads, messages: seeded.bigMessages, botsJsonKb: kb(statSync(join(dataDir, "bots.json")).size), messagesDbKb: kb(statSync(join(dataDir, "messages.db")).size) }, serverReadyMs: Math.round(fixture.readyMs) };

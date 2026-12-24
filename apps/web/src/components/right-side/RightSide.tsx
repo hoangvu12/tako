@@ -4,26 +4,30 @@ import { cn } from "@/lib/cn";
 import { escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
 import { stepIndex } from "@/lib/tab-step";
 import { t } from "@/lib/i18n";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { emptyRightSide, frontTab, NEW_PAGE, openTabs, sideExpanded } from "@/state/right-side";
 import { useStore, type Bot } from "@/state/store";
-import { ChevronRight, Maximize2, Minimize2, Plus, X } from "../../icons";
+import { ChevronRight, Loader2, Maximize2, Minimize2, PanelRight, Plus, X } from "../../icons";
 import { BotAvatar } from "../Avatar";
 import { DmFaces } from "../BotDm";
 import { useCaptionChrome } from "../DesktopCapabilities";
+import { PanelPlaceholder } from "../bot-panel/PanelPlaceholder";
+import { PanelShareMenu } from "../bot-panel/PanelShareMenu";
 import { RIGHT_SIDE_ID } from "../bot-panel/side-panel";
 import { roundButtonCls } from "../ListRows";
+import { OnBotDevice } from "../OnBotDevice";
+import { BotTab } from "./BotTab";
 import { NewPage } from "./NewPage";
 import { kindOf, tabId, type SideTab } from "./tab-kinds";
 import { useCloseTab } from "./use-close-tab";
 
-export function RightSide({ bot, chatId }: { bot: Bot | undefined; chatId: string }) {
+export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefined; loading?: boolean; chatId: string }) {
   const { state, dispatch } = useStore();
   const side = state.rightSide ?? emptyRightSide;
   const front = frontTab(side, chatId);
-  const tabs = openTabs(side, chatId).filter((tab) => bot || tab.kind !== "bot");
+  const tabs = loading ? [] : openTabs(side, chatId).filter((tab) => bot || tab.kind !== "bot");
   const expanded = sideExpanded(side, chatId);
-  const onlyTheBot = tabs.length === 1 && front?.kind === "bot";
-  const Draw = front && kindOf(front).Draw;
+  const Draw = front && front.kind !== "bot" ? kindOf(front).Draw : undefined;
   useEffect(() => {
     if (!expanded) return;
     const onKey = (event: KeyboardEvent) => {
@@ -38,17 +42,20 @@ export function RightSide({ bot, chatId }: { bot: Bot | undefined; chatId: strin
   }, [expanded, dispatch]);
   return (
     <aside id={RIGHT_SIDE_ID} aria-label={t("side.label")} className="flex h-full w-full min-w-0 flex-col bg-app text-ink">
-      {!onlyTheBot && <Strip tabs={tabs} front={front} bot={bot} expanded={expanded} />}
-      <div role={onlyTheBot ? undefined : "tabpanel"} className="relative flex min-h-0 min-w-0 flex-1">
-        {front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot} /> : bot && <NewPage bot={bot} />}
+      <Strip tabs={tabs} front={front} bot={bot} loading={loading} chatId={chatId} expanded={expanded} />
+      <div role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1">
+        {front?.kind === "bot" ? bot ? <BotTab bot={bot} /> : <PanelPlaceholder />
+          : front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot} /> : bot && <NewPage bot={bot} />}
       </div>
     </aside>
   );
 }
 
-function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab | undefined; bot: Bot | undefined; expanded: boolean }) {
+function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[]; front: SideTab | undefined; bot: Bot | undefined; loading: boolean; chatId: string; expanded: boolean }) {
   const { dispatch } = useStore();
   const { dragProps, noDragStyle } = useCaptionChrome();
+  const phoneWidth = useMediaQuery(PHONE_LAYOUT);
+  const hideLabel = t(phoneWidth ? "side.hide" : "botPanel.closePanel");
   const list = useRef<HTMLDivElement>(null);
   const frontId = front && tabId(front);
   const own = tabs.filter((tab) => tab.kind !== "bot" && kindOf(tab).belongsTo === "bot");
@@ -65,13 +72,12 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
     return () => keepFrontInView.disconnect();
   }, [frontId]);
   return (
-    <div {...dragProps} data-side-strip className="flex h-[60px] shrink-0 items-center gap-1 p-3">
+    <div {...dragProps} data-side-strip className="@container flex h-[60px] shrink-0 items-center gap-1 p-3">
       <div
-        ref={list}
         role="tablist"
         aria-label={t("side.tabs")}
         style={noDragStyle}
-        className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+        className="flex min-w-0 items-center gap-1"
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
@@ -80,21 +86,38 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
           [...event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")][tabs.indexOf(next)]?.focus();
         }}
       >
+        {loading && <LoadingPill />}
         {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} />)}
-        <MovablePills tabs={own} bot={bot} frontId={frontId} />
-        <MovablePills tabs={apps} bot={bot} frontId={frontId} />
+        <div ref={list} role="presentation" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] empty:hidden">
+          <MovablePills tabs={own} bot={bot} frontId={frontId} />
+          <MovablePills tabs={apps} bot={bot} frontId={frontId} />
+        </div>
       </div>
       {bot && <PlusButton isFront={!front} />}
-      {front && kindOf(front).expands(front) && (
-        <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
-          onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} style={noDragStyle} className={cn(roundButtonCls, "ms-auto max-md:hidden")}>
-          {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+      <div style={noDragStyle} className="ms-auto flex shrink-0 items-center gap-2">
+        <div className="flex w-9">
+          {front?.kind === "bot" && bot && !bot.fromIndex && !window.duskDesktop?.remoteClient?.active && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
+          {front && kindOf(front).expands(front) && (
+            <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
+              onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} className={cn(roundButtonCls, "max-md:hidden")}>
+              {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+        <button type="button" data-side-hide aria-label={hideLabel} title={hideLabel} onClick={() => dispatch({ type: "closeSide", chatId })} className={roundButtonCls}>
+          {phoneWidth ? <ChevronRight size={14} aria-hidden="true" /> : <PanelRight size={16} aria-hidden="true" />}
         </button>
-      )}
-      <button type="button" data-side-hide aria-label={t("side.hide")} title={t("side.hide")} onClick={() => dispatch({ type: "closeSide" })} style={noDragStyle} className={cn(roundButtonCls, "ms-auto md:hidden")}>
-        <ChevronRight size={14} aria-hidden="true" />
-      </button>
+      </div>
     </div>
+  );
+}
+
+function LoadingPill() {
+  return (
+    <span aria-hidden="true" className="flex h-9 shrink-0 items-center gap-2 ps-3 pe-3.5 motion-safe:animate-pulse">
+      <span className="size-5 rounded-full bg-ink/[0.06]" />
+      <span className="h-3.5 w-12 rounded-md bg-ink/[0.06] @max-[416px]:hidden" />
+    </span>
   );
 }
 
@@ -126,39 +149,44 @@ function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFro
   const bringToFront = () => { if (!isFront) dispatch({ type: "frontTab", id }); };
   const close = () => void closeTab(tab);
   const closes = tab.kind !== "bot";
+  const isWorking = tab.kind === "helper" && face?.tasks?.some((task) => task.threadId === tab.threadId && task.busy);
   return (
     <div
       role="presentation"
       data-side-tab={tab.kind}
       onMouseDown={leaveCaretInComposer}
       onAuxClick={(event) => { if (event.button === 1 && closes) close(); }}
-      className={cn("flex h-9 shrink-0 items-center rounded-full text-[14px] leading-5", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}
+      className={cn("group/tab relative flex h-9 shrink-0 items-center rounded-full text-[14px] leading-5", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}
     >
       <button
         type="button"
         role="tab"
         aria-selected={isFront}
         tabIndex={isFront ? 0 : -1}
-        title={title}
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
         onClick={bringToFront}
-        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", isFront && closes ? "pe-1" : "pe-3.5")}
+        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7" : "pe-3.5")}
       >
         {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
           : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
-        <span dir="auto" className="max-w-[180px] truncate">{title}</span>
+        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)]" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
       </button>
-      {isFront && closes && (
-        <button type="button" data-side-close aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close}
-          className="me-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <X size={14} aria-hidden="true" />
+      {closes && (
+        <button type="button" data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close}
+          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", !isFront && "touch:hidden")}>
+          <X size={12} aria-hidden="true" />
         </button>
+      )}
+      {isWorking && (
+        <span className={cn("pointer-events-none absolute end-2.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
+          <Loader2 size={12} role="img" aria-label={t("chat.activity.working")} className="motion-safe:animate-spin" />
+        </span>
       )}
     </div>
   );
 }
 
-export function PlusButton({ isFront = false }: { isFront?: boolean }) {
+function PlusButton({ isFront }: { isFront: boolean }) {
   const { dispatch } = useStore();
   const { noDragStyle } = useCaptionChrome();
   return (

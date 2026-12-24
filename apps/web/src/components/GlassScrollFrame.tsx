@@ -228,7 +228,7 @@ export function GlassBar({ edge, fade, className, children, ...rest }: HTMLAttri
   );
 }
 
-export function GlassScroller({ className, children, ...rest }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
+export function GlassScroller({ className, children, scrollbar = true, ...rest }: HTMLAttributes<HTMLDivElement> & { children: ReactNode; scrollbar?: boolean }) {
   const fade = useContext(FadeFrame);
   const frame = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -247,10 +247,10 @@ export function GlassScroller({ className, children, ...rest }: HTMLAttributes<H
   }
   return (
     <div ref={frame} data-scroll-fade-frame="" className="relative min-h-0 flex-1">
-      <div ref={list} className={cn("scroll-fade-list h-full overflow-y-auto", className)} {...rest}>
+      <div ref={list} className={cn("scroll-fade-list h-full overflow-y-auto", className)} style={scrollbar ? undefined : { scrollbarWidth: "none" }} {...rest}>
         <div>{children}</div>
       </div>
-      <OverlayScrollbar scroller={scroller} />
+      {scrollbar && <OverlayScrollbar scroller={scroller} />}
     </div>
   );
 }

@@ -3,7 +3,6 @@ import { cn } from "@/lib/cn";
 import { sideWidth } from "@/lib/column-widths";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useStore } from "@/state/store";
-import type { SideSize } from "@/state/right-side";
 import { glideColumns, SIDE_COLUMN } from "./column-glide";
 import { PanelResizeEdge } from "./PanelResizeEdge";
 
@@ -17,43 +16,43 @@ function releaseBox(column: HTMLElement | null): void {
   if (column) Object.assign(column.style, { top: "", width: "", height: "" });
 }
 
-interface Shape { open: boolean; size: SideSize; coversChat?: boolean }
+interface Shape { open: boolean; coversChat?: boolean }
 
-export function SideColumn({ glidesWithin, open, size, width, coversChat = false, children }: Shape & { glidesWithin: string; width: number | null; children: ReactNode }) {
+export function SideColumn({ glidesWithin, open, width, coversChat = false, children }: Shape & { glidesWithin: string; width: number | null; children: ReactNode }) {
   const { dispatch } = useStore();
   const phoneWidth = useMediaQuery(PHONE_LAYOUT);
   const place = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLDivElement>(null);
-  const [laid, setLaid] = useState({ glidesWithin, open, size, coversChat });
+  const [laid, setLaid] = useState({ glidesWithin, open, coversChat });
   const [leaving, setLeaving] = useState(false);
-  const wanted = useRef<Shape>({ open, size, coversChat });
-  wanted.current = { open, size, coversChat };
+  const wanted = useRef<Shape>({ open, coversChat });
+  wanted.current = { open, coversChat };
   const last = useRef(children);
   if (open) last.current = children;
-  const settled = laid.open === open && laid.size === size && laid.coversChat === coversChat;
+  const settled = laid.open === open && laid.coversChat === coversChat;
   if (laid.glidesWithin !== glidesWithin) {
-    setLaid({ glidesWithin, open, size, coversChat });
+    setLaid({ glidesWithin, open, coversChat });
     setLeaving(false);
   }
   useLayoutEffect(() => {
     if (settled) return;
     // before the next paint, but outside this commit, which React can't be made to flush another one in
     queueMicrotask(() => {
-      if (wanted.current.open !== open || wanted.current.size !== size || wanted.current.coversChat !== coversChat) return;
+      if (wanted.current.open !== open || wanted.current.coversChat !== coversChat) return;
       glideColumns(() => {
         if (!open) keepBox(column.current);
-        setLaid({ glidesWithin, open, size, coversChat });
+        setLaid({ glidesWithin, open, coversChat });
         setLeaving(!open);
       }, { onceAllRest: () => { if (!wanted.current.open) setLeaving(false); } });
     });
-  }, [settled, glidesWithin, open, size, coversChat]);
+  }, [settled, glidesWithin, open, coversChat]);
   useLayoutEffect(() => {
     if (laid.open) releaseBox(column.current);
   }, [laid]);
   if (!open && !laid.open && !leaving) return null;
   const covers = laid.coversChat || phoneWidth;
   return (
-    <div ref={place} className="flex h-full shrink-0" style={{ width: laid.open && !phoneWidth ? `var(--side-w, ${sideWidth(laid.size, width)})` : 0 }}>
+    <div ref={place} className="flex h-full shrink-0" style={{ width: laid.open && !phoneWidth ? `var(--side-w, ${sideWidth(width)})` : 0 }}>
       <div
         ref={column}
         {...{ [SIDE_COLUMN]: "" }}
@@ -65,10 +64,10 @@ export function SideColumn({ glidesWithin, open, size, width, coversChat = false
         {!covers && laid.open && (
           <PanelResizeEdge
             column={column}
-            onResize={(next) => place.current?.style.setProperty("--side-w", sideWidth(size, next))}
+            onResize={(next) => place.current?.style.setProperty("--side-w", sideWidth(next))}
             onResized={(next) => {
               place.current?.style.removeProperty("--side-w");
-              dispatch({ type: "resizeSide", size, width: next });
+              dispatch({ type: "resizeSide", width: next });
             }}
           />
         )}

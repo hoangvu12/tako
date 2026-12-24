@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { openRowRevealer, revealSidebarRow } from "./sidebar-reveal";
+import { revealOncePerOpenedChat, revealSidebarRow } from "./sidebar-reveal";
 
 function sidebar(): HTMLElement {
   const root = document.createElement("aside");
@@ -44,11 +44,11 @@ describe("revealSidebarRow", () => {
   });
 });
 
-describe("openRowRevealer", () => {
+describe("revealOncePerOpenedChat", () => {
   it("reveals an open chat once, so a list that changes later does not pull a scrolled list back", () => {
     const root = sidebar();
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    const reveal = openRowRevealer();
+    const reveal = revealOncePerOpenedChat();
     reveal(root, "nova");
     reveal(root, "nova");
     expect(scroll).toHaveBeenCalledTimes(1);
@@ -62,7 +62,7 @@ describe("openRowRevealer", () => {
   it("keeps trying while the open chat's row is not drawn yet", () => {
     const root = sidebar();
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    const reveal = openRowRevealer();
+    const reveal = revealOncePerOpenedChat();
     reveal(root, "late");
     expect(scroll).not.toHaveBeenCalled();
     root.insertAdjacentHTML("beforeend", '<div data-sidebar-bot-row="late" role="button"></div>');

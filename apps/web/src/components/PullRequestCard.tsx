@@ -1,12 +1,13 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { PullRequest } from "../../../../packages/shared/pull-request";
 import type { GithubRef } from "@/lib/github-refs";
 import { activeLocale, t } from "@/lib/i18n";
-import { pullRequestsAnswered, usePullRequest } from "@/lib/pull-requests";
+import { usePullRequest } from "@/lib/pull-requests";
 import { GitBranch, Github } from "../icons";
-import { GITHUB_REF_CLASS } from "./ChatLinks";
+import { GITHUB_REF_CLASS, LinkWithFavicon } from "./ChatLinks";
 import { GITHUB_REF_ICONS, LinkHoverCard } from "./LinkHoverCard";
 import type { MessageAttachmentContext } from "./AttachmentPreview";
+import "../styles/pull-request.css";
 
 const TINTS = 4;
 const tintOf = (login: string): number => [...login].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9973, 0) % TINTS;
@@ -65,32 +66,38 @@ function LoadingCard() {
   );
 }
 
-export function PullRequestMessage({ address, message, children }: { address: GithubRef; message: MessageAttachmentContext; children: ReactNode }) {
-  const { pull, unreadable, place } = usePullRequest(address, message);
-  const [cardExpected] = useState(pullRequestsAnswered);
-  if (!pull && (unreadable || !cardExpected)) return <div ref={place}>{children}</div>;
+export function PullRequestBlock({ address, message }: { address: GithubRef; message: MessageAttachmentContext }) {
+  const { pull, place } = usePullRequest(address, message);
   return (
-    <article ref={place} data-pull-request="" className="pull-request">
+    <article ref={place} className="pull-request">
       {pull ? <PullRequestCard pull={pull} address={address} /> : <LoadingCard />}
     </article>
   );
 }
 
-export function GithubLink({ address, href, message, onContextMenu, children }: {
+export function GithubLink({ address, ownWords, href, message, onContextMenu, children }: {
   address: GithubRef; href: string; message: MessageAttachmentContext | undefined;
+  ownWords: boolean;
   onContextMenu: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   children: ReactNode;
 }) {
   const { pull, place } = usePullRequest(address, message);
   const Icon = GITHUB_REF_ICONS[address.kind];
   return (
-    <LinkHoverCard href={href} github={address} readyCard={pull && <div className="pull-request"><PullRequestCard pull={pull} address={address} /></div>}>
-      {(hoverAnchor) => (
-        <a {...hoverAnchor} onContextMenu={onContextMenu ?? hoverAnchor.onContextMenu} href={href} target="_blank" rel="noreferrer" dir="ltr" data-github-ref={address.kind} data-pull-state={pull?.state} className={GITHUB_REF_CLASS}>
-          <Icon size={13} aria-hidden="true" className="relative -top-[0.5px] shrink-0 self-center text-ink-tertiary" />
-          <span ref={place}>{children}</span>
-        </a>
-      )}
+    <LinkHoverCard href={href} github={ownWords ? null : address} readyCard={pull && <div className="pull-request"><PullRequestCard pull={pull} address={address} /></div>}>
+      {(hoverAnchor) => {
+        const anchor = { ...hoverAnchor, onContextMenu: onContextMenu ?? hoverAnchor.onContextMenu, href, target: "_blank", rel: "noreferrer", "data-pull-state": pull?.state };
+        return ownWords ? (
+          <a {...anchor} dir="auto" className="chat-link link-pill">
+            <LinkWithFavicon href={href} mark={pull && <Icon size={16} aria-hidden="true" className="ui-icon" />} words={place}>{children}</LinkWithFavicon>
+          </a>
+        ) : (
+          <a {...anchor} dir="ltr" data-github-ref={address.kind} className={GITHUB_REF_CLASS}>
+            <Icon size={13} aria-hidden="true" className="relative -top-[0.5px] shrink-0 self-center text-ink-tertiary" />
+            <span ref={place}>{children}</span>
+          </a>
+        );
+      }}
     </LinkHoverCard>
   );
 }
