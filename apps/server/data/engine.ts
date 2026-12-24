@@ -149,6 +149,7 @@ function failureFrom(error: unknown, sql: string, interrupted: InterruptCause | 
 export class Lane {
   private queue: Promise<unknown> = Promise.resolve();
   private interruptRunning: ((cause: InterruptCause) => void) | null = null;
+  private stopped = false;
 
   readonly connection: DuckDB.DuckDBConnection;
   constructor(connection: DuckDB.DuckDBConnection) { this.connection = connection; }
@@ -161,7 +162,7 @@ export class Lane {
 
   private async execute<T>(sql: string, options: { timeoutMs?: number; signal?: AbortSignal }, work: (connection: DuckDB.DuckDBConnection) => Promise<T>): Promise<T> {
     const timeoutMs = options.timeoutMs ?? DATA_LIMITS.sqlTimeoutMs;
-    if (options.signal?.aborted) throw new DataFailure({ code: "cancelled", message: "Cancelled before it ran.", sql });
+    if (this.stopped || options.signal?.aborted) throw new DataFailure({ code: "cancelled", message: "Cancelled before it ran.", sql });
     const state: { interrupted: InterruptCause | null; retry?: NodeJS.Timeout } = { interrupted: null };
     // DuckDB honours an interrupt only once its statement is dispatched.
     const interrupt = (cause: InterruptCause) => {
@@ -187,6 +188,11 @@ export class Lane {
 
   interrupt(): void {
     this.interruptRunning?.("cancelled");
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.interrupt();
   }
 }
 
@@ -336,14 +342,11 @@ class BotDb implements BotDatabase {
 
   async run(sql: string, options: RunOptions): Promise<RunResult> {
     const maxRows = options.maxRows === undefined ? Infinity : Math.max(0, options.maxRows);
-    await this.loadExtensions(options);
+    if (options.extensions?.length) await this.loadExtensions(options.extensions, options);
     return this.statement(options.connection, sql, options, (open, conn) => this.read(open, conn, sql, maxRows));
   }
 
-  /** A first-time INSTALL is a download, so extensions load as their own step, off the statement's timeout. */
-  private async loadExtensions(options: RunOptions): Promise<void> {
-    const extensions = options.extensions ?? [];
-    if (!extensions.length) return;
+  private async loadExtensions(extensions: DataExtension[], options: RunOptions): Promise<void> {
     const label = extensions.map((extension) => `INSTALL ${extension} FROM core`).join("; ");
     await this.statement(options.connection, label, { timeoutMs: EXTENSION_INSTALL_TIMEOUT_MS, signal: options.signal }, (_open, conn) => loadExtensions(conn, extensions));
   }
@@ -638,8 +641,8 @@ FROM ${from}, dusk_range WHERE ${id} IS NOT NULL GROUP BY bin ORDER BY bin`;
     const closing = (async () => {
       let open: Open;
       try { open = await pending; } catch { return; }
-      // Closing a connection with a statement in flight is undefined: interrupt first, then let the lanes drain.
-      for (const lane of Object.values(open.lanes)) lane.interrupt();
+      // Closing a connection with a statement in flight is undefined: stop the lanes first, then let them drain.
+      for (const lane of Object.values(open.lanes)) lane.stop();
       if (!await drainLanes(Object.values(open.lanes), CLOSE_DRAIN_MS)) {
         console.warn(`data: ${this.botId}'s database still had a statement running after ${CLOSE_DRAIN_MS} ms; its handles are left to the process`);
         return;
