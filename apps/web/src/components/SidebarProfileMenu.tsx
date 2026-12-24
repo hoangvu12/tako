@@ -417,7 +417,7 @@ function devItems(icon: ReactNode): SidebarMenuItem[] {
   return devToolsShown() ? [{ key: "dev-fresh-install", label: t("startFresh.devMenu"), icon, separatorBefore: true, onSelect: openStartFresh }] : [];
 }
 
-export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSettings, onNeedsYou }: {
+export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSettings, onNeedsYou, places }: {
   /** the avatar's red dot for an automation that needs the person: a first row that opens it in its bot's panel */
   onNeedsYou?: () => void;
   /** absent while the phone app is hidden (phoneAppEnabled) */
@@ -425,6 +425,7 @@ export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSetting
   onShortcuts: () => void;
   onAbout: () => void;
   onSettings: () => void;
+  places: SidebarMenuItem[];
 }): SidebarMenuItem[] {
   const icon = (name: IconName) => <Icon name={name} size={14} />;
   const menu: SidebarMenuItem[] = [
@@ -436,7 +437,7 @@ export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSetting
     { key: "settings", label: t("sidebar.menu.settings"), icon: icon("gear"), onSelect: onSettings },
   ];
   const needsYou: SidebarMenuItem[] = onNeedsYou ? [{ key: "needs-you", label: t("sidebar.account.automationsNeedYou"), icon: icon("alarm-clock"), attention: true, attentionTone: "danger", onSelect: onNeedsYou }] : [];
-  return [needsYou, menu]
+  return [needsYou, menu, places]
     .filter((group) => group.length > 0)
     .flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }
@@ -512,6 +513,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       const { id, botId } = account.needsYou!;
       dispatch({ type: "openRoutine", routineId: id, botId });
     } : undefined,
+    places: placeMenuItems(account.place),
   }) : null;
   const items = grokItems ?? profileMenuItems({
     phone: !phoneApp ? []

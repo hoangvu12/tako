@@ -7,6 +7,7 @@ import { withSwitch, type AppSkillList, type AppSkillWire, type ImportableSkill 
 import type { AppState, Bot } from "@/state/store";
 
 const { SkillsSheet } = await import("./SkillsSheet");
+const { forgetSkillReads } = await import("./use-skills");
 const { publishLiveFrame } = await import("@/lib/live-events");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
 
@@ -18,11 +19,13 @@ let bots: Bot[], here: Device, laptop: Device, shared: boolean;
 let refused: Partial<Record<string, string>>;
 let own: Array<{ name: string; description: string; project: true }>;
 let slowly: Promise<void> | undefined;
+let looksForUpdates: Promise<void> | undefined;
 let root: Root, screen: HTMLElement;
 
-function answer(method: string, path: string, on: string | null, body: any): { status?: number; body: object } {
+function answer(method: string, path: string, on: string | null, body: any, newest = false): { status?: number; body: object } {
   const device = on ? laptop : here;
   if (refused[`${method} ${path}`]) return { status: 409, body: { error: refused[`${method} ${path}`] } };
+  if (path === "/api/app-skills" && looksForUpdates && !newest) return { body: { skills: device.skills.map(({ update: _update, ...one }) => one), shared } satisfies AppSkillList };
   if (path === "/api/app-skills") return { body: { skills: device.skills, shared } satisfies AppSkillList };
   if (path === "/api/app-skills/import") {
     if (method === "GET") return { body: { skills: device.found } };
@@ -57,10 +60,14 @@ beforeEach(() => {
   refused = {};
   own = [];
   slowly = undefined;
+  looksForUpdates = undefined;
+  forgetSkillReads();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://app");
     if (url.pathname.startsWith("/api/bots/")) await slowly;
-    const { status = 200, body } = answer(init?.method ?? "GET", url.pathname, url.searchParams.get("onDevice"), init?.body ? JSON.parse(String(init.body)) : {});
+    const newest = url.searchParams.get("updates") === "now";
+    if (newest) await looksForUpdates;
+    const { status = 200, body } = answer(init?.method ?? "GET", url.pathname, url.searchParams.get("onDevice"), init?.body ? JSON.parse(String(init.body)) : {}, newest);
     if (init?.method && init.method !== "GET") setTimeout(() => publishLiveFrame({ kind: "skills" }));
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   });
@@ -142,6 +149,42 @@ describe("the app's skills for all bots", () => {
     expect([rows(), doneWord("pdf")]).toEqual([["travel", "another", "notes", "pdf"], ""]);
   });
 
+  it("show before the other devices have said what is newer, and then offer it without moving a row", async () => {
+    let arrive = () => {};
+    looksForUpdates = new Promise((resolve) => { arrive = resolve; });
+    here.skills = [skill("notes"), skill("pdf"), skill("travel", { update: { app: "codex", changedHere: false } })];
+    await open();
+    expect([rows(), control("Update travel")]).toEqual([["notes", "pdf", "travel"], undefined]);
+    arrive();
+    await press("Update travel");
+    await until(() => doneWord("travel") === "Updated");
+    expect(rows()).toEqual(["notes", "pdf", "travel"]);
+  });
+
+  it("offer a late update on the skill's own page too", async () => {
+    let arrive = () => {};
+    looksForUpdates = new Promise((resolve) => { arrive = resolve; });
+    here.skills = [skill("travel", { update: { app: "codex", changedHere: false } })];
+    await open();
+    await press(/^travel/);
+    await says("Remove from the app");
+    expect(control("Update travel")).toBeUndefined();
+    arrive();
+    await press("Update travel");
+    await says("Updated");
+  });
+
+  it("show what they showed last time while the app is asked again", async () => {
+    here.skills = [skill("pdf"), skill("travel", { update: { app: "codex", changedHere: false } })];
+    await open();
+    await until(() => control("Update travel"));
+    root.unmount();
+    root = createRoot(screen);
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    flushSync(() => root.render(createElement(App, {})));
+    expect([rows(), Boolean(control("Update travel"))]).toEqual([["travel", "pdf"], true]);
+  });
+
   it("take the newer text of an original at once, and ask first when it was changed here too", async () => {
     here.skills = [skill("review", { update: { app: "codex", changedHere: true } }), skill("travel", { update: { app: "claudeCode", changedHere: false } })];
     await open();
@@ -181,6 +224,7 @@ describe("the app's skills for all bots", () => {
     expect(control("Import from your AI apps")).toBeDefined();
     root.unmount();
     root = createRoot(screen);
+    forgetSkillReads();
     refused["GET /api/app-skills"] = "busy";
     flushSync(() => root.render(createElement(App, {})));
     await says("Couldn't load your skills.");
@@ -209,16 +253,16 @@ describe("one bot's switches", () => {
     expect(rows()).toEqual(["pdf", "travel", "notes", "review"]);
   });
 
-  it("show together with its project's own, however late those come", async () => {
+  it("show at once, and its project's own under them when those come", async () => {
     own = [{ name: "deploy", description: "Ships it", project: true }];
     let arrive = () => {};
     slowly = new Promise((resolve) => { arrive = resolve; });
     flushSync(() => root.render(createElement(App, { botId: "nova" })));
-    await until(() => control(/^Import from your AI apps/));
-    expect(rows()).toEqual([]);
-    arrive();
     await until(() => rows().length);
-    expect(rows()).toEqual(["notes", "travel", "deploy", "pdf", "review"]);
+    expect(rows()).toEqual(["notes", "travel", "pdf", "review"]);
+    arrive();
+    await until(() => rows().length > 4);
+    expect(rows()).toEqual(["notes", "travel", "pdf", "review", "deploy"]);
   });
 
   it("go back with the reason when the change is refused", async () => {

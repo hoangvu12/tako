@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { RailSpot, SpotView, spotFor, useSidebarSpot } from "../../apps/web/src/components/SidebarSpot";
+import { SpotView, spotFor, useSidebarSpot } from "../../apps/web/src/components/SidebarSpot";
 import { applySkin } from "../../apps/web/src/lib/skins";
 import type { AppUpdateBridge, AppUpdateState } from "../../apps/desktop/app-update.mjs";
 import "../../apps/web/src/styles.css";
@@ -96,7 +96,7 @@ function Live({ flow }: { flow: Flow }) {
   return (
     <div className="flex flex-wrap items-start gap-4">
       <Column><SpotView state={state} /></Column>
-      <Column><div className="flex justify-center"><RailSpot bridge={bridge} /></div></Column>
+      <Column><div className="flex justify-center"><SpotView round state={state} /></div></Column>
       <div className="min-w-[260px] flex-1 space-y-1 text-[13px] text-ink-secondary" data-lab-log="">
         <div>pill: <code data-lab-state="">{state.spot.kind}</code></div>
         {lines.map((line, i) => <div key={i}>{line}</div>)}

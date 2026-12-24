@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { openExternalLink } from "@/lib/app-links";
 import { productName } from "@/lib/brand";
@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
 import type { AppUpdateBridge, AppUpdateState } from "../../../desktop/app-update.mjs";
-import { ArtObject } from "./ui/Art";
+import { AlertTriangle, Download, RotateCw } from "../icons";
+import { SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 import { UpdatedDialog } from "./UpdatedDialog";
 import { RELEASES_PAGE } from "../../../../packages/shared/release-notes";
 
@@ -83,82 +84,78 @@ export function useSidebarSpot(bridge: AppUpdateBridge | undefined = ownBridge()
   return { spot, act, updated: bridge ? update.updated ?? null : null, seen: () => void bridge?.seen?.(), bridge };
 }
 
-const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const PRESS = "transition-[background-color,transform] duration-150 ease-[ease] active:scale-[0.98] motion-reduce:active:scale-100";
-const BLUE = "bg-accent text-accent-ink hover:bg-[color-mix(in_srgb,var(--color-accent)_90%,black)] disabled:cursor-progress";
+type Shown = Exclude<SpotState, { kind: "idle" }>;
 
-function spotWords(spot: Exclude<SpotState, { kind: "idle" }>): { title: string; end: ReactNode; hint?: string } {
-  if (spot.kind === "restart") return { title: t("appUpdate.restart"), end: spot.version, hint: t("appUpdate.title", { version: spot.version }) };
-  if (spot.kind === "checking") return { title: t("appUpdate.checking"), end: null };
-  if (spot.kind === "downloading") return { title: t("appUpdate.downloadingShort"), end: spot.percent === null ? spot.version : t("appUpdate.percent", { percent: spot.percent }) };
-  if (spot.kind === "retrying") return { title: t("appUpdate.retrying"), end: spot.percent === null ? spot.version : t("appUpdate.percent", { percent: spot.percent }), hint: t("appUpdate.retryingHint") };
-  if (spot.kind === "failed") return { title: t("appUpdate.failed"), end: spot.version, hint: t("appUpdate.failedHint", { version: spot.version }) };
-  if (spot.kind === "move") return { title: t("appUpdate.move"), end: spot.version, hint: t("appUpdate.moveHint", { app: productName() }) };
-  if (spot.kind === "manual") return { title: t("appUpdate.manual", { version: spot.version }), end: null, hint: t("appUpdate.manualHint", { version: spot.version }) };
-  return { title: t("appUpdate.available", { version: spot.version }), end: null };
+const NEWS = { wantsPress: true, color: "text-accent-text" };
+const WORKING = { wantsPress: false, color: "text-accent-text" };
+const WARNING = { wantsPress: false, color: "text-warning" };
+const LOOK = {
+  available: { icon: Download, ...NEWS },
+  manual: { icon: Download, ...NEWS },
+  restart: { icon: RotateCw, ...NEWS },
+  downloading: { icon: Download, ...WORKING },
+  retrying: { icon: RotateCw, ...WORKING },
+  checking: { icon: RotateCw, wantsPress: false, color: "text-ink-secondary" },
+  failed: { icon: AlertTriangle, ...WARNING },
+  move: { icon: AlertTriangle, ...WARNING },
+} as const;
+
+function spotWords(spot: Shown): { title: string; hint?: string } {
+  switch (spot.kind) {
+    case "available": return { title: t("appUpdate.available") };
+    case "manual": return { title: t("appUpdate.downloadUpdate"), hint: t("appUpdate.manualHint", { version: spot.version }) };
+    case "restart": return { title: t("appUpdate.restart"), hint: t("appUpdate.title", { version: spot.version }) };
+    case "downloading": return { title: t("appUpdate.downloadingShort") };
+    case "retrying": return { title: t("appUpdate.retrying"), hint: t("appUpdate.retryingHint") };
+    case "checking": return { title: t("appUpdate.checking") };
+    case "failed": return { title: t("appUpdate.failed"), hint: t("appUpdate.failedHint", { version: spot.version }) };
+    case "move": return { title: t("appUpdate.move"), hint: t("appUpdate.moveHint", { app: productName() }) };
+  }
 }
 
-const CARD = cn("flex h-9 w-full items-center gap-2.5 rounded-full ps-[15px] pe-3.5 text-start", PRESS, FOCUS);
+type SpotLook = { className?: string; round?: boolean };
 
-export function SidebarSpot({ className, bridge }: { className?: string; bridge?: AppUpdateBridge }) {
-  return <SpotView className={className} state={useSidebarSpot(bridge ?? ownBridge())} />;
+export function SidebarSpot({ bridge, ...look }: SpotLook & { bridge?: AppUpdateBridge }) {
+  return <SpotView {...look} state={useSidebarSpot(bridge ?? ownBridge())} />;
 }
 
-export function SpotView({ className, state }: { className?: string; state: ReturnType<typeof useSidebarSpot> }) {
-  const { spot, act, updated, seen } = state;
-  const line = state.bridge ? <UpdatedDialog updated={updated} seen={seen} /> : null;
-  if (spot.kind === "idle") return line;
-  return (
-    <div className={className}>
-      {line}
-      <UpdateCard spot={spot} act={act} className={CARD} />
-    </div>
-  );
+export function SpotView({ className, round = false, state }: SpotLook & { state: ReturnType<typeof useSidebarSpot> }) {
+  const { spot, act, updated, seen, bridge } = state;
+  return <>
+    {bridge && <UpdatedDialog updated={updated} seen={seen} />}
+    {spot.kind !== "idle" && <UpdateButton spot={spot} act={act} round={round} className={className} />}
+  </>;
 }
 
-function UpdateCard({ spot, act, className }: { spot: Exclude<SpotState, { kind: "idle" }>; act: () => void; className: string }) {
-  const { title, end, hint } = spotWords(spot);
-  const busy = spot.kind === "downloading" || spot.kind === "retrying" || spot.kind === "checking" || (spot.kind === "restart" && spot.restarting);
+function UpdateButton({ spot, act, round, className }: { spot: Shown; act: () => void; round: boolean; className?: string }) {
+  const { title, hint } = spotWords(spot);
+  const { icon: Glyph, color, wantsPress } = LOOK[spot.kind];
+  const restarting = spot.kind === "restart" && spot.restarting;
+  const downloads = "percent" in spot;
+  const percent = downloads ? spot.percent : null;
   return (
     <button
       type="button"
       data-sidebar-spot="update"
-      data-app-update={spot.version ?? undefined}
       data-app-update-state={spot.kind}
-      title={hint}
-      aria-busy={busy || undefined}
-      disabled={spot.kind === "restart" && spot.restarting}
+      aria-label={round ? title : undefined}
+      title={round ? title : hint}
+      aria-busy={spot.kind === "downloading" || spot.kind === "retrying" || spot.kind === "checking" || restarting || undefined}
+      disabled={restarting}
       onClick={act}
-      className={cn(className, "@container relative isolate overflow-hidden", BLUE)}
+      className={cn(SIMPLE_TOP_BUTTON, "relative disabled:cursor-progress", !round && "h-9 w-full gap-2 overflow-hidden px-4 text-[13px] font-medium leading-5 tracking-[0.01em]", color, className)}
     >
-      {(spot.kind === "downloading" || spot.kind === "retrying") && spot.percent !== null && (
-        <span aria-hidden="true" data-app-update-progress="" className="absolute inset-0 -z-10 origin-left bg-[color-mix(in_srgb,var(--color-accent)_80%,black)] transition-transform duration-300 ease-out motion-reduce:transition-none"
-          style={{ transform: `scaleX(${spot.percent / 100})` }} />
-      )}
-      <ArtObject name="parcel" className="size-5" />
-      <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5">{title}</span>
-      {end !== null && <span className="hidden shrink-0 text-[12px] tabular-nums leading-4 text-accent-ink/75 @min-[13.5rem]:inline">{end}</span>}
-    </button>
-  );
-}
-
-/** The collapsed sidebar's form of the same spot: one round button over the account's. */
-export function RailSpot({ bridge }: { bridge?: AppUpdateBridge }) {
-  const { spot, act } = useSidebarSpot(bridge ?? ownBridge());
-  if (spot.kind === "idle") return null;
-  const label = spotWords(spot).title;
-  return (
-    <button
-      type="button"
-      data-sidebar-spot="update"
-      data-art-hover=""
-      aria-label={spot.version ? `${label}, ${spot.version}` : label}
-      title={label}
-      aria-busy={spot.kind === "downloading" || spot.kind === "retrying" || spot.kind === "checking" || undefined}
-      onClick={act}
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", PRESS, FOCUS, BLUE)}
-    >
-      <ArtObject name="parcel" className="size-[18px]" />
+      <Glyph size={16} aria-hidden="true" className="shrink-0" />
+      {!round && <span className="min-w-0 truncate">{title}</span>}
+      {!round && downloads && <span data-widest={t("appUpdate.percent", { percent: 100 })} className="grid shrink-0 text-start font-normal tabular-nums text-ink-secondary after:invisible after:h-0 after:content-[attr(data-widest)]">
+        {percent !== null && t("appUpdate.percent", { percent })}
+      </span>}
+      {percent !== null && (round
+        ? <svg aria-hidden="true" viewBox="0 0 40 40" className="absolute -inset-px size-10 -rotate-90 fill-none stroke-accent stroke-2">
+          <circle cx="20" cy="20" r="19" pathLength="100" strokeDasharray={`${percent} 100`} strokeLinecap="round" />
+        </svg>
+        : <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-accent transition-transform duration-300 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${percent / 100})` }} />)}
+      {round && wantsPress && !restarting && <span aria-hidden="true" className="absolute right-px top-px size-2.5 rounded-full bg-accent ring-2 ring-panel" />}
     </button>
   );
 }

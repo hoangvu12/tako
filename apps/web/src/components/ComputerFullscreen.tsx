@@ -168,7 +168,7 @@ export function ComputerFullscreen({
       className={cn(inline ? "relative flex size-full flex-col outline-none" : "fixed inset-0 z-[65] flex flex-col bg-[rgb(20,20,20)] outline-none")}
     >
       {!inline && <ComputerViewerKeys box={box} onExit={onExit} />}
-      {!inline && <div {...dragProps} className={cn("flex h-11 shrink-0 items-center justify-end pr-2", macInset ? "pl-[88px]" : "pl-2")}>
+      {!inline && <div {...dragProps} className={cn("mr-[var(--caption-room,0px)] flex h-[max(2.75rem,var(--caption-top,0px))] shrink-0 items-center justify-end pr-2", macInset ? "pl-[88px]" : "pl-2")}>
         <button
           type="button"
           style={noDragStyle}

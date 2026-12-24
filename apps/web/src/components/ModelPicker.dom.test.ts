@@ -31,7 +31,7 @@ vi.mock("./onboarding/SignInPill", async (importOriginal) => ({
   useConnectFlow: () => ({ state: { stage: "preparing", since: Date.now() }, target: null, start: connect.start, cancel: connect.cancel,
     retry: () => {}, openAgain: () => {}, submit: () => {} }),
 }));
-vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
+vi.mock("./Avatar", () => ({ BotAvatar: () => null, MausAvatar: () => null }));
 
 const { ModelPicker } = await import("./ModelPicker");
 const { DIALOG_LEAVE_MS } = await import("./onboarding/ConnectAi");

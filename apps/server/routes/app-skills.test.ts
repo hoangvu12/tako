@@ -120,10 +120,11 @@ it("an imported skill is on for the bot it is for only, and an update keeps ever
   expect(imported).toMatchObject({ status: 200, body: { skills: [{ name: "pdf" }], failed: [], filesLeftOut: 0 } });
   expect([told(nova), told(quill)]).toEqual([["pdf: Reads PDFs."], []]);
   expect((await api("GET", "/app-skills/import")).body.skills).toMatchObject([{ name: "travel" }]);
-  expect((await api("GET", "/app-skills")).body.skills[0].update).toBeUndefined();
+  expect((await api("GET", "/app-skills?updates=now")).body.skills[0].update).toBeUndefined();
 
   claudeCodeSkill("pdf", skillMd("pdf", "Reads and fills in PDFs."));
-  const [pdf] = (await api("GET", "/app-skills")).body.skills;
+  expect((await api("GET", "/app-skills")).body.skills[0].update, "the list alone does not look at the originals").toBeUndefined();
+  const [pdf] = (await api("GET", "/app-skills?updates=now")).body.skills;
   expect(pdf).toMatchObject({ description: "Reads PDFs.", update: { app: "claudeCode", changedHere: false } });
   expect((await api("POST", `/app-skills/${pdf.id}/update`, {})).status).toBe(200);
   expect([told(nova), told(quill)]).toEqual([["pdf: Reads and fills in PDFs."], []]);

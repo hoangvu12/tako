@@ -687,7 +687,6 @@
   "sidebar.presetsImported": "Yeni bot bölümüne eklenen ön ayarlı botlar: {count}",
   "sidebar.nav.automations": "Otomasyonlar",
   "sidebar.nav.connectedApps": "Bağlı uygulamalar",
-  "sidebar.appSettings": "Uygulama ayarları",
   "sidebar.tools": "Araçlar",
   "sidebar.section.expand": "{name} bölümünü genişlet",
   "sidebar.section.collapse": "{name} bölümünü daralt",

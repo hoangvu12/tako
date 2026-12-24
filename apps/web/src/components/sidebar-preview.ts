@@ -15,6 +15,7 @@ import { withoutCitationMarkers } from "@/lib/citations";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { isAutoApprovalChip } from "../../../../packages/shared/auto-approval";
 import { isClientCancellation, isStoppedTurnName } from "../../../../packages/shared/client-cancel";
+import { apartThread } from "../../../../packages/shared/wire";
 import { openPersonWait, restingOnPerson, type PersonWait } from "../../../../packages/shared/person-wait";
 
 function isAutoApprovalReceipt(message: { kind: string; tool?: { name?: string } }): boolean {
@@ -51,6 +52,13 @@ export function withNewerPreview(messages: Message[], previewMessages: Message[]
   const edge = lastPreviewable(messages)?.at ?? 0;
   const newer = previewMessages.filter((message) => !known.has(message.id) && message.at > edge);
   return newer.length ? [...messages, ...newer].sort((a, b) => a.at - b.at) : messages;
+}
+
+export function botMatches(bot: Bot, visible: Message[], instances: InstanceInfo[], query: string): boolean {
+  const found = (text: string | undefined) => text?.toLowerCase().includes(query) === true;
+  return found(bot.name) || found(bot.title) || found(botPreview(bot, visible, instances))
+    || bot.tasks?.some((task) => !apartThread(task) && found(task.title)) === true
+    || bot.projects?.some((folder) => found(folder.name)) === true;
 }
 
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {

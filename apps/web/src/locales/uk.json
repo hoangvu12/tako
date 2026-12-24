@@ -469,7 +469,6 @@
   "sidebar.connectionsToFinish": "Підключення, які треба завершити в «Застосунки → MCP servers»: {count}",
   "sidebar.nav.automations": "Автоматизації",
   "sidebar.nav.connectedApps": "Підключені застосунки",
-  "sidebar.appSettings": "Налаштування застосунку",
   "sidebar.tools": "Інструменти",
   "sidebar.section.expand": "Розгорнути {name}",
   "sidebar.section.collapse": "Згорнути {name}",

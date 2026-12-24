@@ -39,8 +39,8 @@ export function DesktopCapabilitiesProvider({ children }: { children: ReactNode 
   return <DesktopContext.Provider value={state}>{children}</DesktopContext.Provider>;
 }
 
-/** macOS's traffic lights span 16-76px of a window with its frame off (12-72px framed): nothing clickable starts before
- * this, counted from the window's left edge. */
+/** macOS's traffic lights span 16-76px of the window: nothing clickable starts before this, counted from the window's
+ * left edge. */
 export const MAC_TRAFFIC_LIGHT_CLEAR_X = 88;
 
 export function useDesktopCapabilities(): DesktopState {
@@ -63,26 +63,13 @@ const NO_DRAG_STYLE = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
 export type WindowDragProps = { "data-window-drag"?: ""; style?: CSSProperties };
 
-/** A window with no title bar of its own, which the page can frame: the person may turn that frame off. */
-export function windowFrameable(capabilities: Pick<DesktopCapabilities, "windowChrome"> | undefined): boolean {
-  return capabilities?.windowChrome === "mac-inset" || capabilities?.windowChrome === "win-caption";
+export function roomForWindowButtons(windowChrome: DesktopCapabilities["windowChrome"]): Record<string, string> {
+  if (windowChrome === "mac-inset") return { "--narrow-button-x": `${MAC_TRAFFIC_LIGHT_CLEAR_X - 4}px`, "--narrow-lead": `${MAC_TRAFFIC_LIGHT_CLEAR_X + 44}px` };
+  if (windowChrome === "win-caption") return { "--caption-room": "136px", "--caption-top": "60px" };
+  return {};
 }
 
-/** A window that draws its own frame: the top bar holding the traffic lights or the Windows caption buttons
- * (WindowFrameBar) and the rail of places in the frame's colour, and the app, its sidebar and the chat or page, in a
- * rounded card beside them. Nothing under the bar makes room for the window's buttons. Off once the person turned the frame off. */
-export function windowFramed(capabilities: Pick<DesktopCapabilities, "windowChrome" | "windowFrame"> | undefined): boolean {
-  return windowFrameable(capabilities) && capabilities?.windowFrame !== false;
-}
-
-/** A Mac window with its frame off keeps its traffic lights over the page's corner (16-76px): in a narrow window the bot
- * list's button goes past them and the chat header makes room for it (--narrow-button-x, --narrow-lead). */
-export function narrowPastLights(capabilities: Pick<DesktopCapabilities, "windowChrome" | "windowFrame"> | undefined): CSSProperties | undefined {
-  return capabilities?.windowChrome === "mac-inset" && !windowFramed(capabilities)
-    ? { "--narrow-button-x": `${MAC_TRAFFIC_LIGHT_CLEAR_X - 4}px`, "--narrow-lead": `${MAC_TRAFFIC_LIGHT_CLEAR_X + 44}px` } as CSSProperties : undefined;
-}
-
-/** A window with no title bar of its own: the page's headers drag it, framed or not. */
+/** A window with no title bar of its own: the page's headers drag it. */
 export function captionChrome(windowChrome: DesktopCapabilities["windowChrome"] | undefined) {
   const windowsCaption = windowChrome === "win-caption";
   const draggable = windowsCaption || windowChrome === "mac-inset";
@@ -99,5 +86,5 @@ export function captionChrome(windowChrome: DesktopCapabilities["windowChrome"] 
 export function WindowDragStrip() {
   const { dragProps } = useCaptionChrome();
   if (!dragProps.style) return null;
-  return <div aria-hidden data-window-drag-strip {...dragProps} className="pointer-events-none absolute inset-x-0 top-0 h-[52px]" />;
+  return <div aria-hidden data-window-drag-strip {...dragProps} className="pointer-events-none absolute left-0 right-[var(--caption-room,0px)] top-0 h-[52px]" />;
 }

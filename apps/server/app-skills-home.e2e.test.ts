@@ -16,7 +16,7 @@ async function api<T = any>(server: LinkedServer, method: string, path: string, 
   expect(response.status, `${method} ${path}: ${JSON.stringify(answer)}`).toBeLessThan(300);
   return answer;
 }
-const list = async (server: LinkedServer) => (await api<{ skills: AppSkillWire[] }>(server, "GET", "/app-skills")).skills;
+const list = async (server: LinkedServer) => (await api<{ skills: AppSkillWire[] }>(server, "GET", "/app-skills?updates=now")).skills;
 const named = async (server: LinkedServer, name: string) => (await list(server)).find((skill) => skill.name === name);
 const names = async (server: LinkedServer) => (await list(server)).map((skill) => skill.name);
 const newBot = async (server: LinkedServer, name: string) => (await api<{ bot: { id: string } }>(server, "POST", "/bots", { name })).bot.id;

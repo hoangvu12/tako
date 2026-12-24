@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { ArtState } from "./ui/Art";
+import { EmptyNote } from "./ui/TakoPicture";
 import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
@@ -235,7 +235,7 @@ export function LoginsSettings() {
             <SearchField value={query} onChange={setQuery} label={t("settings.vault.search")} className="w-[180px] max-w-full max-sm:flex-1" />
           </div>
         </div>
-        {nothing ? <ArtState data-art-state="vault" art="key" title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</ArtState> : <>
+        {nothing ? <EmptyNote tako={{ look: "shades" }} title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</EmptyNote> : <>
           {(logins !== null || !!shownSecrets.length) && <div aria-busy={busy} data-settings-rows="" className={SIMPLE_CARD}>
             {logins !== null && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
             {!!shown.length && (

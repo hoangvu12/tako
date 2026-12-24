@@ -930,7 +930,6 @@
   "sidebar.nav.automations": "自动化",
   "sidebar.nav.connectedApps": "已连接应用",
   "sidebar.connectApps": "连接应用",
-  "sidebar.appSettings": "应用设置",
   "sidebar.tools": "工具",
   "sidebar.section.expand": "展开 {name}",
   "sidebar.section.collapse": "收起 {name}",

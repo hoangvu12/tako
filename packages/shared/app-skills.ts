@@ -3,7 +3,8 @@ import type { SkillSource } from "./setup-import.ts";
 /** The app's list of skills, or what a skill in it waits for, changed: read it again. */
 export const SKILLS_FRAME = "skills";
 
-/** The answer of GET /api/app-skills. */
+/** The answer of GET /api/app-skills: at once, with the updates known since the last look, or with `updates=now` after
+ * reading every original again, which waits for the other devices. */
 export interface AppSkillList {
   skills: AppSkillWire[];
   /** One list for every device; otherwise only the bots of the device that answered use this one. */

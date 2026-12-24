@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-import { CHROME_RAIL_PATH, FRAME_GRACE_MS, createChromeRail } from "./chrome-rail.mjs";
-import { TRAFFIC_LIGHTS } from "./window-chrome.mjs";
+import { CHROME_RAIL_PATH, createChromeRail } from "./chrome-rail.mjs";
 
 const RAIL = "http://127.0.0.1:8799/rail";
 
@@ -14,8 +13,8 @@ function appWindow() {
   const page = Object.assign(new EventEmitter(), { mainFrame: { id: "page-frame" }, told: [], destroyed: false, focused: 0,
     send(channel, value) { this.told.push([channel, value]); }, focus() { this.focused++; }, isDestroyed() { return this.destroyed; } });
   const children = [];
-  const win = Object.assign(new EventEmitter(), { webContents: page, size: [1440, 900], destroyed: false, lights: [],
-    getContentSize() { return this.size; }, isDestroyed() { return this.destroyed; }, setWindowButtonPosition(point) { this.lights.push(point); },
+  const win = Object.assign(new EventEmitter(), { webContents: page, size: [1440, 900], destroyed: false,
+    getContentSize() { return this.size; }, isDestroyed() { return this.destroyed; },
     contentView: { addChildView: (view) => children.push(view), removeChildView: (view) => children.splice(children.indexOf(view), 1) } });
   return { win, page, children };
 }
@@ -33,16 +32,13 @@ function viewMaker() {
   return { made, createView };
 }
 
-function world({ frame = true } = {}) {
+function world() {
   const { win, page, children } = appWindow();
   const { made, createView } = viewMaker();
-  const rail = createChromeRail({ createView, preload: "/app/preload.cjs", args: () => ["--dusk-local-origin=http://127.0.0.1:8799"], url: () => RAIL,
-    prefs: () => ({ windowFrame: () => frame }) });
+  const rail = createChromeRail({ createView, preload: "/app/preload.cjs", args: () => ["--dusk-local-origin=http://127.0.0.1:8799"], url: () => RAIL });
   const handlers = new Map();
   rail.install({ handle: (channel, handler) => handlers.set(channel, handler) });
-  /** The window's page asks, from its main frame. */
-  const ask = (channel, ...values) => handlers.get(channel)({ sender: page, senderFrame: page.mainFrame }, ...values);
-  return { rail, win, page, children, made, handlers, ask };
+  return { rail, win, page, children, made, handlers };
 }
 
 test("no rail: attaching the window makes no view, moves nothing and offers no button to hide one", () => {
@@ -51,7 +47,7 @@ test("no rail: attaching the window makes no view, moves nothing and offers no b
   w.page.emit("dom-ready");
   w.rail.refresh();
   assert.deepEqual([w.made.length, w.children.length, w.page.told, w.rail.shown()], [0, 0, [], false]);
-  assert.deepEqual([...w.handlers.keys()].sort(), ["rail:draws-frame", "rail:expand"], "no rail:offer or rail:hide");
+  assert.deepEqual([...w.handlers.keys()].sort(), ["rail:expand"], "no rail:offer or rail:hide");
 });
 
 test("the accounts sheet holds this app's page over the whole window, and letting go takes it away again", () => {
@@ -108,51 +104,6 @@ test("the sheet's page stays this app's: no other page, no new window; the windo
   assert.equal(w.rail.shown(), false);
 });
 
-test("the traffic lights sit in the frame's top bar beside a page that draws it, and go back where an older release left room for them", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const w = world();
-  w.rail.attach(w.win);
-  t.mock.timers.tick(FRAME_GRACE_MS - 1);
-  w.ask("rail:draws-frame");
-  t.mock.timers.tick(FRAME_GRACE_MS);
-  assert.deepEqual([w.rail.framed(), w.win.lights], [true, []], "this app's page draws the frame in time: the window stays as it opened");
-  w.page.emit("did-navigate");
-  t.mock.timers.tick(FRAME_GRACE_MS - 1);
-  assert.equal(w.rail.framed(), true, "still time for the next page");
-  t.mock.timers.tick(1);
-  assert.deepEqual([w.rail.framed(), w.win.lights], [false, [TRAFFIC_LIGHTS.unframed]], "an older Cloud's page, which never says so: the lights go back to its row");
-  w.page.emit("did-navigate");
-  w.ask("rail:draws-frame");
-  assert.deepEqual([w.rail.framed(), w.win.lights.at(-1)], [true, TRAFFIC_LIGHTS.framed], "the next page draws it: back in the bar at once");
-  w.page.emit("did-fail-load", {}, -3, "ERR_ABORTED", "https://cloud.example.test/", true);
-  t.mock.timers.tick(FRAME_GRACE_MS);
-  assert.equal(w.rail.framed(), true, "a load cut short by another leaves the page as it was");
-  w.page.emit("did-fail-load", {}, -105, "ERR_NAME_NOT_RESOLVED", "https://cloud.example.test/", true);
-  t.mock.timers.tick(FRAME_GRACE_MS);
-  assert.equal(w.rail.framed(), false, "an error page in its place draws no frame");
-  w.rail.holdOpen(true);
-  const [view] = w.made;
-  for (const event of [{ sender: view.webContents, senderFrame: view.webContents.mainFrame }, { sender: w.page, senderFrame: { id: "an-iframe" } }, {}]) {
-    assert.throws(() => w.handlers.get("rail:draws-frame")(event), /only available to the window's page/);
-  }
-  w.win.emit("closed");
-});
-
-test("a page with the frame turned off says it draws none: the traffic lights go back at once, and the window opens that way next time", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const w = world();
-  w.rail.attach(w.win);
-  w.ask("rail:draws-frame", true);
-  w.ask("rail:draws-frame", false);
-  assert.deepEqual([w.rail.framed(), w.win.lights], [false, [TRAFFIC_LIGHTS.unframed]], "no grace to wait out: the page said so");
-  w.ask("rail:draws-frame", true);
-  assert.deepEqual([w.rail.framed(), w.win.lights.at(-1)], [true, TRAFFIC_LIGHTS.framed], "and back in the bar when it is turned on again");
-  const off = world({ frame: false });
-  off.rail.attach(off.win);
-  t.mock.timers.tick(FRAME_GRACE_MS);
-  assert.deepEqual([off.rail.framed(), off.win.lights], [false, []], "a window made with the frame off opened its lights where they stay (windowChromeOptions)");
-});
-
 test("main's own wiring: the window shows no rail, whatever places it has, and the accounts sheet still opens over it", () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const start = main.indexOf("const chromeRail = createChromeRail("), end = main.indexOf("chromeRail.install(ipcMain);", start);
@@ -164,7 +115,7 @@ test("main's own wiring: the window shows no rail, whatever places it has, and t
   const context = vm.createContext({ createChromeRail, CHROME_RAIL_PATH, WebContentsView: function WebContentsView(options) { return createView(options); },
     path: { join: (...parts) => parts.join("/") }, __dirname: "/app", slog: () => {}, desktopCompanionRendererArguments: () => [],
     app: { isPackaged: true, getVersion: () => "0.1.133" }, desktopRemoteAccess: null, accountApp: () => true, accountGateNeeded: () => false, rendererOrigin: () => "http://127.0.0.1:8799",
-    desktopPrefs: { windowFrame: () => true }, ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } });
+    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } });
   const chromeRail = vm.runInContext(`${main.slice(start, end)}chromeRail.install(ipcMain); chromeRail`, context);
   const { win, page } = appWindow();
   chromeRail.attach(win);
@@ -212,7 +163,7 @@ test("the sheet's own page keeps its size at any zoom of this app's page (Chromi
   }
 });
 
-test("every page in the window gets only the frame's bridge to main: an older page's rail calls are answered no rail, and nothing leaves room for one", async () => {
+test("an older page's rail and frame calls are answered without main, and nothing leaves room for a rail", async () => {
   const remote = pageWithPreload("https://bots.example.test", "/");
   assert.deepEqual(Object.keys(remote.bridge.rail), ["state", "drawsFrame", "setHidden", "onState"]);
   const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -225,7 +176,7 @@ test("every page in the window gets only the frame's bridge to main: an older pa
   assert.deepEqual(heard, []);
   await remote.bridge.rail.drawsFrame();
   await remote.bridge.rail.drawsFrame(false);
-  assert.deepEqual(plain(remote.invoked), [["rail:draws-frame", true], ["rail:draws-frame", false]], "only the frame reaches main");
+  assert.deepEqual(plain(remote.invoked), [], "nothing reaches main");
   remote.hear("rail:beside", 36);
   remote.resize();
   assert.deepEqual(remote.head.children, [], "nothing moves the page over, whatever main might send");

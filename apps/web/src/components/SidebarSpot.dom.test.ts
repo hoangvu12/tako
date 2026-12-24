@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppUpdateState } from "../../../desktop/app-update.mjs";
-import { RailSpot, SidebarSpot } from "./SidebarSpot";
+import { SidebarSpot } from "./SidebarSpot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,8 +43,8 @@ afterEach(() => {
 });
 
 const spot = () => host.querySelector<HTMLButtonElement>("[data-sidebar-spot]");
-const mount = async (component: typeof SidebarSpot | typeof RailSpot = SidebarSpot) => {
-  await act(async () => { root.render(createElement(component)); });
+const mount = async (round = false) => {
+  await act(async () => { root.render(createElement(SidebarSpot, { round })); });
 };
 const hear = async (state: AppUpdateState) => { await act(async () => { tell(state); }); };
 
@@ -55,17 +55,17 @@ describe("the sidebar's update spot", () => {
     expect(host.firstElementChild).toBeNull();
   });
 
-  it("on a mac that installs its own: the found update, its download, then Restart to update with its version", async () => {
+  it("on a mac that installs its own: the found update, its download, then Restart to update", async () => {
     await mount();
     await hear({ ready: null, available: "0.2.7", progress: null, mode: "self" });
     expect(spot()?.dataset.appUpdateState).toBe("available");
-    expect(spot()?.textContent).toBe("Update to 0.2.7");
+    expect(spot()?.textContent).toBe("Update");
     await hear({ ready: null, available: "0.2.7", progress: 0.4, mode: "self" });
     expect(spot()?.textContent).toBe("Downloading update40%");
     expect(spot()?.getAttribute("aria-busy")).toBe("true");
     await hear({ ready: "0.2.7", available: "0.2.7", progress: null, mode: "self" });
     expect(spot()?.dataset.sidebarSpot).toBe("update");
-    expect(spot()?.textContent).toBe("Restart to update0.2.7");
+    expect(spot()?.textContent).toBe("Restart to update");
     await act(async () => { spot()!.click(); });
     expect(bridge.restart).toHaveBeenCalledTimes(1);
     await hear({ ready: null, available: null, progress: null, mode: "self" });
@@ -88,7 +88,7 @@ describe("the sidebar's update spot", () => {
     await mount();
     await act(async () => { spot()!.click(); });
     expect(spot()?.dataset.appUpdateState).toBe("failed");
-    expect(spot()?.textContent).toBe("Download from GitHub0.2.7");
+    expect(spot()?.textContent).toBe("Download from GitHub");
     await act(async () => { spot()!.click(); });
     expect(bridge.open).toHaveBeenCalledTimes(1);
     expect(bridge.download).toHaveBeenCalledTimes(1);
@@ -118,17 +118,17 @@ describe("the sidebar's update spot", () => {
     now = { ready: null, available: "0.2.7", progress: null, blocked: "move", mode: "self" };
     await mount();
     expect(spot()?.dataset.appUpdateState).toBe("move");
-    expect(spot()?.textContent).toBe("Move to Applications0.2.7");
+    expect(spot()?.textContent).toBe("Move to Applications");
     await act(async () => { spot()!.click(); });
     expect(bridge.move).toHaveBeenCalledTimes(1);
     expect(bridge.download).not.toHaveBeenCalled();
   });
 
-  it("on Windows and Linux: Download with its version, which opens that installer", async () => {
+  it("on Windows and Linux: Download update, which opens the installer", async () => {
     now = { ready: null, available: "0.2.7", progress: null, mode: "notice", manual: { version: "0.2.7", url: "https://dusk.bot/releases/0.2.7/DuskBot-0.2.7-setup.exe" } };
     await mount();
     expect(spot()?.dataset.appUpdateState).toBe("manual");
-    expect(spot()?.textContent).toBe("Download 0.2.7");
+    expect(spot()?.textContent).toBe("Download update");
     await act(async () => { spot()!.click(); });
     expect(bridge.open).toHaveBeenCalledTimes(1);
     expect(bridge.download).not.toHaveBeenCalled();
@@ -154,11 +154,13 @@ describe("the sidebar's update spot", () => {
     expect(spot()).toBeNull();
   });
 
-  it("the collapsed sidebar shows only an update as one named round button", async () => {
-    await mount(RailSpot);
+  it("folded, is one round button named by its words, which acts on one press", async () => {
+    await mount(true);
     expect(spot()).toBeNull();
+    await hear({ ready: null, available: "0.2.7", progress: 0.4, mode: "self" });
+    expect([spot()?.getAttribute("aria-label"), spot()?.title, spot()?.textContent]).toEqual(["Downloading update", "Downloading update", ""]);
     await hear({ ready: "0.2.7", available: "0.2.7", progress: null, mode: "self" });
-    expect(spot()?.getAttribute("aria-label")).toBe("Restart to update, 0.2.7");
+    expect(spot()?.getAttribute("aria-label")).toBe("Restart to update");
     await act(async () => { spot()!.click(); });
     expect(bridge.restart).toHaveBeenCalledTimes(1);
   });

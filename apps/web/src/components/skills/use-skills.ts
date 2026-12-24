@@ -7,7 +7,7 @@ import { listenLiveFrames } from "@/lib/live-events";
 import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
 import { useStore, type api, type Bot } from "@/state/store";
-import { SKILLS_FRAME, switchIsOn, withProjectSwitch, withSwitch, type AppSkillWire, type SkillOriginApp, type SkillSwitches } from "../../../../../packages/shared/app-skills";
+import { SKILLS_FRAME, switchIsOn, withProjectSwitch, withSwitch, type AppSkillList, type AppSkillWire, type SkillOriginApp, type SkillSwitches } from "../../../../../packages/shared/app-skills";
 import { SKILL_WARNINGS } from "../../../../../packages/shared/skill-md";
 import { askConfirm } from "../ConfirmDialog";
 
@@ -19,17 +19,38 @@ export interface Read<T> {
   reload(): Promise<void>;
 }
 
-export function useSkillsRead<T>(path: string | undefined, deviceId = THIS_DEVICE, changed = ""): Read<T> {
+const lastReads = new Map<string, unknown>();
+export const forgetSkillReads = () => lastReads.clear();
+
+type StartWith = "last read" | "nothing";
+const firstRead = <T>(key: string, startWith: StartWith) => ({ key, value: (startWith === "last read" ? lastReads.get(key) ?? null : null) as T | null, failed: false });
+
+interface ReadOptions {
+  deviceId?: string;
+  changed?: string;
+  slowerPath?: string;
+  startWith?: StartWith;
+}
+
+export function useSkillsRead<T>(path: string | undefined, { deviceId = THIS_DEVICE, changed = "", slowerPath, startWith = "last read" }: ReadOptions = {}): Read<T> {
   const key = `${deviceId} ${path}`;
-  const [read, setRead] = useState<{ key: string; value: T | null; failed: boolean }>({ key, value: null, failed: false });
+  const [read, setRead] = useState(() => firstRead<T>(key, startWith));
   const newest = useRef(0);
   const reload = useCallback(async () => {
     if (!path) return;
     const asked = ++newest.current;
-    const value = await apiOf(deviceId)<T>(path).catch(() => null);
-    if (asked !== newest.current) return;
-    setRead((before) => ({ key, value: value ?? (before.key === key ? before.value : null), failed: value === null }));
-  }, [deviceId, path, key]);
+    const readFrom = async (from: string) => {
+      const value = await apiOf(deviceId)<T>(from).catch(() => null);
+      if (asked !== newest.current) return;
+      if (value !== null && startWith === "last read") lastReads.set(key, value);
+      setRead((before) => {
+        const now = before.key === key ? before : firstRead<T>(key, startWith);
+        return { key, value: value ?? now.value, failed: value === null };
+      });
+    };
+    await readFrom(path);
+    if (slowerPath && asked === newest.current) void readFrom(slowerPath);
+  }, [deviceId, path, slowerPath, key, startWith]);
   useEffect(() => {
     void reload();
     const stop = listenLiveFrames({ onFrame: ({ kind }) => { if (LIST_CHANGED.has(kind)) void reload(); }, onMissedFrames: () => void reload() });
@@ -38,11 +59,14 @@ export function useSkillsRead<T>(path: string | undefined, deviceId = THIS_DEVIC
       stop();
     };
   }, [reload, changed]);
-  return read.key === key ? { ...read, reload } : { value: null, failed: false, reload };
+  return { ...(read.key === key ? read : firstRead<T>(key, startWith)), reload };
 }
 
+export const useSkillList = (deviceId?: string, wanted = true): Read<AppSkillList> =>
+  useSkillsRead<AppSkillList>(wanted ? "/api/app-skills" : undefined, { deviceId, slowerPath: "/api/app-skills?updates=now" });
+
 export function useSkillsOnLine(bot: Bot, words: { on: LocaleKey; none: LocaleKey }): string | undefined {
-  const { value, failed } = useSkillsRead<{ skills: Array<{ enabled: boolean }> }>(`/api/bots/${bot.id}/skills`, THIS_DEVICE, JSON.stringify([bot.skillsOn, bot.skillsOff]));
+  const { value, failed } = useSkillsRead<{ skills: Array<{ enabled: boolean }> }>(`/api/bots/${bot.id}/skills`, { changed: JSON.stringify([bot.skillsOn, bot.skillsOff]) });
   if (!value) return failed ? t("botPanel.skills.notLoaded") : undefined;
   const count = value.skills.filter((skill) => skill.enabled).length;
   return count ? t(words.on, { count }) : t(words.none);
@@ -58,13 +82,18 @@ export function skillWarning(warning: string): string {
 export const switchesLocked = (bot: Bot) => bot.yourAccess === "view" || bot.deviceOffline === true;
 export const switchLocked = (bot: Bot, skill: AppSkillWire) => switchesLocked(bot) || (skill.waiting === "read" && !switchIsOn(bot, skill));
 
-export interface Place { id: string; on: boolean; hasButton: boolean }
+interface Listed { id: string; on: boolean; needsButton: boolean }
+export interface Place { id: string; on: boolean; button?: "own place" | "came later" }
 
-export function useKeptPlaces(whose: string, now: readonly Place[]): readonly Place[] {
+export function useKeptPlaces(whose: string, now: readonly Listed[]): readonly Place[] {
   const kept = useRef<{ whose: string; places: Place[] }>({ whose, places: [] });
   if (kept.current.whose !== whose) kept.current = { whose, places: [] };
   const { places } = kept.current;
-  places.push(...now.filter(({ id }) => !places.some((place) => place.id === id)));
+  for (const { id, on, needsButton } of now) {
+    const place = places.find((one) => one.id === id);
+    if (!place) places.push({ id, on, ...(needsButton ? { button: "own place" } : {}) });
+    else if (needsButton) place.button ??= "came later";
+  }
   return places;
 }
 

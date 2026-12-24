@@ -8,7 +8,7 @@ import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { ServiceIcon } from "../ServiceIcon";
-import { ArtState } from "../ui/Art";
+import { EmptyNote } from "../ui/TakoPicture";
 import { useWorkingFolder } from "../bot-settings/AccessSection";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
@@ -54,7 +54,7 @@ export function AppsPage({ bot, derived }: PageContext) {
     <>
       <Card>
         {note && <NoteRow>{note}</NoteRow>}
-        {none && <ArtState data-art-state="apps" art="plug" title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</ArtState>}
+        {none && <EmptyNote title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</EmptyNote>}
         {canUseConnectedApps && connected.map((app) => (
           <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
             <ServiceIcon key={`${app.card.logo}:${app.card.domain}`} card={app.card} className="size-7 shrink-0" />

@@ -159,7 +159,7 @@ export function ConnectorsSheet({ open, onClose }: SheetPageProps<"connectors">)
   const searching = Boolean(query.trim());
   const found = snapshot && searching ? searchApps(snapshot.entries, query, snapshot.entries.length) : [];
   const groups: AppGroup[] = !snapshot ? [] : searching ? [{ key: "popular", entries: found, total: found.length }] : groupApps(snapshot.entries, snapshot.added, expanded);
-  const empty = snapshot !== null && !loading && (searching ? found.length === 0 : snapshot.entries.length === 0);
+  const noMatch = snapshot !== null && !loading && searching && found.length === 0;
   return (
     <Sheet open={open} onClose={onClose} title={t("mobile.connectors.title")} full>
       <div className="px-4 pt-2">
@@ -191,9 +191,7 @@ export function ConnectorsSheet({ open, onClose }: SheetPageProps<"connectors">)
               </ul>
               {!searching && group.total > group.entries.length && <button type="button" onClick={() => setExpanded((current) => new Set([...current, group.key]))} className="mobile-row mt-1 flex min-h-11 w-full items-center gap-2 rounded-2xl px-4 text-left text-[15px] font-semibold text-ink-secondary"><ChevronDown aria-hidden size={18} />{t("mobile.connectors.showAll", { count: group.total })}</button>}
             </section>)}
-            {empty && (searching
-              ? <EmptyState art="plug" title={t("mobile.connectors.noMatch")} body={t("mobile.connectors.noMatchHint")} className="pt-12" />
-              : !error && <EmptyState art="plug" title={t("mobile.connectors.emptyTitle")} body={t("mobile.connectors.emptyBody")} action={{ label: t("mobile.connectors.retry"), onClick: () => void load() }} className="pt-12" />)}
+            {noMatch && <EmptyState tako={{ look: "headphones", state: "suspicious" }} title={t("mobile.connectors.noMatch")} body={t("mobile.connectors.noMatchHint")} className="pt-12" />}
           </motion.div>
         )}
       </div>

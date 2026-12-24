@@ -742,7 +742,6 @@
   "sidebar.presetsImported": "Boty z ustawień wstępnych dodane do okna Nowy bot: {count}",
   "sidebar.nav.automations": "Automatyzacje",
   "sidebar.nav.connectedApps": "Połączone aplikacje",
-  "sidebar.appSettings": "Ustawienia aplikacji",
   "sidebar.tools": "Narzędzia",
   "sidebar.section.expand": "Rozwiń: {name}",
   "sidebar.section.collapse": "Zwiń: {name}",
