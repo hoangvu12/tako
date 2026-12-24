@@ -35,6 +35,8 @@ function openSession(name: unknown): string {
   const session = randomUUID();
   mkdirSync(join(folder, "sessions", session), { recursive: true });
   writeFileSync(join(folder, "sessions", session, "session.json"), JSON.stringify({ name }));
+  mkdirSync(join(folder, "sessions", session, "snapshots", "app"), { recursive: true });
+  writeFileSync(join(folder, "sessions", session, "snapshots", "app", "refmap.json"), JSON.stringify({ inner: { "@e1": { pid: 4242, role: "button" } }, counter: 1 }));
   return session;
 }
 
