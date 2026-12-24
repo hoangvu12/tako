@@ -427,9 +427,8 @@ export function createAskBroker(opts: {
   onAsk: (ask: Ask) => void;
   onResolve: (resolved: Ask & { behavior: AskBehavior; source: AskResolutionSource }) => void;
   isActive?: () => boolean;
-  timeoutMs?: number;
+  timeoutMs?: () => number | undefined;
 }) {
-  const timeoutMs = opts.timeoutMs ?? 15 * 60_000;
   const pending = new Map<
     string,
     { ask: Ask; finish: (behavior: AskBehavior, message: string | undefined, source: AskResolutionSource, always?: boolean) => void }
@@ -461,7 +460,7 @@ export function createAskBroker(opts: {
             console.error(`claude asks: resolve listener failed: ${error instanceof Error ? error.message : String(error)}`);
           }
         };
-        const timer = kind === "question" ? undefined : setTimeout(() => finish("deny", DENY_TIMEOUT_NOTE, "timeout"), timeoutMs);
+        const timer = kind === "question" ? undefined : setTimeout(() => finish("deny", DENY_TIMEOUT_NOTE, "timeout"), opts.timeoutMs?.() ?? 15 * 60_000);
         timer?.unref?.();
         pending.set(id, { ask, finish });
         try {
@@ -1130,6 +1129,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         const asks = createAskBroker({
           isActive: () => Boolean(sessions.get(threadId)?.turn),
+          timeoutMs: () => sessions.get(threadId)?.turn?.input.approvalWaitMs,
           onAsk: (ask) => {
             const eventTurnId = sessions.get(threadId)?.turn?.turnId ?? turnId;
             const nativeMode = sessions.get(threadId)?.nativePermissionMode ?? null;

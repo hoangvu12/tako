@@ -943,7 +943,7 @@
   "chat.line.deniedRead": "ファイルの読み取りを拒否しました",
   "chat.line.deniedPage": "ページを開くことを拒否しました",
   "chat.line.deniedOther": "拒否しました：{what}",
-  "chat.line.didntRun": "実行されませんでした：時間内に回答がありませんでした",
+  "chat.line.expired": "期限切れ：{name} は実行しませんでした",
   "chat.line.opened": "サブエージェント {name} を開きました",
   "chat.line.openedOn": "{device} でサブエージェント {name} を開きました",
   "chat.line.openedMany": "サブエージェントを {count} 件開きました",

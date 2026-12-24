@@ -1471,7 +1471,7 @@
   "chat.line.deniedPage": "You said no to opening a page",
   "chat.line.deniedSettings": "You said no to changing settings",
   "chat.line.deniedOther": "You said no to {what}",
-  "chat.line.didntRun": "Didn't run: no answer in time",
+  "chat.line.expired": "Expired: {name} didn't do it",
   "chat.line.opened": "Opened subagent {name}",
   "chat.line.openedOn": "Opened subagent {name} on {device}",
   "chat.line.openedMany": "Opened {count} subagents",

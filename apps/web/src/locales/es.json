@@ -1295,7 +1295,7 @@
   "chat.line.deniedRead": "Dijiste que no a leer un archivo",
   "chat.line.deniedPage": "Dijiste que no a abrir una página",
   "chat.line.deniedOther": "Dijiste que no a: {what}",
-  "chat.line.didntRun": "No se ejecutó: no hubo respuesta a tiempo",
+  "chat.line.expired": "Caducó: {name} no lo hizo",
   "chat.line.opened": "Abrió el subagente {name}",
   "chat.line.openedOn": "Abrió el subagente {name} en {device}",
   "chat.line.openedMany": "Abrió {count} subagentes",

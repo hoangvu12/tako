@@ -917,7 +917,7 @@
   "chat.line.deniedRead": "Você disse não à leitura de um arquivo",
   "chat.line.deniedPage": "Você disse não à abertura de uma página",
   "chat.line.deniedOther": "Você disse não a: {what}",
-  "chat.line.didntRun": "Não executou: sem resposta a tempo",
+  "chat.line.expired": "Expirou: {name} não fez isso",
   "chat.line.opened": "Abriu o subagente {name}",
   "chat.line.openedOn": "Abriu o subagente {name} em {device}",
   "chat.line.openedMany": "Abriu {count} subagentes",

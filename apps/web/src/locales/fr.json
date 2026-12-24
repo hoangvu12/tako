@@ -462,7 +462,7 @@
   "chat.line.deniedRead": "Vous avez refusé la lecture d'un fichier",
   "chat.line.deniedPage": "Vous avez refusé l'ouverture d'une page",
   "chat.line.deniedOther": "Vous avez refusé : {what}",
-  "chat.line.didntRun": "Non exécuté : pas de réponse à temps",
+  "chat.line.expired": "Expiré : {name} ne l'a pas fait",
   "chat.line.opened": "A ouvert le sous-agent {name}",
   "chat.line.openedOn": "A ouvert le sous-agent {name} sur {device}",
   "chat.line.openedMany": "A ouvert {count} sous-agents",

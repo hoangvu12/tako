@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fake of the pi coding agent's `--mode rpc --no-session` stdio surface for pi.ts tests. Env knobs:
-//   FAKE_PI_MODE  happy (default) | tooluse | priced | priced-stop | permission | interleave | question-select | question-input
+//   FAKE_PI_MODE  happy (default) | tooluse | priced | priced-stop | permission | confirm | interleave | question-select | question-input
 //     | turn-error | no-models | exit-early | compaction | compaction-recovery
 //     | compaction-recovery-upstream | prompt-reject | omp-chunk
 //     | compaction-overflow (an overflow, a successful compaction, and the retry overflows again)
@@ -280,6 +280,12 @@ const streamPermissionTurn = () => {
   send({ type: "extension_ui_request", id: "ask-1", method: "select", title: "Run bash: echo hi?", options: ["Allow once", "Deny"] });
 };
 
+const streamConfirmTurn = () => {
+  send({ type: "agent_start" });
+  send({ type: "turn_start" });
+  send({ type: "extension_ui_request", id: "ask-confirm", method: "confirm", title: "Run bash: echo hi?" });
+};
+
 const streamQuestionSelectTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
@@ -436,6 +442,7 @@ function handle(cmd: any) {
       else if (mode === "priced") streamPricedTurn();
       else if (mode === "priced-stop") startPricedToolTurn();
       else if (mode === "permission") streamPermissionTurn();
+      else if (mode === "confirm") streamConfirmTurn();
       else if (mode === "question-select") streamQuestionSelectTurn();
       else if (mode === "question-input") streamQuestionInputTurn();
       else if (mode === "interleave") streamInterleaveTurn();

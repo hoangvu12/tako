@@ -896,7 +896,7 @@
   "chat.line.deniedRead": "Odmowa odczytu pliku",
   "chat.line.deniedPage": "Odmowa otwarcia strony",
   "chat.line.deniedOther": "Odmowa: {what}",
-  "chat.line.didntRun": "Nie uruchomiono: brak odpowiedzi na czas",
+  "chat.line.expired": "Wygasło: {name} tego nie zrobi",
   "chat.line.opened": "Otwarto subagenta {name}",
   "chat.line.openedOn": "Otwarto subagenta {name} na {device}",
   "chat.line.openedMany": "Otwarto subagentów: {count}",

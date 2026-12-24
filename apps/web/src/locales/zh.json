@@ -1093,7 +1093,7 @@
   "chat.line.deniedRead": "你拒绝了读取文件",
   "chat.line.deniedPage": "你拒绝了打开网页",
   "chat.line.deniedOther": "你拒绝了：{what}",
-  "chat.line.didntRun": "未运行：没有及时得到回答",
+  "chat.line.expired": "已过期：{name} 没有执行",
   "chat.line.opened": "已打开子代理 {name}",
   "chat.line.openedOn": "已在 {device} 上打开子代理 {name}",
   "chat.line.openedMany": "已打开 {count} 个子代理",

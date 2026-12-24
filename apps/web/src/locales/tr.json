@@ -839,7 +839,7 @@
   "chat.line.deniedRead": "Dosya okumaya hayır dediniz",
   "chat.line.deniedPage": "Sayfa açmaya hayır dediniz",
   "chat.line.deniedOther": "Hayır dediniz: {what}",
-  "chat.line.didntRun": "Çalışmadı: zamanında yanıt gelmedi",
+  "chat.line.expired": "Süresi doldu: {name} bunu yapmadı",
   "chat.line.opened": "{name} alt ajanı açıldı",
   "chat.line.openedOn": "{device} üzerinde {name} alt ajanı açıldı",
   "chat.line.openedMany": "{count} alt ajan açıldı",

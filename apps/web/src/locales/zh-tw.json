@@ -962,7 +962,7 @@
   "chat.line.deniedRead": "你拒絕了讀取檔案",
   "chat.line.deniedPage": "你拒絕了開啟網頁",
   "chat.line.deniedOther": "你拒絕了：{what}",
-  "chat.line.didntRun": "未執行：沒有及時得到回答",
+  "chat.line.expired": "已過期：{name} 沒有執行",
   "chat.line.opened": "已開啟子代理 {name}",
   "chat.line.openedOn": "已在 {device} 上開啟子代理 {name}",
   "chat.line.openedMany": "已開啟 {count} 個子代理",

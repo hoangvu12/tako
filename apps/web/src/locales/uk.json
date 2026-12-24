@@ -583,7 +583,7 @@
   "chat.line.deniedRead": "Ви не дозволили прочитати файл",
   "chat.line.deniedPage": "Ви не дозволили відкрити сторінку",
   "chat.line.deniedOther": "Ви не дозволили: {what}",
-  "chat.line.didntRun": "Не виконано: відповідь не надійшла вчасно",
+  "chat.line.expired": "Термін минув: {name} цього не робить",
   "chat.line.opened": "Відкрито субагента {name}",
   "chat.line.openedOn": "Відкрито субагента {name} на {device}",
   "chat.line.openedMany": "Відкрито субагентів: {count}",

@@ -6638,7 +6638,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -7065,7 +7064,8 @@
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
       "appUpdate.downloadUpdate": "4f494b22379bf88e6e399e933a674acaf405908d344104ec50f86743208087d4",
-      "appUpdate.available": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291"
+      "appUpdate.available": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -13608,7 +13608,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -14027,7 +14026,8 @@
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
       "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
       "appUpdate.downloadUpdate": "4f494b22379bf88e6e399e933a674acaf405908d344104ec50f86743208087d4",
-      "appUpdate.available": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291"
+      "appUpdate.available": "c1c1009d3f37ec058070a62e22caf9ac9dae2169d452487c5c271a8bcf57a291",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -16282,7 +16282,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -16719,7 +16718,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -18973,7 +18973,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -19410,7 +19409,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -23433,7 +23433,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -23863,7 +23862,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -28025,7 +28025,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -28455,7 +28454,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -32917,7 +32917,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -33341,7 +33340,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -37481,7 +37481,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -37913,7 +37912,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -41979,7 +41979,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -42405,7 +42404,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -46552,7 +46552,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -46982,7 +46981,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -50488,7 +50488,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -50916,7 +50915,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -53412,7 +53412,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -53842,7 +53841,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -57348,7 +57348,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -57776,7 +57775,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -62938,7 +62938,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -63332,7 +63331,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -67490,7 +67490,6 @@
       "chat.line.deniedRead": "910c8d22a6cdd19d831ef8ba9d442e7ce2f4e6ca8b76e3de898c926e5f694a37",
       "chat.line.deniedPage": "212b911efaa15608a8d70440e0765719103454b97c995c06fd3f1e5c6b5ee326",
       "chat.line.deniedOther": "7d02f503ac4a8f54a2e4fd75a7fbac9a0a9ec2ea49ec2e29e15ea3dff74043ae",
-      "chat.line.didntRun": "37f261ad63ff80a955fd942f48b249d27d43640bc117de152cf9c573e431c5b9",
       "chat.line.opened": "3ed81e47219b6b312decfa975e65722c289576c2b881c1cc3ab551f1943a4935",
       "chat.line.openedOn": "7abe2d3c1909b29b65c3fd7b6ce6fe17f9d05bd409607ff448c07adec4f00ea5",
       "chat.line.openedMany": "f7c0f1fbdd7c1ea1744f514134600ae53bc7366dccf08b3d852143a7e23b9226",
@@ -67881,7 +67880,8 @@
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
       "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
       "settings.devices.noList.unsupported": "17c68800f29ad8f7669cd13be715a96bee0f51f5be485c82ea81954d5228ce8a",
-      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d"
+      "chat.line.deviceUnsupported": "637a3d3c702fc6603a25bc89d54eb361e735cbce41e28060bc9a6468ff56cd7d",
+      "chat.line.expired": "bebad3edfc95fe4e3a10d00907f3cb790cc58beb894af49aeb68c8e17cc4904f"
     }
   }
 }

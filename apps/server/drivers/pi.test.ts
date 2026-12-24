@@ -1114,6 +1114,21 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(await recorder.until((e) => e.type === "request.resolved")).toMatchObject({ behavior: "deny", source: "user" });
   });
 
+  it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {
+    await create("confirm");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await recorder.until((e) => e.type === "request.opened");
+      await vi.advanceTimersByTimeAsync(29 * 60_000);
+      expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await recorder.until((e) => e.type === "request.resolved")).toMatchObject({ behavior: "deny", source: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("respondToRequest is unavailable for an ask that is not pending", async () => {
     await create();
     await expect(instance.adapter.respondToRequest("t-none", "nope", { behavior: "allow" })).resolves.toBe("unavailable");

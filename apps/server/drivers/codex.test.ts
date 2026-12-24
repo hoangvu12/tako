@@ -3055,6 +3055,21 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(resolved).toMatchObject({ behavior: "answer", source: "user" });
   });
 
+  it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {
+    await create({ mode: "permissions-approval" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await recorder.until((e) => e.type === "request.opened");
+      await vi.advanceTimersByTimeAsync(29 * 60_000);
+      expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await recorder.until((e) => e.type === "request.resolved")).toMatchObject({ behavior: "deny", source: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("answers Codex 0.149 MCP elicitation with the MCP result shape", async () => {
     await create({ mode: "mcp-elicitation" });
     const dump = join(scratch, "mcp-elicitation.json");

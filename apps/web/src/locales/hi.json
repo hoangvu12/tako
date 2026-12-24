@@ -463,7 +463,7 @@
   "chat.line.deniedRead": "आपने फ़ाइल पढ़ने से मना किया",
   "chat.line.deniedPage": "आपने पेज खोलने से मना किया",
   "chat.line.deniedOther": "आपने मना किया: {what}",
-  "chat.line.didntRun": "नहीं चला: समय पर जवाब नहीं मिला",
+  "chat.line.expired": "समय खत्म: {name} ने यह नहीं किया",
   "chat.line.opened": "सबएजेंट {name} खोला",
   "chat.line.openedOn": "{device} पर सबएजेंट {name} खोला",
   "chat.line.openedMany": "{count} सबएजेंट खोले",

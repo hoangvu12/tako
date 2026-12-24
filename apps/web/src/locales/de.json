@@ -1391,7 +1391,7 @@
   "chat.line.deniedRead": "Du hast das Lesen einer Datei abgelehnt",
   "chat.line.deniedPage": "Du hast das Öffnen einer Seite abgelehnt",
   "chat.line.deniedOther": "Du hast abgelehnt: {what}",
-  "chat.line.didntRun": "Nicht ausgeführt: keine Antwort rechtzeitig",
+  "chat.line.expired": "Abgelaufen: {name} hat es nicht getan",
   "chat.line.opened": "Subagent {name} geöffnet",
   "chat.line.openedOn": "Subagent {name} auf {device} geöffnet",
   "chat.line.openedMany": "{count} Subagenten geöffnet",

@@ -839,7 +839,7 @@
   "chat.line.deniedRead": "Bạn đã từ chối đọc một tệp",
   "chat.line.deniedPage": "Bạn đã từ chối mở một trang",
   "chat.line.deniedOther": "Bạn đã từ chối: {what}",
-  "chat.line.didntRun": "Không chạy: không có câu trả lời kịp lúc",
+  "chat.line.expired": "Đã hết hạn: {name} không làm việc này",
   "chat.line.opened": "Đã mở tác tử phụ {name}",
   "chat.line.openedOn": "Đã mở tác tử phụ {name} trên {device}",
   "chat.line.openedMany": "Đã mở {count} tác tử phụ",
