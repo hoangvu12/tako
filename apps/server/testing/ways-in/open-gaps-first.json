@@ -40,7 +40,6 @@
     "environments.addFromLink",
     "environments.create",
     "exportDiagnostics",
-    "localControl.retry",
     "openLogsFolder",
     "point.setShortcut",
     "relaunch",

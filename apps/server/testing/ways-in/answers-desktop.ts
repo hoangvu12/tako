@@ -11,7 +11,6 @@ export const DESKTOP_ANSWERS = answers(
   [action("desktop.set-app-menu-entry"), ["appMenuEntry.set"]],
   [action("desktop.app-update.download"), ["appUpdate.download"]],
   [action("desktop.app-update.restart"), ["appUpdate.restart"]],
-  [action("desktop.set-local-control"), ["localControl.enable", "localControl.disable"]],
   [action("bot.set-approval-mode"), ["approvals.setMode"]],
   [action("engine.install"), ["openInstallTerminal"]],
   [tool("app_settings"), ["applySkin", "desktopLanguage.set"]],
@@ -30,7 +29,7 @@ export const DESKTOP_ANSWERS = answers(
     voiceInput.start
     voiceInput.stop`)],
   [person({ place: "voice" }, "the computer asks the person itself"), ["permRequestMic"]],
-  [person({ place: "computer" }, "the computer asks the person itself"), ["macPermissions.request", "permOpenSettings"]],
+  [person({ place: "computer" }, "the computer asks the person itself"), ["permOpenSettings"]],
   [person({ spot: "server-not-answering" }, "no bot answers while the server is away"), ["reconnect.open", "reconnect.remove", "reconnect.retry"]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(`
     desktopViewer.close
@@ -57,8 +56,6 @@ export const DESKTOP_ANSWERS = answers(
     environments.state
     getCapabilities
     getPathForFile
-    localControl.status
-    macPermissions.status
     openAtLogin.state
     permStatus
     point.shortcut
@@ -67,7 +64,6 @@ export const DESKTOP_ANSWERS = answers(
     reconnect.state
     remoteClient.state
     routines.wakeState
-    screenFrame
     spellingKnows
     startFresh.available
     startFresh.preview
@@ -83,7 +79,6 @@ export const DESKTOP_ANSWERS = answers(
   [no("the page and the desktop app keeping each other up to date, with no button for it"), each(`
     ambient.publish
     appUpdate.seen
-    beginScreenPreviewIntent
     callActive
     desktopBots.busy
     desktopNotices.seen
@@ -93,7 +88,6 @@ export const DESKTOP_ANSWERS = answers(
     desktopWorkspace.layout
     holdKeys
     ownerResync
-    screenLive.begin
     setUnreadCount
     trail.write
     workspaces.arrived
@@ -227,6 +221,11 @@ export const LIVE_ANSWERS = answers(
   [person({ spot: "call-button" }, "a call needs the person's microphone"), ["RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts"]],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
-    WebSocket opened in apps/server/routes/direct-sockets.ts
-    WebSocket opened in apps/web/src/lib/direct-socket.ts`)],
+    WebSocket opened in apps/web/src/lib/direct-socket.ts
+    WebSocket taken in apps/desktop/desktop-companion-client.mjs
+    WebSocket taken in apps/server/routes/upgrades.ts`)],
+  [no("a bot's own programs reaching their browser or the network, never a person"), each(`
+    WebSocket taken in apps/server/bot-box/broker.ts
+    WebSocket taken in apps/server/bot-box/harness-gate.ts
+    WebSocket taken in apps/server/browser/open-browser/relay.ts`)],
 );

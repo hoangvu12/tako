@@ -11,10 +11,26 @@ export function liveIn(sources: readonly Source[]): string[] {
       if (ts.isNewExpression(node) && OPENS.has(node.expression.getText().replace(/^(?:window|globalThis|self)\./, ""))) {
         ways.push(`${node.expression.getText().replace(/^(?:window|globalThis|self)\./, "")} opened in ${source.file}`);
       }
-      if (ts.isCallExpression(node) && /(?:^|\.)upgrades\.route$/.test(node.expression.getText())) ways.push(`WebSocket taken in ${source.file}`);
     });
   }
   return unique(ways);
 }
 
-export const liveWays = (): string[] => liveIn(["apps/web/src", "apps/mobile/src", "apps/desktop", "apps/server/routes", "apps/server/device-link", "apps/server/mobile"].flatMap(sourcesUnder));
+export function takenIn(sources: readonly Source[]): string[] {
+  const ways: string[] = [];
+  for (const source of sources) {
+    eachNode(source, (node) => {
+      if (!ts.isCallExpression(node)) return;
+      const [event] = node.arguments;
+      const upgrade = /\.(?:on|once|addListener)$/.test(node.expression.getText()) && event && ts.isStringLiteralLike(event) && event.text === "upgrade";
+      if (upgrade || /(?:^|\.)upgrades\.route$/.test(node.expression.getText())) ways.push(`WebSocket taken in ${source.file}`);
+    });
+  }
+  return unique(ways);
+}
+
+export const liveWays = (): string[] => {
+  const apps = ["apps/web/src", "apps/mobile/src", "apps/desktop"].flatMap(sourcesUnder);
+  const server = sourcesUnder("apps/server");
+  return unique([...liveIn(apps), ...takenIn([...apps, ...server])]);
+};

@@ -7,7 +7,7 @@ import { botField } from "./answers-bot-fields.ts";
 import { countDoors, score, scoreTable } from "./doors.ts";
 import { addressesIn, otherAddressesIn } from "./read-addresses.ts";
 import { pageFunctionsIn, shellIn } from "./read-desktop.ts";
-import { liveIn } from "./read-live.ts";
+import { liveIn, takenIn } from "./read-live.ts";
 import { messageBoxIn, chatAppIn, headlessIn, terminalIn } from "./read-typed.ts";
 import { FIRST_GAPS, HOW_TO_ANSWER, NOTHING_WRONG, OPEN_GAPS, rollCall } from "./roll-call.ts";
 
@@ -75,6 +75,12 @@ const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; 
     before: liveIn([{ file: "a.ts", text: "new WebSocket(url)" }]),
     after: liveIn([{ file: "a.ts", text: "new WebSocket(url)" }, { file: "b.ts", text: "new window.RTCPeerConnection()" }]),
     added: "RTCPeerConnection opened in b.ts",
+  },
+  "a live connection the server takes": {
+    door: "live",
+    before: takenIn([{ file: "a.ts", text: "upgrades.route(isOurs)" }]),
+    after: takenIn([{ file: "a.ts", text: "upgrades.route(isOurs)" }, { file: "b.ts", text: 'server.on("upgrade", take)' }]),
+    added: "WebSocket taken in b.ts",
   },
   "a menu item": {
     door: "desktop-shell",
