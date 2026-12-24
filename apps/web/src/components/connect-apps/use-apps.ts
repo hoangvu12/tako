@@ -114,8 +114,8 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
   const ready = (connections.ready && remote.settled && mcpServers !== null) || waited;
   const ownServers = useMemo(() => (mcpServers ?? [])
-    .filter((server) => !server.bot && !remote.servers.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
-    .map((server) => server.name), [mcpServers, remote.servers]);
+    .filter((server) => !server.bot && !remote.appServerNames.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
+    .map((server) => server.name), [mcpServers, remote.appServerNames]);
   const entries = useMemo<AppEntry[]>(() => {
     const catalog = (connections.listings ?? []).map(listingEntry);
     const vendors = remote.apps

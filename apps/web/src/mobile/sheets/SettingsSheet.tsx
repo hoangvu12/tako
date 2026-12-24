@@ -18,6 +18,7 @@ import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../co
 import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease, spring } from "../motion";
+import { WorkingDots } from "@/components/WorkingIndicator";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
 import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
@@ -115,7 +116,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "textSize" ? <TextSizePage />
     : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <NamePage key={shownPage.place.key} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
       value={shownPage.place.name} maxLength={60} action={t("mobile.settings.save")} errorMessage={t("mobile.settings.renamePlaceError", { name: shownPage.place.name })}
-      onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok; }} onCancel={pop} />
+      onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok ? "saved" : "failed"; }} onCancel={pop} />
     : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.key} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
       body={removeCopy.body} action={t("mobile.settings.removeComputerAction")} errorMessage={t("mobile.settings.removePlaceError", { name: removeTarget.name })}
       onConfirm={async () => {

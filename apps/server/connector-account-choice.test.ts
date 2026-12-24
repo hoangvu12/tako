@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
-import { setDefaultAccount, type DefaultAccountDeps } from "./app-default-account.ts";
+import { changeDefaultKeepingBots, type DefaultAccountDeps } from "./app-default-account.ts";
 import { createAccountChoiceRoutes, keepDefaultAccount, readAccountChoices, setAccountChoice } from "./connector-account-choice.ts";
 import { PASS } from "./routes/table.ts";
 
@@ -15,7 +15,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 describe("account choices", () => {
   const account = (id: string, app = "gmail"): ConnectedAccount => ({ id, app, label: id, way: "sign-in", connectedAt: 1 });
   const holding = (given: Partial<DefaultAccountDeps>): DefaultAccountDeps => ({ bots: () => [], accounts: async () => [], servers: () => ({}), ...given });
-  const routesOf = (dir: string) => createAccountChoiceRoutes({ dir, setDefault: (choice) => setDefaultAccount(choice, holding({}), dir) });
+  const routesOf = (dir: string) => createAccountChoiceRoutes({ dir, setDefault: (choice) => changeDefaultKeepingBots(choice, holding({}), dir) });
 
   it("clearing a bot's pick leaves the app's default", () => {
     const dir = fresh();
@@ -57,21 +57,21 @@ describe("account choices", () => {
       const dir = fresh();
       setAccountChoice({ slug: "gmail", accountId: "one" }, dir);
       setAccountChoice({ slug: "gmail", accountId: "three", botId: "quill" }, dir);
-      await setDefaultAccount({ slug: "gmail", accountId: "two" }, holding({ bots, accounts: async () => [account("one"), account("two"), account("three")] }), dir);
+      await changeDefaultKeepingBots({ slug: "gmail", accountId: "two" }, holding({ bots, accounts: async () => [account("one"), account("two"), account("three")] }), dir);
       expect(readAccountChoices(dir)).toEqual({ defaults: { gmail: "two" }, bots: { nova: { gmail: "one" }, quill: { gmail: "three" } } });
     });
 
     it("takes every bot along when the account before is disconnected", async () => {
       const dir = fresh();
       setAccountChoice({ slug: "gmail", accountId: "one" }, dir);
-      await setDefaultAccount({ slug: "gmail", accountId: "two" }, holding({ bots, accounts: async () => [account("two"), account("three")] }), dir);
+      await changeDefaultKeepingBots({ slug: "gmail", accountId: "two" }, holding({ bots, accounts: async () => [account("two"), account("three")] }), dir);
       expect(readAccountChoices(dir)).toEqual({ defaults: { gmail: "two" }, bots: {} });
     });
 
     it("keeps a bot on an app's own server it used without anyone picking it", async () => {
       const dir = fresh();
       const linear = { type: "http", url: "https://mcp.linear.app/mcp" };
-      await setDefaultAccount({ slug: "mcp-linear", accountId: "linear-2" }, holding({ bots, servers: () => ({ linear, "linear-2": linear }) }), dir);
+      await changeDefaultKeepingBots({ slug: "mcp-linear", accountId: "linear-2" }, holding({ bots, servers: () => ({ linear, "linear-2": linear }) }), dir);
       expect(readAccountChoices(dir)).toEqual({ defaults: { "mcp-linear": "linear-2" }, bots: { nova: { "mcp-linear": "linear" }, quill: { "mcp-linear": "linear" } } });
     });
   });

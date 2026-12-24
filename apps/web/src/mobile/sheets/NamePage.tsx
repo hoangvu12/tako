@@ -17,12 +17,10 @@ interface NamePageProps {
   maxLength: number;
   action: string;
   errorMessage?: string;
-  /** Return false to stay and show `errorMessage`. */
-  onSave: (name: string) => Promise<boolean> | void;
+  onSave: (name: string) => Promise<"saved" | "failed">;
   onCancel: () => void;
 }
 
-/** One name to type, as a page of the Settings stack or a sheet of its own. */
 export function NamePage({ open = true, ...page }: NamePageProps) {
   const [working, setWorking] = useState(false);
   return (
@@ -53,9 +51,9 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
     setWorking(true);
     setFailed(false);
     haptic("tap");
-    const saved = await Promise.resolve(onSave(trimmed)).catch(() => false);
+    const outcome = await onSave(trimmed).catch(() => "failed" as const);
     setWorking(false);
-    if (saved === false) { haptic("error"); setFailed(true); return; }
+    if (outcome === "failed") { haptic("error"); setFailed(true); return; }
     inputRef.current?.blur();
     haptic("success");
   };

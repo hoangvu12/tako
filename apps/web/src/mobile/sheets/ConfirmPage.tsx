@@ -5,8 +5,6 @@ import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { SettingsSection } from "./SettingsRow";
 
-/** Asks before something the phone can't undo by itself: what happens, then Cancel or the action. A page of the Settings
- * stack or a sheet of its own; back or Cancel leaves everything as it was. */
 export function ConfirmPage({ open = true, title, heading, body, action, errorMessage, onConfirm, onCancel }: {
   open?: boolean;
   title: string;

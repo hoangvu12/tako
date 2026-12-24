@@ -226,7 +226,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   };
 
   const unreadCard = unread && (
-    <Group tight>
+    <Group tight={page.kind !== "detail"}>
       <div className="ca-row" role="alert">
         <RowWords name={t(offline ? "connectApps.homeOffline.short" : "connectApps.unchecked")} hint={t(offline ? "connectApps.homeOffline.hint" : "connectApps.unchecked.hint")} />
         <Pill label={t("connectApps.retry")} data-again="" onClick={connections.reload} />

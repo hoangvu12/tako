@@ -106,7 +106,7 @@ export function AddRow({ name, hint, value, inputLabel, maxLength = 60, busy = f
           <RowWords name={name} hint={hint} />
           {value && <span className="ca-row-value">{value}</span>}
         </button>
-        {phone && inputLabel && <NamePage open={naming} title={name} label={inputLabel} placeholder={placeholder} maxLength={maxLength} action={t("connectors.action.continue")} onSave={(given) => { setNaming(false); onAdd(given); }} onCancel={() => setNaming(false)} />}
+        {phone && inputLabel && <NamePage open={naming} title={name} label={inputLabel} placeholder={placeholder} maxLength={maxLength} action={t("connectors.action.continue")} onSave={async (given) => { setNaming(false); onAdd(given); return "saved"; }} onCancel={() => setNaming(false)} />}
       </>
     );
   }

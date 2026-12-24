@@ -1368,6 +1368,7 @@
   "mcp.loading": "MCP सर्वर लोड हो रहे हैं…",
   "mcp.empty.title": "अभी कोई कस्टम MCP सर्वर नहीं",
   "mcp.badge.on": "चालू",
+  "mcp.secretsSaved": "सहेजे गए सीक्रेट: {keys}",
   "mcp.test": "जाँचें",
   "mcp.toggleAria": "{name} को {state} करें",
   "mcp.editAria": "{name} संपादित करें",

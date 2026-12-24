@@ -251,6 +251,7 @@
 }
 .ca-row[data-one] { min-height: var(--ca-row-one); }
 .ca-row[data-account-row] { padding-block: 0; }
+.ca-row[data-account-row] > .ca-pill[data-tone="danger"] { min-width: 0; padding-inline: 8px; }
 .ca-row-open {
   display: flex;
   flex: 1 1 auto;

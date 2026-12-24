@@ -25,13 +25,14 @@ async function accountWithoutPick(slug: string, choices: AccountChoices, deps: D
   return pick.ok ? pick.account.id : undefined;
 }
 
-/** Changes the account an app starts new bots with (null clears it). A bot here that followed the one before keeps it,
- * as a pick of its own. */
-export async function setDefaultAccount({ slug, accountId }: { slug: string; accountId: string | null }, deps: DefaultAccountDeps, dir = DATA_DIR): Promise<AccountChoices> {
+const pinnedTo = (account: string, slug: string, bots: Array<{ id: string }>, picks: AccountChoices["bots"]): AccountChoices["bots"] =>
+  Object.fromEntries(bots.map(({ id }) => [id, { [slug]: account, ...picks[id] }]));
+
+export async function changeDefaultKeepingBots({ slug, accountId }: { slug: string; accountId: string | null }, deps: DefaultAccountDeps, dir = DATA_DIR): Promise<AccountChoices> {
   const before = await accountWithoutPick(slug, readAccountChoices(dir), deps);
   const { defaults: { [slug]: _before, ...defaults }, bots } = readAccountChoices(dir);
-  const keeping = before && before !== accountId ? deps.bots().map(({ id }) => [id, { [slug]: before, ...bots[id] }]) : [];
-  const choices = { defaults: accountId ? { ...defaults, [slug]: accountId } : defaults, bots: { ...bots, ...Object.fromEntries(keeping) } };
+  const kept = before && before !== accountId ? pinnedTo(before, slug, deps.bots(), bots) : {};
+  const choices = { defaults: accountId ? { ...defaults, [slug]: accountId } : defaults, bots: { ...bots, ...kept } };
   writeAccountChoices(choices, dir);
   return choices;
 }

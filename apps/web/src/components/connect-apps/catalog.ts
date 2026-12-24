@@ -97,7 +97,6 @@ export const POPULAR_APPS = [
   "bitwarden", "lastpass", "dashlane",
 ] as const;
 
-/** The apps that reach a mailbox, whatever their own words say: a search for "mail" finds them, before the long tail. */
 export const MAIL_APPS: ReadonlySet<string> = new Set(["imap", "smtp", "outlook"]);
 
 /** Where an app stands among the popular ones, or Infinity. */

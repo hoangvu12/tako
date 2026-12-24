@@ -266,11 +266,11 @@ describe("the Connect Apps window", () => {
     expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/jira/key"]);
   });
 
-  it("keeps a token connected before to disconnect, with the list's way beside it and no second token", async () => {
+  it("keeps a token connected before to disconnect or to add one more to, with the list's way beside it", async () => {
     withTokenApps({ accounts: [{ id: "a1a1a1a1a1a1a1a1", app: "jira", label: "Old board", server: "jira", via: "token", connectedAt: "2026-11-13T00:00:00Z" }], native: {} });
     await open({ kind: "detail", id: "jira" });
     expect(button("Disconnect Old board")).toBeDefined();
-    expect(dialog().querySelector("[data-add-account]")).toBeNull();
+    expect(dialog().querySelector("[data-token-app='jira'] [data-add-account]")).not.toBeNull();
     await press("Other ways to connect");
     await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-way='key'] button")!.click(); });
     expect(labelled("API token")).not.toBeNull();
@@ -627,12 +627,11 @@ describe("an app's accounts", () => {
   it("asks in the phone app's own sheet before it disconnects there", async () => {
     document.documentElement.dataset.mobileApp = "ios";
     await open({ kind: "detail", id: "slack" });
-    const sheetButton = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !dialog().contains(one) && one.textContent === name);
+    const sheet = () => dialog().querySelector<HTMLElement>('[role="dialog"]')!;
     await press("Disconnect Acme from Slack");
-    expect(document.body.textContent).toContain("Bots can't use it until you connect one again. Also remove Activepieces at Slack.");
+    expect(sheet().textContent).toContain("Bots can't use it until you connect one again. Also remove Activepieces at Slack.");
     expect(home.sent).toEqual([]);
-    await act(async () => { sheetButton("Disconnect")!.click(); });
-    await flush();
+    await press("Disconnect", sheet());
     expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }]);
     expect(dialog().querySelector("[data-account='acc_1']")).toBeNull();
   });

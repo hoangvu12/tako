@@ -1544,6 +1544,7 @@
   "mcp.loading": "Завантажуємо MCP-сервери…",
   "mcp.empty.title": "Власних MCP-серверів ще немає",
   "mcp.badge.on": "Увімк.",
+  "mcp.secretsSaved": "Секрети збережено: {keys}",
   "mcp.test": "Тест",
   "mcp.toggleAria": "Переключити {name} — {state}",
   "mcp.editAria": "Редагувати {name}",

@@ -1367,6 +1367,7 @@
   "mcp.loading": "Chargement des serveurs MCP…",
   "mcp.empty.title": "Aucun serveur MCP personnalisé pour l'instant",
   "mcp.badge.on": "Activé",
+  "mcp.secretsSaved": "Secrets enregistrés : {keys}",
   "mcp.test": "Tester",
   "mcp.toggleAria": "Définir l’état de {name} sur « {state} »",
   "mcp.editAria": "Modifier {name}",

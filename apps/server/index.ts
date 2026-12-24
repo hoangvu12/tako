@@ -511,7 +511,7 @@ import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
-import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createSettingsSync, createSettingsSyncRoutes, type SettingsSync } from "./settings-sync.ts"; import { onAccountChoice, readAccountChoices, createAccountChoiceRoutes } from "./connector-account-choice.ts"; import { setDefaultAccount } from "./app-default-account.ts";
+import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createSettingsSync, createSettingsSyncRoutes, type SettingsSync } from "./settings-sync.ts"; import { onAccountChoice, readAccountChoices, createAccountChoiceRoutes } from "./connector-account-choice.ts"; import { changeDefaultKeepingBots } from "./app-default-account.ts";
 import { serverUpdatesFor } from "./routes/update-check.ts"; import { adoptsOwnerTimeZone, createTimeZoneRoutes } from "./routes/time-zone.ts";
 import { createBrowserSiteRoutes } from "./routes/browser-sites.ts";
 import { createInternalSignInRoutes } from "./routes/sign-in.ts";
@@ -10050,7 +10050,7 @@ async function saveConfigAsApp(patch: Record<string, unknown>): Promise<{ ok: tr
   const error = (done.body as { error?: unknown } | null)?.error;
   return { ok: false, status: done.status, error: typeof error === "string" ? error.slice(0, 300) : "could not save" };
 }
-const setAppDefaultAccount = (choice: { slug: string; accountId: string | null }) => setDefaultAccount(choice, { bots: () => store.bots, accounts: () => appAccounts.list(), servers: () => customMcpServers(cfg) }); ROUTES.push(createAccountChoiceRoutes({ setDefault: setAppDefaultAccount })); let settingsChangedSoon: NodeJS.Timeout | null = null;
+const setAppDefaultAccount = (choice: { slug: string; accountId: string | null }) => changeDefaultKeepingBots(choice, { bots: () => store.bots, accounts: () => appAccounts.list(), servers: () => customMcpServers(cfg) }); ROUTES.push(createAccountChoiceRoutes({ setDefault: setAppDefaultAccount })); let settingsChangedSoon: NodeJS.Timeout | null = null;
 const settingsSync = createSettingsSync({ dataDir: DATA_DIR, config: () => cfg, saveConfig: saveConfigAsApp, heldOnHome: () => sidebarOnHome.heldOnHome(),
   appAccounts: { defaults: () => readAccountChoices(DATA_DIR).defaults, set: (slug, accountId) => setAppDefaultAccount({ slug, accountId }) },
   place: { id: ENVIRONMENT_ID, label: (process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "Tako" },
