@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const RELAY_NAME = "com.takodachi.browser_relay";
+export const RELAY_NAME = "com.tako.browser_relay";
 
 const UNSTAMPED = 'const BUILD = "";';
 /** libuv's UV_FS_O_EXLOCK: Windows lets no other program open the file until this process ends, however it ends. */

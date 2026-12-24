@@ -18,7 +18,7 @@ import { openBrowsers } from "./address.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TESTING = join(HERE, "..", "..", "testing");
-const RELAY_NAME = "com.takodachi.browser_relay";
+const RELAY_NAME = "com.tako.browser_relay";
 const EXTENSION = "jgbjfehgebkpdhkhddhflpoikfkeanfh";
 
 const chromeProgram = findChrome();
@@ -120,7 +120,7 @@ async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T
 }
 
 const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
-const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), String(Date.now()));
+const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), "pressed");
 
 /** What a live view of the chat's tab shows until `enough`. */
 async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {

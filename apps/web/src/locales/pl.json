@@ -928,6 +928,8 @@
   "chat.line.deviceLost": "Utracono połączenie: {name}",
   "chat.line.deviceLocked": "{name}: zablokowany",
   "chat.line.deviceStopped": "Naciśnięto Zatrzymaj na {name}",
+  "chat.line.deviceInterrupted": "Zatrzymano na {name}, ponieważ użyto myszy lub klawiatury",
+  "chat.line.deviceFailed": "Zatrzymano na {name}, ponieważ Tako nie udało się wyświetlić tam przycisku Zatrzymaj",
   "chat.line.deviceNoApp": "Tako nie jest otwarte na {name}",
   "chat.line.deviceOlder": "Tako na {name} wymaga aktualizacji",
   "chat.line.deviceUnsupported": "Boty nie mogą używać: {name}",

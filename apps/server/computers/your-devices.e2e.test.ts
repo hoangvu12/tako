@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
+import type { ComputerStop } from "../../../packages/shared/computer-use.ts";
 import type { WireBot, WireMessage } from "../../../packages/shared/wire.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
@@ -40,7 +41,7 @@ const asked = (server: LinkedServer) => lines(askedFile(server));
 const tools = (server: LinkedServer) => asked(server).map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
 const shown = (server: LinkedServer) => lines(app(server, "told.jsonl")).filter((told) => !told.state);
 const keptSessions = (server: LinkedServer) => readdirSync(join(server.dataDir, ".agent-desktop", "sessions"));
-const pressStop = (server: LinkedServer) => writeFileSync(app(server, "stop"), String(Date.now()));
+const stopBots = (server: LinkedServer, why: ComputerStop) => writeFileSync(app(server, "stop"), why);
 
 type Bot = Pick<WireBot, "id" | "name" | "color" | "threadId">;
 type Computer = Parameters<typeof askMountedComputer>[0];
@@ -192,7 +193,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
       await desktop("click", { ref_id: "@s1:e2" });` } });
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
-    pressStop(desk);
+    stopBots(desk, "pressed");
     const stopped = "The person stopped you on desktop-d. Nothing more runs there in this turn.";
     expect((await script).text).toContain(stopped);
     expect(await call(computer, CLICK)).toEqual(refused(stopped));
@@ -206,18 +207,37 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it("says in the chat, once, that the person stopped it there during a call", async () => {
-    const bot = await botOn(desk, "Jo");
-    const computer = await turn(bot, "Wait for the scan on my computer");
+  it.each([
+    ["Jo", "pressed", "stopped", "The person stopped you on this computer"],
+    ["Kim", "used", "interrupted", "You were stopped because the person used the mouse or keyboard on this computer"],
+    ["Lee", "locked", "locked", "You were stopped because this computer was locked"],
+  ] as const)("says in the chat, once, why it was stopped there during a call (%s: %s)", async (name, why, state, told) => {
+    const bot = await botOn(desk, name);
+    const computer = await turn(bot, `Wait for ${name}'s scan on my computer`);
     const waiting = call(computer, WAIT);
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
-    pressStop(desk);
-    expect(await waiting).toEqual(refused("The person stopped you on this computer during this call. Part of it may have happened. Nothing more runs there in this turn."));
-    const line = { kind: "computer", state: "stopped", name: "desktop-d" };
+    stopBots(desk, why);
+    expect(await waiting).toEqual(refused(`${told} during this call. Part of it may have happened. Nothing more runs there in this turn.`));
+    const line = { kind: "computer", state, name: "desktop-d" };
     expect(await troubles(bot)).toEqual([line]);
     await call(computer, CLICK);
     expect(await troubles(bot)).toEqual([line]);
+    await endTurn(bot);
+  });
+
+  it("has to say which window a key press or a change of a window is for", async () => {
+    const bot = await botOn(desk, "Mo");
+    const computer = await turn(bot, "Save the letter on my computer");
+    const act = (input: object) => call(computer, { name: "desktop_act", arguments: input });
+    for (const command of [{ command: "press", combo: "ctrl+s" }, { command: "press", combo: "ctrl+s", headed: true }, { command: "maximize" }]) {
+      expect(await act(command)).toEqual(refused(expect.stringContaining("needs window_id or app")));
+    }
+    expect([asked(desk), shown(desk)]).toEqual([[], []]);
+    const saved = act({ command: "press", combo: "ctrl+s", window_id: "w-1" });
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await saved).toEqual(done);
+    expect(tools(desk).at(-1)).toBe("desktop_press");
     await endTurn(bot);
   });
 
@@ -259,7 +279,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
     expect((await attach(older)).error).toContain("was not saved during this turn");
     expect((await attach(hidden)).error).toContain("files in hidden folders");
-    pressStop(desk);
+    stopBots(desk, "pressed");
     await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
     expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
     await endTurn(bot);

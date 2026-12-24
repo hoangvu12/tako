@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-import type { ComputerUnavailable } from "../../../../packages/shared/computer-use.ts";
+import { COMPUTER_STOPS, type ComputerUnavailable } from "../../../../packages/shared/computer-use.ts";
 import type { DesktopApp } from "../../desktop-app.ts";
 
 type Missing = Extract<ComputerUnavailable, "no-app" | "unsupported">;
 
-const begun = z.enum(["go", "busy", "locked", "stopped"]);
+const begun = z.union([z.enum(["go", "busy", "locked"]), z.strictObject({ stopped: z.enum(COMPUTER_STOPS) })]);
 const appState = z.object({ unavailable: z.enum(["locked", "unsupported"]).nullable() });
 const defaultBrowser = z.object({ program: z.string().nullable() });
 

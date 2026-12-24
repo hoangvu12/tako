@@ -37,7 +37,7 @@ function appThatShowsBots(told: unknown[], stoppedOnBar: string[]) {
     return "go";
   });
   commands.add("computer-use/end", () => {
-    if (stoppedOnBar.length) server.postMessage({ type: COMPUTER_USE_STOPPED, chats: stoppedOnBar.splice(0) });
+    if (stoppedOnBar.length) server.postMessage({ type: COMPUTER_USE_STOPPED, chats: stoppedOnBar.splice(0), why: "pressed" });
     told.push("end");
     leaveDesk();
   });
@@ -85,8 +85,8 @@ describe("a call in the browser the person has open", () => {
     const call = control.call("pc", OPEN, signal);
     await running;
     cancelDebugging(["letters"]);
-    expect(await call).toMatchObject({ isError: true, cut: "stopped", content: [{ text: expect.stringContaining("The person stopped you on this computer") }] });
-    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "stopped" });
+    expect(await call).toMatchObject({ isError: true, cut: { stopped: "pressed" }, content: [{ text: expect.stringContaining("The person stopped you on this computer") }] });
+    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: { stopped: "pressed" } });
     expect(await control.call("pc", { ...OPEN, turn: "turn-2" }, signal)).toEqual({ refused: "ask" });
     await expect.poll(() => told).toEqual([{ begin: "letters", real: false }, { tabsClosed: "letters" }, "end", { done: "letters" }]);
   });
@@ -174,7 +174,7 @@ describe("the extension's setup before a call", () => {
     await running;
     cancelDebugging(["letters"]);
     expect(said(await call)).toContain("The person stopped you on this computer");
-    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "stopped" });
+    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: { stopped: "pressed" } });
   });
 
   it("is refused as stopped when agent-desktop ends before the person's Stop is heard", async () => {
@@ -183,6 +183,6 @@ describe("the extension's setup before a call", () => {
       throw new Error("agent-desktop stopped on that computer.");
     });
     await control.allow("pc", BOT.id, OPEN.chat, "chat");
-    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "stopped" });
+    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: { stopped: "pressed" } });
   });
 });

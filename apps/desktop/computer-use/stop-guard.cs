@@ -128,8 +128,9 @@ static class StopGuard {
     }
     if (isDown) HeldByPerson.Add(key);
     if (!usesRealInput || (!isDown && message != WheelTurned && message != SideWheelTurned)) return false;
-    Stop("mouse");
-    if (!bar.Contains(input.At)) {
+    bool isOnBar = bar.Contains(input.At);
+    Stop(isOnBar && isDown ? "bar" : "mouse");
+    if (!isOnBar) {
       hasPersonPickedWindow = isDown;
       return false;
     }
@@ -277,6 +278,7 @@ static class StopGuard {
       if (stoppedBy != null) answer = "stopped";
       if (answer != "go") OpenCalls.Remove(call);
     }
+    if (answer == "stopped") StopIsTold.WaitOne();
     Say(answer + " " + call);
   }
   static void End(string call, bool stays) {
@@ -344,12 +346,12 @@ static class StopGuard {
         lock (Gate) bar = new Rectangle(int.Parse(line[1]), int.Parse(line[2]), int.Parse(line[3]), int.Parse(line[4]));
         break;
       case "stop":
-        lock (Gate) Stop("asked");
+        lock (Gate) Stop(line[1]);
         break;
       case "clean":
         lock (Gate) {
           HeldByPerson.Clear();
-          Stop("asked");
+          Stop("clean");
         }
         break;
       case "leave":

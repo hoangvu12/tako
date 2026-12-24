@@ -1472,6 +1472,8 @@
   "chat.line.deviceLost": "Lost contact with {name}",
   "chat.line.deviceLocked": "{name} is locked",
   "chat.line.deviceStopped": "You pressed Stop on {name}",
+  "chat.line.deviceInterrupted": "Stopped on {name}, because you used the mouse or keyboard",
+  "chat.line.deviceFailed": "Stopped on {name}, because Tako couldn't show its Stop there",
   "chat.line.deviceNoApp": "Tako isn't open on {name}",
   "chat.line.deviceOlder": "Tako on {name} needs an update",
   "chat.line.deviceUnsupported": "Bots can't use {name}",

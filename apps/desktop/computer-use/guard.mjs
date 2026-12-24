@@ -51,7 +51,7 @@ export function startGuard({ file, programs, onOver }) {
     },
     end: (id, stays) => ask(id, `end ${id} ${stays ? "stays" : "back"}`),
     barAt: ({ x, y, width, height }) => say(`bar ${x} ${y} ${width} ${height}`),
-    stop: () => say("stop"),
+    stop: (why) => say(`stop ${why}`),
     leave() {
       isOver = true;
       say("leave");

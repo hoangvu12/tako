@@ -493,6 +493,8 @@
   "chat.line.deviceLost": "Contact perdu avec {name}",
   "chat.line.deviceLocked": "{name} est verrouillé",
   "chat.line.deviceStopped": "Vous avez appuyé sur Arrêter sur {name}",
+  "chat.line.deviceInterrupted": "Arrêté sur {name}, car vous avez utilisé la souris ou le clavier",
+  "chat.line.deviceFailed": "Arrêté sur {name}, car Tako n'a pas pu y afficher son bouton Arrêter",
   "chat.line.deviceNoApp": "Tako n'est pas ouvert sur {name}",
   "chat.line.deviceOlder": "Tako doit être mis à jour sur {name}",
   "chat.line.deviceUnsupported": "Les bots ne peuvent pas utiliser {name}",

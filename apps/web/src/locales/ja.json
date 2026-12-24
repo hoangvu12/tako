@@ -975,6 +975,8 @@
   "chat.line.deviceLost": "{name} との接続が切れました",
   "chat.line.deviceLocked": "{name} はロックされています",
   "chat.line.deviceStopped": "{name} で停止を押しました",
+  "chat.line.deviceInterrupted": "マウスまたはキーボードが操作されたため、{name} での操作を停止しました",
+  "chat.line.deviceFailed": "Tako の停止ボタンを表示できなかったため、{name} での操作を停止しました",
   "chat.line.deviceNoApp": "{name} で Tako が開かれていません",
   "chat.line.deviceOlder": "{name} の Tako は更新が必要です",
   "chat.line.deviceUnsupported": "ボットは {name} を使えません",

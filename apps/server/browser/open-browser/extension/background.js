@@ -1,4 +1,4 @@
-const HOST = "com.takodachi.browser_relay";
+const HOST = "com.tako.browser_relay";
 const BUILD = "";
 const TAKEN_OUT = "Specified native messaging host not found.";
 const QUICK_RECONNECT_AFTER_MS = 5000;
