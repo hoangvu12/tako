@@ -1557,6 +1557,11 @@ body,
   height: 100%;
 }
 
+/* the widest dialog (900px) reaches under the Windows caption buttons in a window narrower than this */
+@media (max-width: 1172px) {
+  :root { --dialog-edge: max(16px, var(--caption-top, 0px)); }
+}
+
 /* Standalone phone windows can reach behind the notch and home indicator.
    Keep the app's existing h-full layout inside the usable area. Desktop
    browsers and Electron report zero insets. */
@@ -3588,13 +3593,6 @@ button:disabled.bg-danger {
 [data-browser-transport],
 [data-live-desktop][data-expanded] {
   -webkit-app-region: no-drag;
-}
-
-/* Simple's sidebar in the window frame: Search and New sit in its top corner
-   (Sidebar's corner row), and the bot tiles rise beside them while their first
-   row leaves the corner free (SidebarTileGrid measures it). */
-[data-sidebar-top-row="corner"] + [data-sidebar-tiles][data-beside-corner] {
-  margin-top: -34px;
 }
 
 /* A bot's name in its own colour. Each skin sets a tone of the bot's palette that clears

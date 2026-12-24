@@ -94,8 +94,6 @@ function desktopCapabilities({
   packaged = false,
   localConnection = null,
   homeDir = require("node:os").homedir(),
-  // Whether the page draws the window's frame now.
-  frame = true,
   // A remote server's page: this computer's screen, voice and local control are never on offer.
   remote = false,
   placeSpeech = false,
@@ -211,8 +209,9 @@ function desktopCapabilities({
       homeDir: remote ? "" : homeDir,
     },
     windowChrome:
-      isMac ? "mac-inset" : hostPlatform === "win32" && frame ? "win-caption" : "native",
-    windowFrame: frame !== false,
+      isMac ? "mac-inset" : hostPlatform === "win32" ? "win-caption" : "native",
+    // Released pages draw a window bar over a Mac's traffic lights unless this is false.
+    ...(isMac ? { windowFrame: false } : {}),
     screenPreview,
     dictation,
     localComputer,

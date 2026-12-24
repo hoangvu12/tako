@@ -114,7 +114,7 @@ export function CallSheet({ message, transcript, botName, threadId, busy, partia
         aria-labelledby="call-sheet-title"
         data-testid="call-sheet"
         data-settings-look="simple"
-        className="flex max-h-[min(720px,calc(100dvh-2rem))] w-full max-w-[640px] flex-col overflow-hidden rounded-[14px] border border-transparent bg-app text-ink"
+        className="flex max-h-[min(720px,calc(100dvh-2*var(--dialog-edge,16px)))] w-full max-w-[640px] flex-col overflow-hidden rounded-[14px] border border-transparent bg-app text-ink"
         style={{ outline: "none" }}
       >
         <header className="flex items-start justify-between gap-4 border-b border-transparent pb-2 pl-6 pr-3 pt-4">

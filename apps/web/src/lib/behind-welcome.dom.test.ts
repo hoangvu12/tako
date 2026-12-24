@@ -33,12 +33,10 @@ it("makes the app behind the welcome inert while the welcome is on screen, and l
 it("puts the sidebar, the chat and its panels, and the drawer button behind it", () => {
   const source = readFileSync(join(process.cwd(), "apps/web/src/App.tsx"), "utf8");
   expect(source).toMatch(/ref=\{menuButtonRef\}\s*\{\.\.\.behindWelcome\}/);
-  expect(source).toMatch(/<div data-window-card=\{framed \? "" : undefined\} \{\.\.\.behindWelcome\}/);
+  expect(source).toMatch(/data-app-behind-welcome [^>]*\{\.\.\.behindWelcome\}>/);
 });
 
-it("puts the frame bar's settings button and an unframed window's top notices behind it too", () => {
+it("puts the window's top notices behind it too", () => {
   const app = readFileSync(join(process.cwd(), "apps/web/src/App.tsx"), "utf8");
-  expect(app).toMatch(/\{!framed && <div data-notices-behind-welcome className="contents" \{\.\.\.behindWelcome\}>\{strips\}<\/div>\}/);
-  const bar = readFileSync(join(process.cwd(), "apps/web/src/components/WindowFrameBar.tsx"), "utf8");
-  expect(bar).toMatch(/<div data-frame-bar-end \{\.\.\.behindWelcome\}[^>]*>\s*<button[^>]*?data-frame-settings/s);
+  expect(app).toMatch(/data-notices-behind-welcome [^>]*\{\.\.\.behindWelcome\}>/);
 });

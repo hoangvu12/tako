@@ -831,7 +831,6 @@
   "sidebar.presetsImported": "已加入「新增機器人」的預設組態：{count}",
   "sidebar.nav.automations": "自動化",
   "sidebar.nav.connectedApps": "已連線的應用程式",
-  "sidebar.appSettings": "應用程式設定",
   "sidebar.tools": "工具",
   "sidebar.section.expand": "展開 {name}",
   "sidebar.section.collapse": "收合 {name}",

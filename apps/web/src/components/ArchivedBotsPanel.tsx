@@ -246,7 +246,7 @@ export function ArchivedBotsPanel({
         aria-labelledby="archived-bots-title"
         tabIndex={-1}
         className="settings-dialog"
-        style={{ ...compactSheetStyle(560), maxHeight: "min(640px, calc(100dvh - 32px))" }}
+        style={{ ...compactSheetStyle(560), maxHeight: "min(640px, calc(100dvh - 2 * var(--dialog-edge, 16px)))" }}
       >
         <section className="settings-panel min-h-0">
           <button type="button" onClick={onClose} disabled={locked} className="settings-close disabled:opacity-40" aria-label={t("sidebar.archived.close")}>

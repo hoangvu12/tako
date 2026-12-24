@@ -578,10 +578,10 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
         )}
       </SheetMotion>
       <span dir="auto" title={current.name}
-        className="absolute left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+10px)] z-[1] h-10 max-w-[min(40%,calc(100%-480px))] -translate-x-1/2 truncate rounded-full bg-composer px-3.5 py-2.5 text-[14px] font-medium leading-5 text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] [unicode-bidi:isolate] max-sm:hidden">
+        className="absolute left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+10px)] z-[1] h-10 max-w-[min(40%,calc(100%-480px-2*var(--caption-room,0px)))] -translate-x-1/2 truncate rounded-full bg-composer px-3.5 py-2.5 text-[14px] font-medium leading-5 text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] [unicode-bidi:isolate] max-sm:hidden">
         {current.name}
       </span>
-      <div role="toolbar" aria-label={t("attach.image")} className="absolute end-3 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[2] flex gap-2">
+      <div role="toolbar" aria-label={t("attach.image")} className="absolute end-[var(--caption-room,0.75rem)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[2] flex gap-2">
         {marks && <PictureMarkActions marks={marks} ready={loaded && !failed} />}
         {current.downloadUrl && (
           <a
