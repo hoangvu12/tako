@@ -1,24 +1,12 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
-import type { LocaleKey } from "@/locales";
 import type { AppField } from "../../../../../packages/shared/connected-apps";
 import { Select } from "../Select";
 import { Switch } from "../SettingsPrimitives";
 import { ActionRow, FormField, SubmitRow } from "./detail-kit";
 
 export type FieldValues = Record<string, unknown>;
-
-interface FormWords { labels: Record<string, LocaleKey>; placeholders?: Record<string, LocaleKey>; start?: FieldValues; hint?: LocaleKey }
-
-const MAIL_LABELS: FormWords["labels"] = {
-  host: "connectApps.mail.server", port: "email.port", username: "connectApps.mail.user", email: "connectApps.mail.user", password: "connectApps.mail.password",
-  tls: "connectApps.mail.tls", TLS: "connectApps.mail.requireTls", validateCertificates: "connectApps.mail.certificate",
-};
-const MAIL_FORMS: Partial<Record<string, FormWords>> = {
-  imap: { labels: MAIL_LABELS, placeholders: { password: "connectApps.mail.passwordHint" }, start: { port: "993", tls: true, validateCertificates: true }, hint: "connectApps.mail.checked" },
-  smtp: { labels: MAIL_LABELS, placeholders: { password: "connectApps.mail.passwordHint" }, hint: "connectApps.mail.checked" },
-};
 
 export function fieldValues(fields: readonly AppField[], typed: FieldValues): Record<string, unknown> {
   const values: Record<string, unknown> = {};
@@ -64,8 +52,7 @@ function inOrder(fields: readonly AppField[]): AppField[] {
   return [...typed, ...fields.filter((field) => field.kind === "yes-no")];
 }
 
-export function AppFieldsForm({ app, fields: asked, start, top, busyLabel, busy, problem, onSubmit, onCancel }: {
-  app: string;
+export function AppFieldsForm({ fields: asked, start, top, busyLabel, busy, problem, onSubmit, onCancel }: {
   fields: readonly AppField[];
   start?: FieldValues;
   top?: ReactNode;
@@ -77,10 +64,9 @@ export function AppFieldsForm({ app, fields: asked, start, top, busyLabel, busy,
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
-  const words = MAIL_FORMS[app];
-  const [typed, setTyped] = useState<FieldValues>(() => ({ ...words?.start, ...start }));
+  const [typed, setTyped] = useState<FieldValues>(start ?? {});
   const [checked, setChecked] = useState(false);
-  const fields = inOrder(asked).map((field) => words?.labels[field.name] ? { ...field, label: t(words.labels[field.name]!), help: undefined } : field);
+  const fields = inOrder(asked);
   const problems = checked ? fieldProblems(fields, typed) : {};
   const set = (name: string, value: string | boolean) => setTyped((now) => ({ ...now, [name]: value }));
 
@@ -101,13 +87,12 @@ export function AppFieldsForm({ app, fields: asked, start, top, busyLabel, busy,
         {fields.filter((field) => field.kind !== "yes-no").map((field, index, all) => {
           const text = String(typed[field.name] ?? "");
           const common = { name: field.name, "aria-required": field.required || undefined };
-          const placeholder = words?.placeholders?.[field.name];
           const narrow = field.name === "port" && all[index - 1]?.name === "host";
           return (
             <FormField key={field.name} {...common} id={`${id}-${field.name}`} narrow={narrow} label={field.required || narrow ? field.label : t("connectApps.field.optional", { field: field.label })}
               help={field.help && <HelpText text={field.help} />} problem={problems[field.name]}
               type={field.kind === "secret" ? "password" : "text"} inputMode={field.kind === "number" ? "decimal" : undefined}
-              placeholder={placeholder && t(placeholder)} value={text} onChange={(event) => set(field.name, event.target.value)}>
+              value={text} onChange={(event) => set(field.name, event.target.value)}>
               {field.kind === "choice" ? (given) => (
                 <Select {...common} {...given} value={text} onChange={(event) => set(field.name, event.target.value)}>
                   <option value="">{t("connectApps.field.choose")}</option>
@@ -125,7 +110,7 @@ export function AppFieldsForm({ app, fields: asked, start, top, busyLabel, busy,
           <Switch checked={typed[field.name] === true} aria-label={field.label} aria-describedby={field.help ? `${id}-${field.name}-help` : undefined} onClick={() => set(field.name, typed[field.name] !== true)} />
         </ActionRow>
       ))}
-      <SubmitRow hint={words?.hint && t(words.hint)} problem={problem} busy={busy} busyHint={busyLabel} label={t("connectors.action.connect")} onCancel={onCancel} />
+      <SubmitRow problem={problem} busy={busy} busyHint={busyLabel} label={t("connectors.action.connect")} onCancel={onCancel} />
     </form>
   );
 }

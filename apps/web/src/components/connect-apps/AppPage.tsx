@@ -6,6 +6,7 @@ import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import type { LocaleKey } from "@/locales";
 import { tokenApp } from "../../../../../packages/shared/app-tokens";
+import { REPLACED_BY_EMAIL } from "../../../../../packages/shared/connected-apps";
 import { AppAbilities } from "./AppAbilities";
 import { ListAccounts, RemoteAccounts, WaitingRow } from "./AppAccounts";
 import { ConnectWay } from "./AppConnect";
@@ -23,7 +24,7 @@ const isListWay = (key: WayKey): key is ListWay => key === "sign-in" || key === 
 const asSentence = (text: string) => !text || /[.!?。！？…]$/u.test(text) ? text : `${text}.`;
 
 function aboutOf(entry: AppEntry, accounts: number): string {
-  const more = entry.id === EMAIL ? t("connectApps.email.findsServer") : entry.id === "imap" ? t("connectApps.imap.sending") : accounts > 1 ? t("connectApps.account.each") : "";
+  const more = entry.id === EMAIL ? t("connectApps.email.findsServer") : accounts > 1 ? t("connectApps.account.each") : "";
   return [asSentence(entry.description), more].filter(Boolean).join(" ");
 }
 
@@ -43,13 +44,14 @@ function RemoteConnect({ entry, apps }: { entry: AppEntry; apps: Apps }) {
 
 export interface OwnCardHow { tokenFirst: boolean; say: (result: string | null) => void }
 
-export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard }: {
+export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard, onOpen }: {
   entry: AppEntry;
   apps: Apps;
   compact: boolean;
   unreadCard: ReactNode;
   ownBotsOnly: boolean;
   ownCard: (entry: AppEntry, how: OwnCardHow) => ReactNode;
+  onOpen: (id: string) => void;
 }) {
   const { state } = useStore();
   const { connections, remote, tokens } = apps;
@@ -117,6 +119,13 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
         </div>
       </header>
       {unread && unreadCard}
+      {REPLACED_BY_EMAIL.has(entry.id) && (
+        <Group>
+          <ActionRow name={t("connectApps.replaced")} hint={t("connectApps.replaced.hint")}>
+            <Pill label={t("connectApps.replaced.open")} tone="primary" onClick={() => onOpen(EMAIL)} />
+          </ActionRow>
+        </Group>
+      )}
       {main.map((key) => {
         if (key === "own") return <div key={key}>{ownCard(entry, how)}</div>;
         if (key === "remote") {

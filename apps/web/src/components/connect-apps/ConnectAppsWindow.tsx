@@ -10,6 +10,7 @@ import { phoneApp } from "@/lib/store-app";
 import { useHome } from "@/lib/use-home";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../packages/shared/app-tokens";
+import { REPLACED_BY_EMAIL } from "../../../../../packages/shared/connected-apps";
 import { useDialogExit } from "../dialog-exit";
 import { EmailCard } from "../EmailCard";
 import { Icon } from "../Icon";
@@ -92,7 +93,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const listPage: AppListPage = page.kind !== "detail" ? page : trail.findLast((past): past is AppListPage => past.kind !== "detail") ?? HOME;
   const trimmed = query.trim();
   const searching = trimmed.length > 0;
-  const detail = page.kind === "detail" ? byId.get(page.id) : undefined;
+  const detail = page.kind === "detail" ? byId.get(page.id) ?? (REPLACED_BY_EMAIL.has(page.id) ? byId.get(EMAIL) : undefined) : undefined;
   const pageKey = page.kind === "detail" ? `app:${detail?.id ?? page.id}` : "lists";
   const offline = connections.state === "home-offline";
   const unread = offline || connections.state === "failed" || connections.listFailed;
@@ -292,7 +293,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       );
     }
     if (!detail) return ready ? null : <p className="ca-loading">{t("connectors.loadingCatalog")}</p>;
-    return <AppPage entry={detail} apps={apps} compact={compact} unreadCard={unreadCard} ownBotsOnly={eachDeviceOwn} ownCard={ownCard} />;
+    return <AppPage entry={detail} apps={apps} compact={compact} unreadCard={unreadCard} ownBotsOnly={eachDeviceOwn} ownCard={ownCard} onOpen={open} />;
   };
 
   const sub = page.kind === "detail" || trail.length > 0;

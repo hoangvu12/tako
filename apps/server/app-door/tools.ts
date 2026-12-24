@@ -1,10 +1,10 @@
-import type { AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import { offeredApps, REPLACED_BY_EMAIL, type AppListing, type ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import type { AppActions, AppFile } from "../app-actions/contract.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import { recordsText } from "../records-block.ts";
-import { needsNoAccount } from "./account.ts";
+import { needsNoAccount, USE_EMAIL } from "./account.ts";
 import type { ConnectCards, ConnectRequest } from "./connect-cards.ts";
 import { filePaths, type AppDoor, type AppRequest, type DoorBot, type DoorTurn } from "./door.ts";
 import { plainToolEntries, plainToolRequest, type PlainNames } from "./plain-tools.ts";
@@ -73,8 +73,10 @@ export function createAppTools(deps: AppToolsDeps) {
     if (only && !app) return refused(`Tako has no app "${only}".`);
     const closed = app && appRefusal(bot, app);
     if (closed) return refused(closed.text);
-    const open = new Map(actions.apps().filter((one) => !appRefusal(bot, one)).map((one) => [one.id, door.open(bot, one)]));
-    const have = new Set([...(await connected()).map((account) => account.app), ...actions.apps().filter(needsNoAccount).map((one) => one.id)]);
+    const accounts = await connected(), offered = offeredApps(actions.apps(), accounts);
+    if (app && !offered.some((one) => one.id === app.id)) return refused(USE_EMAIL);
+    const open = new Map(offered.filter((one) => !appRefusal(bot, one)).map((one) => [one.id, door.open(bot, one)]));
+    const have = new Set([...accounts.map((account) => account.app), ...offered.filter(needsNoAccount).map((one) => one.id)]);
     const found = actions.find(query, app ? [app.id] : [...open.keys()]).filter((one) => open.get(one.app)?.(one.action))
       .toSorted((a, b) => Number(have.has(b.app)) - Number(have.has(a.app))).slice(0, FOUND_MAX)
       .map(({ app: id, action }) => ({ app: id, action: action.name, about: action.about || action.label, effect: action.raw ? "depends on the call" : action.effect, connected: have.has(id) }));
@@ -115,6 +117,7 @@ export function createAppTools(deps: AppToolsDeps) {
     if (answer.waits) return said(answer.text);
     if (!answer.reconnect || !answer.app) return refused(answer.text);
     const note = `Tako app note: ${answer.text}`;
+    if (REPLACED_BY_EMAIL.has(answer.app.id)) return refused(`${note} ${USE_EMAIL}`);
     if (deps.unattended.confines(turn.threadId)) return refused(`${note} Say so in your answer; the person reconnects it.`);
     deps.cards.show(turn.threadId, [{ app: answer.app, account: answer.reconnect.account }]);
     return refused(`${note} The person now has a card to reconnect it. Finish what doesn't need it, then end your turn: the work goes on by itself once they reconnected.`);
@@ -138,8 +141,9 @@ export function createAppTools(deps: AppToolsDeps) {
       if (name.length > NAME_MAX) return refused(`An account's name has at most ${NAME_MAX} characters.`);
       accounts ??= await deps.accounts.list();
       const own = accounts.filter((account) => account.app === id);
-      if (name) requests.push({ app, name });
-      else if (own.some((account) => !account.needsReconnect)) already.push(app);
+      if (!name && own.some((account) => !account.needsReconnect)) already.push(app);
+      else if (REPLACED_BY_EMAIL.has(id)) return refused(USE_EMAIL);
+      else if (name) requests.push({ app, name });
       else requests.push({ app, ...(own[0] ? { account: own[0] } : {}) });
     }
     if (!turn.active()) return refused("The turn that asked for this has ended.");

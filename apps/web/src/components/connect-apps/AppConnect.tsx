@@ -122,7 +122,7 @@ function KeyForm({ listing, target, onDone }: { listing: AppListing; target: Con
       setBusy(false);
     }
   };
-  return <AppFieldsForm app={listing.id} fields={way.fields} top={way.help && <KeyHelp text={way.help} />} busyLabel={t("tokenApps.checking")} busy={busy} problem={problem} onSubmit={(values) => void submit(values)} onCancel={onDone} />;
+  return <AppFieldsForm fields={way.fields} top={way.help && <KeyHelp text={way.help} />} busyLabel={t("tokenApps.checking")} busy={busy} problem={problem} onSubmit={(values) => void submit(values)} onCancel={onDone} />;
 }
 
 export function ConnectWay({ listing, way, target = {}, connections, mark, onDone }: {
@@ -141,7 +141,7 @@ export function ConnectWay({ listing, way, target = {}, connections, mark, onDon
   if (connectsInOneClick(listing) || flow?.step === "waiting" || flow?.step === "finishing") return <SignInRow listing={listing} target={target} connections={connections} mark={mark} onStop={onDone && (() => { connections.cancel(); onDone(); })} />;
   const opening = flow?.step === "opening";
   return (
-    <AppFieldsForm app={listing.id} fields={signInWay(listing)?.fields ?? []} start={flow?.request.values} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : null}
+    <AppFieldsForm fields={signInWay(listing)?.fields ?? []} start={flow?.request.values} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : null}
       onSubmit={(values) => connections.signIn({ ...requestOf(listing, target), values })} onCancel={opening ? connections.cancel : onDone} />
   );
 }

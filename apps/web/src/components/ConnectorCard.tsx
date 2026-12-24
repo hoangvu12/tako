@@ -9,6 +9,7 @@ import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, ty
 import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
 import { useConnectedApps } from "@/lib/connected-apps";
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
+import { REPLACED_BY_EMAIL } from "../../../../packages/shared/connected-apps";
 import { ConnectWay } from "./connect-apps/AppConnect";
 import { listingIcon } from "./connect-apps/native-entries";
 import { connectsInOneClick, connectsOnlyOnComputer, signInWay } from "./connect-apps/use-app-connections";
@@ -18,6 +19,7 @@ import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { ServiceTile } from "./ServiceIcon";
 import { openConnectApps } from "./connect-apps/open";
+import { EMAIL_SLUG } from "../../../../packages/shared/email";
 import { Icon } from "./Icon";
 import { friendlyError } from "@/lib/plain-error";
 import { THIS_DEVICE } from "@/lib/device-facts";
@@ -192,6 +194,13 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
   const { logo, ...icon } = listingIcon({ id: connector.slug, label: connector.label });
   const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon, logo: isMcp ? null : logo }} />;
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
+
+  if (!isMcp && REPLACED_BY_EMAIL.has(connector.slug) && !connected) {
+    return (
+      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={t("connectApps.replaced")}
+        actions={<button type="button" onClick={() => openConnectApps({ kind: "detail", id: EMAIL_SLUG }, elsewhere ?? undefined)} className={CONNECTOR_SECONDARY}>{t("connectApps.replaced.open")}</button>} />
+    );
+  }
 
   if ((stopped || notOffered) && !connected) {
     return (

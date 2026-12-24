@@ -1,4 +1,4 @@
-import type { AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import { REPLACED_BY_EMAIL, type AppListing, type ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { isDirectLink, type AccountChoices } from "../connector-account-choice.ts";
 
 export type AccountPick =
@@ -6,6 +6,8 @@ export type AccountPick =
   | { ok: false; why: "none" | "ask"; text: string };
 
 export const needsNoAccount = (app: AppListing): boolean => app.ways.every((way) => way.kind === "none");
+
+export const USE_EMAIL = "Tako's own Email does this now, on any mail host. Call request_credential with credential_id email to show the person a card for their mailbox.";
 
 const nameOf = (account: ConnectedAccount): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
 
@@ -17,7 +19,7 @@ export function pickAccount({ app, wanted, botId, accounts, choices }: {
   choices: AccountChoices;
 }): AccountPick {
   const connected = accounts.filter((account) => account.app === app.id);
-  if (!connected.length) return { ok: false, why: "none", text: `${app.label} isn't connected yet. Call connect_apps with ["${app.id}"] to show the person a card.` };
+  if (!connected.length) return { ok: false, why: "none", text: REPLACED_BY_EMAIL.has(app.id) ? USE_EMAIL : `${app.label} isn't connected yet. Call connect_apps with ["${app.id}"] to show the person a card.` };
   const names = connected.map(nameOf).join(", ");
   if (wanted) {
     const asked = wanted.trim().toLowerCase();

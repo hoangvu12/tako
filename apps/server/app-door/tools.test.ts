@@ -184,6 +184,29 @@ describe("connecting apps", () => {
     expect(connected.cards()).toEqual([]);
   });
 
+  it("a bot is sent to Tako's own Email instead of IMAP, unless the person has IMAP connected", async () => {
+    const without = world();
+    const imap = { app: "imap", action: "find_message" };
+    for (const [tool, args] of [["find_app_actions", { query: "message", app: "imap" }], ["run_app_action", { ...imap, input: {} }], ["connect_apps", { apps: [{ app: "imap" }] }]] as const) {
+      expect(await without.call(tool, args), tool).toMatchObject({ failed: true, text: expect.stringContaining("credential_id email") });
+    }
+    expect((await without.call("find_app_actions", { query: "find message" })).text).not.toContain('"imap"');
+    expect(without.cards()).toEqual([]);
+    const connected = world({ accounts: [account("i1", "imap")] });
+    expect(JSON.parse((await connected.call("find_app_actions", { query: "find message" })).text)[0]).toMatchObject({ app: "imap", connected: true });
+    expect(await connected.call("run_app_action", { ...imap, input: {} })).toMatchObject({ failed: false });
+    expect((await connected.call("connect_apps", { apps: [{ app: "imap" }] })).text).toBe("Already connected: IMAP.");
+    expect(await connected.call("connect_apps", { apps: [{ app: "imap", name: "Work" }] })).toMatchObject({ failed: true });
+    expect(connected.cards()).toEqual([]);
+  });
+
+  it("an IMAP connection that stopped working leads to Email, not to a card to reconnect it", async () => {
+    const { call, cards } = world({ accounts: [account("i1", "imap", { needsReconnect: true })] });
+    expect((await call("run_app_action", { app: "imap", action: "find_message", input: {} })).text).toContain("credential_id email");
+    expect(await call("connect_apps", { apps: [{ app: "imap" }] })).toMatchObject({ failed: true });
+    expect(cards()).toEqual([]);
+  });
+
   it("an app that needs no sign-in is found as connected, and needs no card", async () => {
     const { call, cards } = world();
     expect(JSON.parse((await call("find_app_actions", { query: "headlines" })).text)[0]).toMatchObject({ app: "headlines", connected: true });

@@ -9,10 +9,12 @@ import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
 import { ConnectorCard } from "./ConnectorCard";
+import { connectAppsState } from "./connect-apps/open";
 
 const field = (name: string, kind = "text") => ({ name, label: name, kind, required: true });
 const listings = [
-  { id: "imap", label: "IMAP", about: "", categories: [], ways: [{ kind: "key", fields: [field("host"), field("username"), field("password", "secret")] }], actions: 1 },
+  { id: "desk", label: "Desk", about: "", categories: [], ways: [{ kind: "key", fields: [field("host"), field("username"), field("password", "secret")] }], actions: 1 },
+  { id: "imap", label: "IMAP", about: "", categories: [], ways: [{ kind: "key", fields: [] }], actions: 1 },
   { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
 ];
 let sent: Array<{ path: string; body: unknown }>, refuse: string | null, connected: ConnectedAccount[] | null, host: HTMLElement, root: Root;
@@ -28,7 +30,7 @@ beforeEach(() => {
     if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
     sent.push({ path, body: JSON.parse(String(init?.body)) });
     if (path.endsWith("/sign-in")) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
-    return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ account: { id: "a1", app: "imap", label: "shop", way: "key", connectedAt: 1 } });
+    return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ account: { id: "a1", app: "desk", label: "shop", way: "key", connectedAt: 1 } });
   });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -49,23 +51,30 @@ async function type(name: string, value: string) {
   });
 }
 
-it("takes a mailbox's server and password in the card, for the account the bot named", async () => {
-  await show("imap", "IMAP", { alias: "shop" });
+it("takes an app's own fields and key in the card, for the account the bot named", async () => {
+  await show("desk", "Desk", { alias: "shop" });
   expect(host.textContent).toContain("shop");
   expect(host.textContent).not.toMatch(/browser|sign in|connection page/i);
   await press("Connect");
-  await type("host", "imap.mailhost.example");
+  await type("host", "desk.example");
   await type("username", "ada@example.test");
   await type("password", "wrong");
-  refuse = "The mail server didn't take this password.";
+  refuse = "Desk didn't take this password.";
   await press("Connect");
   expect(host.querySelector("[role=alert]")?.textContent).toBe(refuse);
-  expect(host.querySelector<HTMLInputElement>("input[name=host]")!.value).toBe("imap.mailhost.example");
+  expect(host.querySelector<HTMLInputElement>("input[name=host]")!.value).toBe("desk.example");
   refuse = null;
   await type("password", "right");
   await press("Connect");
-  expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/imap/key", body: { label: "shop", values: { host: "imap.mailhost.example", username: "ada@example.test", password: "right" } } });
+  expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/desk/key", body: { label: "shop", values: { host: "desk.example", username: "ada@example.test", password: "right" } } });
   expect(host.querySelector("input")).toBeNull();
+});
+
+it("a card for IMAP leads to Tako's own Email, which took its place", async () => {
+  await show("imap", "IMAP");
+  expect(host.textContent).toContain("Tako's own Email does this now");
+  await press("Open Email");
+  expect(connectAppsState()).toMatchObject({ open: true, page: { kind: "detail", id: "email" } });
 });
 
 it("says that Gmail's sign-in opens in the browser", async () => {
