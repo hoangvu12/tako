@@ -8,6 +8,7 @@ import { normalizeCronSchedule, nextCronRuns } from "../../packages/shared/routi
 import { newId } from "./contracts.ts";
 import { UNDO_STALE, type DirectApply, type DirectApplyCheck } from "./direct-apply.ts";
 import { redactSecretsInText } from "./redact.ts";
+import type { ResolveRoutineRequestResult, UndoRoutineRequestResult } from "./routine-request-receipt.ts";
 import { appsInCode, MAX_CATCH_UP_MINUTES, runMinutesOf } from "../../packages/shared/routines.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import {
@@ -151,33 +152,6 @@ interface RoutineCardCopy {
   nextRunAt: number | null;
   tool: "schedule_routine" | "manage_routine";
 }
-
-export type ResolveRoutineRequestResult =
-  | { claimed: false; state: "not_found" }
-  | { claimed: true; state: "invalid"; error: string; status: number }
-  | { claimed: true; state: "already_settled"; behavior: string }
-  | { claimed: true; state: "denied" }
-  | {
-      claimed: true;
-      state: "applied";
-      action: RoutineRequestOperation["action"];
-      resultId: string;
-      settlementPending?: true;
-      message?: string;
-    };
-
-export type UndoRoutineRequestResult =
-  | { claimed: false }
-  | { claimed: true; state: "already_undone" }
-  | { claimed: true; state: "invalid"; error: string; status: number; stale?: true }
-  | {
-      claimed: true;
-      state: "undone";
-      action: RoutineRequestOperation["action"];
-      routineId: string;
-      restoredId?: string;
-      ownersBefore?: boolean;
-    };
 
 export class RoutineRequestError extends Error {
   readonly status: number;

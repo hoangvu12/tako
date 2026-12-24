@@ -30,7 +30,7 @@ import { failsLikeLastOutcome, outcomesNewestFirst } from "./routine-outcomes.ts
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
 import { attachmentPathsOf, attachmentsMalformed } from "./routine-attachments.ts";
 import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun } from "./routine-load.ts";
-import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
+import { endAway, pauseRoutines } from "./routine-away.ts"; import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
 import type { RoutineRequestCommit, RoutineChangeSource, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
 export type { RoutineRequestCommit, RoutineRequestReceipt } from "./routine-request-receipt.ts";
@@ -869,30 +869,18 @@ export class RoutineManager {
   }
 
   pauseAll(why: "away" | "asked"): void {
-    const paused = this.routines.filter((routine) => routine.enabled), ids = new Set(paused.map((routine) => routine.id));
-    if (this.unreadable || !paused.length) return;
-    const cancelled = this.runs.filter((run) => run.status === "queued" && ids.has(run.routineId));
-    this.commitMutation(() => {
-      for (const routine of paused) Object.assign(routine, { enabled: false, nextRunAt: null, updatedAt: Math.max(this.now(), routine.updatedAt + 1), ...(why === "away" ? { pausedAway: true as const } : {}) });
-      for (const run of cancelled) Object.assign(run, { status: "cancelled", attention: undefined, finishedAt: this.now(), error: "The routine was paused before this run started" } satisfies Partial<RoutineRun>);
-    });
-    for (const run of cancelled) this.emitRun(run);
-    for (const routine of paused) this.emitRoutine(routine);
+    if (this.unreadable || !this.routines.some((routine) => routine.enabled)) return;
+    let done: ReturnType<typeof pauseRoutines> | undefined;
+    this.commitMutation(() => { done = pauseRoutines(this.routines, this.runs, why, this.now()); });
+    for (const run of done!.cancelled) this.emitRun(run);
+    for (const routine of done!.paused) this.emitRoutine(routine);
   }
 
   endAway(then: "resume" | "leave"): void {
-    const stamped = this.routines.filter((routine) => routine.pausedAway);
-    if (!stamped.length) return;
-    this.commitMutation(() => {
-      for (const routine of stamped) {
-        delete routine.pausedAway;
-        if (then === "leave") continue;
-        const schedule = this.timedSchedule(routine.schedule, routine.id), at = initialOccurrence(schedule, this.now());
-        const over = schedule.type !== "limit_reset" && (at === null || (schedule.type === "once" && at <= this.now()));
-        if (!over) Object.assign(routine, { schedule, enabled: true, nextRunAt: at, updatedAt: Math.max(this.now(), routine.updatedAt + 1) });
-      }
-    });
-    for (const routine of stamped) this.emitRoutine(routine);
+    if (!this.routines.some((routine) => routine.pausedAway)) return;
+    let freed: Routine[] = [];
+    this.commitMutation(() => { freed = endAway(this.routines, then, this.now(), (routine) => this.timedSchedule(routine.schedule, routine.id)); });
+    for (const routine of freed) this.emitRoutine(routine);
   }
 
   /** Moves the next run to `until`: later only, or with `sooner` earlier only. */
