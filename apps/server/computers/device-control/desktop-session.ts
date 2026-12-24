@@ -16,6 +16,8 @@ function wholeFrame(line: string): Frame | null {
   try { return JSON.parse(line) as Frame; } catch { return null; }
 }
 
+const outcome = <T>({ content: [answer] }: DesktopAnswer) => JSON.parse(answer?.type === "text" ? answer.text : "{}") as { data?: T; error?: { message: string } };
+
 export const inWords = (text: string): DesktopAnswer => ({ content: [{ type: "text", text }], isError: true });
 
 function openServer(program: DesktopProgram, flags: string[] = []) {
@@ -68,16 +70,17 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
 export type DesktopSession = ReturnType<typeof openDesktopSession>;
 
 /** One agent-desktop session with the bot's name on its cursor. `--headed` counts for a whole tool server in 1.4.1, so the
- * real mouse and keyboard get a second server in the same session, where the first one's refs are valid. */
+ * real mouse and keyboard get a second server in the same session, where the first one's refs are valid. Where 1.4.1 can't
+ * draw the cursor, every action waits about 3 s for it as long as it is on. */
 export function openDesktopSession(program: DesktopProgram, bot: string) {
   const background = openServer(program);
   let headed: ReturnType<typeof openServer> | undefined;
   const started = (async () => {
-    const { content: [answer] } = await background.call("desktop_session_start", { cursor: true, no_trace: true });
-    const { ok, data, error } = JSON.parse(answer?.type === "text" ? answer.text : "{}") as { ok?: boolean; data?: { session_id: string }; error?: { message: string } };
-    if (!ok) throw new Error(error?.message ?? STOPPED_BY_ITSELF);
-    await background.call("desktop_cursor_overlay_enable", { label: bot });
-    return data!.session_id;
+    const { data: opened, error } = outcome<{ session_id: string }>(await background.call("desktop_session_start", { no_trace: true }));
+    if (!opened) throw new Error(error?.message ?? STOPPED_BY_ITSELF);
+    const { data: cursor } = outcome<{ rendered: boolean }>(await background.call("desktop_cursor_overlay_enable", { label: bot }));
+    if (!cursor?.rendered) await background.call("desktop_cursor_overlay_disable", {});
+    return opened.session_id;
   })();
   started.catch(() => {});
 
