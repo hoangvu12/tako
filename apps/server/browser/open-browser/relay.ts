@@ -74,7 +74,7 @@ async function serve({ browser, instance, userAgent }: z.output<typeof hello>): 
 const extension = new NativeMessages(process.stdin, process.stdout, (message) => {
   if (message.hello) void serve(hello.parse(message.hello));
   else if (message.ping) extension.send({ pong: message.ping });
-  else connections.get(message.c as number)?.fromBrowser(message.m as BrowserAnswer | BrowserEvent);
+  else for (const id of message.to as number[]) connections.get(id)?.fromBrowser(message.m as BrowserAnswer | BrowserEvent);
 });
 
 process.stdin.on("end", () => {

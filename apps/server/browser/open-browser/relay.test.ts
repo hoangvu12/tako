@@ -37,7 +37,7 @@ async function openBrowserIn(folder: string) {
     received.push(command);
     const result = command.method === "Target.getTargets" ? { targetInfos: [{ targetId: `tab of ${command.bot}`, type: "page" }] }
       : command.method === "Target.attachToTarget" ? { sessionId: command.params.targetId } : {};
-    extension.send({ c: message.c, m: { id: command.id, result } });
+    extension.send({ to: [message.c], m: { id: command.id, result } });
   });
   const close = async () => {
     if (relay.exitCode !== null) return;
@@ -47,7 +47,7 @@ async function openBrowserIn(folder: string) {
   cleanups.push(close);
   extension.send({ hello: { browser: "chrome", instance: "profile1", userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
   while (!openBrowsers(folder).length) await sleep(20);
-  return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ c: 1, m: message }), close };
+  return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ to: [1], m: message }), close };
 }
 
 async function connect(address: string) {

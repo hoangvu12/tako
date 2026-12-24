@@ -7,7 +7,7 @@ import { BrowserLive } from "../../browser-live.ts";
 import { relayCommand, relayDevTools, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
-import { connectCdp, type Cdp } from "../../browser-sites.ts";
+import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
 import { uploadableFiles } from "../../browser-upload.ts";
 import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
@@ -31,9 +31,24 @@ const NOT_THERE = "The bot isn't working in this browser now.";
 class NothingRan extends Error {}
 
 interface Engine { spec: BrowserSpawnSpec; tabs: Cdp }
-interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean }
+interface Work { chat: string; session: string; engine: Promise<Engine>; began: boolean; downloads: ReturnType<typeof downloadsOf> }
 
 const shortHash = (text: string, length: number) => createHash("sha256").update(text).digest("hex").slice(0, length);
+
+/** What a chat's tabs download, for the chat's next answer. */
+function downloadsOf() {
+  const running = new Map<unknown, unknown>();
+  const ended: string[] = [];
+  return {
+    hear({ method, params = {} }: CdpEvent): void {
+      if (method === "Browser.downloadWillBegin") running.set(params.guid, params.suggestedFilename);
+      if (method !== "Browser.downloadProgress" || params.state === "inProgress") return;
+      ended.push(params.filePath ? `Downloaded on this computer: ${params.filePath}. attach_file gives it to the person.` : `The download of ${running.get(params.guid)} didn't finish.`);
+      running.delete(params.guid);
+    },
+    news: () => [...ended.splice(0), ...[...running.values()].map((name) => `${name} is still downloading.`)],
+  };
+}
 
 /** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
  * extension's relay. */
@@ -76,9 +91,17 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
     });
     await prepareBrowserSessionState(program.binaryPath, work.session, { env: spec.env, persistent: false });
     const tabs = await connectCdp(address, CONNECT_MS, {
-      event: ({ method }) => { if (method === "Tako.stopped") tellStopped([work.chat]); },
+      event: (event) => {
+        if (event.method === "Tako.stopped") tellStopped([work.chat]);
+        work.downloads.hear(event);
+      },
       closed: () => void letGo(work),
     });
+    try { await tabs.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }); }
+    catch (error) {
+      tabs.close();
+      throw error;
+    }
     return { spec, tabs };
   }
 
@@ -86,7 +109,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
     const session = sessionOf(chat);
     const known = works.get(session);
     if (known) return known;
-    const work = { chat, session, began: false } as Work;
+    const work = { chat, session, began: false, downloads: downloadsOf() } as Work;
     work.engine = start(work, botName);
     works.set(session, work);
     work.engine.catch(() => { if (works.get(session) === work) works.delete(session); });
@@ -126,7 +149,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
       if ("error" in files) return inWords(files.error);
     }
     const work = workOf(chat, botName);
-    const engine = await work.engine;
+    const engine = await work.engine.catch((error: Error) => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); });
     if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
     if (tool === CLOSE_TOOL) {
       await closeChat(chat);
@@ -135,7 +158,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
     work.began = true;
     const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: args }, () => signal.throwIfAborted());
     const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
-    return { content, isError: isError === true };
+    return { content: [...content, ...work.downloads.news().map((text) => ({ type: "text" as const, text }))], isError: isError === true };
   }
 
   const deviceBrowser: DeviceBrowser = {

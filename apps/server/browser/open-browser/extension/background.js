@@ -106,12 +106,12 @@ function browserName() {
   return "chromium";
 }
 
-function send(connection, message) {
-  port?.postMessage({ c: connection, m: message });
+function send(to, message) {
+  if (to.length > 0) port?.postMessage({ to, m: message });
 }
 
 function tellEveryone(message) {
-  for (const connection of connections.keys()) send(connection, message);
+  send([...connections.keys()], message);
 }
 
 function fromRelay(envelope) {
@@ -134,9 +134,9 @@ async function answer(connection, message) {
   }
   await restored;
   try {
-    send(connection, { id: message.id, result: (await run(connection, message)) ?? {} });
+    send([connection], { id: message.id, result: (await run(connection, message)) ?? {} });
   } catch (error) {
-    send(connection, { id: message.id, error: { code: error.code ?? FAILED, message: errorText(error) } });
+    send([connection], { id: message.id, error: { code: error.code ?? FAILED, message: errorText(error) } });
   }
 }
 
@@ -360,9 +360,7 @@ function letGo(targetId, reason) {
 }
 
 function forward(targetId, message) {
-  for (const [connection, { targets }] of connections) {
-    if (targets.has(targetId)) send(connection, message);
-  }
+  send([...connections].filter(([, { targets }]) => targets.has(targetId)).map(([connection]) => connection), message);
 }
 
 chrome.debugger.onEvent.addListener(({ targetId, sessionId = targetId }, method, params = {}) => {
@@ -382,7 +380,7 @@ function stopBotIn(targetId) {
   for (const [connection, own] of connections) {
     if (own.bot !== bot || own.stopped) continue;
     own.stopped = true;
-    send(connection, { method: "Tako.stopped", params: {} });
+    send([connection], { method: "Tako.stopped", params: {} });
   }
 }
 
