@@ -410,13 +410,8 @@ function appliedText(r: Json, done: string, action: string, forOtherBot: boolean
   const detail = typeof r.detail === "string" && r.detail.trim() ? `\n\n${r.detail.trim()}` : "";
   const id = resultIdOf(r);
   const script = typeof r.scriptReturned !== "string" ? "" : r.scriptReturned
-    ? `
-
-The script ran once and works. It returned what is below, which counts as seen: runs wake you only for what is new after it. Tell the person now if it matters to them.
-${r.scriptReturned}`
-    : "
-
-The script ran once and works. It found nothing now; runs wake you once it does.";
+    ? `\n\nThe script ran once and works. It returned what is below, which counts as seen: runs wake you only for what is new after it. Tell the person now if it matters to them.\n${r.scriptReturned}`
+    : "\n\nThe script ran once and works. It found nothing now; runs wake you once it does.";
   const attention = r.settlementPending && typeof r.message === "string" ? `\n\nNeeds attention: ${r.message}`
     : jsonRecord(r.result) && typeof r.result.message === "string" ? `\n\nNeeds attention: ${r.result.message}` : "";
   return {

@@ -217,8 +217,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       lines.push("The routine's script already read the apps and found something new. What it returned now:", recordsText(from, reading.text!));
       if (kept.last) lines.push("What it returned at the last check, already dealt with:", recordsText(from, kept.last));
       lines.push("Work from this and read the apps again only for what is missing. If nothing in it matters for these instructions, send nothing.");
-      return lines.join("
-");
+      return lines.join("\n");
     }
     if (probe.kind === "script") {
       lines.push(reading.wake ? "The routine's script check asked for this run. What it printed:" : "The routine's script check printed something new. What it printed now:",
@@ -242,8 +241,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
     error,
     `If the script is at fault (a renamed column, an answer in another shape), save a mended one: trigger action=update, trigger_id "${routine.id}", check {"kind":"apps","code":"..."}. If the app is signed out or away, leave the script as it is. The script:`,
     recordsText("the routine's own script", code),
-  ].join("
-");
+  ].join("\n");
 
   const checks: RoutineChecks & { startFrom(routine: Routine, output: string): void } = {
     startFrom(routine, output) {
