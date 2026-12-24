@@ -2804,7 +2804,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           withdrawNotifications(frame.ids);
           break;
         case "lists.stale":
-          for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
+          if (frame.chats) { publishMissedFrames(); void hydrate(); }
+          else for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           void refreshInbox();
           refreshNeedsYou();
           break;

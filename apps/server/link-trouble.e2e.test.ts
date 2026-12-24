@@ -76,6 +76,31 @@ describe("a connected device that does not answer", () => {
     }
   }, 90_000);
 
+  it("has the app read its chats again when it could not be heard while a bot there answered", async () => {
+    const isListening = ({ route }: LinkRequest) => route === "app-events";
+    const said = async (server: LinkedServer) => (await api(server, "GET", `threads/${scout.threadId}/messages?limit=200`)).messages as Array<{ id: string; role: string; kind: string }>;
+    const live = await openSse(`${home.url}/api/events`);
+    const release = toLaptop.answerInstead(isListening, { status: 503, error: "Not now." });
+    try {
+      toLaptop.passed.length = 0;
+      await expect.poll(() => toLaptop.passed.some((sent) => isListening(sent) && sent.ended), POLL).toBe(true);
+      const before = new Set((await said(laptop)).map(({ id }) => id));
+      expect((await api(laptop, "POST", `bots/${scout.id}/messages`, { text: "Said unheard", threadId: scout.threadId })).status).toBeLessThan(300);
+      const answer = await vi.waitFor(async () => {
+        const found = (await said(laptop)).find(({ id, role, kind }) => !before.has(id) && role === "bot" && kind === "text");
+        if (!found) throw new Error("Scout has not answered yet");
+        return found;
+      }, POLL);
+      live.frames.length = 0;
+      release();
+      await live.until((frame) => (frame.kind === "lists.stale" && frame.chats) || (frame.kind === "message" && frame.message.id === answer.id));
+      expect((await said(home)).map(({ id }) => id)).toContain(answer.id);
+    } finally {
+      release();
+      live.close();
+    }
+  }, 60_000);
+
   it("is named by every other merged read within seconds", async () => {
     const release = toLaptop.hold(appTraffic);
     try {

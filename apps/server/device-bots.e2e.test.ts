@@ -61,10 +61,15 @@ beforeAll(async () => {
   expect((await api(desktopD, "PUT", "/api/home", { home: desktopD.id })).status).toBe(200);
   writer = await newBot(desktopD, "Writer", "Team");
   scout = await newBot(serverA, "Scout", "Team");
-  await newBot(serverA, "Loner");
+  const loner = await newBot(serverA, "Loner");
   await vi.waitFor(async () => {
     if (!await bot(desktopD, scout.id) || !await bot(serverA, writer.id)) throw new Error("the two Devices do not list each other's bots yet");
   }, POLL);
+  const live = await openSse(`${desktopD.url}/api/events`);
+  await vi.waitFor(async () => {
+    await api(serverA, "PATCH", `/api/bots/${loner.id}`, { description: randomUUID() });
+    if (!live.frames.some((frame) => frame.kind === "bot" && frame.bot.deviceId === serverA.id)) throw new Error("desktop-d does not hear server-a yet");
+  }, POLL).finally(live.close);
 }, 120_000);
 
 afterAll(async () => {

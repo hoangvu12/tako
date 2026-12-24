@@ -89,9 +89,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     botOwner: (botId) => owners.bots.get(botId),
     hasBots: (deviceId) => remoteBots(index.lastRead()).some((bot) => bot.owner === deviceId),
   });
-  function listsStale(deviceId: string): void {
+  function listsStale(deviceId: string, missed: { chats?: true } = {}): void {
     automationsStale(deviceId);
-    broadcast({ kind: "lists.stale", [RELAYED_FIELD]: deviceId });
+    broadcast({ kind: "lists.stale", ...missed, [RELAYED_FIELD]: deviceId });
   }
   const automationsStale = (deviceId: string) => {
     broadcast({ kind: "automations.stale", [RELAYED_FIELD]: deviceId });
@@ -256,7 +256,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         reads.askSilentAgain(deviceId);
         if (answer.reset) {
           await automations.sync(deviceId);
-          listsStale(deviceId);
+          listsStale(deviceId, { chats: true });
           broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
         }
         for (const frame of answer.frames) relay(deviceId, frame.payload);
