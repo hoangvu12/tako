@@ -92,6 +92,13 @@ describe("the setup card under a new bot's greeting", () => {
     expect(renderOffer({ ...offered, setupOffer: undefined } as Message).html).toBe("");
   });
 
+  it("takes its place before the list of AIs has arrived", () => {
+    fixture.instances = [];
+    expect(renderOffer(offered).choices).toHaveLength(3);
+    const written = { id: "u1", role: "user", kind: "text", at: 2, text: "What's the weather?" } as Message;
+    expect(renderOffer(offered, [offered, written]).choices).toHaveLength(3);
+  });
+
   it("sends a pick's words, once, and puts the cursor in the message box", async () => {
     const view = renderOffer(offered);
     press(view.choices[1]);

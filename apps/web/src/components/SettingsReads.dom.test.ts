@@ -99,3 +99,15 @@ it.each([
   await show(createElement(StoragePane));
   expect(text()).toContain(`0 KB${where}`);
 });
+
+it("shows as many bots while it measures as the storage list had last time", async () => {
+  const files = (botId: string) => ({ botId, name: botId, ownFolder: null, chats: [] });
+  answers["/api/storage/bot-files"] = { folder: "/here", measuring: false, bots: [files("a"), files("b"), files("c")] };
+  await show(createElement(StoragePane));
+  act(() => root.unmount());
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  await show(createElement(StoragePane));
+  expect(document.querySelectorAll("[data-storage-waiting]")).toHaveLength(3);
+  expect(text()).toContain("Scratch files");
+});
