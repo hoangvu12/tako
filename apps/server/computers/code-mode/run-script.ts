@@ -89,7 +89,7 @@ export async function runScript(input: {
       } else if ("ask" in message) void take(message.step, message.ask);
       else resolve({ ...message.done, said: message.done.said && recordsText("your script on this computer", message.done.said) });
     });
-    worker.once("error", (error) => stop(`The script was stopped: ${error instanceof Error ? error.message : String(error)}`));
+    worker.once("error", (error) => stop(`The script was stopped: ${recordsText("your script on this computer", error instanceof Error ? error.message : String(error))}`));
   });
 
   clearTimeout(timer);

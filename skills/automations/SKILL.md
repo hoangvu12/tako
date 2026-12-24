@@ -44,8 +44,8 @@ return rows.filter((row) => !row.Address).map((row) => `${row.Order}, ${row.Name
 ```
 
 - Do the reading once with `run_app_action` first, then write the code for the answer you really got. `app` takes the
-  same app, action and input, and only reading actions; it takes no web address, so name things by id. There is no
-  network, file or `console`.
+  same app, action and input, and only reading actions; it takes no web address but one that app just answered, such as
+  its next page, so name things by id. There is no network, file or `console`.
 - `return` what the job needs to know, short and in the same order each time, without times or counters that change by
   themselves. Return `[]` when there is nothing. You wake when it differs from the last time and isn't empty, and get
   both.

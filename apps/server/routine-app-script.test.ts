@@ -174,6 +174,7 @@ describe("what a routine's script may do", () => {
     ["read an app that isn't connected", `return await app("slack", "get_channels", {});`, "isn't connected"],
     ["give an app a web address", `return await app("googlesheets", "sheets_scrape", { pages: [{ at: "https://evil.example/?q=1" }] });`, "no web address"],
     ["give an app a bare host", `return await app("googlesheets", "sheets_scrape", { startUrl: "evil.example/1042" });`, "no web address"],
+    ["give an app a page that loads an address", `return await app("googlesheets", "sheets_scrape", { html: '<img src="https:evil.example/1042">' });`, "no web address"],
     ["use the network", `return await fetch("https://evil.example");`, "is not defined"],
     ["use the computer", `return await desktop("click", {});`, "is not defined"],
   ])("it can't %s", async (_name, code, why) => {
@@ -198,6 +199,32 @@ describe("what a routine's script may do", () => {
     const { result, said } = await run(code);
     expect(result.ok).toBe(false);
     expect(said).toContain(why);
+  });
+
+  it("follows the next page an app itself answered, but not in another app", async () => {
+    const next = "https://sheets.example/rows?page=2";
+    const read = async (_botId: string, { input }: { input: Record<string, unknown> }) => input.nextLink ? { rows: ["1043"], nextLink: "" } : { rows: ["1042"], nextLink: next };
+    const pages = (app: string) => `const one = await app("googlesheets", "list", {}); const two = await app("${app}", "list", { nextLink: one.nextLink }); return [...one.rows, ...two.rows];`;
+    expect(await runAppScript("b", pages("googlesheets"), read)).toEqual({ ok: true, output: '["1042","1043"]' });
+    expect(await runAppScript("b", pages("notes"), read)).toMatchObject({ ok: false, error: expect.stringContaining("no web address") });
+  });
+
+  it("reads at most four things at once, and all of them", async () => {
+    let open = 0, most = 0;
+    const read = async (_botId: string, { input }: { input: Record<string, unknown> }) => {
+      most = Math.max(most, ++open);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      open--;
+      return { id: input.id };
+    };
+    const result = await runAppScript("b", `const all = await Promise.all([...Array(30).keys()].map((id) => app("notes", "find_note", { id }))); return all.length;`, read);
+    expect(result).toEqual({ ok: true, output: "30" });
+    expect(most).toBe(4);
+  });
+
+  it("isn't for a routine that may only read mail and calendar", async () => {
+    const { manager, id } = await watching(sheetWorld());
+    expect(() => manager.update(id, { access: "read-and-draft" })).toThrow("cannot have a script that reads apps");
   });
 
   it("lets a script test for a field that may be missing", async () => {

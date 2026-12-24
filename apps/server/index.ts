@@ -10882,7 +10882,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const request = parseTriggerRequest(rawTrigger, triggerKind); if (!request.ok) return json(res, 400, { error: request.error });
         const forBot = target.forBot, scriptGate = "proposal" in request && setsScript(request.proposal) ? scriptCheckGate(jobTurn(internalCapability, from), { unfenced: setsFullAccess(request.proposal) }) : null; if (scriptGate && "refused" in scriptGate) return json(res, 403, { error: scriptGate.refused });
         const appScript = "proposal" in request ? appScriptIn(request.proposal) : undefined, noScript = appScript === undefined ? null
-          : appScriptRefusal({ otherBot: Boolean(forBot), outside: fromOutside(fromThreadId) || cloudGuestDriven(fromThreadId), removed: routineOfRun(fromThreadId, (routine) => routine.scriptRemoved === true) });
+          : appScriptRefusal({ otherBot: Boolean(forBot) || !store.ownBot(from.id), outside: fromOutside(fromThreadId) || cloudGuestDriven(fromThreadId), removed: routineOfRun(fromThreadId, (routine) => routine.scriptRemoved === true) });
         if (noScript) return json(res, 403, { error: noScript });
         const persistence = proposalPersistence(from.id, fromThreadId, false);
         if (!persistence.ok) {
