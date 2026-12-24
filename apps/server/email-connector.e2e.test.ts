@@ -29,7 +29,7 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email end to end", () => {
   const dump = () => JSON.parse(readFileSync(join(home, "spawn.json"), "utf8")) as { mcpConfig: { mcpServers: Record<string, McpMount> }; argv: string[] };
 
   async function api(method: string, path: string, body?: unknown) {
-    const response = await fetch(`${base}${path}`, { method, headers: { origin: base, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(`${base}${path}`, { method, headers: { origin: base, "sec-fetch-site": "same-origin", ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await response.text();
     said.push(text);
     return { status: response.status, body: (() => { try { return JSON.parse(text); } catch { return null; } })() };
@@ -71,7 +71,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"], env: {
-      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", DUSK_DEV_TRUST_LOCAL_BROWSER: "1",
       PATH: process.env.PATH, HOME: home, DUSK_DATA_DIR: dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS,
     } });
     child.stdout?.on("data", (chunk) => { log += chunk; });

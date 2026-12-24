@@ -3,13 +3,15 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { createCardSealer } from "../../../server/card-seal.ts";
+import type { CardSealKey, SealedCardSecret, SealPurpose } from "../../../../packages/shared/saved-secrets";
 import { emailSealTarget, type EmailStatus } from "../../../../packages/shared/email";
 import { setLocale } from "@/lib/i18n";
 import { EmailCard } from "./EmailCard";
 import { useMailboxes } from "./connect-apps/use-mailboxes";
 
 const PASSWORD = "fake mailbox password ";
+interface Sealer { publicKey(): CardSealKey; openValues(sealed: SealedCardSecret, purpose: SealPurpose, target: readonly string[], fields: readonly string[]): Promise<Record<string, string>> }
+const { createCardSealer } = await import(/* @vite-ignore */ new URL("../../../server/card-seal.ts", import.meta.url).href) as { createCardSealer(): Sealer };
 const sealer = createCardSealer();
 let sent: Array<Record<string, unknown>>, status: EmailStatus, host: HTMLElement, root: Root;
 
@@ -65,5 +67,5 @@ it("connects a mailbox in the phone app: asks for the server only when it can't 
   expect(JSON.stringify(sent)).not.toContain(PASSWORD);
   const { sealed, ...mailbox } = sent.at(-1)!;
   expect(mailbox).toEqual({ address: "me@shop.example", imapHost: "imap.shop.example" });
-  expect(await sealer.openValues(sealed as never, "email.connect", emailSealTarget(mailbox as never), ["password"])).toEqual({ password: PASSWORD });
+  expect(await sealer.openValues(sealed as SealedCardSecret, "email.connect", emailSealTarget(mailbox as never), ["password"])).toEqual({ password: PASSWORD });
 });

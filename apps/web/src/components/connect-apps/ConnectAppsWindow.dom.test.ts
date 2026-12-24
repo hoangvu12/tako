@@ -650,7 +650,7 @@ describe("IMAP, which Tako's own Email took the place of", () => {
     expect(appRow("imap").textContent).toContain("Shop mail");
     await press("Open IMAP");
     expect(dialog().textContent).toContain("Tako's own Email does this now");
-    expect(button("Add another account")).toBeUndefined();
+    expect(dialog().textContent).not.toContain("Add another account");
     await press("Disconnect Shop mail from IMAP");
     await press("Disconnect Shop mail from IMAP");
     expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_imap", body: {} }]);
