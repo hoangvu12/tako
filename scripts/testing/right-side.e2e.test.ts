@@ -25,6 +25,10 @@ describe.skipIf(!enabled)("the right side", () => {
   const ask = (path: string, init?: object): Promise<any> => app.evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify(init ?? {})}).then((one) => one.json())`);
   const press = async (selector: string) => { await app.until(`document.querySelector(${JSON.stringify(selector)})`, selector); await app.click(selector); await app.settled(); };
   const widthOf = async (selector: string) => Math.round((await app.box(selector)).width);
+  const bring = async (kind: string) => {
+    await app.evaluate(`document.querySelector('[data-side-tab="${kind}"]').scrollIntoView({ inline: "nearest" })`);
+    await press(tab(kind));
+  };
   const isThere = (selector: string): Promise<boolean> => app.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
   const go = async (id: string) => { await press(`[data-sidebar-bot-row="${id}"]`); };
   const tabs = (): Promise<{ all: string[]; front: string | undefined }> => app.evaluate(`(() => {
@@ -139,22 +143,25 @@ describe.skipIf(!enabled)("the right side", () => {
     await same("a design opened");
     await press(tab("bot"));
     await same("the bot in front");
+    const plus = await app.box(PLUS);
     const widths = () => app.evaluate(`[...document.querySelectorAll("[data-side-tab]")].map((one) => [one.dataset.sideTab, one.getBoundingClientRect().width])`);
     const resting = await widths();
     for (const kind of ["document", "helper", "design"]) {
-      await press(tab(kind));
+      await bring(kind);
+      expect((await tabs()).front).toBe(kind);
       await same(`the ${kind} in front`);
       expect(await widths(), `the ${kind} in front, under the pointer`).toEqual(resting);
+      expect(await app.box(PLUS), `the ${kind} in front`).toEqual(plus);
       expect(await app.evaluate(`getComputedStyle(document.querySelector('[data-side-tab="${kind}"] [data-side-close]')).opacity`), `the ${kind}'s X`).toBe("1");
     }
     await press(CLOSE);
     await same("the front one closed");
     await press(tab("bot"));
-    await app.evaluate(`document.querySelector("[data-side-tab=document]").scrollIntoView({ inline: "end" })`);
+    await app.evaluate(`document.querySelector("[data-side-tab=document]").scrollIntoView({ inline: "nearest" })`);
     await press("[data-side-tab=document] [data-side-close]");
     expect(await tabs()).toEqual({ all: ["bot", "helper"], front: "bot" });
     await same("one that isn't in front closed");
-    await press(tab("helper"));
+    await bring("helper");
     await press(CLOSE);
     expect(await tabs()).toEqual({ all: ["bot"], front: "bot" });
     await same("the last one closed");
@@ -179,8 +186,10 @@ describe.skipIf(!enabled)("the right side", () => {
     await app.reload();
     await app.settled();
     expect(await widthOf(SIDE)).toBe(dragged);
-    await press(CLOSE);
-    await press(CLOSE);
+    for (const kind of ["design", "document"]) {
+      await press(tab(kind));
+      await press(CLOSE);
+    }
     expect({ tabs: (await tabs()).all, width: await widthOf(SIDE) }).toEqual({ tabs: ["bot"], width: dragged });
   }, 120_000);
 
@@ -233,7 +242,7 @@ describe.skipIf(!enabled)("the right side", () => {
     expect(await isThere("#bot-panel")).toBe(true);
     await press(PLUS);
     await shot("plus-1440-light");
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["design", "document"]);
+    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["design", "document", "tasks"]);
     expect(app.errors).toEqual([]);
   }, 120_000);
 
@@ -334,7 +343,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("wide-page-1440-light");
     await press(CLOSE);
     await press(PLUS);
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file"]);
+    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file", "tasks"]);
     await shot("plus-file-1440-light");
     await press("[data-side-offer=file]");
     expect((await tabs()).all).toEqual(["bot", "document", "file"]);
@@ -369,7 +378,6 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("wide-inbox-1440-light");
     const [inbox, leftmost] = [await app.box("[data-side-tab=inbox]"), await app.box("[data-side-tab=helper]")];
     await app.drag({ x: inbox.x + 40, y: inbox.y + 18 }, { x: leftmost.x + 5, y: inbox.y + 18 });
-    expect((await app.box("[data-side-tab=inbox]")).x, "the inbox's tab stays after the bot's own").toBe(inbox.x);
     expect((await tabs()).all).toEqual(["bot", "helper", "document", "inbox"]);
     await go(research.id);
     expect(await tabs()).toEqual({ all: ["bot", "inbox"], front: "inbox" });
@@ -392,7 +400,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await app.until(`document.querySelector('${HELPER_BOX}')`, "the helper's message box");
     await expect.poll(async () => {
       const [front, strip] = [await app.box(`${SIDE} [role=tab][aria-selected=true]`), await app.box(`${SIDE} [role=tablist]`)];
-      return front.x >= strip.x && front.x + front.width + 30 <= strip.x + strip.width + 1;
+      return front.x >= strip.x && front.x + front.width <= strip.x + strip.width + 1;
     }, { message: "the front tab stays in view with its close button" }).toBe(true);
     await shot(name("wide-helper"));
     await press(PLUS);

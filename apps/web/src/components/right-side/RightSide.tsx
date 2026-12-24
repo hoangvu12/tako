@@ -24,7 +24,7 @@ export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefin
   const { state, dispatch } = useStore();
   const side = state.rightSide ?? emptyRightSide;
   const front = frontTab(side, chatId);
-  const tabs = openTabs(side, chatId).filter((tab) => bot || loading || tab.kind !== "bot");
+  const tabs = loading ? [] : openTabs(side, chatId).filter((tab) => bot || tab.kind !== "bot");
   const expanded = sideExpanded(side, chatId);
   const Draw = front && kindOf(front).Draw;
   useEffect(() => {
@@ -41,7 +41,7 @@ export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefin
   }, [expanded, dispatch]);
   return (
     <aside id={RIGHT_SIDE_ID} aria-label={t("side.label")} className="flex h-full w-full min-w-0 flex-col bg-app text-ink">
-      <Strip tabs={tabs} front={front} bot={bot} chatId={chatId} expanded={expanded} />
+      <Strip tabs={tabs} front={front} bot={bot} loading={loading} chatId={chatId} expanded={expanded} />
       <div role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1">
         {front?.kind === "bot" && !bot ? <PanelPlaceholder />
           : front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot} /> : bot && <NewPage bot={bot} />}
@@ -50,7 +50,7 @@ export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefin
   );
 }
 
-function Strip({ tabs, front, bot, chatId, expanded }: { tabs: SideTab[]; front: SideTab | undefined; bot: Bot | undefined; chatId: string; expanded: boolean }) {
+function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[]; front: SideTab | undefined; bot: Bot | undefined; loading: boolean; chatId: string; expanded: boolean }) {
   const { dispatch } = useStore();
   const { dragProps, noDragStyle } = useCaptionChrome();
   const phoneWidth = useMediaQuery(PHONE_LAYOUT);
@@ -85,7 +85,8 @@ function Strip({ tabs, front, bot, chatId, expanded }: { tabs: SideTab[]; front:
           [...event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")][tabs.indexOf(next)]?.focus();
         }}
       >
-        {tabs.filter((tab) => tab.kind === "bot").map((tab) => (bot ? <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} /> : <LoadingPill key="bot" />))}
+        {loading && <LoadingPill />}
+        {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} />)}
         <div ref={list} role="presentation" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] empty:hidden">
           <MovablePills tabs={own} bot={bot} frontId={frontId} />
           <MovablePills tabs={apps} bot={bot} frontId={frontId} />
@@ -93,13 +94,15 @@ function Strip({ tabs, front, bot, chatId, expanded }: { tabs: SideTab[]; front:
       </div>
       {bot && <PlusButton isFront={!front} />}
       <div style={noDragStyle} className="ms-auto flex shrink-0 items-center gap-2">
-        {front?.kind === "bot" && bot && !bot.fromIndex && !window.duskDesktop?.remoteClient?.active && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
-        {front && kindOf(front).expands(front) && (
-          <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
-            onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} className={cn(roundButtonCls, "max-md:hidden")}>
-            {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
-          </button>
-        )}
+        <div className="flex w-9">
+          {front?.kind === "bot" && bot && !bot.fromIndex && !window.duskDesktop?.remoteClient?.active && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
+          {front && kindOf(front).expands(front) && (
+            <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
+              onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} className={cn(roundButtonCls, "max-md:hidden")}>
+              {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+            </button>
+          )}
+        </div>
         <button type="button" data-side-hide aria-label={hideLabel} title={hideLabel} onClick={() => dispatch({ type: "closeSide", chatId })} className={roundButtonCls}>
           {phoneWidth ? <ChevronRight size={14} aria-hidden="true" /> : <PanelRight size={16} aria-hidden="true" />}
         </button>
@@ -165,16 +168,16 @@ function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFro
       >
         {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
           : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
-        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)]" : "max-w-[min(180px,18cqw)] @max-[416px]:sr-only")}>{title}</span>
+        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)]" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
       </button>
       {closes && (
         <button type="button" data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close}
-          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", isFront && "touch:pointer-events-auto touch:opacity-100")}>
+          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", !isFront && "touch:hidden")}>
           <X size={12} aria-hidden="true" />
         </button>
       )}
       {isWorking && (
-        <span className={cn("pointer-events-none absolute end-2.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0", isFront && "touch:opacity-0")}>
+        <span className={cn("pointer-events-none absolute end-2.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
           <Loader2 size={12} role="img" aria-label={t("chat.activity.working")} className="motion-safe:animate-spin" />
         </span>
       )}
