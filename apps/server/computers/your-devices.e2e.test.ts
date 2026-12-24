@@ -1,17 +1,18 @@
 // A bot at home works on another of the person's devices: two real servers over the device link, with a stand-in for the app
 // and for agent-desktop on each.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
-import type { WireBot } from "../../../packages/shared/wire.ts";
+import type { WireBot, WireMessage } from "../../../packages/shared/wire.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
 import { askMountedComputer } from "../testing/mounted-computer.ts";
+import { agentsEnv } from "../testing/mounted-mcp.ts";
 import { soon } from "../testing/scripted-bots.ts";
 import { answerYourComputer, openYourComputerCard } from "../testing/your-computer.ts";
 
@@ -58,12 +59,13 @@ async function botOn(device: LinkedServer, name: string): Promise<Bot> {
   writeFileSync(choices, JSON.stringify({ ...(existsSync(choices) ? JSON.parse(readFileSync(choices, "utf8")) : {}), [`${bot.id} ${bot.threadId}`]: device.id }));
   return bot;
 }
-async function turn(bot: Bot, text: string): Promise<Computer> {
+async function mountedFor(bot: Bot, text: string): Promise<Record<string, any>> {
   expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
   const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers;
   await soon(() => Boolean(mounted())).toEqual(true);
-  return mounted()!.computer;
+  return mounted()!;
 }
+const turn = async (bot: Bot, text: string): Promise<Computer> => (await mountedFor(bot, text)).computer;
 async function endTurn(bot: Bot): Promise<void> {
   expect((await api(home, "POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
   await soon(async () => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.tasks!.find((task) => task.threadId === bot.threadId)!.busy ?? false).toEqual(false);
@@ -159,6 +161,39 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await waiting;
     await soon(() => tools(desk).slice(-2)).toEqual(["cancelled desktop_wait", "desktop_session_end"]);
     await soon(() => shown(desk).map((told) => Object.keys(told)[0])).toEqual(["begin", "end", "done"]);
+  });
+
+  it("attaches a file it saved there in this turn, and no other file of the person's", async () => {
+    const bot = await botOn(desk, "Ira");
+    const mounted = await mountedFor(bot, "Send me the report from my computer");
+    // Both servers read one disk here. The home never attaches from its own data folder, so these can only come from the other one.
+    const file = (folder: string, name: string) => {
+      const path = join(home.dataDir, folder, name);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, `what ${name} says`);
+      return path;
+    };
+    const report = file("Documents", "Báo cáo 100%.txt"), older = file("Documents", "older.txt"), hidden = file(".private", "key.txt");
+    utimesSync(older, new Date(), new Date(Date.now() - 3_600_000));
+    const { DUSK_HARNESS_URL, DUSK_COMMS_TOKEN } = agentsEnv(mounted.agents);
+    const attach = async (path: string) => {
+      const response = await fetch(`${DUSK_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ path: pathToFileURL(path).href }) });
+      return await response.json() as { name?: string; error?: string };
+    };
+    expect((await attach(report)).error).toContain("can't be attached");
+    const click = call(mounted.computer, CLICK);
+    await answerYourComputer(home.url, bot.threadId);
+    await click;
+    expect((await attach(report)).name).toBe("Báo cáo 100%.txt");
+    const { messages } = (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body as { messages: WireMessage[] };
+    const [sent] = messages.flatMap(({ attachments = [] }) => attachments);
+    expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
+    expect((await attach(older)).error).toContain("was not saved during this turn");
+    expect((await attach(hidden)).error).toContain("files in hidden folders");
+    pressStop(desk);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
+    expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
+    await endTurn(bot);
   });
 
   it("follows what the person set for it on that device, which only a person can change", async () => {

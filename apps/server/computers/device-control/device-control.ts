@@ -8,6 +8,7 @@ import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import type { DeviceCall, DeviceControl } from "../device-computers.ts";
 import type { ComputerApp } from "./computer-app.ts";
+import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
 import { DESKTOP_TOOLS, programCall, programTool } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
@@ -78,7 +79,7 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
   /** agent-desktop on this device; null where the app brings none */
   program: Pick<DesktopProgram, "command" | "args" | "env"> | null;
   dataDir: string;
-}): DeviceControl {
+}): DeviceControl & { saveFile: ReturnType<typeof deviceFiles> } {
   const permissions = computerPermissions(dataDir);
   const kept = keptSessions(`tako-${link.id}`);
   const program = deps.program && { ...deps.program, realMouse: "asked" as const, sessionName: kept.name, forget: kept.forget };
@@ -264,6 +265,7 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
       permissions.change(bot, may);
       return viewHere();
     },
+    saveFile: deviceFiles({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
     turnOver(deviceId, turn) {
       const over = deviceId === link.id ? endTurnHere(turn, link.id) : link.call(deviceId, endTurnRoute, turn);
       over.catch(inTheLog);

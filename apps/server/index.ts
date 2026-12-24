@@ -8849,7 +8849,19 @@ function messageFileRootsForThread(senderId: string, threadId: string): string[]
   });
 }
 
+/** A path that isn't one of the turn's own files here may be one the bot saved on the person's device it works on. */
 async function saveTurnFile(capability: InternalCapability, botId: string, path: string, name?: string): Promise<SavedBotAttachment> {
+  const using = deviceComputers.inUse(capability.threadId);
+  try {
+    return await saveOwnFile(capability, botId, path, name);
+  } catch (error) {
+    const { status, code } = error as { status?: number; code?: string };
+    if (!using || (status !== 404 && code !== "outside_workspace")) throw error;
+    return deviceControl.saveFile(using.deviceId, { bot: botId, chat: capability.threadId, turn: capability.generation, path, turnMs: Date.now() - (capability.turnStartedAt ?? Date.now()) }, name);
+  }
+}
+
+async function saveOwnFile(capability: InternalCapability, botId: string, path: string, name?: string): Promise<SavedBotAttachment> {
   const vm = await attachmentVmForTurn(capability);
   const saved = await withVpsGuestFile(async () => vm ? undefined : vpsTurnFiles(capability), path, (vpsGuest) => saveBotAttachment({
     path, name,
