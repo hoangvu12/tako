@@ -38,6 +38,8 @@ export interface BotConnectionDeps {
   userAgent: string;
   toBot(message: object): void;
   toBrowser(command: object): void;
+  /** Ends this connection after what was sent to the bot. */
+  end(): void;
   /** Ends every connection of the bot, whatever its program is waiting for on them. */
   endAll(): void;
 }
@@ -76,7 +78,11 @@ export class BotConnection {
     }
     const { bot, ...event } = message;
     if (event.method.startsWith("Browser.download")) return this.#downloads.browserReported(event);
-    if (event.method === "Tako.stopped") return this.#deps.toBot(event);
+    if (event.method === "Tako.stopped") {
+      this.#deps.toBot(event);
+      // agent-browser 0.45.1 gives up a wait when its connection ends, but not when only the page is detached.
+      return this.#deps.end();
+    }
     if (bot !== undefined) {
       if (bot !== this.#deps.bot.id) return;
       this.#deps.toBot(event);

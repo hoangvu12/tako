@@ -130,6 +130,18 @@ it("ends all of a bot's connections when one of them closes the browser, and no 
   expect((await other.call("Browser.getVersion")).result).toMatchObject({ product: "Chrome/159.0.0.0" });
 });
 
+it("ends a bot's connection when the person stops the bot in their browser", async () => {
+  const { address, tell } = await openBrowserIn(folderForAddresses());
+  const { call, events, socket } = await connect(botAddress(address, PAINTER));
+  const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+  const ended = once(socket, "close");
+
+  tell({ method: "Tako.stopped", params: {} });
+  tell({ method: "Target.detachedFromTarget", params: { sessionId, reason: "canceled_by_user" } });
+  await ended;
+  expect(events).toEqual([{ method: "Tako.stopped", params: {} }]);
+});
+
 it("attaches a bot's tabs, open ones and new ones, to a connection that asks for it", async () => {
   const { address, tell } = await openBrowserIn(folderForAddresses());
   const { call, events } = await connect(botAddress(address, PAINTER));

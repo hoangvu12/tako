@@ -56,7 +56,7 @@ async function serve({ browser, instance, userAgent }: z.output<typeof hello>): 
     sockets.handleUpgrade(request, socket, head, (ws) => {
       const id = ++lastConnection;
       const connection = new BotConnection({
-        bot, userAgent, toBot: (message) => ws.send(JSON.stringify(message)), toBrowser: (command) => extension.sendCommand(id, command),
+        bot, userAgent, toBot: (message) => ws.send(JSON.stringify(message)), toBrowser: (command) => extension.sendCommand(id, command), end: () => ws.close(),
         endAll: () => { for (const other of connections.values()) if (other.bot === bot.id) other.ws.terminate(); },
       });
       connections.set(id, { bot: bot.id, ws, connection });
