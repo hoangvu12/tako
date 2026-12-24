@@ -10046,7 +10046,10 @@ const nameOnDevices = (kind: NamedKind, id: string): string | undefined => {
 const settingsCards = createSettingsCards({ answer: answerAs.answer, nameOf: nameOnDevices });
 const withStoredAvatar = createAvatarFile({
   answer: answerAs.answer,
-  mainThreadOf: (botId) => store.bot(botId)?.threadId ?? deviceBots.index.lastRead()?.bots.find((bot) => bot.id === botId)?.threadId,
+  mainThreadOf: (botId) => {
+    const thread = store.bot(botId)?.threadId ?? deviceBots.index.lastRead()?.bots.find((bot) => bot.id === botId)?.threadId;
+    return typeof thread === "string" ? thread : undefined;
+  },
   chatImages: (threadId) => store.activePath(threadId).flatMap(messageImageNames),
 });
 const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, nameOf: nameOnDevices,
