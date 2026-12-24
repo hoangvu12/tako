@@ -28,8 +28,11 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 - A watch for something that happens once ("tell me when the new model ships") ends after it reports, and Tako
   ends it after 30 days if it never happens. A watch for something that can happen again (a price, a feed, "every
   time") keeps running after it reports, unless they asked for one alert.
-- An app event puts who or what it is about in `filter`, and the judgement ("only if it is about an order") in the
-  instructions.
+- Something that happens in a connected app (a new email, a pull request, a failed payment) is `when=app_event`. Find it with
+  `find_app_actions` and `events` true, then read its settings with `read_app_action` and `event`. Put who or what it is
+  about in `filter`, and the judgement ("only if it is about an order") in the instructions. The answer says how soon it
+  starts; tell the person that, never something faster. An app that only calls an address needs a script beside the event
+  (`check` with kind `apps`).
 
 ## A script that reads apps first
 When a routine watches connected apps for something new, `check` with kind `apps` and `code` reads them before the AI

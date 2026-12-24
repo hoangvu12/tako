@@ -24,6 +24,8 @@ export interface Automation {
   instructions: string;
   enabled: boolean;
   schedule?: RoutineSchedule;
+  /** The app event that starts it: "When a pull request opens". */
+  startsWhen?: string;
   eventTypes?: string[];
   nextRunAt: number | null;
   /** This automation's runs, newest first. */
@@ -53,7 +55,7 @@ export function automationsFrom(sources: { routines: readonly Routine[]; webhook
   return [
     ...sources.routines.map((routine): Automation => ({
       kind: "schedule", id: routine.id, name: routine.name, botId: routine.botId, instructions: routine.prompt, enabled: routine.enabled,
-      schedule: routine.schedule, nextRunAt: routine.enabled ? routine.nextRunAt : null, runs: runsOf(routine.id, addressOf.get(routine.id)),
+      schedule: routine.schedule, ...(routine.probe?.event ? { startsWhen: routine.probe.event.says } : {}), nextRunAt: routine.enabled && !routine.probe?.event ? routine.nextRunAt : null, runs: runsOf(routine.id, addressOf.get(routine.id)),
       ...(addressOf.has(routine.id) ? { addressId: addressOf.get(routine.id)! } : {}),
       ...(routine.checkedAt !== undefined ? { checkedAt: routine.checkedAt } : {}), ...(routine.checkTrouble ? { checkTrouble: routine.checkTrouble } : {}),
       ...(routine.access === "read-and-draft" ? { readsAndDrafts: true } : {}),
@@ -255,10 +257,10 @@ export function sourcePhrase(name: string): string {
 }
 
 /** "Every weekday at 9 AM, Scout sends you a summary of your inbox"; "When your sales form sends something, Scout drafts…". */
-export function automationSentence(automation: Pick<Automation, "kind" | "name" | "instructions" | "schedule">, botName: string): string {
+export function automationSentence(automation: Pick<Automation, "kind" | "name" | "instructions" | "schedule" | "startsWhen">, botName: string): string {
   const does = doesPhrase(automation.instructions);
   if (automation.kind === "schedule" && automation.schedule) {
-    return t("automations.sentence.schedule", { when: plainWhen(automation.schedule), bot: botName, does });
+    return t("automations.sentence.schedule", { when: automation.startsWhen ?? plainWhen(automation.schedule), bot: botName, does });
   }
   return t("automations.sentence.app", { source: sourcePhrase(automation.name), bot: botName, does });
 }

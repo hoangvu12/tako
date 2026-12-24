@@ -733,7 +733,7 @@ describe("agents-proxy MCP surface", () => {
     expect(create.inputSchema.required).toEqual(["action"]);
     expect(create.inputSchema.properties.action.enum).toEqual(["create", "update", "pause", "resume", "run_now", "note", "fail", "again"]);
     expect(Object.keys(create.inputSchema.properties)).not.toContain("changes");
-    expect(create.inputSchema.properties.when.enum).toEqual(["schedule", "webhook", "limit_reset"]);
+    expect(create.inputSchema.properties.when.enum).toEqual(["schedule", "app_event", "webhook", "limit_reset"]);
     expect(create.inputSchema.properties.repeat.enum).toEqual(["once", "every_reset"]);
     const schedule = create.inputSchema.properties.schedule;
     expect(JSON.stringify(create.inputSchema)).not.toMatch(/"oneOf"|"anyOf"|"allOf"|"const"/);

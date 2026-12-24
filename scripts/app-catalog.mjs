@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 
 import { askPackage } from "../apps/server/app-actions/package-process.ts";
 import { createPackageStore } from "../apps/server/app-actions/packages.ts";
+import { writeEvents } from "./app-catalog-events.mjs";
 
 const run = promisify(execFile);
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../apps/server/app-actions/catalog");
@@ -164,6 +165,7 @@ const lines = (list) => `[\n${list.map((one) => JSON.stringify(one)).join(",\n")
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "apps.json"), lines(apps));
 writeFileSync(join(OUT, "actions.json"), `{\n${apps.map((app) => `${JSON.stringify(app.id)}:${JSON.stringify(actions[app.id])}`).join(",\n")}\n}\n`);
+const events = await writeEvents(WORK);
 
 const total = Object.values(actions).flat();
 const count = (test) => total.filter(test).length;
@@ -172,5 +174,5 @@ console.log(JSON.stringify({
   effects: { read: count((one) => one.effect === "read"), write: count((one) => one.effect === "write"), delete: count((one) => one.effect === "delete"), raw: count((one) => one.raw) },
   ways: Object.fromEntries(["sign-in", "key", "none"].map((kind) => [kind, apps.filter((app) => app.ways.some((way) => way.kind === kind)).length])),
   leftOut: Object.fromEntries(Object.entries(left).map(([reason, names]) => [reason, { count: names.length, names: names.sort().join(", ") }])),
-  actionsLeftOut: dropped,
+  actionsLeftOut: dropped, events,
 }, null, 1));

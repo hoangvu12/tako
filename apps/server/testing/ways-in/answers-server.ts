@@ -38,6 +38,7 @@ export const API_ANSWERS = answers(
     GET /api/bots/([\w-]+)/designs/(\w+)/exports(?:/([\w-]+)(/file)?)?
     POST /api/bots/([\w-]+)/designs/(\w+)/exports(?:/([\w-]+)(/file)?)?`)],
   [tool("trigger"), each(String.raw`
+    GET /api/routines/([\w-]+)/event-choices
     POST /api/routines
     POST /api/routines/([\w-]+)/run`)],
   [tool("delete_trigger"), [String.raw`DELETE /api/routines/([\w-]+)`]],

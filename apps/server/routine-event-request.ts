@@ -1,0 +1,77 @@
+import { isDeepStrictEqual } from "node:util";
+
+import type { AppEventListing } from "../../packages/shared/connected-apps.ts";
+import type { Routine, RoutineAppEvent, RoutineProbe } from "../../packages/shared/routines.ts";
+import type { AppDoor } from "./app-door/door.ts";
+import type { AppActions } from "./app-actions/contract.ts";
+import type { EventBaseline, RoutineEvents } from "./routine-events.ts";
+import { cleanProbe } from "./routine-quiet.ts";
+
+const SCHEDULE = { type: "interval", everyMinutes: 5 };
+
+export interface EventRequestDeps {
+  actions: Pick<AppActions, "events" | "describeEvent">;
+  appName(app: string): string;
+  choices: AppDoor["eventChoices"];
+  events: Pick<RoutineEvents, "start">;
+}
+
+interface Proposal { action: string; routine?: unknown; changes?: unknown }
+type Fields = { probe?: RoutineProbe | null; schedule?: unknown };
+export interface PreparedEvent { event: RoutineAppEvent; started?: EventBaseline; starts: string }
+
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const sameWords = (one: string, other: unknown): boolean => typeof other === "string" && one.trim().toLowerCase() === other.trim().toLowerCase();
+const inWords = (value: unknown): string => typeof value === "string" ? value : JSON.stringify(value);
+
+export function eventRefusal({ label, way }: AppEventListing, app: string, script: boolean): string | null {
+  if (way === "owner") return `${app} sends "${label}" only to whoever made its app, so Tako can't start on it. Use a schedule with a check of kind apps instead.`;
+  if (way === "by-hand") return `${app} tells of "${label}" only at an address set in its own settings. Use when=webhook, and put its address there yourself.`;
+  if (way === "push" && !script) return `${app} can't be asked for "${label}": it only calls an address, which Tako doesn't have. Send check {"kind":"apps","code":"..."} along, a script that reads what is new there, as the automations skill shows.`;
+  return null;
+}
+
+/** What the bot asked for with an app event in it, checked with the app itself before anything is saved. */
+export async function prepareEvent<P extends Proposal>(deps: EventRequestDeps, { botId, proposal, existing, outside }: { botId: string; proposal: P; existing?: Routine; outside: boolean }): Promise<{ error: string } | { proposal: P; prepared?: PreparedEvent }> {
+  const key = proposal.action === "create" ? "routine" : "changes";
+  const fields = proposal[key] as Fields | undefined;
+  if (!isRecord(fields)) return { proposal };
+  const before = existing?.probe?.kind === "event" ? existing.probe : undefined;
+  const { probe } = fields;
+  if (before && fields.schedule !== undefined && probe !== null) return { error: "This automation starts on an app event, not at a time. To put it on a time instead, send clear_check with the schedule." };
+  if (before && probe === null && fields.schedule === undefined) return { error: "Without its app event this automation needs a schedule: send one along." };
+  if (before && probe?.kind === "apps") return { proposal: { ...proposal, [key]: { ...fields, probe: { ...before, code: probe.code } } } };
+  if (probe?.kind !== "event") return { proposal };
+  if (outside) return { error: "Work that came from outside can't make an automation start on an app event." };
+  try {
+    const { event: asked, code } = cleanProbe(probe) as RoutineProbe & { event: RoutineAppEvent };
+    const app = deps.appName(asked.app), listing = deps.actions.events(asked.app).find((one) => one.name === asked.name);
+    if (!listing) return { error: `Tako has no event "${asked.name}" in "${asked.app}". Look for it with find_app_actions and events true; names are exact.` };
+    const refused = eventRefusal(listing, app, code !== undefined);
+    if (refused) return { error: refused };
+    const event = await withSettings(deps, botId, asked);
+    const started = listing.way === "check" ? await deps.events.start(botId, event) : undefined;
+    const starts = started ? `Tako asks ${app} about once a minute and starts it for each new one, so within about a minute, while this computer is on. What is there now doesn't count.`
+      : `${app} can't be asked for this one, so your script reads it every 5 minutes, while this computer is on.`;
+    return { proposal: { ...proposal, [key]: { ...fields, schedule: SCHEDULE, probe: { kind: "event", url: "", event, ...(code ? { code } : {}) } } }, prepared: { event, started, starts } };
+  } catch (error) {
+    return { error: `Nothing was saved: ${(error as Error).message}` };
+  }
+}
+
+async function withSettings(deps: EventRequestDeps, botId: string, event: RoutineAppEvent): Promise<RoutineAppEvent> {
+  const { properties = {}, required = [] } = await deps.actions.describeEvent(event.app, event.name) as { properties?: Record<string, { title?: string; choices?: boolean }>; required?: string[] };
+  const input = { ...event.input }, how = `read_app_action with app "${event.app}" and event "${event.name}" shows its settings.`;
+  const unknown = Object.keys(input).find((name) => !Object.hasOwn(properties, name)), missing = required.find((name) => input[name] === undefined);
+  if (unknown || missing) throw new Error(`${unknown ? `the event has no setting "${unknown}"` : `the event needs "${missing}"`}. ${how}`);
+  const shown: NonNullable<RoutineAppEvent["shown"]> = [];
+  for (const [name, given] of Object.entries(input)) {
+    const setting = properties[name]!;
+    const found = setting.choices && !Array.isArray(given)
+      ? (await deps.choices(botId, { ...event, input }, name)).find((one) => isDeepStrictEqual(one.value, given) || (typeof given === "string" && sameWords(one.label, given))) : undefined;
+    if (found) input[name] = found.value;
+    shown.push({ label: setting.title ?? name, value: found?.label ?? inWords(given), ...(found ? { field: name } : {}) });
+  }
+  const { input: _asked, shown: _before, ...rest } = event;
+  return { ...rest, ...(shown.length ? { input, shown } : {}) };
+}

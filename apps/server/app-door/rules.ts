@@ -34,6 +34,15 @@ export function appRefusal(bot: AppBot, app: { id: string; label: string }): App
   return null;
 }
 
+export function appEventRefusal(bot: AppBot, app: { id: string; label: string }, signsUp: boolean): AppRefusal | null {
+  const refused = appRefusal(bot, app);
+  if (refused) return refused;
+  const grant = bot.connectorTools && own(bot.connectorTools, app.id);
+  if (grant && grant.tools !== "*") return { rule: `connectorTools.${app.id}`, text: `${bot.name} may only use some of ${app.label}'s actions, and an event could show it more. The person can allow all of ${app.label} in the bot's Access settings.` };
+  if (signsUp && bot.connectorScopes?.apps[app.id] === "read") return { rule: `scope:${app.id}:write`, text: `${bot.name} may only read in ${app.label}, and being told right away adds a webhook there. The person can allow it in the bot's Access settings.` };
+  return null;
+}
+
 export function appCallRefusal(bot: AppBot, call: AppCall, app: LimitedApp): AppRefusal | null {
   const refused = appRefusal(bot, app);
   if (refused) return refused;

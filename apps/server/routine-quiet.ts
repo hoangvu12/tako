@@ -1,6 +1,6 @@
 // Quiet, honest routines: what a probe check may read, when a routine may move ("around this time"), and the strip of
 // its last seven outcomes, which tells "didn't fire" from "fired, nothing new". Pure over a routine and its runs.
-import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../../packages/shared/routines.ts";
+import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../../packages/shared/routines.ts";
 export { SELF_CAP_STOP } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineCheckResult, RoutineRun } from "./routines.ts";
 import type { RoutineSchedule } from "./routine-schedules.ts";
@@ -17,15 +17,33 @@ const MAX_COMMAND = 2_000;
 export const MAX_CODE = 10_000;
 const SELECTOR = /^[a-z][a-z0-9-]*$|^[a-z][a-z0-9-]*[#.][\w-]+$|^[#.][\w-]+$/i;
 
+const MAX_EVENT_INPUT = 10_000;
+const APP_NAME = /^[\w.-]{1,120}$/;
+const wordsWithin = (value: unknown, most: number): string => {
+  const words = typeof value === "string" ? value.trim() : "";
+  return words.length <= most ? words : "";
+};
+
+function cleanEvent(value: unknown): RoutineAppEvent {
+  const { app, name, account, input, filter, says, shown } = (value ?? {}) as Partial<RoutineAppEvent>;
+  if (!APP_NAME.test(String(app)) || !APP_NAME.test(String(name))) throw new Error("Give the event its app and name, as find_app_actions shows them");
+  const line = wordsWithin(says, 160);
+  if (!line) throw new Error('Give the event says: a few words such as "When a pull request opens"');
+  if (input !== undefined && (!input || typeof input !== "object" || Array.isArray(input) || JSON.stringify(input).length > MAX_EVENT_INPUT)) throw new Error("The event's input is an object with its settings");
+  const rows = Array.isArray(shown) ? shown.flatMap((row) => typeof row?.label === "string" && typeof row.value === "string" ? [{ label: row.label.slice(0, 80), value: row.value.slice(0, 200), ...(typeof row.field === "string" ? { field: row.field.slice(0, 120) } : {}) }] : []) : [];
+  return { app: app!, name: name!, says: line, ...(wordsWithin(account, 200) ? { account: wordsWithin(account, 200) } : {}), ...(input && Object.keys(input).length ? { input } : {}),
+    ...(wordsWithin(filter, 200) ? { filter: wordsWithin(filter, 200) } : {}), ...(rows.length ? { shown: rows } : {}) };
+}
+
 /** A probe as asked for: undefined for none, an error for one that cannot be read. */
 export function cleanProbe(value: unknown): RoutineProbe | undefined {
   if (value == null) return undefined;
-  const { kind, url, selector, command, post, access, saveTo, saveMode, code } = value as Partial<RoutineProbe>;
+  const { kind, url, selector, command, post, access, saveTo, saveMode, code, event } = value as Partial<RoutineProbe>;
   if (kind !== "script" && (post !== undefined || access !== undefined || saveTo !== undefined || saveMode !== undefined)) throw new Error("A page, feed or price check cannot post what it reads, save it to a file or run with full access; only a script check can");
-  if (kind === "apps") {
+  if (kind === "apps" || kind === "event") {
     const script = typeof code === "string" ? code.trim() : "";
-    if (!script || script.length > MAX_CODE) throw new Error(`Give the apps check its code, at most ${MAX_CODE} characters`);
-    return { kind, url: "", code: script };
+    if ((!script && kind === "apps") || script.length > MAX_CODE) throw new Error(`Give the apps check its code, at most ${MAX_CODE} characters`);
+    return { kind, url: "", ...(kind === "event" ? { event: cleanEvent(event) } : {}), ...(script ? { code: script } : {}) };
   }
   if (kind === "script") {
     const line = typeof command === "string" ? command.trim() : "";

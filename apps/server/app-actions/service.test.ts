@@ -10,7 +10,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { startStandInApp, type StandInApp } from "../testing/stand-in-app.ts";
 import { makeTestTls } from "../testing/test-tls.ts";
-import type { AppRun } from "./contract.ts";
+import type { AppEventRun, AppRun } from "./contract.ts";
+import { askPackage } from "./package-process.ts";
+import { createPackageStore } from "./packages.ts";
 import { createAppActions } from "./service.ts";
 
 let app: StandInApp;
@@ -36,6 +38,7 @@ async function closedPort(): Promise<number> {
   return port;
 }
 
+const packageFolder = (entry: StandInApp["catalog"]["apps"][number]) => createPackageStore(join(dataDir, "providers", "app-packages")).folder(entry);
 const access = (token = app.key.token) => actions.accessFor("stand-in", { way: "key", values: { ...app.key, token } });
 const run = (action: string, input: Record<string, unknown> = {}, more: Partial<AppRun> = {}) => actions.run({ app: "stand-in", action, access: access(), input, files: [], ...more });
 
@@ -114,6 +117,48 @@ describe("running an app's action", () => {
     expect(await running).toMatchObject({ ok: false, why: "unknown" });
     const impatient = createAppActions({ dataDir, catalog: app.catalog, timeLimitMs: 300, offLimits: () => [] });
     expect(await impatient.run({ app: "stand-in", action: "add_slowly", access: access(), input: { text: "Slow" }, files: [] })).toMatchObject({ ok: false, why: "unknown" });
+  });
+});
+
+describe("running an app's event", () => {
+  const event = (name: string, step: "start" | "read" | "stop", more: Partial<AppEventRun> = {}) =>
+    actions.runEvent({ app: "stand-in", event: name, step, access: access(), input: {}, memory: {}, ...more });
+  const memoryOf = async (ran: ReturnType<typeof event>) => { const result = await ran; if (!result.ok) throw new Error(result.message); return result.memory; };
+
+  it("lists each event with how the app tells of it, and none that starts by a button", async () => {
+    const folder = await packageFolder(app.catalog.apps[0]!);
+    const described = await askPackage("index.cjs", folder, { do: "describe" });
+    expect(described.do === "describe" && described.events.map(({ name, way }) => ({ name, way }))).toEqual(app.catalog.events["stand-in"]!.map(({ name, way }) => ({ name, way })));
+  });
+
+  it("finds nothing old at the start, then only what is new, once", async () => {
+    const started = await memoryOf(event("new_note", "start"));
+    expect(await event("new_note", "read", { memory: started })).toMatchObject({ ok: true, items: [] });
+    await run("add_note", { text: "Fresh" });
+    const found = await event("new_note", "read", { memory: started });
+    expect(found).toMatchObject({ ok: true, items: [{ text: "Fresh" }] });
+    expect(await event("new_note", "read", { memory: await memoryOf(Promise.resolve(found)) })).toMatchObject({ ok: true, items: [] });
+    expect(await event("new_note", "read", { memory: started })).toMatchObject({ ok: true, items: [{ text: "Fresh" }] });
+  });
+
+  it("signs the address up at the app, reads what is sent there and takes it back", async () => {
+    const input = { list: { id: "l1" } }, address = "https://home.example/hooks/x";
+    const memory = await memoryOf(event("note_added", "start", { input, address }));
+    expect(app.hooks.map((hook) => hook.url)).toEqual([address]);
+    const sent = (body: unknown, queryParams = {}) => ({ method: "POST", headers: {}, queryParams, body, rawBody: JSON.stringify(body) });
+    expect(await event("note_added", "read", { input, memory, sent: sent({ text: "Hi" }) })).toMatchObject({ ok: true, items: [{ text: "Hi" }] });
+    expect(await event("note_added", "read", { input, memory, sent: sent({ ping: true }) })).toMatchObject({ ok: true, items: [] });
+    expect(await event("note_added", "read", { input, memory, sent: sent({}, { challenge: "42" }) })).toMatchObject({ ok: true, items: [], reply: { status: 200, body: "42" } });
+    await event("note_added", "stop", { input, memory });
+    expect(app.hooks).toEqual([]);
+  });
+
+  it("looks up what an event's setting can be", async () => {
+    expect(await actions.choices({ app: "stand-in", action: "note_added", of: "event", access: access(), input: {}, field: "list" })).toEqual([{ label: "Groceries", value: { id: "l1" } }]);
+  });
+
+  it("says when the app turns the access down", async () => {
+    expect(await event("new_note", "read", { access: access("an-old-token-that-ended") })).toMatchObject({ ok: false, why: "signed-out" });
   });
 });
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { AppActionListing, AppListing } from "../../../packages/shared/connected-apps.ts";
+import type { AppActionListing, AppEventListing, AppListing } from "../../../packages/shared/connected-apps.ts";
 import { SERVER_ROOT } from "../proxy-paths.ts";
 import type { AppSignInSpec } from "./contract.ts";
 
@@ -19,12 +19,12 @@ export interface CatalogApp extends AppListing {
   signInDefaults?: Record<string, unknown>;
 }
 
-export interface Catalog { apps: CatalogApp[]; actions: Record<string, AppActionListing[]> }
+export interface Catalog { apps: CatalogApp[]; actions: Record<string, AppActionListing[]>; events: Record<string, AppEventListing[]> }
 
 const read = (name: string): unknown => JSON.parse(readFileSync(join(process.env.DUSK_APP_CATALOG_DIR ?? join(SERVER_ROOT, "app-actions", "catalog"), name), "utf8"));
 
 let kept: Catalog | null = null;
 export function builtInCatalog(): Catalog {
-  kept ??= { apps: read("apps.json") as CatalogApp[], actions: read("actions.json") as Catalog["actions"] };
+  kept ??= { apps: read("apps.json") as CatalogApp[], actions: read("actions.json") as Catalog["actions"], events: read("events.json") as Catalog["events"] };
   return kept;
 }

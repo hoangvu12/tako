@@ -84,7 +84,7 @@ export const ROUTINE_CHECKS: readonly RoutineCheck[] = ["calendar", "mail", "run
  * the last; a script that prints {"wakeAgent": false} keeps the run asleep and {"wakeAgent": true} always wakes it.
  * With `post`, a script's output is the run's report as written and no AI turn runs (see `post`). */
 export interface RoutineProbe {
-  kind: "page" | "feed" | "price" | "script" | "apps";
+  kind: "page" | "feed" | "price" | "script" | "apps" | "event";
   url: string;
   /** page only: `#id`, `.class`, `tag`, `tag#id` or `tag.class`; the first element it names. */
   selector?: string;
@@ -102,6 +102,20 @@ export interface RoutineProbe {
   /** script only, with `saveTo`: add each output to the end of the file (it keeps the newest 1 MB) instead of replacing it. */
   saveMode?: "append";
   code?: string;
+  event?: RoutineAppEvent;
+}
+
+export interface RoutineAppEvent {
+  app: string;
+  name: string;
+  account?: string;
+  input?: Record<string, unknown>;
+  /** Only events with these words somewhere in them. */
+  filter?: string;
+  /** "When a pull request opens", in the person's language. */
+  says: string;
+  /** Its settings in the app's own words, as the routine's page shows them. */
+  shown?: { label: string; value: string; /** The setting to choose anew, where the app lists what it can be. */ field?: string }[];
 }
 
 export const appsInCode = (code: string): string[] => [...new Set([...code.matchAll(/\bapp\(\s*(["'`])([\w-]+)\1/g)].map((match) => match[2]!))];
@@ -140,10 +154,14 @@ export interface RoutineStripEntry {
 
 export interface RoutineCheckTick { at: number; outcome: "quiet" | "failed" }
 
+export type RoutineStarts = "minute" | "script";
+
 /** The fields a routine carries for quiet checks and flexible timing. */
 export interface RoutineQuietFields {
   probe?: RoutineProbe;
   timing?: RoutineTiming;
+  /** How soon an app event starts it, built for the client. */
+  starts?: RoutineStarts;
   scriptRemoved?: true;
   /** Its checks' last ticks that started no run, newest last, at most seven: nothing new, or a read that failed. */
   ticks?: RoutineCheckTick[];

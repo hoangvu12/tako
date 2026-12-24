@@ -146,7 +146,7 @@ for (const path of ["cmaps", "standard_fonts", "LICENSE"]) cpSync(join(root, "no
 
 const appCatalog = join(root, "dist-server", "app-actions", "catalog");
 mkdirSync(appCatalog, { recursive: true });
-for (const file of ["apps.json", "actions.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
+for (const file of ["apps.json", "actions.json", "events.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
 copyFileSync(join(root, "third_party", "activepieces", "LICENSE"), join(appCatalog, "LICENSE"));
 
 const extension = join("browser", "open-browser", "extension");

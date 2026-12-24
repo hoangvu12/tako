@@ -1,4 +1,5 @@
-import type { AppActionListing, AppListing } from "../../../packages/shared/connected-apps.ts";
+import type { AppActionListing, AppEventListing, AppListing } from "../../../packages/shared/connected-apps.ts";
+import type { EventMemory, EventReply, EventStep } from "./runner-protocol.ts";
 
 /** What a package gets as its `auth`. Holds secrets: never logged, never written to disk outside Home. */
 export type AppAccess = Record<string, unknown>;
@@ -54,17 +55,34 @@ export type AppRunResult =
   | { ok: true; output: unknown; files: AppFile[] }
   | { ok: false; why: AppRunFailure; message: string; status?: number };
 
+export interface AppEventRun extends EventStep {
+  app: string;
+  signal?: AbortSignal;
+  /** Called once the package is there and the event starts next. When it throws, nothing is started. */
+  beforeStart?: () => void;
+}
+
+export type AppEventResult =
+  | { ok: true; items: unknown[]; memory: EventMemory; reply?: EventReply }
+  | { ok: false; why: AppRunFailure; message: string; status?: number };
+
 export interface AppActions {
   apps(): AppListing[];
   actions(app: string): AppActionListing[];
+  events(app: string): AppEventListing[];
   version(app: string): string | undefined;
   signInSpec(app: string): AppSignInSpec | undefined;
   /** The credentials in the shape the app's package expects. */
   accessFor(app: string, credentials: AppCredentials): AppAccess;
   find(words: string, apps?: readonly string[]): { app: string; action: AppActionListing }[];
+  findEvents(words: string, apps?: readonly string[]): { app: string; event: AppEventListing }[];
   /** The action's input as a JSON schema. */
   describe(app: string, action: string): Promise<Record<string, unknown>>;
-  choices(run: Omit<AppRun, "files"> & { field: string; search?: string }): Promise<{ label: string; value: unknown }[]>;
+  /** The event's settings as a JSON schema. */
+  describeEvent(app: string, event: string): Promise<Record<string, unknown>>;
+  runEvent(run: AppEventRun): Promise<AppEventResult>;
+  /** With `of: "event"`, `action` is an event's name. */
+  choices(run: Omit<AppRun, "files"> & { field: string; search?: string; of?: "event" }): Promise<{ label: string; value: unknown }[]>;
   check(app: string, access: AppAccess, signal?: AbortSignal): Promise<{ ok: true; identity?: string } | { ok: false; message: string }>;
   run(run: AppRun): Promise<AppRunResult>;
 }

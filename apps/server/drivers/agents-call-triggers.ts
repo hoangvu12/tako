@@ -16,7 +16,7 @@ const JOB_LIST_ROUTE = "/api/internal/jobs";
 const EVERY_WAIT_ROUTE = "/api/internal/waits/all";
 const USAGE_ROUTE = "/api/internal/trigger-usage";
 const REQUEST_ROUTE = "/api/internal/trigger-requests";
-const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain"] as const;
+const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain", "event"] as const;
 
 function jsonRecord(value: unknown): value is Json {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -289,6 +289,11 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   const check = routineCheck(args.check, args.clear_check);
   if (check.error) return { fields, error: check.error };
   if (check.probe !== undefined) fields.probe = check.probe;
+  if (args.event !== undefined && args.event !== null) {
+    const { probe, error } = routineEvent(args.event, check.probe);
+    if (error) return { fields, error };
+    fields.probe = probe;
+  }
   const chain = routineChain(args);
   if (chain.error) return { fields, error: chain.error };
   if (chain.chain !== undefined) fields.chain = chain.chain;
@@ -318,6 +323,16 @@ function routineChain(args: Json): { chain?: Json | null; error?: string } {
   }
   return { chain: { ...(readFrom?.length ? { readFrom } : {}), ...(after?.length ? { after } : {}), ...(handTo ? { handTo } : {}) } };
 }
+
+/** event as the routine keeps it: its probe, with the script a check beside it brings. */
+function routineEvent(raw: unknown, script: Json | null | undefined): { probe?: Json; error?: string } {
+  const event = typeof raw === "string" ? parsedJson(raw) : raw;
+  if (!jsonRecord(event)) return { error: 'event must be an object: {"app":"gmail","name":"...","input":{...},"says":"When Rosa writes"}. find_app_actions with events true gives the names.' };
+  if (script && script.kind !== "apps") return { error: "Beside an event only a check of kind apps goes." };
+  return { probe: { kind: "event", url: "", event, ...(script ? { code: script.code } : {}) } };
+}
+
+const parsedJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return undefined; } };
 
 /** check as the routine keeps it (its probe); null when clear_check removes it. */
 function routineCheck(raw: unknown, clear: unknown): { probe?: Json | null; error?: string } {
@@ -382,6 +397,7 @@ function addressText(r: Json): string {
 
 /** What the bot should say about a schedule it just set: what it assumed, with the time zone and the next run in words. */
 function closingWords(r: Json, action: string, forOtherBot: boolean): string {
+  if (typeof r.starts === "string") return `How it starts: ${r.starts} Tell the person in a sentence or two of plain words what you set up and how soon it starts, and that they can change, pause or stop it by saying so here.`;
   const zone = typeof r.timeZone === "string" ? r.timeZone : "";
   const plain = zone ? plainTimeZone(zone) : "";
   const next = typeof r.nextRunAt === "number" && zone ? `${plainWhen(r.nextRunAt, zone)} ${plain}` : "";
@@ -556,7 +572,9 @@ async function listUsage(context: ToolCallContext): Promise<ToolCallResult> {
 
 async function createTrigger(args: Json, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
   const when = args.when;
-  if (when !== "schedule" && when !== "webhook" && when !== "limit_reset") return { text: 'trigger action=create needs when: "schedule", "webhook" or "limit_reset".', isError: true };
+  if (when !== "schedule" && when !== "app_event" && when !== "webhook" && when !== "limit_reset") return { text: 'trigger action=create needs when: "schedule", "app_event", "webhook" or "limit_reset".', isError: true };
+  if ((when === "app_event") !== (args.event !== undefined && args.event !== null)) return { text: when === "app_event" ? "when=app_event needs event." : "event applies only to when=app_event.", isError: true };
+  if (when === "app_event" && args.schedule !== undefined && args.schedule !== null) return { text: "An app event starts it, so it takes no schedule.", isError: true };
   if (when !== "limit_reset") {
     const limitOnly = ["engine", "repeat"].find((key) => args[key] !== undefined && args[key] !== null);
     if (limitOnly) return { text: `${limitOnly} applies only to when=limit_reset.`, isError: true };
@@ -564,7 +582,7 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   const { fields, error } = triggerFields(args);
   if (error) return { text: error, isError: true };
   if (!fields.name || !fields.instructions) return { text: "trigger action=create needs name and instructions.", isError: true };
-  if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && (fields.probe.kind === "script" || fields.probe.kind === "apps")))) return { text: "suggest is for your own schedules without a script check. Tell the person in words what you would set up.", isError: true };
+  if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && ["script", "apps", "event"].includes(String(fields.probe.kind))))) return { text: "suggest is for your own schedules without a script check or app event. Tell the person in words what you would set up.", isError: true };
   const suggest = args.suggest === true ? { suggest: true } : {};
   if (when === "limit_reset") {
     const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup"].find((key) => args[key] !== undefined && args[key] !== null);
@@ -576,6 +594,10 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
       `Created the trigger “${String(fields.name)}” for when the limit resets`);
   }
   const label = `the ${when === "webhook" ? "webhook" : "schedule"} trigger “${String(fields.name)}”`;
+  if (when === "app_event") {
+    const { eventTypes: _unused, ...routine } = fields;
+    return withConcerns(await request({ action: "create", kind: "schedule", routine, ...(forBotId ? { forBotId } : {}) }, context, `Created the trigger “${String(fields.name)}”`), forBotId, context);
+  }
   if (when === "schedule") {
     // a routine that runs after others still checks once a day, so a report missed while dusk bot was off is caught
     if (!fields.schedule && jsonRecord(fields.chain) && Array.isArray(fields.chain.after)) fields.schedule = normalizeScheduleInput({ schedule: { type: "interval", every_minutes: 1_440 } }).schedule;
