@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Routine, RoutineRun } from "@/lib/routines";
 import type { WebhookTrigger } from "@/lib/webhooks";
 import {
-  automationSentence, automationsFrom, automationStatus, cronAsDaily, doesPhrase, lastReceived, lastWhen, nextWhen, orderAutomations, plainWhen, runLine, sameZoneHere, sourcePhrase, statusLine,
+  automationSentence, automationsFrom, automationStatus, cronAsDaily, doesPhrase, lastReceived, lastWhen, nextWhen, orderAutomations, plainWhen, pastRunLine, runLine, sameZoneHere, sourcePhrase, statusLine,
   webhookCalls, type Automation,
 } from "./automations";
 import type { WebhookAttempt } from "@/lib/webhooks";
@@ -245,6 +245,13 @@ describe("order and the grey line", () => {
   it("writes recent runs as a time, a mark and one line", () => {
     expect(runLine(run("completed", at(0, 9, 2), { output: "3 emails overnight.\nMore detail." }), NOW)).toEqual({ when: "today 9:02 AM", mark: "✓", text: "3 emails overnight." });
     expect(runLine(run("failed", at(-1, 9), { error: "token expired, sign in again" }), NOW)).toMatchObject({ mark: "✗", text: "Your AI is signed out" });
+  });
+
+  it("lists a past run with its time today or its date before, and Failed with the reason", () => {
+    expect(pastRunLine(run("completed", at(0, 9, 2), { output: "3 emails overnight.\nMore detail." }), NOW)).toMatchObject({ when: "9:02 AM", failed: false, text: "3 emails overnight." });
+    expect(pastRunLine(run("failed", at(-1, 9), { error: "The inbox could not be reached." }), NOW)).toMatchObject({ when: new Date(at(-1, 9)).toLocaleDateString("en", { month: "short", day: "numeric" }), failed: true, text: "Failed: The inbox could not be reached." });
+    expect(pastRunLine(run("failed", at(0, 9)), NOW)).toMatchObject({ failed: true, text: "Failed" });
+    expect(pastRunLine(run("completed", at(0, 9)), NOW)).toMatchObject({ failed: false, text: "Ran" });
   });
 
   it("puts an engine's own failure words plainly, as the chat's card does, and keeps them as the line's detail", () => {

@@ -3501,7 +3501,6 @@
   "automations.runNow": "Ejecutar ahora",
   "automations.test": "Probar",
   "automations.testHint": "Una prueba: no se envía, reserva ni compra nada. Lo que haría aparece como borrador en su chat, con el coste al terminar.",
-  "automations.run.test": "Probar",
   "automations.starting": "Iniciando…",
   "automations.pause": "Pausar",
   "automations.resume": "Reanudar",

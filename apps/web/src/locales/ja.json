@@ -2486,7 +2486,6 @@
   "automations.runNow": "今すぐ実行",
   "automations.test": "テスト",
   "automations.testHint": "試しに実行します。送信、予約、購入は行いません。実行予定の内容がボットのチャットに下書きとして表示され、終了後に費用が表示されます。",
-  "automations.run.test": "テスト",
   "automations.starting": "開始しています…",
   "automations.pause": "一時停止",
   "automations.resume": "再開",

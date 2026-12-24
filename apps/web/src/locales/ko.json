@@ -2662,7 +2662,6 @@
   "automations.runNow": "지금 실행",
   "automations.test": "테스트",
   "automations.testHint": "시험 실행이에요. 보내거나 예약하거나 구매하지 않아요. 하려던 일은 봇의 채팅에 초안으로 표시되고, 끝나면 비용도 표시돼요.",
-  "automations.run.test": "테스트",
   "automations.starting": "시작하는 중…",
   "automations.pause": "일시 중지",
   "automations.resume": "재개",

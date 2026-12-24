@@ -1580,7 +1580,6 @@
   "automations.run.stoppedBecause": "Arrêtée : {reason}",
   "automations.test": "Tester",
   "automations.testHint": "Un essai : rien n’est envoyé, réservé ni acheté. Ce que le bot ferait apparaît en brouillon dans sa discussion, avec le coût à la fin.",
-  "automations.run.test": "Tester",
   "mcp.paste.prompt": "Collez le lien du serveur, ou la commande d’installation qu’on vous a donnée",
   "mcp.paste.label": "Lien du serveur ou commande d’installation",
   "mcp.paste.foundOne": "Prêt à ajouter {name} ({where}).",

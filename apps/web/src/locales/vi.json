@@ -2873,7 +2873,6 @@
   "automations.run.stoppedBecause": "Đã dừng: {reason}",
   "automations.test": "Kiểm tra",
   "automations.testHint": "Chạy thử: không gửi, đặt chỗ hay mua gì. Việc bot dự định làm sẽ hiện dưới dạng bản nháp trong cuộc trò chuyện, kèm chi phí sau khi chạy.",
-  "automations.run.test": "Kiểm tra",
   "mcp.paste.prompt": "Dán đường link của máy chủ, hoặc lệnh cài đặt bạn được cung cấp",
   "mcp.paste.label": "Link máy chủ hoặc lệnh cài đặt",
   "mcp.paste.foundOne": "Sẵn sàng thêm {name} ({where}).",

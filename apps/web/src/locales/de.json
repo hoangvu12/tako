@@ -3598,7 +3598,6 @@
   "automations.runNow": "Jetzt ausführen",
   "automations.test": "Testen",
   "automations.testHint": "Ein Probelauf: Es wird nichts gesendet, gebucht oder gekauft. Was der Bot tun würde, erscheint als Entwurf in seinem Chat, danach auch die Kosten.",
-  "automations.run.test": "Testen",
   "automations.starting": "Wird gestartet…",
   "automations.pause": "Pausieren",
   "automations.resume": "Fortsetzen",

@@ -2892,7 +2892,6 @@
   "automations.runNow": "立即运行",
   "automations.test": "测试",
   "automations.testHint": "试运行：不会发送、预订或购买任何内容。计划执行的操作会以草稿显示在聊天中，运行后会显示费用。",
-  "automations.run.test": "测试",
   "automations.starting": "正在启动…",
   "automations.pause": "暂停",
   "automations.resume": "恢复",

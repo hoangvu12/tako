@@ -2366,7 +2366,6 @@
   "automations.runNow": "Rodar agora",
   "automations.test": "Testar",
   "automations.testHint": "Um teste: nada é enviado, reservado ou comprado. O que ele faria aparece como rascunho no chat dele, com o custo ao terminar.",
-  "automations.run.test": "Testar",
   "automations.starting": "Iniciando…",
   "automations.pause": "Pausar",
   "automations.resume": "Retomar",

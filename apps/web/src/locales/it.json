@@ -2375,7 +2375,6 @@
   "automations.runNow": "Esegui ora",
   "automations.test": "Prova",
   "automations.testHint": "Una prova: non viene inviato, prenotato o comprato nulla. Quello che farebbe appare come bozza nella sua chat, con il costo alla fine.",
-  "automations.run.test": "Prova",
   "automations.starting": "Avvio…",
   "automations.pause": "Pausa",
   "automations.resume": "Riprendi",

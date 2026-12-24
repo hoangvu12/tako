@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-import { AUTOMATION_FIX_LABEL, automationStatus, lastWhen, nextWhen, runLine, runUnderway, type Automation, type AutomationFix } from "@/lib/automations";
+import { AUTOMATION_FIX_LABEL, automationStatus, lastWhen, nextWhen, pastRunLine, runUnderway, type Automation, type AutomationFix } from "@/lib/automations";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { isRoutineProblemRun, type RoutineRun } from "@/lib/routines";
 import { fetchForecast, forecastWarning, lessOften, pauseLine, useLoadedState } from "@/lib/spend";
@@ -22,7 +22,7 @@ import type { RoutineDraft } from "./routine-drafts";
 import { useRowSaves, type ShownRoutine } from "./routine-saves";
 
 type Actions = ReturnType<typeof useAutomationActions>;
-const RECENT_RUNS = 4;
+const RECENT_RUNS = 3;
 
 export function whenNext(automation: Automation): string {
   const { state } = automationStatus(automation);
@@ -85,7 +85,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
       <Words draft={draft} error={saves.errors.words} onSave={saveWords} onCancel={() => { saves.fail("words", undefined); draft.drop(); }} />
       {routine && <RoutineSettings bot={bot} shown={{ automation, routine }} saves={saves} actions={actions} forecast={forecast} />}
       {webhook && <WebhookSettings bot={bot} webhook={webhook} saves={saves} actions={actions} onMoved={onMoved} />}
-      <Runs runs={automation.runs} usage={value?.usage} costs={value?.runCosts} onOpen={openRun} />
+      <Runs runs={automation.runs} usage={value?.usage} />
       {webhook && <Deliveries webhookId={webhook.id} />}
     </>
   );
@@ -173,10 +173,10 @@ function Heading({ children, end }: { children: ReactNode; end?: ReactNode }) {
 
 const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary in-[.dusk-mobile]:text-[15px]");
 
-function Runs({ runs, usage, costs, onOpen }: { runs: readonly RoutineRun[]; usage?: { week: UsagePeriod; month: UsagePeriod }; costs?: Record<string, number>; onOpen: (run: RoutineRun) => void }) {
+function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: UsagePeriod; month: UsagePeriod } }) {
   const [all, setAll] = useState(false);
-  const started = runs.filter((run) => run.status !== "queued" || Boolean(run.attention?.trim()));
-  const shown = started.length > 0 ? usage : undefined;
+  const past = runs.filter((run) => !["queued", "running", "waiting"].includes(run.status));
+  const shown = past.length > 0 ? usage : undefined;
   const week = shown && spent(shown.week), month = shown && spent(shown.month);
   return (
     <section data-routine-runs="">
@@ -184,9 +184,9 @@ function Runs({ runs, usage, costs, onOpen }: { runs: readonly RoutineRun[]; usa
         {t("automations.panel.recent")}
       </Heading>
       <Surface className="mt-0 [--row-min:40px]">
-        {started.length === 0 && <div className={quietRowCls}>{t("automations.panel.noRuns")}</div>}
-        {(all ? started : started.slice(0, RECENT_RUNS)).map((run) => <Run key={run.id} run={run} cost={costs?.[run.id]} onOpen={() => onOpen(run)} />)}
-        {!all && started.length > RECENT_RUNS && <button type="button" data-routine-action="all-runs" onClick={() => setAll(true)} className={cn(quietRowCls, "cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>{t("routines.runs.all")}</button>}
+        {past.length === 0 && <div className={quietRowCls}>{t("automations.panel.noRuns")}</div>}
+        {past.length > 0 && <ul className="contents">{(all ? past : past.slice(0, RECENT_RUNS)).map((run) => <Run key={run.id} run={run} />)}</ul>}
+        {!all && past.length > RECENT_RUNS && <button type="button" data-routine-action="all-runs" onClick={() => setAll(true)} className={cn(quietRowCls, "cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>{t("routines.runs.all", { count: past.length })}</button>}
       </Surface>
     </section>
   );
@@ -199,19 +199,16 @@ const lineCls = cn(
 );
 const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-[12px] @max-[420px]:leading-4 in-[.dusk-mobile]:text-[14px]! in-[.dusk-mobile]:leading-5!";
 
-function Run({ run, cost, onOpen }: { run: RoutineRun; cost?: number; onOpen: () => void }) {
-  const { when, mark, text, detail } = runLine(run);
+function Run({ run }: { run: RoutineRun }) {
+  const { when, at, failed, text, detail } = pastRunLine(run);
   return (
-    <button type="button" data-routine-run={run.id} disabled={!run.threadId} onClick={onOpen} title={detail}
-      className={cn(lineCls, "enabled:cursor-pointer enabled:hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
-      <span className="flex min-w-0 items-center gap-2">
-        {mark === "✗" && <span className="sr-only">{t("routines.strip.failed")}</span>}
-        <span className={cn("min-w-0 truncate", mark === "✗" ? "text-danger" : mark === "!" && "text-warning")}>{text}</span>
-        {run.dryRun && <span className="shrink-0 rounded bg-ink/6 px-1 text-[11px] leading-4 text-ink-secondary">{t("automations.run.test")}</span>}
+    <li data-routine-run={run.id} className={cn(quietRowCls, "grid grid-cols-[76px_minmax(0,1fr)] content-center items-baseline gap-x-2 in-[.dusk-mobile]:grid-cols-[92px_minmax(0,1fr)] in-[.dusk-mobile]:leading-[20px]")}>
+      <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString(activeLocale(), { dateStyle: "long", timeStyle: "short" })} className="whitespace-nowrap tabular-nums text-ink-tertiary">{when}</time>
+      <span className="flex min-w-0 gap-1.5" title={detail}>
+        {failed && <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />}
+        <span className="min-w-0 self-baseline break-words">{text}</span>
       </span>
-      <span className={whenCls}>{upperFirst(when)}</span>
-      <span className="text-end tabular-nums text-ink-tertiary @max-[420px]:col-start-2 @max-[420px]:row-start-1">{cost ? formatCost(cost) : null}</span>
-    </button>
+    </li>
   );
 }
 

@@ -2432,7 +2432,6 @@
   "automations.runNow": "Uruchom teraz",
   "automations.test": "Testuj",
   "automations.testHint": "Próba: nic nie zostanie wysłane, zarezerwowane ani kupione. Planowane działania pojawią się jako szkic na czacie bota, a po próbie także koszt.",
-  "automations.run.test": "Testuj",
   "automations.starting": "Uruchamianie…",
   "automations.pause": "Wstrzymaj",
   "automations.resume": "Wznów",

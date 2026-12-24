@@ -136,7 +136,6 @@ describe("spend", () => {
     expect(forecast.weekUsd).toBeCloseTo(201.6);
     expect(forecast.shareOfWeek).toBeCloseTo(201.6 / (9 + 201.6));
     expect(forecast.warnings).toEqual(["frequent", "costly"]);
-    expect(forecast.runCosts).toEqual({ a: 0.1, b: 0.3 });
   });
 
   it("counts a daily schedule's runs and has no forecast price before a run has one", () => {

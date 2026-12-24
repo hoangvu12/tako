@@ -1581,7 +1581,6 @@
   "automations.run.stoppedBecause": "रोका गया: {reason}",
   "automations.test": "टेस्ट करें",
   "automations.testHint": "एक ट्रायल रन: कुछ भी भेजा, बुक या खरीदा नहीं जाता। बॉट जो करता, वह उसकी चैट में ड्राफ़्ट के रूप में दिखता है। पूरा होने पर लागत भी दिखती है।",
-  "automations.run.test": "टेस्ट करें",
   "mcp.paste.prompt": "सर्वर का लिंक, या आपको मिली सेटअप कमांड यहाँ पेस्ट करें",
   "mcp.paste.label": "सर्वर लिंक या सेटअप कमांड",
   "mcp.paste.foundOne": "{name} जोड़ने के लिए तैयार ({where})।",

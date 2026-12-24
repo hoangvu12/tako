@@ -2873,7 +2873,6 @@
   "automations.run.stoppedBecause": "Durduruldu: {reason}",
   "automations.test": "Test et",
   "automations.testHint": "Bir deneme çalıştırması: hiçbir şey gönderilmez, rezerve edilmez veya satın alınmaz. Yapacakları sohbetinde taslak olarak, maliyeti ise sonrasında görünür.",
-  "automations.run.test": "Test et",
   "mcp.paste.prompt": "Sunucunun bağlantısını ya da size verilen kurulum komutunu yapıştırın",
   "mcp.paste.label": "Sunucu bağlantısı veya kurulum komutu",
   "mcp.paste.foundOne": "{name} eklenmeye hazır ({where}).",

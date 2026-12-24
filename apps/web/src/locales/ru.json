@@ -2459,7 +2459,6 @@
   "automations.runNow": "Запустить сейчас",
   "automations.test": "Проверить",
   "automations.testHint": "Пробный запуск: ничего не отправляется, не бронируется и не покупается. План действий появится как черновик в чате бота, а после запуска будет показана стоимость.",
-  "automations.run.test": "Проверить",
   "automations.starting": "Запуск…",
   "automations.pause": "Приостановить",
   "automations.resume": "Возобновить",

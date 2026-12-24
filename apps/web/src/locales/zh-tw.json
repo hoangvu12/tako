@@ -2341,7 +2341,6 @@
   "automations.run.stoppedBecause": "已停止：{reason}",
   "automations.test": "測試",
   "automations.testHint": "試執行：不會傳送、預訂或購買任何內容。預計執行的操作會以草稿顯示在聊天中，執行後會顯示費用。",
-  "automations.run.test": "測試",
   "automations.calls.tooFast": "已拒絕：同一時間收到太多",
   "automations.calls.tooLarge": "已拒絕：內容過大",
   "automations.calls.unreadable": "已拒絕：無法讀取內容",
