@@ -7,9 +7,15 @@ export interface DesktopProgram {
   command: string;
   args: string[];
   env: NodeJS.ProcessEnv;
-  /** Where agent-desktop writes what it read from windows, for this server alone. */
-  stateDir: string;
+  /** "always" on a computer that is the bots' own, "asked" where a person works too. */
+  realMouse: "asked" | "always";
+  /** agent-desktop's name for every session of this server, to tell them from the person's own. */
+  sessionName: string;
+  /** Removes what agent-desktop kept of windows it read in a session that is over. */
+  forget(sessionId: string): void;
 }
+
+export interface BotCursor { label: string; accent: string }
 
 export type AnswerPart = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 export interface DesktopAnswer { content: AnswerPart[]; isError: boolean }
@@ -27,7 +33,7 @@ const outcome = <T>({ content: [answer] }: DesktopAnswer) => JSON.parse(answer?.
 export const inWords = (text: string): DesktopAnswer => ({ content: [{ type: "text", text }], isError: true });
 
 function openServer(program: DesktopProgram, flags: string[] = []) {
-  const child = spawn(program.command, [...program.args, "mcp", ...flags], { env: { ...program.env, AGENT_DESKTOP_HOME: program.stateDir }, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  const child = spawn(program.command, [...program.args, "mcp", ...flags], { env: program.env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   const waiting = new Map<number, (frame: Frame | null) => void>();
   let nextId = 1;
   let ended = false;
@@ -36,8 +42,9 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
     ended = true;
     for (const settle of waiting.values()) settle(null);
   };
-  child.once("error", end);
-  child.once("exit", end);
+  const gone = new Promise<void>((resolve) => {
+    for (const event of ["error", "exit"]) child.once(event, () => { end(); resolve(); });
+  });
   child.stdin.on("error", () => {});
   createInterface({ input: child.stdout }).on("line", (line) => {
     const frame = wholeFrame(line);
@@ -69,23 +76,25 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
       signal?.addEventListener("abort", cancel, { once: true });
       send({ id, method: "tools/call", params: { name, arguments: args } });
     }),
-    finish: () => child.stdin.end(),
+    finish: () => {
+      child.stdin.end();
+      return gone;
+    },
   };
 }
 
 export type DesktopSession = ReturnType<typeof openDesktopSession>;
 
-/** One agent-desktop session with the bot's name on its cursor. `--headed` counts for a whole tool server in 1.4.1, so the
- * real mouse and keyboard get a second server in the same session, where the first one's refs are valid. Where 1.4.1 can't
- * draw the cursor, every action waits about 3 s for it as long as it is on. */
-export function openDesktopSession(program: DesktopProgram, bot: string) {
-  const background = openServer(program);
-  let headed: ReturnType<typeof openServer> | undefined;
+/** One agent-desktop session. `--headed` counts for a whole tool server in 1.4.1, so where the real mouse and keyboard are
+ * asked for per call they get a second server in the same session, where the first one's refs are valid. */
+export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) {
+  const always = program.realMouse === "always";
+  const first = openServer(program, always ? ["--headed"] : []);
+  let headed = always ? first : undefined;
   const started = (async () => {
-    const { data: opened, error } = outcome<{ session_id: string }>(await background.call("desktop_session_start", { no_trace: true }));
+    const { data: opened, error } = outcome<{ session_id: string }>(await first.call("desktop_session_start", { name: program.sessionName, no_trace: true }));
     if (!opened) throw new Error(error?.message ?? STOPPED_BY_ITSELF);
-    const { data: cursor } = outcome<{ rendered: boolean }>(await background.call("desktop_cursor_overlay_enable", { label: bot }));
-    if (!cursor?.rendered) await background.call("desktop_cursor_overlay_disable", {});
+    if (cursor) await first.call("desktop_cursor_overlay_enable", { ...cursor });
     return opened.session_id;
   })();
   started.catch(() => {});
@@ -93,17 +102,15 @@ export function openDesktopSession(program: DesktopProgram, bot: string) {
   return {
     async call({ name, arguments: args, headed: realMouse }: ProgramCall, signal: AbortSignal): Promise<DesktopAnswer> {
       const session = await started;
-      if (!realMouse) return background.call(name, args, signal);
+      if (!realMouse) return first.call(name, args, signal);
       headed ??= openServer(program, ["--headed", `--session=${session}`]);
       return headed.call(name, args, signal);
     },
     async close(): Promise<void> {
-      headed?.finish();
-      await started
-        .then(() => background.call("desktop_session_end", {}))
-        .then(() => background.call("desktop_session_gc", { ended: true }))
-        .catch(() => {});
-      background.finish();
+      const session = await started.catch(() => null);
+      if (session) await first.call("desktop_session_end", {}).catch(() => {});
+      await Promise.all([first.finish(), headed?.finish()]);
+      if (session) program.forget(session);
     },
   };
 }

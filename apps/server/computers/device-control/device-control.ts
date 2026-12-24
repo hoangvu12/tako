@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { rmSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
@@ -8,6 +7,7 @@ import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
 import { DESKTOP_TOOLS, programCall } from "./desktop-tools.ts";
+import { keptSessions } from "./kept-sessions.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
@@ -18,7 +18,7 @@ const wireId = z.string().min(1).max(200);
 const deviceTurn = z.strictObject({ chat: wireId, turn: wireId });
 const deviceCall = deviceTurn.extend({
   id: wireId,
-  bot: z.strictObject({ id: wireId, name: z.string().min(1).max(200), color: z.string().max(50) }),
+  bot: z.strictObject({ id: wireId, name: z.string().min(1).max(200), color: z.string().regex(/^#[0-9a-f]{6}$/i) }),
   tool: z.enum(DESKTOP_TOOLS),
   arguments: z.record(z.string(), z.unknown()),
 });
@@ -40,20 +40,18 @@ export type DeviceCall = Omit<z.infer<typeof deviceCall>, "id">;
 /** The call never ran. */
 export type DeviceRefusal = z.infer<typeof refusal>;
 
-function forgetSessionsOfLastRun(stateDir: string): void {
-  try { rmSync(stateDir, { recursive: true, force: true }); } catch (error) { console.warn(`[device-control] ${stateDir} stays until the next start: ${String(error)}`); }
-}
-
 export function startDeviceControl(deps: {
   link: DeviceLink;
-  /** null on a device without a screen for bots */
-  program: DesktopProgram | null;
+  /** agent-desktop on this device; null on a device without a screen for bots */
+  program: Pick<DesktopProgram, "command" | "args" | "env"> | null;
   /** Security: every call on this device passes here before anything runs. */
   mayRun(call: DeviceCall & { from: string }): Promise<DeviceRefusal | null>;
   turnEnded(turn: DeviceTurn & { from: string }): void;
 }) {
-  const { link, program } = deps;
-  if (program) forgetSessionsOfLastRun(program.stateDir);
+  const { link } = deps;
+  const kept = keptSessions(`tako-${link.id}`);
+  const program = deps.program && { ...deps.program, realMouse: "asked" as const, sessionName: kept.name, forget: kept.forget };
+  if (program) kept.forgetAll();
   const sessions = new Map<string, { session: DesktopSession; idle: NodeJS.Timeout }>();
   const running = new Map<string, DeviceTurn & { from: string; stop: AbortController }>();
 
@@ -65,8 +63,8 @@ export function startDeviceControl(deps: {
     void open.session.close();
   }
 
-  function sessionFor(key: string, bot: string, on: DesktopProgram): DesktopSession {
-    const open = sessions.get(key) ?? { session: openDesktopSession(on, bot), idle: setTimeout(() => endSession(key), IDLE_MS).unref() };
+  function sessionFor(key: string, { name, color }: DeviceCall["bot"], on: DesktopProgram): DesktopSession {
+    const open = sessions.get(key) ?? { session: openDesktopSession(on, { label: name, accent: color }), idle: setTimeout(() => endSession(key), IDLE_MS).unref() };
     sessions.set(key, open);
     open.idle.refresh();
     return open.session;
@@ -82,7 +80,7 @@ export function startDeviceControl(deps: {
     try {
       const refused = await deps.mayRun({ ...call, from });
       if (refused) return refused;
-      return await sessionFor(sessionKey, call.bot.name, program).call(asked, AbortSignal.any([stop.signal, AbortSignal.timeout(CALL_LIMIT_MS)]));
+      return await sessionFor(sessionKey, call.bot, program).call(asked, AbortSignal.any([stop.signal, AbortSignal.timeout(CALL_LIMIT_MS)]));
     } catch (error) {
       if (stop.signal.aborted) return inWords(`Stopped. ${LOOK_FIRST}`);
       if (error instanceof DOMException && error.name === "TimeoutError") return inWords(`Stopped after ${CALL_LIMIT_MS / 1_000} seconds. ${LOOK_FIRST}`);
