@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { DevicePoll, DeviceStart, TokenAccountView, TokenAppId, TokenAppsStatus } from "../../../../../packages/shared/app-tokens";
 import { friendlyError } from "@/lib/plain-error";
 
 // kept across opens, so the window's first frame already knows what is connected
-let remembered: TokenAppsStatus | null = null;
+const remembered = new Map<string, TokenAppsStatus>();
 
 export interface DeviceFlow {
   app: TokenAppId;
@@ -30,39 +31,41 @@ const message = (cause: unknown) => (friendlyError(cause));
 
 /** Apps connected with the person's own token or a device code: what is connected, and connecting one. */
 export function useTokenApps(): TokenApps {
-  const [status, setStatus] = useState<TokenAppsStatus | null>(() => remembered);
+  const here = useOtherDevice()?.id ?? THIS_DEVICE;
+  const request = useDeviceApi();
+  const [status, setStatus] = useState<TokenAppsStatus | null>(() => remembered.get(here) ?? null);
   const [device, setDevice] = useState<DeviceFlow | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const save = (next: TokenAppsStatus) => {
+  const save = useCallback((next: TokenAppsStatus) => {
     // a server without this route answers something else: nothing is connected that way there
     const native = next?.native && typeof next.native === "object" ? Object.fromEntries(Object.entries(next.native).map(([id, ready]) => [id, ready === true])) : {};
     const valid: TokenAppsStatus = { accounts: Array.isArray(next?.accounts) ? next.accounts : [], native };
-    remembered = valid;
+    remembered.set(here, valid);
     setStatus(valid);
-  };
+  }, [here]);
 
   useEffect(() => {
     let alive = true;
-    (api("/api/app-tokens") as Promise<TokenAppsStatus>)
+    (request("/api/app-tokens") as Promise<TokenAppsStatus>)
       .then((next) => { if (alive && next) save(next); })
       .catch(() => {});
     return () => { alive = false; clearTimeout(timer.current); };
-  }, []);
+  }, [request, save]);
 
   const accounts = useCallback((app: string) => (status?.accounts ?? []).filter((account) => account.app === app), [status]);
 
   const connect = useCallback(async (app: TokenAppId, fields: Record<string, string>, replaces?: string) => {
     try {
-      save(await api(`/api/app-tokens/${app}`, { method: "POST", body: JSON.stringify({ fields, ...(replaces ? { replaces } : {}) }) }) as TokenAppsStatus);
+      save(await request(`/api/app-tokens/${app}`, { method: "POST", body: JSON.stringify({ fields, ...(replaces ? { replaces } : {}) }) }) as TokenAppsStatus);
       return null;
     } catch (cause) {
       return message(cause);
     }
-  }, []);
+  }, [request, save]);
 
   const remove = useCallback(async (id: string) => {
-    save(await api(`/api/app-tokens/accounts/${id}`, { method: "DELETE" }) as TokenAppsStatus);
-  }, []);
+    save(await request(`/api/app-tokens/accounts/${id}`, { method: "DELETE" }) as TokenAppsStatus);
+  }, [request, save]);
 
   const stopDevice = useCallback(() => { clearTimeout(timer.current); setDevice(null); }, []);
 
@@ -70,7 +73,7 @@ export function useTokenApps(): TokenApps {
     clearTimeout(timer.current);
     let start: DeviceStart;
     try {
-      start = await api(`/api/app-tokens/${app}/device`, { method: "POST", ...(replaces ? { body: JSON.stringify({ replaces }) } : {}) }) as DeviceStart;
+      start = await request(`/api/app-tokens/${app}/device`, { method: "POST", ...(replaces ? { body: JSON.stringify({ replaces }) } : {}) }) as DeviceStart;
     } catch (cause) {
       return message(cause);
     }
@@ -80,11 +83,11 @@ export function useTokenApps(): TokenApps {
     const deadline = Date.now() + start.expiresIn * 1000;
     const poll = async () => {
       let answer: DevicePoll;
-      try { answer = await api(`/api/app-tokens/device/${start.handle}`) as DevicePoll; }
+      try { answer = await request(`/api/app-tokens/device/${start.handle}`) as DevicePoll; }
       catch { answer = { status: "waiting" }; }
       if (answer.status === "connected") {
         setDevice(null);
-        save(await api("/api/app-tokens") as TokenAppsStatus);
+        save(await request("/api/app-tokens") as TokenAppsStatus);
         return;
       }
       if (answer.status === "failed" || Date.now() > deadline) {
@@ -95,7 +98,7 @@ export function useTokenApps(): TokenApps {
     };
     timer.current = setTimeout(() => void poll(), start.interval * 1000);
     return null;
-  }, []);
+  }, [request, save]);
 
   return { status, accounts, connect, remove, device, startDevice, stopDevice };
 }

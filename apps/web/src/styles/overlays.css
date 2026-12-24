@@ -166,8 +166,6 @@
   animation: window-page-push-in calc(200ms * var(--motion-scale, 1)) var(--dusk-ease-out) backwards;
 }
 .ca-dialog[data-wipe-in="pop"] > .ca-layout > :not(.ca-close) { animation-name: window-page-pop-in; }
-/* coming back, the page's slide is the one motion: its list does not also fade up */
-.ca-dialog[data-wipe-in="pop"] .ca-sections[data-browse-list] { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .ca-layout > :not(.ca-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
 }

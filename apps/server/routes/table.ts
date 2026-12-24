@@ -6,7 +6,6 @@ import { mcpOAuthProxyRoutes } from "../mcp-oauth-proxy.ts";
 import { linkPreviewRoutes } from "./link-preview.ts";
 import { siteIconRoutes } from "./site-icon.ts";
 import { webPanelRoutes } from "./web-panels.ts";
-import { createAccountChoiceRoutes } from "../connector-account-choice.ts";
 
 export const PASS: unique symbol = Symbol("route.pass");
 
@@ -25,7 +24,7 @@ export interface RouteContext {
 export type RouteHandler = (ctx: RouteContext) => Promise<typeof PASS | void>;
 
 /** Modules with no wiring from index.ts are listed here; index.ts pushes the rest. */
-export const ROUTES: RouteHandler[] = [mcpOAuthProxyRoutes, webPanelRoutes, siteIconRoutes, linkPreviewRoutes, createAccountChoiceRoutes()];
+export const ROUTES: RouteHandler[] = [mcpOAuthProxyRoutes, webPanelRoutes, siteIconRoutes, linkPreviewRoutes];
 
 /** True means stop routing. A handler that wrote a response but returned PASS still counts as answered. */
 export async function dispatchRoutes(routes: readonly RouteHandler[], ctx: RouteContext): Promise<boolean> {

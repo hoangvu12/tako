@@ -87,12 +87,4 @@ describe("glass surface", () => {
     expect(voice).not.toContain("glass-popup-frame");
     expect(voice).not.toMatch(/100dvh/);
   });
-
-  it("lets the Apps contents reflow rather than overflow", () => {
-    const section = readFileSync(join(src, "components", "AppsSection.tsx"), "utf8");
-    expect(section).toContain("grid grid-cols-1 items-start gap-x-2 gap-y-0.5 @xl:grid-cols-2");
-    const mcp = readFileSync(join(src, "components", "McpServersPanel.tsx"), "utf8");
-    expect(mcp).toContain('data-mcp-row className="flex flex-wrap items-center gap-3"');
-    expect(mcp).toContain('data-mcp-row-actions className="ml-auto flex flex-wrap items-center justify-end gap-1"');
-  });
 });

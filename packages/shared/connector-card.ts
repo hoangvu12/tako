@@ -12,6 +12,8 @@ export interface ConnectorCardData {
   alias?: string;
   /** The account to sign in to again: signing in replaces its access and keeps its id. */
   account?: string;
+  /** The name of the account it was connected with, once `status` is "connected". */
+  connectedAs?: string;
   error?: string;
   dismissed?: boolean;
   /** A newer card for the same request replaced this one: it is hidden as `dismissed` is, and nothing waits on it. */

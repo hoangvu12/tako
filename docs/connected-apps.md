@@ -33,7 +33,7 @@ app itself and nowhere else.
 **Where accounts live.** On the Home device, sealed in `app-accounts.json.enc` in the data folder (key in `app-accounts-key`).
 Linked devices list the accounts and ask Home for access when a bot there needs it; the refresh token stays on Home. Home
 renews access 10 minutes before it ends, and once more when an app turns it down. When that fails, the account shows
-**Reconnect**. With Home off, the other devices say so and nothing runs.
+**Sign in again**. With Home off, the other devices say so and nothing runs.
 
 **Packages.** The list is in the repo (`apps/server/app-actions/catalog/`), with the exact npm registry address and sha512 of
 every file an app needs. A device downloads an app's package the first time it is needed there, and a file with another

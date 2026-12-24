@@ -6,12 +6,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { EMAIL_ACCOUNTS_MAX } from "../../../packages/shared/email.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 
 export const EMAIL_FILE = "email.json.enc";
 export const EMAIL_KEY_FILE = "email-key";
-export const MAX_EMAIL_ACCOUNTS = 10;
 
 const serverSchema = z.object({ host: z.string().min(1).max(253), port: z.number().int().min(1).max(65_535), secure: z.boolean() });
 const accountSchema = z.object({
@@ -23,7 +23,7 @@ const accountSchema = z.object({
   connectedAt: z.number(),
   problem: z.string().max(400).optional(),
 });
-const fileSchema = z.object({ version: z.literal(1), accounts: z.array(accountSchema).max(MAX_EMAIL_ACCOUNTS) });
+const fileSchema = z.object({ version: z.literal(1), accounts: z.array(accountSchema).max(EMAIL_ACCOUNTS_MAX) });
 
 export type EmailServer = z.infer<typeof serverSchema>;
 /** One mailbox with its password. Server-only. */

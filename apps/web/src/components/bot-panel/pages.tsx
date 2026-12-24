@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { ServiceIcon } from "../ServiceIcon";
+import { ServiceTile } from "../ServiceIcon";
 import { EmptyNote } from "../ui/TakoPicture";
 import { useWorkingFolder } from "../bot-settings/AccessSection";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
@@ -57,7 +57,7 @@ export function AppsPage({ bot, derived }: PageContext) {
         {none && <EmptyNote title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</EmptyNote>}
         {canUseConnectedApps && connected.map((app) => (
           <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
-            <ServiceIcon key={`${app.card.logo}:${app.card.domain}`} card={app.card} className="size-7 shrink-0" />
+            <ServiceTile card={app.card} size={28} />
             <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{app.label}</div>
             <BotSwitch
               color={bot.color}

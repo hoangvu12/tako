@@ -26,8 +26,8 @@ has no alternate endpoint or test switch. It checks:
 - Cancellation and denied consent leave the connection disabled.
 - Repeated sign-ins reuse the configured server.
 - Whop, found through the Apps window's search, connects on its own app page
-  without an API key or a detour to the MCP settings. **Your plugins** and
-  the header's connected count include Whop; disconnect removes it there.
+  without an API key or a detour to the MCP settings. **Your apps** lists it
+  as connected; disconnect removes it there.
 - Successful consent plus tool discovery enables the connection; an OAuth
   token reaches the synthetic provider without appearing in the renderer list.
 - Failed post-login tool discovery does not enable the server and is retryable.
@@ -57,7 +57,7 @@ pnpm build
 
 ## Live acceptance (account owner required)
 
-Open Plugins → Whop → Connect. Complete Whop's browser consent;
+Open Connect apps → Whop → Connect. Complete Whop's browser consent;
 verify its tools appear and ask a permitted bot to list your products. Do not
 create charges, transfers or refunds as a connection smoke test. Under Bot
 access, open the relevant bot's Access settings and change its MCP selection;

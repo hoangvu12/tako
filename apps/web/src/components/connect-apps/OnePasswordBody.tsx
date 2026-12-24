@@ -2,20 +2,24 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { connectOnePassword, disconnectOnePassword, refreshOnePassword } from "@/lib/logins";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { onePasswordSummary } from "@/lib/one-password-summary";
+import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
-import { KitActions, KitBody, KitButton, KitField, KitLink, KitStatus, KitText } from "./detail-kit";
-import { friendlyError } from "@/lib/plain-error";
+import { LinkRow, Pill } from "./AppRow";
+import { AccountRow, FormField, Note, SubmitRow } from "./detail-kit";
+import { Group } from "./window-parts";
 
-/** 1Password on its Connect Apps page: a service account token for one vault, then the vaults it reaches. */
 export function OnePasswordBody({ status, onChange, onManage }: {
   status: OnePasswordStatus | null;
   onChange: (status: OnePasswordStatus) => void;
   onManage: () => void;
 }) {
+  const request = useDeviceApi();
+  const elsewhere = useOtherDevice() !== null;
   const [token, setToken] = useState("");
-  const [busy, setBusy] = useState<"connect" | "refresh" | "disconnect" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "refresh" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {
     if (busy) return;
@@ -31,41 +35,34 @@ export function OnePasswordBody({ status, onChange, onManage }: {
     }
   };
 
-  if (status === null) return <KitBody data-onepassword=""><KitStatus>{t("common.checking")}</KitStatus></KitBody>;
+  if (status === null) return <Group data-onepassword=""><Note>{t("common.checking")}</Note></Group>;
+  if (status.connected) {
+    const problem = error ?? status.error;
+    return (
+      <Group title={t("connectApps.accounts")} data-onepassword="">
+        <AccountRow name="1Password" hint={problem ?? onePasswordSummary(status)} tone={problem ? "danger" : undefined} busy={busy !== null}
+          leaving={t("settings.logins.onePassword.disconnectBody")} disconnectLabel={t("tokenApps.disconnect", { name: "1Password" })} onDisconnect={() => disconnectOnePassword(request).then(onChange)}>
+          <Pill label={busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")} widthReservedFor={[t("common.checking"), t("settings.logins.onePassword.refresh")]} disabled={busy !== null} onClick={() => void run("refresh", () => refreshOnePassword(request))} />
+        </AccountRow>
+        {!phoneApp() && !elsewhere && <LinkRow label={t("connectApps.onePassword.manage")} onOpen={onManage} />}
+      </Group>
+    );
+  }
+  if (phoneApp()) return <Group data-onepassword=""><Note>{t("connectApps.key.onComputer", { name: "1Password" })}</Note></Group>;
   return (
-    <KitBody data-onepassword="">
-      {status.connected ? (
-        <>
-          <KitText>{onePasswordSummary(status)}</KitText>
-          {status.error && <KitStatus tone="danger">{status.error}</KitStatus>}
-          <KitActions>
-            <KitButton variant="secondary" disabled={busy !== null} onClick={() => void run("refresh", refreshOnePassword)}>
-              {busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")}
-            </KitButton>
-            <KitButton variant="secondary" tone="danger" disabled={busy !== null} onClick={() => void run("disconnect", disconnectOnePassword)}>
-              {t("settings.logins.onePassword.disconnect")}
-            </KitButton>
-          </KitActions>
-          {!phoneApp() && <KitLink onClick={onManage}>{t("connectApps.onePassword.manage")}</KitLink>}
-        </>
-      ) : phoneApp() ? (
-        <KitText>{t("connectApps.key.onComputer", { name: "1Password" })}</KitText>
-      ) : (
-        <form className="ca-kit" style={{ alignSelf: "stretch" }} onSubmit={(event) => {
-          event.preventDefault();
-          if (token.trim()) void run("connect", () => connectOnePassword(token.trim()));
-        }}>
-          <KitText>{t("settings.logins.onePassword.guide")}</KitText>
-          <KitField label={t("settings.logins.onePassword.token")} name="onePasswordToken" type="password" autoComplete="off" spellCheck={false} maxLength={8192}
+    <Group data-onepassword="">
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const typed = token.trim();
+        if (typed) void run("connect", () => connectOnePassword(typed, request));
+        else setError(t("connectApps.field.required", { field: t("settings.logins.onePassword.token") }));
+      }}>
+        <div className="ca-form">
+          <FormField label={t("settings.logins.onePassword.token")} help={t("settings.logins.onePassword.guide")} name="onePasswordToken" type="password" maxLength={8192}
             value={token} disabled={busy !== null} onChange={(event) => setToken(event.target.value)} />
-          <KitActions>
-            <KitButton type="submit" disabled={busy !== null || !token.trim()}>
-              {busy === "connect" ? t("connectApps.connecting") : t("settings.logins.onePassword.connect")}
-            </KitButton>
-          </KitActions>
-        </form>
-      )}
-      {error && <KitStatus tone="danger">{error}</KitStatus>}
-    </KitBody>
+        </div>
+        <SubmitRow problem={error} busy={busy !== null} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />
+      </form>
+    </Group>
   );
 }

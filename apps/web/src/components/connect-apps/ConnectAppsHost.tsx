@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { OnBotDevice } from "../OnBotDevice";
 import { lazyScreen, TeamLibraryPanel } from "../lazy-screens";
 import { phoneApp } from "@/lib/store-app";
 import { warmTeamCatalog } from "@/lib/team-catalog-cache";
@@ -8,7 +9,7 @@ import { sheetsUp } from "@/mobile/chrome";
 import { Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
 import { markTemplatesHandoff, openTemplates } from "../SidebarTemplates";
-import { closeConnectApps, useConnectApps, type ConnectAppsPage } from "./open";
+import { closeConnectApps, useConnectApps, type ConnectAppsState } from "./open";
 
 const FIRST_FRAME_WAIT_MS = 600;
 const IDLE_PREFETCH_MS = 4_000;
@@ -24,16 +25,17 @@ const settle = () => hosts.forEach((own, index) => own(index === 0));
 /** Draws the Connect Apps window and the Bot templates it leads to. Mount it once, anywhere under the store; a second
  * host stays empty, so a button that carries one cannot open the window twice. */
 export function ConnectAppsHost() {
-  const { open, page, nonce } = useConnectApps();
+  const now = useConnectApps();
+  const { open } = now;
   const [first, setFirst] = useState(false);
   const [templates, setTemplates] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
-  const lastOpen = useRef<{ page: ConnectAppsPage; nonce: number } | null>(null);
+  const lastOpen = useRef<ConnectAppsState | null>(null);
   const prevOpen = useRef(false);
   const phoneMode = useRef<"push" | "sheet">("sheet");
   const phone = phoneApp();
   if (open) {
-    lastOpen.current = { page, nonce };
+    lastOpen.current = now;
     if (phone && !prevOpen.current) {
       const sheetVisible = sheetsUp.count > 0 || sheetsUp.system || Boolean(document.querySelector(".mobile-sheet-layer"));
       phoneMode.current = sheetVisible ? "push" : "sheet";
@@ -63,12 +65,13 @@ export function ConnectAppsHost() {
     closeConnectApps();
     if (!openTemplates(true)) { markTemplatesHandoff(); setTemplates(true); }
   };
-  const shown = open ? { page, nonce } : lastOpen.current;
-  const phoneWindow = shown && (
-    <Suspense fallback={<div className="h-full w-full bg-(--m-sheet-page)" />}>
+  const shown = open ? now : lastOpen.current;
+  const appsWindow = shown && (
+    <OnBotDevice key={shown.device?.id} of={{ id: "", device: shown.device }}>
       <ConnectAppsWindow page={shown.page} nonce={shown.nonce} onClose={closeConnectApps} onTemplates={openTemplatesWindow} />
-    </Suspense>
+    </OnBotDevice>
   );
+  const phoneWindow = <Suspense fallback={<div className="h-full w-full bg-(--m-sheet-page)" />}>{appsWindow}</Suspense>;
   return (
     <>
       {phone ? (
@@ -81,10 +84,7 @@ export function ConnectAppsHost() {
             {phoneWindow}
           </Sheet>
         ))
-      ) : open && createPortal(
-        <ConnectAppsWindow page={page} nonce={nonce} onClose={closeConnectApps} onTemplates={openTemplatesWindow} />,
-        document.body,
-      )}
+      ) : open && createPortal(appsWindow, document.body)}
       {templates && (
         <TeamLibraryPanel returnFocusRef={back} onClose={() => setTemplates(false)} onImported={() => setTemplates(false)} />
       )}

@@ -44,6 +44,12 @@ export interface ConnectedAccount {
   needsReconnect?: true;
 }
 
+export const workingAccountsOldestFirst = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
+  accounts.filter((account) => !account.needsReconnect).sort((one, other) => one.connectedAt - other.connectedAt);
+
+export const accountForBotWithoutPick = <T extends { id: string }>(working: readonly T[], storedDefault: string | undefined): T | undefined =>
+  working.find((account) => account.id === storedDefault) ?? working[0];
+
 export type AppSignIn =
   | { status: "waiting" }
   | { status: "connected"; account: ConnectedAccount }
