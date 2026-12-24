@@ -246,7 +246,7 @@ async function buildUi(outDir: string, profiling: boolean) {
   const started = performance.now();
   await build({
     configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production",
-    build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 },
+    build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, ...(profiling ? { rolldownOptions: { output: { keepNames: true } } } : {}) },
     ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] }, esbuild: { keepNames: true } } : {}),
     plugins: [{
       name: "bench-stats",
