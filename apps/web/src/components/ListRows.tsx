@@ -95,7 +95,6 @@ export function Card({ label, action, anchor, footnote, className, children, ...
   );
 }
 
-/** Grok's empty tab: centred 13/18 copy at 56% ink, right under the tabs and 16px in from each side. */
 export function PanelEmpty({ children, tako, title, ...rest }: { children: ReactNode; tako?: TakoPictureProps; title?: ReactNode; "data-panel-empty"?: string }) {
   if (tako && title) return <EmptyNote {...rest} tako={tako} title={title}>{children}</EmptyNote>;
   return (

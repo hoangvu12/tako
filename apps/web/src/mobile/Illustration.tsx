@@ -6,7 +6,6 @@ import { MausAvatar } from "@/components/Avatar";
 import type { MausColor } from "@/lib/mascot";
 import { spring } from "./motion";
 
-/** A single mascot standing in for the art, for the moments that are about a bot rather than a thing. */
 export function PixelMascot({ color = "blue", size = 64 }: { color?: MausColor; size?: number }) {
   return <MausAvatar color={color} size={size} state="idle" label="" />;
 }
@@ -17,10 +16,6 @@ export function LoadingMascot({ size = 56, color = "green" }: { size?: number; c
   return <span aria-hidden className="inline-flex shrink-0"><MausAvatar color={color} size={size} state="loading" trackPointer={false} label="" /></span>;
 }
 
-/**
- * The phone's one empty, error and waiting state: a small picture, a short title, a line that says what to do, and at
- * most one action. Used everywhere a list has nothing in it or a load failed, so they all read the same.
- */
 export function EmptyState({ tako, mascot, title, body, action, secondary, tone = "empty", className }: {
   tako?: TakoPictureProps;
   mascot?: MausColor;
