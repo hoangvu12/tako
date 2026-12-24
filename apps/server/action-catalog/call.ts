@@ -3,20 +3,49 @@ import { z } from "zod";
 import { ON_DEVICE_PARAM } from "../../../packages/shared/device-link.ts";
 import type { RouteCall } from "../answer-as.ts";
 import { doneInWords, type PlaceReader } from "../app-places.ts";
+import { serverLine } from "../server-lines.ts";
 import type { Action } from "./action.ts";
 import { ACTION_CATALOG } from "./index.ts";
+import { ACTION_LABELS, type ActionLabel, type ActionLabels, type Control, type Label } from "./labels.ts";
 
 const MAX_FOUND = 15;
 
-export function searchActions(words: string): Action[] {
-  const wanted = words.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
+interface Found { action: Action; choices: readonly string[] }
+interface Score { hits: number; close: number }
+
+const wordsOf = (text: string) => [...new Set(text.toLowerCase().split(/[^\p{L}\p{M}\p{N}-]+/u).filter(Boolean))];
+
+const labelText = (label: Label, language?: string) =>
+  [label].flat().map((key) => serverLine(language, key as ActionLabel).replace(/\{\w+\}/g, " ")).join(" ");
+
+function scoreOf(wanted: readonly string[], texts: readonly string[]): Score {
+  const all = texts.join("\n").toLowerCase();
+  const share = (text: string) => {
+    const words = wordsOf(text);
+    return words.filter((word) => wanted.includes(word)).length / Math.max(words.length, 1);
+  };
+  return { hits: wanted.filter((word) => all.includes(word)).length, close: Math.max(0, ...texts.map(share)) };
+}
+
+const byScore = (a: Score, b: Score) => b.hits - a.hits || b.close - a.close;
+
+export function searchActions(words: string, language?: string, labels: ActionLabels = ACTION_LABELS): Found[] {
   const exact = ACTION_CATALOG.find((action) => action.id === words.trim());
-  if (exact) return [exact];
-  const scored = ACTION_CATALOG.map((action) => {
-    const text = `${action.id} ${action.title}`.toLowerCase();
-    return { action, hits: wanted.filter((word) => text.includes(word)).length };
-  }).filter(({ hits }) => hits > 0);
-  return scored.sort((a, b) => b.hits - a.hits).slice(0, MAX_FOUND).map(({ action }) => action);
+  if (exact) return [{ action: exact, choices: [] }];
+  const wanted = wordsOf(words);
+  const shown = (control: Control) => ("noControl" in control ? [] : control.flatMap((label) => [labelText(label), labelText(label, language)]));
+  const found = ACTION_CATALOG.map((action) => {
+    const own = `${action.id} ${action.title}`;
+    const entry = labels[action.id] ?? [];
+    if (!("choices" in entry)) return { action, choices: [], ...scoreOf(wanted, [own, ...shown(entry)]) };
+    const scored = Object.entries(entry.choices).map(([choice, control]) => {
+      const texts = [...shown(control), choice];
+      return { line: texts.length > 1 ? `"${texts[1]!.trim()}": ${choice}` : choice, texts, ...scoreOf(wanted, texts) };
+    }).sort(byScore);
+    const best = scored.filter((one) => byScore(one, scored[0]!) === 0 && one.hits > 0);
+    return { action, choices: best.map(({ line }) => line), ...scoreOf(wanted, [own, ...best.flatMap(({ texts }) => texts)]) };
+  });
+  return found.filter(({ hits }) => hits > 0).sort(byScore).slice(0, MAX_FOUND).map(({ action, choices }) => ({ action, choices }));
 }
 
 function choices(field: z.ZodType): readonly unknown[] | undefined {
@@ -25,14 +54,14 @@ function choices(field: z.ZodType): readonly unknown[] | undefined {
   return inner instanceof z.ZodEnum ? inner.options : undefined;
 }
 
-export function describeAction(action: Action, reader: PlaceReader = { language: undefined, botName: "the bot" }): string {
+export function describeAction(action: Action, reader: PlaceReader = { language: undefined, botName: "the bot" }, chosen: readonly string[] = []): string {
   const shape = action.input.shape as Record<string, z.ZodType>;
   const fields = Object.entries(shape).map(([name, field]) => {
     const options = choices(field);
     return `${name}${field.safeParse(undefined).success ? "?" : ""}${options ? ` = ${options.join("|")}` : ""}`;
   });
   const kind = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : action.risk === "approval" ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
-  return `${action.id}: ${action.title} (${kind}; input: ${fields.join(", ") || "none"})`;
+  return `${action.id}: ${action.title} (${kind}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;
 }
 
 export function routeCall(action: Action, input: Record<string, unknown>, device?: string): RouteCall {
