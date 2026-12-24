@@ -213,11 +213,6 @@ class StreamSession {
     if (message) this.#json(message);
   }
 
-  /** A notice the person should read, such as why a restart was refused. */
-  notice(message: string): void {
-    if (!this.closed && !this.closing) this.ws.send(JSON.stringify({ type: "notice", message }));
-  }
-
   receive(data: RawData, binary: boolean): void {
     if (binary) return;
     const message = parseMessage(data);
