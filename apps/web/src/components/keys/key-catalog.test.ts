@@ -35,7 +35,7 @@ describe("every credential has one home on the keys page", () => {
   it("covers every key the desktop keeps in its encrypted store, saving the ones with a row through that store", () => {
     const stored = [...electron("workspace-credentials.mjs").matchAll(/name: "(\w+)", env: "(\w+)"/g)].map(([, name, env]) => ({ name: name!, env: env! }));
     const patched = [...electron("credential-patch.mjs").matchAll(/^ {2}(\w+): \(value\) =>/gm)].map(([, name]) => name!);
-    expect(stored.length).toBeGreaterThan(10);
+    expect(stored.length).toBeGreaterThan(5);
     for (const { name, env } of stored) {
       if (env in NOT_A_PERSONS_KEY) continue;
       const home = KEY_CATALOG.find((entry) => entry.env.includes(env));
@@ -51,7 +51,7 @@ describe("every credential has one home on the keys page", () => {
   it("covers every credential a bot can ask for in a chat, saved where Settings saves it", () => {
     const homes: Record<keyof typeof CREDENTIAL_TARGETS, KeyId> = {
       xaiApiKey: "xai", opencodeGoApiKey: "opencodeGo", ttsKey: "elevenlabs", fishAudioKey: "fishAudio", geminiTtsKey: "geminiTts",
-      openaiImageApiKey: "imageOpenai", onePasswordToken: "onePassword", openaiApiKey: "openai",
+      onePasswordToken: "onePassword", openaiApiKey: "openai",
       anthropicApiKey: "anthropic", openrouterApiKey: "openrouter", mistralApiKey: "mistral", cerebrasApiKey: "cerebras", groqApiKey: "groq",
       greenferenceApiKey: "greenference", metaApiKey: "meta", deepseekApiKey: "deepseek",
     };
@@ -70,7 +70,7 @@ describe("every credential has one home on the keys page", () => {
 
   it("names each section plainly and says what each row is for in one line", () => {
     expect(KEY_SECTIONS.map((section) => t(section.titleKey))).toEqual([
-      "AI providers", "Your own model servers", "Voice and calls", "Computers and browser", "Apps and tools", "Pictures",
+      "AI providers", "Your own model servers", "Voice and calls", "Computers and browser", "Apps and tools",
     ]);
     for (const entry of KEY_CATALOG) {
       const purpose = t(entry.purposeKey);
@@ -129,7 +129,7 @@ describe("searching the keys", () => {
     expect(found("ElevenLabs")).toEqual(["elevenlabs"]);
     expect(found("computers and browser")).toEqual(["onePassword"]);
     expect(found("voice")).toEqual(expect.arrayContaining(["liveCalls", "liveKey", "elevenlabs", "fishAudio"]));
-    expect(found("openai")).toEqual(expect.arrayContaining(["openai", "liveCalls", "liveKey", "imageOpenai"]));
+    expect(found("openai")).toEqual(expect.arrayContaining(["openai", "liveCalls", "liveKey", "openaiVoice"]));
     expect(found("gemini")).toEqual(["openaiCompat", "geminiTts"]);
     expect(found("no such key anywhere")).toEqual([]);
   });
@@ -147,7 +147,7 @@ describe("a key pasted into the wrong row", () => {
 
   it("stays quiet for the row's own key and for keys with no telling shape", () => {
     expect(looksLikeOtherKey(keyEntry("openai"), "sk-proj-abcdefghijkl")).toBeNull();
-    expect(looksLikeOtherKey(keyEntry("imageOpenai"), "sk-proj-abcdefghijkl")).toBeNull();
+    expect(looksLikeOtherKey(keyEntry("liveCalls"), "sk-proj-abcdefghijkl")).toBeNull();
     expect(looksLikeOtherKey(keyEntry("deepseek"), "sk-plain-legacy-shaped-key")).toBeNull();
     expect(looksLikeOtherKey(keyEntry("mistral"), "a-key-with-no-prefix")).toBeNull();
     expect(looksLikeOtherKey(keyEntry("openai"), "")).toBeNull();

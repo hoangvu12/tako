@@ -15,7 +15,6 @@ import { useAskOnBotDevice } from "./AskConfirm";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
-import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
 import { BotContextMenu } from "./SidebarBotMenu";
@@ -96,27 +95,18 @@ describe("settings saved from a bot's screen", () => {
   const inScreen = (children: ReactNode) => createElement(OnBotDevice, { of: juniper, children });
   const saves = () => asked.filter((ask) => /^(PUT|PATCH) |seal-key/.test(ask));
 
-  it("a picture generator is chosen on the bot's device", async () => {
-    answers["GET /api/config"] = answers["PUT /api/config"] = { imageGen: { provider: "openai", configured: true } };
-    await show(inScreen(createElement(AvatarImageGenerator, { botLabel: "Juniper", disabled: false, generating: false, onGenerate: async () => {}, onSavingChange() {} })));
-    const choice = document.querySelector("select")!;
-    await act(async () => { choice.value = "xai"; choice.dispatchEvent(new Event("change", { bubbles: true })); });
-    await settle();
-    expect(saves()).toEqual(["PUT /api/config?onDevice=laptop-c"]);
-  });
-
   it("the person's own voice is saved here, and the bot's device keeps the settings it had", async () => {
-    answers["GET /api/config?onDevice=laptop-c"] = { imageGen: { provider: "xai" } };
-    answers["PUT /api/config"] = { tts: { provider: "fish" }, imageGen: { provider: "openai" } };
+    answers["GET /api/config?onDevice=laptop-c"] = { talkingStyle: "warm" };
+    answers["PUT /api/config"] = { tts: { provider: "fish" }, talkingStyle: "casual" };
     function Voice() {
       const { state, dispatch } = useStore();
       const { save } = useOwnConfigSaver(dispatch);
-      return createElement("button", { onClick: () => void save({ tts: { provider: "fish" } }) }, state.config?.imageGen?.provider ?? "unread");
+      return createElement("button", { onClick: () => void save({ tts: { provider: "fish" } }) }, state.config?.talkingStyle ?? "unread");
     }
     await show(inScreen(createElement(Voice)), { config: { tts: { provider: "openai" } } as AppState["config"] });
-    await press("xai");
+    await press("warm");
     expect(saves()).toEqual(["PUT /api/config"]);
-    expect(text()).toBe("xai");
+    expect(text()).toBe("warm");
     expect(dispatched).toContainEqual(expect.objectContaining({ type: "configStatus", config: answers["PUT /api/config"] }));
   });
 });

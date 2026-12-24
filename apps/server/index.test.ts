@@ -3379,7 +3379,7 @@ describe("harness HTTP API", () => {
         body: JSON.stringify({
           fromBotId: bot.id,
           fromThreadId: bot.threadId,
-          credentialId: "openaiImageApiKey",
+          credentialId: "fishAudioKey",
           reason: "needed for the task",
         }),
       });
@@ -3391,7 +3391,7 @@ describe("harness HTTP API", () => {
         .find((message: { id: string }) => message.id === messageId);
       expect(directCard).toMatchObject({
         kind: "secret",
-        text: "Securely provide the OpenAI API key from Tako on your phone or computer. It is never added to chat.",
+        text: "Securely provide the Fish Audio API key from Tako on your phone or computer. It is never added to chat.",
       });
       expect(directCard.secret.description).toContain(
         `${bot.name} can use it but never read it back.`,
@@ -3403,7 +3403,7 @@ describe("harness HTTP API", () => {
         threadId: bot.threadId,
         keyId: "A".repeat(22),
         deviceId: "phone-1",
-        target: "openaiImageApiKey",
+        target: "fishAudioKey",
         requestKey: directCard.secret.requestKey,
         encapsulatedKey: "A".repeat(87),
         ciphertext: "A".repeat(23),
@@ -3759,7 +3759,7 @@ describe("harness HTTP API", () => {
         body: JSON.stringify({
           fromBotId: bot.id,
           fromThreadId: bot.threadId,
-          credentialId: "openaiImageApiKey",
+          credentialId: "fishAudioKey",
           reason,
         }),
       });
@@ -3807,7 +3807,7 @@ describe("harness HTTP API", () => {
         body: JSON.stringify({
           fromBotId: bot.id,
           fromThreadId: bot.threadId,
-          credentialId: "openaiImageApiKey",
+          credentialId: "fishAudioKey",
           reason,
         }),
       });
@@ -7930,53 +7930,6 @@ describe("harness HTTP API", () => {
     const after = await api("GET", "/api/config");
     expect(after.body.opencodeGo).toEqual({ configured: true, last4: "cret", providerKeys: [] });
     expect(JSON.stringify(after.body)).not.toContain("opencode-secret");
-  });
-
-  it("stores the avatar image key as configured-only status", async () => {
-    try {
-      const put = await api("PUT", "/api/config", { imageGen: { key: "sk-image-secret" } });
-      expect(put.status).toBe(200);
-      expect(put.body.imageGen).toMatchObject({ provider: "openai", configured: true, openaiConfigured: true });
-      expect(JSON.stringify(put.body)).not.toContain("sk-image-secret");
-
-      const after = await api("GET", "/api/config");
-      expect(after.body.imageGen).toMatchObject({ provider: "openai", configured: true, openaiConfigured: true });
-      expect(JSON.stringify(after.body)).not.toContain("sk-image-secret");
-    } finally {
-      await api("PUT", "/api/config", { imageGen: { key: "" } });
-    }
-  });
-
-  it("keeps avatar providers and externally stored image credentials separate", async () => {
-    try {
-      const saved = await api("PUT", "/api/config?secretStorage=external", {
-        imageGen: { provider: "custom", key: "openai-avatar-fixture", customApiKey: "custom-avatar-fixture",
-          customUrl: "http://127.0.0.1:4321/v1/images/generations", customModel: "local/image" },
-      });
-      expect(saved.status).toBe(200);
-      expect(saved.body.imageGen).toEqual({ provider: "custom", configured: true, model: "local/image",
-        customUrl: "http://127.0.0.1:4321/v1", customModel: "local/image",
-        openaiConfigured: true, xaiConfigured: false, customKeyConfigured: true });
-      for (const secret of ["openai-avatar-fixture", "custom-avatar-fixture"]) {
-        expect(JSON.stringify(saved.body)).not.toContain(secret);
-        expect(readFileSync(join(home, ".duskbot", "config.json"), "utf8")).not.toContain(secret);
-      }
-      const disk = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
-      expect(disk.imageGen).toMatchObject({ key: "", customApiKey: "", provider: "custom" });
-
-      const preset = await api("PUT", "/api/config", { imageGen: { provider: "openai" } });
-      expect(preset.body.imageGen).toMatchObject({ provider: "openai", configured: true, customKeyConfigured: true });
-      const keyless = await api("PUT", "/api/config", { imageGen: { provider: "custom", customApiKey: "" } });
-      expect(keyless.body.imageGen).toMatchObject({ provider: "custom", configured: true, customKeyConfigured: false,
-        customUrl: "http://127.0.0.1:4321/v1", customModel: "local/image" });
-
-      const invalid = await api("PUT", "/api/config", { imageGen: { customUrl: "https://user:private@router.example/v1" } });
-      expect(invalid.status).toBe(400);
-      expect(JSON.stringify(invalid.body)).not.toContain("private");
-      expect((await api("GET", "/api/config")).body.imageGen).toMatchObject({ configured: true, customUrl: "http://127.0.0.1:4321/v1" });
-    } finally {
-      await api("PUT", "/api/config", { imageGen: { provider: "openai", key: "", customApiKey: "", customUrl: "", customModel: "" } });
-    }
   });
 
   it("rejects a non-string OpenCode Go API key", async () => {

@@ -22,9 +22,6 @@ const { setLocale } = await import("@/lib/i18n");
 
 const ROOT = new URL("../..", import.meta.url);
 const PREFIX: Record<string, string> = { elevenlabs: "sk_" };
-const EXTRA_PATCH: Record<string, (key: string) => Record<string, unknown>> = {
-  imageCustom: (key) => ({ imageGen: { customApiKey: key } }),
-};
 
 let stub: Server;
 let fixture: VerificationServer;
@@ -92,20 +89,20 @@ afterAll(async () => {
   await new Promise<void>((resolve) => stub ? stub.close(() => resolve()) : resolve());
 });
 
-const saveds = KEY_CATALOG.filter((entry) => entry.target || EXTRA_PATCH[entry.id]);
+const saveds = KEY_CATALOG.filter((entry) => entry.target);
 
 it("saves every kind of credential, reads it back and shows it masked to its last four, then removes it", async () => {
   setLocale("en");
   expect(saveds.map((entry) => entry.id)).toEqual([
     "openai", "anthropic", "xai", "openrouter", "mistral", "cerebras", "groq", "greenference", "meta", "deepseek", "opencodeGo", "openaiCompat",
-    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "treg", "imageOpenai", "imageCustom",
+    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "treg",
   ]);
   for (const storage of ["", "?secretStorage=external"]) {
     for (const entry of saveds) {
       if (storage && !entry.target?.slot) continue;
       const key = `${PREFIX[entry.id] ?? "fx-"}${entry.id}-${randomBytes(6).toString("hex")}`;
       const last4 = key.slice(-4);
-      const patch = (value: string) => entry.target ? entry.target.patch(value, true) : EXTRA_PATCH[entry.id]!(value);
+      const patch = (value: string) => entry.target!.patch(value, true);
       const saved = await call("PUT", `/api/config${storage}`, patch(key));
       expect(saved.status, `${entry.id}${storage}: ${JSON.stringify(saved.body)}`).toBe(200);
 

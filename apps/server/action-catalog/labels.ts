@@ -52,7 +52,6 @@ const FEATURES = {
 
 export const ACTION_LABELS = {
   "bot.create": ["createBot.title", "sidebar.newBotSimple"],
-  "bot-defaults.avatar": { noControl: "the form that made AI avatars for a new bot is no longer opened" },
   "preset.delete": { noControl: "no screen lists file presets" },
   "bot.reorder": ["settings.botOrder.title", "mobile.home.reorder"],
   "bot.set-section": ["sidebar.grok.moveTo"],
@@ -74,7 +73,6 @@ export const ACTION_LABELS = {
   "bot.set-color": ["botPanel.avatar.colors", ["botPanel.avatar.edit", "botPanel.avatar.colour"]],
   "bot.set-avatar": [["botPanel.avatar.edit", "botPanel.avatar.tabUpload"], "botPanel.avatar.remove"],
   "bot.set-look": [["botPanel.avatar.edit", "botPanel.avatar.item"], ["botPanel.avatar.edit", "botPanel.avatar.body"]],
-  "bot.avatar-generate": { noControl: "the card that generates an avatar is no longer opened" },
   "bot.set-reply-style": { noControl: "the page with the reply style is no longer opened" },
   "bot.set-voice": ["botPanel.ui.voiceTitle", "voice.readReplies", "voice.notes"],
   "bot.set-notifications": { noControl: "the page with a bot's own notifications is no longer opened" },

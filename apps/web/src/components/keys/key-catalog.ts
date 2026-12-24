@@ -1,4 +1,4 @@
-import { AudioLines, Fingerprint, Image, LockKeyhole, Phone, Search, Server, type GlyphIcon } from "../../icons";
+import { AudioLines, LockKeyhole, Phone, Search, Server, type GlyphIcon } from "../../icons";
 import type { AppSettingsSection, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
 import { liveCallEnabled } from "@/lib/feature-flags";
@@ -7,7 +7,7 @@ import type { LocaleKey } from "@/locales";
 import { providerOfInstance } from "../../../../../packages/shared/model-providers";
 import type { ProviderIconPreset } from "../../../../../packages/shared/provider-icon";
 
-export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps" | "pictures";
+export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps";
 
 export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey; purposeKey: LocaleKey }> = [
   { id: "ai", titleKey: "keys.section.ai", purposeKey: "keys.section.ai.purpose" },
@@ -15,7 +15,6 @@ export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey
   { id: "voice", titleKey: "keys.section.voice", purposeKey: "keys.section.voice.purpose" },
   { id: "computers", titleKey: "keys.section.computers", purposeKey: "keys.section.computers.purpose" },
   { id: "apps", titleKey: "keys.section.apps", purposeKey: "keys.section.apps.purpose" },
-  { id: "pictures", titleKey: "keys.section.pictures", purposeKey: "keys.section.pictures.purpose" },
 ];
 
 export type TestableProvider = "anthropic" | "openai" | "openrouter" | "openaiCompat" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "treg";
@@ -42,8 +41,7 @@ export interface KeyTarget {
 
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
-  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "onePassword" | "treg"
-  | "imageOpenai" | "imageCustom";
+  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "onePassword" | "treg";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: GlyphIcon };
 
@@ -86,7 +84,7 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     target: { patch: (value, firstKey) => ({ anthropic: { key: value, ...(firstKey && value ? { everyClaudeBot: false } : {}) } }), saved: (config) => flag(config.anthropic),
       placeholder: "sk-ant-…", href: "https://console.anthropic.com/settings/keys", creditHref: "https://console.anthropic.com/settings/billing", test: "anthropic", shape: /^sk-ant-/ } },
   { id: "xai", section: "ai", labelKey: "keys.xai.label", purposeKey: "keys.purpose.xai", name: "xAI", env: ["XAI_API_KEY"],
-    words: ["xai", "grok", "pictures", "images"], mark: provider("grok", "xai"), kind: "key",
+    words: ["xai", "grok"], mark: provider("grok", "xai"), kind: "key",
     target: providerKey("xai", { slot: "xaiApiKey", placeholder: "xai-…", href: "https://console.x.ai", test: "xai", shape: /^xai-/ }) },
   { id: "openrouter", section: "ai", labelKey: "keys.openrouter.label", purposeKey: "keys.purpose.openrouter", name: "OpenRouter", env: ["DUSK_OPENROUTER_API_KEY"],
     words: ["openrouter", "router", "models"], mark: provider("openai-compat", "openrouter"), kind: "key",
@@ -170,14 +168,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["treg", "research", "x", "twitter", "companies", "people", "funding", "news"], mark: { icon: Search }, kind: "key",
     target: { ...providerKey("treg", { slot: "tregApiKey", placeholder: "…", placeholderKey: "keys.treg.placeholder", href: "https://treg.to", test: "treg" }),
       saved: (config) => flag(config.treg) } },
-  { id: "imageOpenai", section: "pictures", labelKey: "keys.label.imageOpenai", purposeKey: "keys.purpose.imageOpenai", name: "OpenAI", env: ["DUSK_OPENAI_IMAGE_KEY"],
-    words: ["openai", "image", "images", "pictures", "avatar", "gpt image"], mark: { icon: Image }, kind: "key",
-    target: { patch: (value) => ({ imageGen: { key: value } }), slot: "openaiImageApiKey",
-      saved: (config) => flag(config.savedKeys?.openaiImageApiKey ?? { configured: config.imageGen?.openaiConfigured === true }),
-      placeholder: "sk-…", href: "https://platform.openai.com/api-keys", shape: OPENAI_SHAPE } },
-  { id: "imageCustom", section: "pictures", labelKey: "keys.label.imageCustom", purposeKey: "keys.purpose.imageCustom", name: "Custom", env: ["DUSK_CUSTOM_IMAGE_KEY"],
-    words: ["image", "images", "pictures", "avatar", "custom"], mark: { icon: Fingerprint }, kind: "elsewhere", whereKey: "keys.where.pictures",
-    status: (config) => flag(config.savedKeys?.customImageApiKey ?? { configured: config.imageGen?.customKeyConfigured === true }) },
 ];
 
 export function keyEntry(id: KeyId): KeyEntry {

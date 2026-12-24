@@ -6,8 +6,6 @@ export const WORKSPACE_CREDENTIALS = [
   { section: "tts", field: "deepgramKey", name: "deepgramKey", env: "DUSK_DEEPGRAM_API_KEY" },
   { section: "tts", field: "cartesiaKey", name: "cartesiaKey", env: "DUSK_CARTESIA_API_KEY" },
   { section: "tts", field: "assemblyAiKey", name: "assemblyAiKey", env: "DUSK_ASSEMBLYAI_API_KEY" },
-  { section: "imageGen", field: "key", name: "openaiImageApiKey", env: "DUSK_OPENAI_IMAGE_KEY" },
-  { section: "imageGen", field: "customApiKey", name: "customImageApiKey", env: "DUSK_CUSTOM_IMAGE_KEY" },
   { section: "live", field: "key", name: "openaiLiveKey", env: "DUSK_OPENAI_LIVE_KEY" },
   { section: "treg", field: "key", name: "tregApiKey", env: "DUSK_TREG_KEY" },
   { section: "opencodeGo", field: "apiKey", name: "opencodeGoApiKey", env: "OPENCODE_API_KEY" },

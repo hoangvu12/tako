@@ -95,7 +95,7 @@ describe("the keys page", () => {
   it("groups the keys into plain sections, all folded to their titles", () => {
     page();
     expect([...host.querySelectorAll<HTMLElement>("[data-keys-section]")].map((element) => element.dataset.keysSection))
-      .toEqual(["ai", "voice", "computers", "apps", "pictures"]);
+      .toEqual(["ai", "voice", "computers", "apps"]);
     expect(section("ai").querySelector("button")!.textContent).toBe("AI providers");
     expect(expanded("ai")).toBe("false");
     expect(expanded("voice")).toBe("false");

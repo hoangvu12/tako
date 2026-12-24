@@ -1762,7 +1762,6 @@
   "keys.groq.desc": "適用於 Groq 提供的模型。會將 Groq 加入你的 AI 選項，並已預先設定其 API 端點。",
   "keys.meta.desc": "適用於 Meta 的 Muse 模型，包括 Muse Wonder。會將 Meta Muse 加入你的 AI 選項；新的 Muse 模型會自動出現。",
   "keys.xai.label": "xAI API 金鑰",
-  "keys.xai.desc": "用於 xAI 的 Grok 模型與 xAI 影像生成。",
   "keys.xai.link": "xAI 主控台",
   "keys.treg.label": "treg 金鑰",
   "keys.treg.placeholder": "貼上你的 treg 金鑰",

@@ -1,22 +1,8 @@
 import { api, desktopApprovalBridge, persistBotUpdate, persistTaskApproval, type Bot } from "@/state/store";
 import type { Routine } from "./routines";
 import type { BotCreationDraft } from "./bot-creation-draft";
-import { imageAttachmentFromFile } from "./composer-attachments";
 import type { BotVisibility } from "../../../../packages/shared/wire";
 import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
-import { botAvatarUrlFromStoredPath } from "../../../../packages/shared/bot-avatar";
-
-export async function preparedBotTemplate(draft: BotCreationDraft) {
-  const template = draft.export();
-  if (template.profile.avatarUrl?.startsWith("blob:")) {
-    if (!draft.avatarFile) throw new Error("Choose the avatar image again");
-    const uploaded = await imageAttachmentFromFile(draft.avatarFile);
-    const avatarUrl = uploaded && botAvatarUrlFromStoredPath(uploaded.path);
-    if (!avatarUrl) throw new Error("Could not store the avatar image");
-    template.profile.avatarUrl = avatarUrl;
-  }
-  return template;
-}
 
 /** File setup and native consent finish before Chief handover or routine activation can affect other work. */
 export async function createConfiguredBot(
@@ -29,7 +15,7 @@ export async function createConfiguredBot(
   look?: TakoLookId,
   takoBody?: TakoBodyId,
 ): Promise<{ bot: Bot; warnings: string[] }> {
-  const template = await preparedBotTemplate(draft);
+  const template = draft.export();
   const { chiefOfStaff, toolScope, modelSelection, ...saved } = template.profile;
   const profile = { ...saved, ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}) };
   if (!profile.name?.trim()) throw new Error("Give the bot a name");

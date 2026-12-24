@@ -43,7 +43,6 @@ const FIELDS = [
   "anthropic.everyClaudeBot",
   "tts.provider", "tts.voice", "tts.model", "tts.fishModel",
   "live.provider", "live.azureEndpoint", "live.azureDeployment", "live.voice", "live.readTypedReplies", "live.idleMinutes",
-  "imageGen.provider", "imageGen.customUrl", "imageGen.customModel",
   "openaiCompat.model", "openaiCompat.provider",
 ] as const;
 /** An address: it follows the person unless one of their places reaches it only there (a gateway on this computer). */

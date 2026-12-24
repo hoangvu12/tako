@@ -9,7 +9,6 @@ describe("workspace backup data boundary", () => {
       openaiCompat: { key: "api-secret", url: "https://api.example", model: "model", provider: "provider" },
       box: { token: "retired-secret" }, opencodeGo: { apiKey: "go-secret" },
       tts: { key: "voice-secret", fishKey: "fish-secret", voice: "source-voice", provider: "fish" },
-      imageGen: { key: "image-secret", customApiKey: "custom-secret", customUrl: "https://images.example/v1", provider: "custom" },
       instances: { source: { driver: "claudeAgent", environment: { ORDINARY_NAME: "env-secret" }, config: { unknown: "driver-secret" } } },
       mcpServers: { source: { command: "mcp", args: ["arg-secret"], env: { ORDINARY: "env-secret" }, headers: { Authorization: "Bearer header-secret" } } },
       futureConnection: { unrecognizedField: "future-secret" }, apiKey: "legacy-secret",

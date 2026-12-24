@@ -189,9 +189,6 @@ Active Threads popover's width and inset in the open sidebar and its column of
 avatars in a headless Electron window, so the menu never crosses the window's
 left edge and loses its title.
 
-The [avatar provider fixture](avatar-providers.md) checks image-provider settings,
-keyless local generation, saved-key handling, and safe errors with a local fake API.
-
 The [independent threads fixture](threads.md) checks nested sidebar navigation,
 per-thread models, simultaneous direct conversations and thread-scoped Stop.
 
