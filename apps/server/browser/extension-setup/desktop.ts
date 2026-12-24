@@ -18,6 +18,7 @@ export interface DesktopElement {
   ref_id: string | null;
   role: string;
   name?: string;
+  value?: string | null;
   states: string[];
   path: string[];
 }

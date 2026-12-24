@@ -9,10 +9,10 @@ import { deleteRegistryKey, registryDefault, setRegistryDefault } from "./regist
 
 const RECONNECT_MS = 20_000;
 
-export interface ConnectedBrowser {
+/** The program an open browser with the extension started. */
+export interface RunningRelay {
   browser: string;
-  /** The relay the browser started. */
-  pid: number | null;
+  end(): Promise<void>;
 }
 
 export interface ExtensionSetupOptions {
@@ -22,8 +22,8 @@ export interface ExtensionSetupOptions {
   source: string;
   relay: RelayProgram;
   desktop: Desktop;
-  /** The browsers whose extension reached its relay, by the folder the relays write their addresses in. */
-  connected(addresses: string): ConnectedBrowser[];
+  /** The relays that run now, by the folder they write their addresses in. */
+  relays(addresses: string): RunningRelay[];
 }
 
 /** The app's extension in the person's own browsers. The folder on disk is what remembers that it was set up. */
@@ -38,16 +38,16 @@ export class ExtensionSetup {
 
   /** At the app's start: this version's extension and relay in place of the last one's. The relay the browser starts next
    * has an older extension reload itself from the folder. */
-  start(): void {
+  async start(): Promise<void> {
     if (!existsSync(this.#folder.path)) return;
-    this.#endRelays();
+    await this.#endRelays();
     this.#folder.write(this.#options.source, this.#options.relay);
   }
 
   /** Before the app quits. */
-  stop(): void {
+  async stop(): Promise<void> {
     this.#folder.close();
-    this.#endRelays();
+    await this.#endRelays();
   }
 
   /** After the person's yes. */
@@ -79,21 +79,19 @@ export class ExtensionSetup {
   /** Within seconds the extension removes itself from every open browser: its relay is no longer registered. */
   async takeOut(): Promise<void> {
     for (const key of new Set(Object.values(WINDOWS_BROWSERS).map(({ hostsKey }) => `${hostsKey}\\${RELAY_NAME}`))) await deleteRegistryKey(key);
-    this.#endRelays();
+    await this.#endRelays();
     this.#folder.remove();
   }
 
-  #connected(): ConnectedBrowser[] {
-    return this.#options.connected(this.#folder.addresses);
-  }
-
   #isConnected(name: BrowserName): boolean {
-    return this.#connected().some(({ browser }) => browser === name);
+    return this.#relays().some(({ browser }) => browser === name);
   }
 
-  #endRelays(): void {
-    for (const { pid } of this.#connected()) {
-      try { if (pid !== null) process.kill(pid); } catch { /* it ended with its browser */ }
-    }
+  async #endRelays(): Promise<void> {
+    await Promise.all(this.#relays().map((relay) => relay.end()));
+  }
+
+  #relays(): RunningRelay[] {
+    return this.#options.relays(this.#folder.addresses);
   }
 }
