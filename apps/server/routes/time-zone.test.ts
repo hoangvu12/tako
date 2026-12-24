@@ -5,7 +5,7 @@ import { createTimeZoneRoutes } from "./time-zone.ts";
 async function put(body: unknown) {
   const used: string[] = [];
   let status = 0;
-  await createTimeZoneRoutes({ used: (zone) => { used.push(zone); } })({
+  await createTimeZoneRoutes({ ownerActiveIn: (zone) => { used.push(zone); } })({
     req: {} as never, res: {} as never, url: new URL("http://x/api/time-zone"), path: "/api/time-zone", method: "PUT", auth: { kind: "loopback", scopes: ["admin", "client"] },
     json: ((_res: unknown, code: number) => { status = code; }) as never, readBody: (async () => body) as never,
   });

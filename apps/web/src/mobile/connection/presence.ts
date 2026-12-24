@@ -46,7 +46,6 @@ export function reportPresence(platform: Pick<MobilePlatform, "onPause" | "onRes
   };
 }
 
-/** Every server tells time in the zone of the device its owner uses: said when the phone opens the app. Returns the stop. */
 export function reportTimeZone(platform: Pick<MobilePlatform, "onResume">, doc: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener"> = document): () => void {
   const open = () => {
     if (doc.visibilityState === "hidden") return;

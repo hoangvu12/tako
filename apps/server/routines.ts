@@ -842,10 +842,7 @@ export class RoutineManager {
     return updated.map(cloneRun);
   }
 
-  /** This computer's clock moved from time zone `from`: a daily or weekly time, or an interval kept to some days or
-   * hours, now falls at another instant. A cron rule names its own zone, a one-time run is an instant and a plain
-   * interval counts elapsed time, so those keep theirs. Returns how many moved. */
-  rescheduleLocalTimes(from: string): number {
+  rescheduleLocalTimes(from: string): void {
     const now = this.now();
     const moved = this.routines.filter((routine) => {
       if (!routine.enabled || routine.nextRunAt == null) return false;
@@ -856,7 +853,6 @@ export class RoutineManager {
     });
     if (moved.length) this.saveLater();
     for (const routine of moved) this.emitRoutine(routine);
-    return moved.length;
   }
 
   /** The engines' reset times changed: each limit-reset routine that is on takes its engine's new time. */

@@ -223,15 +223,17 @@ export function nextOccurrence(schedule: RoutineSchedule, after: number): number
   return null;
 }
 
-/** When the pending run falls after this process's clock moved from zone `from`. A daily run keeps its calendar day, so
- * the move neither repeats nor drops one; when its new time that day has already passed it stays where it was. */
 export function occurrenceAfterZoneMove(schedule: RoutineSchedule, pending: number, from: string, now: number): number | null {
   if (schedule.type === "interval" && intervalHasRestrictions(schedule)) return nextOccurrence(schedule, now);
-  if (schedule.type !== "daily") return pending;
+  return schedule.type === "daily" ? sameDayAfterZoneMove(schedule.time, pending, from, now) : pending;
+}
+
+function sameDayAfterZoneMove(dailyTime: string, pending: number, from: string, now: number): number {
   const [day, time] = new Intl.DateTimeFormat("sv-SE", { timeZone: from, dateStyle: "short", timeStyle: "short" }).format(pending).split(" ");
-  if (time !== schedule.time) return pending;
-  const moved = new Date(`${day}T${time}`).getTime();
-  return moved > now ? moved : pending;
+  const wasDeferred = time !== dailyTime;
+  const moved = new Date(`${day}T${dailyTime}`).getTime();
+  const alreadyPassed = moved <= now;
+  return wasDeferred || alreadyPassed ? pending : moved;
 }
 
 export function mergeScheduleUpdate(

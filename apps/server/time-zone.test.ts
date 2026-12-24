@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { RoutineManager, type RoutineManagerOptions } from "./routines.ts";
-import { createPersonZone, knownTimeZone, TIME_ZONE_FILE, ZONE_HANDOVER_MS } from "./time-zone.ts";
+import { createPersonZone, IDLE_BEFORE_OTHER_ZONE_WINS_MS, knownTimeZone, TIME_ZONE_FILE } from "./time-zone.ts";
 
 const HOME = "Asia/Ho_Chi_Minh", AWAY = "Europe/London";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -29,11 +29,11 @@ function manager(dataDir: string, now: () => number) {
   return new RoutineManager(options);
 }
 
-function server(start: string, { dataDir = tempDir(), runsInIt = true } = {}) {
+function server(start: string, { dataDir = tempDir(), setsServerClock = true } = {}) {
   let at = Date.parse(start);
   const now = () => at;
   const routines = manager(dataDir, now);
-  const zone = createPersonZone({ dataDir, runsInIt, now, changed: (from) => routines.rescheduleLocalTimes(from) });
+  const zone = createPersonZone({ dataDir, setsServerClock, now, changed: (from) => routines.rescheduleLocalTimes(from) });
   const daily = (time: string) => routines.create({ prompt: "Look at my day", botId: "bot-1", name: `Daily ${time}`, schedule: { type: "daily", time, weekdays: EVERY_DAY } }).id;
   const next = (id: string) => new Date(routines.listRoutines().find((routine) => routine.id === id)!.nextRunAt!).toISOString();
   return { dataDir, zone, routines, daily, next, wait: (ms: number) => { at += ms; }, hour: () => new Date(at).getHours() };
@@ -49,7 +49,7 @@ describe("the zone a server tells time in", () => {
     const s = server("2026-12-24T00:30:00Z");
     expect(s.zone.zone()).toBeUndefined();
     expect(s.hour()).toBe(0);
-    s.zone.used(HOME);
+    s.zone.ownerActiveIn(HOME);
     expect(s.zone.zone()).toBe(HOME);
     expect(s.hour()).toBe(7);
     if (process.platform !== "win32") expect(statSync(join(s.dataDir, TIME_ZONE_FILE)).mode & 0o777).toBe(0o600);
@@ -61,9 +61,9 @@ describe("the zone a server tells time in", () => {
   });
 
   it("keeps a clock that is already right, and still knows the person's zone", () => {
-    const s = server("2026-12-24T00:30:00Z", { runsInIt: false });
+    const s = server("2026-12-24T00:30:00Z", { setsServerClock: false });
     const id = s.daily("08:00");
-    s.zone.used(HOME);
+    s.zone.ownerActiveIn(HOME);
     expect(s.zone.zone()).toBe(HOME);
     expect(s.hour()).toBe(0);
     expect(s.next(id)).toBe("2026-12-24T08:00:00.000Z");
@@ -71,23 +71,33 @@ describe("the zone a server tells time in", () => {
 
   it("does not move back and forth between two devices in two zones", () => {
     const s = server("2026-12-24T00:30:00Z");
-    s.zone.used(HOME);
+    s.zone.ownerActiveIn(HOME);
     for (let ping = 0; ping < 60; ping++) {
       s.wait(5 * 60_000);
-      s.zone.used(AWAY);
+      s.zone.ownerActiveIn(AWAY);
       expect(s.zone.zone()).toBe(HOME);
-      s.zone.used(HOME);
+      s.zone.ownerActiveIn(HOME);
     }
+  });
+
+  it("counts a use under the zone's other name as a use of it", () => {
+    const s = server("2026-12-24T00:30:00Z");
+    s.zone.ownerActiveIn(HOME);
+    s.wait(IDLE_BEFORE_OTHER_ZONE_WINS_MS - 1);
+    s.zone.ownerActiveIn("Asia/Saigon");
+    s.wait(1);
+    s.zone.ownerActiveIn(AWAY);
+    expect(s.zone.zone()).toBe(HOME);
   });
 
   it("follows the person once nobody used the app in the old zone for three hours", () => {
     const s = server("2026-12-24T00:30:00Z");
-    s.zone.used(HOME);
-    s.wait(ZONE_HANDOVER_MS - 1);
-    s.zone.used(AWAY);
+    s.zone.ownerActiveIn(HOME);
+    s.wait(IDLE_BEFORE_OTHER_ZONE_WINS_MS - 1);
+    s.zone.ownerActiveIn(AWAY);
     expect(s.zone.zone()).toBe(HOME);
     s.wait(1);
-    s.zone.used(AWAY);
+    s.zone.ownerActiveIn(AWAY);
     expect(s.zone.zone()).toBe(AWAY);
   });
 
@@ -100,19 +110,19 @@ describe("the zone a server tells time in", () => {
   });
 
   it("reaches a linked server the app never talks to, and the zone used last wins", () => {
-    const desktop = server("2026-12-24T00:30:00Z", { runsInIt: false });
+    const desktop = server("2026-12-24T00:30:00Z", { setsServerClock: false });
     const linked = server("2026-12-24T00:30:00Z");
     const id = linked.daily("08:00");
     const sync = () => linked.zone.shared.write(linked.zone.shared.merge(linked.zone.shared.read(), desktop.zone.shared.read()));
     sync();
     expect(linked.zone.zone()).toBeUndefined();
-    desktop.zone.used(HOME);
+    desktop.zone.ownerActiveIn(HOME);
     sync();
     expect(linked.zone.zone()).toBe(HOME);
     expect(linked.next(id)).toBe("2026-12-24T01:00:00.000Z");
 
-    linked.wait(ZONE_HANDOVER_MS);
-    linked.zone.used(AWAY);
+    linked.wait(IDLE_BEFORE_OTHER_ZONE_WINS_MS);
+    linked.zone.ownerActiveIn(AWAY);
     sync();
     expect(linked.zone.zone()).toBe(AWAY);
   });
@@ -123,14 +133,14 @@ describe("routines when the server takes the person's zone", () => {
     const s = server("2026-12-23T18:00:00Z");
     const id = s.daily("08:00");
     expect(s.next(id)).toBe("2026-12-24T08:00:00.000Z");
-    s.zone.used(HOME);
+    s.zone.ownerActiveIn(HOME);
     expect(s.next(id)).toBe("2026-12-24T01:00:00.000Z");
   });
 
   it("keeps today's run where it was when the person's time for it has passed", () => {
     const s = server("2026-12-24T03:00:00Z");
     const id = s.daily("08:00");
-    s.zone.used(HOME);
+    s.zone.ownerActiveIn(HOME);
     expect(s.next(id)).toBe("2026-12-24T08:00:00.000Z");
   });
 
@@ -138,7 +148,7 @@ describe("routines when the server takes the person's zone", () => {
     const s = server("2026-12-24T09:00:00Z");
     const id = s.daily("08:00");
     expect(s.next(id)).toBe("2026-12-25T08:00:00.000Z");
-    s.zone.used("America/New_York");
+    s.zone.ownerActiveIn("America/New_York");
     expect(s.next(id)).toBe("2026-12-25T13:00:00.000Z");
   });
 
@@ -156,7 +166,7 @@ describe("routines when the server takes the person's zone", () => {
     ];
     const times = () => new Map(s.routines.listRoutines().map((routine) => [routine.id, routine.nextRunAt]));
     const before = times();
-    s.zone.used("Asia/Kolkata");
+    s.zone.ownerActiveIn("Asia/Kolkata");
     expect(new Date(times().get(office)!).toISOString()).toBe("2026-10-19T04:00:00.000Z");
     for (const id of kept) expect(times().get(id)).toBe(before.get(id));
   });

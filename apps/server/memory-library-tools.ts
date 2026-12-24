@@ -1,4 +1,5 @@
 import { contactDetail } from "./host/vault-contacts.ts";
+import { localDay } from "./local-time.ts";
 import {
   factsIn, forgetExact, inLibraryTransaction, insertFact, isLegacyType, normName, recallFacts, recentNotesWithin, WORLD_KINDS, WRITABLE_TYPES,
   type FactMeta, type LibraryFact, type RecallAsk, type Scope, type WritableType, type Writer,
