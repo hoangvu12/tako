@@ -24,7 +24,17 @@ describe.skipIf(!enabled)("the right side", () => {
   const shot = async (name: string) => { if (evidence) await app.shot(join(evidence, "right-side", `${name}.png`)); };
   const ask = (path: string, init?: object): Promise<any> => app.evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify(init ?? {})}).then((one) => one.json())`);
   const send = (method: string, path: string, body: object) => ask(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const press = async (selector: string) => { await app.until(`document.querySelector(${JSON.stringify(selector)})`, selector); await app.click(selector); await app.settled(); };
+  const press = async (selector: string) => { await app.until(`document.querySelector(${JSON.stringify(selector)})`, selector); await app.settled(); await app.click(selector); await app.settled(); };
+  const pressAsTheChatMoves = async (selector: string) => {
+    await app.settled();
+    const { x, y, width, height } = await app.box(selector);
+    const at = { x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1 };
+    await app.request("Input.dispatchMouseEvent", { ...at, type: "mousePressed" });
+    await app.evaluate(`document.querySelector("main [role=log]").closest(".overflow-y-auto").scrollBy({ top: -60, behavior: "instant" })`);
+    expect((await app.box(selector)).y, "the chat moved under the press").toBeGreaterThan(y + height);
+    await app.request("Input.dispatchMouseEvent", { ...at, type: "mouseReleased" });
+    await app.settled();
+  };
   const widthOf = async (selector: string) => Math.round((await app.box(selector)).width);
   const bring = async (kind: string) => {
     await app.evaluate(`document.querySelector('[data-side-tab="${kind}"]').scrollIntoView({ inline: "nearest" })`);
@@ -82,7 +92,11 @@ describe.skipIf(!enabled)("the right side", () => {
     await press(`[data-thread-chip="${work}"]`);
     await app.until(`document.querySelector('${HELPER_BOX}')`, "the helper's message box");
   };
-  beforeEach(() => { app?.errors.splice(0); });
+  beforeEach(() => {
+    app?.errors.splice(0);
+    writeFileSync(release, "");
+    rmSync(calls, { force: true });
+  });
 
   it("keeps a bot's tabs, the one in front and the width, over another bot and a restart", async () => {
     await load();
@@ -242,6 +256,7 @@ describe.skipIf(!enabled)("the right side", () => {
     expect(await tabs()).toEqual({ all: ["bot"], front: "bot" });
     expect(await isThere("#bot-panel")).toBe(true);
     await press(PLUS);
+    await app.until(`document.querySelector("[data-side-offer=tasks]")`, "the last of what can be opened");
     await shot("plus-1440-light");
     expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["design", "document", "tasks"]);
     expect(app.errors).toEqual([]);
@@ -314,7 +329,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await send("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
     await send("PATCH", `/api/bots/${app.botId}`, { computer: "cloud" });
     await using("mcp__computer__screenshot", "use your computer");
-    await press("[data-turn-opens]");
+    await pressAsTheChatMoves("[data-turn-opens]");
     expect(await tabs()).toEqual({ all: ["bot", "browser", "computer"], front: "computer" });
     await shot("computer-from-the-line-1440-light");
     await finish();
