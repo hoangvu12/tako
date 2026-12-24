@@ -131,9 +131,7 @@ export function ConnectWay({ listing, way, target = {}, connections, mark, onDon
   mark?: ReactNode;
   onDone?: () => void;
 }) {
-  const latest = connections.flow?.request.app === listing.id ? connections.flow : null;
-  const [doneBefore] = useState(() => latest?.step === "connected" ? latest : null);
-  const flow = latest === doneBefore ? null : latest;
+  const flow = connections.flow?.request.app === listing.id ? connections.flow : null;
   const connected = way === "sign-in" && flow?.step === "connected";
   useEffect(() => { if (connected) onDone?.(); }, [connected]);
   if (way === "none") return <Note>{t("connectApps.needsNothing", { name: listing.label })}</Note>;

@@ -538,8 +538,9 @@ describe("signing in to an app", () => {
       await draw({ kind: "detail", id: "zendesk" });
       expect(alerts()).toEqual(["Zendesk said no."]);
       home.answer = { status: "waiting" };
+      home.sent = [];
       await press("Connect");
-      expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/zendesk/sign-in", body: { values: { subdomain: "acme" } } });
+      expect(home.sent).toEqual([{ path: "POST /api/connectors/apps/zendesk/sign-in", body: { values: { subdomain: "acme" } } }]);
     });
 
     it("closes the form once connected, and opens an empty one for the next account", async () => {
