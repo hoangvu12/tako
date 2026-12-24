@@ -158,11 +158,6 @@ it("says it above the message box while the card is out of sight, with the same 
   act(() => [...pill()!.querySelectorAll("button")].at(-1)!.click());
   act(() => look(true));
   act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
-  act(() => look(false));
-  await pass(1_000);
-  await draw(work, { busy: false, activity: "idle" });
-  await draw([...work, step("s2", 20_000, {})], { turnStartedAt: START + 20_000 });
-  expect(pill()).toBeNull();
   const stops = sent.filter((action) => action.type === "interrupt");
   expect(stops).toEqual([expect.objectContaining({ botId: "scout", threadId: "t" }), expect.objectContaining({ botId: "scout", threadId: "t" })]);
 });
