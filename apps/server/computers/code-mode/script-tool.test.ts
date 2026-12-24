@@ -2,10 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { callRunScript, type CallTool, type OfferedTool, type ToolResult } from "./script-tool.ts";
 
-const OFFERED: OfferedTool[] = [
+const DESKTOP: OfferedTool[] = [
   { name: "desktop_observe", inputSchema: { properties: { command: { enum: ["find", "snapshot"] } } } },
   { name: "desktop_act", inputSchema: { properties: { command: { enum: ["click", "set-value"] } } } },
-  { name: "agent_browser_get_text", inputSchema: {} },
 ];
 const found = (data: unknown): ToolResult => ({ content: [{ type: "text", text: "found" }], structuredContent: { ok: true, data } });
 const picture = (data: string): ToolResult => ({ content: [{ type: "image", data, mimeType: "image/png" }] });
@@ -13,7 +12,7 @@ const picture = (data: string): ToolResult => ({ content: [{ type: "image", data
 async function run(script: string, call: CallTool = async () => found({}), options: { timeout_ms?: number; signal?: AbortSignal } = {}) {
   const calls: [string, unknown][] = [];
   const result = await callRunScript({ script, ...(options.timeout_ms ? { timeout_ms: options.timeout_ms } : {}) }, {
-    offered: OFFERED,
+    desktop: DESKTOP,
     call: (name, args, signal) => { calls.push([name, args]); return call(name, args, signal); },
   }, options.signal ?? new AbortController().signal);
   const text = result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");

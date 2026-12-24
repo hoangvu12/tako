@@ -40,13 +40,13 @@ const scriptArguments = z.strictObject({
 
 export type CallTool = (name: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<ToolResult>;
 
-export async function callRunScript(args: unknown, tools: { offered: readonly OfferedTool[]; call: CallTool }, signal: AbortSignal): Promise<ToolResult> {
+export async function callRunScript(args: unknown, tools: { desktop: readonly OfferedTool[]; call: CallTool }, signal: AbortSignal): Promise<ToolResult> {
   const input = scriptArguments.safeParse(args);
   if (!input.success) return { content: [{ type: "text", text: z.prettifyError(input.error) }], isError: true };
   const { ok, text, pictures } = await runScript({
     script: input.data.script, timeoutMs: input.data.timeout_ms, signal,
     runStep: async (step, stepSignal) => {
-      const call = toolCallOf(step, tools.offered);
+      const call = toolCallOf(step, tools.desktop);
       return "error" in call ? { ok: false, error: call.error } : stepAnswer(await tools.call(call.name, call.arguments, stepSignal));
     },
   });
@@ -59,12 +59,9 @@ function commandsOf(tool: OfferedTool | undefined): readonly string[] {
   return z.object({ enum: z.array(z.string()) }).safeParse(command).data?.enum ?? [];
 }
 
-function toolCallOf({ program, command, args }: ScriptStep, offered: readonly OfferedTool[]): { name: string; arguments: Record<string, unknown> } | { error: string } {
-  if (program === "browser") {
-    const name = `agent_browser_${command.replace(/^agent_browser_/, "").replaceAll(/[ -]/g, "_")}`;
-    return offered.some((tool) => tool.name === name) ? { name, arguments: args } : { error: `there is no ${name} tool` };
-  }
-  const name = [OBSERVE, ACT].find((tool) => commandsOf(offered.find((one) => one.name === tool)).includes(command));
+function toolCallOf({ program, command, args }: ScriptStep, desktop: readonly OfferedTool[]): { name: string; arguments: Record<string, unknown> } | { error: string } {
+  if (program === "browser") return { name: `agent_browser_${command.replace(/^agent_browser_/, "").replaceAll(/[ -]/g, "_")}`, arguments: args };
+  const name = [OBSERVE, ACT].find((tool) => commandsOf(desktop.find((one) => one.name === tool)).includes(command));
   return name ? { name, arguments: { ...args, command } } : { error: `neither ${OBSERVE} nor ${ACT} has this command` };
 }
 
