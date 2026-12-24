@@ -1,8 +1,10 @@
 const { send, on } = window.screens;
 const bar = document.getElementById("bar");
 
-on("show", ({ text, colors }) => {
+on("show", ({ lang, text, stop, colors }) => {
+  document.documentElement.lang = lang;
   document.getElementById("who").textContent = text;
+  document.getElementById("stop-word").textContent = stop;
   document.getElementById("faces").replaceChildren(...colors.map((color) => {
     const face = document.createElement("i");
     face.style.background = color;
