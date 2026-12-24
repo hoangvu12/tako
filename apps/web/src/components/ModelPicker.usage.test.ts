@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The usage bars inside the model button, in both modes, in the narrow header and in the bot panel.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";

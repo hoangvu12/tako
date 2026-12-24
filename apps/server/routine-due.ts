@@ -26,18 +26,15 @@ export const missedError = (routine: CatchUp) => {
 type Due = Pick<Routine, "enabled" | "nextRunAt" | "checks" | "wakeAt" | "checkedAt"> & Partial<Pick<Routine, "probe">>;
 type Run = Pick<RoutineRun, "status" | "retryAt">;
 const startsLater = (run: Run, now: number) => run.status === "queued" && (run.retryAt ?? 0) > now;
-/** On the desktop, plain checks run whenever the computer is awake and never keep it awake. */
-const onTime = (routine: Due) => routine.probe?.kind === "event" ? undefined : routine.wakeAt;
-/** Every time a run is due: enabled routines' next runs and queued runs' retries. A routine with checks counts only the
- * next time they have something to do on time. */
-const dueTimes = (routines: readonly Due[], runs: readonly Run[], now: number) =>
-  [...routines.filter((routine) => routine.enabled).map((routine) => routine.checks ? onTime(routine) : routine.nextRunAt),
+const keepAwakeAt = (routine: Due) => routine.probe?.kind === "event" ? undefined : routine.wakeAt;
+const upcomingRunTimes = (routines: readonly Due[], runs: readonly Run[], now: number) =>
+  [...routines.filter((routine) => routine.enabled).map((routine) => routine.checks ? keepAwakeAt(routine) : routine.nextRunAt),
     ...runs.filter((run) => startsLater(run, now)).map((run) => run.retryAt)].filter((at): at is number => typeof at === "number");
 
 /** Hold the desktop awake: a run that started (or waits on a person), or one due within the horizon. */
 export function wakeHoldOf(routines: readonly Due[], runs: readonly Run[], now: number, horizonMs: number): { hold: boolean; reason?: "running" | "due"; at?: number } {
   if (runs.some((run) => ["queued", "running", "waiting"].includes(run.status) && !startsLater(run, now))) return { hold: true, reason: "running" };
-  const due = dueTimes(routines, runs, now).filter((at) => at <= now + horizonMs).sort((a, b) => a - b)[0];
+  const due = upcomingRunTimes(routines, runs, now).filter((at) => at <= now + horizonMs).sort((a, b) => a - b)[0];
   return due === undefined ? { hold: false } : { hold: true, reason: "due", at: due };
 }
 
