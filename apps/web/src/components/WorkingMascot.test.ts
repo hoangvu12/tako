@@ -11,6 +11,12 @@ describe("the working mascot", () => {
     expect(draw()).toContain('data-look="headphones"');
   });
 
+  it("is the bot's own picture when it has one", () => {
+    const avatarUrl = "/api/attachments/cat.png";
+    expect(draw({ bot: { id: "nova", color: "green", avatarUrl, avatarCrop: "circle" } })).toContain(`src="${avatarUrl}"`);
+    expect(draw({ bot: { id: "nova", color: "green", avatarUrl, avatarCrop: "mascot" } })).not.toContain(avatarUrl);
+  });
+
   it("shows the state its bot's sidebar row shows", () => {
     expect(draw({ bot: { id: "nova", color: "green", busy: true } })).toContain('data-state="working"');
     expect(draw({ bot: { id: "nova", color: "green", busy: false } })).toContain('data-state="idle"');

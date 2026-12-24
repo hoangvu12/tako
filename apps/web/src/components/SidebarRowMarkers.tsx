@@ -18,6 +18,7 @@ export const WAITING_TONE = "bg-[#da830e]";
 
 const MARKS = {
   waiting: { tone: WAITING_TONE, label: () => t("sidebar.preview.waiting"), testId: "waiting-dot" },
+  working: { tone: "bg-success", label: () => t("chat.activity.working"), testId: "working-dot" },
   teammate: { tone: "bg-accent", label: () => t("sidebar.preview.waitingOnTeammate"), testId: "teammate-wait-dot" },
   queued: { tone: "bg-ink-secondary", label: () => t("task.queued"), testId: "queued-dot" },
   unread: { tone: "bg-[var(--color-unread,var(--color-accent))] animate-[dusk-fade-in_130ms_cubic-bezier(.22,1,.36,1)]", label: () => t("sidebar.grok.unreadActivity"), testId: "unread-dot" },
