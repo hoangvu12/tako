@@ -839,7 +839,7 @@
   "settings.frameMeter": "Frame meter",
   "settings.frameMeter.hint": "Show FPS and the slowest frame in the last 5 seconds. Keep the last 50 frames over 50 ms on this device.",
   "settings.frameMeter.slow": "Slow frames",
-  "settings.frameMeter.slowest": "slowest {ms} ms",
+  "settings.frameMeter.slowest": "Slowest {ms} ms",
   "settings.frameMeter.clear": "Clear",
   "settings.frameMeter.split": "Script {script} ms, style and layout {layout} ms",
   "settings.search": "Search",

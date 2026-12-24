@@ -70,5 +70,6 @@ function subscribe(threadId: string, listener: () => void): () => void {
 }
 
 export function useLiveContext(threadId: string): Context | undefined {
-  return useSyncExternalStore((listener) => subscribe(threadId, listener), () => shown.get(threadId));
+  const read = () => shown.get(threadId);
+  return useSyncExternalStore((listener) => subscribe(threadId, listener), read, read);
 }
