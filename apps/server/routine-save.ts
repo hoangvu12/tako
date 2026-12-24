@@ -4,6 +4,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
+import { localIso } from "./local-time.ts";
 import { wakeAsked } from "./routine-script.ts";
 import { workspaceRelative } from "./routine-quiet.ts";
 
@@ -37,7 +38,7 @@ export function saveScriptOutput(workspace: string, relative: string, output: st
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    const next = mode === "append" ? `${before}${before && !before.endsWith("\n") ? "\n" : ""}## ${new Date(now).toISOString()}\n${text}\n` : `${text}\n`;
+    const next = mode === "append" ? `${before}${before && !before.endsWith("\n") ? "\n" : ""}## ${localIso(now)}\n${text}\n` : `${text}\n`;
     const bytes = Buffer.from(next, "utf8");
     writeFileAtomic(join(folder, path.split("/").at(-1)!), bytes.length > SAVED_MAX_BYTES ? bytes.subarray(bytes.length - SAVED_MAX_BYTES).toString("utf8") : next, { mode: 0o600 });
     return null;

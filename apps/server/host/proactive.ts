@@ -68,7 +68,7 @@ export interface ProactiveDeps {
   notify(notification: Notification | null): void;
   engineName(instanceId: string): string;
   needsYou(): NeedsYouItem[];
-  hostTimeZone(): string | undefined;
+  timeZone(): string;
   decide(row: Omit<DecisionRow, "at">): void;
   stale(event: RequestOpened): boolean;
   release(threadId: string): void;
@@ -112,7 +112,7 @@ export function createProactive(deps: ProactiveDeps) {
 
   const brief = createBrief({
     store, dataDir: deps.dataDir, watching, mainThread: deps.mainThread, threadBusy: deps.threadBusy, runs,
-    needsYou: deps.needsYou, engineName: deps.engineName, hostTimeZone: deps.hostTimeZone, language: () => cfg.language,
+    needsYou: deps.needsYou, engineName: deps.engineName, timeZone: deps.timeZone, language: () => cfg.language,
     notify: (bot, threadId, detail) => deps.notify(briefNotification(bot, threadId, detail)),
     quietNow: () => isQuiet(prefs.get().quiet, localMinute(Date.now(), brief.timeZone())),
     session: ownerReads,

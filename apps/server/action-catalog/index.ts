@@ -112,6 +112,7 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/pair", reason: "redeeming a pairing code on the new device" },
   { route: "/api/session", reason: "the desktop app's own sign-in" },
   { route: "/api/presence/active", reason: "sent by the app as the person uses it" },
+  { route: "/api/time-zone", reason: "sent by the phone app as the person uses it" },
   { route: "/api/link-preview", reason: "fetched when a link is shown" },
   { route: "/api/link-preview(?:/image/[a-f0-9]{32})?", reason: "fetched when a link is shown" },
   { route: "/api/site-icon", reason: "fetched when a site is shown" },

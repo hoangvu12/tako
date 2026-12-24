@@ -1,4 +1,5 @@
 import { routineStartOf } from "../../packages/shared/routine-run.ts";
+import { localMinute } from "./local-time.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { outcomesNewestFirst } from "./routine-outcomes.ts";
 import { ranApart } from "./routine-run-definition.ts";
@@ -26,7 +27,6 @@ const oneLine = (text: string, max: number) => {
   const flat = redactSecretsInText(text).replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 };
-const minute = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ") + "Z";
 
 type RunPick = Pick<RoutineRun, "id" | "routineId" | "botId" | "status" | "error" | "failedFor" | "createdAt" | "finishedAt" | "startedAt" | "threadId" | "dryRun">;
 
@@ -107,7 +107,7 @@ export function chatSinceBlock(routine: Pick<Routine, "id">, lines: readonly Cha
   const shown: string[] = [];
   let size = 0;
   for (const line of [...lines].sort((a, b) => a.at - b.at).slice(-LINES_MAX).reverse()) {
-    const row = `[${minute(line.at)}] ${line.who}: ${fence(oneLine(line.text, LINE_CHARS))}`;
+    const row = `[${localMinute(line.at)}] ${line.who}: ${fence(oneLine(line.text, LINE_CHARS))}`;
     if (size + row.length > BLOCK_CHARS) break;
     shown.unshift(row);
     size += row.length + 1;

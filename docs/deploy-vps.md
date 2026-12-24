@@ -236,15 +236,14 @@ printing a code at every restart; mint one with `tako pair` when you need it. Do
 
 ### Time zone
 
-A server clock is usually UTC. A `daily` routine at 18:00, or a bot's "current
-time", then follows UTC and not your day. Pick one:
+Nothing to set. A server's own clock is usually UTC; as soon as you open the app, the server tells time in your zone: a
+`daily` routine at 08:00 runs at your 08:00, and a bot's "current time" is yours. It keeps that after a restart.
 
-- Add `Environment=DUSK_ADOPT_TIME_ZONE=1` under `[Service]` in `/etc/systemd/system/duskbot.service`. The server then
-  tells time in the zone your app reports, and follows you when you travel.
-- Or add `Environment=TZ=Area/City` (for example `TZ=Asia/Kolkata`) to fix one
-  zone.
+When you travel, it moves with the device you use. With devices in two zones, the one in use decides, and another takes
+over after three hours without use. Only your own devices count, never a guest's.
 
-If both are set, `TZ` wins and the app's zone is ignored.
+To fix one zone instead, add `Environment=TZ=Area/City` (for example `TZ=Asia/Kolkata`) under `[Service]` in
+`/etc/systemd/system/duskbot.service`. `TZ` always wins.
 
 ## Update
 

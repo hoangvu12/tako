@@ -1,4 +1,5 @@
 import type { AppConfig } from "./config.ts";
+import { localIso } from "./local-time.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 
 /** Runs in a row that may each set their routine to run again; the run after the last one has to end without. */
@@ -45,7 +46,7 @@ export function routineAgainRequest(body: unknown, run: RoutineRun | null, sched
   if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > AGAIN_MAX_MINUTES) return { status: 400, body: { error: ROUTINE_AGAIN_MESSAGES.minutes } };
   const outcome = scheduleAgain(run, now + minutes * 60_000);
   if (outcome.kind === "refused") return { status: outcome.status, body: { error: outcome.error } };
-  const when = new Date(outcome.run.retryAt ?? outcome.run.scheduledFor).toISOString();
+  const when = localIso(outcome.run.retryAt ?? outcome.run.scheduledFor);
   return outcome.kind === "already"
     ? { status: 200, body: { text: `This run already set “${outcome.run.routineName}” to run again at ${when}; that stays.` } }
     : { status: 201, body: { text: `Set: “${outcome.run.routineName}” runs again at ${when}. That run does not see this one: keep what it should check in a note (action=note). Finish this run as usual.` } };

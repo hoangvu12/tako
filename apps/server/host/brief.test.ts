@@ -25,7 +25,7 @@ const standup: CalendarEvent = {
   attendees: [{ email: "me@x.test", self: true, organizer: true }, { email: "ada@x.test", name: "Ada", self: false, organizer: false }],
 };
 
-function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: string[]; session?: BriefDeps["session"] } = {}) {
+function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: string[]; session?: BriefDeps["session"]; timeZone?: string } = {}) {
   let watching = true;
   const dir = mkdtempSync(join(tmpdir(), "dusk-brief-"));
   dirs.push(dir);
@@ -42,7 +42,7 @@ function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: 
   const make = () => createBrief({
     store, dataDir: dir, now: () => now, watching: () => watching, mainThread: () => store.bot(chief.id)!.threadId, threadBusy: () => busy,
     notify: (_bot, _thread, detail) => notified.push(detail), runs: () => runs, needsYou: () => options.needsYou ?? [], engineName: () => "Claude",
-    hostTimeZone: () => "UTC", language: () => options.language, session: options.session ?? (async () => null),
+    timeZone: () => options.timeZone ?? "UTC", language: () => options.language, session: options.session ?? (async () => null),
     failRun: (id, why) => failed.push([id, why]), keep: (key) => kept.push(key), items: (key) => items.get(key) ?? null,
     ideas: (botId) => (botId === chief.id && options.ideas ? { ideas: options.ideas, conversations: 3 } : { ideas: [], conversations: 0 }),
   });
@@ -70,7 +70,7 @@ describe("the brief", () => {
     const s = setup({ needsYou });
     const juno = s.store.createBot({ name: "Juno" });
     needsYou.push({ kind: "question", id: "q1", at: 0, botId: juno.id, threadId: juno.threadId, text: "Should I book the 9:40 flight to Lisbon?" });
-    expect(await s.brief.active("desktop", "UTC")).toEqual({ returned: false, open: { botId: s.chief.id, threadId: s.thread() } });
+    expect(await s.brief.active("desktop")).toEqual({ returned: false, open: { botId: s.chief.id, threadId: s.thread() } });
     const message = s.card()!;
     expect(message).toMatchObject({ role: "bot", kind: "text", serverCard: true });
     expect(message.widget).toBeUndefined();
@@ -97,14 +97,14 @@ describe("the brief", () => {
   });
 
   it.each(["completed", "failed"] as const)("includes a routine %s just after local midnight", async (status) => {
-    const s = setup({ needsYou: [{ kind: "signed-out", id: "sign-in", at: 0, instanceId: "claude", botIds: [] }] });
+    const s = setup({ needsYou: [{ kind: "signed-out", id: "sign-in", at: 0, instanceId: "claude", botIds: [] }], timeZone: "America/New_York" });
     s.advance(21_643);
     const run = (name: string, finishedAt: number): RoutineRun => ({
       id: name, routineId: name, routineName: name, target: "bot", botId: s.chief.id, runOn: "maus",
       scheduledFor: finishedAt, status, manual: false, createdAt: finishedAt, finishedAt,
     });
     s.runs.push(run("Before midnight", Date.parse("2026-10-22T03:59:59.999Z")), run("After midnight", Date.parse("2026-10-22T04:00:00.001Z")));
-    await s.brief.active("desktop", "America/New_York", "en");
+    await s.brief.active("desktop", "en");
     expect(s.shown()).toContain("After midnight");
     expect(s.shown()).not.toContain("Before midnight");
   });
@@ -120,7 +120,7 @@ describe("the brief", () => {
 
   it("offers the night's ideas as plain text on the first open of the day, without a notification", async () => {
     const s = setup({ ideas: ["Make the Friday report a routine", "<b>Save</b> the draft checklist as a skill"] });
-    expect((await s.brief.active("desktop", "UTC")).open).toEqual({ botId: s.chief.id, threadId: s.thread() });
+    expect((await s.brief.active("desktop")).open).toEqual({ botId: s.chief.id, threadId: s.thread() });
     expect(s.shown()).toContain("- An idea from your chats: Make the Friday report a routine");
     expect(s.shown()).toContain("- An idea from your chats: &lt;b&gt;Save&lt;/b&gt; the draft checklist as a skill");
     expect(s.notified).toEqual([]);
@@ -139,7 +139,7 @@ describe("the brief", () => {
   it("is not there while it has nothing for the person, so an open never takes the screen for an empty message", async () => {
     const needsYou: NeedsYouItem[] = [];
     const s = setup({ needsYou });
-    expect(await s.brief.active("desktop", "UTC")).toEqual({ returned: false });
+    expect(await s.brief.active("desktop")).toEqual({ returned: false });
     expect(s.card()).toBeUndefined();
     // Something needs the person later that day: a ping while they use the app neither posts the brief nor opens it.
     needsYou.push({ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] });
@@ -156,7 +156,7 @@ describe("the brief", () => {
 
   it("shows on the first open of a day, saying what it does, and once more only after three hours away", async () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    expect(await s.brief.active("desktop", "UTC")).toEqual({ returned: false, open: { botId: s.chief.id, threadId: s.thread() } });
+    expect(await s.brief.active("desktop")).toEqual({ returned: false, open: { botId: s.chief.id, threadId: s.thread() } });
     expect(s.shown()).toContain(ENGLISH_BRIEF.intro);
     expect(s.shown()).toContain("Claude is signed out");
     const first = s.card()!;
@@ -174,7 +174,7 @@ describe("the brief", () => {
 
   it("keeps its home chat when the person starts a newer one, and posts a new message the next day without the intro", async () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     const home = s.thread();
     const first = s.card()!.id;
     s.store.createTask(s.chief.id, "A newer chat", true);
@@ -188,7 +188,7 @@ describe("the brief", () => {
 
   it("speaks the language set in Settings", async () => {
     const s = setup({ language: "pt-BR", needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     s.notified.length = 0;
     s.items.set("chk-1", { mail: [ada], prep: [] });
     await s.brief.consume(s.watchRun("chk-1", '{"important": [{"id": "m1", "why": "Ada precisa dos números.", "needsReply": true}], "prep": []}'), "turn-1");
@@ -202,11 +202,11 @@ describe("the brief", () => {
 
   it("follows the language the person's app shows over the server's, and switches today's message in place", async () => {
     const s = setup({ language: "pt-br", needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    await s.brief.active("desktop", "UTC", "es");
+    await s.brief.active("desktop", "es");
     const first = s.card()!.id;
     expect(s.shown()).toContain("Un aviso rápido, hay una cosa que te necesita:");
     s.advance(2 * MINUTE);
-    expect(await s.brief.active("desktop", "UTC", "de")).toEqual({ returned: false });
+    expect(await s.brief.active("desktop", "de")).toEqual({ returned: false });
     expect(s.shown()).toContain("Kurz zur Info, eine Sache wartet auf dich:");
     expect(s.rows().filter((message) => message.serverCard).map((message) => message.id)).toEqual([first]);
     s.restart();
@@ -217,7 +217,7 @@ describe("the brief", () => {
   it("does not tell the person again about the same rows when only the language changed", async () => {
     const options = { language: "es", needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] as NeedsYouItem[] };
     const s = setup(options);
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     expect(s.notified).toEqual(["Tu resumen: 1 te necesita"]);
     options.language = "de";
     await s.brief.refresh();
@@ -227,7 +227,7 @@ describe("the brief", () => {
 
   it("a watch run's answer becomes lines and a prep card, and tells the person once", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     s.notified.length = 0;
     s.items.set("chk-1", { mail: [ada], prep: [{ key: "uid-1", event: { ...standup, start: s.now() + 60 * MINUTE, end: s.now() + 90 * MINUTE } }] });
     await s.brief.consume(s.watchRun("chk-1", '{"important": [{"id": "m1", "why": "Ada needs the numbers by Friday.", "needsReply": true}], "prep": [{"id": "uid-1", "brief": "Ada runs it."}]}'), "turn-1");
@@ -245,7 +245,7 @@ describe("the brief", () => {
 
   it("an answer that is not the JSON asked for fails the run and posts nothing", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     const before = s.rows().length;
     s.items.set("chk-1", { mail: [ada], prep: [] });
     await s.brief.consume(s.watchRun("chk-1", "Sure! Ada wants the Q3 numbers."), "turn-1");
@@ -256,7 +256,7 @@ describe("the brief", () => {
 
   it("a test run's answer posts nothing, fails nothing and gives nothing up", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     const before = s.rows();
     s.items.set("chk-1", { mail: [ada], prep: [] });
     const answer = '{"important": [{"id": "m1", "why": "Ada needs the numbers by Friday.", "needsReply": true}], "prep": []}';
@@ -267,7 +267,7 @@ describe("the brief", () => {
 
   it("Dismiss on today's card from before the brief was a message is still the owner's and starts no turn", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     s.items.set("chk-1", { mail: [ada], prep: [] });
     await s.brief.consume(s.watchRun("chk-1", '{"important": [{"id": "m1", "why": "Needs a reply.", "needsReply": false}]}'), "turn-1");
     const message = s.card()!;
@@ -292,7 +292,7 @@ describe("the brief", () => {
 
   it("a Draft a reply press carries the email as records, by its id only", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     s.items.set("chk-1", { mail: [ada], prep: [] });
     await s.brief.consume(s.watchRun("chk-1", '{"important": [{"id": "m1", "why": "Needs a reply.", "needsReply": true}]}'), "turn-1");
     const records = s.brief.pressRecords(s.chief, { type: "draft_reply", payload: { messageId: "m1" } })!;
@@ -304,7 +304,7 @@ describe("the brief", () => {
 
   it("posts the 10-minute reminder with no AI, says when a read failed, and lists what only the person can fix", async () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     await s.brief.report({ routine: {} as never, at: s.now(), meetings: [{ ...standup, start: s.now() + 9 * MINUTE, end: s.now() + 40 * MINUTE }], clashes: [],
       remind: [{ ...standup, start: s.now() + 9 * MINUTE, end: s.now() + 40 * MINUTE }], trouble: [{ app: "gmail", why: "signed-out" }] });
     expect(s.rows().some((message) => message.serverCard && message.widget?.root.title === "Standup with Ada in 9 minutes")).toBe(true);
@@ -316,7 +316,7 @@ describe("the brief", () => {
 
   it("says once that Home is offline, without asking for a reconnect, and which app needs an account picked", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "home-offline" }, { app: "googlecalendar", why: "home-offline" }] });
     expect(s.shown().match(/Home is offline/g)).toHaveLength(1);
     expect(s.shown()).not.toMatch(/reconnect/i);
@@ -329,7 +329,7 @@ describe("the brief", () => {
     const s = setup({ session: () => reads.open("b1") });
     const mail = (id: string, from: string, minutesAgo: number) => ({ id, threadId: "t1", at: s.now() - minutesAgo * MINUTE, from, subject: "Q3 numbers", snippet: "" });
     google.mails = [mail("m1", "Ada <ada@x.test>", 60)];
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     await s.brief.report({ routine: {} as never, at: s.now(), picked: [{ email: { ...mail("m1", "Ada <ada@x.test>", 60), preview: "" }, why: "Ada needs the numbers.", needsReply: true }] });
     expect(s.shown()).toContain("Ada is waiting on your reply");
     google.mails.push(mail("m2", `Me <${google.address}>`, 5));
@@ -339,7 +339,7 @@ describe("the brief", () => {
 
   it("waits for a busy chat instead of writing into a turn", async () => {
     const s = setup();
-    await s.brief.active("desktop", "UTC");
+    await s.brief.active("desktop");
     s.busy(true);
     await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "failed" }] });
     expect(s.shown()).not.toContain("Couldn't read Gmail");
@@ -351,7 +351,7 @@ describe("the brief", () => {
   it("is not there while its routine is paused or deleted: that is its off switch", async () => {
     const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
     s.watch(false);
-    expect(await s.brief.active("desktop", "UTC")).toEqual({ returned: false });
+    expect(await s.brief.active("desktop")).toEqual({ returned: false });
     await s.brief.report({ routine: {} as never, at: s.now(), trouble: [{ app: "gmail", why: "signed-out" }] });
     expect(s.card()).toBeUndefined();
     s.watch(true);

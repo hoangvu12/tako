@@ -17,7 +17,7 @@ import { savedSelection, type SavedChatList } from "@/state/saved-chat-list";
 import { readLastConversation } from "@/lib/last-conversation";
 import { readOpenChat } from "../open-chat-restore";
 import { contentComing } from "../first-content";
-import { reportPresence } from "./presence";
+import { reportPresence, reportTimeZone } from "./presence";
 import { registerPushForConnection } from "./push";
 import { Unreachable } from "./Unreachable";
 import { markCloudAsleep, noteCloudPageActivity } from "@/lib/cloud-power";
@@ -200,6 +200,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
   }, [state, platform]);
 
   useEffect(() => (state.kind === "ready" && platform.native ? reportPresence(platform) : undefined), [state, platform]);
+  useEffect(() => (state.kind === "ready" ? reportTimeZone(platform) : undefined), [state, platform]);
   // the app coming back is the person using it, also when the web view misses its visibilitychange
   useEffect(() => platform.onResume?.(() => noteCloudPageActivity()), [platform]);
 

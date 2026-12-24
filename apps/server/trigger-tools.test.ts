@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { localIso } from "./local-time.ts";
 import { listTriggers, parseTriggerRequest, timelessName, triggerTarget } from "./trigger-tools.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookTrigger } from "./webhooks.ts";
@@ -23,7 +24,7 @@ describe("listTriggers", () => {
       botId: "bot-a", routines: [routine("r1", "bot-a", "Use token sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 to check."), routine("r2", "bot-b")],
       webhooks: [webhook("w1", "bot-a"), webhook("w2", "bot-b")], runs: [run("x1", "w1", "bot-a")], timeZone: "Asia/Kolkata", now,
     });
-    expect(listed).toMatchObject({ now: "2026-10-17T10:00:00.000Z", timeZone: "Asia/Kolkata" });
+    expect(listed).toMatchObject({ now: "2026-10-17T10:00:00+00:00", timeZone: "Asia/Kolkata" });
     expect(listed.triggers!.map((trigger) => [trigger.id, trigger.kind])).toEqual([["r1", "schedule"], ["w1", "webhook"]]);
     expect(JSON.stringify(listed)).not.toContain("sk-ant-api03");
     expect(listed.triggers![1]).toMatchObject({ calls: 2, latestRun: { id: "x1", status: "completed" } });
@@ -156,8 +157,8 @@ describe("a routine's proof of life", () => {
     expect(first).not.toHaveProperty("lastOutcomes");
     expect(first).not.toHaveProperty("lastCheckedQuiet");
     expect(second).toMatchObject({
-      lastCheckedQuiet: new Date(now - 60_000).toISOString(), checkProblem: "Couldn't read Gmail. I'll try again soon.",
-      lastOutcomes: [`${new Date(now - 120_000).toISOString()} quiet`, `${new Date(now - 60_000).toISOString()} ok`], chain: { after: ["plain"] },
+      lastCheckedQuiet: localIso(now - 60_000), checkProblem: "Couldn't read Gmail. I'll try again soon.",
+      lastOutcomes: [`${localIso(now - 120_000)} quiet`, `${localIso(now - 60_000)} ok`], chain: { after: ["plain"] },
     });
   });
 });
