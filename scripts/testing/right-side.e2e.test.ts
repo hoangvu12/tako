@@ -143,6 +143,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await same("a design opened");
     await press(tab("bot"));
     await same("the bot in front");
+    const plus = await app.box(PLUS);
     const widths = () => app.evaluate(`[...document.querySelectorAll("[data-side-tab]")].map((one) => [one.dataset.sideTab, one.getBoundingClientRect().width])`);
     const resting = await widths();
     for (const kind of ["document", "helper", "design"]) {
@@ -150,6 +151,7 @@ describe.skipIf(!enabled)("the right side", () => {
       expect((await tabs()).front).toBe(kind);
       await same(`the ${kind} in front`);
       expect(await widths(), `the ${kind} in front, under the pointer`).toEqual(resting);
+      expect(await app.box(PLUS), `the ${kind} in front`).toEqual(plus);
       expect(await app.evaluate(`getComputedStyle(document.querySelector('[data-side-tab="${kind}"] [data-side-close]')).opacity`), `the ${kind}'s X`).toBe("1");
     }
     await press(CLOSE);

@@ -72,6 +72,12 @@ describe("the right side", () => {
     expect(side(after(back, close(inbox)))).toMatchObject({ front: "design", shown: true });
   });
 
+  it("has the bot's tab in front when the person closes the inbox over a closed side, and no side when the inbox makes way for a chat", () => {
+    const reading = after(start, open(inbox));
+    expect(side(after(reading, { type: "closeTab", id: "inbox", keepsSide: true }))).toEqual({ tabs: ["bot"], front: "bot", shown: true });
+    expect(side(after(reading, close(inbox))).shown).toBe(false);
+  });
+
   it("shows the chat a link opens: an expanded tab lets go of it, with every tab kept", () => {
     const covered = after(start, go("bo"), open(page), open(design), { type: "expandSide", expanded: true }, go("ada"));
     const linked = after(covered, go("bo"), { type: "revealThread", threadId: "bo-main" });

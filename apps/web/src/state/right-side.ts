@@ -29,7 +29,7 @@ export interface RightSide {
 export type SideAction =
   | { type: "openTab"; tab: SideTab }
   | { type: "frontTab"; id: string }
-  | { type: "closeTab"; id: string }
+  | { type: "closeTab"; id: string; keepsSide?: boolean }
   | { type: "orderTabs"; ids: string[] }
   | { type: "renameTab"; id: string; name: string }
   | { type: "expandSide"; expanded: boolean }
@@ -91,14 +91,14 @@ function addTab(side: RightSide, chatId: string, tab: SideTab): RightSide {
   return isAppTab(tab) ? { ...side, appTabs: putTab(side.appTabs, tab) } : withChat(side, chatId, { tabs: putTab(chatTabs(side, chatId), tab) });
 }
 
-function closeTab(side: RightSide, chatId: string, id: string): RightSide {
+function closeTab(side: RightSide, chatId: string, id: string, keepsSide = false): RightSide {
   const others = (tabs: readonly SideTab[]) => tabs.filter((tab) => tabId(tab) !== id);
   const { tabs, visited, open } = chatSide(side, chatId);
   const closed = withChat({ ...side, appTabs: others(side.appTabs) }, chatId, { tabs: others(tabs), visited: visited.filter((one) => one !== id) });
   if (frontId(side, chatId) !== id) return closed;
   const next = lastVisited(closed, chatId);
   if (closed.appTabs.some((tab) => tabId(tab) === next)) return { ...closed, appFront: next };
-  return withChat({ ...closed, appFront: null }, chatId, open ? { front: next } : {});
+  return withChat({ ...closed, appFront: null }, chatId, open || keepsSide ? { front: next, open: true } : {});
 }
 
 function closeHelperTabs(side: RightSide, threadId: string): RightSide {
@@ -123,7 +123,7 @@ export function reduceRightSide(side: RightSide, action: SideAction, chatId: str
   switch (action.type) {
     case "openTab": return bringToFront(addTab(side, chatId, action.tab), chatId, tabId(action.tab));
     case "frontTab": return bringToFront(side, chatId, action.id);
-    case "closeTab": return closeTab(side, chatId, action.id);
+    case "closeTab": return closeTab(side, chatId, action.id, action.keepsSide);
     case "orderTabs": return withChat({ ...side, appTabs: inOrder(side.appTabs, action.ids) }, chatId, { tabs: inOrder(chatTabs(side, chatId), action.ids) });
     case "renameTab": return withChat(side, chatId, { tabs: chatTabs(side, chatId).map((tab) => ("name" in tab && tabId(tab) === action.id ? { ...tab, name: action.name } : tab)) });
     case "expandSide": return withChat(side, chatId, { expanded: action.expanded });
