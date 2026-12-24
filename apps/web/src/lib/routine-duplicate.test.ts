@@ -71,12 +71,12 @@ describe("what a duplicated routine is created with", () => {
     const busy: Routine = {
       ...source,
       checkedAt: now, checkTrouble: "Gmail could not be read", wakeAt: now + 60_000, skippedRuns: 3, lastSkippedAt: now, failureStreak: 2,
-      weekRuns: { ok: 4, total: 5 }, warning: "This path does not exist", heldFor: "no_engine", pausedFor: { by: "failures", error: "boom", at: now },
+      weekRuns: { ok: 4, total: 5 }, warning: "This path does not exist", pausedAway: true, pausedFor: { by: "failures", error: "boom", at: now },
       ticks: [{ at: now, outcome: "quiet" }], strip: [{ at: now, outcome: "ok" }], sourceThreadId: "thread-s", resultsThreadId: "thread-r",
     };
     const copy = duplicateRoutineInput(busy) as unknown as Record<string, unknown>;
     for (const key of ["id", "nextRunAt", "createdAt", "updatedAt", "checkedAt", "checkTrouble", "wakeAt", "skippedRuns", "lastSkippedAt", "failureStreak",
-      "weekRuns", "warning", "heldFor", "pausedFor", "ticks", "strip", "sourceThreadId", "resultsThreadId"]) expect(copy, key).not.toHaveProperty(key);
+      "weekRuns", "warning", "pausedAway", "pausedFor", "ticks", "strip", "sourceThreadId", "resultsThreadId"]) expect(copy, key).not.toHaveProperty(key);
   });
 
   it("keeps the word copy when its source's name is as long as a name may be", () => {

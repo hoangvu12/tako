@@ -164,13 +164,8 @@ export type RoutineAccess = "read-and-draft";
 /** Where a routine's results go. `brief`: they become rows of the main agent's brief, not chat lines of their own. */
 export type RoutineDelivery = "brief";
 
-/** Why dusk bot paused a routine by itself, after its owner left: no AI of theirs is signed in here any more, they
- * removed every connected app and server, or the plan was cancelled. It turns back on once that changes. */
-export type RoutineHoldCause = "plan_cancelled" | "no_engine" | "no_connections";
-
 /** `cap`: it, or its bot, reached the weekly cap set on it; `failures`: its last runs failed the same way. */
 export type RoutinePause = { by: "cap"; capUsd: number; at: number } | { by: "failures"; error: string; at: number };
-export const ROUTINE_HOLD_CAUSES: readonly RoutineHoldCause[] = ["plan_cancelled", "no_engine", "no_connections"];
 
 /** What a finished run left in the chat it reports to: nothing, because it
  * found nothing to tell; a report waiting for a turn there to end; or the bot
@@ -268,8 +263,8 @@ export interface Routine extends RoutineQuietFields {
   weekRuns?: { ok: number; total: number };
   /** A plain sentence when the routine names a path that cannot exist on the computer that runs it. */
   warning?: string;
-  /** Set while dusk bot keeps it paused because its owner left; turning it on or off clears it. */
-  heldFor?: RoutineHoldCause;
+  /** Set while Tako keeps it paused because the person was away; turning it on or off clears it. */
+  pausedAway?: true;
   /** Why dusk bot turned it off by itself; gone once it is turned back on. */
   pausedFor?: RoutinePause;
   attachments?: RoutineContextAttachment[];

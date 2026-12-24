@@ -7,7 +7,6 @@ import { ROUTINE_CHECKS, type RoutineCheck } from "../../packages/shared/routine
 import { loadProbe, loadTicks, mayMove } from "./routine-quiet.ts";
 import { ROUTINE_PARTS, type PartPair, type RoutinePart } from "./package-parts.ts";
 import { loadAttachments, loadCatchUpMinutes, loadTimeoutMinutes } from "./routine-attachments.ts";
-import { isRoutineHoldCause } from "./routine-holds.ts";
 import { MAX_DATE_MS } from "./routine-intervals.ts";
 import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
 import { loadSchedule } from "./routine-schedules.ts";
@@ -104,11 +103,11 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     wakeAt: instant(routine.wakeAt),
     scriptRemoved: routine.scriptRemoved === true ? true : undefined,
     changedFromOutside: routine.changedFromOutside === true ? true : undefined,
-    heldFor: isRoutineHoldCause(routine.heldFor) ? routine.heldFor : undefined,
+    pausedAway: routine.pausedAway === true ? true : undefined,
     notes: typeof routine.notes === "string" && routine.notes.trim() ? routine.notes.slice(0, ROUTINE_NOTES_MAX) : undefined,
   };
   delete loaded.failureStreak;
-  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "heldFor", "notes"]));
+  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
 }
 
 export function loadRun(run: RoutineRun): RoutineRun {

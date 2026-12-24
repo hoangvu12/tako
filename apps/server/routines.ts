@@ -15,7 +15,7 @@ import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeSchedul
 import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts";
 import {
   isRoutineProblemRun, type RoutineQuietFields, type RoutineQuietInput, type RoutineAccess, type RoutineChain, type RoutineCheck, type RoutineContextAttachment, type RoutineDelivery, type RoutineIntervalWindow, type RoutineRetryCause,
-  type RoutineHoldCause, type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger,
+  type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger,
 } from "../../packages/shared/routines.ts";
 import type { PartPair, RoutinePart } from "./package-parts.ts";
 import {
@@ -30,7 +30,6 @@ import { failsLikeLastOutcome, outcomesNewestFirst } from "./routine-outcomes.ts
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
 import { attachmentPathsOf, attachmentsMalformed } from "./routine-attachments.ts";
 import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun } from "./routine-load.ts";
-import { applyHolds, holdCauses, type AppliedHolds } from "./routine-holds.ts";
 import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
 import type { RoutineRequestCommit, RoutineChangeSource, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
@@ -76,7 +75,7 @@ export interface Routine extends RoutineQuietFields, OwnModels {
   failureStreak?: number;
   weekRuns?: { ok: number; total: number };
   warning?: string;
-  heldFor?: RoutineHoldCause; pausedFor?: RoutinePause; changedFromOutside?: true;
+  pausedAway?: true; pausedFor?: RoutinePause; changedFromOutside?: true;
   sourceThreadId?: string;
   resultsThreadId?: string;
   installedPackage?: RoutinePackageStamp;
@@ -174,7 +173,6 @@ interface RoutineFile {
   webhookRunReceipts?: EventRunReceipt[];
   startupLaunchId?: string;
   ownerNotices?: RoutineOwnerNotice[];
-  holds?: RoutineHoldCause[];
 }
 
 
@@ -274,8 +272,6 @@ export class RoutineManager {
   private ticking = false;
   private closing = false;
   private ownerNotices: RoutineOwnerNotice[] = [];
-  /** Why routines are held now (routine-holds.ts): a change between two of these pauses or frees routines. */
-  private holds: RoutineHoldCause[] = [];
   private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly worked = new Set<string>();
   /** Saves are refused while unreadable, so an empty state never overwrites the file; malformedAttachments: a saved list failed to load, so no clear may trust attachmentPaths(). */
   private unreadable = false; private malformedAttachments = false;
@@ -307,7 +303,6 @@ export class RoutineManager {
       this.webhookRunReceipts = loadEventReceipts(disk.webhookRunReceipts, this.runs, this.now());
       this.frozenPending = disk.frozenResultsCleared !== true;
       this.ownerNotices = loadOwnerNotices(disk.ownerNotices);
-      this.holds = holdCauses(disk.holds);
       if (typeof disk.startupLaunchId === "string") this.startupLaunchId = disk.startupLaunchId;
     } catch (error) {
       this.routines = []; this.unloadedRoutines = []; this.runs = []; this.routineRequestReceipts = []; this.webhookRunReceipts = [];
@@ -601,7 +596,7 @@ export class RoutineManager {
         updatedAt: Math.max(now, routine.updatedAt + 1),
       });
       if (source?.fromOutside) routine.changedFromOutside = true;
-      if (patch.enabled !== undefined) delete routine.heldFor;
+      if (patch.enabled !== undefined) delete routine.pausedAway;
       if (!clean.continuity) delete routine.continuity;
       if (clean.overlap !== "queue") delete routine.overlap;
       if (!clean.runOnStartup) delete routine.runOnStartup;
@@ -873,16 +868,31 @@ export class RoutineManager {
     return moved.length;
   }
 
-  /** Moves only the next run to `until`; the runs after it keep their schedule. A limit-reset routine has no time to move. */
-  /** Why routines wait now (routine-holds.ts). Returns the causes that began and paused a routine, for one line to the owner. */
-  holdFor(causes: readonly RoutineHoldCause[]): RoutineHoldCause[] {
-    const after = holdCauses(causes);
-    if (this.unreadable || after.join() === this.holds.join()) return [];
-    let held: AppliedHolds<Routine, RoutineRun> | undefined;
-    this.commitMutation(() => { held = applyHolds(this.routines, this.runs, this.holds, after, this.now(), initialOccurrence); this.holds = after; });
-    for (const run of held!.cancelled) this.emitRun(run);
-    for (const routine of [...held!.paused, ...held!.resumed]) this.emitRoutine(routine);
-    return held!.paused.length ? held!.began : [];
+  pauseAll(why: "away" | "asked"): void {
+    const paused = this.routines.filter((routine) => routine.enabled), ids = new Set(paused.map((routine) => routine.id));
+    if (this.unreadable || !paused.length) return;
+    const cancelled = this.runs.filter((run) => run.status === "queued" && ids.has(run.routineId));
+    this.commitMutation(() => {
+      for (const routine of paused) Object.assign(routine, { enabled: false, nextRunAt: null, updatedAt: Math.max(this.now(), routine.updatedAt + 1), ...(why === "away" ? { pausedAway: true as const } : {}) });
+      for (const run of cancelled) Object.assign(run, { status: "cancelled", attention: undefined, finishedAt: this.now(), error: "The routine was paused before this run started" } satisfies Partial<RoutineRun>);
+    });
+    for (const run of cancelled) this.emitRun(run);
+    for (const routine of paused) this.emitRoutine(routine);
+  }
+
+  endAway(then: "resume" | "leave"): void {
+    const stamped = this.routines.filter((routine) => routine.pausedAway);
+    if (!stamped.length) return;
+    this.commitMutation(() => {
+      for (const routine of stamped) {
+        delete routine.pausedAway;
+        if (then === "leave") continue;
+        const schedule = this.timedSchedule(routine.schedule, routine.id), at = initialOccurrence(schedule, this.now());
+        const over = schedule.type !== "limit_reset" && (at === null || (schedule.type === "once" && at <= this.now()));
+        if (!over) Object.assign(routine, { schedule, enabled: true, nextRunAt: at, updatedAt: Math.max(this.now(), routine.updatedAt + 1) });
+      }
+    });
+    for (const routine of stamped) this.emitRoutine(routine);
   }
 
   /** Moves the next run to `until`: later only, or with `sooner` earlier only. */
@@ -1512,7 +1522,6 @@ export class RoutineManager {
       webhookRunReceipts: this.webhookRunReceipts,
       ...(this.startupLaunchId === undefined ? {} : { startupLaunchId: this.startupLaunchId }),
       ...(this.ownerNotices.length ? { ownerNotices: this.ownerNotices } : {}),
-      ...(this.holds.length ? { holds: this.holds } : {}),
     } satisfies RoutineFile));
   }
 }

@@ -33,7 +33,7 @@ describe("when the routine sleep card is due", () => {
 
   it("never with no routine enabled here: off, held or on dusk cloud", () => {
     const slept = { pluggedIn: false, sleptAt: NOW - 60_000 };
-    for (const patch of [{ enabled: false }, { heldFor: "limit" }, { runOn: "cloud" }]) {
+    for (const patch of [{ enabled: false }, { runOn: "cloud" }]) {
       expect(routineSleep(slept, [{ ...routine, ...patch } as never], [], NOW), JSON.stringify(patch)).toBeNull();
     }
     expect(routineSleep(slept, [], [], NOW)).toBeNull();
