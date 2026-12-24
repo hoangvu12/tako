@@ -869,7 +869,7 @@ export const Composer = memo(function Composer({
       {pickers.problem && <PickProblemCard pickers={pickers} />}{attachmentNotice && <AttachNoticeCard notice={attachmentNotice} onDismiss={() => setAttachmentNotice(null)} onPick={pickers.files} />}
       {bot && compactableTask && !locked && <ComposerResendNotice botId={bot.id} task={compactableTask} busy={busy} draft={text} />}
       {dictation.tidying && !speechError && (
-        <div role="status" data-voice-tidying="" className="pointer-events-auto mb-2 w-full px-0.5 text-[12px] leading-4 text-ink/56">
+        <div role="status" data-voice-tidying="" className={cn("pointer-events-auto mb-2 w-fit rounded-full px-2.5 py-1.5 text-[12px] leading-4 text-ink/56", ELEVATED_FLOAT)}>
           {t("composer.voice.tidying")}
         </div>
       )}

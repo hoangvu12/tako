@@ -13,6 +13,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { api, useStore, type Bot, type Message } from "@/state/store";
 import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_CHOICE, ChoiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
+import { ELEVATED_FLOAT } from "./elevated";
 import { friendlyError } from "@/lib/plain-error";
 
 const blank = (bot: Pick<Bot, "soul" | "description">): boolean => !bot.soul?.trim() && !bot.description?.trim();
@@ -180,7 +181,7 @@ function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   };
   return (
     <div data-setup-request className="mb-2 flex">
-      <span className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-ink/[0.06] ps-2.5 pe-1 text-[13px] text-ink-secondary">
+      <span className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2.5 pe-1 text-[13px] text-ink-secondary", ELEVATED_FLOAT)}>
         <Sparkles size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
         <bdi dir="auto" className="min-w-0 truncate">{t("composer.setupRequest.waiting", { name: bot.name })}</bdi>
         <button type="button" data-setup-request-cancel="" onClick={stop} disabled={stopping}

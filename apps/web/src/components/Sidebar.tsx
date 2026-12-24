@@ -14,7 +14,7 @@ import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
 import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
 import { usePhoneDrawer } from "./SidebarDrawer";
-import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
+import { SidebarBotRole } from "./BotRole";
 import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
 import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
@@ -287,11 +287,11 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
             )}
           />
         )}
-        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")} title={t("sidebar.preview.waiting")}
+        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")}
           className={cn("absolute -right-0.5 -bottom-0.5 flex items-center justify-center overflow-hidden rounded-full border-2 border-panel bg-warning font-black text-panel", iconOnly ? "size-5 text-[14px]" : "size-4 text-[12px]")}><span aria-hidden="true">!</span></span>}
-        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel} title={teammateWaitLabel}
+        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
-        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")} title={t("task.queued")}
+        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
         {main && simpleRow && !rowActivity && (
           <span data-testid="main-bot-star" className="absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px] ring-[var(--row)]">
@@ -300,16 +300,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
         {bot.chiefOfStaff && iconOnly && (
           <span className="absolute -left-1 -top-1 flex rounded-full bg-raised p-[3px]">
-            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown">
-              <title>{t("sidebar.bot.chiefOfStaff")}</title>
-            </Crown>
+            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown" />
           </span>
         )}
         {onLiveCall && iconOnly && (
           <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge">
-              <title>{t("call.live.badge")}</title>
-            </Phone>
+            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge" />
           </span>
         )}
       </span>
@@ -397,7 +393,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   return (
     <>
     <div className={cn("group relative", iconOnly && "mx-auto w-[52px]", drag && !renaming && "select-none", botRowDropClass(dragging))} data-bot-reorder-row={drag ? bot.id : undefined} data-bot-lifted={dragging || undefined}
-      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? botTooltip(bot, instances) : undefined}>
+      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? bot.name : undefined}>
       {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
       <div
         role={renaming ? undefined : "button"}
@@ -764,7 +760,7 @@ export function Sidebar({ open, onClose, beside = minWidthBesideSidebar(false) }
       tabIndex={-1}
       aria-label={t("sidebar.aria")}
       data-native-view-overlay
-      data-sidebar
+      data-sidebar data-tip-side={rail ? "right" : undefined}
       onClick={(event) => {
         // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
         if (phone && open && event.target instanceof Element && !(event.target instanceof HTMLInputElement) && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero]")) onClose();
@@ -847,7 +843,7 @@ export function Sidebar({ open, onClose, beside = minWidthBesideSidebar(false) }
           setSidebarDensity(avatars ? "icons" : "comfortable");
         })} style={windowNoDragStyle} />}
 
-      <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
+      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
         <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
           {matchingBots.length === 0 && q && q.length < MIN_QUERY && (

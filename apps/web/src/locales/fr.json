@@ -803,7 +803,6 @@
   "rename.aria": "Renommer",
   "rename.named": "Renommer {name}",
   "rename.agent": "Renommer l’agent",
-  "rename.doubleClick": "Double-cliquez pour renommer",
   "approvalMode.ask.label": "Me demander d'abord",
   "approvalMode.auto.label": "Décider à ma place",
   "approvalMode.full.label": "Agir directement",

@@ -10,7 +10,6 @@ import { openListedBot } from "./open-listed-bot";
 import { useChiefStepOpen } from "@/lib/default-bot";
 
 import { BotAvatar } from "./Avatar";
-import { botTooltip } from "./BotModelBadge";
 import { liveBadgeFor } from "./LiveCallPill";
 import { pinnedCircleDragClass, pinnedCircleDragHandlers, usePinnedCircleDrag, type PinnedCircleDragProps } from "./PinnedCircleThreads";
 import { useBotMarkState } from "./mascot-presence";
@@ -29,7 +28,7 @@ const RING = "ring-2 ring-[var(--tile)]";
 type TileProps = BotRowProps & PinnedCircleDragProps & { primary?: boolean };
 
 export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, drag, dragging, drop, prevId, nextId, ...row }: TileProps) {
-  const { bot, selected, deleting, mascotMotion, pendingQueued, instances, liveCall, dispatch, onMenu, renameRequest } = row;
+  const { bot, selected, deleting, mascotMotion, pendingQueued, liveCall, dispatch, onMenu, renameRequest } = row;
   const liveMedia = useLiveMedia();
   const remoteClient = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const [renaming, setRenaming] = useState(false);
@@ -37,7 +36,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   const { unread, noticing } = useBotUnread(bot);
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
-  const tooltip = botTooltip(bot, instances);
   const status = bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
   const label = [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "", onLiveCall ? t("call.live.badge") : "", status, unread ? t("task.unread") : ""].filter(Boolean).join(" · ");
   const reorder = pinnedCircleDragHandlers(bot.id, { drag, dragging, prevId, nextId });
@@ -74,7 +72,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       aria-current={selected && !renaming ? "page" : undefined}
       aria-busy={deleting || undefined}
       aria-keyshortcuts={drag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-      title={tooltip}
       {...reorder}
       onClick={(event: MouseEvent) => { if (!renaming && !(event.target instanceof HTMLInputElement)) open(); }}
       onKeyDown={onKeyDown}
@@ -128,7 +125,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
         <RenameTitle
           value={bot.name}
           editRequest={renameRequest}
-          title={tooltip}
           onCommit={rename}
           onEditingChange={setRenaming}
           className="min-w-0 truncate text-center text-[13px] font-medium leading-4 text-ink"
