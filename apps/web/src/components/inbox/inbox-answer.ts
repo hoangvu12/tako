@@ -64,6 +64,7 @@ export function headlineOf(row: InboxRow): string {
     const question = row.card && !row.card.tool ? singleQuestion(row) : null;
     if (question) return question.header ?? firstLine(accessRequestWords(row.card)?.question ?? question.question);
     if (row.card?.questionRequest) return row.card.questionRequest.questions[0]?.header ?? subjectOf(row);
+    if (row.card?.settingsChange) return row.card.title;
     return firstLine(row.card?.subtitle || row.card?.title || row.text) || subjectOf(row);
   }
   return firstLine(textOf(row)) || subjectOf(row);

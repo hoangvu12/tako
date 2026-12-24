@@ -236,7 +236,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
         return Boolean(card);
       }, POLL).toBe(true);
       expect(card.subtitle).toContain("Orders");
-      await ok(laptopC, "POST", `/api/threads/${lead.threadId}/respond`, { requestId: card.requestId, behavior });
+      await ok(laptopC, "POST", `/api/threads/${lead.threadId}/respond`, { requestId: card.requestId, behavior }, { "sec-fetch-site": "same-origin", origin: laptopC.url });
       await idle(laptopC, lead);
     };
     await answer("deny");

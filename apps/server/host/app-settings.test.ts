@@ -9,15 +9,15 @@ function harness(refusal: string | null = null, team = false) {
     ui: () => kept,
     setUi: vi.fn((name: string, value: string | null, at: number) => { kept[name] = { value, at }; return { ok: true, at }; }),
   };
-  const changed = vi.fn();
-  const settings = createAppSettings({ sync: () => (team ? null : sync), refusal: () => refusal, changed, now: () => 5 });
+  const changed = vi.fn(), showChangedSettings = vi.fn();
+  const settings = createAppSettings({ sync: () => (team ? null : sync), refusal: () => refusal, changed, showChangedSettings, now: () => 5 });
   const call = async (body: unknown) => {
     let answer: { status: number; body: Record<string, string> } | undefined;
     await settings.internal({ method: "POST", path: APP_SETTINGS_PATH, res: {} as never, botId: "b", threadId: "t", readBody: async () => body,
       json: ((_res: unknown, status: number, out: Record<string, string>) => { answer = { status, body: out }; }) as never });
     return answer!;
   };
-  return { sync, changed, call };
+  return { sync, changed, showChangedSettings, call };
 }
 
 describe("app_settings", () => {
@@ -27,6 +27,9 @@ describe("app_settings", () => {
     expect(set).toMatchObject({ status: 200, body: { text: expect.stringContaining("Set theme to midnight") } });
     expect(h.sync.setUi).toHaveBeenCalledWith("dusk-skin", "midnight", 5);
     expect(h.changed).toHaveBeenCalledOnce();
+    expect(h.showChangedSettings).toHaveBeenCalledWith("b", "t", { rows: [{ setting: "screen.dusk-skin", from: null, to: "midnight" }], byBotId: "b", applied: true });
+    await h.call({ action: "set", setting: "theme", value: "midnight" });
+    expect(h.showChangedSettings).toHaveBeenCalledOnce();
     expect((await h.call({ action: "list" })).body.text).toContain("theme: midnight (one of system,");
   });
 

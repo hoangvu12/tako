@@ -1,4 +1,5 @@
 import { ASK_FIRST_CARDS, type AskFirstCard } from "../../packages/shared/ask-first.ts";
+import type { SettingsChange } from "../../packages/shared/settings-change.ts";
 import { newId } from "./contracts.ts";
 import { optionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";
@@ -6,7 +7,7 @@ import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 
 export type AskFirstAnswer = "allow" | "deny";
-export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access";
+export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "always-allowed";
 export const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 
 export interface AskFirstBus {
@@ -19,6 +20,9 @@ export interface AskFirstRequest {
   subject: string;
   change: string;
   evenWithFullAccess?: true;
+  allowKey?: string;
+  requestId?: string;
+  settingsChange?: SettingsChange;
 }
 
 interface Pending {
@@ -46,12 +50,12 @@ export function askFirst(
   ended: AbortSignal,
 ): Promise<AskFirstAnswer> {
   const { store } = bus;
-  const requestId = newId();
+  const requestId = ask.requestId ?? newId();
   return new Promise<AskFirstAnswer>((resolve) => {
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { title: ask.subject, subtitle: ask.change, options: ["Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool },
+      card: { title: ask.subject, subtitle: ask.change, options: ["Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
     pending.set(requestId, entry);

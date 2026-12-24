@@ -1,3 +1,4 @@
+import type { DEVICE_SETTINGS } from "../../../packages/shared/app-settings-list.ts";
 import { z } from "zod";
 
 export interface LinkRoute<In extends z.ZodType, Out extends z.ZodType> {
@@ -29,7 +30,7 @@ export class DeviceLinkError extends Error {
 export const deviceSettings = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   alwaysOn: z.boolean().optional(),
-}).strict();
+} satisfies Record<keyof typeof DEVICE_SETTINGS, z.ZodType>).strict();
 
 /** Where a web browser reaches Tako: these ports under any name of the device, and these hosts. */
 export const webAddresses = z.object({ ports: z.array(z.number().int()), hosts: z.array(z.string()) });

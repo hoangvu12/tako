@@ -77,7 +77,7 @@ describe("every edit goes to its Owner", () => {
     ]);
     expect(read).toContain(`@Scout (id ${scout.id})`);
     expect(read).toContain(SOUL);
-    expect(renamed).toContain("Rename a bot: done.");
+    expect(renamed).toContain("Changed Name");
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)?.name).toBe("Ranger");
     await expect.poll(() => indexedName(scout.id), POLL).toBe("Ranger");
     for (const server of [serverA, desktopD]) expect((await ownBots(server)).some((bot) => bot.id === scout.id)).toBe(false);
@@ -112,7 +112,7 @@ describe("every edit goes to its Owner", () => {
       const [fromDuskBot] = await duskBotTurn("T24-OFFLINE", [
         { tool: "tako_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Lost" } }, expectError: true },
       ]);
-      expect(fromDuskBot).toMatch(recentlyOfflineError("laptop-c", ", so nothing was changed."));
+      expect(fromDuskBot).toMatch(recentlyOfflineError("laptop-c", ". Nothing was changed."));
       expect(await indexedName(scout.id)).toBe(before);
     } finally {
       await laptopC.start();
