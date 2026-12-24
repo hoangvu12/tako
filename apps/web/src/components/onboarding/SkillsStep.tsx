@@ -6,6 +6,7 @@ import { api } from "@/state/store";
 import type { ImportableSkill } from "../../../../../packages/shared/app-skills";
 import { byApp, FoundSkills, importLabel, importSkills, SEARCH_FROM, SkillAppLabel, useTicked } from "../skills/ImportSkills";
 import { matchesSearch, NoMatches } from "../skills/parts";
+import { Card } from "../ListRows";
 import { SearchField } from "../ui/SearchField";
 import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
 import { TourTako } from "./TourTakos";
@@ -64,7 +65,7 @@ export function SkillsStep({ skills, botId, onNext }: { skills: readonly Importa
             {byApp(restShown).map(([app, ofApp]) => (
               <FoundSkills key={app} label={<SkillAppLabel app={app} />} action={<span className="text-[13px] leading-[18px] text-ink-secondary">{counted(app)}</span>} skills={ofApp} ticked={ticked} />
             ))}
-            {!mostShown.length && !restShown.length && <NoMatches query={query} onClear={() => setQuery("")} />}
+            {!mostShown.length && !restShown.length && <Card><NoMatches query={query} onClear={() => setQuery("")} /></Card>}
           </>}
         </div>
       </div>
