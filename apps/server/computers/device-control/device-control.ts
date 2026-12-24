@@ -61,8 +61,9 @@ type DeviceTurn = z.infer<typeof deviceTurn>;
 
 /** The bots' own tabs in the browser the person has open on this device. */
 export interface DeviceBrowser {
-  /** Puts Tako's extension in the person's browser when the call needs that: some twenty seconds in their window. */
-  setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<DesktopAnswer | "ready">) | null>;
+  /** Puts Tako's extension in the person's browser when the call needs that: some twenty seconds in their window. The call
+   * itself then says why it failed. */
+  setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<void>) | null>;
   call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
   /** The chat's use of this device is over, also after a Stop. Comes for a chat that never used the browser too. */
   done(chat: string): Promise<void>;
@@ -203,8 +204,8 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   async function inBrowser(call: CallHere): Promise<Answer | DeviceRefusal> {
     if (!browser || !program) return { refused: await unavailable() ?? "unsupported" };
     const setUp = await browser.setupFor(call.chat, call.tool, { open: () => openDesktopSession(program), defaultBrowser: app.defaultBrowser });
-    const isReady = setUp ? await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal)) : "ready";
-    if (isReady !== "ready") return isReady;
+    const refused = setUp && await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal));
+    if (refused) return refused;
     return guarded(call, { real: false, stays: false }, (_use, signal) => browser.call(call, call.tool, call.arguments, signal));
   }
 

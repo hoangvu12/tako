@@ -186,21 +186,20 @@ export function createDeviceBrowser({ dataDir, personsBrowser }: {
       if (works.has(sessionOf(chat)) || notSetUp.has(chat) || await isThere() || !OPENS_A_TAB.has(tool)) return null;
       const failedBefore = lastFailure;
       return async (signal) => {
-        if (await isThere()) return "ready";
+        if (await isThere()) return;
         // Another chat's setup may have failed while this one waited for its turn at the computer.
         if (lastFailure === failedBefore) {
           notSetUp.set(chat, SETUP_CUT_OFF);
           try {
             browserOf.set(chat, await personsBrowser.setUp(signal, desktop));
             notSetUp.delete(chat);
-            return "ready";
+            return;
           } catch (error) {
             signal.throwIfAborted();
             lastFailure = error as Error;
           }
         }
         notSetUp.set(chat, lastFailure!.message);
-        return inWords(lastFailure!.message);
       };
     },
     async call({ bot, chat }, tool, args, signal) {

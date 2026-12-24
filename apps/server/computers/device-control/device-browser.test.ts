@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
+import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
 import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser/address.ts";
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
@@ -19,8 +19,8 @@ let dataDir: string;
 beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "device-browser-")); });
 afterEach(() => { rmSync(dataDir, { recursive: true, force: true }); });
 
-/** As the app does it, one call at a time has the real mouse and keyboard. */
-function appThatShowsBots(told: unknown[]) {
+/** As the app does it, one call at a time has the real mouse and keyboard, and a Stop is told before the call's end. */
+function appThatShowsBots(told: unknown[], stoppedOnBar: string[]) {
   let desk = Promise.resolve();
   let leaveDesk = () => {};
   const commands = createDesktopCommands({ isCurrent: () => true });
@@ -36,7 +36,11 @@ function appThatShowsBots(told: unknown[]) {
     told.push({ begin: chat, real });
     return "go";
   });
-  commands.add("computer-use/end", () => { told.push("end"); leaveDesk(); });
+  commands.add("computer-use/end", () => {
+    if (stoppedOnBar.length) server.postMessage({ type: COMPUTER_USE_STOPPED, chats: stoppedOnBar.splice(0) });
+    told.push("end");
+    leaveDesk();
+  });
   commands.add("computer-use/done", ({ chat }) => { told.push({ done: chat }); });
   const heard: Array<Parameters<ParentPort["on"]>[1]> = [];
   const server = { postMessage: (data: object) => { for (const listener of heard) listener({ data }); } };
@@ -44,16 +48,16 @@ function appThatShowsBots(told: unknown[]) {
 }
 
 function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["setupFor"] = async () => null) {
-  const told: unknown[] = [];
+  const told: unknown[] = [], stoppedOnBar: string[] = [];
   let cancelDebugging: (chats: string[]) => void = () => {};
   const control = startDeviceControl({
     link: { id: "pc", devices: () => [], call: () => Promise.reject(new Error("only this device")), handle() {}, rawRequest: () => Promise.reject(new Error("only this device")), handleRawRequest() {} },
-    app: appThatShowsBots(told),
+    app: appThatShowsBots(told, stoppedOnBar),
     agentDesktop: { command: "agent-desktop", args: [], env: {} },
     browser: call && { setupFor, call, done: async (chat) => { told.push({ tabsClosed: chat }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
   });
-  return { control, told, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
+  return { control, told, stoppedOnBar, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
 }
 
 describe("a call in the browser the person has open", () => {
@@ -106,9 +110,9 @@ describe("the extension's setup before a call", () => {
   function deviceThatSetsUp(add: (signal: AbortSignal) => Promise<unknown>) {
     const connected = async () => openBrowsers(addresses())[0] ?? null;
     const setUp = async (signal: AbortSignal) => { await add(signal); return (await connected())!; };
-    const { setupFor, done: turnOver } = createDeviceBrowser({ dataDir, personsBrowser: { connected, setUp } });
-    const real = device(async ({ chat }) => ({ content: [{ type: "text", text: `worked for ${chat}` }], isError: false }), setupFor);
-    return { ...real, turnOver };
+    const browser = createDeviceBrowser({ dataDir, personsBrowser: { connected, setUp } });
+    const call: DeviceBrowser["call"] = async (turn, ...more) => await connected() ? { content: [{ type: "text", text: `worked for ${turn.chat}` }], isError: false } : browser.call(turn, ...more);
+    return { ...device(call, browser.setupFor), turnOver: browser.done };
   }
   const browserConnects = () => {
     mkdirSync(addresses(), { recursive: true });
@@ -170,6 +174,15 @@ describe("the extension's setup before a call", () => {
     await running;
     cancelDebugging(["letters"]);
     expect(said(await call)).toContain("The person stopped you on this computer");
+    expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "stopped" });
+  });
+
+  it("is refused as stopped when agent-desktop ends before the person's Stop is heard", async () => {
+    const { control, stoppedOnBar } = deviceThatSetsUp(async () => {
+      stoppedOnBar.push(OPEN.chat);
+      throw new Error("agent-desktop stopped on that computer.");
+    });
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
     expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "stopped" });
   });
 });
