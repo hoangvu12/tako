@@ -2,7 +2,7 @@ import type { Canvas, CanvasKit, Image, SkPicture, Surface } from "canvaskit-was
 import type { Design, DesignNode } from "../../../../../packages/shared/design/design";
 import { blurIn } from "../../../../../packages/shared/design-drawing/css/filter";
 import { drawScreen } from "../../../../../packages/shared/design-drawing/drawing";
-import { filesOf } from "../../../../../packages/shared/design-drawing/files";
+import { fontsOf } from "../../../../../packages/shared/design-drawing/files";
 import { layOut } from "../../../../../packages/shared/design-drawing/layout";
 import { fadedAfter } from "../../../../../packages/shared/design-drawing/reach";
 import { nodesOf, sameNode } from "../../../../../packages/shared/design-drawing/screens";
@@ -129,17 +129,20 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
 
   function drawWithRightImages({ id, look }: Screen, scale: number): void {
     const { drawing, zoomedOutDrawing } = look, coarsest = zoomedOutDrawing ?? drawing;
-    const isCoarsestRight = hasRightImages(coarsest, look, scale);
-    look.drawing = isCoarsestRight ? coarsest : lookOf(last!, id, scale).drawing;
-    look.zoomedOutDrawing = !isCoarsestRight && coarsest.sharpAtScale < scale ? coarsest : undefined;
-    if (!isCoarsestRight) changed.push(look.box);
-    for (const before of new Set([drawing, coarsest])) if (before !== look.drawing && before !== look.zoomedOutDrawing) before.picture.delete();
+    look.drawing = lookOf(last!, id, scale).drawing;
+    look.zoomedOutDrawing = coarsest.sharpAtScale < scale ? coarsest : undefined;
+    changed.push(look.box);
+    for (const before of new Set([drawing, coarsest])) if (before !== look.zoomedOutDrawing) before.picture.delete();
   }
 
-  const nextBlurry = (scale: number, area: DesignBox): Screen | undefined =>
-    [...screens.values()].find(({ look, behind }) => !behind && touch(look.box, area) && !hasRightImages(look.drawing, look, scale));
+  const drawingAt = (look: Look, scale: number): Drawing =>
+    (look.zoomedOutDrawing && scale < look.drawing.sharpAtScale && !hasRightImages(look.drawing, look, scale) ? look.zoomedOutDrawing : look.drawing);
 
-  const pictureAt = ({ drawing, zoomedOutDrawing }: Look, scale: number): SkPicture => (zoomedOutDrawing && scale < drawing.sharpAtScale ? zoomedOutDrawing : drawing).picture;
+  const nextBlurry = (scale: number, area: DesignBox): Screen | undefined =>
+    [...screens.values()].find(({ look, behind }) => !behind && touch(look.box, area) && !hasRightImages(drawingAt(look, scale), look, scale));
+
+  const lacksAnImageThatCame = ({ drawing, zoomedOutDrawing = drawing, imageWidths }: Look): boolean =>
+    [...imageWidths].some(([file, width]) => !(drawing.images.get(file) && zoomedOutDrawing.images.get(file)) && imageOf(file, width));
 
   function smallPictureOf({ drawing, zoomedOutDrawing = drawing, box }: Look, surface: Surface, mostPixels: number): SmallPicture {
     const area = box.w * box.h;
@@ -179,7 +182,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
       }
       canvas.save();
       canvas.concat([scale, 0, x + box.x * scale, 0, scale, y + box.y * scale, 0, 0, 1]);
-      canvas.drawPicture(pictureAt(look, scale));
+      canvas.drawPicture(drawingAt(look, scale).picture);
       canvas.restore();
     }
   }
@@ -204,6 +207,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
   return {
     use(design: Design, scale = lastScale): void {
       lastScale = scale;
+      for (const screen of screens.values()) screen.behind ||= lacksAnImageThatCame(screen.look);
       if (design === last) return;
       if (design.id !== last?.id) clear();
       const before = screens;
@@ -222,7 +226,7 @@ export function createScreens(CK: CanvasKit, texts: Texts, { placeNodes, imageOf
       last = design;
     },
     drawAgainWith(files: ReadonlySet<string>): void {
-      for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => filesOf(node).some((file) => files.has(file) && !screen.look.drawing.images.get(file)));
+      for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => fontsOf(node).some((file) => files.has(file)));
     },
     imagePixelWidthsAt(scale: number, area: DesignBox): Map<string, PixelWidth> {
       const pixelWidths = new Map<string, PixelWidth>();

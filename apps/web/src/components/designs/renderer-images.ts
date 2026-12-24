@@ -10,31 +10,44 @@ export interface ImageSizer {
   close(): void;
 }
 
-function openWorker(): ImageSizer {
+function openWorker(onBroken: () => void): ImageSizer {
   const worker = new Worker(new URL("./image-worker.ts", import.meta.url), { type: "module" });
-  const asked: Array<(reply: ImageReply) => void> = [];
-  worker.addEventListener("message", ({ data }: MessageEvent<ImageReply>) => asked.shift()!(data));
+  const asked: Array<{ answer(image: SizedImage): void; refuse(error: unknown): void }> = [];
+  worker.addEventListener("message", ({ data }: MessageEvent<ImageReply>) => {
+    const { answer, refuse } = asked.shift()!;
+    if ("error" in data) refuse(data.error);
+    else answer(data);
+  });
+  worker.addEventListener("error", ({ message }) => {
+    worker.terminate();
+    onBroken();
+    for (const { refuse } of asked) refuse(new Error(message || "The image worker could not be loaded."));
+  });
   return {
-    async size(job) {
+    size: (job) => new Promise((answer, refuse) => {
+      asked.push({ answer, refuse });
       worker.postMessage(job);
-      const reply = await new Promise<ImageReply>((answered) => asked.push(answered));
-      if ("error" in reply) throw reply.error;
-      return reply;
-    },
+    }),
     close: () => worker.terminate(),
   };
 }
 
 export function createImageSizer(): ImageSizer {
-  const workers: ImageSizer[] = [];
+  const workers = new Map<number, ImageSizer>();
   let jobs = 0;
+  let isClosed = false;
   return {
-    size(job) {
-      const worker = workers[jobs % MOST_WORKERS] ??= openWorker();
+    async size(job) {
+      if (isClosed) throw new Error("The Design was closed before its image came.");
+      const place = jobs % MOST_WORKERS, worker = workers.get(place) ?? openWorker(() => workers.delete(place));
+      workers.set(place, worker);
       jobs += 1;
       return worker.size(job);
     },
-    close: () => workers.forEach((worker) => worker.close()),
+    close() {
+      isClosed = true;
+      workers.forEach((worker) => worker.close());
+    },
   };
 }
 
