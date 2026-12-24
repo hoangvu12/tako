@@ -99,7 +99,7 @@ describe("McpOAuthManager sign-in", () => {
 
     const page = await approve(started);
     expect(page.status).toBe(200);
-    expect(await page.text()).toMatch(/Signed in/);
+    expect(await page.text()).toBe("You can close this tab and return to Tako.");
     expect((await settled("docs", started.flowId)).phase).toBe("succeeded");
 
     expect(manager.authState("docs", mcp.url)).toBe("signed-in");
@@ -696,7 +696,7 @@ describe("McpOAuthManager with a failing onSettled", () => {
     const started = await manager.start("docs", mcp.url);
     const page = await approve(started);
     expect(page.status).toBe(200);
-    expect(await page.text()).toBe("Signed in. You can close this tab and return to Tako.");
+    expect(await page.text()).toBe("You can close this tab and return to Tako.");
     expect(manager.authState("docs", mcp.url)).toBe("signed-in");
     await manager.start("docs", mcp.url);
     await expect.poll(() => heard).toEqual(["succeeded", "expired"]);
@@ -715,7 +715,7 @@ describe("McpOAuthManager callback page", () => {
     expect(page.headers.get("content-security-policy"), "the page's own font").toContain("font-src data:");
     const html = await page.text();
     expect(html).toContain("<h1>You're signed in</h1>");
-    expect(html).toContain("Signed in. You can close this tab and return to Tako.");
+    expect(html).toContain("You can close this tab and return to Tako.");
     expect(html).not.toMatch(/<script\b/i);
   });
 });
@@ -745,7 +745,7 @@ describe("McpOAuthManager sign-in from a browser on another computer", () => {
     const callback = await returnAddress(started);
     expect(callback.origin + callback.pathname).toBe("https://cloud.example/mcp-oauth/callback");
     const page = await manager.publicCallback("cloud.example", callback.search);
-    expect(page).toEqual({ status: 200, text: "Signed in. You can close this tab and return to Tako." });
+    expect(page).toEqual({ status: 200, text: "You can close this tab and return to Tako." });
     expect(manager.status("docs", started.flowId, "alice")?.phase).toBe("succeeded");
     expect(oauth.isValid(`Bearer ${await manager.accessToken("docs", mcp.url)}`)).toBe(true);
 

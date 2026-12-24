@@ -84,7 +84,7 @@ export function GroupBars({ groupBy, groups, missing }: { groupBy: UsageGroupBy;
   const top = [...groups].sort((a, b) => headlineTokens(b) - headlineTokens(a)).slice(0, 6);
   const max = Math.max(...top.map(headlineTokens), 0);
   if ((!top.length || max <= 0) && missing?.length) return <MissingDevicesLine devices={missing} />;
-  if (!top.length || max <= 0) return <EmptyNote tako={{ look: "suit" }} title={t("empty.where.title")} className="py-6">{t("empty.where.hint")}</EmptyNote>;
+  if (!top.length || max <= 0) return <EmptyNote tako={groupBy === "bot" ? { look: "suit" } : undefined} title={t("empty.where.title")} className="py-6">{t("empty.where.hint")}</EmptyNote>;
   return (
     <ul className="contents">
       {top.map((group) => {
