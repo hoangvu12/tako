@@ -5,7 +5,7 @@ export const BROWSER_DIALOG_TOOL = "agent_browser_dialog";
 export const RELAYED_TOOL_SPECS = [
   {
     name: BROWSER_UPLOAD_TOOL,
-    description: "Put files into a file input (<input type=\"file\">), then submit its form as usual. files are absolute paths of files the person attached to this conversation or files in your own working folder; any other path is refused.",
+    description: "Put files into a file input (<input type=\"file\">), then submit its form as usual. files are absolute paths of files the person attached to this conversation, files in your own working folder, or ones you saved this turn on the person's computer you work on; any other path is refused.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["selector", "files"],
       properties: {

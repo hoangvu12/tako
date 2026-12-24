@@ -64,6 +64,7 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { server = false,
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
     DESKTOP_MANAGED: !server,
     PORT: 4100,
+    webAddresses: () => ({ ports: [], hosts: [] }),
     browserBox, boxChrome,
   });
   hosts.push(host);
@@ -81,6 +82,7 @@ describe("the bots' browser host and the engine memory guard", () => {
       mintInternalCapability: () => "capability-token",
       DESKTOP_MANAGED: false,
       PORT: 4100,
+      webAddresses: () => ({ ports: [], hosts: [] }),
       engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } },
     });
     hosts.push(host);

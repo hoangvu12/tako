@@ -25,24 +25,37 @@ function inside(root: string, file: string): boolean {
   return path !== "" && !path.startsWith("..") && !isAbsolute(path);
 }
 
+/** `notHere`: no file of this conversation on this computer. */
+interface NotUploadable { error: string; notHere: boolean }
+
+function uploadable(file: string, allowed: readonly string[]): { file: string } | NotUploadable {
+  const path = file.startsWith("~/") ? join(homedir(), file.slice(2)) : file;
+  if (!isAbsolute(path)) return { error: `${file} is not an absolute path.`, notHere: true };
+  let real: string;
+  try { real = realpathSync.native(path); } catch { return { error: `${file} does not exist.`, notHere: true }; }
+  if (!allowed.some((root) => inside(root, real))) {
+    return { error: `${file} is not one of this conversation's attachments or in your working folder, so it cannot be uploaded. Ask the person to attach the file.`, notHere: true };
+  }
+  if (inSecretFolder(real)) return { error: SECRET_FILE_REFUSAL, notHere: false };
+  return statSync(real).isFile() ? { file: real } : { error: `${file} is not a file.`, notHere: false };
+}
+
 /** A page may receive only the person's attachments and the bot's own folders; symlinks are followed before the check. */
-export function uploadableFiles(files: unknown, roots: readonly string[]): { files: string[] } | { error: string } {
+export function eachUploadable(files: unknown, roots: readonly string[]): Array<{ file: string } | NotUploadable> | { error: string } {
   if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES || !files.every((file) => typeof file === "string" && file)) {
     return { error: `files must list 1 to ${MAX_FILES} absolute file paths.` };
   }
   const allowed = roots.flatMap((root) => realRoot(root) ?? []);
+  return (files as string[]).map((file) => uploadable(file, allowed));
+}
+
+export function uploadableFiles(files: unknown, roots: readonly string[]): { files: string[] } | { error: string } {
+  const each = eachUploadable(files, roots);
+  if ("error" in each) return each;
   const resolved: string[] = [];
-  for (const file of files as string[]) {
-    const path = file.startsWith("~/") ? join(homedir(), file.slice(2)) : file;
-    if (!isAbsolute(path)) return { error: `${file} is not an absolute path.` };
-    let real: string;
-    try { real = realpathSync.native(path); } catch { return { error: `${file} does not exist.` }; }
-    if (!allowed.some((root) => inside(root, real))) {
-      return { error: `${file} is not one of this conversation's attachments or in your working folder, so it cannot be uploaded. Ask the person to attach the file.` };
-    }
-    if (inSecretFolder(real)) return { error: SECRET_FILE_REFUSAL };
-    if (!statSync(real).isFile()) return { error: `${file} is not a file.` };
-    resolved.push(real);
+  for (const one of each) {
+    if ("error" in one) return { error: one.error };
+    resolved.push(one.file);
   }
   return { files: resolved };
 }
