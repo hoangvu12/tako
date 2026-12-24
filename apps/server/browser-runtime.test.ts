@@ -587,7 +587,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(other.pid).not.toBe(list.pid);
     await value.take("one", "owner");
     const waiting = value.agentRpc("one", spec(), "tools/call", { name: "echo" });
-    await expect(value.agentRpc("one", spec(), "tools/list", {})).resolves.toMatchObject({ tools: [{ name: "echo" }, { name: BROWSER_UPLOAD_TOOL }, { name: BROWSER_HOVER_TOOL }, { name: "agent_browser_dialog" }, { name: "agent_browser_batch" }, { name: "restart_browser" }] });
+    await expect(value.agentRpc("one", spec(), "tools/list", {})).resolves.toMatchObject({ tools: [{ name: "echo" }, { name: "agent_browser_skills_get" }, { name: BROWSER_UPLOAD_TOOL }, { name: BROWSER_HOVER_TOOL }, { name: "agent_browser_dialog" }, { name: "agent_browser_batch" }, { name: "restart_browser" }] });
     value.release("one", "owner");
     await expect(waiting).resolves.toMatchObject(refusedWith(/The person used the browser/));
   });

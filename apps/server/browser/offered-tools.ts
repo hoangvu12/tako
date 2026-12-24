@@ -1,6 +1,7 @@
 import { RELAYED_TOOL_SPECS } from "../browser-relayed-tools.ts";
 import { BROWSER_RESTART_TOOL } from "../browser-refusals.ts";
 import { AGENT_BROWSER_BATCH_SPEC } from "./agent-browser-batch.ts";
+import { BROWSER_GUIDE_SPEC } from "./guide.ts";
 
 const BROWSER_RESTART_TOOL_SPEC = {
   name: BROWSER_RESTART_TOOL,
@@ -14,7 +15,7 @@ const NOT_OFFERED = /^agent_browser_(?:dialog|flow)_/u;
 
 export function withDuskTools(result: unknown): unknown {
   if (!result || typeof result !== "object" || !Array.isArray((result as { tools?: unknown }).tools)) return result;
-  const own = [...RELAYED_TOOL_SPECS, AGENT_BROWSER_BATCH_SPEC, BROWSER_RESTART_TOOL_SPEC];
+  const own = [BROWSER_GUIDE_SPEC, ...RELAYED_TOOL_SPECS, AGENT_BROWSER_BATCH_SPEC, BROWSER_RESTART_TOOL_SPEC];
   const tools = ((result as { tools: unknown[] }).tools).filter((tool) => {
     const name = String((tool as { name?: unknown } | null)?.name);
     return !NOT_OFFERED.test(name) && !own.some((spec) => spec.name === name);

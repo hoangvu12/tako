@@ -2,6 +2,7 @@ import { stepContext } from "../browser-steps.ts";
 import { landingSite, siteNotes, withSiteNotes } from "../browser-site-notes.ts";
 import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, uploadableFiles } from "../browser-upload.ts";
+import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
@@ -131,13 +132,14 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       throw Object.assign(new Error("browser tools are not enabled for this bot"), { status: 403 });
     }
     if (body?.method !== "tools/list" && body?.method !== "tools/call") throw Object.assign(new Error("unsupported browser method"), { status: 400 });
+    const { name = "", arguments: args = {} } = body.params as { name?: string; arguments?: Record<string, unknown> } ?? {};
+    if (name === BROWSER_GUIDE_TOOL) return browserGuide();
     const computer = body.method === "tools/call" ? device(internalCapability) : null;
     if (computer || (body.method === "tools/call" && mountedVps(internalCapability))) {
       const control = await computerCallGate(internalCapability, signal);
       requireActive(internalCapability);
       if (control.held) return { isError: true, content: [{ type: "text", text: controlRefusal(control) }], endsScript: true };
     }
-    const { name = "", arguments: args = {} } = body.params as { name?: string; arguments?: Record<string, unknown> } ?? {};
     const result = computer ? await onDevice(internalCapability, computer, name, args, signal) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, signal);
     requireActive(internalCapability);
     if (name === "agent_browser_screenshot" || name === BATCH_TOOL) browserChat.screenshot(internalCapability.threadId, internalCapability.generation, result);
