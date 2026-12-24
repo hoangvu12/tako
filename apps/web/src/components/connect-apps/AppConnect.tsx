@@ -1,24 +1,27 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { externalOpener } from "@/lib/app-links";
-import { sendAppSignInAddress, reopenAppSignIn, signInProblem, type AppSignInFlow } from "@/lib/app-sign-in";
+import { reopenAppSignIn, sendAppSignInAddress, signInProblem, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
 import { connectWithKey } from "@/lib/connected-apps";
 import { t } from "@/lib/i18n";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
-import type { AppListing, AppWayIn, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
-import { ConnectBlock, type ConnectLine } from "./ConnectBlock";
+import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { AppFieldsForm, HelpText } from "./app-fields";
-import type { Primary } from "./PrimaryButton";
-import { keyWay, signInWay, type AppConnections, type AppPhase } from "./use-app-connections";
+import { Pill } from "./AppRow";
+import { ActionRow, FormField, Note, SubmitRow } from "./detail-kit";
+import { connectsInOneClick, keyWay, signInWay, type AppConnections } from "./use-app-connections";
 
-export interface ConnectTarget { label?: string; replaces?: ConnectedAccount }
+export interface ConnectTarget { label?: string; replaces?: Pick<ConnectedAccount, "id"> & Partial<Pick<ConnectedAccount, "way">> }
+type SignInConnections = Pick<AppConnections, "state" | "flow" | "signIn" | "cancel">;
+
+const requestOf = (listing: AppListing, target: ConnectTarget): AppSignInRequest =>
+  ({ app: listing.id, ...(target.label ? { label: target.label } : {}), ...(target.replaces ? { replaces: target.replaces.id } : {}) });
 
 function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
-  const id = useId();
   const [address, setAddress] = useState("");
   const [empty, setEmpty] = useState(false);
   const busy = flow.step === "finishing";
-  const problem = empty ? t("connectApps.address.required") : flow.problem;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -26,17 +29,47 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
     sendAppSignInAddress(address);
   };
   return (
-    <form className="ca-fields" noValidate data-paste-address="" onSubmit={submit}>
-      <div className="ca-kit-field">
-        <label htmlFor={id}>{t("connectApps.address.label")}</label>
-        <input id={id} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={address}
-          aria-describedby={`${id}-help ${id}-problem`} aria-invalid={problem ? true : undefined}
+    <form noValidate data-paste-address="" onSubmit={submit}>
+      <div className="ca-form">
+        <FormField label={t("connectApps.address.label")} help={t("connectApps.address.help", { name })} type="url" inputMode="url" dir="ltr" value={address}
           onChange={(event) => { setAddress(event.target.value); setEmpty(false); }} />
-        <small id={`${id}-help`}>{t("connectApps.address.help", { name })}</small>
-        <small id={`${id}-problem`} role="alert" data-tone="danger">{problem}</small>
       </div>
-      <button type="submit" className="ca-pill" disabled={busy} aria-busy={busy || undefined}><span>{busy ? t("connectApps.address.finishing") : t("connectApps.address.send")}</span></button>
+      <SubmitRow problem={empty ? t("connectApps.address.required") : flow.problem} busy={busy} busyHint={t("connectApps.address.finishing")} label={t("connectApps.address.send")} />
     </form>
+  );
+}
+
+function SignInRow({ listing, target = {}, connections, mark, onStop }: {
+  listing: AppListing;
+  target?: ConnectTarget;
+  connections: SignInConnections;
+  mark?: ReactNode;
+  onStop?: () => void;
+}) {
+  const name = listing.label;
+  const [connect, openAgain, retry] = [t("connectors.action.connect"), t("connectors.card.openAgain"), t("connectApps.retry")];
+  const oneWidth = { "data-wide": "", widthReservedFor: [connect, openAgain, retry] };
+  const flow = connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
+  if (flow && flow.step !== "failed") {
+    const hint = flow.popupBlocked ? <span role="alert">{t("connectApps.signIn.blocked")}</span>
+      : <span role="status">{t(flow.step === "opening" ? "connectApps.signIn.opening" : flow.step === "finishing" ? "connectApps.address.finishing" : "connectApps.signIn.finishHere")}</span>;
+    return (
+      <div data-app-sign-in="waiting">
+        <ActionRow data-sign-in-row="" mark={mark} name={t("connectApps.signIn.waitingFor", { name })} hint={hint} tone={flow.popupBlocked ? "danger" : undefined}>
+          <Pill label={t("common.cancel")} tone="quiet" onClick={connections.cancel} />
+          <Pill label={openAgain} tone={flow.popupBlocked ? "primary" : undefined} {...oneWidth} disabled={flow.step === "opening"} onClick={reopenAppSignIn} />
+        </ActionRow>
+        {flow.askAddress && <PasteAddress flow={flow} name={name} />}
+      </div>
+    );
+  }
+  return (
+    <ActionRow mark={mark} name={t("connectors.card.signInTo", { label: name })} tone={flow ? "danger" : undefined} data-sign-in-row="" data-app-sign-in={flow ? "failed" : "ready"}
+      hint={flow ? <span role="alert">{flow.problem}</span> : t("connectApps.signIn.about", { name })}>
+      {flow && onStop && <Pill label={t("common.cancel")} tone="quiet" onClick={onStop} />}
+      <Pill label={flow ? retry : connect} tone="primary" {...oneWidth} disabled={connections.state === "unread"}
+        aria-label={flow ? undefined : t("connectApps.connectAria", { name })} onClick={() => connections.signIn(requestOf(listing, target))} />
+    </ActionRow>
   );
 }
 
@@ -53,86 +86,62 @@ function KeyHelp({ text }: { text: string }) {
     return () => watch.disconnect();
   }, [open]);
   return (
+    <div className="ca-help">
+      <p ref={note} id={id} data-folded={open ? undefined : ""} onFocus={() => setOpen(true)}><HelpText text={text} /></p>
+      {long && <button type="button" className="ca-link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{t(open ? "chat.showLess" : "usage.page.more")}</button>}
+    </div>
+  );
+}
+
+export function OnComputer({ name, onCancel }: { name: string; onCancel?: () => void }) {
+  return (
     <>
-      <p ref={note} id={id} className="ca-connect-note ca-connect-help" data-folded={open ? undefined : ""} onFocus={() => setOpen(true)}><HelpText text={text} /></p>
-      {long && <button type="button" className="ca-link ca-help-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{t(open ? "chat.showLess" : "usage.page.more")}</button>}
+      <Note>{t("connectApps.key.onComputer", { name })}</Note>
+      {onCancel && <div className="ca-row" data-one=""><Pill label={t("common.cancel")} onClick={onCancel} /></div>}
     </>
   );
 }
 
-function statusLine(phase: AppPhase, name: string): ConnectLine | null {
-  if (phase.kind === "failed") return { text: phase.problem, tone: "alert" };
-  if (phase.kind !== "waiting") return null;
-  if (phase.flow.popupBlocked) return { text: t("connectApps.signIn.blocked"), tone: "alert" };
-  if (phase.flow.step === "finishing") return { text: t("connectApps.address.finishing"), tone: "status" };
-  return { text: t("connectApps.signIn.finish", { name }), tone: "status" };
-}
-
-export function AppConnect({ listing, way: kind, phase, target = {}, connections, onDone }: {
-  listing: AppListing;
-  way: AppWayIn["kind"];
-  phase: AppPhase;
-  target?: ConnectTarget;
-  connections: AppConnections;
-  onDone?: () => void;
-}) {
+function KeyForm({ listing, target, onDone }: { listing: AppListing; target: ConnectTarget; onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const name = listing.label;
-  const request = { ...(target.label ? { label: target.label } : {}), ...(target.replaces ? { replaces: target.replaces.id } : {}) };
-  const verb = target.replaces ? t("connectors.action.reconnect") : t("connectApps.connectApp", { name });
-
-  if (kind === "none") return <ConnectBlock note={t("connectApps.needsNothing", { name })} primary={null} />;
-
-  if (kind === "key") {
-    const way = keyWay(listing);
-    if (!way) return null;
-    if (phoneApp()) return <ConnectBlock note={t("connectApps.key.onComputer", { name })} primary={null} />;
-    const submit = async (values: Record<string, unknown>) => {
-      setBusy(true);
-      setProblem(null);
-      try {
-        await connectWithKey(listing.id, { values, ...request });
-        onDone?.();
-      } catch (cause) {
-        setProblem(signInProblem(cause));
-      } finally {
-        setBusy(false);
-      }
-    };
-    return (
-      <ConnectBlock data-app-key="" primary={null}>
-        {way.help && <KeyHelp text={way.help} />}
-        <AppFieldsForm fields={way.fields} submitLabel={verb} busyLabel={t("tokenApps.checking")} busy={busy} problem={problem} onSubmit={(values) => void submit(values)} onCancel={onDone} />
-      </ConnectBlock>
-    );
-  }
-
-  const way = signInWay(listing);
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const way = keyWay(listing);
   if (!way) return null;
-  const start = (values?: Record<string, unknown>) => connections.signIn({ app: listing.id, ...(values ? { values } : {}), ...request });
-  if (phase.kind === "waiting") {
-    const reopen: Primary = { label: t("connectApps.via.openAgain"), onClick: reopenAppSignIn, onCancel: connections.cancel, cancellable: true, quiet: !phase.flow.popupBlocked };
-    return (
-      <ConnectBlock data-app-sign-in="waiting" primary={reopen} line={statusLine(phase, name)}>
-        {phase.flow.askAddress && <PasteAddress flow={phase.flow} name={name} />}
-      </ConnectBlock>
-    );
-  }
-  const opening = phase.kind === "opening";
-  if (way.fields.length) {
-    return (
-      <ConnectBlock data-app-sign-in="fields" primary={null}>
-        <AppFieldsForm fields={way.fields} submitLabel={verb} busyLabel={t("connectApps.signIn.opening")} busy={opening}
-          problem={phase.kind === "failed" ? phase.problem : null} onSubmit={start} onCancel={opening ? connections.cancel : onDone} />
-      </ConnectBlock>
-    );
-  }
-  const primary: Primary = {
-    label: phase.kind === "failed" ? t("connectors.action.retry") : verb,
-    busy: opening, busyLabel: t("connectApps.signIn.opening"), disabled: phase.kind === "checking",
-    onClick: () => start(), onCancel: connections.cancel,
+  if (phoneApp()) return <OnComputer name={listing.label} onCancel={onDone} />;
+  const submit = async (values: Record<string, unknown>) => {
+    setBusy(true);
+    setProblem(null);
+    const { app: _app, ...request } = requestOf(listing, target);
+    try {
+      await connectWithKey(listing.id, { values, ...request }, device);
+      onDone?.();
+    } catch (cause) {
+      setProblem(signInProblem(cause));
+    } finally {
+      setBusy(false);
+    }
   };
-  const note = listing.id === "gmail" ? t("connectApps.gmail.what") : externalOpener() ? t("connectApps.signIn.inBrowser", { name }) : null;
-  return <ConnectBlock data-app-sign-in="ready" note={note} primary={primary} line={statusLine(phase, name)} />;
+  return <AppFieldsForm app={listing.id} fields={way.fields} top={way.help && <KeyHelp text={way.help} />} busyLabel={t("tokenApps.checking")} busy={busy} problem={problem} onSubmit={(values) => void submit(values)} onCancel={onDone} />;
+}
+
+export function ConnectWay({ listing, way, target = {}, connections, mark, onDone }: {
+  listing: AppListing;
+  way: "sign-in" | "key" | "none";
+  target?: ConnectTarget;
+  connections: SignInConnections;
+  mark?: ReactNode;
+  onDone?: () => void;
+}) {
+  const flow = connections.flow?.request.app === listing.id ? connections.flow : null;
+  const connected = way === "sign-in" && flow?.step === "connected";
+  useEffect(() => { if (connected) onDone?.(); }, [connected]);
+  if (way === "none") return <Note>{t("connectApps.needsNothing", { name: listing.label })}</Note>;
+  if (way === "key") return <KeyForm listing={listing} target={target} onDone={onDone} />;
+  if (connectsInOneClick(listing) || flow?.step === "waiting" || flow?.step === "finishing") return <SignInRow listing={listing} target={target} connections={connections} mark={mark} onStop={onDone && (() => { connections.cancel(); onDone(); })} />;
+  const opening = flow?.step === "opening";
+  return (
+    <AppFieldsForm app={listing.id} fields={signInWay(listing)?.fields ?? []} start={flow?.request.values} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : null}
+      onSubmit={(values) => connections.signIn({ ...requestOf(listing, target), values })} onCancel={opening ? connections.cancel : onDone} />
+  );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { appAccountGroups, chosenAppAccount, withChosenAppAccounts } from "./mcp-app-accounts.ts";
+import { serverNamesByApp, chosenAppAccount, withChosenAppAccounts } from "./mcp-app-accounts.ts";
 import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
 import { parseMcpServerMutation, parseStoredMcpServer, listMcpServers } from "./mcp-registry.ts";
 
@@ -9,9 +9,9 @@ const linear = { type: "http", url: "https://mcp.linear.app/mcp", headers: {} };
 const none = { defaults: {}, bots: {} };
 
 describe("app accounts", () => {
-  it("groups only apps connected more than once, in the order they were added", () => {
-    const groups = appAccountGroups({ notion, linear, "notion-2": notion, shop: { command: "node" } });
-    expect([...groups]).toEqual([["notion", ["notion", "notion-2"]]]);
+  it("groups the servers of each app it knows, in the order they were added", () => {
+    const groups = serverNamesByApp({ notion, linear, "notion-2": notion, shop: { command: "node" } });
+    expect([...groups]).toEqual([["notion", ["notion", "notion-2"]], ["linear", ["linear"]]]);
   });
 
   it("mounts one account per app: the bot's pick, else the default, else the first", () => {

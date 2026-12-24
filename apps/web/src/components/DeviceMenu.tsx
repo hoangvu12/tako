@@ -3,9 +3,9 @@ import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { useHome } from "@/lib/use-home";
 import { api, useStore, type Bot } from "@/state/store";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
-import type { HomeView } from "../../../../packages/shared/home";
 import { FormDialog, FormField, NoteRow, SelectRow, SwitchRow } from "./ListRows";
 import { SettingsGroup, SIMPLE_CARD } from "./SettingsPrimitives";
 import { textAreaCls } from "./ui/GrokDialog";
@@ -20,16 +20,6 @@ function useDevices(path: string): WireDevice[] {
     return () => { live = false; };
   }, [path]);
   return devices;
-}
-
-function useHome(): string | null {
-  const [home, setHome] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void api<HomeView>("/api/home").then((view) => { if (live) setHome(view.home); }, () => {});
-    return () => { live = false; };
-  }, []);
-  return home;
 }
 
 const notOnline = (device: WireDevice) => device.unreachablePort === undefined ? t("deviceMenu.offline", { name: device.name })

@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 
-import { api, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
+import { useBotDeviceConfigSaver } from "@/lib/config-saver";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
-import { looksLikeKey, saveCredential, tregVerdict } from "./keys/key-save";
-import { KitActions, KitBody, KitButton, KitField, KitStatus, KitText } from "./connect-apps/detail-kit";
+import { keyEntry } from "./keys/key-catalog";
+import { looksLikeKey, tregVerdict } from "./keys/key-save";
+import { Pill } from "./connect-apps/AppRow";
+import { AccountRow, FormField, SubmitRow } from "./connect-apps/detail-kit";
+import { Group } from "./connect-apps/window-parts";
 import { friendlyError } from "@/lib/plain-error";
 
 const TREG_URL = "https://treg.to";
+const TREG = keyEntry("treg").target!;
 
-export function XCard({ onConnection }: {
-  onConnection?: (connected: boolean | null) => void;
-}) {
+export function XCard() {
   const { state, dispatch } = useStore();
-  const [busy, setBusy] = useState<"save" | "test" | "remove" | null>(null);
+  const request = useDeviceApi();
+  const { saveKey } = useBotDeviceConfigSaver(dispatch);
+  const [busy, setBusy] = useState<"save" | "test" | null>(null);
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<string | null>(null);
@@ -22,15 +28,11 @@ export function XCard({ onConnection }: {
 
   useEffect(() => () => { mounted.current = false; }, []);
 
-  useEffect(() => {
-    onConnection?.(state.config ? ownConfigured : null);
-  }, [state.config, ownConfigured, onConnection]);
-
   const test = async () => {
     setBusy("test");
     setVerdict(null);
     try {
-      const result = await api("/api/keys/test", { method: "POST", body: JSON.stringify({ provider: "treg" }) });
+      const result = await request("/api/keys/test", { method: "POST", body: JSON.stringify({ provider: "treg" }) });
       if (mounted.current) setVerdict(tregVerdict(result));
     } catch (cause) {
       if (mounted.current) setVerdict(friendlyError(cause));
@@ -41,13 +43,14 @@ export function XCard({ onConnection }: {
 
   const save = async () => {
     const value = key.trim();
-    if (busy || !value) return;
+    if (busy) return;
+    if (!value) return setError(t("connectApps.field.required", { field: t("keys.treg.label") }));
     if (!looksLikeKey(value)) return setError(t("keys.notAKey"));
     setBusy("save");
     setError(null);
     setVerdict(null);
     try {
-      dispatch({ type: "configStatus", config: await saveCredential("treg", value, !ownConfigured) });
+      await saveKey(TREG.slot, value, TREG.patch(value, !ownConfigured));
       if (!mounted.current) return;
       setKey("");
       await test();
@@ -59,17 +62,8 @@ export function XCard({ onConnection }: {
   };
 
   const remove = async () => {
-    if (busy) return;
-    setBusy("remove");
-    setError(null);
     setVerdict(null);
-    try {
-      dispatch({ type: "configStatus", config: await saveCredential("treg", "", false) });
-    } catch (cause) {
-      if (mounted.current) setError(friendlyError(cause));
-    } finally {
-      if (mounted.current) setBusy(null);
-    }
+    await saveKey(TREG.slot, "", TREG.patch("", false));
   };
 
   useEffect(() => {
@@ -79,28 +73,25 @@ export function XCard({ onConnection }: {
   });
 
   return (
-    <KitBody data-app-tile="x" data-x-state={ownConfigured ? "own" : "none"}>
-      <KitText>{ownConfigured ? t("apps.x.own") : t("apps.x.addKey")}</KitText>
-      {ownConfigured && <KitText>{t("apps.x.ownBilled")}</KitText>}
-      {ownConfigured && (
-        <KitActions>
-          <KitButton variant="secondary" disabled={busy !== null} onClick={() => void test()}>{busy === "test" ? t("common.checking") : t("keys.test")}</KitButton>
-          <KitButton variant="secondary" tone="danger" disabled={busy !== null} onClick={() => void remove()}>{t("apps.x.remove")}</KitButton>
-        </KitActions>
+    <div data-app-tile="x" data-x-state={ownConfigured ? "own" : "none"}>
+      {ownConfigured ? (
+        <Group title={t("connectApps.accounts")}>
+          <AccountRow name={t("apps.x.own")} hint={verdict ?? t("connectApps.x.billed")} busy={busy !== null} leaving={t("connectApps.x.leaving")} disconnectLabel={t("apps.x.remove")} onDisconnect={remove}>
+            <Pill label={busy === "test" ? t("common.checking") : t("keys.test")} widthReservedFor={[t("common.checking"), t("keys.test")]} disabled={busy !== null} onClick={() => void test()} />
+          </AccountRow>
+        </Group>
+      ) : (
+        <Group>
+          <form data-x-key-form="" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+            <div className="ca-form">
+              <FormField label={t("keys.treg.label")} type="password" placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"} help={t("apps.x.addKeyHelp")}
+                onChange={(event) => { setError(null); setKey(event.target.value); }} onPaste={() => { saveAfterPaste.current = true; }} />
+              <a href={TREG_URL} target="_blank" rel="noopener noreferrer" className="ca-link">{t("keys.treg.link")}</a>
+            </div>
+            <SubmitRow problem={error} busy={busy === "save"} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />
+          </form>
+        </Group>
       )}
-      {!ownConfigured && (
-        <form data-x-key-form className="ca-kit" style={{ alignSelf: "stretch" }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
-          <KitText>{t("apps.x.addKeyHelp")}</KitText>
-          <KitField label={t("keys.treg.label")} type="password" autoComplete="off" spellCheck={false} placeholder={t("keys.treg.placeholder")} value={key}
-            disabled={busy === "save"} onChange={(event) => { setError(null); setKey(event.target.value); }} onPaste={() => { saveAfterPaste.current = true; }} />
-          <KitActions>
-            <KitButton type="submit" disabled={busy !== null || !key.trim()}>{busy === "save" ? t("connectApps.connecting") : t("common.save")}</KitButton>
-            <a href={TREG_URL} target="_blank" rel="noopener noreferrer" className="ca-kit-link">{t("keys.treg.link")}</a>
-          </KitActions>
-        </form>
-      )}
-      {verdict && <KitStatus>{verdict}</KitStatus>}
-      {error && <KitStatus tone="danger">{error}</KitStatus>}
-    </KitBody>
+    </div>
   );
 }

@@ -1,20 +1,22 @@
 import { useSyncExternalStore } from "react";
 
-/** Where the Connect Apps window opens: its home, one category, your connected apps and skills, or one app's page. */
+import type { Bot } from "@/state/store";
+import type { Category } from "./catalog";
+
+export type AppListPage = { kind: "home" } | { kind: "popular" } | { kind: "all" } | { kind: "category"; category: Category };
 export type ConnectAppsPage =
-  | { kind: "home" }
-  | { kind: "category"; category: string }
-  | { kind: "yours" }
+  | AppListPage
   | { kind: "detail"; id: string; forBot?: boolean };
 
 export interface ConnectAppsState {
   open: boolean;
   page: ConnectAppsPage;
+  device?: Bot["device"];
   /** A new number for every open, so opening the same page again starts it fresh. */
   nonce: number;
 }
 
-const HOME: ConnectAppsPage = { kind: "home" };
+export const HOME: AppListPage = { kind: "home" };
 export const MCP_SERVERS_ID = "mcp";
 
 /** The page for an old Plugins surface: "mcp" is the MCP servers page, anything else the home. */
@@ -36,9 +38,8 @@ export function connectAppLinkId(link: string): string | null {
   return APP_LINK.exec(link.trim())?.[1]?.toLowerCase() ?? null;
 }
 
-/** Opens the Connect Apps window, on its home or on `page`. */
-export function openConnectApps(page: ConnectAppsPage = HOME): void {
-  publish({ open: true, page, nonce: current.nonce + 1 });
+export function openConnectApps(page: ConnectAppsPage = HOME, device?: Bot["device"]): void {
+  publish({ open: true, page, device, nonce: current.nonce + 1 });
 }
 
 export function closeConnectApps(): void {

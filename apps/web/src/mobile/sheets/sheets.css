@@ -67,8 +67,7 @@ html[data-mobile-app] { --m-sheet-page: color-mix(in srgb, var(--color-ink) 5%, 
 .dusk-mobile [data-settings-card] > :is(ul, [role="status"]) { display: flex; flex-direction: column; gap: 2px; }
 
 /* in dark, an app's logo sits on a light plate: most marks (GitHub's, Notion's) are drawn for a light ground */
-html[data-mobile-glass] .dusk-mobile [data-service-tile-bare] { background-color: var(--m-ios-card); }
-html[data-scheme="dark"] .dusk-mobile :is([data-app-face], [data-service-tile-bare]) {
+html[data-scheme="dark"] .dusk-mobile [data-app-face] {
   background-color: #ececee;
   color: #3a3a3e;
 }

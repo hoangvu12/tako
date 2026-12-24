@@ -12,7 +12,8 @@ export interface NewAppAccount {
   values?: Record<string, unknown>;
   label?: string;
   /** The account to reconnect. It keeps its id, and its `connectedAt` too when the app says it is the same person's. When the
-   * app says it is someone else's, the result is a new account and the old one stays as it was. */
+   * app says it is someone else's, the result is a new account and the old one stays as it was. It is a new account too when
+   * the one to reconnect is gone. */
   replaces?: string;
 }
 

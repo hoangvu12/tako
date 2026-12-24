@@ -11,9 +11,10 @@ import { TokenCard } from "./TokenCard";
 import { useTokenApps } from "./use-token-apps";
 
 let root: Root;
+let said: Array<string | null> = [];
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const card = () => document.querySelector<HTMLElement>("[data-token-app]")!;
-const button = (text: string) => [...card().querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent === text)!;
+const button = (text: string) => [...card().querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label") === text || (one.querySelector("span:not([aria-hidden])") ?? one).textContent === text)!;
 const steps = () => [...card().querySelectorAll<HTMLElement>("[data-guide-step]")].map((step) => `${step.dataset.guideStep}:${step.dataset.state}`);
 const type = (input: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -22,7 +23,7 @@ const type = (input: HTMLInputElement, value: string) => {
 const status = (native: Record<string, boolean> = {}, accounts: unknown[] = []) => ({ accounts, native });
 
 function Harness({ app, preferToken }: { app: string; preferToken?: boolean }) {
-  return createElement(TokenCard, { app, tokens: useTokenApps(), ...(preferToken ? { preferToken } : {}) });
+  return createElement(TokenCard, { app, tokens: useTokenApps(), say: (result) => { said.push(result); }, ...(preferToken ? { preferToken } : {}) });
 }
 
 async function mount(app: string, preferToken?: boolean) {
@@ -33,12 +34,13 @@ async function mount(app: string, preferToken?: boolean) {
 
 beforeEach(() => {
   fixture.opened = [];
+  said = [];
   fixture.api.mockReset();
 });
 afterEach(() => { act(() => root.unmount()); root = undefined!; document.body.innerHTML = ""; });
 
 describe("a token app's guide", () => {
-  it("walks through open, make, paste: each step ticks, and a checked token ends on a happy mascot", async () => {
+  it("walks through open, make, paste: each step ticks, and a checked token says it is connected", async () => {
     let accounts: unknown[] = [];
     fixture.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
       if (path === "/api/app-tokens/notion" && init?.method === "POST") {
@@ -90,11 +92,10 @@ describe("a token app's guide", () => {
     expect(fixture.opened).toEqual(["https://www.google.com/device"]);
   });
 
-  it("offers GitHub's sign-in first when this build has it, the token steps when the page picks them, and no switch of its own", async () => {
+  it("offers GitHub's sign-in first when this build has it, the token steps when the page picks them, as its other ways do", async () => {
     fixture.api.mockImplementation(async () => status({ github: true }));
     await mount("github");
     expect(steps()).toEqual(["sign-in:current", "finish:next"]);
-    expect(card().querySelector(".ca-link"), "the page's other ways hold the switch").toBeNull();
     await mount("github", true);
     expect(steps()).toEqual(["open:current", "make:next", "paste:next"]);
   });
@@ -110,7 +111,25 @@ describe("a token app's guide", () => {
     expect(steps()).toEqual(["sign-in:done", "finish:current"]);
   });
 
-  it("marks a refused account, and Reconnect signs in again in its place with replaces", async () => {
+  it("says what the bots use next before it disconnects an account, and what is left to do at the app after", async () => {
+    let accounts = ["Acme", "Side job"].map((label, index) => ({ id: `${index}`.repeat(16), app: "notion", label, server: `notion-${index}`, via: "token", connectedAt: "2026-11-13T00:00:00Z" }));
+    fixture.api.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (init?.method === "DELETE") accounts = accounts.filter((account) => !path.endsWith(account.id));
+      return status({}, accounts);
+    });
+    await mount("notion");
+    const press = async (name: string) => { await act(async () => { button(name).click(); }); await flush(); };
+    await press("Disconnect Acme");
+    expect(card().textContent).toContain("Bots on it use Side job from now on.");
+    expect(said).toEqual([]);
+    await press("Disconnect Acme");
+    expect(card().textContent).not.toContain("Acme");
+    expect(said).toEqual(["Also delete the key at Notion."]);
+    await press("Disconnect Side job");
+    expect(card().textContent).toContain("Bots can't use it until you connect one again.");
+  });
+
+  it("marks a refused account, and signs in again in its place with replaces", async () => {
     let accounts: unknown[] = [{ id: "a1a1a1a1a1a1a1a1", app: "notion", label: "Acme", server: "notion", via: "device", connectedAt: "2026-11-13T00:00:00Z", needsReconnect: true }];
     const posted: unknown[] = [];
     fixture.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
@@ -125,14 +144,14 @@ describe("a token app's guide", () => {
       return status({ notion: true }, accounts);
     });
     await mount("notion");
-    expect(card().querySelector("[data-needs-reconnect]")?.textContent).toBe("Needs reconnecting");
-    await act(async () => { button("Reconnect").click(); });
+    expect(card().textContent).toContain("Sign-in ran out, so bots can't use it.");
+    await act(async () => { button("Sign in again to Notion as Acme").click(); });
     await flush();
     expect(posted).toEqual([{ replaces: "a1a1a1a1a1a1a1a1" }]);
     expect(fixture.opened).toEqual(["https://api.notion.com/v1/oauth/authorize?x=1"]);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1_100)); });
     await flush();
-    expect(card().querySelector("[data-needs-reconnect]")).toBeNull();
-    expect([...card().querySelectorAll("button")].some((one) => one.textContent === "reconnect")).toBe(false);
+    expect(card().textContent).not.toContain("Sign-in ran out");
+    expect(button("Sign in again to Notion as Acme")).toBeUndefined();
   });
 });

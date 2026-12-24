@@ -363,7 +363,7 @@ export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly
 function AppsPage() {
   const { dispatch } = useStore();
   const { at } = useSubPage();
-  if (at === "mcp") return <div data-settings-block="mcp" className="contents"><AdminOnly><McpServersPanel embedded rows /></AdminOnly></div>;
+  if (at === "mcp") return <div data-settings-block="mcp" className="contents"><AdminOnly><McpServersPanel /></AdminOnly></div>;
   return (
     <>
       <RowsCard label={tPreferred("settings.docs.appsTools", "settings.w6.apps.title")} data-settings-block="apps">

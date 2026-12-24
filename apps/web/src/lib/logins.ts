@@ -11,8 +11,8 @@ export interface LoginFieldsInput {
   totp: string;
 }
 
-export async function listLogins(): Promise<{ logins: LoginSummary[]; onePassword: OnePasswordStatus }> {
-  return await api<{ logins: LoginSummary[]; onePassword: OnePasswordStatus }>("/api/logins");
+export async function listLogins(request: typeof api = api): Promise<{ logins: LoginSummary[]; onePassword: OnePasswordStatus }> {
+  return await request<{ logins: LoginSummary[]; onePassword: OnePasswordStatus }>("/api/logins");
 }
 
 /** The server checks the token reaches 1Password before keeping it, and never sends it back. A password, a 2FA key or
@@ -22,12 +22,12 @@ export async function connectOnePassword(token: string, request: typeof api = ap
     request<{ onePassword: OnePasswordStatus }>("/api/logins/1password", { method: "POST", body: JSON.stringify(sealed ? { sealed } : { token }) }), request)).onePassword;
 }
 
-export async function refreshOnePassword(): Promise<OnePasswordStatus> {
-  return (await api<{ onePassword: OnePasswordStatus }>("/api/logins/1password/refresh", { method: "POST", body: "{}" })).onePassword;
+export async function refreshOnePassword(request: typeof api = api): Promise<OnePasswordStatus> {
+  return (await request<{ onePassword: OnePasswordStatus }>("/api/logins/1password/refresh", { method: "POST", body: "{}" })).onePassword;
 }
 
-export async function disconnectOnePassword(): Promise<OnePasswordStatus> {
-  return (await api<{ onePassword: OnePasswordStatus }>("/api/logins/1password", { method: "DELETE" })).onePassword;
+export async function disconnectOnePassword(request: typeof api = api): Promise<OnePasswordStatus> {
+  return (await request<{ onePassword: OnePasswordStatus }>("/api/logins/1password", { method: "DELETE" })).onePassword;
 }
 
 const loginSecrets = (password: string | undefined, totp: string | undefined): Record<string, string> =>

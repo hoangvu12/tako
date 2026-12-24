@@ -2,15 +2,10 @@ import type { LocaleKey } from "@/locales";
 import type { IconName } from "../Icon";
 
 export const CATEGORIES = [
-  "credentials", "productivity", "communication", "design", "code",
-  "data", "sales", "marketing", "finance", "research", "support", "ai", "other",
+  "communication", "productivity", "code", "design", "data", "sales",
+  "marketing", "finance", "research", "support", "ai", "credentials", "other",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
-
-export const INLINE_CHIPS = 5;
-export const SECTION_SIZE = 6;
-export const RECOMMENDED_SIZE = 6;
-export const SEARCH_LIMIT = 8;
 
 export const CATEGORY_LABEL: Record<Category, LocaleKey> = {
   credentials: "connectApps.category.credentials",
@@ -66,11 +61,7 @@ export interface AppIcon {
   image?: string;
   /** A bare mark set inside the tile instead of filling it. */
   padded?: boolean;
-  background?: string;
-  scale?: number;
-  glyph?: IconName;
-  /** A glyph tile's paint, with the glyph in white on it. */
-  glyphPaint?: string;
+  glyph?: { name: IconName; paint: string };
 }
 
 /** One app the window lists, whichever system connects it. */
@@ -93,9 +84,10 @@ export interface AppEntry {
 
 export type Connection = "connected" | "disconnected" | "unknown";
 
-/** The categories that hold at least one app, in Grok's order. */
-export function presentCategories(entries: readonly AppEntry[]): Category[] {
-  return CATEGORIES.filter((category) => entries.some((entry) => entry.categories.includes(category)));
+export function categoryCounts(entries: readonly AppEntry[]): Array<{ category: Category; count: number }> {
+  return CATEGORIES
+    .map((category) => ({ category, count: entries.filter((entry) => entry.categories.includes(category)).length }))
+    .filter(({ count }) => count > 0);
 }
 
 /** The apps most people connect first, by any of their ids. */
@@ -105,6 +97,8 @@ export const POPULAR_APPS = [
   "bitwarden", "lastpass", "dashlane",
 ] as const;
 
+export const MAIL_APPS: ReadonlySet<string> = new Set(["imap", "smtp", "outlook"]);
+
 /** Where an app stands among the popular ones, or Infinity. */
 export function popularity(entry: Pick<AppEntry, "id" | "app" | "remote" | "aliases">): number {
   const ids = [entry.id, entry.app, entry.remote, ...(entry.aliases ?? [])].filter(Boolean).map((id) => id!.toLowerCase());
@@ -112,33 +106,15 @@ export function popularity(entry: Pick<AppEntry, "id" | "app" | "remote" | "alia
   return Number.isFinite(at) ? at : Infinity;
 }
 
-const byPopularity = (list: AppEntry[]) => list
+export const byPopularity = (list: readonly AppEntry[]): AppEntry[] => list
   .map((entry, index) => ({ entry, index, rank: popularity(entry) }))
   .sort((a, b) => a.rank - b.rank || a.index - b.index)
   .map(({ entry }) => entry);
 
 /** dusk bot's own apps lead their category, then the catalog's popular apps, then the rest in its order. */
-export function inCategory(entries: readonly AppEntry[], category: string): AppEntry[] {
-  const members = entries.filter((entry) => entry.categories.includes(category as Category));
+export function inCategory(entries: readonly AppEntry[], category: Category): AppEntry[] {
+  const members = entries.filter((entry) => entry.categories.includes(category));
   return [...members.filter((entry) => !fromCatalog(entry)), ...byPopularity(members.filter(fromCatalog))];
-}
-
-/** Grok's "Recommended for you": apps not yet connected, in the categories of the apps you have, the categories you use
- * most first. Before anything is connected it is the popular apps (Gmail, Calendar, Drive, Slack...). */
-export function recommended(entries: readonly AppEntry[], connection: (id: string) => Connection, size = RECOMMENDED_SIZE): AppEntry[] {
-  const affinity = new Map<Category, number>();
-  for (const entry of entries) {
-    if (connection(entry.id) !== "connected") continue;
-    for (const category of entry.categories) affinity.set(category, (affinity.get(category) ?? 0) + 1);
-  }
-  if (!affinity.size) return byPopularity(entries.filter((entry) => popularity(entry) !== Infinity)).slice(0, size);
-  const strength = (entry: AppEntry) => Math.max(0, ...entry.categories.map((category) => affinity.get(category) ?? 0));
-  return entries
-    .map((entry, index) => ({ entry, index, strength: strength(entry) }))
-    .filter(({ entry, strength }) => strength > 0 && connection(entry.id) !== "connected")
-    .sort((a, b) => b.strength - a.strength || a.index - b.index)
-    .slice(0, size)
-    .map(({ entry }) => entry);
 }
 
 /** How well `query` names `text`: 0 starts it, 1 starts a word, 2 is inside it, 3 is its letters in order, null misses.
@@ -161,18 +137,17 @@ export function matchRank(text: string, query: string, scattered = true): number
   return 3;
 }
 
-/** The apps a search finds, Grok's way: by name, from a prefix down to letters in order, then by what they do, where the
- * query must be whole. */
-export function searchApps(entries: readonly AppEntry[], query: string, limit = SEARCH_LIMIT): AppEntry[] {
-  return entries
-    .map((entry, index) => {
-      const byName = matchRank(entry.label, query);
-      const byWords = byName === null ? matchRank(`${entry.keywords ?? ""} ${entry.description}`, query, false) : null;
-      const rank = byName ?? (byWords === null ? null : 4 + byWords);
-      return { entry, index, rank };
-    })
-    .filter((hit): hit is { entry: AppEntry; index: number; rank: number } => hit.rank !== null)
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .slice(0, limit)
+export function searchApps(entries: readonly AppEntry[], query: string): AppEntry[] {
+  const wanted = query.trim().toLowerCase();
+  const hits = entries.flatMap((entry, index) => {
+    const byName = matchRank(entry.label, wanted, false) ?? matchRank(entry.keywords ?? "", wanted, false);
+    const rank = byName ?? matchRank(entry.description, wanted, false);
+    if (rank === null) return [];
+    const tier = entry.label.toLowerCase() === wanted ? 0 : byName !== null ? 1 : 2;
+    return [{ entry, index, rank, tier, lead: popularity(entry) !== Infinity || entry.kind === "native" || MAIL_APPS.has(entry.id) ? 0 : 1 }];
+  });
+  if (!hits.length) return entries.filter((entry) => matchRank(entry.label, wanted) !== null);
+  return hits
+    .sort((a, b) => a.tier - b.tier || a.lead - b.lead || a.rank - b.rank || a.index - b.index)
     .map(({ entry }) => entry);
 }

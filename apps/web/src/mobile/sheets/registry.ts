@@ -24,6 +24,5 @@ export const SHEET_PAGES: Partial<{ [K in MobileSheet["kind"]]: ComponentType<Sh
   search: lazySheet("SearchSheet", async () => (await import("./SearchSheet")).SearchSheet),
   create: lazySheet("CreateBotSheet", async () => (await import("./CreateBotSheet")).CreateBotSheet),
   routines: lazySheet("RoutinesSheet", async () => (await import("./RoutinesSheet")).RoutinesSheet),
-  connectors: lazySheet("ConnectorsSheet", async () => (await import("./ConnectorsSheet")).ConnectorsSheet),
   vault: lazySheet("VaultSheet", async () => (await import("./VaultSheet")).VaultSheet),
 };

@@ -4,7 +4,7 @@ import { join, parse } from "node:path";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import type { AppActions, AppFile } from "../app-actions/contract.ts";
 import { boxUploadsDir } from "../bot-box/plan.ts";
-import { keepDefaultAccount, readAccountChoices } from "../connector-account-choice.ts";
+import { forgetAccount, keepDefaultAccount, readAccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { emailAttachments } from "../email/attachments.ts";
 import { APP_TOOLS_SESSION_KEY_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
@@ -73,8 +73,9 @@ export function createAppsHost(deps: AppsHostDeps) {
 
   const connectedApps = async (): Promise<string[]> => [...new Set((await accounts.list()).filter((account) => !account.needsReconnect).map((account) => account.app))];
 
-  accounts.onChange(({ kind, app }) => {
+  accounts.onChange(({ kind, app, account }) => {
     if (kind === "needs-reconnect") return;
+    if (kind === "disconnected") forgetAccount(account, dataDir);
     void (async () => {
       keepDefaultAccount(app, await accounts.list(), dataDir);
       if (kind === "connected") await cards.connected(app);

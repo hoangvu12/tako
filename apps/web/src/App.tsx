@@ -210,7 +210,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useEffect(() => {
     if (!state.connected) return;
-    void preloadConnectedApps(false, true).catch(() => {});
+    void preloadConnectedApps({ background: true }).catch(() => {});
   }, [state.connected]);
 
   useEffect(() => preloadScreens(location.hostname, import.meta.env.DEV), []);

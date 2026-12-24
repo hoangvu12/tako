@@ -4,10 +4,6 @@ export interface AppLogo {
   src: string;
   /** A bare mark set inside the tile rather than a whole tile that fills it. */
   padded?: boolean;
-  /** The tile's own paint behind a mark that needs it. */
-  background?: string;
-  /** The mark's share of the tile when it isn't the usual 68%. */
-  scale?: number;
 }
 
 const key = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { setLocale } from "@/lib/i18n";
 import { useEngineLimits } from "@/lib/limit-resets";
 import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, type Bot, type InstanceInfo } from "@/state/store";
+import { ConnectAppsHost } from "./connect-apps/ConnectAppsHost";
+import { closeConnectApps } from "./connect-apps/open";
 import { ModelPicker } from "./ModelPicker";
 import { OnBotDevice } from "./OnBotDevice";
 import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
@@ -17,7 +19,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 const engine = (instanceId: string, displayName: string, model: string): InstanceInfo => ({
   instanceId, driverKind: "claudeAgent", displayName, access: "subscription",
   snapshot: { state: "available", version: "2.1.300", authenticated: true },
-  models: { default: model, options: [{ id: model, label: model }] }, capabilities: { effortLevels: [] },
+  models: { default: model, options: [{ id: model, label: model }] }, capabilities: { effortLevels: [], appsMcp: true },
 });
 const laptop = { id: "laptop-c", name: "laptop-c" };
 const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", device: laptop, deviceOffline: false,
@@ -72,6 +74,56 @@ describe("the screens of a bot on another device", () => {
     expect(host.textContent).toContain("laptop-c is offline. You can change Juniper once it's back.");
     expect(host.querySelector("input")!.closest("fieldset")?.disabled).toBe(true);
     expect(asked.filter((ask) => ask.includes("onDevice"))).toEqual([]);
+  });
+});
+
+describe("Connect apps from the settings of a bot on another device", () => {
+  const listing = { id: "slack", label: "Slack", about: "Post updates", categories: ["communication"], ways: [{ kind: "sign-in", fields: [] }], actions: 2 };
+  const account = (label: string, connectedAt: number) => ({ id: label.toLowerCase(), app: "slack", label, way: "sign-in", connectedAt });
+  const answers: Record<string, unknown> = {
+    "/api/connectors/apps": [listing],
+    "/api/connectors/directory": { apps: [] },
+    "/api/connectors/accounts": { accounts: [] },
+    "/api/connectors/accounts?onDevice=laptop-c": { accounts: [account("Studio", 1), account("Shop", 2)] },
+    "/api/connectors/account-choices?onDevice=laptop-c": { defaults: {}, bots: {} },
+    "/api/home": { home: null },
+    "/api/devices": { devices: [] },
+    "/api/instances?onDevice=laptop-c": { instances: [engine("there", "Ledger AI", "ledger-model")] },
+  };
+  function Opener({ surface }: { surface: "apps" | "mcp" }) {
+    const { dispatch } = useStore();
+    return createElement("button", { onClick: () => dispatch({ type: "togglePlugins", open: true, surface }) }, "open");
+  }
+  async function openFrom(surface: "apps" | "mcp") {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+      asked.push(`${init?.method ?? "GET"} ${String(input)}`);
+      return new Response(JSON.stringify(answers[String(input)] ?? {}));
+    }));
+    const host = await show(juniper, createElement(Opener, { surface }), { bots: [juniper, { ...juniper, id: "atlas", name: "Atlas", device: undefined }] }, createElement(ConnectAppsHost));
+    await act(async () => host.querySelector("button")!.click());
+    await vi.waitFor(async () => { await settle(); expect(document.querySelector("[data-app-row], [data-own-servers-page]")).not.toBeNull(); }, 10_000);
+    return document.querySelector<HTMLElement>("[role=dialog]")!;
+  }
+  afterEach(() => { act(() => closeConnectApps()); });
+
+  it("shows the apps and bots of that device, and disconnects there", async () => {
+    const page = await openFrom("apps");
+    expect(page.querySelector("[data-app-row=slack]")?.textContent).toContain("2 accounts");
+    expect(document.body.textContent).not.toContain("is set up in settings on");
+    await act(async () => page.querySelector<HTMLButtonElement>("[data-app-row=slack] button")!.click());
+    await settle();
+    expect([...page.querySelectorAll("[data-account-bot]")].map((row) => row.getAttribute("data-account-bot")), "the bots that use these accounts").toEqual(["juniper"]);
+    const disconnect = () => page.querySelector<HTMLButtonElement>("[aria-label='Disconnect Studio from Slack']")!;
+    await act(async () => disconnect().click());
+    await act(async () => disconnect().click());
+    await settle();
+    expect(asked).toContain(`DELETE /api/connectors/accounts/studio?onDevice=laptop-c`);
+  });
+
+  it("opens the MCP servers of that device", async () => {
+    const page = await openFrom("mcp");
+    expect(page.querySelector("[data-own-servers-page]")).not.toBeNull();
+    expect(asked.filter((ask) => ask.startsWith("GET /api/mcp/servers"))).toContain("GET /api/mcp/servers?onDevice=laptop-c");
   });
 });
 

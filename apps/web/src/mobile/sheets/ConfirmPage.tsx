@@ -5,9 +5,8 @@ import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { SettingsSection } from "./SettingsRow";
 
-/** A Settings step that asks before something the phone can't undo by itself: what happens, then Cancel or the action.
- * Pushed in the Settings stack, so back or Cancel leaves everything as it was. */
-export function ConfirmPage({ title, heading, body, action, errorMessage, onConfirm, onCancel }: {
+export function ConfirmPage({ open = true, title, heading, body, action, errorMessage, onConfirm, onCancel }: {
+  open?: boolean;
   title: string;
   heading: string;
   body: string;
@@ -34,7 +33,7 @@ export function ConfirmPage({ title, heading, body, action, errorMessage, onConf
     }
   };
   return (
-    <Sheet open onClose={working ? () => {} : onCancel} title={title}>
+    <Sheet open={open} onClose={working ? () => {} : onCancel} title={title} layerClassName="z-[80]">
       <SettingsSection card>
         <div className="px-4 py-4" aria-busy={working}>
           <p className="text-[16px] font-semibold text-ink">{heading}</p>

@@ -514,7 +514,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
       body: t("settings.logins.onePassword.disconnectBody"),
       confirmLabel: t("settings.logins.onePassword.disconnect"),
     });
-    if (sure) await run("disconnect", disconnectOnePassword);
+    if (sure) await run("disconnect", () => disconnectOnePassword());
   };
   const connect = (event: FormEvent) => {
     event.preventDefault();
@@ -554,7 +554,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
                 </ul>
               )}
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
-                value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", refreshOnePassword)} />
+                value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", () => refreshOnePassword())} />
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
           </>
         </SettingsRows>

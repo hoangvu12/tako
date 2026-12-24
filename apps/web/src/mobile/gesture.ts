@@ -87,7 +87,7 @@ export function useDrag(ref: RefObject<HTMLElement | null>, handlers: DragHandle
     };
     const onTouchMove = (event: TouchEvent) => {
       const touch = event.touches[0];
-      if (!touch) return;
+      if (!touch || event.defaultPrevented) return;
       last.x = touch.clientX; last.y = touch.clientY;
       if (move(touch.clientX, touch.clientY) && event.cancelable) event.preventDefault();
     };

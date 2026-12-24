@@ -150,6 +150,19 @@ describe("connecting apps", () => {
     await expect.poll(() => cards()[0]!.status).toBe("connected");
   });
 
+  it("a reconnect card whose account was disconnected is settled by one connected after it, not by one that was there", async () => {
+    const { call, cards, home } = world({ accounts: [account("n1", "notes", { needsReconnect: true })] });
+    await call("run_app_action", { app: "notes", action: "find_note", input: {} });
+    await call("connect_apps", { apps: [{ app: "gmail" }] });
+    const others = [account("n0", "notes", { connectedAt: 0 }), account("g1", "gmail")];
+    home.set(others, { kind: "connected", app: "notes", account: "n0" });
+    home.set(others, { kind: "connected", app: "gmail", account: "g1" });
+    await expect.poll(() => cards()[1]!.status).toBe("connected");
+    expect(cards()[0]!.status).toBe("required");
+    home.set([...others, account("n2", "notes", { connectedAt: 2 })], { kind: "connected", app: "notes", account: "n2" });
+    await expect.poll(() => cards()[0]!.status).toBe("connected");
+  });
+
   it("a card the person put aside connects nothing and carries nobody on", async () => {
     const { call, messages, home, resumed } = world();
     await call("connect_apps", { apps: [{ app: "gmail" }] });

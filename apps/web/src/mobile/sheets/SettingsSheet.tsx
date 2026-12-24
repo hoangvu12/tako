@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
+import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -26,16 +26,17 @@ import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
 import { useNativePush } from "../chrome";
 import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
-import { SheetPush, useSheetPushSettled } from "../SheetPush";
+import { SheetPush } from "../SheetPush";
 import { NavStack } from "../NavStack";
 import { useSystemControl } from "@/lib/system-control";
 import { AboutYouPage } from "./AboutYouPage";
 import { NotificationsSheet } from "./NotificationsSheet";
 import { NotificationSettings } from "./NotificationSettings";
 import { RoutinesSheet } from "./RoutinesSheet";
-import { ConnectorsSheet } from "./ConnectorsSheet";
+import { openConnectApps } from "@/components/connect-apps/open";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmPage } from "./ConfirmPage";
+import { NamePage } from "./NamePage";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
@@ -69,7 +70,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
 }
 
 type SettingsPage =
-  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "connectors" | "vault" | "updates" | "whatsNew" | "advanced"
+  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "vault" | "updates" | "whatsNew" | "advanced"
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
@@ -78,7 +79,7 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "connectors", "vault", "updates", "whatsNew", "advanced"];
+const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "vault", "updates", "whatsNew", "advanced"];
 
 /** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
  * system's slide and edge swipe back. Notifications, routines, apps and the vault are the same pages the rest of the
@@ -110,12 +111,12 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
   const shown = shownPage === "aboutYou" ? <AboutYouPage onClose={pop} onHold={setPageHolds} />
     : shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
     : shownPage === "routines" ? <RoutinesSheet sheet={{ kind: "routines" }} {...pageProps} />
-    : shownPage === "connectors" ? <ConnectorsSheet sheet={{ kind: "connectors" }} {...pageProps} />
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
-    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <RenamePlacePage key={shownPage.place.key} place={shownPage.place}
-      onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok; }} onCancel={pop} />
+    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <NamePage key={shownPage.place.key} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
+      value={shownPage.place.name} maxLength={60} action={t("mobile.settings.save")} errorMessage={t("mobile.settings.renamePlaceError", { name: shownPage.place.name })}
+      onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok ? "saved" : "failed"; }} onCancel={pop} />
     : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.key} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
       body={removeCopy.body} action={t("mobile.settings.removeComputerAction")} errorMessage={t("mobile.settings.removePlaceError", { name: removeTarget.name })}
       onConfirm={async () => {
@@ -306,7 +307,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       <SettingsSection card title={t("mobile.settings.bots")}>
         <SettingsRow icon={<CalendarClock />} label={t("mobile.settings.routines")} onClick={() => push("routines")} />
         <SettingsRow icon={<BookOpen />} label={t("settings.section.skills")} onClick={() => push("skills")} />
-        <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => push("connectors")} />
+        <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => openConnectApps()} />
         <SettingsRow icon={<KeyRound />} label={t("mobile.settings.vault")} onClick={() => push("vault")} />
         <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />
       </SettingsSection>
@@ -352,80 +353,6 @@ function LanguagePage() {
           </button>
         ))}
       </SettingsSection>
-    </Sheet>
-  );
-}
-
-function RenamePlacePage({ place, onSave, onCancel }: { place: Place; onSave: (name: string) => Promise<boolean>; onCancel: () => void }) {
-  const [name, setName] = useState(place.name);
-  const [working, setWorking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const nameId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const settled = useSheetPushSettled();
-  const trimmed = name.trim();
-  useEffect(() => {
-    if (!settled) return;
-    inputRef.current?.focus({ preventScroll: true });
-  }, [settled]);
-  const cancel = () => {
-    inputRef.current?.blur();
-    onCancel();
-  };
-  const save = async () => {
-    if (working || !trimmed) return;
-    if (trimmed === place.name) { cancel(); return; }
-    setWorking(true);
-    setFailed(false);
-    haptic("tap");
-    const ok = await onSave(trimmed).catch(() => false);
-    if (!ok) { haptic("error"); setFailed(true); setWorking(false); return; }
-    inputRef.current?.blur();
-    haptic("success");
-  };
-  return (
-    <Sheet open onClose={working ? () => {} : cancel} title={t("mobile.settings.renamePlace")}>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <SettingsSection card title={t("mobile.settings.placeName")}>
-          <div className="flex min-h-[52px] items-center gap-2 px-4 py-2">
-            <input
-              ref={inputRef}
-              id={nameId}
-              type="text"
-              data-rename-place-input=""
-              aria-label={t("mobile.settings.placeName")}
-              autoComplete="off"
-              enterKeyHint="done"
-              maxLength={60}
-              disabled={working}
-              value={name}
-              placeholder={t("mobile.settings.placeNamePlaceholder")}
-              onChange={(event) => { setName(event.target.value); setFailed(false); }}
-              className="min-h-9 min-w-0 flex-1 border-0 bg-transparent text-[17px] font-medium text-ink outline-none placeholder:text-ink-tertiary"
-            />
-            {name.length > 0 && !working && (
-              <button
-                type="button"
-                data-no-press=""
-                aria-label={t("mobile.settings.clearName")}
-                onClick={() => { setName(""); setFailed(false); inputRef.current?.focus(); }}
-                className="mobile-press flex size-7 shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-ink-secondary"
-              >
-                <X size={14} aria-hidden />
-              </button>
-            )}
-          </div>
-        </SettingsSection>
-        <div className="px-4 pt-4" aria-busy={working}>
-          {failed && <p role="alert" className="mb-3 px-1 text-[14px] leading-5 text-danger">{t("mobile.settings.renamePlaceError", { name: place.name })}</p>}
-          <div className="flex gap-2">
-            <button type="button" disabled={working} onClick={cancel} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink/[0.06] px-4 text-[15px] font-semibold text-ink">{t("mobile.settings.cancel")}</button>
-            <button type="submit" data-rename-place-save="" disabled={working || !trimmed} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-app disabled:opacity-40">
-              {working ? <WorkingDots size={4} /> : t("mobile.settings.save")}
-            </button>
-          </div>
-        </div>
-      </form>
     </Sheet>
   );
 }

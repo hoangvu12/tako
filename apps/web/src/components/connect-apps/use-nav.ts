@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useChrome } from "@/mobile/chrome";
 import { useNativeTrail } from "@/mobile/native-push";
-import type { ConnectAppsPage } from "./open";
+import { HOME, type ConnectAppsPage } from "./open";
 
-/** The window's page and the pages under it. An app's page and Your apps go over the page they were opened from; on a
- * phone that pushes pages the system's way, the system slides them in and its back swipe takes them off. */
-export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number) {
+export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number, stacked: boolean) {
   const [page, setPage] = useState<ConnectAppsPage>(requested);
   const [trail, setTrail] = useState<ConnectAppsPage[]>([]);
   const pageRef = useRef(page);
@@ -19,8 +17,6 @@ export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number) {
     setNav(null);
     setView((count) => count + 1);
   });
-  // home and the categories share one pane, so the title, search and chips stay mounted while the list under them changes
-  const browsing = page.kind === "home" || page.kind === "category";
 
   const opened = useRef({ requested, nonce });
   useEffect(() => {
@@ -35,7 +31,7 @@ export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number) {
   }, [requested, nonce, nativeTrail]);
 
   const go = (next: ConnectAppsPage) => {
-    const isPush = next.kind === "detail" || next.kind === "yours";
+    const isPush = next.kind === "detail" || (stacked && next.kind !== "home");
     const pushedNatively = isPush && nativeTrail.push(() => pageRef.current, (prev, pushedTrail) => {
       setTrail(pushedTrail ?? ((past) => [...past, prev]));
       setNav(null);
@@ -45,18 +41,17 @@ export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number) {
     if (pushedNatively) return;
     if (!isPush) nativeTrail.clear();
     setTrail((past) => isPush ? [...past, page] : []);
-    const staysBrowsing = browsing && (next.kind === "home" || next.kind === "category");
-    setNav(isPush ? "push" : staysBrowsing ? null : "swap");
+    setNav(isPush ? "push" : page.kind === "detail" ? "swap" : null);
     setPage(next);
     setView((count) => count + 1);
   };
   const back = () => {
     if (nativeTrail.back()) return;
-    setPage(trail.at(-1) ?? { kind: "home" });
+    setPage(trail.at(-1) ?? HOME);
     setTrail((past) => past.slice(0, -1));
     setNav("pop");
     setView((count) => count + 1);
   };
 
-  return { page, trail, view, nav, browsing, go, back };
+  return { page, trail, view, nav, go, back };
 }
