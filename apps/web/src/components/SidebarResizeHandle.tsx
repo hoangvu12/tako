@@ -126,7 +126,7 @@ export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth,
         "after:absolute after:inset-y-0 after:left-[5px] after:w-0.5 focus-visible:after:bg-focus")}
       style={style}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || drag.current) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { state: { avatars, following: !avatars }, from: sizing.startResize() };
@@ -146,8 +146,7 @@ export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth,
         const width = next.following ? sizing.resizeTo(wanted) : null;
         if (width !== null) event.currentTarget.setAttribute("aria-valuenow", String(width));
       }}
-      onPointerUp={end}
-      onPointerCancel={end}
+      onLostPointerCapture={end}
       onKeyDown={(event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();

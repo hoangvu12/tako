@@ -43,7 +43,7 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
           "hover:after:bg-ink/15 data-[panel-resize=dragging]:after:bg-ink/25 focus-visible:after:bg-focus")}
         onFocus={() => setSpoken(widthNow())}
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
+          if (event.button !== 0 || drag.current) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = { x: event.clientX, from: widthNow(), to: null, frame: 0 };
@@ -59,8 +59,7 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
             if (drag.current === current && current.to !== null) onResize(current.to);
           });
         }}
-        onPointerUp={end}
-        onPointerCancel={end}
+        onLostPointerCapture={end}
         onDoubleClick={() => onResized(null)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
