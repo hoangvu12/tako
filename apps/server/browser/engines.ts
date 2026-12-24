@@ -43,6 +43,7 @@ export function profileKey(botId: string, session: string, profile: { guest: boo
 
 const MAX_RUNNING: Record<HostKind, number> = { desktop: 6, server: 4, container: 2 };
 const SWEEP_MS = 60_000;
+const BOT_LEFT_CHECK_MS = 5_000;
 
 export interface ChromeEngineOptions {
   dataDir: string;
@@ -319,10 +320,15 @@ export class LiveRouter {
   }
 
   async open({ personsOwn, ...options }: OpenOptions & { personsOwn: boolean }): Promise<void> {
-    if (personsOwn && await relayPorts.attachedPort(relayTarget({ command: options.spec.command, env: { ...options.spec.env } }, options.session)) === null) {
-      options.res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-      options.res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message: "The bot isn't working in this browser now." })}\n\n`);
-      return;
+    if (personsOwn) {
+      const botIsThere = async () => await relayPorts.attachedPort(relayTarget({ command: options.spec.command, env: { ...options.spec.env } }, options.session)) !== null;
+      if (!await botIsThere()) {
+        options.res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+        options.res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message: "The bot isn't working in this browser now." })}\n\n`);
+        return;
+      }
+      const watch = setInterval(() => void botIsThere().then((there) => { if (!there) this.#old.closeForSession(options.session); }), BOT_LEFT_CHECK_MS);
+      options.res.once("close", () => clearInterval(watch));
     }
     if (chromeTarget(options.session, options.spec)) {
       const { spec: _spec, ...rest } = options;
