@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
+import { noteDevices } from "@/lib/devices";
 import { forgetStops, sendStop } from "@/lib/stop-turn";
 import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { ComputerInUse } from "../../../../packages/shared/computer-use";
@@ -160,6 +161,25 @@ it("says it above the message box while the card is out of sight, with the same 
   act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
   const stops = sent.filter((action) => action.type === "interrupt");
   expect(stops).toEqual([expect.objectContaining({ botId: "scout", threadId: "t" }), expect.objectContaining({ botId: "scout", threadId: "t" })]);
+});
+
+it.each([
+  ["another computer opens it on the right side", false, { type: "openTab", tab: { kind: "computer", botId: "scout" } }],
+  ["the PC the person sits at goes back to the card", true, { type: "focusMessage", threadId: "t", messageId: "q1" }],
+])("a click on the line's name: %s", async (_what, self, action) => {
+  window.duskDesktop = {} as typeof window.duskDesktop;
+  noteDevices({ tailnet: true, devices: [{ id: "d1", name: "Workshop", self, platform: "win32" }] } as Parameters<typeof noteDevices>[0]);
+  try {
+    using = { deviceId: "d1", name: "Workshop", watch: "screen" };
+    await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")]);
+    act(() => look(false));
+    await pass(1_000);
+    act(() => pill()!.querySelector("button")!.click());
+    expect(sent).toContainEqual(action);
+  } finally {
+    delete window.duskDesktop;
+    noteDevices({ tailnet: true, devices: [] });
+  }
 });
 
 it("says while it stops, and when it could not, until the next step", async () => {

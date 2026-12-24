@@ -18,7 +18,7 @@ export const ComputerCardContext = createContext<ComputerAtWork | null>(null);
 
 const CARD_MOTION_MS = 240;
 
-function useIsThisPc({ device }: ComputerAtWork): boolean {
+export function useIsThisPc({ device }: ComputerAtWork): boolean {
   const thisDevice = useThisDeviceId();
   return canWatchScreens() && device !== null && device.deviceId === thisDevice;
 }
