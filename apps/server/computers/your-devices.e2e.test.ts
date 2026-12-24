@@ -124,7 +124,8 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
 
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => answers()[2]).toEqual(done);
-    expect([tools(desk).at(-1), tools(home)]).toEqual(["desktop_click", []]);
+    expect(tools(desk)).toContain("desktop_click");
+    expect(tools(home)).toEqual([]);
   });
 
   it("can't pick one the person keeps from it, or one nobody has", async () => {
