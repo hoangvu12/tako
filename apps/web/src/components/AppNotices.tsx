@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, useStore } from "@/state/store";
 import { cornerPopupWaits, firstChatQuiet } from "@/lib/corner-popup";
-import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, noticeSeen, ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
+import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, type NoticeId, noticeSeen, ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { routineSleep, useRoutineWake } from "@/lib/routine-sleep";
 import { useAllowanceNotice } from "@/lib/allowance-notice";
 import { useUpdateDigest } from "@/lib/update-digest";
@@ -53,7 +53,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     if (notice) markLaunchNotice(notice);
   }, [notice]);
 
-  const save = (id: string) => {
+  const save = (id: NoticeId) => {
     const patch = dismissNotice(record, id);
     if (patch) void api("/api/config", { method: "PUT", body: JSON.stringify(patch) })
       .then(config => dispatch({ type: "configStatus", config })).catch(() => {});

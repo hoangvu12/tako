@@ -34,7 +34,7 @@ describe("routine results navigation", () => {
   });
 });
 
-const place = (id: string, origin: string) => ({ id, origin, environmentId: id, label: id, transport: "https" as const, sessionRef: `token.${id}`, capabilities: {} as never, addedAt: 1, lastUsedAt: 1 });
+const place = (id: string, origin: string) => ({ id, origin, environmentId: id, label: id, transport: "https" as const, sessionRef: `token.${id}` as const, capabilities: {} as never, addedAt: 1, lastUsedAt: 1 });
 const records = [place("attic", "https://attic.example.org"), place("box", "https://box.example.org")];
 
 describe("settings places", () => {

@@ -54,8 +54,7 @@ function functionsOf(sources: Sources, members: Members, at: string): string[] {
   });
 }
 
-/** What the phone's file hands the page besides its platform: the type each `set…`, `register…` or `install…` it calls takes. */
-function handedOver(sources: Sources): ts.TypeNode[] {
+function typesHandedOver(sources: Sources): ts.TypeNode[] {
   const file = parse(PHONE_FILE, sources[PHONE_FILE]!);
   const names = file.statements.filter(ts.isImportDeclaration)
     .filter((one) => (one.moduleSpecifier as ts.StringLiteral).text.startsWith("@/"))
@@ -77,7 +76,7 @@ export function phoneFunctions(sources: Sources): string[] {
   const platform = declared(sources, PLATFORM, ts.isInterfaceDeclaration)!;
   return [
     ...functionsOf(sources, platform.members, PLATFORM),
-    ...handedOver(sources).flatMap((type) => functionsOf(sources, membersOf(sources, type)!, type.getText())),
+    ...typesHandedOver(sources).flatMap((type) => functionsOf(sources, membersOf(sources, type)!, type.getText())),
     ...ASKED_FROM_OUTSIDE.flatMap((name) => kindsOf(sources, name)),
   ];
 }

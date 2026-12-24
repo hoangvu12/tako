@@ -146,7 +146,7 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
       return serialize(async () => {
         const records = await read();
         const replaced = records.filter((entry) => entry.id === record.id || sameInstallation(entry, record));
-        const saved = { ...record, sessionRef: `token.${record.id}` };
+        const saved: MobileConnectionRecord = { ...record, sessionRef: `token.${record.id}` };
         await platform.secrets.set(saved.sessionRef, token);
         await write([...records.filter((entry) => !replaced.includes(entry)), saved]);
         if (open) await platform.prefs.set(ACTIVE_KEY, saved.id);

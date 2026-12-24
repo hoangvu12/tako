@@ -16,7 +16,6 @@ export const SAVED_ANSWERS: Readonly<Record<string, Answer>> = {
   ...CHOICES,
 };
 
-/** Listed names no code keeps anything under: take them out of the list. */
 export function unusedNames(names: readonly string[], sources: Sources): string[] {
   const text = Object.entries(sources).filter(([file]) => !file.endsWith("/saved-names.ts")).map(([, code]) => code).join("\n");
   return names.filter((name) => {
