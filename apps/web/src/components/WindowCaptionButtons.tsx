@@ -3,8 +3,8 @@ import { Minus, Square, Copy, X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
-/** Drawn by the renderer because the WCO overlay API cannot style hover. They fill the right end of the window frame's
- * top bar (WindowFrameBar), which keeps their width clear. */
+/** Drawn by the renderer because the WCO overlay API cannot style hover. They stand at the right end of the page's top row,
+ * and each fills its height, so the window's corner closes a maximised window. */
 export function WindowCaptionButtons({ visible }: { visible: boolean }) {
   const [maximized, setMaximized] = useState(false);
 
@@ -28,17 +28,16 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
   // SAFETY: Electron's -webkit-app-region is not in React's CSSProperties type; the renderer accepts it as an inline
   // style.
   const noDrag = { WebkitAppRegion: "no-drag" } as CSSProperties;
-  const captionButton = cn(
-    "flex h-7 w-11 items-center justify-center text-ink-secondary",
-    "hover:bg-raised hover:text-ink active:bg-raised/60",
-  );
+  const captionButton = "group flex h-full w-10 items-center justify-center text-ink-secondary hover:text-ink";
+  const face = "flex h-8 w-10 items-center justify-center rounded-lg group-hover:bg-raised group-active:bg-raised/60";
 
   return (
     <div
       aria-hidden
       style={noDrag}
       // z-40: above docked panels (z-20/z-40, earlier in the DOM); centre-screen modals (z-50) still paint over.
-      className="absolute right-0 top-0 z-40 flex items-stretch"
+      data-window-buttons=""
+      className="absolute right-0 top-0 z-40 flex h-[60px]"
     >
       <button
         type="button"
@@ -47,7 +46,7 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
         className={captionButton}
         onClick={() => void controls?.minimize()}
       >
-        <Minus size={14} />
+        <span className={face}><Minus size={14} /></span>
       </button>
       <button
         type="button"
@@ -56,16 +55,16 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
         className={captionButton}
         onClick={() => void controls?.toggleMaximize()}
       >
-        {maximized ? <Copy size={11} /> : <Square size={11} />}
+        <span className={face}>{maximized ? <Copy size={11} /> : <Square size={11} />}</span>
       </button>
       <button
         type="button"
         aria-label={t("window.close")}
         title={t("window.close")}
-        className={cn(captionButton, "hover:bg-danger/25 hover:text-danger")}
+        className={cn(captionButton, "w-12 pe-2 hover:text-danger")}
         onClick={() => void controls?.close()}
       >
-        <X size={15} />
+        <span className={cn(face, "group-hover:bg-danger/25 group-active:bg-danger/25")}><X size={15} /></span>
       </button>
     </div>
   );

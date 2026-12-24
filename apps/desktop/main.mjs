@@ -37,7 +37,7 @@ import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHa
 import { waitForLocalStartup } from "./local-startup.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
 import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs"; import { installDesktopNotifications } from "./desktop-notifications.mjs";
-import { FRAME_BY_DEFAULT, widenedBounds, windowBackground, windowChromeOptions } from "./window-chrome.mjs";
+import { widenedBounds, windowBackground, windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
 import { createStartupScreen, expectedLoadMs, rememberLoad, startupDark } from "./startup-screen.mjs";
 import { createStartupTrace } from "./startup-trace.mjs";
@@ -293,7 +293,7 @@ let desktopDataDirLease = null;
 let runningDataDir = null;
 /** The folder `pnpm dev:app`'s own harness child runs on (it holds its own lease). */
 let localSwitchInFlight = false;
-let desktopPrefs = null, windowFrameMade = null;
+let desktopPrefs = null;
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
 const UTILITY_SERVER_BOOT_STOP_TIMEOUT_MS = 30_000;
@@ -1444,7 +1444,7 @@ function newMainWindow(restored) {
     icon: APP_ICON,
     backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     autoHideMenuBar: process.platform !== "darwin",
-    ...windowChromeOptions(process.platform, windowFrameMade = desktopPrefs?.windowFrame() ?? FRAME_BY_DEFAULT),
+    ...windowChromeOptions(process.platform),
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -2030,8 +2030,8 @@ if (!desktopRemoteAccess) installVaultCopyMain({ ...placeSync, ipcMain, isLocal:
 trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir: LOG_DIR, writer: trailWriter, report: gatherLogs,
   accept: event => senderIsLocal(event) || Boolean(activePageOrigin(event)) });
 const railList = () => railPlaces({ saved: environmentsState });
-// The accounts sheet's page over the window, and the frame's traffic lights (chrome-rail.mjs).
-const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog, prefs: () => desktopPrefs,
+// The accounts sheet's page over the window (chrome-rail.mjs).
+const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog,
   args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), "--dusk-current-local-origin=1", `--dusk-app-version=${app.getVersion()}`],
   url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}` });
 chromeRail.install(ipcMain);
@@ -2139,7 +2139,7 @@ ipcMain.handle("desktop:capabilities", async (event) =>
     platform: process.platform,
     env: process.env,
     packaged: app.isPackaged,
-    localConnection: await cuaReady, frame: windowFrameNow(),
+    localConnection: await cuaReady,
   }),
 );
 
@@ -2205,12 +2205,10 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
   return trustedApprovalMode.request(serverProc, botId, mode, options);
 }));
 
-// Electron fixes a Windows window's title bar when the window is made; on macOS the choice applies at once.
-const windowFrameNow = () => (process.platform === "win32" ? windowFrameMade : null) ?? desktopPrefs?.windowFrame() ?? FRAME_BY_DEFAULT;
 async function broadcastDesktopCapabilities() {
   const localConnection = await cuaReady;
   const build = (remote, placeSpeech = false) =>
-    desktopCapabilities({ remote, placeSpeech, platform: process.platform, env: process.env, packaged: app.isPackaged, localConnection, frame: windowFrameNow() });
+    desktopCapabilities({ remote, placeSpeech, platform: process.platform, env: process.env, packaged: app.isPackaged, localConnection });
   const local = build(false);
   chromeRail.send("desktop:capabilities-changed", local);
   const built = {};
@@ -2377,9 +2375,8 @@ app.whenReady().then(async () => {
     );
   }
   registerCuaIpc();
-  desktopPrefs = createDesktopPrefs({ ...jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")), frameByDefault: FRAME_BY_DEFAULT });
+  desktopPrefs = createDesktopPrefs(jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")));
   registerDesktopPrefs({ ipcMain, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read,
-    frame: { made: () => windowFrameMade, restarts: process.platform === "win32", changed: () => void broadcastDesktopCapabilities() },
     languageChanged: (language, sender) => {
       for (const win of appWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send("desktop-language:changed", language);
       chromeRail.send("desktop-language:changed", language);

@@ -132,9 +132,6 @@
   "windowControls.onMaximizedChanged",
   "windowControls.state",
   "windowControls.toggleMaximize",
-  "windowFrame",
-  "windowFrame.set",
-  "windowFrame.state",
   "workspaces",
   "workspaces.add",
   "workspaces.color",
@@ -162,7 +159,6 @@
   "rail",
   "setUnreadCount",
   "windowControls",
-  "windowFrame",
   "workspaces"
  ]
 }

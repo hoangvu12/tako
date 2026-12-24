@@ -71,7 +71,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
     return () => keepFrontInView.disconnect();
   }, [frontId]);
   return (
-    <div {...dragProps} data-side-strip className="@container flex h-[60px] shrink-0 items-center gap-1 p-3">
+    <div {...dragProps} data-side-strip className="@container flex h-[60px] shrink-0 items-center gap-1 p-3 pr-[var(--caption-room,0.75rem)]">
       <div
         role="tablist"
         aria-label={t("side.tabs")}

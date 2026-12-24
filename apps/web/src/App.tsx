@@ -40,10 +40,8 @@ import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
 import { inboxVersion, useInboxLoader } from "@/state/inbox";
-import { DesktopCapabilitiesProvider, useCaptionChrome, narrowPastLights, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
+import { DesktopCapabilitiesProvider, roomForWindowButtons, useCaptionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
-import { WindowFrameBar } from "@/components/WindowFrameBar";
-import { cn } from "@/lib/cn";
 import { NoEngines } from "@/components/NoEngines";
 import { useEndClosedScreens } from "@/components/device-screen/use-end-closed-screens";
 import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
@@ -249,18 +247,14 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     });
   }, [dispatch]);
 
-  const framed = windowFramed(capabilities);
-  const pastLights = narrowPastLights(capabilities);
-  const strips = <>
-    <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
-    <ConfigFileStrip />
-    <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-    <EgressFallbackNotice />
-  </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
-      <WindowFrameBar />
-      {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
+    <div className="flex h-full flex-col" style={{ ...roomForWindowButtons(capabilities.windowChrome), "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
+      <div data-notices-behind-welcome className="contents" {...behindWelcome}>
+        <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
+        <ConfigFileStrip />
+        <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
+        <EgressFallbackNotice />
+      </div>
       <div className="relative flex min-h-0 flex-1">
       <button
         type="button"
@@ -273,12 +267,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <Menu size={18} className="max-md:hidden" />
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>
-      {/* A framed window shows the app, its sidebar and the chat or page, as one square pane under the top bar, running to
-          the window's right and bottom edges. */}
-      <div data-window-card={framed ? "" : undefined} {...behindWelcome}
-        className={framed ? "relative flex min-w-0 flex-1 flex-col overflow-hidden bg-app" : "contents"}>
-      {framed && strips}
-      <div className={framed ? "relative flex min-h-0 flex-1" : "contents"}>
+      <div data-app-behind-welcome className="contents" {...behindWelcome}>
       <Sidebar
         open={drawerOpen}
         onClose={() => {
@@ -287,7 +276,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         }}
       />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
-        <div className="contents" inert={sideCovers}>
+        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (
@@ -301,7 +290,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         </SideColumn>
       </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
-      </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
       <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
