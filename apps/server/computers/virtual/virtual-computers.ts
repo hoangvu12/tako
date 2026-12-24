@@ -34,13 +34,15 @@ interface OpenTurn { generation: string; turn: VirtualTurn; wake?: { done: Promi
 class StillStarting extends Error {}
 
 function within<T>(work: Promise<T>, deadline: number, signal?: AbortSignal): Promise<T> {
-  const { promise, resolve, reject } = Promise.withResolvers<T>();
-  const timer = setTimeout(() => reject(new StillStarting(STILL_STARTING)), Math.max(0, deadline - Date.now()));
-  const cancel = () => reject(signal!.reason);
-  if (signal?.aborted) cancel();
-  signal?.addEventListener("abort", cancel, { once: true });
-  work.then(resolve, reject);
-  return promise.finally(() => {
+  let timer: NodeJS.Timeout | undefined;
+  let cancel = () => {};
+  const cut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new StillStarting(STILL_STARTING)), Math.max(0, deadline - Date.now()));
+    cancel = () => reject(signal!.reason);
+    if (signal?.aborted) cancel();
+    signal?.addEventListener("abort", cancel, { once: true });
+  });
+  return Promise.race([work, cut]).finally(() => {
     clearTimeout(timer);
     signal?.removeEventListener("abort", cancel);
   });

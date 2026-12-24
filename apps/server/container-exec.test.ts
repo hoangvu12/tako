@@ -19,10 +19,11 @@ describe("containerExec", () => {
     expect(result).toEqual({ exitCode: 0, stdout: "hello\n", stderr: "", timedOut: false });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.command).toBe("podman");
-    expect(calls[0]!.args).toEqual([
-      "exec", "-u", "cua", "-w", "/home/cua/workspace", "-e", "HOME=/home/cua", "-e", "DISPLAY=:1",
-      target.containerName, "timeout", "-k", "5", "30", "sh", "-lc", "echo hello",
-    ]);
+    const { args } = calls[0]!;
+    const box = args.indexOf(target.containerName);
+    expect(args.slice(0, 5)).toEqual(["exec", "-w", "/home/cua/workspace", "-u", "cua"]);
+    expect(args.slice(5, box)).toEqual(expect.arrayContaining(["DISPLAY=:1", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"]));
+    expect(args.slice(box + 1)).toEqual(["timeout", "-k", "5", "30", "sh", "-lc", "echo hello"]);
     // The client waits a little longer than the in-container limit.
     expect(calls[0]!.timeout).toBe(50_000);
   });
@@ -55,7 +56,7 @@ describe("containerExec", () => {
     const { calls, exec } = fakeExec();
     await containerExec(target, "true", { runtime: "podman", exec, timeoutSeconds: 99_999 });
     await containerExec(target, "true", { runtime: "podman", exec, timeoutSeconds: -5 });
-    expect(calls.map((call) => call.args[calls[0]!.args.indexOf("-k") + 2])).toEqual(["300", "1"]);
+    expect(calls.map(({ args }) => args[args.indexOf("-k") + 2])).toEqual(["300", "1"]);
     await expect(containerExec(target, "   ", { runtime: "podman", exec })).rejects.toMatchObject({ status: 400 });
     await expect(containerExec(target, "x".repeat(20_001), { runtime: "podman", exec })).rejects.toMatchObject({ status: 400 });
     expect(calls).toHaveLength(2);

@@ -1012,7 +1012,7 @@ export async function vpsComputerJoin(
   const tunnelKey = screenKey(botId, screen);
   // Always re-inspect: a cached IP or password may predate a container replacement.
   invalidateVpsStatus(`${alias}:${vpsContainerName(botId)}`);
-  const status = await computeVpsComputerStatus(cfg, botId, runner, undefined, picture ? { probe: false } : { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS });
+  const status = await computeVpsComputerStatus(cfg, botId, runner, picture ? { probe: false } : { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS });
   requireLiveScreen(botId, screen);
   if (screen && status.container_id !== screen.containerId) throw Object.assign(new Error("The independent screen container changed"), { status: 409 });
   if (!status.ready && !(picture && readinessCanImprove(status))) {
@@ -1039,7 +1039,6 @@ export async function vpsComputerJoin(
     return { joinUrl: existing.joinUrl, state: "running" };
   }
   stopDesktopTunnel(tunnelKey);
-
 
   const link = isThisServerVps(alias)
     ? await forwardViewer(connection.privateIp, undefined, screen?.target.viewerPort)
