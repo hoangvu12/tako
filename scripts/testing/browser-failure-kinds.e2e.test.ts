@@ -15,31 +15,34 @@ const executablePath = process.env.DUSK_VERIFY_BROWSER_CHROME;
 const stepsFile = process.env.DUSK_PROBE_STEPS;
 
 // each step's answer as the bot reads it: ok or not, a pattern its text must match, and at most how long it took
-const STOPPED = /^The site did not answer within 30 s, so dusk bot stopped loading it; the browser is free for your next call\.[\s\S]*The page showing now: /;
+const STOPPED = /^The site did not answer within \d+ s, so Tako stopped loading it; the browser is free for your next call\.[\s\S]*The page showing now: /;
+/** What a page itself says reaches the bot between these lines. */
+const fromPage = (value: string) => new RegExp(`^\\[Records from the page in your browser[^\\n]*\\n${value}\\n\\[end of records\\]$`, "u");
 const EXPECTED: Array<[string, Record<string, unknown>, boolean, RegExp, number?]> = [
   ["agent_browser_wait_ms", { ms: 300 }, true, /"waited":"timeout"/],
-  ["agent_browser_open", { url: "ORIGIN/alert" }, true, /button "Confirm"/],
-  ["agent_browser_click", { selector: "#c" }, true, /answered Cancel.*"dialog": "accept"/],
-  ["agent_browser_get_title", {}, true, /^false$/],
+  ["agent_browser_open", { url: "ORIGIN/alert" }, true, /^(?!.*agent-browser install).*button "Confirm"/s],
+  ["agent_browser_click", { selector: "#c" }, true, /^(?!.*lifecycle)(?!.*is blocking the page).*answered Cancel.*"dialog": "accept"/s],
+  ["agent_browser_get_title", {}, true, fromPage("false")],
   ["agent_browser_click", { selector: "#c", dialog: "accept" }, true, /answered OK, as this call asked/],
-  ["agent_browser_get_title", {}, true, /^true$/],
+  ["agent_browser_get_title", {}, true, fromPage("true")],
   ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/],
-  ["agent_browser_eval", { script: "return document.title" }, true, /^"Form"$/],
-  ["agent_browser_eval", { script: "await new Promise(r => setTimeout(r, 50)); document.title" }, true, /^"Form"$/],
-  ["agent_browser_eval", { script: "() => document.querySelectorAll('a').length" }, true, /^1$/],
+  ["agent_browser_eval", { script: "return document.title" }, true, fromPage('"Form"')],
+  ["agent_browser_eval", { script: "await new Promise(r => setTimeout(r, 50)); document.title" }, true, fromPage('"Form"')],
+  ["agent_browser_eval", { script: "() => document.querySelectorAll('a').length" }, true, fromPage("1")],
   ["agent_browser_click", { selector: "@e99" }, false, /^e99 is not on the page now.*fresh refs[\s\S]*button "Say hello" \[ref=e\d+\]/],
   ["agent_browser_open", { url: "ORIGIN/late" }, true, /Late/],
   ["agent_browser_click", { selector: "#late" }, true, /Text that appeared on the page: "Ready"/],
   ["agent_browser_click", { selector: "#never" }, false, /after waiting 5 s for it to show/],
   ["agent_browser_batch", { steps: [{ do: "navigate", url: "ORIGIN/form" }, { action: "fill", selector: "#name", text: "x" }, { do: "click", selector: "#greet" }, { do: "wait", ms: 100 }, { do: "get_text", selector: "#result" }] }, true, /Ran all 5 steps[\s\S]*Hello, x/],
-  // a site that accepts the connection and never answers, opened and then gone back to
+  // a site that accepts the connection and never answers, opened and reloaded
   ["agent_browser_open", { url: "ORIGIN/hang" }, false, STOPPED, 45_000],
   ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
   ["agent_browser_open", { url: "ORIGIN/once" }, true, /Once/],
-  ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/],
-  ["agent_browser_back", {}, false, STOPPED, 45_000],
+  ["agent_browser_reload", {}, false, STOPPED, 45_000],
   ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
   ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/, 10_000],
+  // a page that shows while a picture in it never arrives
+  ["agent_browser_open", { url: "ORIGIN/heavy" }, true, /still loading when the wait ran out[\s\S]*button "Read on"/, 45_000],
 ];
 
 const PAGES: Record<string, string> = {
@@ -49,6 +52,7 @@ const PAGES: Record<string, string> = {
   "/dup": `<!doctype html><title>Dup</title><button>Go</button><button>Go</button><div class="item">a</div><div class="item">b</div>`,
   "/late": `<!doctype html><title>Late</title><p>Loading</p><script>setTimeout(()=>{const b=document.createElement('button');b.id='late';b.textContent='Ready';document.body.append(b)},1500)</script>`,
   "/blank": `<!doctype html><title>Blank</title>`,
+  "/heavy": `<!doctype html><title>Heavy</title><button>Read on</button><img src="/hang">`,
   "/alert": `<!doctype html><title>Alert</title><button id="a" onclick="alert('hi');document.title='after'">Alert</button><button id="c" onclick="document.title=confirm('sure?')">Confirm</button>`,
   "/unload": `<!doctype html><title>Unload</title><input id="t"><script>addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue=''})</script>`,
   "/nav": `<!doctype html><title>Nav</title><button id="go" onclick="location.href='/form'">Next</button>`,

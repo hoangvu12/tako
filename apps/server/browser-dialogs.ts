@@ -1,7 +1,8 @@
-// agent-browser 0.37 answers a page's alert and beforeunload itself, but a confirm or prompt stays open and unseen in its
+// agent-browser 0.45.1 answers a page's alert and beforeunload itself, but a confirm or prompt stays open and unseen in its
 // headless Chrome, which holds every input to that page until it is answered. A second DevTools client sees and answers
 // it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing.
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
+import { answerJson } from "./browser-tool-shape.ts";
 
 export interface PageDialog {
   type: "confirm" | "prompt";
@@ -131,18 +132,19 @@ export function dialogNote(dialog: PageDialog, answer: DialogAnswer): string {
   return `${asked} and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept"${dialog.type === "prompt" ? ' and "promptText": "your answer"' : ""}.`;
 }
 
-/** agent-browser 0.37.0 adds a warning naming an agent_browser_dialog tool it does not offer in the core set; once
- * dusk bot answered the dialog it is wrong twice over. */
+/** agent-browser 0.45.1 warns that a dialog is open and how to answer it, inside a JSON answer and after every answer;
+ * once dusk bot answered the dialog that is no longer so. */
 export function withoutDialogWarning(result: unknown): unknown {
   const content = (result as { content?: unknown } | null)?.content;
   if (!Array.isArray(content)) return result;
   return { ...result as object, content: content.map((part) => {
     const text = (part as { type?: unknown; text?: unknown } | null)?.type === "text" ? (part as { text: string }).text : null;
-    if (!text?.includes("dialog is blocking the page")) return part;
-    try {
-      const { warning, ...rest } = JSON.parse(text) as Record<string, unknown>;
-      return typeof warning === "string" && warning.includes("dialog is blocking the page") ? { ...part as object, text: JSON.stringify(rest) } : part;
-    } catch { return part; }
+    const at = text?.lastIndexOf("\n\nwarning: A JavaScript ") ?? -1;
+    if (at < 0) return part;
+    const said = text!.slice(0, at);
+    const json = answerJson(said)?.answer;
+    if (json) delete json.warning;
+    return { ...part as object, text: json ? JSON.stringify(json) : said };
   }) };
 }
 
@@ -151,8 +153,11 @@ export type DevToolsOf = () => Promise<string | null>;
 type Watched = { watch: DialogWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
 type Connect = (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 const RETRY_MS = 15_000;
-/** How long a navigation waits for a site before dusk bot stops loading it. */
-export const SITE_ANSWER_MS = 30_000;
+/** How long a back, forward or reload waits for a site before dusk bot stops loading it. */
+const SITE_ANSWER_MS = 30_000;
+/** agent-browser 0.45.1 gives an address 25 s to answer, but leaves Chrome loading it, and until that is stopped the page
+ * answers no other call. */
+const GAVE_UP = /^Timed out after (\d+)ms waiting for the page to start navigating/u;
 const NAVIGATIONS: ReadonlySet<string> = new Set(["open", "back", "forward", "reload", "tab_new"].map((name) => `agent_browser_${name}`));
 
 export const siteDidNotAnswer = (ms: number) =>
@@ -162,10 +167,10 @@ export const stoppedLoad = (result: unknown): boolean =>
   (result as { isError?: unknown } | null)?.isError === true && String((result as { content?: Array<{ text?: unknown }> }).content?.[0]?.text ?? "").startsWith("The site did not answer within");
 
 /**
- * A second DevTools client per browser, beside agent-browser 0.37.0's own. A confirm or prompt stays open in its headless
+ * A second DevTools client per browser, beside agent-browser 0.45.1's own. A confirm or prompt stays open in its headless
  * Chrome and holds the call that opened it, and every call after it, until the browser restarts, so a bot call's own
  * dialog is answered here; it must be watching before the dialog opens, and a person's dialog is never answered. And a
- * navigation to a site that accepts the connection and never answers holds the engine 120 s or more, so it is stopped.
+ * navigation to a site that accepts the connection and never answers holds the page, so its loading is stopped.
  */
 export class BotDialogs {
   readonly #watched = new Map<string, Watched>();
@@ -208,20 +213,21 @@ export class BotDialogs {
       const open = watched.watch.dialog;
       if (open && !this.#personHolds(session)) { call.asked.push(open); void watched.watch.answer(call.accept, call.promptText); }
     }
-    let stopped = false;
+    let stoppedAfter = 0;
     // the first open is what starts the browser, so its DevTools address is looked up only once it runs
-    const timer = devTools && typeof name === "string" && NAVIGATIONS.has(name) ? setTimeout(() => {
-      void (async () => {
-        const watching = watched ?? await this.#watch(session, devTools, true);
-        if (!watching || this.#personHolds(session)) return;
-        stopped = true;
-        await watching.watch.stopLoading();
-      })();
-    }, stopAfterMs) : null;
+    const stop = async (waitedMs: number) => {
+      const watching = watched ?? (devTools && await this.#watch(session, devTools, true));
+      if (!watching || this.#personHolds(session)) return;
+      stoppedAfter = waitedMs;
+      await watching.watch.stopLoading();
+    };
+    const timer = devTools && typeof name === "string" && NAVIGATIONS.has(name) ? setTimeout(() => void stop(stopAfterMs), stopAfterMs) : null;
     try {
       const result = await run();
-      // agent-browser 0.37.0 answers a stopped back or forward as if it had gone there, naming the page it stayed on
-      if (stopped) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stopAfterMs) }] };
+      const gaveUp = GAVE_UP.exec(String((result as { content?: Array<{ text?: unknown }> } | null)?.content?.[0]?.text ?? ""));
+      if (gaveUp) await stop(Number(gaveUp[1]));
+      // agent-browser 0.45.1 answers a stopped back or forward as if it had gone there, naming the page it stayed on
+      if (stoppedAfter) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stoppedAfter) }] };
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
       return call.asked.length ? withNote(withoutDialogWarning(result), dialogNote(call.asked[0]!, call)) : result;
     } finally {

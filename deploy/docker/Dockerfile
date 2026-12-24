@@ -69,7 +69,7 @@ RUN apt-get update \
 # The bots' browser: the pinned agent-browser
 # and a Chrome for Testing with its libraries, so a server bot can browse.
 # Pin here and in apps/server/browser-engine-release.ts together.
-ARG AGENT_BROWSER_VERSION=0.37.0
+ARG AGENT_BROWSER_VERSION=0.45.1
 # `agent-browser install` fetches Chrome for Testing's last-known-good Stable;
 # the publish job passes that version so a Chrome release rebuilds this layer.
 ARG CHROME_CACHE_TAG=""
@@ -78,8 +78,8 @@ ARG CHROME_CACHE_TAG=""
 # its newest bookworm version so a Debian security update rebuilds it too.
 ARG CHROMIUM_CACHE_TAG=""
 ARG TARGETARCH
-# The global link must be the native binary for this platform (agent-browser's
-# postinstall points it there); the other platforms' binaries are never run.
+# The global link must be the native binary for this platform: agent-browser's
+# postinstall points it there, and npm installs no other platform's.
 RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Chrome for Testing ${CHROME_CACHE_TAG:-Stable}, Debian Chromium ${CHROMIUM_CACHE_TAG:-latest}" \
   && npm install -g --cache /tmp/npm-cache agent-browser@${AGENT_BROWSER_VERSION} \
   && if [ "$TARGETARCH" = arm64 ]; then \
@@ -91,7 +91,6 @@ RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Chrome for Testing ${CHROME_CA
   && native="$(readlink -f "$(command -v agent-browser)")" \
   && case "$native" in */agent-browser/bin/agent-browser-linux-*) ;; *) echo "agent-browser is not a native binary: $native" >&2; exit 1;; esac \
   && [ "$(head -c 4 "$native")" = "$(printf '\177ELF')" ] \
-  && for binary in "${native%/*}"/agent-browser-*; do [ "$binary" = "$native" ] || rm "$binary"; done \
   && agent-browser --version \
   && rm -rf /tmp/npm-cache /tmp/node-compile-cache
 # Keep the baked-in browser outside both root's private home and /data,

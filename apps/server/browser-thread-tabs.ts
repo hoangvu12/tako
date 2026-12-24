@@ -1,12 +1,12 @@
 // Each conversation's pages live in tabs of their own in the bot's one browser, named by an agent-browser tab label, so the
-// tie survives a server restart and the live view can say which chat a tab belongs to. agent-browser 0.37: tab_new takes a
+// tie survives a server restart and the live view can say which chat a tab belongs to. agent-browser 0.45.1: tab_new takes a
 // label, tab_switch and tab_close take a label or CDP target id as `tab`, the live stream's tabs carry `label`, and the
 // last tab cannot be closed.
 
 import { CarriedRefs } from "./browser/agent-browser-refs.ts";
 
 const PREFIX = "chat-";
-// agent-browser 0.37.0 refuses a tab label outside [A-Za-z][A-Za-z0-9_-]*.
+// agent-browser 0.45.1 refuses a tab label outside [A-Za-z][A-Za-z0-9_-]*.
 const EXTRA = "__";
 const THREAD_ID = /^[\w-]{1,128}$/u;
 

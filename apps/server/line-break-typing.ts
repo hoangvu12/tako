@@ -1,4 +1,4 @@
-// agent-browser 0.37.0's agent_browser_type sends a bare Enter keydown per line break, and Enter sends the message in X and
+// agent-browser 0.45.1's agent_browser_type sends a bare Enter keydown per line break, and Enter sends the message in X and
 // Instagram DMs, WhatsApp, Slack, Telegram, Discord and iMessage: a multi-line message went out one line at a time. Its
 // press takes "Shift+Enter", and its type into the same selector again goes on at the caret.
 

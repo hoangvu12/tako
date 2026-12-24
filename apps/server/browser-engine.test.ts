@@ -17,7 +17,6 @@ import {
   browserProfilesRoot,
   browserEngineEncryptionKey,
   cachedAgentBrowserVersion,
-  pendingAgentBrowserVersionProbe,
   browserEngineStatus,
   describeBrowserEngine,
   browserDaemonFile,
@@ -36,8 +35,8 @@ import {
   setBrowserViewport,
   browserMissingPrompt, browserMissingWhy,
 } from "./browser-engine.ts";
-import { AGENT_BROWSER_VERSION, agentBrowserReleaseUrl, agentBrowserReleaseVersion, resolveAgentBrowserReleaseAsset } from "./browser-engine-release.ts";
-import { browserBundlePaths, browserBundleSpec, SUPPORTED_BROWSER_TARGETS } from "./browser-bundle-release.ts";
+import { AGENT_BROWSER_VERSION, agentBrowserReleaseUrl, resolveAgentBrowserReleaseAsset } from "./browser-engine-release.ts";
+import { browserBundlePaths, SUPPORTED_BROWSER_TARGETS } from "./browser-bundle-release.ts";
 import { spawnBotWork } from "./oom-score.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
@@ -604,43 +603,16 @@ describe("restoring exactly one browser profile", () => {
 });
 
 describe("finding the browser engine", () => {
-  it("pins the native-verified Windows revision in both download and desktop manifests", () => {
-    const asset = resolveAgentBrowserReleaseAsset("win32", "x64")!;
-    expect(asset).toEqual({
-      target: "win32-x64", version: "0.36.0-omb.3",
-      asset: "agent-browser-win32-x64-0.36.0-omb.3.exe",
-      url: "https://github.com/hoangvu12/tako/releases/download/browser-engine-v0.36.0-omb.3/agent-browser-win32-x64-0.36.0-omb.3.exe",
-      bytes: 13806080, sha256: "015a819110e00108342fe7a2242c85e40eac169b4b0a933b0281564f695c5cb1",
-    });
-    expect(agentBrowserReleaseVersion(asset)).toBe("0.36.0-omb.3");
-    expect(browserBundleSpec("win32-x64").engine).toEqual({
-      version: asset.version, asset: asset.asset, url: asset.url,
-      bytes: asset.bytes, sha256: asset.sha256, executable: "agent-browser.exe",
-    });
-    for (const [platform, arch] of [["darwin", "arm64"], ["darwin", "x64"], ["linux", "arm64"], ["linux", "x64"]] as const) {
-      expect(agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset(platform, arch))).toBe("0.37.0");
-    }
-  });
-
-  it("does not reuse a pre-fix Windows managed install for a revised release", () => {
+  it("does not use the engine an earlier version of the app downloaded", () => {
     const dataDir = join(tmpdir(), "dusk-versioned-browser-fixture");
-    const old = join(dataDir, "tools", "agent-browser", "0.36.0", "agent-browser.exe");
-    const revised = pinnedBinaryPath(dataDir, "win32", "x64");
-    expect(revised).toBe(join(dataDir, "tools", "agent-browser", "0.36.0-omb.3", "agent-browser.exe"));
+    const old = join(dataDir, "tools", "agent-browser", "0.36.0-omb.3", "agent-browser.exe");
+    const pinned = pinnedBinaryPath(dataDir, "win32");
     const files = new Set([old]);
     const options = { dataDir, platform: "win32" as const, arch: "x64", env: { PATH: "" }, exists: (file: string) => files.has(file) };
     expect(resolveAgentBrowserBinary(options)).toBeNull();
-    files.add(revised);
-    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: revised, version: "0.36.0-omb.3" });
+    files.add(pinned);
+    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: pinned, version: AGENT_BROWSER_VERSION });
     expect(resolveAgentBrowserBinary({ ...options, env: { PATH: "", DUSK_AGENT_BROWSER_PATH: old } })).toBe(old);
-  });
-
-  it("retains default upstream versions and permits a pinned platform-specific asset URL", () => {
-    const official = resolveAgentBrowserReleaseAsset("linux", "x64")!;
-    expect(agentBrowserReleaseVersion(official)).toBe(AGENT_BROWSER_VERSION);
-    const revised = { ...official, version: "0.36.0-omb.1", url: "https://example.invalid/releases/download/fixed/fixture.exe" };
-    expect(agentBrowserReleaseVersion(revised)).toBe("0.36.0-omb.1");
-    expect(agentBrowserReleaseUrl(revised)).toBe(revised.url);
   });
 
   it.each(SUPPORTED_BROWSER_TARGETS)("uses the complete %s desktop bundle before old downloaded engines", (target) => {
@@ -710,7 +682,7 @@ describe("finding the browser engine", () => {
     files.add(override);
     expect(resolveAgentBrowserBinary({ dataDir, env: { ...env, DUSK_AGENT_BROWSER_PATH: override }, exists })).toBe(override);
     expect(resolveAgentBrowserBinary({ dataDir, env: { ...env, DUSK_AGENT_BROWSER_PATH: join(dataDir, "missing", name) }, exists })).toBeNull();
-    expect(browserEngineStatus({ dataDir, env, exists })).toMatchObject({ kind: "ready", binaryPath: pinned, version: agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset()), managed: true });
+    expect(browserEngineStatus({ dataDir, env, exists })).toMatchObject({ kind: "ready", binaryPath: pinned, version: AGENT_BROWSER_VERSION, managed: true });
     expect(browserEngineStatus({ dataDir, env: { ...env, DUSK_AGENT_BROWSER_PATH: override }, exists, versionOf: () => AGENT_BROWSER_VERSION })).toMatchObject({ kind: "ready", binaryPath: override, managed: false });
     files.delete(pinned);
     expect(browserEngineStatus({ dataDir, env, exists, versionOf: () => AGENT_BROWSER_VERSION })).toMatchObject({ kind: "ready", binaryPath: pathBinary, managed: false });
@@ -793,16 +765,14 @@ describe("finding the browser engine", () => {
       expect(Date.now() - started).toBeLessThan(500);
 
       answer!("agent-browser 0.38.1\n");
-      await expect(pendingAgentBrowserVersionProbe(binary)).resolves.toBe("0.38.1");
-      expect(cachedAgentBrowserVersion(binary, run)).toBe("0.38.1");
+      await expect.poll(() => cachedAgentBrowserVersion(binary, run)).toBe("0.38.1");
       expect(run).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("0.38.1"));
 
       utimesSync(binary, new Date(), new Date(Date.now() + 5_000));
       const failing = vi.fn(async () => { throw new Error("timed out"); });
       expect(cachedAgentBrowserVersion(binary, failing)).toBeUndefined();
-      await expect(pendingAgentBrowserVersionProbe(binary)).resolves.toBeNull();
-      expect(cachedAgentBrowserVersion(binary, failing)).toBeNull();
+      await expect.poll(() => cachedAgentBrowserVersion(binary, failing)).toBeNull();
       expect(failing).toHaveBeenCalledTimes(1);
 
       expect(cachedAgentBrowserVersion(join(dir, "missing"), run)).toBeNull();
@@ -816,8 +786,7 @@ describe("finding the browser engine", () => {
       const asset = resolveAgentBrowserReleaseAsset(platform, arch);
       expect(asset, `${platform}-${arch}`).not.toBeNull();
       expect(asset?.sha256).toMatch(/^[0-9a-f]{64}$/u);
-      if (asset?.url) expect(agentBrowserReleaseUrl(asset)).toBe(asset.url);
-      else expect(agentBrowserReleaseUrl(asset!)).toContain(`/v${AGENT_BROWSER_VERSION}/`);
+      expect(agentBrowserReleaseUrl(asset!)).toContain(`/v${AGENT_BROWSER_VERSION}/`);
     }
     expect(resolveAgentBrowserReleaseAsset("linux", "x64", true)?.target).toBe("linux-musl-x64");
     expect(resolveAgentBrowserReleaseAsset("freebsd", "x64")).toBeNull();
@@ -939,7 +908,7 @@ describe("what a bot gets", () => {
       },
     });
     expect(spec.env).toEqual({
-      AGENT_BROWSER_SESSION: "bot-1", AGENT_BROWSER_NO_WEBMCP: "1", AGENT_BROWSER_RESTORE: browserRestoreKey("bot-1"),
+      AGENT_BROWSER_SESSION: "bot-1", AGENT_BROWSER_NO_WEBMCP: "1", AGENT_BROWSER_NO_VERSION_CHECK: "1", AGENT_BROWSER_RESTORE: browserRestoreKey("bot-1"),
       AGENT_BROWSER_RESTORE_SAVE: "auto", AGENT_BROWSER_ENCRYPTION_KEY: "session-key",
       AGENT_BROWSER_CONFIG: expect.stringContaining("omb-managed-config.json"),
       AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_HEADED: "0", PATH: "/usr/bin",
@@ -953,7 +922,7 @@ describe("what a bot gets", () => {
     vi.stubEnv("PRIVATE_WORKSPACE_SECRET", "synthetic-process-secret");
     const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "bot-1", encryptionKey: "session-key" });
     expect(spec.env).toEqual({
-      AGENT_BROWSER_SESSION: "bot-1", AGENT_BROWSER_NO_WEBMCP: "1", AGENT_BROWSER_RESTORE: browserRestoreKey("bot-1"),
+      AGENT_BROWSER_SESSION: "bot-1", AGENT_BROWSER_NO_WEBMCP: "1", AGENT_BROWSER_NO_VERSION_CHECK: "1", AGENT_BROWSER_RESTORE: browserRestoreKey("bot-1"),
       AGENT_BROWSER_RESTORE_SAVE: "auto", AGENT_BROWSER_ENCRYPTION_KEY: "session-key",
       AGENT_BROWSER_CONFIG: expect.stringContaining("omb-managed-config.json"),
       AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_HEADED: "0", PATH: "/usr/bin",
@@ -1057,7 +1026,7 @@ describe("the bots' browser on Linux ARM64, where `agent-browser install` always
   function armHost() {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-arm-"));
     scratch.push(dataDir);
-    const engine = pinnedBinaryPath(dataDir, "linux", "arm64");
+    const engine = pinnedBinaryPath(dataDir, "linux");
     const bin = join(dataDir, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "unzip"), "", { mode: 0o755 });

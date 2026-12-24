@@ -1,4 +1,4 @@
-// agent-browser's daemon (0.36/0.37, stream_http.rs) serves HTTP on 127.0.0.1 and relays `POST /api/command` over its
+// agent-browser's daemon (0.45.1, native/stream/http.rs) serves HTTP on 127.0.0.1 and relays `POST /api/command` over its
 // session socket. It runs one command per session at a time, so a read waits behind the bot's own command and a timed-out
 // read stays queued after the HTTP request is gone. A command outside its launch-free list relaunches a dead Chrome, so
 // every pass starts with `stream_status` and reads only when Chrome is connected.
@@ -39,7 +39,7 @@ export async function relay(port: number, command: Record<string, unknown>, opti
   try {
     response = await fetch(`${origin}/api/command`, {
       method: "POST", redirect: "error", signal,
-      // The relay accepts only a same-origin request (stream_http.rs).
+      // The relay accepts only a same-origin request (native/stream/http.rs).
       headers: { "Content-Type": "application/json", Origin: origin },
       body: JSON.stringify(command),
     });
