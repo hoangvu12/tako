@@ -2,11 +2,12 @@ import { basename } from "node:path";
 
 import type { InstalledBrowser } from "./browsers.ts";
 import { DesktopRefusal, waitFor, type Desktop, type DesktopElement, type DesktopWindow } from "./desktop.ts";
-import { extensionsPage, type ExtensionsPage } from "./extensions-page.ts";
+import { extensionsPage, type ExtensionsPage, type Look } from "./extensions-page.ts";
 import { SetupProblem } from "./problems.ts";
 
 const WINDOW_MS = 20_000;
-const PAGE_MS = 5_000;
+const LOOK_MS = 1_000;
+const TIMES_SHOWN = 3;
 const PAGE_TRIES = 3;
 const MOST_TABS = 5;
 const FOLDER_DIALOG_MS = 10_000;
@@ -41,7 +42,7 @@ export class ExtensionLoader {
     // A closed browser opens the windows of the person's last visit first.
     if ((await this.#windows()).length === 0) await this.#open(front);
     const window = (await this.#open(front, "--new-window")).id;
-    const page = extensionsPage(this.#browser.name, this.#desktop, window);
+    const page = extensionsPage(this.#browser.name, this.#desktop, window, (look) => this.#waitUntilDrawn(look, window, front));
     try {
       const loadUnpacked = await this.#loadUnpackedButton(page, window, front);
       if (!alreadyLoaded || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(loadUnpacked, front);
@@ -81,14 +82,26 @@ export class ExtensionLoader {
         await this.#giveFrontBack(front, window);
       }
       await this.#goToExtensionsPage(window, front);
-      const developerMode = await waitFor(() => page.developerMode(), PAGE_MS);
+      const developerMode = await page.developerMode();
       if (!developerMode) continue;
       if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
-      if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!);
-      const loadUnpacked = await waitFor(() => page.loadUnpacked(), PAGE_MS);
+      // Refused also when the switch did turn on but its covered page isn't drawn.
+      if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!).catch(ignoreRefusal);
+      const loadUnpacked = await page.loadUnpacked();
       if (loadUnpacked) return loadUnpacked;
     }
     throw new SetupProblem("unknown-page");
+  }
+
+  /** A browser doesn't draw a page that other windows cover completely, and the page then reads as it last looked. */
+  async #waitUntilDrawn(look: Look, window: string, front: DesktopWindow | null): Promise<DesktopElement | null> {
+    for (let shown = 0; shown < TIMES_SHOWN; shown++) {
+      const found = await waitFor(look, LOOK_MS);
+      if (found) return found;
+      await this.#desktop.focusHeaded(window);
+      await this.#giveFrontBack(front, window);
+    }
+    return waitFor(look, LOOK_MS);
   }
 
   async #goToExtensionsPage(window: string, front: DesktopWindow | null): Promise<void> {
