@@ -341,7 +341,7 @@ export function isMusl(platform: NodeJS.Platform = process.platform, exists: (p:
   return platform === "linux" && (exists("/lib/ld-musl-x86_64.so.1") || exists("/lib/ld-musl-aarch64.so.1"));
 }
 
-export function pinnedBinaryPath(dataDir = DATA_DIR, platform: NodeJS.Platform = process.platform, arch: string = process.arch): string {
+export function pinnedBinaryPath(dataDir = DATA_DIR, platform: NodeJS.Platform = process.platform): string {
   return join(dataDir, ENGINE_DIR, AGENT_BROWSER_VERSION, executableName(platform));
 }
 
@@ -414,7 +414,7 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
   const bundle = packagedBrowser(options);
   if (bundle && exists(bundle.directory)) return completePackage(bundle, exists) ? bundle.engine : null;
   if (browserPartPending(env)) return null;
-  const pinned = pinnedBinaryPath(options.dataDir, platform, options.arch);
+  const pinned = pinnedBinaryPath(options.dataDir, platform);
   if (exists(pinned)) return pinned;
   if (options.managedOnly) return null;
   return onPath(env, platform, exists);
@@ -433,7 +433,7 @@ export async function installAgentBrowserBinary(options: {
   const platform = options.platform ?? process.platform;
   const asset = options.asset ?? resolveAgentBrowserReleaseAsset(platform, options.arch ?? process.arch, options.musl ?? isMusl(platform));
   if (!asset) throw new Error(`agent-browser publishes no build for ${platform}-${options.arch ?? process.arch}.`);
-  const destination = pinnedBinaryPath(options.dataDir, platform, options.arch);
+  const destination = pinnedBinaryPath(options.dataDir, platform);
   const directory = join(destination, "..");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const url = agentBrowserReleaseUrl(asset);
@@ -543,7 +543,7 @@ async function ensureLinuxArmChrome(binaryPath: string, options: EnsureChromeOpt
   const env = options.env ?? process.env;
   if (options.withDeps) await installChromeLibraries(options.libraries ?? hostLibraryInstall(log, env));
   const host = options.host ?? chromeHost({ dataDir, env, platform: "linux", arch: "arm64" });
-  const plan = resolveChromePlan(host, { managed: resolve(binaryPath) === pinnedBinaryPath(dataDir, "linux", "arm64") });
+  const plan = resolveChromePlan(host, { managed: resolve(binaryPath) === pinnedBinaryPath(dataDir, "linux") });
   if (plan.kind === "legacy") {
     if (!legacyBrowserFound(host)) throw new Error(`there is no Chrome or Chromium here for agent-browser to start (${plan.reason})`);
     log("agent-browser: it starts the Chrome or Chromium already on this computer");
@@ -587,7 +587,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
   const bundle = packagedBrowser(options);
   if (binaryPath) {
     const platform = options.platform ?? process.platform;
-    const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform, options.arch);
+    const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform);
     if (managed) return { kind: "ready", binaryPath, version: AGENT_BROWSER_VERSION, managed };
     const actual = options.versionOf ? options.versionOf(binaryPath) : cachedAgentBrowserVersion(binaryPath);
     if (actual === undefined) return { kind: "ready", binaryPath, version: "unknown", managed };

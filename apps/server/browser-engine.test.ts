@@ -606,7 +606,7 @@ describe("finding the browser engine", () => {
   it("does not use the engine an earlier version of the app downloaded", () => {
     const dataDir = join(tmpdir(), "dusk-versioned-browser-fixture");
     const old = join(dataDir, "tools", "agent-browser", "0.36.0-omb.3", "agent-browser.exe");
-    const pinned = pinnedBinaryPath(dataDir, "win32", "x64");
+    const pinned = pinnedBinaryPath(dataDir, "win32");
     const files = new Set([old]);
     const options = { dataDir, platform: "win32" as const, arch: "x64", env: { PATH: "" }, exists: (file: string) => files.has(file) };
     expect(resolveAgentBrowserBinary(options)).toBeNull();
@@ -1026,7 +1026,7 @@ describe("the bots' browser on Linux ARM64, where `agent-browser install` always
   function armHost() {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-arm-"));
     scratch.push(dataDir);
-    const engine = pinnedBinaryPath(dataDir, "linux", "arm64");
+    const engine = pinnedBinaryPath(dataDir, "linux");
     const bin = join(dataDir, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "unzip"), "", { mode: 0o755 });

@@ -528,7 +528,7 @@ describe("server-owned browser MCP runtime", () => {
       value.abandonHumanInput("s", "owner");
       value.release("s", "owner");
       await expect(value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }))
-        .resolves.toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/Browser panel/) }] });
+        .resolves.toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/restart_browser/) }] });
       expect(daemon.calls()).toEqual([]);
       expect(value.interrupted("s")).toBe(true);
     } finally {
@@ -554,7 +554,7 @@ describe("server-owned browser MCP runtime", () => {
     value.release("s", "owner");
     const refused = await value.agentRpc("s", spec(), "tools/call", { name: "echo" }) as { isError?: boolean; content?: Array<{ text?: string }> };
     expect(refused.isError).toBe(true);
-    expect(refused.content?.[0]?.text).toMatch(/Browser panel/);
+    expect(refused.content?.[0]?.text).toMatch(/restart_browser/);
     expect(refused.content?.[0]?.text).not.toMatch(/disconnected/i);
     const listed = await value.agentRpc("s", spec(), "tools/list", {}) as { tools: Array<{ name: string }> };
     expect(listed.tools.map((tool) => tool.name)).toContain("restart_browser");
@@ -1021,7 +1021,7 @@ describe("server-owned browser MCP runtime", () => {
       await value.restart("s", "person", closeBrowser);
       const stopped = await hanging;
       expect(stopped.isError).toBe(true);
-      expect(stopped.content.map((part) => part.text).join(" ")).toContain("restarted your browser from the Browser panel while this call ran");
+      expect(stopped.content.map((part) => part.text).join(" ")).toContain("restarted your browser while this call ran");
       expect(value.interrupted("s")).toBe(false);
       const after = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo", arguments: { text: "after" } }) as { content: Array<{ text: string }> };
       expect(after.content.at(-1)?.text).toContain("after");
