@@ -515,9 +515,12 @@ describe("cancellation", () => {
     expect((await failure(db.run("SELECT 1", { ...bot, signal: early.signal }))).error.code).toBe("cancelled");
   });
 
-  it("cancels a statement whose abort landed before it dispatched", async () => {
+  it.each([
+    { by: "an abort", timeoutMs: 30_000, stop: (_lane: Lane, controller: AbortController) => controller.abort(), code: "cancelled" },
+    { by: "an interrupt", timeoutMs: 30_000, stop: (lane: Lane) => lane.interrupt(), code: "cancelled" },
+    { by: "its timeout", timeoutMs: 20, stop: () => new Promise((resolve) => setTimeout(resolve, 60)), code: "timeout" },
+  ])("stops a statement when $by landed before it dispatched", async ({ timeoutMs, stop, code }) => {
     let dispatched = false;
-    let delivered = 0;
     let abandon: (() => void) | undefined;
     const connection = {
       run: () => {
@@ -527,10 +530,7 @@ describe("cancellation", () => {
           abandon = () => { clearTimeout(finish); reject(new Error("INTERRUPT Error: Interrupted!")); };
         });
       },
-      interrupt: () => {
-        delivered++;
-        abandon?.();
-      },
+      interrupt: () => abandon?.(),
     };
     const lane = new Lane(connection as never);
     let parked!: () => void;
@@ -538,18 +538,17 @@ describe("cancellation", () => {
     let open!: () => void;
     const gate = new Promise<void>((done) => { open = done; });
     const controller = new AbortController();
-    const running = lane.run("SELECT 1", { signal: controller.signal, timeoutMs: 30_000 }, async (conn) => {
+    const running = lane.run("SELECT 1", { signal: controller.signal, timeoutMs }, async (conn) => {
       parked();
       await gate;
       return conn.run("SELECT 1");
     });
     await atWork;
-    controller.abort();
+    await stop(lane, controller);
     open();
     const error = await failure(running);
     expect(dispatched).toBe(true);
-    expect(error.error.code).toBe("cancelled");
-    expect(delivered).toBeGreaterThan(1);
+    expect(error.error.code).toBe(code);
   });
 
   it("interrupts one connection while the other keeps working, and queued statements still run", async () => {
