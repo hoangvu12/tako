@@ -97,9 +97,13 @@ suite("fill_login on the VPS desktop's Chromium", () => {
         if ("refusal" in page) return page;
         return { input: page.input, finish: (held) => { finished.push(held ?? null); page.close(); } };
       },
+      theirComputer: () => { throw new Error("a desktop fill never uses the person's own computer"); },
+      requireActive: () => {},
       ...over,
     };
-    return { fill: createFillLoginTurn(deps).fillLoginForTurn, bot, used, finished };
+    const { fillLoginForTurn } = createFillLoginTurn(deps);
+    const fill = (of: BotRecord, at: { botId: string; threadId: string; generation: string }, username: unknown, submit: unknown) => fillLoginForTurn(of, at, username, submit, new AbortController().signal);
+    return { fill, bot, used, finished };
   }
 
   it("types the saved login into the page in front, submits it, and reaches the signed-in page", async () => {

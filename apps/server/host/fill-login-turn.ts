@@ -4,7 +4,10 @@ import type { BotLogins } from "../bot-logins.ts";
 import { BROWSER_CONTROL_REFUSAL } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";
 import type { SecretHold } from "../browser-secret-hold.ts";
-import { fillLogin, NO_LOGIN_NEXT, type FillLoginDeps, type FillLoginOutcome } from "../login-fill.ts";
+import { DEVICE_LOGIN_TOOL, loginOutcome, type LoginToFill } from "../browser/open-browser/device-login.ts";
+import type { ComputerTarget } from "../computers/computer-tools.ts";
+import type { ToolResult } from "../computers/code-mode/script-tool.ts";
+import { chooseLogin, fillLogin, NO_LOGIN_NEXT, type FillLoginDeps, type FillLoginOutcome } from "../login-fill.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { classifyLoginFailure } from "../secret-failure.ts";
 import type { LoginRejection } from "./secret-cards.ts";
@@ -50,15 +53,16 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
   /** The bot's own VPS desktop: its Chromium's front page once this turn may use the screen, a refusal in words, or null
    * when that desktop has no Chromium the server can reach. */
   desktop?(bot: BotRecord, turn: T): Promise<DesktopLogin | { refusal: string } | null>;
+  theirComputer(turn: T): Promise<ComputerTarget | { refusal: string }>;
+  requireActive(turn: T): void;
 }
 
 const ONLY_IN_BROWSER = "fill_login types a password only into a page of your own browser, where Tako checks the page's site first";
-const ON_THEIR_COMPUTER = "fill_login doesn't work on the person's own computer. In their browser there they are often signed in already: open the site and look. If it asks for a sign-in, call request_sign_in and ask them to sign in in your tab.";
+const textsOf = ({ content }: ToolResult) => content.flatMap((part) => (part.type === "text" ? [part.text] : []));
 
 export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDeps<T>) {
   // Security: on a screen the server cannot prove which site a focused box belongs to, so a secret is never typed there.
   async function elsewhere(bot: BotRecord, turn: Turn, place: Surface | null): Promise<Answer> {
-    if (place === "local") return { ok: false, text: ON_THEIR_COMPUTER };
     const current = deps.current(bot, turn.threadId);
     const where = place ? surfaceLabel(place) : null;
     const notHere = where ? `; it never types one on the screen of ${where}` : "";
@@ -137,9 +141,29 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     return answer(bot, capability.threadId, outcome);
   }
 
-  async function fillLoginForTurn(bot: BotRecord, capability: T, rawUsername: unknown, rawSubmit: unknown): Promise<Answer> {
+  async function onTheirComputer(bot: BotRecord, capability: T, rawUsername: unknown, rawSubmit: unknown, signal: AbortSignal): Promise<Answer> {
+    const computer = await deps.theirComputer(capability);
+    if ("refusal" in computer) return { ok: false, text: computer.refusal };
+    const page = await computer.call("agent_browser_get_url", {}, signal);
+    const texts = textsOf(page);
+    if (page.isError) return { ok: false, text: texts.join("\n") };
+    const { submit, ...input } = fillInput(bot, rawUsername, rawSubmit);
+    const chosen = await chooseLogin(texts.find((text) => URL.canParse(text)) ?? "", input);
+    if ("ok" in chosen) return { ok: false, text: chosen.text };
+    const { id, username, source, site, hosts, exactHost } = chosen;
+    const secrets = await chosen.secrets();
+    deps.remember(secrets.password, "password");
+    if (secrets.totp) deps.remember(secrets.totp.secret, "password");
+    deps.requireActive(capability);
+    const filled = await computer.call(DEVICE_LOGIN_TOOL, { login: { id, username, source, site, hosts, exactHost, secrets }, submit } satisfies LoginToFill, signal);
+    const outcome = loginOutcome.safeParse(filled.structuredContent);
+    return outcome.success ? answer(bot, capability.threadId, outcome.data) : { ok: false, text: textsOf(filled).join("\n") };
+  }
+
+  async function fillLoginForTurn(bot: BotRecord, capability: T, rawUsername: unknown, rawSubmit: unknown, signal: AbortSignal): Promise<Answer> {
     const threadId = capability.threadId;
     const place = deps.place(bot, threadId);
+    if (place === "local") return onTheirComputer(bot, capability, rawUsername, rawSubmit, signal);
     if (place === "cloud") {
       const answer = await onDesktop(bot, capability, rawUsername, rawSubmit);
       if (answer) return answer;

@@ -2,7 +2,7 @@
 // the engine's loopback relay (never on a command line), and the bot hears what was filled or why not, never a value.
 import { randomBytes } from "node:crypto";
 
-import { loginLabel, loginOriginCheck, loginPageCheck, type LoginPlace, type LoginSource } from "../../packages/shared/logins.ts";
+import { loginLabel, loginOriginCheck, loginPageCheck, plainHost, type LoginPlace, type LoginSource } from "../../packages/shared/logins.ts";
 import { scrubHeldSecrets } from "../../packages/shared/redact.ts";
 import type { SecretHold } from "./browser-secret-hold.ts";
 import { totpCode, type TotpKey } from "./totp.ts";
@@ -23,6 +23,8 @@ export interface FillLoginDeps {
   /** A real click on the element a CSS selector names. */
   click(selector: string): Promise<void>;
   remember(value: string, kind: "password" | "code"): void;
+  /** Where the page a value was typed in may no longer be the one in front: runs a script in every tab. */
+  inEveryTab?: (script: string) => Promise<void>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -294,12 +296,8 @@ function pageState(value: Record<string, unknown> | null): PageState | null {
   };
 }
 
-export async function fillLogin(input: FillLoginInput, deps: FillLoginDeps): Promise<FillLoginOutcome> {
-  const now = deps.now ?? Date.now;
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const page = await deps.engine(["get", "url"]);
-  const pageUrl = typeof page?.url === "string" ? page.url : "";
-  if (!page || !pageUrl || pageUrl === "about:blank") {
+export async function chooseLogin(pageUrl: string, input: Omit<FillLoginInput, "submit">): Promise<FillCandidate | FillLoginOutcome> {
+  if (!pageUrl || pageUrl === "about:blank") {
     return { ok: false, text: "The browser has no page open. Open the site's login page first, then call fill_login." };
   }
   // The page must be one a login may ever be filled on before any login is looked at.
@@ -331,7 +329,17 @@ export async function fillLogin(input: FillLoginInput, deps: FillLoginDeps): Pro
   if (!loginOriginCheck(pageUrl, login).ok) {
     return { ok: false, host: pageHost, text: `This page's host (${pageHost}) is not one the saved login for ${loginLabel(login)} fills on.` };
   }
-  return new LoginRun(login, { submit: input.submit !== false, host: pageHost, deps, now, sleep }).run();
+  return login;
+}
+
+export async function fillLogin(input: FillLoginInput, deps: FillLoginDeps): Promise<FillLoginOutcome> {
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const page = await deps.engine(["get", "url"]);
+  const pageUrl = typeof page?.url === "string" ? page.url : "";
+  const login = await chooseLogin(pageUrl, input);
+  if ("ok" in login) return login;
+  return new LoginRun(login, { submit: input.submit !== false, host: plainHost(new URL(pageUrl).hostname), deps, now, sleep }).run();
 }
 
 interface Found {
@@ -401,8 +409,7 @@ class LoginRun {
 
   /** Every password and code this run filled, on whatever document still has them. */
   private async clear(): Promise<void> {
-    await this.page(CLEAR_SECRETS, this.nonce);
-    await this.page(UNMARK, this.nonce);
+    for (const script of [CLEAR_SECRETS, UNMARK]) await (this.deps.inEveryTab ? this.deps.inEveryTab(call(script, this.nonce)) : this.page(script, this.nonce));
   }
 
   private async finish(ok: boolean, text: string): Promise<FillLoginOutcome> {

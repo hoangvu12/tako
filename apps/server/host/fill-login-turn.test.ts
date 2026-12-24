@@ -24,11 +24,15 @@ function harness(over: Partial<FillLoginTurnDeps> & { at?: Surface | null } = {}
     loginInput: () => ({ engine: async () => null, insertText: async () => {}, press: async () => {}, click: async () => {} }),
     remember: () => {},
     stepContext: () => ({ botId: "b1", botName: "Statements", threadId: "t1", generation: "g1", turnId: () => null, record: false }),
+    theirComputer: async () => ({ refusal: "This turn has no computer, so nothing ran." }),
+    requireActive: () => {},
     ...over,
     moveToBrowser,
     target,
   };
-  return { fill: createFillLoginTurn(deps).fillLoginForTurn, moveToBrowser, target };
+  const { fillLoginForTurn } = createFillLoginTurn(deps);
+  const fill = (...args: [BotRecord, typeof turn, unknown, unknown]) => fillLoginForTurn(...args, new AbortController().signal);
+  return { fill, moveToBrowser, target };
 }
 
 describe("fill_login outside the bot's own browser", () => {
@@ -42,13 +46,6 @@ describe("fill_login outside the bot's own browser", () => {
     expect(answer.text).toContain("moving this conversation to your own browser");
     expect(answer.text).toContain("End this turn now");
     expect(answer.text).not.toContain("request_sign_in");
-  });
-
-  it("asks for a sign-in in the browser the person has open when the request is on their computer", async () => {
-    const { fill, moveToBrowser } = harness({ at: "local" });
-    const answer = await fill(bot, turn, undefined, undefined);
-    expect(moveToBrowser).not.toHaveBeenCalled();
-    expect(answer).toMatchObject({ ok: false, text: expect.stringContaining("call request_sign_in and ask them to sign in in your tab") });
   });
 
   it("asks for a sign-in on the screen when this run cannot move, without moving it", async () => {
@@ -82,6 +79,45 @@ describe("fill_login outside the bot's own browser", () => {
   it("keeps the plain answer for a conversation with no place at all", async () => {
     const { fill } = harness({ at: null, browserSelectable: () => false });
     expect(await fill(bot, turn, undefined, undefined)).toEqual({ ok: false, text: "fill_login works in the built-in browser, and this conversation has none. Call request_sign_in instead." });
+  });
+});
+
+describe("fill_login on the person's own computer", () => {
+  const PASSWORD = "fake-Desk!pass";
+  const login = { ...BANK, id: "l1", source: "card" as const };
+  const says = (text: string, more: object = {}) => ({ content: [{ type: "text" as const, text }], isError: false, ...more });
+
+  function onTheirs(address: string, filled: object = {}) {
+    const calls: Array<{ tool: string; args: object }> = [];
+    const read = vi.fn(async () => ({ password: PASSWORD, totp: null }));
+    const markUsed = vi.fn(async () => {});
+    const h = harness({
+      at: "local",
+      logins: { sitesFor: async () => [BANK], candidates: async (_bot, host) => (host === "bank.test" ? [{ ...login, secrets: read }] : []), markUsed },
+      theirComputer: async () => ({ call: async (tool, args) => { calls.push({ tool, args }); return tool === "agent_browser_get_url" ? says(address) : says("Filled it.", filled); } }),
+    });
+    return { ...h, calls, read, markUsed };
+  }
+
+  it("sends that computer the login saved for the page its tab shows, and tells the bot how it went", async () => {
+    const { fill, calls, markUsed, moveToBrowser } = onTheirs("https://bank.test/sign-in", { structuredContent: { ok: true, text: "Signed in.", loginId: "l1" } });
+    expect(await fill(bot, turn, undefined, undefined)).toEqual({ ok: true, text: "Signed in." });
+    expect(calls.at(-1)!.args).toEqual({ login: { ...login, secrets: { password: PASSWORD, totp: null } }, submit: true });
+    expect(markUsed).toHaveBeenCalledWith("l1");
+    expect(moveToBrowser).not.toHaveBeenCalled();
+  });
+
+  it("reads and sends no login for a page of another site, and asks for one", async () => {
+    const { fill, calls, read } = onTheirs("https://bank.test.evil.test/sign-in");
+    expect(await fill(bot, turn, undefined, undefined)).toMatchObject({ ok: false, text: expect.stringMatching(/^No saved login for bank\.test\.evil\.test\..*call request_credential with credential_id "login"/u) });
+    expect(read).not.toHaveBeenCalled();
+    expect(calls.map(({ tool }) => tool)).toEqual(["agent_browser_get_url"]);
+  });
+
+  it("passes on in words that the person stopped it there", async () => {
+    const { fill, markUsed } = onTheirs("https://bank.test/sign-in");
+    expect(await fill(bot, turn, undefined, undefined)).toEqual({ ok: false, text: "Filled it." });
+    expect(markUsed).not.toHaveBeenCalled();
   });
 });
 
