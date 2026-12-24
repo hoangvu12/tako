@@ -69,7 +69,7 @@ async function openPersonsBrowser(): Promise<void> {
   chrome = await launchPipeChrome(chromeProgram!, ["--enable-unsafe-extension-debugging"]);
   const hosts = join(chrome.profile, "NativeMessagingHosts"), starter = join(scratch, "relay.sh");
   mkdirSync(hosts, { recursive: true });
-  writeFileSync(starter, `#!/bin/sh\nBROWSER_RELAY_DIR='${addresses()}' exec '${process.execPath}' '${join(HERE, "relay.ts")}'\n`);
+  writeFileSync(starter, `#!/bin/sh\nBROWSER_RELAY_DIR='${addresses()}' BROWSER_EXTENSION_BUILD='' exec '${process.execPath}' '${join(HERE, "relay.ts")}'\n`);
   chmodSync(starter, 0o755);
   writeFileSync(join(hosts, `${RELAY_NAME}.json`), JSON.stringify({ name: RELAY_NAME, description: "Tako", path: starter, type: "stdio", allowed_origins: [`chrome-extension://${EXTENSION}/`] }));
   await chrome.send("Target.createTarget", { url: `${origin}/person` });

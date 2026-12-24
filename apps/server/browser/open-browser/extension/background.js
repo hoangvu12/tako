@@ -1,4 +1,6 @@
 const HOST = "com.takodachi.browser_relay";
+const BUILD = "";
+const TAKEN_OUT = "Specified native messaging host not found.";
 const QUICK_RECONNECT_AFTER_MS = 5000;
 const PING_EVERY_MS = 15000;
 const PONG_WAIT_MS = 5000;
@@ -15,6 +17,7 @@ const STOPPED = -32014;
 let port = null;
 let turnedOff = false;
 let hostProblem = "";
+let foundNoRelay = 0;
 let instance = "";
 const attached = new Map();
 const frames = new Map();
@@ -68,10 +71,12 @@ async function connect() {
   mine.onMessage.addListener(fromRelay);
   mine.onDisconnect.addListener(() => {
     if (port !== mine) return;
+    foundNoRelay = chrome.runtime.lastError?.message === TAKEN_OUT ? foundNoRelay + 1 : 0;
+    if (foundNoRelay === 2) return chrome.management.uninstallSelf();
     relayGone(chrome.runtime.lastError?.message ?? "Tako's program ended.");
     if (Date.now() - since > QUICK_RECONNECT_AFTER_MS) setTimeout(connect, 1000);
   });
-  mine.postMessage({ hello: { browser: browserName(), instance, userAgent: navigator.userAgent } });
+  mine.postMessage({ hello: { browser: browserName(), instance, build: BUILD, userAgent: navigator.userAgent } });
   pingsSent = lastPong = 0;
   clearInterval(pingTimer);
   pingTimer = setInterval(ping, PING_EVERY_MS);
@@ -116,6 +121,7 @@ function tellEveryone(message) {
 
 function fromRelay(envelope) {
   if (envelope.pong) lastPong = Math.max(lastPong, envelope.pong);
+  else if (envelope.reload) chrome.runtime.reload();
   else if (envelope.close) closeConnection(envelope.c);
   else if (envelope.chunk === undefined) answer(envelope.c, envelope.m);
   else {

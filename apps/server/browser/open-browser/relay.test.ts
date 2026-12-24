@@ -9,10 +9,11 @@ import { afterEach, expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { botAddress, openBrowsers } from "./address.ts";
+import { botAddress, endRelay, openBrowsers } from "./address.ts";
 import { NativeMessages } from "./native-messages.ts";
 
 const RELAY = fileURLToPath(new URL("./relay.ts", import.meta.url));
+const BUILD = "a1b2c3";
 const PAINTER = { id: "bot-1", name: "Painter / 1" };
 const WRITER = { id: "bot-2", name: "Writer" };
 
@@ -27,9 +28,12 @@ function folderForAddresses(): string {
   return folder;
 }
 
+const startRelay = (folder: string) => spawn(process.execPath, [RELAY], { env: { ...process.env, BROWSER_RELAY_DIR: folder, BROWSER_EXTENSION_BUILD: BUILD }, stdio: ["pipe", "pipe", "inherit"] });
+const hello = (build: string) => ({ hello: { browser: "chrome", instance: "profile1", build, userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
+
 /** The person's browser with one open tab of each bot, as its extension answers for it. */
 async function openBrowserIn(folder: string) {
-  const relay = spawn(process.execPath, [RELAY], { env: { ...process.env, BROWSER_RELAY_DIR: folder }, stdio: ["pipe", "pipe", "inherit"] });
+  const relay = startRelay(folder);
   const received: Command[] = [];
   const extension = new NativeMessages(relay.stdout, relay.stdin, (message) => {
     const command = message.m as Command | undefined;
@@ -45,7 +49,7 @@ async function openBrowserIn(folder: string) {
     await once(relay, "exit");
   };
   cleanups.push(close);
-  extension.send({ hello: { browser: "chrome", instance: "profile1", userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
+  extension.send(hello(BUILD));
   while (!openBrowsers(folder).length) await sleep(20);
   return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ to: [1], m: message }), close };
 }
@@ -146,4 +150,24 @@ it("is at the same address when the browser opens again, and at none while it is
 
   const again = await openBrowserIn(folder);
   expect(botAddress(again.address, PAINTER)).toBe(botAddress(first.address, PAINTER));
+});
+
+it("has an extension of another version of the app reload itself, and takes no bot for it", async () => {
+  const folder = folderForAddresses();
+  const relay = startRelay(folder);
+  cleanups.push(() => relay.kill());
+  const told: unknown[] = [];
+  const extension = new NativeMessages(relay.stdout, relay.stdin, (message) => told.push(message));
+  extension.send(hello("an older one"));
+  await expect.poll(() => told).toEqual([{ reload: true }]);
+  expect(openBrowsers(folder)).toEqual([]);
+});
+
+it("ends when the app says so, and for nobody without the key", async () => {
+  const folder = folderForAddresses();
+  const { address } = await openBrowserIn(folder);
+  await endRelay({ ...address, secret: "0".repeat(64) });
+  expect(openBrowsers(folder)).toHaveLength(1);
+  await endRelay(address);
+  await expect.poll(() => openBrowsers(folder)).toEqual([]);
 });

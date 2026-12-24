@@ -11,7 +11,7 @@ const LARGEST_COMMAND_BYTES = 64 << 20;
 const PORT_TRIES = 10;
 const PORT_RETRY_MS = 200;
 
-const hello = z.object({ browser: z.string(), instance: z.string(), userAgent: z.string() });
+const hello = z.object({ browser: z.string(), instance: z.string(), userAgent: z.string(), build: z.string() });
 
 const folder = process.env.BROWSER_RELAY_DIR;
 if (!folder) throw new Error("BROWSER_RELAY_DIR names the folder for the relay's address");
@@ -44,7 +44,10 @@ async function listen(server: Server, saved: OpenBrowser | null): Promise<Pick<O
 
 async function serve({ browser, instance, userAgent }: z.output<typeof hello>): Promise<void> {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: LARGEST_COMMAND_BYTES });
-  const server = createServer((_request, response) => response.writeHead(404).end());
+  const server = createServer((request, response) => {
+    const ends = address !== null && request.method === "DELETE" && request.headers.origin === undefined && request.headers.authorization === address.secret;
+    response.writeHead(ends ? 204 : 404).end(() => { if (ends) leave(); });
+  });
   let lastConnection = 0;
   server.on("upgrade", (request, socket, head) => {
     const bot = address && request.headers.host === `127.0.0.1:${address.port}` ? botOf(request.url ?? "", address.secret) : null;
@@ -71,13 +74,22 @@ async function serve({ browser, instance, userAgent }: z.output<typeof hello>): 
   saveAddress(folder!, address);
 }
 
+const shipped = process.env.BROWSER_EXTENSION_BUILD;
+
+function greet(extensionSays: z.output<typeof hello>): void {
+  if (extensionSays.build !== shipped) extension.send({ reload: true });
+  else void serve(extensionSays);
+}
+
 const extension = new NativeMessages(process.stdin, process.stdout, (message) => {
-  if (message.hello) void serve(hello.parse(message.hello));
+  if (message.hello) greet(hello.parse(message.hello));
   else if (message.ping) extension.send({ pong: message.ping });
   else for (const id of message.to as number[]) connections.get(id)?.fromBrowser(message.m as BrowserAnswer | BrowserEvent);
 });
 
-process.stdin.on("end", () => {
-  if (address && savedAddress(folder, address)?.pid === process.pid) saveAddress(folder, { ...address, pid: null });
+function leave(): void {
+  if (address && savedAddress(folder!, address)?.pid === process.pid) saveAddress(folder!, { ...address, pid: null });
   process.exit(0);
-});
+}
+
+process.stdin.on("end", leave);
