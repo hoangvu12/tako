@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { vpsSshAlias } from "./config.ts";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 
 import { vpsDockerArgs } from "./vps-computer.ts";
 import { THIS_SERVER_VPS, boxChromeExecArgs, boxChromeRelay, detectThisServerVps, forwardViewer } from "./vps-local.ts";
@@ -93,6 +94,24 @@ it("reports a failed guest browser relay so readiness can be rechecked", async (
     await new Promise<void>(resolve => client.once("close", () => resolve()));
     // the relay's output ends the connection before the exited relay's close event can land, so wait for the report
     await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+  } finally { relay.close(); }
+});
+
+it("doesn't take the end of a connection for a failure, though docker and ssh then exit with an error", async () => {
+  const failed = vi.fn();
+  const started: ChildProcess[] = [];
+  const relay = await boxChromeRelay(() => {
+    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => process.exit(143)); setInterval(() => {}, 1000); process.stdin.pipe(process.stdout)"], { stdio: ["pipe", "pipe", "ignore"] });
+    started.push(child);
+    return child;
+  }, failed);
+  try {
+    const client = createConnection({ host: "127.0.0.1", port: Number(new URL(relay.url).port) });
+    await new Promise((resolve) => { client.once("data", resolve); client.write("GET /json/version HTTP/1.1\r\n\r\n"); });
+    const ended = once(started[0]!, "close");
+    client.destroy();
+    await ended;
+    expect(failed).not.toHaveBeenCalled();
   } finally { relay.close(); }
 });
 

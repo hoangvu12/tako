@@ -145,7 +145,7 @@ export async function boxChromeRelay(spawnRelay: () => ChildProcess, failed?: ()
     client.once("error", drop);
     client.once("close", () => { sockets.delete(client); drop(); });
     child.once("error", () => { failed?.(); drop(); });
-    child.once("close", code => { if (code !== null && code !== 0) failed?.(); drop(); });
+    child.once("close", code => { if (code && !child.killed) failed?.(); drop(); });
     child.stdin?.on("error", drop);
     if (!child.stdin || !child.stdout) return drop();
     client.pipe(child.stdin);
