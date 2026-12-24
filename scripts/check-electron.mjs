@@ -8,7 +8,7 @@ const electronDirectory = fileURLToPath(new URL("../apps/desktop/", import.meta.
 const require = createRequire(import.meta.url);
 const electronExecutable = require("electron");
 const modules = readdirSync(electronDirectory, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && /\.(?:cjs|mjs)$/.test(entry.name))
+  .filter((entry) => entry.isFile() && /\.(?:cjs|mjs)$/.test(entry.name) && !/\.(?:node-)?test\./.test(entry.name))
   .map((entry) => path.join(electronDirectory, entry.name))
   .sort();
 
