@@ -1,13 +1,12 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
-import { DESKTOP_TOOLS, desktopToolDefinitions, programCall, type ProgramTool } from "./desktop-tools.ts";
+import shipped from "./agent-desktop-tools.json" with { type: "json" };
+import { DESKTOP_COMMANDS, DESKTOP_TOOL_DEFINITIONS, DESKTOP_TOOLS, programCall } from "./desktop-tools.ts";
 
-const RELEASED = JSON.parse(readFileSync(new URL("../../testing/fixtures/agent-desktop-1.4.1-tools.json", import.meta.url), "utf8")) as ProgramTool[];
+const RELEASED = shipped.tools as unknown as Array<{ name: string; inputSchema: { properties: object; required?: string[] } }>;
 const KIMI_BYTES_PER_TOOL = 12_000;
-const definitions = desktopToolDefinitions(RELEASED);
 
-function commandsAsDescribed(definition: (typeof definitions)[number]) {
+function commandsAsDescribed(definition: (typeof DESKTOP_TOOL_DEFINITIONS)[number]) {
   return String(definition.inputSchema.properties.command!.description).split("\n").slice(1).map((line) => {
     const [, command, names] = /^([a-z -]+)\(([^)]*)\): \S/.exec(line)!;
     return { command: command!, names: names ? names.split(", ") : [] };
@@ -16,9 +15,10 @@ function commandsAsDescribed(definition: (typeof definitions)[number]) {
 
 describe("agent-desktop 1.4.1 as a bot's two tools", () => {
   it("describes every command with exactly the arguments the program takes and needs", () => {
-    for (const definition of definitions) {
+    for (const definition of DESKTOP_TOOL_DEFINITIONS) {
       const described = commandsAsDescribed(definition);
-      expect(described.map(({ command }) => command)).toEqual(definition.inputSchema.properties.command!.enum);
+      expect(described.map(({ command }) => command)).toEqual(DESKTOP_COMMANDS[definition.name]);
+      expect(definition.inputSchema.properties.command!.enum).toEqual(DESKTOP_COMMANDS[definition.name]);
       for (const { command, names } of described) {
         const call = programCall(definition.name, { command });
         const program = RELEASED.find((tool) => "name" in call && tool.name === call.name)!;
@@ -33,12 +33,12 @@ describe("agent-desktop 1.4.1 as a bot's two tools", () => {
   });
 
   it("offers no command that keeps state for the program, runs several at once or reaches past the desktop", () => {
-    const offered = definitions.flatMap((definition) => definition.inputSchema.properties.command!.enum as string[]);
+    const offered = DESKTOP_TOOL_DEFINITIONS.flatMap((definition) => definition.inputSchema.properties.command!.enum as string[]);
     expect(offered.filter((command) => /batch|session|sandbox|trace|overlay|permissions/.test(command))).toEqual([]);
   });
 
   it("fits the smallest limit a provider has for one tool", () => {
-    for (const definition of definitions) expect(Buffer.byteLength(JSON.stringify(definition.inputSchema)), definition.name).toBeLessThan(KIMI_BYTES_PER_TOOL);
+    for (const definition of DESKTOP_TOOL_DEFINITIONS) expect(Buffer.byteLength(JSON.stringify(definition.inputSchema)), definition.name).toBeLessThan(KIMI_BYTES_PER_TOOL);
   });
 });
 

@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 
+import shipped from "./agent-desktop-tools.json" with { type: "json" };
+
 export type DesktopTool = "desktop_observe" | "desktop_act";
 export const DESKTOP_TOOLS = ["desktop_observe", "desktop_act"] as const satisfies readonly DesktopTool[];
 
-const COMMANDS: Record<DesktopTool, readonly string[]> = {
+export const DESKTOP_COMMANDS: Record<DesktopTool, readonly string[]> = {
   desktop_observe: [
     "snapshot", "find", "screenshot", "get", "is", "wait", "list-windows", "list-apps", "list-displays", "list-surfaces",
     "list-notifications", "clipboard-get", "status", "skills get",
@@ -26,7 +28,7 @@ const SAVES_A_FILE = ["output_path", "out"];
 
 type Schema = Record<string, unknown>;
 
-export interface ProgramTool {
+interface ProgramTool {
   name: string;
   description: string;
   inputSchema: { properties: Record<string, Schema>; required?: string[] };
@@ -38,8 +40,8 @@ export interface ProgramCall {
   headed: boolean;
 }
 
-const programTool = (command: string) => `desktop_${command.trim().replace(/[ -]/g, "_")}`;
-const offers = (tool: DesktopTool, name: string) => COMMANDS[tool].some((command) => programTool(command) === name);
+export const programTool = (command: string) => `desktop_${command.trim().replace(/[ -]/g, "_")}`;
+const offers = (tool: DesktopTool, name: string) => DESKTOP_COMMANDS[tool].some((command) => programTool(command) === name);
 const flagsAsArguments = (text: string) =>
   text.replaceAll("--headed", "headed: true").replace(/--([a-z][a-z-]*)/g, (_, flag: string) => flag.replaceAll("-", "_"));
 const readable = (schema: Schema): Schema =>
@@ -47,14 +49,13 @@ const readable = (schema: Schema): Schema =>
 const inCommon = (one: Schema, other: Schema): Schema =>
   Object.fromEntries(Object.entries(one).filter(([key, value]) => isDeepStrictEqual(value, other[key])));
 
-/** agent-desktop's own `tools/list` (1.4.1: one tool per command) as the two tools a bot gets. */
-export function desktopToolDefinitions(listed: readonly ProgramTool[]) {
+function definitions(released: readonly ProgramTool[]) {
   return DESKTOP_TOOLS.map((tool) => {
     const properties: Record<string, Schema> = {};
     const offered: string[] = [];
     const lines: string[] = [];
-    for (const command of COMMANDS[tool]) {
-      const program = listed.find((one) => one.name === programTool(command));
+    for (const command of DESKTOP_COMMANDS[tool]) {
+      const program = released.find((one) => one.name === programTool(command));
       if (!program) continue;
       const taken = Object.entries(program.inputSchema.properties).filter(([name]) => !SAVES_A_FILE.includes(name));
       for (const [name, schema] of taken) properties[name] = properties[name] ? inCommon(properties[name], readable(schema)) : readable(schema);
@@ -73,6 +74,9 @@ export function desktopToolDefinitions(listed: readonly ProgramTool[]) {
   });
 }
 
+/** What a bot is told of its two tools: agent-desktop 1.4.1 itself lists one tool per command. */
+export const DESKTOP_TOOL_DEFINITIONS = definitions(shipped.tools as unknown as ProgramTool[]);
+
 /** Security: an allow list. Everything else the program can do (batch, sessions, sandboxes, traces, saving to a file while
  * only observing) is refused here. */
 export function programCall(tool: DesktopTool, { command, headed, ...args }: Record<string, unknown>): ProgramCall | { refused: string } {
@@ -80,7 +84,7 @@ export function programCall(tool: DesktopTool, { command, headed, ...args }: Rec
   const name = programTool(command);
   if (!offers(tool, name)) {
     const other = DESKTOP_TOOLS.find((one) => offers(one, name));
-    return { refused: other ? `${command} is a command of ${other}.` : `${tool} has no command "${command}". Its commands: ${COMMANDS[tool].join(", ")}.` };
+    return { refused: other ? `${command} is a command of ${other}.` : `${tool} has no command "${command}". Its commands: ${DESKTOP_COMMANDS[tool].join(", ")}.` };
   }
   const saves = SAVES_A_FILE.find((argument) => args[argument] !== undefined);
   if (saves) return { refused: `${command} can't save a file here: leave out ${saves}.` };
