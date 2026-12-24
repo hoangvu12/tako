@@ -1,4 +1,3 @@
-// What docker says of a bots' desktop on a fake host, and the desktop that answers there.
 import { fileURLToPath } from "node:url";
 
 import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION } from "../../packages/shared/bot-desktop.ts";
@@ -6,12 +5,10 @@ import { botDesktopVolume, STRICT_CAPABILITIES } from "../../apps/server/bot-des
 import { PIDS_LIMIT } from "../../apps/server/container-limits.ts";
 import { VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL, VPS_VIEWER_LABEL } from "../../apps/server/vps-computer.ts";
 
-/** Runs as `node <file> <names of the computer> mcp --headed`. */
 export const FAKE_AGENT_DESKTOP = fileURLToPath(new URL("../../apps/server/testing/fake-agent-desktop.ts", import.meta.url));
 
 export const FAKE_DESKTOP_IMAGE = { Id: `sha256:${"a".repeat(64)}`, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION } } };
 
-/** `docker inspect` of a strict desktop made from the current image. */
 export function fakeBotDesktop(name: string, id: string) {
   return {
     Id: id,

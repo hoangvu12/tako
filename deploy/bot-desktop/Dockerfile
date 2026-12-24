@@ -1,4 +1,3 @@
-# Dusk bot desktop: a small dark Linux desktop for a workspace or bot, driven by agent-desktop and viewed through noVNC.
 # Multi-arch (linux/amd64, linux/arm64). Build: deploy/bot-desktop/build.sh
 ARG DEBIAN=debian:trixie-slim
 

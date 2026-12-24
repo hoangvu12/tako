@@ -1,6 +1,3 @@
-// A release with a new Local VM image leaves every existing desktop on the old one, which it can no longer run. This updates
-// them by itself: fetch the new image once, then replace each old desktop while nothing uses it, on the same durable folder.
-// Until then the bot's own place is unavailable: a turn never moves its work to this computer instead.
 import {
   localVmWorkspaceExists,
   type ContainerComputerStatus,
@@ -30,7 +27,6 @@ export function vpsDesktopSelfUpdates(status: { daemonUp?: boolean; outdated?: b
   return Boolean(status?.daemonUp && status.outdated);
 }
 
-/** Only for the older desktops that cannot update by themselves: their files are inside the container. */
 export const VPS_OUTDATED_HINT =
   "Its computer is on an older version that can't update by itself: the person can tap update on this bot's computer screen.";
 
@@ -177,7 +173,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     return false;
   }
 
-  /** One download for every desktop; a person's own, already running, is waited for rather than repeated. */
   async function prepareImage(target: LocalVmTarget): Promise<ContainerComputerStatus> {
     while (deps.imageBusy.get() && !image) await sleep(pollMs);
     const status = await deps.status(target);
@@ -276,7 +271,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
       const failure = entries.get(target.key)?.failure;
       if (failure) throw new Error(`this bot's desktop could not be updated automatically (${failure}): update it in Settings → Computer`);
     },
-    /** After boot: the image is fetched once, then each old desktop is replaced as soon as nothing uses it. */
     async sweep(): Promise<void> {
       await Promise.all([...entries.values()].filter(due).map((entry) => update(entry.target)));
     },

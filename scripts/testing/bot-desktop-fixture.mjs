@@ -62,7 +62,6 @@ export async function eventually(read, match, description, timeout = 15_000) {
   }
 }
 
-/** agent-desktop on one screen of a container, as a bot's tools start it. */
 export async function connectDesktop(container, screen) {
   const child = spawn("docker", [...desktopProgramOn(container, screen, ["-i"]), "mcp", "--headed"], { stdio: ["pipe", "pipe", "inherit"] });
   let nextId = 0;
@@ -99,7 +98,6 @@ export async function connectDesktop(container, screen) {
   };
 }
 
-/** Types into the fixture page's form and saves it, the way a bot does. */
 export async function saveFixtureForm(desktop, value) {
   const { tree } = await eventually(() => desktop.call("snapshot", { app: "chromium" }), answer => find(answer.tree, "Fixture name"), "the fixture form was not readable");
   await desktop.call("type", { ref_id: find(tree, "Fixture name"), text: value });

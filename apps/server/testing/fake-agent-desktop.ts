@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// A stand-in for agent-desktop 1.4.1's `mcp` tool server, on a screen with one window, which has every button asked for:
-// every command succeeds at once, except `wait`, which lasts until it is cancelled. Arguments before `mcp` name the
-// computer: they are the window's title. What it was asked is in ~/.agent-desktop/asked.jsonl, one line per request.
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

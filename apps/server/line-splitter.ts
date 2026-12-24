@@ -1,6 +1,5 @@
 import { StringDecoder } from "node:string_decoder";
 
-/** MCP stdio is one JSON-RPC frame per line, so line boundaries are the only safe place to inspect or inject. */
 export function createLineSplitter(onLine: (line: string) => void): {
   push: (chunk: Buffer | string) => void;
   flush: () => void;

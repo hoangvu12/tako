@@ -149,7 +149,6 @@ const forward = args[args.indexOf('-L') + 1];
 const port = Number(forward.split(':')[1]);
 createServer(socket => socket.end()).listen(port, '127.0.0.1');
 `, { mode: 0o755 });
-    // The fake docker substitutes __NAME__ from the inspect argv: the container name derives from a runtime bot id.
     writeFileSync(join(fakeBin, "image.json"), JSON.stringify([FAKE_DESKTOP_IMAGE]));
     writeFileSync(join(fakeBin, "container.json.tpl"), JSON.stringify([fakeBotDesktop("__NAME__", CONTAINER_ID)]));
     const png = Buffer.concat([

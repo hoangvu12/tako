@@ -176,7 +176,6 @@ const claudePrompts = (file = fakeClaudePrompts): string[] =>
 const NO_DESKTOP = { deny: ["mcp:computer:*"] };
 const NO_DESKTOP_ROW = "can use doesn't include a desktop";
 
-/** A screen call of the running turn. Its first one takes a cloud computer; the answer waits while another turn has it. */
 const reachForComputer = async (params: unknown = LOOK) => {
   const dump = await readJsonFileWhenReady<{ mcpConfig: { mcpServers: { computer: { env: Record<string, string> } } } }>(fakeClaudeDump);
   return askMountedComputer(dump.mcpConfig.mcpServers.computer, "tools/call", params).catch(() => undefined);

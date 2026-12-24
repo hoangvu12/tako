@@ -479,8 +479,6 @@ export function directServers(servers: ReadonlyArray<{ name: string; tools: numb
   return direct;
 }
 
-/** The order built-in servers take their share of the tool limit; configured servers fit in what is left. The agents
- * server keeps its whole list, then the shell, the browser and the computer theirs, before connected apps. */
 export function builtInShareRank(origin: { server: string; agents?: boolean }): number {
   if (origin.agents) return 0;
   if (origin.server === HOST_SHELL_SERVER) return 1;

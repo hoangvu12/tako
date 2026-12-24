@@ -612,8 +612,6 @@ describe("the picture of a Local VM", () => {
     [pictureOf("docker", CONTAINER)]: stdout,
   }).run;
 
-  // The live screen poller broadcasts a frame verbatim to every SSE client, and the phone renders nothing but those
-  // events: a data URL there would reach it as base64 that decodes to garbage.
   it("is raw base64 with a bare format for the screen poller, and a data URL for a page", async () => {
     expect(await containerComputerFrame(answering(picture), "linux")).toEqual({ png: picture, format: "jpeg" });
     expect(await containerComputerScreenshot(answering(picture), "linux")).toBe(`data:image/jpeg;base64,${picture}`);

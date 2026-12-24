@@ -25,7 +25,6 @@ function refusal(message: string, status: number): Error {
 /** The argv for one shell command inside a bot's VPS desktop, as its desktop user, in its workspace. */
 export function vpsExecArgs(alias: string, containerId: string, command: string, opts: { seconds: number; marker: string; screen?: IndependentScreenTarget }): string[] {
   if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
-  // the command runs as one argv entry inside the box: nothing the bot writes is parsed by a shell on the host
   return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "dusk-exec", String(opts.seconds), command, opts.marker], ["-w", VM_WORKSPACE_GUEST]));
 }
 

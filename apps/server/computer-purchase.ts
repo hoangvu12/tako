@@ -15,7 +15,6 @@ const ADDRESS = /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#]\S*)?$/u;
 const ENTER = /(?:^|\+)(?:enter|return|kp_enter)$/iu;
 const KEPT_READS = 8;
 
-/** What the screen last showed in one conversation. */
 class ScreenRead {
   #page = "";
   readonly #names = new Map<string, Map<string, string>>();
@@ -78,13 +77,11 @@ export function createComputerPurchases(now: () => number = Date.now) {
     confirm(threadId: string): void {
       confirmedUntil.set(threadId, now() + PURCHASE_PASS_MS);
     },
-    /** Every answer a computer gave in this conversation. */
     seen(threadId: string, answer: { content: readonly { type: string }[] }): void {
       const screen = screens.get(threadId) ?? new ScreenRead();
       screens.set(threadId, screen);
       screen.see(partsOf(answer));
     },
-    /** Why this call must not run, or null. */
     refusal(threadId: string, args: Args): string | null {
       if ((confirmedUntil.get(threadId) ?? 0) > now()) return null;
       return screens.get(threadId)?.finishesPurchase(args) ? COMPUTER_PURCHASE_REFUSAL : null;

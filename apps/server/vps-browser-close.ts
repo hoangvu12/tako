@@ -73,7 +73,7 @@ def listeners():
             profiles = [arg.split("=", 1)[1] for arg in args if arg.startswith("--user-data-dir=")]
             if profiles != [PROFILE]: raise RuntimeError("The primary browser profile changed")
             found.append(current)
-        except (FileNotFoundError, ProcessLookupError): continue
+        except (FileNotFoundError, ProcessLookupError, PermissionError): continue
     if len(found) != 1: raise RuntimeError("Cannot prove ownership of the primary browser listener")
     return found
 owners = listeners()

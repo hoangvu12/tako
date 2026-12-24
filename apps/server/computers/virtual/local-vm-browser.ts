@@ -13,7 +13,6 @@ async function openRelay(containerName: string): Promise<string> {
   return (await boxChromeRelay(() => spawn(command, args, { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, env }))).url;
 }
 
-/** A loopback DevTools address of the Chromium inside a Local VM; connecting opens that browser when it is closed. */
 export function localVmChrome({ containerName }: LocalVmTarget): Promise<string> {
   const known = relays.get(containerName);
   if (known) return known;

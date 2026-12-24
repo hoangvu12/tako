@@ -26,7 +26,7 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   const pointers: BotPointer[] = [];
   const wakes: { woken(): void; failed(why: string): void }[] = [];
   let awake: AwakeComputer | null = null;
-  const desktop: AwakeComputer = { id: "box started at noon", program: {
+  const desktop: AwakeComputer = { runId: "box started at noon", program: {
     command: process.execPath, args: [FAKE], env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home }, realMouse: "always", sessionName: "tako", forget() {},
   } };
   const requests = (): { tool?: string; arguments?: object; cancelled?: string }[] => {

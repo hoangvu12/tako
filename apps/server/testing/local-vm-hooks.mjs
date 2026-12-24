@@ -1,4 +1,3 @@
-// Loaded via --import. Replaces the container boundary, preserving the real server, lease code, MCP config and a fake agent-desktop.
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const state = process.env.DUSK_TEST_VM_STATE;
@@ -24,7 +23,7 @@ registerHooks({
       const read = () => JSON.parse(readFileSync(file, 'utf8'));
       export async function containerRuntimeStatus() { return { runtime: 'podman', daemonUp: true }; }
       export function localVmDesktop(_runtime, target) {
-        return { id: target.key, program: { command: process.execPath, args: [${JSON.stringify(fakeDesktop)}, target.key],
+        return { runId: target.key, program: { command: process.execPath, args: [${JSON.stringify(fakeDesktop)}, target.key],
           env: process.env, realMouse: 'always', sessionName: 'tako', forget() {} } };
       }
       export async function containerExec(target, command) {
@@ -40,7 +39,6 @@ registerHooks({
         while (read().blocked || read().blockedTarget === target.key) await new Promise(r => setTimeout(r, 30));
         const missing = !(await containerComputerExists('podman', target));
         const stopped = read().stopped?.includes(target.key);
-        // An old desktop: made by dusk bot, on an image this release no longer runs (and maybe not yet downloaded).
         const image = !read().imageMissing;
         const outdated = !missing && Boolean(read().outdated?.includes(target.key));
         const ready = !missing && !stopped && !outdated && image && !read().failed;

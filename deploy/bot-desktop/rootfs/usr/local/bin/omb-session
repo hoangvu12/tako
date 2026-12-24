@@ -1,5 +1,4 @@
 #!/bin/sh
-# the desktop session, as uid 1000: X + VNC, the window manager, dock and viewer bridge. no compositor.
 set -eu
 
 geometry="${DUSK_RESOLUTION:-1280x800}"
@@ -43,7 +42,6 @@ if [ "$screen" = 1 ]; then trap shutdown_primary TERM INT; fi
 
 mkdir -p /run/omb "$XDG_RUNTIME_DIR" "$logs" "$HOME/.config" "$HOME/.cache" "$HOME/Downloads" "$HOME/scratch"
 chmod 0700 "$XDG_RUNTIME_DIR"
-# of a Local VM only the workspace folder is kept, so the browser's profile and what the bot installs for itself live there
 if [ "$screen" = 1 ] && mountpoint -q "$HOME/workspace"; then
   for kept in .config/chromium:.browser-profiles/chromium .local:.desktop-apps/local; do
     mkdir -p "$HOME/workspace/${kept#*:}"

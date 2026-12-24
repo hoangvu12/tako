@@ -23,7 +23,6 @@ export const CONTROL_BUSY =
 export interface ControlState {
   held: boolean;
   helpOpen: boolean;
-  /** Why a held computer can't be used; left out when a person has taken control of it. */
   blockedReason?: string;
 }
 

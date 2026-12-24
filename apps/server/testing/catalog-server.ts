@@ -1,4 +1,3 @@
-// Stdio MCP servers that list synthetic tools by name, for turns shaped like a real one.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

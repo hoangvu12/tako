@@ -124,7 +124,6 @@ while True:
     out.write(data)
     out.flush()
 `;
-/** Reaches only the loopback Chromium of that one container. */
 export function boxChromeExecArgs(container: string, screen?: IndependentScreenTarget): string[] {
   if (!/^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(container)) throw new Error("invalid container");
   if (screen) {

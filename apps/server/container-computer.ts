@@ -1,4 +1,3 @@
-// The Local VM: the bot desktop image (deploy/bot-desktop) in Docker, Podman or Apple container on the person's own computer.
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -119,7 +118,6 @@ export interface ContainerRuntimeStatus {
   daemonUp: boolean;
 }
 
-/** Inspects only the host runtime: never opens a container. */
 export async function containerRuntimeStatus(
   runner: CommandRunner = sh,
   platform: NodeJS.Platform = process.platform,
@@ -173,7 +171,6 @@ export interface ContainerComputerStatus {
   desktop_error: string | null;
   started_at?: string | null;
   stopped_at?: string | null;
-  /** False on a desktop from before the shared image: its browser is not the new one's, so its sign-ins stay behind. */
   keepsSignIns: boolean;
   /** A stopped desktop whose only problem is that it is stopped. */
   resumable: boolean;
@@ -274,7 +271,6 @@ function existingContainerProblem(status: ContainerComputerStatus): string | nul
   return null;
 }
 
-/** Ownership ignores the image version, so an older container stays removable. */
 function containerOwnershipLabelsMatch(
   labels: Record<string, string> | undefined,
   target: LocalVmTarget,
@@ -636,7 +632,6 @@ export function containerRunArgs(
     runtime === "podman"
       ? `type=bind,source=${target.workspaceDir},target=${VM_WORKSPACE_GUEST},relabel=private`
       : `type=bind,source=${target.workspaceDir},target=${VM_WORKSPACE_GUEST}`,
-    // no firewall of its own, and the computer's own name servers
     "-e",
     "DUSK_MODE=free",
     "-e",
@@ -661,7 +656,6 @@ function pullArgs(runtime: Runtime): string[] {
   return [...(runtime === "container" ? ["image"] : []), "pull", BOT_DESKTOP_IMAGE];
 }
 
-/** Makes the new desktop beside the old one, which comes back as it was when the new one can't start. */
 async function replaceContainer(runtime: Runtime, runner: CommandRunner, target: LocalVmTarget, running: boolean): Promise<void> {
   const aside = `${target.containerName}-old`;
   await runner(runtime, ["rm", "-f", aside], 2 * 60_000).catch(() => {});
@@ -871,11 +865,10 @@ export async function containerExec(
   return { exitCode: result.code, stdout: result.stdout, stderr: result.stderr, timedOut: stopped === "timeout", ...(stopped ? { stopped } : {}) };
 }
 
-/** agent-desktop on a running Local VM. */
 export function localVmDesktop(runtime: Runtime, target: LocalVmTarget, startedAt: string | null | undefined): AwakeComputer {
   const { command, args } = resolveCliSpawn(runtime, desktopProgramOn(target.containerName, undefined, ["-i"]));
   return {
-    id: [runtime, target.containerName, startedAt].join(" "),
+    runId: [runtime, target.containerName, startedAt].join(" "),
     program: {
       command,
       args,

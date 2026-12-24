@@ -1,6 +1,5 @@
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 
-/** A call that changes nothing, for "whose computer answers, and may this turn use it". */
 export const LOOK = { name: "desktop_observe", arguments: { command: "list-windows" } };
 
 type MountedEnv = Record<string, string> | Array<{ name: string; value: string }>;

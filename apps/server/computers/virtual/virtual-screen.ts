@@ -17,8 +17,7 @@ function placeOf(screen: IndependentScreenTarget | undefined): Record<string, st
   };
 }
 
-/** omb-screen stops what carries these with the screen, so nothing a bot opened is left for the next bot on it. */
-const ownedBy = (screen: IndependentScreenTarget): Record<string, string> => ({
+const endsWithScreen = (screen: IndependentScreenTarget): Record<string, string> => ({
   DUSK_SCREEN_MANAGED: "1",
   DUSK_SCREEN_DISPLAY: String(screen.display),
   DUSK_SCREEN_BOT_HASH: screen.botHash,
@@ -37,14 +36,12 @@ const agentDesktop = (screen: IndependentScreenTarget | undefined): Record<strin
 const exec = (container: string, env: Record<string, string>, command: string[], options: string[]) =>
   ["exec", ...options, "-u", "cua", ...Object.entries(env).flatMap(([name, value]) => ["-e", `${name}=${value}`]), container, ...command];
 
-/** A command on one screen of a virtual computer, as its desktop user. */
 export function onScreen(container: string, screen: IndependentScreenTarget | undefined, command: string[], options: string[] = []): string[] {
   return exec(container, placeOf(screen), command, options);
 }
 
-/** agent-desktop on one screen; what it starts ends with that screen. */
 export function desktopProgramOn(container: string, screen: IndependentScreenTarget | undefined, options: string[] = []): string[] {
-  return exec(container, { ...placeOf(screen), ...agentDesktop(screen), ...(screen ? ownedBy(screen) : {}) }, [DESKTOP_PROGRAM], options);
+  return exec(container, { ...placeOf(screen), ...agentDesktop(screen), ...(screen ? endsWithScreen(screen) : {}) }, [DESKTOP_PROGRAM], options);
 }
 
 export function forgetSessionOn(container: string, screen: IndependentScreenTarget | undefined, session: string): string[] {
@@ -54,7 +51,6 @@ export function forgetSessionOn(container: string, screen: IndependentScreenTarg
 const PROBE = `timeout "$1" sh -c 'until [ -S /tmp/.X11-unix/X1 ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; do sleep 0.05; done' || { echo "its screen did not start" >&2; exit 1; }
 exec "$2" list-windows >&2`;
 
-/** Waits up to `waitMs` for the first screen, then asks agent-desktop for its windows; fails with what was wrong. */
 export function desktopProbeOn(container: string, waitMs = 0): string[] {
   const seconds = (Math.max(100, waitMs) / 1_000).toFixed(1);
   return exec(container, { ...placeOf(undefined), ...agentDesktop(undefined) }, ["sh", "-c", PROBE, "tako-probe", seconds, DESKTOP_PROGRAM], []);
@@ -68,7 +64,6 @@ output = io.BytesIO()
 image.convert("RGB").save(output, format="JPEG", quality=70)
 sys.stdout.write(base64.b64encode(output.getvalue()).decode("ascii"))`;
 
-/** A small picture of one screen, as base64 JPEG on stdout. */
 export function desktopPictureOn(container: string, screen: IndependentScreenTarget | undefined): string[] {
   return onScreen(container, screen, ["/usr/bin/python3", "-I", "-c", PICTURE]);
 }

@@ -73,7 +73,7 @@ export async function vpsBoxChrome() { return null; }
 export function vpsDesktop(alias, { containerId }) {
   const ownerId = Object.keys(read().containers ?? {}).find((owner) => containerIdOf(owner) === containerId);
   return {
-    id: `${alias} ${containerId}`,
+    runId: `${alias} ${containerId}`,
     program: {
       command: process.execPath, args: [fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta.url)), alias, ownerId],
       env: process.env, realMouse: 'always', sessionName: 'tako', forget: () => {},

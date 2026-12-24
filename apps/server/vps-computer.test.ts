@@ -111,7 +111,6 @@ function fixture({
   restartPolicyName?: string;
   hostConfig?: Record<string, unknown>;
   cgroupnsMode?: string;
-  /** false: made before the home volume, so its files are inside the container */
   keepsFiles?: boolean;
   imageLabelsMatch?: boolean;
   environmentId?: string | null;
@@ -657,8 +656,8 @@ describe("VPS computer", () => {
     expect(computer.program.command).toBe("ssh");
     expect(args.slice(0, 6)).toEqual(["-H", "ssh://production-vps", "exec", "-i", "-u", "cua"]);
     expect(args.slice(-2)).toEqual([CONTAINER_ID, "/usr/local/libexec/duskbot/agent-desktop"]);
-    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T00:00:00Z" }, null).id).toBe(computer.id);
-    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T01:00:00Z" }, null).id).not.toBe(computer.id);
+    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T00:00:00Z" }, null).runId).toBe(computer.runId);
+    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID, startedAt: "2026-11-01T01:00:00Z" }, null).runId).not.toBe(computer.runId);
     expect(() => vpsDesktop("production-vps", { containerId: "not a container" }, null)).toThrow(/identity/);
   });
 
@@ -1168,7 +1167,6 @@ describe("VPS computer", () => {
         return fake.runner(args, options);
       };
       const first = vpsComputerAction("provision", CONFIG, BOT_ID, slowRunner);
-      // let the first action reach its (gated) docker pull
       await vi.advanceTimersByTimeAsync(0);
       const second = vpsComputerAction(action, CONFIG, BOT_ID, slowRunner);
       const rejection = expect(second).rejects.toThrow(/being prepared/);
@@ -1288,7 +1286,7 @@ describe("independent screen transport", () => {
     const computer = vpsDesktop("production-vps", { containerId: CONTAINER_ID }, null, screen);
     expect(boxDockerArgs(computer.program.args)).toEqual(expect.arrayContaining(own));
     const nextHolder = { containerId: CONTAINER_ID, target: independentScreenTarget("screen-bot", 21) };
-    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID }, null, nextHolder).id).not.toBe(computer.id);
+    expect(vpsDesktop("production-vps", { containerId: CONTAINER_ID }, null, nextHolder).runId).not.toBe(computer.runId);
     const fake = fixture();
     await vpsComputerScreenshot(CONFIG, BOT_ID, fake.runner, screen);
     expect(fake.calls.find(({ args }) => takesPicture(args))!.args).toEqual(expect.arrayContaining(own));

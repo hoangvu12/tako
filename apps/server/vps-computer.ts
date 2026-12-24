@@ -5,7 +5,6 @@ import { ensureVpsScreenBrowser } from "./vps-browser-ready.ts";
 import { isManagedScreenViewerPort } from "./shared-desktop-screens.ts";
 import { boxChromes, desktopTunnels, evictVpsBoxChrome, NATIVE_VIEWER_LIFETIME_MS, REMOTE_VIEWER_GRACE_MS, requireLiveScreen, screenKey, stopDesktopTunnel, type VpsScreenConnection } from "./vps-connections.ts";
 export { closeVpsScreenConnections, closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, vpsDesktopConnection, type VpsScreenConnection } from "./vps-connections.ts";
-// BYO Linux VPS: Docker's SSH transport reaches the user's daemon; one desktop container per bot.
 import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 
@@ -136,9 +135,7 @@ export interface VpsComputerStatus {
   container_id: string | null;
   container_started_at?: string;
   image_id: string | null;
-  /** False on a desktop from before the home volume: its files are inside the container and end with it. */
   keepsFiles: boolean;
-  /** A desktop Tako made from an older image, otherwise safe: it is replaced on its home volume by itself. */
   outdated?: boolean;
   /** That replacement is under way. */
   updating?: boolean;
@@ -297,7 +294,6 @@ async function computeVpsComputerStatus(
   cfg: AppConfig,
   botId: string,
   runner: VpsCommandRunner,
-  /** `probe: false` doesn't ask the desktop itself (its picture needs no answer), leaving desktopReady false. */
   options: { reuseProbeWithinMs?: number; probe?: boolean } = {},
 ): Promise<VpsComputerStatus> {
   const alias = vpsSshAlias(cfg);
@@ -626,13 +622,10 @@ export async function listManagedVpsComputers(
   return { configured: true, available: scans.every((scan) => scan.available), vpsAliases: scanning, problem, instances };
 }
 
-/** Ownership labels every managed VPS container carries. */
 function vpsOwnershipLabels(containerName: string): string[] {
   return [`${VPS_MANAGED_LABEL}=1`, `${VPS_CONTAINER_LABEL}=${containerName}`, `${VPS_ENVIRONMENT_LABEL}=${vpsEnvironmentId()}`, `${VPS_VIEWER_LABEL}=${VIEWER_VERSION}`];
 }
 
-/** A desktop Tako made, safe in every way but made from another image: replacing it on its home volume keeps its saved
- * files and sign-ins, so it happens by itself. */
 export function vpsDesktopReplaceable(status: Pick<VpsComputerStatus, "keepsFiles" | "managed" | "container" | "imageMatches" | "network" | "mounts" | "security">): boolean {
   return status.keepsFiles && status.managed && status.container !== "missing" && !status.imageMatches &&
     status.network === "private" && status.mounts === "none" && status.security === "hardened";
@@ -643,7 +636,6 @@ export function previousDesktopName(containerName: string): string {
   return `${containerName}-previous`;
 }
 
-/** The ownership labels are the only gate for ending a container: an unsafe or older one must be endable too. */
 function requireManaged(status: VpsComputerStatus): void {
   if (!status.managed) {
     throw Object.assign(new Error("The VPS container name is occupied by a container Tako did not create: remove it on the VPS yourself"), { status: 409 });
@@ -907,7 +899,6 @@ export async function vpsComputerAction(
       invalidateVpsStatus(key);
     }
   };
-  // fetched before the update takes the lock: the old desktop's own state stays readable during the download
   if (action === "update") await prefetchUpdateImage(cfg, botId, alias, guardedRunner);
   // a wake behind the background update waits for it (only the swap, seconds), then starts the new desktop
   const updating = pendingUpdates.get(key);
@@ -926,11 +917,6 @@ async function prefetchUpdateImage(cfg: AppConfig, botId: string, alias: string,
   await fetchBotDesktopImage((args, timeoutMs) => runner(vpsDockerArgs(alias, args), { timeoutMs: timeoutMs ?? 2 * 60_000 }), alias);
 }
 
-/**
- * Swaps an outdated bot desktop for one from the current image on the same home volume. The new image is pulled (or built)
- * first, while the old desktop is untouched; only then is the old one stopped and set aside under another name. If the new
- * one does not come up the old one is put back as it was, so a failed update loses nothing and is tried again later.
- */
 export async function replaceOutdatedDesktop(
   before: Pick<VpsComputerStatus, "container_name" | "container" | "sshAlias">,
   containerRef: string,
@@ -1005,7 +991,6 @@ export async function vpsComputerJoin(
   runner: VpsCommandRunner = defaultRunner,
   remoteViewer = false,
   screen?: VpsScreenConnection,
-  /** Only the picture: a computer still waking opens its viewer once the container runs, before its desktop answers. */
   picture = false,
 ): Promise<{ joinUrl: string; state: "running" }> {
   cfg = snapshotVpsConfig(cfg);
@@ -1099,12 +1084,11 @@ export async function vpsBoxChrome(cfg: AppConfig, botId: string, expectedContai
   return relay.url;
 }
 
-/** agent-desktop on one screen of a running VPS computer, for the computer calls of the turn that holds `sshConfig`. */
 export function vpsDesktop(alias: string, computer: { containerId: string; startedAt?: string }, sshConfig: string | null, screen?: VpsScreenConnection): AwakeComputer {
   if (!CONTAINER_ID.test(computer.containerId)) throw new Error("invalid VPS computer identity");
   const on = (args: string[]) => vpsDockerArgs(alias, args);
   return {
-    id: [alias, computer.containerId, computer.startedAt, screen?.target.generation].join(" "),
+    runId: [alias, computer.containerId, computer.startedAt, screen?.target.generation].join(" "),
     program: {
       ...vpsDockerCommand(on(desktopProgramOn(computer.containerId, screen?.target, ["-i"])), sshConfig),
       env: dockerEnv(),

@@ -1,4 +1,4 @@
-// The bot computer (deploy/bot-desktop): a Debian desktop with agent-desktop and Chromium, in one of two boxes.
+// The bot computer (deploy/bot-desktop) runs in one of two boxes:
 //   free    the host fences the box's network (deploy/bot-desktop/host-fence.sh) and gVisor or user-namespace remapping
 //           guards the kernel, so the bot gets sudo and a writable, persistent root: apt, servers, anything, inside.
 //   strict  the host has neither: the box fences itself, the root is read-only and sudo is inert (no_new_privs).
@@ -174,7 +174,6 @@ export interface DockerHardeningConfig {
 
 const unsafeOption = (config: DockerHardeningConfig) => (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
 
-/** The isolation every bot desktop keeps, whichever computer it runs on. */
 export function dockerSecurityIsHardened(config: DockerHardeningConfig | undefined): boolean {
   if (!config) return false;
   const capDrop = (config.CapDrop ?? []).map((cap) => cap.toLowerCase());
@@ -258,7 +257,6 @@ interface BotDesktopPreparation {
 
 const pendingPreparations = new Map<string, Promise<BotDesktopPreparation>>();
 
-/** "unchanged": a desktop from an older image could not be replaced and is as it was. */
 export type BotDesktopProgress = "pulling" | "building" | "strict" | "unchanged";
 
 /**

@@ -14,16 +14,13 @@ const LOOK_FIRST = "Part of it may have happened: look at the screen before you 
 const STILL_STARTING = "The computer is still starting. Call the tool again in a moment; nothing ran yet.";
 
 export interface AwakeComputer {
-  /** Another one after the desktop restarted or the bot got another screen, where an older session is gone. */
-  id: string;
+  runId: string;
   program: DesktopProgram;
 }
 
 export interface VirtualTurn {
   awake(): AwakeComputer | null;
-  /** Wakes the computer, or joins its wake. */
   wake(): Promise<AwakeComputer>;
-  /** Where the bot's mouse is on that screen, for whoever watches it. */
   pointed(pointer: BotPointer): void;
 }
 
@@ -48,7 +45,6 @@ function within<T>(work: Promise<T>, deadline: number, signal?: AbortSignal): Pr
   });
 }
 
-/** What an engine mounts as its computer: the harness proxy, holding only the turn's capability. */
 export function computerServerSpec(token: string, port: number) {
   return {
     command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "computer"], platform: "linux" as const,
@@ -56,7 +52,6 @@ export function computerServerSpec(token: string, port: number) {
   };
 }
 
-/** The bots' own computers (a cloud computer, a team's, a Local VM) as the target of a turn's computer calls. */
 export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { budgetMs?: number } = {}) {
   const turns = new Map<string, OpenTurn>();
   const sessions = new Map<string, { session: DesktopSession; idle: NodeJS.Timeout }>();
@@ -121,7 +116,7 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     if ("whyNot" in start) return inWords(start.whyNot);
     const { computer } = start;
     if (turnOf(owner) !== open) return inWords("This turn ended before the computer was ready, so nothing ran.");
-    const key = `${owner.threadId}:${computer.id}`;
+    const key = `${owner.threadId}:${computer.runId}`;
     const session = sessionFor(key, computer.program);
     try {
       const limit = AbortSignal.any([signal, AbortSignal.timeout(CALL_LIMIT_MS)]);
@@ -147,7 +142,6 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     asleep(owner: TurnOwner): boolean {
       return turnOf(owner)?.turn.awake() === null;
     },
-    /** Starts the turn's computer when it sleeps, or joins its start: why a call can't run on it yet, or null. */
     async whyNotAwake(owner: TurnOwner, signal: AbortSignal): Promise<string | null> {
       const open = turnOf(owner);
       if (!open) return null;

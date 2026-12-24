@@ -327,7 +327,6 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
   const h = await harness({ screens: true });
   let viewer: WebSocket | undefined;
   const calls = () => readFileSync(h.vps.calls, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
-  /** The screen the last computer call was made on, as the desktop's program was told it. */
   const lastScreen = () => {
     const args = calls().filter(call => call.includes("mcp")).at(-1)!;
     const told = Object.fromEntries(args.flatMap((arg, i) => args[i - 1] === "-e" ? [arg.split(/=(.*)/s).slice(0, 2)] : [])) as Record<string, string>;
