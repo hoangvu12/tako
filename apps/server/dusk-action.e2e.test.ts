@@ -202,10 +202,11 @@ describe("tako_action", () => {
       expect(await openCard()).toBeUndefined();
     }, 120_000);
 
-    it("from the picture the person just sent", async () => {
+    it("from the newest picture the person sent", async () => {
       const here = await newBot("Sitter"), picture = png(80);
-      const { path } = await (await fetch(`${serverA.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png" }, body: new Uint8Array(picture) })).json() as { path: string };
-      await duskBotTurn("T44-SENT", [setAvatar({ id: here, lastChatImage: true })], `use this one.\n\n<attached-image path="${path}" />`);
+      const [older, newer] = await Promise.all([png(72), picture].map(async (bytes) =>
+        (await (await fetch(`${serverA.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png" }, body: new Uint8Array(bytes) })).json() as { path: string }).path));
+      await duskBotTurn("T44-SENT", [setAvatar({ id: here, lastChatImage: true })], `use the last one.\n\n<attached-image path="${older}" />\n<attached-image path="${newer}" />`);
       expect(await pictureOf(serverA, here)).toEqual({ crop: "circle", bytes: picture });
     }, 120_000);
 
