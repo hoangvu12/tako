@@ -111,7 +111,8 @@ describe("asking a bot about the app's skills, for bots here and on another Devi
     expect(listed!.text).toContain("- pdf (on for Lead; newer in Claude Code)");
 
     await ask("update my skills", [{ action: "update" }]);
-    expect((await list(deviceA)).map((skill) => [skill.name, skill.description, skill.update])).toEqual([
+    const afterUpdate: AppSkillWire[] = (await api(deviceA, "GET", "/api/app-skills?updates=now")).skills;
+    expect(afterUpdate.map((skill) => [skill.name, skill.description, skill.update])).toEqual([
       ["changelog", "Writes a short changelog.", undefined], ["packing", "Packs a bag.", undefined], ["pdf", "Reads and fills in PDFs.", undefined], ["travel", "Does travel.", undefined]]);
 
     await ask("change my travel skill so it also checks prices", [{ tool: "skill_manage", action: "update", skill_name: "travel", skill_md: skillMd("travel", "Plans trips and checks prices."), source: "conversation" }]);

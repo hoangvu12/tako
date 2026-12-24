@@ -33,7 +33,7 @@ export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSk
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (path === "/api/app-skills" && method === "GET") {
       skills.takeInFolderSkills();
-      const updates = await imports.updates();
+      const updates = url.searchParams.get("updates") === "now" ? await imports.updates() : imports.knownUpdates();
       return json(res, 200, {
         skills: appSkills().map((skill) => ({ ...appSkillWire(skill), ...(updates.has(skill.id) ? { update: updates.get(skill.id) } : {}) })),
         shared: shared(),
