@@ -5,7 +5,9 @@ import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
 
 export type ComputerRefusal = "ask" | "never" | "stopped" | ComputerUnavailable;
-type ComputerTrouble = Exclude<ComputerRefusal, "ask" | "never">;
+/** `cut`: the call ended early and part of it may have happened, since the person stopped it there or the device went away. */
+export interface DeviceAnswer extends ToolResult { cut?: "stopped" | "lost" }
+type ComputerTrouble = Exclude<ComputerRefusal, "ask" | "never"> | "lost";
 
 export interface DeviceCall {
   chat: string;
@@ -17,7 +19,7 @@ export interface DeviceCall {
 
 /** A device runs a call or refuses it; a refused call never ran. */
 export interface DeviceControl {
-  call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<ToolResult | { refused: ComputerRefusal }>;
+  call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<DeviceAnswer | { refused: ComputerRefusal }>;
   allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
   view(deviceId: string): Promise<ComputerUseView>;
   change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
@@ -31,7 +33,7 @@ export interface DeviceComputersDeps {
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
-  /** Tells the person why the computer can't be used, once per turn and reason. */
+  /** Tells the person why the bot can't go on there, once per turn and reason. */
   trouble(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
   waitMs?: number;
 }
@@ -39,10 +41,9 @@ export interface DeviceComputersDeps {
 const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
 const SAID_NO = "The person said no to using this computer, so nothing ran.";
 
-function inWords(refusal: Exclude<ComputerRefusal, "ask">, name: string): string {
+export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | "stopped">, name: string): string {
   switch (refusal) {
     case "never": return `The person doesn't let you use ${name}, so nothing ran.`;
-    case "stopped": return `The person stopped you on ${name}. Nothing more runs there in this turn.`;
     case "locked": return `${name} is locked, so nothing ran.`;
     case "offline": return `${name} is offline, so nothing ran.`;
     case "no-app": return `The Tako app isn't open on ${name}, so nothing ran.`;
@@ -76,13 +77,16 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     deps.changed(entry.turn, { ...entry.computer, watch });
   }
 
+  function tellOnce({ turn, computer, troubles }: OpenTurn, trouble: ComputerTrouble): void {
+    if (troubles.has(trouble) || (trouble === "offline" && troubles.has("lost"))) return;
+    troubles.add(trouble);
+    deps.trouble(turn, computer.name, trouble);
+  }
+
   function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
     if (refusal === "ask") return refuse(STILL_ASKING);
-    if (refusal !== "never" && !entry.troubles.has(refusal)) {
-      entry.troubles.add(refusal);
-      deps.trouble(entry.turn, entry.computer.name, refusal);
-    }
-    return refuse(inWords(refusal, entry.computer.name));
+    if (refusal !== "never") tellOnce(entry, refusal);
+    return refuse(refusal === "stopped" ? `The person stopped you on ${entry.computer.name}. Nothing more runs there in this turn.` : whyNotUsed(refusal, entry.computer.name));
   }
 
   /** A yes is used up once the device has it: whoever takes it back there later is asked again. A no counts for the turn. */
@@ -116,7 +120,9 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     }
     if ("refused" in answer) return refused(entry, answer.refused);
     noteUse(entry, name);
-    return answer;
+    const { cut, ...result } = answer;
+    if (cut) tellOnce(entry, cut);
+    return result;
   }
 
   return {

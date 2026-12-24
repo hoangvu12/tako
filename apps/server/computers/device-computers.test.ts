@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { ComputerAnswer, ComputerMay } from "../../../packages/shared/computer-use.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
-import { createDeviceComputers, type ComputerRefusal, type DeviceCall } from "./device-computers.ts";
+import { createDeviceComputers, type ComputerRefusal, type DeviceAnswer, type DeviceCall } from "./device-computers.ts";
 
 const TURN = { botId: "miso", threadId: "chat", generation: "one" };
 const done: ToolResult = { content: [{ type: "text", text: "done" }] };
@@ -15,6 +15,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
   const troubles: string[] = [];
   let may: ComputerMay | "chat" = "ask";
   let refusal: ComputerRefusal | null = null;
+  let cut: DeviceAnswer["cut"];
   let questions = 0;
   let answer: (said: ComputerAnswer) => void = () => {};
   const computers = createDeviceComputers({
@@ -22,7 +23,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
       call: async (_deviceId, call) => {
         if (refusal ?? may === "ask") return { refused: refusal ?? "ask" };
         ran.push(call);
-        return done;
+        return cut ? { ...done, cut } : done;
       },
       allow: async (_deviceId, _botId, _chat, said) => { may = said; },
       turnOver: (deviceId, turn) => { over.push([deviceId, turn]); },
@@ -45,6 +46,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
     answer: (said: ComputerAnswer) => answer(said),
     set: (next: ComputerMay) => { may = next; },
     refuse: (next: ComputerRefusal | null) => { refusal = next; },
+    cut: (next: DeviceAnswer["cut"]) => { cut = next; },
     use: (tool = "desktop_act") => computers.target(TURN)!.call(tool, { command: "click" }, new AbortController().signal),
   };
 }
@@ -102,6 +104,15 @@ describe("a bot on one of the person's own computers", () => {
     pc.computers.open(TURN, "pc");
     await pc.use();
     expect(pc.troubles).toHaveLength(3);
+  });
+
+  it.each([["stopped", "stopped"], ["lost", "offline"]] as const)("tells the person once that a running call was cut off (%s), also when the bot tries again, and keeps that from the bot", async (how, after) => {
+    const pc = studioPc(["chat"]);
+    pc.cut(how);
+    expect(await pc.use()).toEqual(done);
+    pc.refuse(after);
+    await pc.use();
+    expect(pc.troubles).toEqual([`chat: Studio PC ${how}`]);
   });
 
   it("tells the person nothing about their own no", async () => {

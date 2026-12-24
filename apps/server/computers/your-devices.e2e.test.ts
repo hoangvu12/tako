@@ -77,6 +77,7 @@ async function call(computer: Computer, tool: { name: string; arguments: object 
 }
 const done = { text: '{"ok":true,"data":{}}', failed: false };
 const refused = (text: string) => ({ text, failed: true });
+const troubles = async (bot: Bot) => (await threadOf(bot)).flatMap(({ event }) => event?.kind === "computer" ? [event] : []);
 const threadOf = async (bot: Bot): Promise<WireMessage[]> => (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages;
 const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
 
@@ -152,6 +153,21 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
+  it("says in the chat, once, that the person stopped it there during a call", async () => {
+    const bot = await botOn(desk, "Jo");
+    const computer = await turn(bot, "Wait for the scan on my computer");
+    const waiting = call(computer, WAIT);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    pressStop(desk);
+    expect(await waiting).toEqual(refused("The person stopped you on this computer during this call. Part of it may have happened. Nothing more runs there in this turn."));
+    const line = { kind: "computer", state: "stopped", name: "desktop-d" };
+    expect(await troubles(bot)).toEqual([line]);
+    await call(computer, CLICK);
+    expect(await troubles(bot)).toEqual([line]);
+    await endTurn(bot);
+  });
+
   it("ends what it is doing there when its turn is stopped at home", async () => {
     const bot = await botOn(desk, "Cy");
     const computer = await turn(bot, "Wait for the download on my computer");
@@ -215,7 +231,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const computer = await turn(bot, "Close the window");
     writeFileSync(app(desk, "locked"), "");
     expect(await call(computer, CLICK)).toEqual(refused("desktop-d is locked, so nothing ran."));
-    expect((await threadOf(bot)).map(({ event }) => event).filter(Boolean)).toEqual([{ kind: "computer", state: "locked", name: "desktop-d" }]);
+    expect(await troubles(bot)).toEqual([{ kind: "computer", state: "locked", name: "desktop-d" }]);
     expect((await api(home, "GET", `computer-use/${desk.id}`)).body.unavailable).toBe("locked");
     rmSync(app(desk, "locked"));
     await endTurn(bot);
@@ -236,11 +252,18 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it("is told when that device is offline", async () => {
+  it("is told when that device goes away during a call and stays offline, and the chat says it once", async () => {
     const bot = await botOn(desk, "Gus");
     const computer = await turn(bot, "Look at the report on my computer");
+    const waiting = call(computer, WAIT);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
     await desk.stop();
+    expect((await waiting).text).toContain("Part of it may have happened: check before you repeat it.");
+    const line = { kind: "computer", state: "lost", name: "desktop-d" };
+    expect(await troubles(bot)).toEqual([line]);
     expect(await call(computer, CLICK)).toEqual(refused("desktop-d is offline, so nothing ran."));
+    expect(await troubles(bot)).toEqual([line]);
     expect((await api(home, "GET", `computer-use/${desk.id}`)).body).toEqual({ unavailable: "offline", bots: [] });
     await endTurn(bot);
   });

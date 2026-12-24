@@ -66,7 +66,7 @@ describe("a call in the browser the person has open", () => {
     const call = control.call("pc", OPEN, signal);
     await running;
     cancelDebugging(["letters"]);
-    expect(await call).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("The person stopped you on this computer") }] });
+    expect(await call).toMatchObject({ isError: true, cut: "stopped", content: [{ text: expect.stringContaining("The person stopped you on this computer") }] });
     expect(await control.call("pc", OPEN, signal)).toEqual({ refused: "stopped" });
     expect(await control.call("pc", { ...OPEN, turn: "turn-2" }, signal)).toEqual({ refused: "ask" });
     await expect.poll(() => told).toEqual([{ begin: "letters", real: false }, { tabsClosed: "letters" }, "end", { done: "letters" }]);
