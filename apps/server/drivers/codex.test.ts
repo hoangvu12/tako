@@ -4229,12 +4229,23 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       const second = await turn("t-warm", { system: "You are Renamed.", resumeCursor: "codex-thread-1" });
       expect(second.seen.pid).toBe(first.seen.pid);
       expect(second.seen.calls.map((call) => call.method)).toEqual([
-        "initialize", "initialized", "config/read", "thread/start", "turn/start", "config/read", "thread/inject_items", "turn/start",
+        "initialize", "initialized", "config/read", "thread/start", "turn/start", "config/read", "thread/inject_items", "skills/list", "turn/start",
       ]);
       expect(JSON.stringify(second.seen.calls.find((call) => call.method === "thread/inject_items")?.params)).toContain("You are Renamed.");
       // The thread's running total grew to 14/6/8: the turn reports only its own share.
       expect(second.completed).toMatchObject({ ok: true, usage: { input: 7, output: 3, cachedInput: 4 } });
       expect(recorder.events.filter((event) => event.type === "session.started")).toHaveLength(2);
+    });
+
+    it("looks at the bot's skills again before the thread's next message, also where they are linked outside its folder", async () => {
+      await create({ mode: "resume" });
+      process.env.FAKE_CODEX_DUMP = join(scratch, "warm-skills.json");
+      const input = { cwd: scratch, ownSkills: { folders: [], linkedIn: "/linked" } };
+      await turn("t-warm-skills", input);
+      const { seen } = await turn("t-warm-skills", { ...input, resumeCursor: "codex-thread-1" });
+      const roots = { method: "skills/extraRoots/set", params: { extraRoots: [join("/linked", ".agents", "skills")] } };
+      expect(seen.calls.filter((call) => call.method.startsWith("skills/"))).toEqual([roots, roots, { method: "skills/list", params: { cwds: [scratch], forceReload: true } }]);
+      expect(seen.calls.at(-1)?.method).toBe("turn/start");
     });
 
     it("retires an idle app-server once the Codex CLI reports a new version", async () => {

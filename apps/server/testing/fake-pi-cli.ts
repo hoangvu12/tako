@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Fake of the pi coding agent's `--mode rpc --no-session` stdio surface for pi.ts tests. Env knobs:
+// Fake of the pi coding agent's `--mode rpc` stdio surface for pi.ts tests. As in Pi 1.11.0, only get_state names the
+// session's file, and with --no-session there is none. Env knobs:
 //   FAKE_PI_MODE  happy (default) | tooluse | priced | priced-stop | permission | confirm | interleave | question-select | question-input
 //     | turn-error | no-models | exit-early | compaction | compaction-recovery
 //     | compaction-recovery-upstream | prompt-reject | omp-chunk
@@ -374,7 +375,7 @@ function handle(cmd: any) {
     case "get_state":
       send({ type: "response", command: "get_state", success: true, data: {
         model: null, thinkingLevel: "off", isStreaming: false, isCompacting: false,
-        steeringMode: "one-at-a-time", followUpMode: "one-at-a-time", sessionFile: currentSessionFile,
+        steeringMode: "one-at-a-time", followUpMode: "one-at-a-time", ...(currentSessionFile ? { sessionFile: currentSessionFile } : {}),
         sessionId: `s-${sessionCounter}`, autoCompactionEnabled: true, messageCount: 0, pendingMessageCount: 0,
       } });
       return;
@@ -384,8 +385,8 @@ function handle(cmd: any) {
         return;
       }
       sessionCounter += 1;
-      currentSessionFile = `/fake/pi-session-${sessionCounter}.json`;
-      const sessionReply = { type: "response", command: "new_session", success: true, data: { sessionId: `s-${sessionCounter}`, sessionFile: currentSessionFile } };
+      if (!argv.includes("--no-session")) currentSessionFile = `/fake/pi-session-${sessionCounter}.json`;
+      const sessionReply = { type: "response", command: "new_session", success: true, data: { cancelled: false } };
       if (mode !== "session-slow") {
         send(sessionReply);
         return;
@@ -401,7 +402,7 @@ function handle(cmd: any) {
         return;
       }
       currentSessionFile = cmd.sessionPath ?? currentSessionFile;
-      send({ type: "response", command: "switch_session", success: true, data: { sessionId: "s-resumed", sessionFile: currentSessionFile } });
+      send({ type: "response", command: "switch_session", success: true, data: { cancelled: false } });
       return;
     case "set_model": {
       if (process.env.FAKE_PI_DUMP) {

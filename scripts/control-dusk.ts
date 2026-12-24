@@ -243,6 +243,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN = parentEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN;
     childEnv.DUSK_DESKTOP_PARENT = "1";
   }
+  if (parentEnv.DUSK_ALLOW_REAL_ENGINES === "1") childEnv.DUSK_ALLOW_REAL_ENGINES = "1";
   const worker = process.env.VITEST_POOL_ID;
   if (worker && /^\d+$/.test(worker)) childEnv.DUSK_SERVER_COMPILE_CACHE = join(ROOT, "node_modules", ".cache", "dusk-server", worker);
   return childEnv;
@@ -274,7 +275,7 @@ export async function launchVerificationServer(
   localVm?: { binDir: string; host: string; sshKey: string; staticDir: string },
   browser?: { binaryPath: string; executablePath: string },
   room?: { scripted: boolean },
-  /** Optional repository-owned fake providers for multi-engine setup checks. */
+  /** Optional repository-owned fake providers for multi-engine setup checks. DUSK_TEST_INSTANCES, as JSON, adds or replaces instances. */
   extraProviders: Array<"codex" | "cline" | "copilot" | "customAcp" | "cursorLogin" | "hermes"> = [],
   /** Programmatic web UI qualification against the fixture's static server. */
   staticDir?: string,
@@ -356,6 +357,7 @@ export async function launchVerificationServer(
         config: { cli: FAKE_CLI },
         ...(room?.scripted ? { environment: { FAKE_CLAUDE_ROOM_PLAN: join(dataDir, "room-plan.json") } } : {}),
       },
+      ...JSON.parse(parentEnv.DUSK_TEST_INSTANCES ?? "{}"),
     },
   }, null, 2));
 

@@ -15,6 +15,7 @@ import { acpModelCatalog } from "./model-catalog.ts";
 import { DeviceAuthController, type DeviceSignIn } from "../device-auth.ts";
 import { deletePromptSplitReceipt, promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt } from "../prompt-split.ts";
 import type { PromptSplitReceipt } from "../prompt-split.ts";
+import { takesPluginCopies } from "../../app-skills/plugin-copies.ts";
 import { closedOrKilled, describeSpawnFailure, killCliTree, readOnlyBotFolders, spawnCli } from "../../procs.ts";
 import { runAcpOneShot } from "./background-text.ts";
 import { observeBackground, waitForWake, wakesLater } from "./background-wait.ts";
@@ -76,8 +77,8 @@ import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limi
 /** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
 export interface AcpSupport {
   questionRequests?: Readonly<Record<string, AcpQuestionRequest>>; askTool?: string;
-  /** Verified native catalog parameters, applied before both new and restored sessions. */
-  toolScopeSessionParams?(turn: SendTurnInput, initializeResult: unknown, hasMcp: boolean,
+  /** Applied before both new and restored sessions; with a narrowed tool scope, the verified native catalog too. */
+  sessionParams?(turn: SendTurnInput, initializeResult: unknown, hasMcp: boolean,
     context: { config: AcpConfig; env: Record<string, string | undefined>; cwd: string }): Record<string, unknown>;
   /** Existing native restrictions also participate in scoped session reuse. */
   toolScopeCacheKey?(context: { config: AcpConfig; env: Record<string, string | undefined>; cwd: string }): string;
@@ -1026,7 +1027,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         const parsedScope = parseToolScope(turn.toolScope);
         if (!parsedScope.ok) throw new Error(parsedScope.error);
         turn = { ...turn, toolScope: parsedScope.scope };
-        if (narrowsNativeTools(turn.toolScope) && !support.toolScopeSessionParams) {
+        if (narrowsNativeTools(turn.toolScope) && !support.sessionParams) {
           throw new Error(`${support.displayName}: native tool selection is not supported by this engine. Keep native:* in the selection or choose a supported engine.`);
         }
         const { threadId } = turn;
@@ -1102,7 +1103,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           ? createHash("sha256").update(support.toolScopeCacheKey({ config: turnConfig, env, cwd })).digest("hex") : null;
         const processContract = [launch.command, launch.args ?? [], spawnArgs,
           support.sessionScopedApproval ? null : turnConfig.fullAuto === true, envFingerprint,
-          support.spawnFingerprint?.(spawnEnv, turnConfig) ?? null, readOnlyBotFolders(cwd)];
+          support.spawnFingerprint?.(spawnEnv, turnConfig) ?? null, readOnlyBotFolders(cwd), takesPluginCopies(DRIVER_KIND) ? [] : turn.ownSkills?.folders ?? []];
         const contractKey = JSON.stringify([...processContract, cwd, turn.toolScope ?? null, inheritedScopeFingerprint]);
         const launchModel = support.sessionModelEnv && cliTurn.model && /^[\w.:/-]{1,200}$/u.test(cliTurn.model)
           && catalog.accountModels?.has(cliTurn.model) ? cliTurn.model : undefined;
@@ -1323,8 +1324,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               if (liveSessionId !== null && session.sessionKey === sessionKey && (cursor === null || cursor === liveSessionId)) {
                 break;
               }
-              const selectionParams = narrowsNativeTools(turn.toolScope)
-                ? support.toolScopeSessionParams!(turn, init, mcpServers.length > 0, { config: turnConfig, env, cwd }) : {};
+              const selectionParams = support.sessionParams?.(turn, init, mcpServers.length > 0, { config: turnConfig, env, cwd }) ?? {};
               let loaded = false;
               if (cursor && !remount) {
                 if (cursor !== liveSessionId) session.availableCommands = [];

@@ -1365,6 +1365,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           send({ jsonrpc: "2.0", method: "initialized", params: {} });
           server.initialized = initialized ?? null;
         }
+        if (turn.ownSkills && turn.ownSkills.linkedIn !== turn.cwd) {
+          await request("skills/extraRoots/set", { extraRoots: [join(turn.ownSkills.linkedIn, ".agents", "skills")] });
+        }
         // developerInstructions replaces, rather than appends to, native config.
         let effectiveConfig: unknown;
         try {
@@ -1559,6 +1562,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           ...(promptText ? [{ type: "text" as const, text: promptText }] : []),
           ...await codexImageInputs(turn.images),
         ];
+        if (warmThread) await request("skills/list", { cwds: [turn.cwd ?? homedir()], forceReload: true });
         const startTurn = () => {
           promptSubmitted = true;
           startingNativeTurn = true;

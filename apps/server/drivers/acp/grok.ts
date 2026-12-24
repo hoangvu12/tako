@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parse as parseYaml } from "yaml";
 
-import type { ModelCatalog, ProviderErrorCode } from "../../contracts.ts";
+import { copySkills, skillPlugin } from "../../app-skills/plugin-copies.ts";
+import type { ModelCatalog, ProviderErrorCode, SendTurnInput } from "../../contracts.ts";
 import { harnessHome, splitCliString } from "../../env-path.ts";
 import type { DeviceSignIn } from "../device-auth.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
@@ -433,6 +434,20 @@ export const GROK_ASK_USER_QUESTION: AcpQuestionRequest = {
   },
 };
 
+async function setGrokModel(request: (method: string, params: unknown) => Promise<unknown>, sessionId: string, model: string, toolScope: SendTurnInput["toolScope"]): Promise<void> {
+  if (narrowsNativeTools(toolScope)) {
+    throw new Error("Grok could not confirm the selected model without replacing its tool profile. Start a new conversation or choose a model with a supported Grok profile. No prompt was sent.");
+  }
+  try {
+    await request("session/set_model", { sessionId, modelId: model });
+  } catch (e) {
+    throw new Error(
+      `Grok rejected model "${model}" via session/set_model: ${(e as Error).message}. ` +
+        `Check that grok is current (1.0.6+ supports it) and that this slug exists in ~/.grok/config.toml.`,
+    );
+  }
+}
+
 const support: AcpSupport = {
   driverKind: "grokAgent",
   questionRequests: {
@@ -482,12 +497,13 @@ const support: AcpSupport = {
     "stdio",
   ],
 
-  toolScopeSessionParams: (turn, init, hasMcp, { config, env, cwd }) => {
-    if (!narrowsNativeTools(turn.toolScope)) return {};
+  sessionParams: (turn, init, hasMcp, { config, env, cwd }) => {
+    const plugin = turn.ownSkills ? { pluginDirs: [skillPlugin(turn.threadId)] } : {};
+    if (!narrowsNativeTools(turn.toolScope)) return { _meta: plugin };
     const profile = grokToolScopeProfile(turn.toolScope, init, grokInheritedProfile(config.cli, env, cwd), hasMcp);
       // Changing harnesses after session/new can discard an ACP profile and restore default tools.
     if (turn.model) profile.model = ensureGrokInjectSlug(turn.model, env);
-    return { _meta: { agentProfile: profile } };
+    return { _meta: { ...plugin, agentProfile: profile } };
   },
   toolScopeCacheKey: ({ config, env, cwd }) => JSON.stringify(grokInheritedProfile(config.cli, env, cwd) ?? null),
 
@@ -523,17 +539,11 @@ const support: AcpSupport = {
       }
     }
     // Repeating set_model can rebuild the harness, dropping its MCP catalog, or reject a valid resumed profile.
-    if (!turn.model || currentModelId === turn.model) return;
-    if (narrowsNativeTools(turn.toolScope)) {
-      throw new Error("Grok could not confirm the selected model without replacing its tool profile. Start a new conversation or choose a model with a supported Grok profile. No prompt was sent.");
-    }
-    try {
-      await request("session/set_model", { sessionId, modelId: turn.model });
-    } catch (e) {
-      throw new Error(
-        `Grok rejected model "${turn.model}" via session/set_model: ${(e as Error).message}. ` +
-          `Check that grok is current (1.0.6+ supports it) and that this slug exists in ~/.grok/config.toml.`,
-      );
+    if (turn.model && currentModelId !== turn.model) await setGrokModel(request, sessionId, turn.model, turn.toolScope);
+    // Grok tells its model what a reload changed since the session was opened, so the copies follow only now.
+    if (turn.ownSkills) {
+      await copySkills(turn.threadId, turn.ownSkills.folders);
+      await request("_x.ai/internal/reload_skills", { sessionId, cwd: turn.cwd });
     }
   },
 
