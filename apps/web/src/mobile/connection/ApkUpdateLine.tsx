@@ -23,7 +23,7 @@ export function useNewerApk(enabled: boolean): { version: string; url: string } 
     let active = true;
     void loadLatestFeed().then((feed) => {
       if (!active || !feed?.android || !apkBehind(feed, { version: platform.appVersion })) return;
-      try { if (savedHere().getItem(closedKey(feed.android.version))) return; } catch { /* shown */ }
+      try { if (savedHere().getItem(closedKey(feed.android.version))) return; } catch {}
       setNewer({ version: feed.android.version, url: feed.android.url });
     });
     return () => { active = false; };
@@ -37,7 +37,7 @@ export function ApkUpdateLine({ hidden = false }: { hidden?: boolean }) {
   const [closed, setClosed] = useState(false);
   if (!newer || closed || hidden) return null;
   const close = () => {
-    try { savedHere().setItem(closedKey(newer.version), "1"); } catch { /* shown again next launch */ }
+    try { savedHere().setItem(closedKey(newer.version), "1"); } catch {}
     setClosed(true);
   };
   return (

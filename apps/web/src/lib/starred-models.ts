@@ -27,7 +27,7 @@ let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: 
 
 function snapshot(): readonly string[] {
   let raw: string | null = null;
-  try { raw = savedHere().getItem(STARRED_MODELS_KEY); } catch { /* storage blocked */ }
+  try { raw = savedHere().getItem(STARRED_MODELS_KEY); } catch {}
   if (raw !== cache.raw) cache = { raw, list: parseStarred(raw) };
   return cache.list;
 }

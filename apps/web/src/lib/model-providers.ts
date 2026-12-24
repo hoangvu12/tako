@@ -49,7 +49,7 @@ export function loadProviders(): Promise<ProvidersAnswer> {
   loadingProviders ??= fetchProviders().then((answer) => {
     lastProviders = answer;
     loadedHere = true;
-    try { savedHere().setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch { /* storage full or off */ }
+    try { savedHere().setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch {}
     return answer;
   }).finally(() => { loadingProviders = null; });
   return loadingProviders;

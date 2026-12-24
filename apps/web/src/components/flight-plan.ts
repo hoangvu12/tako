@@ -40,7 +40,7 @@ export function noteRestingBubble(bubble: Rect): void {
   const key = gapKey();
   if (!(gap > 0) || gap > 600 || gap === restGaps.get(key)) return;
   restGaps.set(key, gap);
-  try { savedHere()?.setItem(key, String(Math.round(gap * 10) / 10)); } catch { /* private mode */ }
+  try { savedHere()?.setItem(key, String(Math.round(gap * 10) / 10)); } catch {}
 }
 
 /** How far the list holding `log` still has to scroll to show its end. Its own scroller, never the wrapper that clips the

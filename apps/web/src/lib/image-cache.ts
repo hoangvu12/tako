@@ -106,5 +106,5 @@ export function rememberRenderedSize(key: string, size: MediaSize): void {
   sizes.delete(key);
   sizes.set(key, size);
   while (sizes.size > RENDERED_MAX) sizes.delete(sizes.keys().next().value!);
-  try { savedHere()?.setItem(RENDERED_KEY, JSON.stringify([...sizes])); } catch { /* storage full or blocked: the box is only reserved this session */ }
+  try { savedHere()?.setItem(RENDERED_KEY, JSON.stringify([...sizes])); } catch {}
 }

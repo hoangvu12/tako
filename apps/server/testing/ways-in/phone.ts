@@ -1,8 +1,8 @@
 import type { Answer } from "../../../../packages/shared/ways-in.ts";
-import { pageSources } from "./page-sources.ts";
+import { pageAndPhoneSources } from "./page-sources.ts";
 import { phoneFunctions } from "./phone-functions.ts";
 
-export const phoneWays = (): string[] => phoneFunctions(pageSources());
+export const phoneWays = (): string[] => phoneFunctions(pageAndPhoneSources());
 
 const each = (at: string, answer: Answer, ...names: string[]): Record<string, Answer> => Object.fromEntries(names.map((name) => [`${at}.${name}`, answer]));
 

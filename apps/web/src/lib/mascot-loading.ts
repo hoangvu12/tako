@@ -47,9 +47,9 @@ export function loadingLaunch(now = performance.now(), handed: () => unknown = h
     return launch;
   }
   let last: string | null = null;
-  try { last = savedHere().getItem(LAST_COLOUR); } catch { /* storage off: any colour */ }
+  try { last = savedHere().getItem(LAST_COLOUR); } catch {}
   launch = { start: now, ...pickLoadingLook(last), seen: false };
-  try { savedHere().setItem(LAST_COLOUR, launch.color); } catch { /* storage off */ }
+  try { savedHere().setItem(LAST_COLOUR, launch.color); } catch {}
   return launch;
 }
 

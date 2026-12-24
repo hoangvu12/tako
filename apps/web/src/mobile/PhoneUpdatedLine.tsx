@@ -15,14 +15,14 @@ export function PhoneUpdatedLine() {
   useEffect(() => {
     const updated = updatedThisLaunch("phone", platform.appVersion);
     let said: string | null = null;
-    try { said = savedHere().getItem(RELEASE_KEY); } catch { /* shows the newest only */ }
+    try { said = savedHere().getItem(RELEASE_KEY); } catch {}
     if (!updated && !updateToTell("phone", null, null)) return;
     let active = true;
     void loadReleases({ native: platform.native }).then((all) => {
       const newest = all[0]?.version;
       if (!active || !newest) return;
       const due = updateToTell("phone", updated ? newest : null, said);
-      if (updated) { try { savedHere().setItem(RELEASE_KEY, newest); } catch { /* the next update starts from the same release */ } }
+      if (updated) { try { savedHere().setItem(RELEASE_KEY, newest); } catch {} }
       if (!due) return;
       const releases = notesForUpdate(all, PHONE_AREAS, due.from, due.to);
       if (!releases.length) return;

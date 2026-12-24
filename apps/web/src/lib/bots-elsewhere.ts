@@ -64,7 +64,7 @@ export function placesChosenHere(): boolean {
   try { return savedHere().getItem(CHOSEN) === "1"; } catch { return false; }
 }
 export function choosePlacesHere(): void {
-  try { savedHere().setItem(CHOSEN, "1"); } catch { /* storage off: main keeps it */ }
+  try { savedHere().setItem(CHOSEN, "1"); } catch {}
 }
 
 let macEmpty: ElsewherePlace | null = null;
@@ -95,7 +95,7 @@ export function dismissedPlaces(): string[] {
   } catch { return []; }
 }
 export function dismissPlace(key: string): void {
-  try { savedHere().setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch { /* storage full or off */ }
+  try { savedHere().setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch {}
 }
 
 /** Dev builds, or any build with localStorage "dusk-dev-tools" set to "1"; never a test preview, which renders the app as it

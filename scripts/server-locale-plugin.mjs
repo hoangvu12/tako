@@ -1,6 +1,3 @@
-// The app's language packs (apps/web/src/locales/*.json) hold every screen's words, about 13 MB. The server reads only the lines
-// it writes itself, the "server." keys (apps/server/server-lines.ts), and the names of the app's places and settings, which bots tell
-// people (packages/shared/app-places.ts, app-settings-list.ts), so the server's bundles carry only those.
 import { readFileSync } from "node:fs";
 
 import { ACTION_LABEL_KEYS } from "../apps/server/action-catalog/labels.ts";

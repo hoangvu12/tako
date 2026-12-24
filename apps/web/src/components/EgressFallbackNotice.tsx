@@ -13,7 +13,7 @@ export function EgressFallbackNotice() {
   const { dispatch } = useStore();
   useEffect(() => {
     let seen = false;
-    try { seen = savedHere().getItem(SEEN_KEY) === "1"; } catch { /* storage off: ask every launch */ }
+    try { seen = savedHere().getItem(SEEN_KEY) === "1"; } catch {}
     if (seen) return;
     const abort = new AbortController();
     let timer = 0;
@@ -30,7 +30,7 @@ export function EgressFallbackNotice() {
         const confirmed = offline && offlineBefore;
         offlineBefore = offline;
         if (!confirmed) return;
-        try { savedHere().setItem(SEEN_KEY, "1"); } catch { /* shown once this launch */ }
+        try { savedHere().setItem(SEEN_KEY, "1"); } catch {}
         window.clearInterval(timer);
         dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("routeTraffic.notice") } });
       } catch { /* the next check asks again */ }

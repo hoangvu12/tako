@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { pageSources } from "./testing/ways-in/page-sources.ts";
+import { pageAndPhoneSources } from "./testing/ways-in/page-sources.ts";
 import { PHONE_ANSWERS, phoneWays } from "./testing/ways-in/phone.ts";
 import { phoneFunctions } from "./testing/ways-in/phone-functions.ts";
 import { HOW_TO_ANSWER, NOTHING_WRONG, rollCall } from "./testing/ways-in/roll-call.ts";
@@ -12,7 +12,7 @@ describe("choices the page saves", () => {
   });
 
   it("each listed name is one the page still uses", () => {
-    expect(unusedNames(savedWays(), pageSources()), "nothing is kept under these names any more: take them out of apps/web/src/lib/saved-names.ts").toEqual([]);
+    expect(unusedNames(savedWays(), pageAndPhoneSources()), "nothing is kept under these names any more: take them out of apps/web/src/lib/saved-names.ts").toEqual([]);
   });
 
   it("a new choice fails until it is answered, and its answer fails once the choice is gone", () => {

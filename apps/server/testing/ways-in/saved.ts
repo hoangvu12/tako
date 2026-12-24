@@ -12,7 +12,7 @@ const CHOICES: Partial<Record<SavedChoice, Answer>> = {
 };
 
 export const SAVED_ANSWERS: Readonly<Record<string, Answer>> = {
-  ...Object.fromEntries(Object.entries(SAVED_NAMES).flatMap(([name, kept]) => (kept === "choice" ? [] : [[name, { notAPersons: kept.own }]]))),
+  ...Object.fromEntries(Object.entries(SAVED_NAMES).flatMap(([name, kept]) => (kept === "the person's choice" ? [] : [[name, { notAPersons: kept.own }]]))),
   ...CHOICES,
 };
 

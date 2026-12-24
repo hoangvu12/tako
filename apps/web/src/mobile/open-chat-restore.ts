@@ -9,7 +9,7 @@ const SAME_ORIGIN = "same-origin";
 
 /** localStorage outlives the app being closed; a web view without it keeps the chat for the session. */
 function keeping(): SavedStorage {
-  try { if (savedHere()) return savedHere(); } catch { /* storage off */ }
+  try { if (savedHere()) return savedHere(); } catch {}
   return savedInWindow();
 }
 

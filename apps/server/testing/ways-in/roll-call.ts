@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import type { Answer, Door } from "../../../packages/shared/ways-in.ts";
+import type { Answer, Door } from "../../../../packages/shared/ways-in.ts";
 
 type Gaps = Partial<Record<Door, readonly string[]>>;
 const list = (file: string): Gaps => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));

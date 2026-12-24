@@ -26,7 +26,7 @@ function discard(value: string): void {
 /** A notification tap, a push's button or a link is waiting to be done at launch, here or held across a reload to
  * another place: the chat the app was left on is not reopened over it. */
 export function launchOpening(platform: Pick<MobilePlatform, "launchOpens">): boolean {
-  try { if (savedInWindow().getItem(HELD_KEY)) return true; } catch { /* storage off */ }
+  try { if (savedInWindow().getItem(HELD_KEY)) return true; } catch {}
   return platform.launchOpens?.() ?? false;
 }
 

@@ -6,10 +6,10 @@ export interface SavedStorage {
   removeItem: (name: SavedName) => void;
 }
 
-/** What this device keeps for the page. Throws where the browser blocks storage. */
+/** Throws where the browser blocks storage. */
 export const savedHere = (): SavedStorage => globalThis.localStorage;
 
-/** What the window keeps until it closes. Throws where the browser blocks storage. */
+/** Throws where the browser blocks storage. */
 export const savedInWindow = (): SavedStorage => globalThis.sessionStorage;
 
 export function savedHereIfAllowed(): SavedStorage | undefined {

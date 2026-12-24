@@ -5,8 +5,7 @@ const REPO = new URL("../../../../", import.meta.url).pathname;
 
 export type Sources = Readonly<Record<string, string>>;
 
-/** The page's and the phone app's own code and the names a backup carries, by path in the repo, without tests. */
-export function pageSources(): Sources {
+export function pageAndPhoneSources(): Sources {
   const files = ["apps/web/src", "apps/mobile/src"].flatMap((dir) =>
     readdirSync(join(REPO, dir), { recursive: true, encoding: "utf8" }).map((file) => `${dir}/${file}`));
   return Object.fromEntries([...files, "packages/shared/workspace-backup-client.ts"]

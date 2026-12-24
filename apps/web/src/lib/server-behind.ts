@@ -36,5 +36,5 @@ export function useServerBehindHint(): ServerBehindHint | null {
     return () => { active = false; };
   }, [behind, done]);
   if (!behind || done || !hint) return null;
-  return { ...hint, seen: () => { try { savedHere().setItem(seenKey(), "1"); } catch { /* shown again next launch */ } setDone(true); } };
+  return { ...hint, seen: () => { try { savedHere().setItem(seenKey(), "1"); } catch {} setDone(true); } };
 }

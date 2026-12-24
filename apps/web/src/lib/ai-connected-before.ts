@@ -22,7 +22,7 @@ let cache: { raw: string | null; set: ReadonlySet<string> } = { raw: null, set: 
 
 function snapshot(): ReadonlySet<string> {
   let raw: string | null = null;
-  try { raw = savedHere().getItem(AI_CONNECTED_BEFORE_KEY); } catch { /* storage blocked */ }
+  try { raw = savedHere().getItem(AI_CONNECTED_BEFORE_KEY); } catch {}
   if (raw !== cache.raw) cache = { raw, set: parseConnectedBefore(raw) };
   return cache.set;
 }

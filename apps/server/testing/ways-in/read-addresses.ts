@@ -10,11 +10,11 @@ const FOR_BOTS_AND_TESTS = /^\/api\/(?:internal|testing)\//;
 
 const takes = (route: SourceRoute, one: Doable) => route.matches.test(samplePath(one.path));
 
-export function addressesIn(sources: readonly Source[], doable: readonly Doable[]): { counted: string[]; done: Map<string, Doable[]> } {
+export function addressesIn<One extends Doable>(sources: readonly Source[], doable: readonly One[]): { counted: string[]; done: Map<string, One[]> } {
   const every = routesIn(sources.filter(({ file }) => !LETS_THROUGH_OR_REFUSES.has(file))).filter(({ shown }) => !FOR_BOTS_AND_TESTS.test(shown));
   const written = every.filter(({ shown }) => !shown.includes("${"));
   const onlyNamesOne = ({ shown }: SourceRoute) => shown.includes("${") && written.some((route) => route.matches.test(shown.replace(/\$\{[^}]+\}/g, "x1")));
-  const done = new Map<string, Doable[]>();
+  const done = new Map<string, One[]>();
   const counted: string[] = [];
   for (const route of every.filter((one) => !onlyNamesOne(one))) {
     const doing = doable.filter((one) => takes(route, one));
@@ -29,7 +29,7 @@ export function addressesIn(sources: readonly Source[], doable: readonly Doable[
   return { counted: unique(counted), done };
 }
 
-export const apiWays = (doable: readonly Doable[]) => addressesIn(serverSources(), doable);
+export const apiWays = <One extends Doable>(doable: readonly One[]) => addressesIn(serverSources(), doable);
 
 const REQUEST_PATH = /^(?:[\w!]+\.)*(?:path|pathname)$|^(?:route|requestPath)$/;
 const SAME = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken]);

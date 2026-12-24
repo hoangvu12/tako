@@ -25,7 +25,6 @@ export const PLACES_WITHOUT_LINK = {
 
 export type DoneIn = { place: PlaceId; press?: string } | { spot: keyof typeof PLACES_WITHOUT_LINK };
 
-/** What a bot does about one way a person can change the app. */
 export type Answer =
   | { action: string }
   | { tool: string }

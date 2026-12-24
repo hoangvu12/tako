@@ -45,7 +45,7 @@ function read(botId: string): VoicePrefs {
 export function setVoicePrefs(botId: string, patch: VoicePrefs): void {
   const next = { ...read(botId), ...patch };
   cache.set(botId, next);
-  try { savedHere()?.setItem(key(botId), JSON.stringify(next)); } catch { /* private mode keeps it in memory */ }
+  try { savedHere()?.setItem(key(botId), JSON.stringify(next)); } catch {}
   for (const watch of Array.from(watchers)) watch();
 }
 
