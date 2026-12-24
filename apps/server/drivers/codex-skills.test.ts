@@ -21,8 +21,15 @@ function home(...skills: string[]) {
 it("names every skill Codex would find in the person's own folders, and the project's that are off", () => {
   const { folder, put } = home(".codex/skills/review/SKILL.md", ".codex/skills/team/a/b/SKILL.md", ".codex/skills/.system/builtin/SKILL.md", ".agents/skills/pdf/SKILL.md", ".codex/skills/review/notes.md");
   const on = put("work/.agents/skills/on/SKILL.md"), off = put("work/.agents/skills/off/SKILL.md");
-  expect(pathsOff({ HOME: folder }, [{ name: "on", file: on, on: true }, { name: "off", file: off, on: false }]))
+  expect(pathsOff({ HOME: folder }, { projectSkills: [{ name: "on", file: on, on: true }, { name: "off", file: off, on: false }] }))
     .toEqual([".agents/skills/pdf/SKILL.md", ".codex/skills/review/SKILL.md", ".codex/skills/team/a/b/SKILL.md", "work/.agents/skills/off/SKILL.md"].map((path) => join(folder, path)));
+});
+
+it("leaves the person's own on for a thread with the engine's own setup, all but the ones only the person starts", () => {
+  const { folder, put } = home(".codex/skills/review/SKILL.md", ".agents/skills/pdf/SKILL.md");
+  const personOnly = put(".codex/skills/deploy/SKILL.md");
+  writeFileSync(personOnly, "---\nname: deploy\ndescription: X.\ndisable-model-invocation: true\n---\n");
+  expect(pathsOff({ HOME: folder }, { ownEngineSetup: true })).toEqual([personOnly]);
 });
 
 it("looks in the Codex home the run has, and finds nothing where there are no skills", () => {

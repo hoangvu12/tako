@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -9,7 +9,8 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const SKILL = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\nDo it plainly.\n`;
-const OWN = "newsletter-format", EVERY_BOT = "house-style", OFFERED = "git-flow", PROJECT = "release-notes";
+const OWN = "newsletter-format", EVERY_BOT = "house-style", OFFERED = "git-flow", PROJECT = "release-notes", PERSONS = "review-like-me";
+const PERSONS_RULE = "Always write tests in the imperative.";
 
 type Bot = { id: string; threadId: string; name: string; mcpServers?: string[] };
 let fixture: VerificationServer;
@@ -45,6 +46,25 @@ async function claudeTurnSkills(bot: Bot) {
   };
 }
 
+async function openedThreadSkills(title: string) {
+  let threadId = "";
+  await whileChiefTurnHeldOpen("Fix the date picker.", async (_manage, token) => {
+    ({ threadId } = await api("POST", "/api/internal/threads", { fromBotId: chief.id, fromThreadId: chief.threadId, title, message: `Do ${title}.`, skills: [OFFERED] }, 201, token));
+  });
+  type Dump = { argv: string[]; cwd: string; systemPrompt: string };
+  const ofThread = () => readdirSync(gates).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")) as Dump).find((dump) => dump.cwd.includes(threadId));
+  await expect.poll(ofThread, { timeout: 60_000 }).toBeDefined();
+  const { argv, cwd, systemPrompt } = ofThread()!;
+  const loads = [cwd, ...argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []))].map((folder) => join(folder, ".claude", "skills"));
+  await runControlDusk(["wait", "--bot", chief.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
+  const names = [EVERY_BOT, OFFERED, PERSONS];
+  return {
+    told: names.filter((name) => systemPrompt.includes(`- ${name}: `)),
+    loaded: names.filter((name) => loads.some((folder) => existsSync(join(folder, name, "SKILL.md")))),
+    followsPerson: systemPrompt.includes(PERSONS_RULE),
+  };
+}
+
 async function whileChiefTurnHeldOpen(ask: string, act: (manage: (body: unknown) => Promise<any>, token: string) => Promise<void>) {
   if (existsSync(gate)) unlinkSync(gate);
   if (existsSync(fixture.fixtureDumpPath)) unlinkSync(fixture.fixtureDumpPath);
@@ -60,9 +80,11 @@ beforeAll(async () => {
   gates = mkdtempSync(join(tmpdir(), "dusk-skill-switches-"));
   gate = join(gates, "finish");
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-dusk-desktop-owner": owner } });
-  fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
+  fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates });
 
   plantInFixtureHome(`task-workspaces/.claude/skills/${PROJECT}/SKILL.md`, SKILL(PROJECT, "Writes release notes."));
+  plantInFixtureHome(`.claude/skills/${PERSONS}/SKILL.md`, SKILL(PERSONS, "Reviews the way the person does."));
+  plantInFixtureHome(".claude/CLAUDE.md", PERSONS_RULE);
   await api("POST", "/api/app-skills", { text: SKILL(OFFERED, "Branches, commits and merges with git.") }, 201);
   const { skills: [house] } = await api("POST", "/api/app-skills", { text: SKILL(EVERY_BOT, "Writes in the house style.") }, 201);
   await api("PATCH", `/api/app-skills/${house.id}`, { everyBot: true });
@@ -135,4 +157,13 @@ it("the Skills list switches a skill of each kind off, and back on, for one bot 
   const on = await claudeTurnSkills(edited);
   expect(on.told(names)).toEqual(names);
   expect(on.off).toEqual([]);
+}, 240_000);
+
+it("a thread the bot opens has the engine's own skills and those named for it, or the bot's own once that is chosen", async () => {
+  expect(await openedThreadSkills("Date picker")).toEqual({ told: [OFFERED], loaded: [PERSONS], followsPerson: true });
+  await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "bot" });
+  expect(await openedThreadSkills("Time picker")).toEqual({ told: [EVERY_BOT, OFFERED], loaded: [EVERY_BOT], followsPerson: true });
+  await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "engine" });
+  expect(await openedThreadSkills("Colour picker")).toEqual({ told: [OFFERED], loaded: [PERSONS], followsPerson: true });
+  await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "everything" }, 400);
 }, 240_000);

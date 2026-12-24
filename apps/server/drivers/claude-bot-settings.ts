@@ -108,7 +108,7 @@ function commandHooksWithoutApproval({ hooks, ...matcher }: Matcher): Matcher | 
   return held.length ? { ...matcher, hooks: held } : undefined;
 }
 
-export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = []): Settings {
+export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = [], wholeSetup = false): Settings {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
@@ -120,15 +120,16 @@ export function userSettingsFor(dir: string, processEnv: Record<string, string |
     const prefix = `mcp__${theirs.replace(/[^\w-]/g, "_")}`;
     return said === prefix ? `mcp__${name}` : said.replaceAll(`${prefix}__`, `mcp__${name}__`);
   }, text)])];
-  const { permissions, env, hooks, enabledPlugins: _plugins, extraKnownMarketplaces: _marketplaces, ...rest } = carried(parsed, processEnv);
+  const { permissions, env, hooks, enabledPlugins, extraKnownMarketplaces, ...rest } = carried(parsed, processEnv);
   return definedOnly({
     ...rest,
+    ...(wholeSetup ? { enabledPlugins, extraKnownMarketplaces } : {}),
     hooks: entriesOf(hooks, (matchers, event) => {
-      if (event === "PermissionRequest") return undefined;
+      if (event === "PermissionRequest" && !wholeSetup) return undefined;
       const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: underBothNames(entry.matcher).join("|") }));
-      return event === "PreToolUse" ? nonEmpty(own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined)) : own;
+      return event === "PreToolUse" && !wholeSetup ? nonEmpty(own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined)) : own;
     }),
-    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
+    permissions: entriesOf(permissions, (rules, key) => wholeSetup || key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
     env: entriesOf(env, (value, name) => /^(ANTHROPIC|CLAUDE)_/.test(name) ? undefined : value),
     attribution: entriesOf(parsed.attribution, (value, key) =>
       (key === "commit" || key === "pr") && typeof value === "string" || key === "sessionUrl" && typeof value === "boolean" ? value : undefined),
