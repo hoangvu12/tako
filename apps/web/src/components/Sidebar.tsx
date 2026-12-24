@@ -845,7 +845,7 @@ export function Sidebar({ open, onClose }: {
           setSidebarDensity(avatars ? "icons" : "comfortable");
         })} style={windowNoDragStyle} />}
 
-      <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
+      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
         <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
           {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
