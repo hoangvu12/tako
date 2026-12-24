@@ -216,7 +216,7 @@ function askToOpenLinkHere(win, drop) {
   // the link's workspace is the chosen one already, only not on screen yet
   if (!activeRemote(environmentsState)) return;
   if (linkHomeAsk) return;
-  linkHomeAsk = dialog.showMessageBox(win, { type: "question", buttons: ["Open this computer", "Not now"], defaultId: 0, cancelId: 1, noLink: true,
+  linkHomeAsk = dialog.showMessageBox(win, { title: "Tako", type: "question", buttons: ["Open this computer", "Not now"], defaultId: 0, cancelId: 1, noLink: true,
     message: "Open this link on this computer?", detail: `The window shows ${active?.name ?? "another server"} now; it stays there unless you choose Open this computer.` })
     .then(({ response }) => {
       if (response === 0) return workspaceMenuAction(() => switchEnvironment(LOCAL_ID));
@@ -1074,7 +1074,7 @@ installWorkspaceReconnectIpc({ ipcMain, reconnect: workspaceReconnect });
 // the action's own answer, or false once it threw and the error was shown
 async function workspaceMenuAction(action) {
   try { return await action(); } catch (error) {
-    await dialog.showMessageBox({ type: "error", message: "Could not update servers", detail: error.message });
+    await dialog.showMessageBox({ title: "Tako", type: "error", message: "Could not update servers", detail: error.message });
     return false;
   }
 }
@@ -1277,7 +1277,7 @@ async function addServerFromClipboard() {
   try {
     return await connectHostedWorkspace(clipboard.readText());
   } catch (error) {
-    await dialog.showMessageBox({ type: "info", message: "Could not connect to the server", detail: `${error.message}\nYou can also choose Connect to a server… to enter an address in Settings.` });
+    await dialog.showMessageBox({ title: "Tako", type: "info", message: "Could not connect to the server", detail: `${error.message}\nYou can also choose Connect to a server… to enter an address in Settings.` });
     return false;
   }
 }
@@ -1292,7 +1292,7 @@ async function connectHostedWorkspace(input, name) {
   }
   const host = new URL(link.origin).host;
   const { response } = await dialog.showMessageBox({
-    type: "question",
+    title: "Tako", type: "question",
     buttons: ["Connect", "Cancel"],
     defaultId: 0,
     cancelId: 1,
@@ -1323,7 +1323,7 @@ function askRemoteMicrophone(origin) {
   if (!remoteMicrophoneAsks.has(origin)) {
     const ask = (async () => {
       const options = {
-        type: "question",
+        title: "Tako", type: "question",
         buttons: ["Allow", "Don’t allow"],
         defaultId: 1,
         cancelId: 1,
@@ -1346,7 +1346,7 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
   if (env.kind === "local" && environmentsState.activeId === id) return { ok: false, error: "active" };
   if (env.kind !== "local" && !confirmed) {
     const { response } = await dialog.showMessageBox({
-      type: "warning",
+      title: "Tako", type: "warning",
       buttons: ["Forget", "Cancel"],
       defaultId: 1,
       cancelId: 1,
@@ -1387,7 +1387,7 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
   } catch (error) {
     slog(`forget server: logout skipped (${error?.message ?? error})`);
-    await dialog.showMessageBox({ type: "warning", message: "Connection forgotten; server sign-out could not be confirmed", detail: "Revoke this desktop’s session on that server when it is reachable again." });
+    await dialog.showMessageBox({ title: "Tako", type: "warning", message: "Connection forgotten; server sign-out could not be confirmed", detail: "Revoke this desktop’s session on that server when it is reachable again." });
   }
   try {
     // Not cookies: Chromium's cookie storage is host-wide, not port-scoped, so other saved servers would sign out.
@@ -2079,7 +2079,7 @@ installUserPresence({ ipcMain, guard: workspaceOnly, dialog, systemPreferences, 
 ipcMain.handle("dialog:confirm", localWorkspaceOnly("dialog:confirm", async (_event, message) => {
   if (typeof message !== "string" || !message.trim() || message.length > 4096 || !mainWindow || mainWindow.isDestroyed()) return false;
   const { response } = await dialog.showMessageBox(mainWindow, {
-    type: "warning",
+    title: "Tako", type: "warning",
     message,
     buttons: ["OK", "Cancel"],
     defaultId: 1,
