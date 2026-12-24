@@ -52,5 +52,5 @@ export function toolSurfaceKind(toolName: string): "browser" | "computer" | null
   const bare = name.replace(TOOL_NAMESPACE, "");
   if (bare === "browser_click" || bare === "browser_fill") return "computer";
   if (bare.startsWith("agent_browser_") || bare.startsWith("browser_")) return "browser";
-  return SCREEN_TOUCHING_TOOLS.has(bare) ? "computer" : null;
+  return bare.startsWith("desktop_") || SCREEN_TOUCHING_TOOLS.has(bare) ? "computer" : null;
 }
