@@ -39,6 +39,8 @@ export type BotPatch = Partial<
     | "xResearch"
     | "suggestions"
     | "voice"
+    | "voiceSpeed"
+    | "voiceLanguage"
     | "chiefOfStaff"
     | "approvePeerComms"
     | "composio"

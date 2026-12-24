@@ -1,4 +1,5 @@
 
+import { KNOWN_VOICE_SPEEDS, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
@@ -246,6 +247,11 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.composio !== undefined) {
         if (typeof body.composio !== "boolean") return json(res, 400, { error: "composio must be true or false" });
         patch.composio = body.composio;
+      }
+      for (const [field, known] of [["voiceSpeed", KNOWN_VOICE_SPEEDS], ["voiceLanguage", VOICE_LANGUAGE_CODES]] as const) {
+        if (body[field] === undefined) continue;
+        if (!(known as readonly unknown[]).includes(body[field])) return json(res, 400, { error: `${field} must be one of ${known.join(", ")}` });
+        patch[field] = body[field];
       }
       // An admin decision, so not on the client-writable profile surface.
       if (body.voiceNotes !== undefined) {

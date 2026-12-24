@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { signInAsPerson } from "./testing/your-computer.ts";
 import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 20_000, interval: 250 };
@@ -10,8 +11,8 @@ let home: LinkedServer;
 let laptop: LinkedServer;
 let bot: { id: string; threadId: string };
 
-async function api(server: LinkedServer, method: string, path: string, body?: unknown): Promise<any> {
-  const res = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+async function api(server: LinkedServer, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<any> {
+  const res = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: res.status, ...(await res.json().catch(() => ({})) as object) };
 }
 
@@ -31,6 +32,7 @@ it.each([
   { list: "usage", change: () => api(laptop, "PUT", "usage/caps", { kind: "bot", id: bot.id, usd: 5 }) },
   { list: "bot-api", change: () => api(laptop, "POST", `bots/${bot.id}/bot-api`, { enabled: true }) },
   { list: "contacts", change: () => api(laptop, "POST", "vault/contacts", { name: "Ada", relation: "", emails: ["ada@example.com"], phones: [], addresses: [] }) },
+  { list: "computer-permissions", change: async () => api(laptop, "PUT", `computer-use/${laptop.id}/bots/${bot.id}`, { may: "always" }, await signInAsPerson(laptop.url)) },
 ])("tells the pages of both devices when $list changed on one", async ({ list, change }) => {
   const views = await Promise.all([home, laptop].map((server) => openSse(`${server.url}/api/events`)));
   try {

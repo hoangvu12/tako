@@ -289,6 +289,8 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   speakReplies?: boolean;
   replyStyle?: import("../../../../packages/shared/wire").WireBot["replyStyle"];
   voice?: string;
+  voiceSpeed?: string;
+  voiceLanguage?: string;
   voiceNotes?: boolean; xResearch?: boolean; suggestions?: boolean;
   memoryEnabled?: boolean;
   pinned?: boolean;

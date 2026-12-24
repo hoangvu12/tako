@@ -353,6 +353,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
+  voiceSpeed?: string;
+  voiceLanguage?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false
    * hides the tool and refuses the route even with a voice configured. */
   voiceNotes?: boolean;
