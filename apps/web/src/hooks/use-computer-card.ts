@@ -13,8 +13,7 @@ import { useStore, type Bot, type Message } from "@/state/store";
 import type { ComputerQuestion } from "../../../../packages/shared/computer-use";
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 
-/** How long the turn after a login form may take to start. */
-const NEXT_TURN_MS = 3_000;
+const TURN_AFTER_LOGIN_MS = 3_000;
 
 export type WorkState = "working" | "waiting" | "stopping" | "stop-failed";
 
@@ -37,14 +36,13 @@ export interface ComputerCard {
   /** The question whose place the card takes, where this turn's work began with one. */
   cardInPlaceOf: string | undefined;
   /** Otherwise the first step on the screen, which the card stands under. */
-  cardUnderId: string | undefined;
+  computerCardUnderId: string | undefined;
   cardStands: boolean;
   work: ComputerAtWork | null;
   seen: boolean;
 }
 
-/** Kept once the work is over, while its card folds. */
-function useWorkStart({ threadId, turnStartedAt }: Bot, messages: Message[], goesOn: boolean | undefined): number {
+function useLastWorkStart({ threadId, turnStartedAt }: Bot, messages: Message[], goesOn: boolean | undefined): number {
   const last = useRef({ threadId, at: Infinity });
   if (last.current.threadId !== threadId) last.current = { threadId, at: Infinity };
   if (goesOn) last.current.at = workStartedAt(messages, turnStartedAt ?? undefined) ?? Infinity;
@@ -57,9 +55,9 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const pressed = Boolean(useStopPress(bot.threadId));
   const wait = openWait(bot, messages);
   const waitsForLogin = !bot.busy && !pressed && (wait?.kind === "password" || wait?.kind === "sign-in");
-  const nextTurnComes = useLingering(waitsForLogin, NEXT_TURN_MS) && !pressed;
+  const nextTurnComes = useLingering(waitsForLogin, TURN_AFTER_LOGIN_MS) && !pressed;
   const goesOn = bot.busy || nextTurnComes;
-  const startedAt = useWorkStart(bot, messages, goesOn);
+  const startedAt = useLastWorkStart(bot, messages, goesOn);
   const { steps, allowed, askedForDevice, leftDevice } = screenWork(messages, startedAt);
   const first = steps[0], newest = steps.at(-1), stepRuns = stillRuns(newest);
 
@@ -85,7 +83,7 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
 
   return {
     cardInPlaceOf: allowed?.id,
-    cardUnderId: allowed ? undefined : first?.id,
+    computerCardUnderId: allowed ? undefined : first?.id,
     cardStands: Boolean(works),
     seen,
     work: works ? {

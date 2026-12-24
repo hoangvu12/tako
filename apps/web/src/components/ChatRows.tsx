@@ -473,10 +473,10 @@ export const MessagesList = memo(function MessagesList({
   onRegenerate,
   onReply,
   workingLineAnchorId = null,
-  cardUnderId,
+  computerCardUnderId,
   cardInPlaceOf,
   cardStands,
-}: Pick<ComputerCard, "cardUnderId" | "cardInPlaceOf" | "cardStands"> & {
+}: Pick<ComputerCard, "computerCardUnderId" | "cardInPlaceOf" | "cardStands"> & {
   messages: Message[];
   transcript: Message[];
   lookups: TranscriptLookups;
@@ -521,7 +521,7 @@ export const MessagesList = memo(function MessagesList({
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   let dividerPlaced = false;
-  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds, cardUnderId: cardStands ? cardUnderId : undefined }), [items, unreadIds, showToolCalls, botId, cardStands, cardUnderId]);
+  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }), [items, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId]);
   const joins = useMemo(() => {
     if (!workingLineAnchorId) return layout.joins;
     const at = items.findIndex((item) => item.kind === "message" && item.message.id === workingLineAnchorId);
@@ -561,9 +561,9 @@ export const MessagesList = memo(function MessagesList({
         const first = item.kind === "message" ? item.message : item.messages[0];
         const stamp = needsStamp(prev, first) && <DaySeparator at={first.at} today={today} prev={prev} next={first} />;
         const dividerRow = dividerAbove(item.kind === "message" ? [item.message] : item.messages);
-        const card = cardUnderId && (item.kind === "message" ? [item.message] : item.messages).some(({ id }) => id === cardUnderId) ? <ComputerCardSlot key="computer-card" /> : null;
+        const card = computerCardUnderId && (item.kind === "message" ? [item.message] : item.messages).some(({ id }) => id === computerCardUnderId) ? <ComputerCardSlot key="computer-card" /> : null;
         if (item.kind === "turn" || item.kind === "run") {
-          if (!showToolCalls) return (dividerRow || card) && <div key={item.id} className="contents" data-mid={card ? cardUnderId : undefined}>{dividerRow}{card}</div>;
+          if (!showToolCalls) return (dividerRow || card) && <div key={item.id} className="contents" data-mid={card ? computerCardUnderId : undefined}>{dividerRow}{card}</div>;
           const forceOpen = item.messages.some((step) => step.id === focusedId);
           const steps = item.messages.map((step) => <div key={step.id} className="contents" data-mid={step.id}><ActivityChip message={step} place={place} /></div>);
           return (

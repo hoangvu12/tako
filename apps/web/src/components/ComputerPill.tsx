@@ -6,7 +6,6 @@ import { StopSquare, useWorkTitle } from "./ComputerCard";
 import { PILL, PILL_PART } from "./StartedWork";
 import { ICON } from "./strip-rows";
 
-/** Stands for the computer card while the card is scrolled out of sight. */
 export function ComputerPill({ work, onShow }: { work: ComputerAtWork; onShow: () => void }) {
   const title = useWorkTitle(work);
   const isStopping = work.state === "stopping";

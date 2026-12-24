@@ -10,14 +10,13 @@ const LIVE = "video, canvas, img";
 const panelFrame = () => document.querySelector<HTMLElement>(`#${RIGHT_SIDE_ID} :is([data-panel-screen], [data-local-browser-frame])`);
 const eased = (at: number) => 1 - (1 - at) ** 3;
 
-/** Draws `flyer` from one place to another that may itself still be moving, until `landed` says the place shows its own. */
-function fly(flyer: HTMLElement, from: DOMRect, target: () => HTMLElement | null, landed: () => boolean): void {
+function fly(flyer: HTMLElement, from: DOMRect, target: () => HTMLElement | null, targetShowsItsOwn: () => boolean): void {
   const started = performance.now();
   Object.assign(flyer.style, { position: "fixed", zIndex: "50", pointerEvents: "none", objectFit: "cover", objectPosition: "top", borderRadius: "16px" });
   document.body.append(flyer);
   const draw = () => {
     const passed = performance.now() - started, to = target()?.getBoundingClientRect();
-    const isOver = passed >= FLIGHT_MS && (!to || landed() || passed > LIVE_LIMIT_MS);
+    const isOver = passed >= FLIGHT_MS && (!to || targetShowsItsOwn() || passed > LIVE_LIMIT_MS);
     if (isOver) return flyer.remove();
     if (to) {
       const at = eased(Math.min(1, passed / FLIGHT_MS));

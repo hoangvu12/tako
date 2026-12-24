@@ -139,17 +139,16 @@ export function needsStamp(prev: Message | undefined, first: Message): boolean {
 }
 
 /** How Simple mode lays out a transcript's rows: which bubbles join, and which cards tuck under their bot's bubble. */
-export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, unreadIds, cardUnderId }: {
+export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, unreadIds, computerCardUnderId }: {
   botId: string; showToolCalls: boolean; unreadIds: ReadonlySet<string> | null;
-  /** The row the computer card stands under. */
-  cardUnderId?: string;
+  computerCardUnderId?: string;
 }): { joins: BubbleJoin[]; tucks: boolean[] } {
   const rowsOf = (item: TranscriptItem) => item.kind === "message" ? [item.message] : item.messages;
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
   const slots = items.map((item, i): TranscriptSlot => {
     const previous = items[i - 1];
     const stamped = needsStamp(previous && rowsOf(previous).at(-1), rowsOf(item)[0]!) && i > 0 || i === dividerAt;
-    if (cardUnderId && rowsOf(item).some(({ id }) => id === cardUnderId)) return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped };
+    if (computerCardUnderId && rowsOf(item).some(({ id }) => id === computerCardUnderId)) return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     if (item.kind !== "message") return { group: null, hidden: !showToolCalls, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     const m = item.message;
     const group = isCancelledTranscriptRow(m) ? null : bubbleGroup(m, botId);

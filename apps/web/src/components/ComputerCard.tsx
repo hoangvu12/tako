@@ -99,7 +99,6 @@ export function ComputerCardSlot() {
   return <TranscriptCardSlot>{work && <ComputerWorkCard work={work} />}</TranscriptCardSlot>;
 }
 
-/** The question, the card and the line that is left all stand in this one place; its height follows from one to the next. */
 export function ComputerQuestionSlot({ cardStands, answered, children }: { cardStands: boolean; answered: boolean; children: ReactNode }) {
   const work = use(ComputerCardContext);
   const shown = cardStands && work ? "card" : answered ? "line" : "question";

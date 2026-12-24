@@ -102,8 +102,7 @@ interface Use {
   shows?: Shown;
 }
 
-/** What the bot last worked in. `taken`: its own picture of that window, while nothing has run there since. */
-type Shown = { in: "browser" } | { in: "window"; window: { window_id: string } | { app: string }; taken?: string };
+type Shown = { in: "browser" } | { in: "window"; window: { window_id: string } | { app: string }; unchangedPicture?: string };
 
 type CallHere = DeviceCall & { id: string; key: string; stop: AbortSignal; limit: AbortSignal };
 
@@ -129,7 +128,7 @@ const isOfAnAdministrator = ({ content, isError }: DesktopAnswer) => isError && 
 function shownAfter(before: Shown | undefined, { name, arguments: { window_id, app, screen } }: ProgramCall, answer: DesktopAnswer): Shown | undefined {
   const window = typeof window_id === "string" ? { window_id } : windowRead(answer) ?? (typeof app === "string" ? { app } : before?.in === "window" ? before.window : undefined);
   if (!window || screen !== undefined) return before;
-  return { in: "window", window, taken: name === programTool("screenshot") ? imageIn(answer) : undefined };
+  return { in: "window", window, unchangedPicture: name === programTool("screenshot") ? imageIn(answer) : undefined };
 }
 
 const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error instanceof Error ? error.message : String(error)}`); };
@@ -276,7 +275,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const use = uses.get(`${from}:${turn.chat}`);
     if (use?.turn !== turn.turn || !use.shows) return null;
     const { shows } = use;
-    let picture = shows.in === "window" ? shows.taken : undefined;
+    let picture = shows.in === "window" ? shows.unchangedPicture : undefined;
     if (!picture) {
       const call = { ...turn, id: randomUUID() };
       const answer = await (shows.in === "browser"
