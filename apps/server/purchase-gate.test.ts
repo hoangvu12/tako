@@ -46,6 +46,7 @@ describe("the browser's purchase gate", () => {
     expect(onCheckout.check("s1", "agent_browser_fill", { ref: "e3", text: "4242", submit: true })).toBe(PURCHASE_REFUSAL);
     expect(onCheckout.check("s1", "agent_browser_fill", { ref: "e3", text: "4242" })).toBeNull();
     expect(onCheckout.check("s1", "agent_browser_batch", { steps: [{ do: "fill", ref: "e3", text: "4242" }, { do: "click", ref: "e7" }] })).toBe(PURCHASE_REFUSAL);
+    expect(onCheckout.check("s1", "agent_browser_batch", { steps: [{ do: "open", url: "https://shop.example/search" }, { do: "press", key: "Enter" }] })).toBeNull();
   });
 
   it("reads a step and its arguments under every name the browser takes them", () => {

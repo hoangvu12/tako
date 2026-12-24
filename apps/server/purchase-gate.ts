@@ -87,7 +87,11 @@ const stepCall = (step: unknown): [name: string, args: Args] => {
   const { do: action, ...args } = record(stepAction(step));
   return [`agent_browser_${action}`, args];
 };
-const stepCalls = ({ steps }: Args) => Array.isArray(steps) ? steps.map(stepCall) : [];
+/** What of a call is checked before it runs: of a batch the clicks. Before any other step the batch itself looks which page is open. */
+function checkedCalls(name: string, args: Args): [name: string, args: Args][] {
+  if (name !== "agent_browser_batch") return [[name, args]];
+  return Array.isArray(args.steps) ? args.steps.map(stepCall).filter(([tool]) => tool === "agent_browser_click") : [];
+}
 
 /** Could this step be a purchase's last one on a checkout page nobody has read yet, where a ref or a point has no name? */
 export function couldFinishPurchase(step: BatchStepOf): boolean {
@@ -149,11 +153,10 @@ export class PurchaseGate {
     return CHECKOUT_PAGE.test(this.#page(session).address);
   }
 
-  /** Would this call finish a purchase on a checkout page only? A batch looks at the page itself before any step but a click. */
+  /** Would this call finish a purchase on a checkout page only? */
   dependsOnAddress(session: string, name: string, args: unknown): boolean {
     const { refs } = this.#page(session);
-    const calls: [string, Args][] = name === "agent_browser_batch" ? stepCalls(record(args)).filter(([tool]) => tool === "agent_browser_click") : [[name, record(args)]];
-    return calls.some((call) => finishes({ address: A_CHECKOUT, refs }, ...call) && !finishes({ address: "", refs }, ...call));
+    return checkedCalls(name, record(args)).some((call) => finishes({ address: A_CHECKOUT, refs }, ...call) && !finishes({ address: "", refs }, ...call));
   }
 
   forget(session: string): void {
@@ -168,7 +171,7 @@ export class PurchaseGate {
 
   #finishes(session: string, name: string, args: Args): boolean {
     const page = this.#page(session);
-    return name === "agent_browser_batch" ? stepCalls(args).some((call) => finishes(page, ...call)) : finishes(page, name, args);
+    return checkedCalls(name, args).some((call) => finishes(page, ...call));
   }
 }
 
