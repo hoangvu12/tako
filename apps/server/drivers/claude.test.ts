@@ -1400,6 +1400,25 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(sent[1].message.content.endsWith("two")).toBe(true);
   });
 
+  it("compacts under the system prompt the conversation last ran with, then runs the next turn under its own", async () => {
+    await create();
+    const dump = join(scratch, "compact-system.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    const prompt = (stable: string) => ({ system: stable, systemStable: stable, systemVolatile: "" });
+    const launchedWith = async (turn: Partial<Parameters<ProviderInstance["adapter"]["sendTurn"]>[0]>) => {
+      recorder.events.length = 0;
+      await instance.adapter.sendTurn({ threadId: "t-compact-system", text: "", ...turn });
+      await recorder.until((e) => e.type === "turn.completed");
+      return JSON.parse(readFileSync(dump, "utf8")).systemPromptFile;
+    };
+
+    expect(await launchedWith({ text: "one", ...prompt("You are Testy.") })).toBe("You are Testy.");
+    const resumeCursor = (recorder.events.find((e) => e.type === "session.started") as { sessionId: string }).sessionId;
+    await instance.adapter.stopAll();
+    expect(await launchedWith({ compact: { focus: "" }, resumeCursor, ...prompt("You are Testy. You learned a fact.") })).toBe("You are Testy.");
+    expect(await launchedWith({ text: "two", resumeCursor, ...prompt("You are Testy. You learned a fact.") })).toBe("You are Testy. You learned a fact.");
+  });
+
   it("re-sends an unchanged volatile half after the CLI compacts the conversation", async () => {
     await create();
     const prompts = join(scratch, "compact-prompts.jsonl");

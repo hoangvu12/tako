@@ -732,6 +732,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     const sessionBackgroundRunning = (session: Session) =>
       session.shells.running() || [...session.subagents.values()].some((subagent) => subagent.background);
     const warmContracts = new Map<string, KeepWarmContract>();
+    const cachedPrefixSystems = new Map<string, string>();
     const warmHolds = new Map<string, number>();
     const sessionIdle = sessionIdlePolicy("CLAUDE");
 
@@ -1049,13 +1050,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const authSettingsPath = mcpConfigPath && Object.keys(settings).length
         ? join(dirname(mcpConfigPath), "auth-settings.json") : null;
       if (authSettingsPath) args.push("--settings", authSettingsPath);
+      const halves = promptHalves(turn);
+      const cachedPrefixSystem = turn.compact && !turn.guestConfined ? cachedPrefixSystems.get(threadId) : undefined;
+      const launchSystem = cachedPrefixSystem ?? [halves.stable ?? turn.system, userInstructions].filter(Boolean).join("\n\n");
       const commandCwd = permissionLaunchCwd(cwd);
       const privateFileFlags = new Set(["--mcp-config", "--settings"]);
       const keyArgs = args.filter((a, i) => !privateFileFlags.has(a) && !privateFileFlags.has(args[i - 1] ?? ""));
       const argsKey = JSON.stringify({
         args: keyArgs,
-        system: turn.systemStable ?? turn.system ?? null,
-        userInstructions,
+        system: launchSystem,
         mcpServers, askUser: allowQuestion,
         cwd,
         readOnly: readOnlyBotFolders(cwd),
@@ -1102,10 +1105,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         return { turnId };
       }
       if (live) closeSession(threadId, turn.sessionReset ? "context reset" : "spawn contract changed");
-      // A new process gets the stable half only; the volatile half rides its first message, so a relaunch reuses the cached prefix.
-      const halves = promptHalves(turn);
-      const stableSystem = halves.stable ?? turn.system;
-      const launchSystem = [stableSystem, userInstructions].filter(Boolean).join("\n\n");
 
       // Until sessions.set() below, this turn owns every launch resource and must release it on failure.
       const cleanupUnownedLaunch = () => {
@@ -1205,8 +1204,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw error;
       }
       renewal.track(child);
-      if (turn.guestConfined) warmContracts.delete(threadId);
-      else {
+      if (turn.guestConfined) {
+        warmContracts.delete(threadId);
+        cachedPrefixSystems.delete(threadId);
+      } else {
+        cachedPrefixSystems.set(threadId, launchSystem);
         warmContracts.set(threadId, {
           args: [...args], env: { ...env }, cwd, system: launchSystem || null,
           mcpServers: mcpConfigPath ? JSON.parse(JSON.stringify(mcpServers)) : null,
@@ -2059,7 +2061,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           return behavior === "allow" ? "allowed-once" : behavior === "answer" ? "answered" : "rejected";
         },
         hasSession: (threadId) => active.has(threadId),
-        enginePid: (threadId) => (active.has(threadId) ? sessions.get(threadId)?.child.pid : undefined), forceStop: (threadId) => { const session = sessions.get(threadId); if (session) stopSession(session); },
+        enginePid: (threadId) => (active.has(threadId) ? sessions.get(threadId)?.child.pid : undefined), forceStop: (threadId) => { cachedPrefixSystems.delete(threadId); const session = sessions.get(threadId); if (session) stopSession(session); },
         cacheKeepWarm: forks.adapter, commands: engineCommands.commands,
         stopAll: async () => {
           for (const { stop } of active.values()) stop();
