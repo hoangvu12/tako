@@ -20,7 +20,7 @@ let stderr = "";
 let vpsStateFile = "";
 let dumpFile = "";
 let callsFile = "";
-let driverLog = "";
+let askedLog = "";
 let leadDump = "";
 let leadReplies = "";
 const readVpsState = (): { containers?: Record<string, string>; actions?: Array<{ action: string; ownerId: string }>; execs?: string[] } =>
@@ -46,8 +46,8 @@ const dump = () => until(() => {
   if (!existsSync(dumpFile)) return null;
   try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; }
 }, Boolean);
-const driverCalls = () => existsSync(driverLog) ? readFileSync(driverLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
-    .filter((entry) => entry.name !== "desktop_session_start").map((entry) => [entry.computer[1], entry.name]) : [];
+const asked = () => existsSync(askedLog) ? readFileSync(askedLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+    .filter((entry) => entry.tool !== "desktop_session_start").map((entry) => [entry.computer[1], entry.tool]) : [];
 
 beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "dusk-vps-wakes-"));
@@ -55,7 +55,7 @@ beforeAll(async () => {
   vpsStateFile = join(home, "vps.json");
   dumpFile = join(home, "dump.json");
   callsFile = join(home, "calls.json");
-  driverLog = join(home, "driver.log");
+  askedLog = join(home, ".agent-desktop", "asked.jsonl");
   leadDump = join(home, "lead-dump.json");
   leadReplies = join(home, "lead-replies");
   vpsState();
@@ -80,7 +80,7 @@ beforeAll(async () => {
       PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui,
-      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_DESKTOP_LOG: driverLog,
+      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -132,7 +132,7 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
 
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: bot.id }]);
-    expect(driverCalls()).toEqual([[bot.id, "desktop_launch"], [bot.id, "desktop_screenshot"]]);
+    expect(asked()).toEqual([[bot.id, "desktop_launch"], [bot.id, "desktop_screenshot"]]);
     expect(readVpsState().execs).toEqual(["uname -m"]);
 
     const transcript = JSON.stringify(await api("GET", "/api/bots?messages=50"));
@@ -147,7 +147,7 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     const next: any = await dump();
     await idle(bot.id);
     expect(next.pid).toBe(sent.pid);
-    expect(driverCalls().map(([, name]) => name)).toEqual(["desktop_launch", "desktop_screenshot", "desktop_screenshot"]);
+    expect(asked().map(([, name]) => name)).toEqual(["desktop_launch", "desktop_screenshot", "desktop_screenshot"]);
   }, 60_000);
 });
 
@@ -155,7 +155,7 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
   let lead: any, helper: any;
   const handOff = async (helperCalls: unknown[]) => {
     vpsState({ containers: { [helper.id]: "stopped" } });
-    rmSync(driverLog, { force: true });
+    rmSync(askedLog, { force: true });
     writeFileSync(callsFile, JSON.stringify(helperCalls));
     writeFileSync(leadReplies, "0");
     rmSync(dumpFile, { force: true });
@@ -177,7 +177,7 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
     expect(sent.mcpConfig.mcpServers.computer.url).toMatch(/\/api\/internal\/mcp-http\/computer$/);
     expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
     expect(readVpsState().actions ?? []).toEqual([]);
-    expect(driverCalls()).toEqual([]);
+    expect(asked()).toEqual([]);
   }, 60_000);
 
   it("stays asleep on a handoff when the person set it to work on its VPS computer", async () => {
@@ -192,6 +192,6 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
   it("wakes at the handoff turn's first computer call, which runs in that turn", async () => {
     await handOff([{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]);
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: helper.id }]);
-    expect(driverCalls()).toEqual([[helper.id, "desktop_screenshot"]]);
+    expect(asked()).toEqual([[helper.id, "desktop_screenshot"]]);
   }, 60_000);
 });

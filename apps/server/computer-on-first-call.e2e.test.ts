@@ -18,7 +18,7 @@ let vpsStateFile = "";
 let dumpFile = "";
 let callsFile = "";
 let resultsFile = "";
-let driverLog = "";
+let askedLog = "";
 const readVpsState = (): { actions?: Array<{ action: string; ownerId: string }> } => JSON.parse(readFileSync(vpsStateFile, "utf8"));
 const vpsState = (state: Record<string, unknown> = {}) => writeFileAtomic(vpsStateFile, JSON.stringify(state));
 const api = async (method: string, path: string, body?: unknown) => {
@@ -30,7 +30,7 @@ const api = async (method: string, path: string, body?: unknown) => {
 const WAIT = { timeout: 30_000 };
 const idle = (botId: string) => expect.poll(async () => (await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.id === botId)?.busy, WAIT).toBeFalsy();
 const sentTurn = () => { try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; } };
-const driverCalls = () => existsSync(driverLog) ? readFileSync(driverLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+const asked = () => existsSync(askedLog) ? readFileSync(askedLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const toolResults = () => existsSync(resultsFile) ? readFileSync(resultsFile, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const messages = async (threadId: string): Promise<Array<{ role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean } }>> =>
   (await api("GET", `/api/threads/${threadId}/messages`)).messages;
@@ -59,7 +59,7 @@ beforeAll(async () => {
   dumpFile = join(home, "dump.json");
   callsFile = join(home, "calls.json");
   resultsFile = join(home, "results.jsonl");
-  driverLog = join(home, "driver.log");
+  askedLog = join(home, ".agent-desktop", "asked.jsonl");
   vpsState();
   writeFileAtomic(join(home, "vm.json"), "{}");
   mkdirSync(data);
@@ -78,7 +78,7 @@ beforeAll(async () => {
       PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui,
-      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_DESKTOP_LOG: driverLog,
+      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -115,7 +115,7 @@ describe("a turn on a server the desktop app did not start", () => {
 
     await turn(bot, "take a screenshot", [{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]);
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: bot.id }]);
-    expect(driverCalls().map((entry) => [entry.computer[1], entry.name])).toEqual([[bot.id, "desktop_session_start"], [bot.id, "desktop_screenshot"]]);
+    expect(asked().map((entry) => [entry.computer[1], entry.tool])).toEqual([[bot.id, "desktop_session_start"], [bot.id, "desktop_screenshot"]]);
   }, 60_000);
 
   it("puts a failed wake in that computer call's result, and the turn still answers", async () => {

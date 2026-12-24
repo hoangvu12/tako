@@ -69,7 +69,7 @@ describe("exact-generation lifecycle broker guards", () => {
   });
   it("refuses forged targets and cannot run a deferred effect after container revocation", async () => {
     const { broker } = fixture(); const watch = await broker.acquire(container, "bot", { kind: "watch" });
-    expect(() => broker.adoptVerifiedScreen(container, { ...watch.target, socket: "/foreign.sock" })).toThrow();
+    expect(() => broker.adoptVerifiedScreen(container, { ...watch.target, runtimeDir: "/foreign" })).toThrow();
     const action = vi.fn(async () => {});
     const pending = broker.withIdleScreen(container, watch.target, action);
     const closing = broker.closeContainer(container);

@@ -7,7 +7,7 @@ const actual = new URL('../container-computer.ts?actual', import.meta.url).href;
 const atomic = new URL('../atomic.ts', import.meta.url).href;
 const mock = new URL('./local-vm-mock.mjs', import.meta.url).href;
 const vpsMock = new URL('./local-vps-mock.mjs', import.meta.url).href;
-const fakeDesktop = fileURLToPath(new URL('./fake-agent-desktop.mjs', import.meta.url));
+const fakeDesktop = fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta.url));
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/container-computer.ts')) return { url: mock, shortCircuit: true };

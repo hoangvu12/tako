@@ -69,9 +69,9 @@ describe("screenTouchingTool", () => {
 
   it("takes Codex's bare names and pi's server_tool names", () => {
     expect(screenTouchingTool("click")).toBe(true);
-    expect(screenTouchingTool("hotkey")).toBe(true);
+    expect(screenTouchingTool("desktop_act")).toBe(true);
     expect(screenTouchingTool("computer_click")).toBe(true);
-    expect(screenTouchingTool("computer_zoom")).toBe(true);
+    expect(screenTouchingTool("computer_run_script")).toBe(true);
     expect(screenTouchingTool("computer_computer_batch")).toBe(true);
     expect(screenTouchingTool("browser_browser_navigate")).toBe(true);
     expect(screenTouchingTool("computer_browser_fill")).toBe(true);
@@ -81,7 +81,7 @@ describe("screenTouchingTool", () => {
     "screenshot", "click", "type_text", "press_key", "key_press", "scroll", "computer_batch", "open_url", "browser_click", "browser_fill",
     "browser_navigate", "browser_type", "browser_press", "browser_scroll", "browser_hover", "browser_drag",
     "browser_select_option", "browser_back", "browser_forward", "browser_screenshot",
-    "double_click", "right_click", "drag", "hotkey", "move_cursor", "launch_app", "bring_to_front", "zoom",
+    "desktop_act", "run_script",
   ];
   for (const tool of acting) {
     it(`counts: ${tool}`, () => expect(screenTouchingTool(tool)).toBe(true));
@@ -93,8 +93,7 @@ describe("screenTouchingTool", () => {
     "computer_computer_exec",
     "computer_status", "browser_state", "browser_snapshot", "browser_read", "observation_metrics",
     "mcp__browser__browser_snapshot", "browser_browser_read",
-    "start_session", "get_window_state", "get_desktop_state", "get_accessibility_tree",
-    "list_windows", "list_apps", "check_permissions", "get_screen_size",
+    "mcp__computer__desktop_observe", "desktop_observe", "computer_desktop_observe",
     "wait_for", "mcp__computer__wait_for", "wait_for_navigation", "browser_wait_for",
     "computer_request_help", "browser_request_takeover",
     "Bash", "Read", "mcp__agents__ask_bot", "mcp__apps__gmail_send_email", "screenshot_helper",
@@ -148,6 +147,6 @@ describe("screenSurfaceForTool", () => {
   });
 
   it("keeps a browsed page from being illustrated with an idle desktop", () => {
-    expect(screenSurfaceForTool("agent_browser_open")).not.toBe(screenSurfaceForTool("launch_app"));
+    expect(screenSurfaceForTool("agent_browser_open")).not.toBe(screenSurfaceForTool("desktop_act"));
   });
 });

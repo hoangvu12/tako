@@ -75,7 +75,7 @@ export function vpsDesktop(alias, { containerId }) {
   return {
     id: `${alias} ${containerId}`,
     program: {
-      command: process.execPath, args: [fileURLToPath(new URL('./fake-agent-desktop.mjs', import.meta.url)), alias, ownerId],
+      command: process.execPath, args: [fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta.url)), alias, ownerId],
       env: process.env, realMouse: 'always', sessionName: 'tako', forget: () => {},
     },
   };

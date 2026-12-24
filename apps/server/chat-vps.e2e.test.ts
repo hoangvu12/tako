@@ -24,7 +24,7 @@ let finishFile = "";
 let cuaDescriptor = "";
 let stderr = "";
 let vpsStateFile = "";
-let driverLog = "";
+let askedLog = "";
 const readVpsState = (): { containers?: Record<string, string>; actions?: Array<{ action: string; ownerId: string }> } => JSON.parse(readFileSync(vpsStateFile, "utf8"));
 const vpsState = (state: ReturnType<typeof readVpsState> = {}) => writeFileAtomic(vpsStateFile, JSON.stringify(state));
 const vmState = (state: Record<string, unknown> = {}) => writeFileAtomic(stateFile, JSON.stringify(state));
@@ -58,8 +58,8 @@ const idle = (botId: string) => until(() => api("GET", "/api/bots?messages=0"), 
 const computer = (d: any) => d.mcpConfig.mcpServers.computer;
 const looks = (c: any) => askMountedComputer(c, "tools/call", LOOK).then(answer => Boolean(answer.result) && !answer.result.isError);
 const relayAnswers = (c: any) => askMountedComputer(c, "tools/list").then(answer => Array.isArray(answer.result?.tools), () => false);
-const driverCallsFor = (ownerId: string) => until(() => existsSync(driverLog)
-  ? readFileSync(driverLog, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.computer[1] === ownerId && entry.name !== "desktop_session_start")
+const askedFor = (ownerId: string) => until(() => existsSync(askedLog)
+  ? readFileSync(askedLog, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.computer[1] === ownerId && entry.tool !== "desktop_session_start")
   : [], calls => calls.length > 0);
 
 beforeAll(async () => {
@@ -70,7 +70,7 @@ beforeAll(async () => {
   cuaDescriptor = join(fixtureHome, "user-data", "cua-connection.json");
   vmState();
   vpsStateFile = join(fixtureHome, "vps.json");
-  driverLog = join(fixtureHome, "driver.log");
+  askedLog = join(fixtureHome, ".agent-desktop", "asked.jsonl");
   vpsState();
   const data = join(fixtureHome, "data");
   const ui = join(fixtureHome, "static");
@@ -96,7 +96,7 @@ beforeAll(async () => {
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),
       TEMP: fixtureHome, TMP: fixtureHome, TMPDIR: fixtureHome,
       DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui, DUSK_TEST_VM_STATE: stateFile,
-      DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_DESKTOP_LOG: driverLog,
+      DUSK_TEST_VPS_STATE: vpsStateFile,
       DUSK_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
       DUSK_USER_DATA: join(fixtureHome, "user-data"), DUSK_TEST_DESKTOP_CUA_CONNECTION: cuaDescriptor,
     }, stdio: ["ignore", "pipe", "pipe"],
@@ -187,20 +187,20 @@ describe("a bot's VPS computer on the real isolated server", () => {
       await until(() => readVpsState().actions ?? [], actions => actions.length > 0);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
       rmSync(dumpFile, { force: true });
-      rmSync(driverLog, { force: true });
+      rmSync(askedLog, { force: true });
       writeFileSync(finishFile, "finish");
       const continued: any = await dump();
       expect(computer(continued), "the continuation is offered the VPS computer").toBeTruthy();
-      expect((await driverCallsFor(bot.id))[0]).toMatchObject({ computer: ["fixture-vps", bot.id], name: "desktop_list_windows" });
+      expect((await askedFor(bot.id))[0]).toMatchObject({ computer: ["fixture-vps", bot.id], tool: "desktop_list_windows" });
       expect(continued.argv[continued.argv.indexOf("--model") + 1]).toBe(before.argv[before.argv.indexOf("--model") + 1]);
       await idle(bot.id);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
       expect(await relayAnswers(computer(continued))).toBe(false);
       rmSync(dumpFile, { force: true });
-      rmSync(driverLog, { force: true });
+      rmSync(askedLog, { force: true });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Inspect the page on the same VPS computer" });
       expect(computer(await dump())).toBeTruthy();
-      expect(await driverCallsFor(bot.id)).toHaveLength(1);
+      expect(await askedFor(bot.id)).toHaveLength(1);
       await idle(bot.id);
       expect(readVpsState().actions).toHaveLength(1);
     } finally {

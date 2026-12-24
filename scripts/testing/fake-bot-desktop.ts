@@ -7,7 +7,7 @@ import { PIDS_LIMIT } from "../../apps/server/container-limits.ts";
 import { VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL, VPS_VIEWER_LABEL } from "../../apps/server/vps-computer.ts";
 
 /** Runs as `node <file> <names of the computer> mcp --headed`. */
-export const FAKE_AGENT_DESKTOP = fileURLToPath(new URL("../../apps/server/testing/fake-agent-desktop.mjs", import.meta.url));
+export const FAKE_AGENT_DESKTOP = fileURLToPath(new URL("../../apps/server/testing/fake-agent-desktop.ts", import.meta.url));
 
 export const FAKE_DESKTOP_IMAGE = { Id: `sha256:${"a".repeat(64)}`, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION } } };
 

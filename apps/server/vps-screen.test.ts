@@ -107,7 +107,7 @@ describe("VPS independent screen runtime", () => {
   });
   it("rejects forged display routing before invoking Docker", async () => {
     const runner = vi.fn<VpsCommandRunner>();
-    await expect(createVpsScreenRuntime({ runner }).start(container, { ...screen, socket: "/foreign/socket" }, new AbortController().signal)).rejects.toMatchObject({ status: 400 });
+    await expect(createVpsScreenRuntime({ runner }).start(container, { ...screen, runtimeDir: "/foreign" }, new AbortController().signal)).rejects.toMatchObject({ status: 400 });
     expect(runner).not.toHaveBeenCalled();
   });
 });

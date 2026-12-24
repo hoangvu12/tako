@@ -3,6 +3,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 
 it.skipIf(process.platform === "win32")("protects an admitted shared-screen turn while Docker inspection spans the browser idle deadline", async () => {
   const vps = await createTeamVpsFixture({ screens: true });
@@ -24,15 +25,16 @@ it.skipIf(process.platform === "win32")("protects an admitted shared-screen turn
     await new Promise(resolve => setTimeout(resolve, 1_250));
     expect(existsSync(fixture.fixtureDumpPath)).toBe(false);
     rmSync(vps.hold);
-    let computer: { args: string[] } | undefined;
+    let computer: { env: Record<string, string> } | undefined;
     await expect.poll(() => {
       try { computer = JSON.parse(readFileSync(fixture!.fixtureDumpPath, "utf8")).mcpConfig?.mcpServers?.computer; }
       catch { return false; }
       return Boolean(computer);
     }, { timeout: 10_000, interval: 25 }).toBe(true);
-    expect(JSON.parse(computer!.args.at(-1)!)).toMatchObject({ botId: bot.id, generation: ready.viewerKey });
+    expect((await askMountedComputer(computer!, "tools/call", LOOK)).result.isError).toBeFalsy();
     expect((await api("GET", `/api/bots/${bot.id}/computer`)).viewerKey).toBe(ready.viewerKey);
     const commands = readFileSync(vps.calls, "utf8").slice(offset).split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
+    expect(commands.find(args => args.includes("mcp"))).toContain(`DUSK_SCREEN_GENERATION=${ready.viewerKey}`);
     expect(commands.some(args => args.includes("browser-close") || args.includes("stop") || args.includes("reset"))).toBe(false);
     const current = (await api("GET", "/api/bots?messages=0")).bots.find((entry: { id: string }) => entry.id === bot.id);
     expect(current.busy).toBe(true);
