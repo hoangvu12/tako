@@ -11,7 +11,8 @@ import { useMailboxes } from "./connect-apps/use-mailboxes";
 
 const PASSWORD = "fake mailbox password ";
 interface Sealer { publicKey(): CardSealKey; openValues(sealed: SealedCardSecret, purpose: SealPurpose, target: readonly string[], fields: readonly string[]): Promise<Record<string, string>> }
-const { createCardSealer } = await import(/* @vite-ignore */ new URL("../../../server/card-seal.ts", import.meta.url).href) as { createCardSealer(): Sealer };
+const SERVER_SEALER: string = "../../../server/card-seal.ts";
+const { createCardSealer } = await import(/* @vite-ignore */ SERVER_SEALER) as { createCardSealer(): Sealer };
 const sealer = createCardSealer();
 let sent: Array<Record<string, unknown>>, status: EmailStatus, host: HTMLElement, root: Root;
 
