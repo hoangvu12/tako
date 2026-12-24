@@ -216,6 +216,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   function relayNotify(deviceId: string, { pushedTo, phones: _theirPhones, ...frame }: Record<string, unknown>): void {
     const notification = frame.notification as NotificationLogEntry;
     ownedNotification(notification.id, deviceId);
+    reads.changedThere(deviceId);
     broadcast({ ...frame, ...(pushesHere() ? phoneFrame(notification, { adminOnly: true }) : {}), [RELAYED_FIELD]: deviceId }, { adminOnly: true });
     pushRelayed(notification, Array.isArray(pushedTo) ? pushedTo : []);
   }
