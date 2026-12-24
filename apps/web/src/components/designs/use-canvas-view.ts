@@ -10,6 +10,8 @@ const ZOOM_STEP = 1.35;
 const SCREEN_ZOOM = 1.5;
 const LARGEST_PINCH_STEP = 25;
 
+export interface FittedTo { boxes: DesignBox[]; largest?: number }
+
 const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
@@ -21,6 +23,7 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   const size = useRef({ width: 0, height: 0 });
   const frame = useRef(0);
   const glide = useRef<{ target: DesignView; shownAt: number } | null>(null);
+  const fittedTo = useRef<FittedTo | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const pressed = useRef<{ x: number; y: number } | null>(null);
 
@@ -32,8 +35,14 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
     cancelAnimationFrame(frame.current);
     glide.current = null;
   };
+  const measure = () => {
+    const { clientWidth: width, clientHeight: height } = surface.current!;
+    size.current = { width, height };
+  };
+  const viewOf = ({ boxes, largest }: FittedTo) => fit(boxes, size.current, largest);
   const move = (change: (view: DesignView) => DesignView) => {
     stop();
+    fittedTo.current = null;
     if (live.current) show(change(live.current));
   };
   const glideTo = (target: DesignView) => {
@@ -51,7 +60,12 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   };
   const zoomBy = (factor: number, point = { x: size.current.width / 2, y: size.current.height / 2 }) => {
     const from = glide.current?.target ?? live.current;
+    fittedTo.current = null;
     if (from) glideTo(zoomAt(from, point, factor));
+  };
+  const fitTo = (next: FittedTo) => {
+    fittedTo.current = next;
+    glideTo(viewOf(next));
   };
   const at = (event: { clientX: number; clientY: number }) => {
     const box = surface.current!.getBoundingClientRect();
@@ -61,13 +75,14 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   useEffect(() => stop, []);
   useLayoutEffect(() => {
     const el = surface.current!;
-    size.current = { width: el.clientWidth, height: el.clientHeight };
+    measure();
     const watch = new ResizeObserver(() => {
-      const next = { width: el.clientWidth, height: el.clientHeight };
-      if (next.width === size.current.width && next.height === size.current.height) return;
       const from = size.current;
-      size.current = next;
-      move((now) => resized(now, from, next));
+      measure();
+      const to = size.current;
+      if (to.width === from.width && to.height === from.height) return;
+      if (fittedTo.current) glideTo(viewOf(fittedTo.current));
+      else move((now) => resized(now, from, to));
     });
     watch.observe(el);
     const onWheel = (event: WheelEvent) => {
@@ -97,10 +112,16 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
   return {
     view,
     dragging,
+    fittedTo,
     showView: (left: DesignView) => { stop(); show(left); },
-    showAtOnce: (boxes: DesignBox[]) => { stop(); show(fit(boxes, size.current)); },
-    fitAll: (boxes: DesignBox[]) => glideTo(fit(boxes, size.current)),
-    goTo: (box: DesignBox) => glideTo(fit([box], size.current, SCREEN_ZOOM)),
+    showAtOnce: (next: FittedTo) => {
+      stop();
+      measure();
+      fittedTo.current = next;
+      show(viewOf(next));
+    },
+    fitAll: (boxes: DesignBox[]) => fitTo({ boxes }),
+    goTo: (box: DesignBox) => fitTo({ boxes: [box], largest: SCREEN_ZOOM }),
     zoomIn: () => zoomBy(ZOOM_STEP),
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
     pointAt: (event: { clientX: number; clientY: number }) => {

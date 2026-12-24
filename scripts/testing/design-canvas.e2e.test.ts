@@ -148,6 +148,30 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     expect(await width("[data-sidebar]")).toBe(own);
   }, 120_000);
 
+  it("stays fitted to its room in full screen and back, until the person moves the view", async () => {
+    await app.load();
+    await open();
+    const turnsFullScreen = async () => {
+      await app.click("[data-side-expand]");
+      await app.settled();
+      await delay(500);
+    };
+    const half = await zoom();
+    await turnsFullScreen();
+    const whole = await zoom();
+    expect(whole).toBeGreaterThan(half * 1.2);
+    await app.click("[data-canvas-fit]");
+    await delay(500);
+    expect(await zoom()).toBeCloseTo(whole, 3);
+    await turnsFullScreen();
+    expect(await zoom()).toBeCloseTo(half, 3);
+
+    const { x, y } = await app.box(SURFACE);
+    await app.wheel({ x: x + 200, y: y + 200 }, { y: 90 });
+    await turnsFullScreen();
+    expect(await zoom()).toBeCloseTo(half, 3);
+  }, 120_000);
+
   it("keeps half of the room as the person turns the sidebar", async () => {
     await app.load({ width: 1200 });
     await open();
