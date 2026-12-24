@@ -17,9 +17,9 @@ import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
 import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
-export const CHANGELOG_PAGE = "https://github.com/hoangvu12/takodachi/releases";
-export const SERVER_DOCS = "https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md";
-const ISSUES = "https://github.com/hoangvu12/takodachi";
+export const CHANGELOG_PAGE = "https://github.com/hoangvu12/tako/releases";
+export const SERVER_DOCS = "https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md";
+const ISSUES = "https://github.com/hoangvu12/tako";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
 const PACKAGE_CAP = 512 * 1024 * 1024;
@@ -216,7 +216,7 @@ export interface UpdateReport {
 function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes): UpdateReport["action"] {
   switch (install) {
     case "desktop":
-      return { kind: "app", message: `The Takodachi app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
+      return { kind: "app", message: `The Tako app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
     case "docker":
     case "podman": {
       const tool = install === "podman" ? "podman compose" : "docker compose";
@@ -372,7 +372,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   const dir = probes.tmpDir();
   try {
     const file = join(dir, `duskbot-${latest}.tgz`);
-    const label = `Downloading Takodachi ${latest}`;
+    const label = `Downloading Tako ${latest}`;
     let shown = 0;
     let got: string;
     if (showProgress) {
@@ -453,10 +453,10 @@ function printReport(report: UpdateReport, probes: UpdateProbes): void {
   const { current, latest } = report;
   if (!latest) return;
   if (!report.available) {
-    probes.log(newerVersion(current, latest) ? `Takodachi ${current} is newer than the latest release (${latest}).` : `Takodachi ${current} is up to date.`);
+    probes.log(newerVersion(current, latest) ? `Tako ${current} is newer than the latest release (${latest}).` : `Tako ${current} is up to date.`);
     return;
   }
-  probes.log(`Takodachi ${latest} is out (you have ${current}).`);
+  probes.log(`Tako ${latest} is out (you have ${current}).`);
   if (report.changes.length) {
     probes.log("");
     probes.log("What's new for your server:");
@@ -493,7 +493,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     const where = install === "npm" ? npmInstallOf(probes.serverRoot, probes.platform)?.prefix : undefined;
     const automatic = install === "npm" ? automaticOff(probes.env, probes.dataDir) === null : undefined;
     if (args.json) probes.log(JSON.stringify({ version: probes.current, install, ...(where ? { prefix: where } : {}), ...(automatic === undefined ? {} : { automatic }) }, null, 2));
-    else probes.log(`Takodachi ${probes.current} (${install}${where ? `, ${where}` : ""}${automatic === undefined ? "" : automatic ? ", updates itself" : ", automatic updates off"})`);
+    else probes.log(`Tako ${probes.current} (${install}${where ? `, ${where}` : ""}${automatic === undefined ? "" : automatic ? ", updates itself" : ", automatic updates off"})`);
     return 0;
   }
   const report: UpdateReport = {
@@ -541,7 +541,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
         return EXIT_UPDATE_AVAILABLE;
       }
       say("");
-      if (!(await probes.confirm(`Install Takodachi ${latest} now?`))) {
+      if (!(await probes.confirm(`Install Tako ${latest} now?`))) {
         say("Nothing was changed.");
         return EXIT_UPDATE_AVAILABLE;
       }
@@ -556,7 +556,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     } finally {
       unlock();
     }
-    say(`Installed Takodachi ${report.installed}.`);
+    say(`Installed Tako ${report.installed}.`);
     say(restartHint(probes));
     if (args.json) probes.log(JSON.stringify(report, null, 2));
     return 0;

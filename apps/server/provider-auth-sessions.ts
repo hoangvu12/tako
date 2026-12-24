@@ -67,7 +67,7 @@ export class ProviderAuthSessions {
       if ((!resuming || flow.revoked) && this.flows.get(instance.instanceId) === flow) this.flows.delete(instance.instanceId);
       if (error instanceof BoxFenceError) {
         console.warn(`provider sign-in: the bot box refused ${error.path} for ${instance.instanceId}`);
-        throw failure("This AI's sign-in could not start on this server: its bot box would not let the AI use its own folder. Update Takodachi on this server, then try again.", 500);
+        throw failure("This AI's sign-in could not start on this server: its bot box would not let the AI use its own folder. Update Tako on this server, then try again.", 500);
       }
       throw error;
     } finally {

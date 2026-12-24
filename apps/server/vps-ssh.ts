@@ -42,7 +42,7 @@ export function vpsSshConfigText({ controlDir, computers = "", userConfig = join
   controlDir: string | null; computers?: string; userConfig?: string; systemConfig?: string;
 }): string {
   return [
-    "# Written by Takodachi for its VPS computer connections. Do not edit;",
+    "# Written by Tako for its VPS computer connections. Do not edit;",
     "# it is regenerated. Your own ~/.ssh/config is included after the computers added in Settings.",
     ...(computers ? [computers.trimEnd(), "Host *"] : []),
     ...(existsSync(userConfig) ? [`Include ${sshConfigPath(userConfig)}`] : []),

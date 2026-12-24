@@ -18,11 +18,11 @@ function write(path, bytes) {
 }
 
 // apple's macOS icon grid: the artwork is an 824 px rounded square centred in 1024
-const mac = (small) => svg(1024, 1024, `<title>Takodachi</title>${logoTile({ size: 824, x: 100, y: 100, radius: 185, small })}`);
+const mac = (small) => svg(1024, 1024, `<title>Tako</title>${logoTile({ size: 824, x: 100, y: 100, radius: 185, small })}`);
 const MAC = mac(false);
 const macPng = (size) => png(mac(size <= 32), size);
 const FULL = svg(1024, 1024, logoTile());
-const FAVICON = svg(32, 32, `<title>Takodachi</title>${logoTile({ size: 32, radius: 4, small: true })}`);
+const FAVICON = svg(32, 32, `<title>Tako</title>${logoTile({ size: 32, radius: 4, small: true })}`);
 
 write("build/icon.svg", `${MAC}\n`);
 write("build/icon-1024.png", png(MAC, 1024));

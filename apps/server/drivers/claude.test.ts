@@ -325,7 +325,7 @@ describe("ClaudeDriver.decodeConfig", () => {
     const broker = createAskBroker({ onAsk: (ask) => opened.push(ask.id), onResolve: () => {} });
     const original = broker.ask({ id: "dup", kind, tool: "Bash", input: { command: "echo one" } });
     expect(await broker.ask({ id: "dup", kind, tool: "Bash", input: { command: "echo two" } }))
-      .toEqual({ behavior: "deny", message: "Takodachi: duplicate ask id, skipping this request." });
+      .toEqual({ behavior: "deny", message: "Tako: duplicate ask id, skipping this request." });
     expect(opened).toEqual(["dup"]);
     expect(broker.answer("dup", kind === "question" ? "answer" : "allow", "yes")).toBe(true);
     expect(await original).toMatchObject({ behavior: kind === "question" ? "answer" : "allow", source: "user" });
@@ -3373,7 +3373,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await expect(answer).resolves.toMatchObject({
       id: "ask-between",
       behavior: "deny",
-      message: "Takodachi: the turn ended",
+      message: "Tako: the turn ended",
     });
     expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(opensBefore);
     await expect(

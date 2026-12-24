@@ -28,11 +28,11 @@ export function createSystemTray({ Tray, Menu, nativeImage, nativeTheme, resourc
     win.focus();
     return true;
   };
-  tray.setToolTip("Takodachi");
+  tray.setToolTip("Tako");
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Open Takodachi", click: show },
+    { label: "Open Tako", click: show },
     { type: "separator" },
-    { label: "Quit Takodachi", click: onQuit },
+    { label: "Quit Tako", click: onQuit },
   ]));
   tray.on("click", show);
   tray.on("double-click", show);

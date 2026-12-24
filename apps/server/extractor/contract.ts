@@ -19,7 +19,7 @@ export const IMAGE_MIMES: ReadonlySet<string> = new Set(["image/png", "image/jpe
 
 export const EXTRACT_KEY_CHECK = {
   fields: { ok: { type: "boolean", description: "Is this a connection check?" } } satisfies FieldSchema,
-  input: { text: "Takodachi is checking that an extraction-model key works." },
+  input: { text: "Tako is checking that an extraction-model key works." },
 };
 
 export const INBOX_KINDS = ["personal", "work", "newsletter", "receipt", "notification", "marketing", "other"];

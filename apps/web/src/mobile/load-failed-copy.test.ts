@@ -4,12 +4,12 @@ import { loadFailedCard } from "./load-failed-copy";
 
 it("asks for a phone update instead of 'Your chats didn't load' when the place needs a newer app", () => {
   const card = loadFailedCard("phone_old", false);
-  expect([t(card.title), card.action]).toEqual(["Update Takodachi to keep chatting", "update"]);
+  expect([t(card.title), card.action]).toEqual(["Update Tako to keep chatting", "update"]);
 });
 
 it("says the place needs an update, and keeps trying, when it is the older one", () => {
   const card = loadFailedCard("place_old", false);
-  expect(t(card.body)).toMatch(/Update Takodachi on your computer/);
+  expect(t(card.body)).toMatch(/Update Tako on your computer/);
   expect(card.action).toBe("retry");
 });
 

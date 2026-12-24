@@ -99,7 +99,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           ? body.name.trim()
           : profileName
             ? `${profileName}'s Team`
-            : "My Takodachi Team";
+            : "My Tako Team";
       const chosen: unknown = body.botIds;
       if (chosen !== undefined && (!Array.isArray(chosen) || !chosen.length || chosen.some((id) => !store.bots.some((bot) => bot.id === id && !bot.hidden)))) return json(res, 404, { error: "Choose bots that exist." });
       if (chosen !== undefined && body.format === "backup") return json(res, 400, { error: "A backup holds every bot on this device. Leave botIds out." });

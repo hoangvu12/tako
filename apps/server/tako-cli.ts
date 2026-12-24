@@ -13,7 +13,7 @@ const GENERAL_USAGE = "usage: tako <command> [--field value ...] [--json] | tako
 function connection(env: NodeJS.ProcessEnv): { url: string; token: string } {
   const url = env.DUSK_TAKO_URL ?? "";
   const file = env.DUSK_TAKO_FILE ?? "";
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !file) throw new Exit(TAKO_EXIT.turnEnded, "this shell was not started by a Takodachi turn, so tako has no access here.");
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !file) throw new Exit(TAKO_EXIT.turnEnded, "this shell was not started by a Tako turn, so tako has no access here.");
   let token = "";
   try { token = readFileSync(file, "utf8").trim(); } catch {}
   if (!token) throw new Exit(TAKO_EXIT.turnEnded, "this turn's access is gone. Its next turn gets a new one.");
@@ -21,8 +21,8 @@ function connection(env: NodeJS.ProcessEnv): { url: string; token: string } {
 }
 
 const unanswered = (method: string) => method === "tools/call"
-  ? "Takodachi stopped answering mid-command, so whether it ran is unknown. Check what it would have changed before running it again."
-  : "Takodachi could not be reached, so no command ran.";
+  ? "Tako stopped answering mid-command, so whether it ran is unknown. Check what it would have changed before running it again."
+  : "Tako could not be reached, so no command ran.";
 
 async function rpc(env: NodeJS.ProcessEnv, method: string, params: Json): Promise<Json> {
   const { url, token } = connection(env);
@@ -40,7 +40,7 @@ async function rpc(env: NodeJS.ProcessEnv, method: string, params: Json): Promis
   const body = await response.json().catch(() => null) as { result?: Json; error?: { code?: number; message?: string } } | null;
   if (body?.error) throw new Exit(body.error.code === TAKO_REFUSED_CODE ? TAKO_EXIT.refused : TAKO_EXIT.toolError, body.error.message ?? "refused");
   if (!body) throw new Exit(TAKO_EXIT.toolError, unanswered(method));
-  if (!response.ok || !body.result) throw new Exit(TAKO_EXIT.toolError, `Takodachi answered HTTP ${response.status}.`);
+  if (!response.ok || !body.result) throw new Exit(TAKO_EXIT.toolError, `Tako answered HTTP ${response.status}.`);
   return body.result;
 }
 

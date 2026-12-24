@@ -421,9 +421,9 @@ describe("readSafeLogTail", () => {
 });
 
 describe("diagnosticsFileName", () => {
-  it("uses takodachi-logs-YYYYMMDD-HHmmss.txt", () => {
+  it("uses tako-logs-YYYYMMDD-HHmmss.txt", () => {
     expect(diagnosticsFileName(new Date(2026, 7, 22, 16, 5, 9))).toBe(
-      "takodachi-logs-20260822-160509.txt",
+      "tako-logs-20260822-160509.txt",
     );
   });
 });

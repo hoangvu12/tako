@@ -839,10 +839,10 @@ describe("harness HTTP API", () => {
     expect(messages.find(
       (message: { id: string }) => message.id === "restarted-goal-card",
     )).toMatchObject({
-      text: "Goal failed: Takodachi restarted before this goal finished.",
+      text: "Goal failed: Tako restarted before this goal finished.",
       goalRun: {
         status: "failed",
-        detail: "Takodachi restarted before this goal finished.",
+        detail: "Tako restarted before this goal finished.",
         turnCount: 2,
         finishedAt: expect.any(Number),
       },
@@ -1976,7 +1976,7 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${botIds[0]}/interrupt`, {})).status).toBe(200);
       await idle(botIds[0]);
       const missingThread = JSON.stringify((await api("GET", "/api/bots?messages=30")).body.bots.find((bot: { id: string }) => bot.id === botIds[0]).messages);
-      expect(missingThread).not.toMatch(/No Takodachi container|docker|VPS/);
+      expect(missingThread).not.toMatch(/No Tako container|docker|VPS/);
       expect(claudePrompts()).toHaveLength(missingPromptBaseline + 1);
       expect(readFileSync(fakeDockerLog, "utf8").slice(missingOffset)).not.toMatch(/ (?:run|start|create|build|pull)(?: |$)/m);
     } finally {
@@ -2924,7 +2924,7 @@ describe("harness HTTP API", () => {
     expect(markdownExport.body.markdown).toContain("## Activation");
     expect(markdownExport.body.markdown).toContain("Give this file to your Chief of Staff");
     expect(markdownExport.body.markdown).not.toMatch(/Archived|autoApprove|alwaysAllow|modelSelection|threadId/);
-    expect((await api("POST", "/api/teams/export", {})).body.team.name).toBe("My Takodachi Team");
+    expect((await api("POST", "/api/teams/export", {})).body.team.name).toBe("My Tako Team");
     expect((await api("POST", "/api/teams/export", [])).status).toBe(400);
 
     const stream = await openSse(`${BASE}/api/events`);
@@ -3400,7 +3400,7 @@ describe("harness HTTP API", () => {
         .find((message: { id: string }) => message.id === messageId);
       expect(directCard).toMatchObject({
         kind: "secret",
-        text: "Securely provide the OpenAI API key from Takodachi on your phone or computer. It is never added to chat.",
+        text: "Securely provide the OpenAI API key from Tako on your phone or computer. It is never added to chat.",
       });
       expect(directCard.secret.description).toContain(
         `${bot.name} can use it but never read it back.`,
@@ -3540,7 +3540,7 @@ describe("harness HTTP API", () => {
       expect((await card(firstCard.messageId)).signIn).toMatchObject({ site: "example.com", superseded: true });
       expect(await card(secondCard.messageId)).toMatchObject({
         kind: "signin",
-        text: `${bot.name} needs you to sign in to example.com. Open this conversation in Takodachi to sign in, then press done.`,
+        text: `${bot.name} needs you to sign in to example.com. Open this conversation in Tako to sign in, then press done.`,
         signIn: { url: "https://www.example.com/", site: "example.com", place: "browser", reason: "Still behind a login." },
       });
       expect((await card(secondCard.messageId)).signIn.superseded).toBeUndefined();
@@ -5404,7 +5404,7 @@ describe("harness HTTP API", () => {
 
       const page = await viaProxy("GET", callback.pathname + callback.search);
       expect(page.status).toBe(200);
-      expect(page.text).toBe("Signed in. You can close this tab and return to Takodachi.");
+      expect(page.text).toBe("Signed in. You can close this tab and return to Tako.");
       expect(page.headers).toMatchObject({ "cache-control": "no-store", "referrer-policy": "no-referrer", "content-type": "text/plain; charset=utf-8" });
       expect(page.text).not.toContain(callback.searchParams.get("code"));
       expect(JSON.parse((await viaProxy("GET", `${base}/${auth.flowId}`, signedIn)).text).auth.phase).toBe("succeeded");
@@ -5635,8 +5635,8 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hello" })).status).toBe(202);
       const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump, 15_000);
       const system: string = seen.systemPrompt ?? "";
-      expect(system.startsWith("You are Kestrel, a personal bot in Takodachi. Role: Tracker.")).toBe(true);
-      const persona = "You are Kestrel, a personal bot in Takodachi. Role: Tracker.";
+      expect(system.startsWith("You are Kestrel, a personal bot in the Tako app. Role: Tracker.")).toBe(true);
+      const persona = "You are Kestrel, a personal bot in the Tako app. Role: Tracker.";
       const afterPersona = system.slice(persona.length);
       expect(afterPersona.startsWith("\n\nYour standing instructions follow.")).toBe(true);
       expect(system).toContain("--- BEGIN STANDING INSTRUCTIONS (SOUL.md, 28 bytes) ---\nFile bugs. Never file noise.\n--- END STANDING INSTRUCTIONS ---");
@@ -5735,7 +5735,7 @@ describe("harness HTTP API", () => {
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hello" })).status).toBe(202);
       let system = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
-      expect(system.startsWith("You are Blank, a personal bot in Takodachi.")).toBe(true);
+      expect(system.startsWith("You are Blank, a personal bot in the Tako app.")).toBe(true);
       expect(system).not.toContain("at most four questions");
       expect(system).toContain("propose_profile");
 
@@ -6758,7 +6758,7 @@ describe("harness HTTP API", () => {
 
       const removed = await api("POST", `/api/bots/${bot.id}/local-computer/remove`, {});
       expect(removed.status).toBe(409);
-      expect(removed.body.error).toMatch(/not created by Takodachi.*remove it manually/i);
+      expect(removed.body.error).toMatch(/not created by Tako.*remove it manually/i);
       expect(readFileSync(fakeDockerLog, "utf8").split("\n")).not.toContain(
         `rm -f ${status.body.container_name}`,
       );
@@ -8738,8 +8738,8 @@ describe("bot memory API", () => {
       expect(before.body.sections[0]).toEqual({
         id: "persona",
         label: "Identity",
-        text: "You are Kestrel, a personal bot in Takodachi. Role: Tracker. About: Files bugs.",
-        bytes: 79,
+        text: "You are Kestrel, a personal bot in the Tako app. Role: Tracker. About: Files bugs.",
+        bytes: 82,
       });
       expect(before.body.sections.map((s: { id: string }) => s.id)).not.toContain("soul");
       expect(before.body.sections.map((s: { id: string }) => s.id)).toContain("memory");

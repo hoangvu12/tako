@@ -609,7 +609,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
     return { kind: "ready", binaryPath, version, managed, ...(warning ? { warning } : {}) };
   }
   if (bundle && (options.exists ?? existsSync)(bundle.directory)) {
-    return { kind: "unavailable", reason: "The desktop browser bundle is incomplete. Reinstall or update Takodachi to repair it.", installable: false };
+    return { kind: "unavailable", reason: "The desktop browser bundle is incomplete. Reinstall or update Tako to repair it.", installable: false };
   }
   if (browserPartPending(options.env ?? process.env)) {
     return { kind: "unavailable", reason: "The built-in browser is still downloading. It will be ready in a moment.", installable: true };
@@ -776,7 +776,7 @@ export function browserMissingPrompt(why: BrowserMissing): string {
 export function whichBrowserLine(described: string, myChrome: boolean): string {
   if (myChrome) return " Which browser: you work in the person's own Chrome, in a tab of your own (this bot's browser profile is My Chrome); when they ask which browser you use, say that.";
   const name = /^(Google Chrome|Chrome for Testing|Chromium|Microsoft Edge|Brave)/.exec(described)?.[1] ?? "Chrome";
-  return ` Which browser: yours is ${name}, a copy Takodachi runs for you in the background with its own profile, apart from the person's own browser windows; when they ask which browser you use, say that plainly, with where they can watch it.`;
+  return ` Which browser: yours is ${name}, a copy Tako runs for you in the background with its own profile, apart from the person's own browser windows; when they ask which browser you use, say that plainly, with where they can watch it.`;
 }
 
 export const BUILT_IN_BROWSER_SYSTEM_PROMPT =

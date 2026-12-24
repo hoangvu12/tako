@@ -118,9 +118,9 @@ it.each(["while the subagent works", "while the job reads the result"] as const)
   await plan(ask(`${id}: print the map`), [
     { key: "opens", match: [`${id}: print the map`], steps: [start(`Map ${id}`, `${id}-PART: draw it`)], reply: "I've started a subagent." },
     { key: "part", match: [`${id}-PART`], readyFile: gate(`${id}-part`), ...(reading ? {} : { gateFile: gate(`${id}-go`) }), reply: "The map shows 5 streets." },
-    { key: "part-again", match: ["Takodachi restarted while", `${id}-PART`], reply: "The map shows 5 streets." },
+    { key: "part-again", match: ["Tako restarted while", `${id}-PART`], reply: "The map shows 5 streets." },
     { key: "answers", match: [`#Map ${id} finished`], ...(reading ? { readyFile: gate(`${id}-reads`), gateFile: gate(`${id}-go`) } : {}), reply: "Your map shows 5 streets." },
-    { key: "answers-again", match: ["Takodachi restarted while", `#Map ${id} finished`], reply: "Your map shows 5 streets." },
+    { key: "answers-again", match: ["Tako restarted while", `#Map ${id} finished`], reply: "Your map shows 5 streets." },
   ]);
   await expect.poll(() => existsSync(gate(reading ? `${id}-reads` : `${id}-part`)), { timeout: 60_000 }).toBe(true);
   await new Promise((resolve) => setTimeout(resolve, 1_000));

@@ -1311,7 +1311,7 @@ esac
       };
       const pending = vpsComputerAction("provision", CONFIG, BOT_ID, runner);
       await vi.advanceTimersByTimeAsync(3_000);
-      expect(await pending).toMatchObject({ ready: false, desktopReady: false, container: "stopped", problem: "The Takodachi VPS container is stopped" });
+      expect(await pending).toMatchObject({ ready: false, desktopReady: false, container: "stopped", problem: "The Tako VPS container is stopped" });
       expect(waits).toBe(1);
     } finally { vi.useRealTimers(); }
   });

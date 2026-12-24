@@ -31,8 +31,8 @@ const DECLINES_SIGN_IN = /\b(skip|cancel|never ?mind|forget it|stop|no thanks)\b
 export function signInAnsweredNote(sites: readonly string[], line: string): string {
   const where = sites.join(", ");
   return DECLINES_SIGN_IN.test(line)
-    ? `Takodachi sign-in update: with this line the person skipped the sign-in to ${where}. Do not ask for it again; finish the task another way if one exists, otherwise say in one short line what you could not do.`
-    : `Takodachi sign-in update: with this line the person answered the sign-in card, so take it that they signed in to ${where}. Look at the page and continue the task; do not ask them to sign in again. If the page still shows a sign-in form, try fill_login or another route before saying in one short line what you see. Never ask for a password or a one-time code in chat.`;
+    ? `Tako app sign-in update: with this line the person skipped the sign-in to ${where}. Do not ask for it again; finish the task another way if one exists, otherwise say in one short line what you could not do.`
+    : `Tako app sign-in update: with this line the person answered the sign-in card, so take it that they signed in to ${where}. Look at the page and continue the task; do not ask them to sign in again. If the page still shows a sign-in form, try fill_login or another route before saying in one short line what you see. Never ask for a password or a one-time code in chat.`;
 }
 
 const SETTLES_SIGN_IN = /\b(done|signed in|logged in|login worked|i'?m in|skip|cancel|never ?mind|forget it|stop)\b/iu;

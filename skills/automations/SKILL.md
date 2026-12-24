@@ -25,7 +25,7 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   the check finds something new.
 - A live source that pushes (a Telegram or Discord bot, a websocket, a stream), or checks more often than every 5 minutes, is
   `background_job`; for Telegram use the ready `telegram_watch` template.
-- A watch for something that happens once ("tell me when the new model ships") ends after it reports, and Takodachi
+- A watch for something that happens once ("tell me when the new model ships") ends after it reports, and Tako
   ends it after 30 days if it never happens. A watch for something that can happen again (a price, a feed, "every
   time") keeps running after it reports, unless they asked for one alert.
 - An app event puts who or what it is about in `filter`, and the judgement ("only if it is about an order") in the
@@ -34,7 +34,7 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 ## Times and calendars
 - A calendar rule (the last day of each month, the second Monday) is a `cron` schedule, never a daily run that checks
   the date.
-- Takodachi runs a routine about their work on weekdays unless they said every day, and moves a time you picked by a
+- Tako runs a routine about their work on weekdays unless they said every day, and moves a time you picked by a
   few minutes so every bot does not fire at once. A time the person named stays exact; "sharp" in the instructions
   keeps it exact too.
 - Name it so the name stays true after today: with a date ("Calculus midterm, Nov 26") or none, never "today",

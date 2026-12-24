@@ -434,7 +434,7 @@ it("waits for a device that is off, and gets the answer once it is back, also af
   bots.script(press,
     { key: "off-chart", match: ["OFF-CHART"], steps: [{ tool: "start_thread", arguments: { title: "Chart lines", message: "OFF-PART: draw them" } }], reply: "I've started a subagent." },
     { key: "off-part", match: ["OFF-PART"], readyFile: bots.gate("chart-part"), gateFile: bots.gate("chart"), reply: "Six lines." },
-    { key: "off-part-again", match: ["Takodachi restarted while", "OFF-PART"], reply: "Six lines." },
+    { key: "off-part-again", match: ["Tako restarted while", "OFF-PART"], reply: "Six lines." },
     { key: "off-answer", match: ["#Chart lines finished"], reply: "Your chart has six lines." });
   await there.stop();
   await bots.say(desk, "OFF-GO");

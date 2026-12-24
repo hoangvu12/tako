@@ -77,7 +77,7 @@ describe("tako service", () => {
 
     // Windows gets a schtasks line, with the platform's own folder as --out
     expect(runServiceCommand({ ...base, sentinelOut: undefined, platform: "win32", dataDir: "C:\\Users\\maus\\.duskbot", home: "C:\\Users\\maus", env: {} }, io)).toBe(1);
-    expect(err.join("\n")).toContain('schtasks /Create /SC MINUTE /MO 2 /TN "Takodachi Sentinel" /TR "\\"/usr/bin/node\\" \\"/usr/lib/node_modules/duskbot/cli.js\\" \\"sentinel\\"');
+    expect(err.join("\n")).toContain('schtasks /Create /SC MINUTE /MO 2 /TN "Tako Sentinel" /TR "\\"/usr/bin/node\\" \\"/usr/lib/node_modules/duskbot/cli.js\\" \\"sentinel\\"');
     expect(err.join("\n")).toContain("\\\"--out\\\" \\\"C:\\Users\\maus\\AppData\\Local\\duskbot-sentinel\\\"");
   });
 

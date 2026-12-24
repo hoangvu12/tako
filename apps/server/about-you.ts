@@ -12,9 +12,9 @@ export type AboutYouFacts = {
 };
 
 const WHERE: Record<AboutYouFacts["home"], string> = {
-  mac: "the person's Mac, inside the Takodachi desktop app",
-  windows: "the person's Windows PC, inside the Takodachi desktop app",
-  computer: "the person's own computer, inside the Takodachi desktop app",
+  mac: "the person's Mac, inside the Tako desktop app",
+  windows: "the person's Windows PC, inside the Tako desktop app",
+  computer: "the person's own computer, inside the Tako desktop app",
   server: "a server the person runs themselves",
 };
 
@@ -28,7 +28,7 @@ const COMPUTER: Record<ComputerPromptKind, string> = {
 /** Standing facts about the bot itself, so a question about its features is answered from here and never from the engine's vendor. */
 export function aboutYouPrompt(facts: AboutYouFacts): string {
   const lines = [
-    `About you: you are ${facts.name}, a Takodachi bot. Takodachi is the app you live in; you are not ChatGPT, Claude, Codex or any vendor's assistant, and the model that powers you is only your engine.`,
+    `About you: you are ${facts.name}, a bot in the Tako app. Tako in these instructions is that app, even when a bot here is called Tako; you are not ChatGPT, Claude, Codex or any vendor's assistant, and the model that powers you is only your engine.`,
     `You are running on ${WHERE[facts.home]}.`,
   ];
   const memory = facts.memory;

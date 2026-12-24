@@ -9,7 +9,7 @@ const html = (url) => decodeURIComponent(url.slice("data:text/html;charset=utf-8
 test("server fails: the page says so in plain words with Try again and a way to report it", () => {
   for (const reason of Object.keys(SERVER_FAILURES)) {
     const page = html(buildErrorPage({ reason, logDir: "/Users/me/Library/Logs/dusk bot" }));
-    assert.match(page, /<h1>Takodachi couldn't start<\/h1>/);
+    assert.match(page, /<h1>Tako couldn't start<\/h1>/);
     assert.ok(page.includes(SERVER_FAILURES[reason].replace(/'/g, "&#39;")), reason);
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.retry}">Try again</a>`));
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.report}">Report the problem</a>`));
@@ -21,7 +21,7 @@ test("server fails: the page says so in plain words with Try again and a way to 
 test("an unknown reason reads as the timeout, and Try again shows a starting page", () => {
   assert.ok(html(buildErrorPage({ reason: "nope", logDir: "/l" })).includes(SERVER_FAILURES.timeout.replace(/'/g, "&#39;")));
   const starting = html(buildErrorPage({ starting: true, logDir: "/l" }));
-  assert.match(starting, /Starting Takodachi again…/);
+  assert.match(starting, /Starting Tako again…/);
   assert.doesNotMatch(starting, /Try again/);
 });
 
@@ -34,8 +34,8 @@ test("only the page's own two addresses are actions", () => {
 
 test("the report opens a new issue with the reason, version and platform, and no paths", () => {
   const url = new URL(serverProblemReportUrl({ reason: "timeout", version: "0.2.18", platform: "darwin", arch: "arm64" }));
-  assert.equal(url.origin + url.pathname, "https://github.com/hoangvu12/takodachi/issues/new");
-  assert.equal(url.searchParams.get("title"), "Takodachi couldn't start");
+  assert.equal(url.origin + url.pathname, "https://github.com/hoangvu12/tako/issues/new");
+  assert.equal(url.searchParams.get("title"), "Tako couldn't start");
   const body = url.searchParams.get("body");
   assert.ok(body.includes(SERVER_FAILURES.timeout));
   assert.ok(body.includes("0.2.18") && body.includes("darwin arm64"));

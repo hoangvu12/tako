@@ -13,10 +13,10 @@ const SHOWN = ["apps/web/src/lib/user-presence.ts", "build/linux-after-install.s
 // a path or the bundle itself (Dusk Bot.app, Logs/Dusk Bot), and comments, keep the bundle's name
 const NOT_SHOWN = /^\s*(?:#|\/\/|\/?\*)|Dusk Bot\.app|\/Dusk Bot\b/;
 
-describe("the app is Takodachi, capital T; dusk bot's own services stay lowercase", () => {
-  it("Takodachi keeps its capital T in every locale", () => {
+describe("the app is Tako, not its old name; dusk bot's own services stay lowercase", () => {
+  it("no locale still says the old name", () => {
     const offending = Object.entries(locales).flatMap(([code, pack]) => Object.entries(pack)
-      .filter(([, value]) => [...(value ?? "").matchAll(/takodachi/gi)].some(([name]) => name !== "Takodachi"))
+      .filter(([, value]) => /takodachi/i.test(value ?? ""))
       .map(([key]) => `${code}:${key}`));
     expect(offending).toEqual([]);
   });

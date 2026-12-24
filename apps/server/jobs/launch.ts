@@ -28,7 +28,7 @@ export function envNameRefusal(name: string): string | null {
   if (!ENV_NAME.test(name)) return `${name} is not a plain environment name (letters, digits and _).`;
   const upper = name.toUpperCase();
   if (RESERVED.has(upper) || upper.startsWith("DUSK_") || upper.startsWith("DYLD_") || BOX_ENV_NEVER.has(name) || BOX_ENV_NEVER_PREFIXES.some((prefix) => upper.startsWith(prefix))) {
-    return `${name} is set by Takodachi; pick another name.`;
+    return `${name} is set by Tako; pick another name.`;
   }
   return null;
 }

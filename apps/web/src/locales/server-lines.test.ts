@@ -371,7 +371,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/routine-requests.ts", "Queue one scheduled run; skip further occurrences until it starts"],
     ["apps/server/routine-requests.ts", "Skip overlapping scheduled occurrences"],
     ["apps/server/routine-requests.ts", "On startup:  …"],
-    ["apps/server/routine-requests.ts", "Also runs once each time Takodachi starts"],
+    ["apps/server/routine-requests.ts", "Also runs once each time Tako starts"],
     ["apps/server/routine-requests.ts", "Runs only on its schedule"],
     ["apps/server/webhook-requests.ts", "When another app sends something … ,  …   …"],
     ["apps/server/webhook-requests.ts", "does what it is asked"],

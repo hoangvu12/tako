@@ -27,7 +27,7 @@ export interface SecretAnswerContext {
 
 /** Stricter than an ordinary card: only the conversation's own person, never another member or an admin on their behalf. */
 export function secretAnswerRefusal(auth: RequestAuth, context: SecretAnswerContext): string | null {
-  if (auth.kind === "loopback") return auth.trust === "service" ? "A local service cannot enter a secret. Enter it in Takodachi." : null;
+  if (auth.kind === "loopback") return auth.trust === "service" ? "A local service cannot enter a secret. Enter it in Tako." : null;
   const admin = auth.scopes.includes("admin");
   if (!context.shared) return null;
   if (context.owner) return context.owner === context.person ? null : "Only the person this conversation belongs to can enter this secret.";

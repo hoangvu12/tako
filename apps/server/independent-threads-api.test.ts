@@ -192,7 +192,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     writeFileSync(modelFile(models[1], "gate"), "finish");
     await expect.poll(async () => (await jobLine(chief)).state, { timeout: 20_000 }).toBe("replied");
     const { text: result } = (await api("GET", `/api/threads/${chief.activeTaskId}/messages?limit=100`)).body.messages.find((message: any) => message.forModel && message.jobPart?.id === requestId);
-    expect(result).toMatch(/"result":"\(Takodachi: nobody answered the approval for “Bash: npm run release-check” in time, so it did not run\. Do not report it as done;/);
+    expect(result).toMatch(/"result":"\(Tako app: nobody answered the approval for “Bash: npm run release-check” in time, so it did not run\. Do not report it as done;/);
     expect(result).toContain("reply to:");
     expect(result).not.toContain("git push");
     expect(result).not.toContain("npm run lint");

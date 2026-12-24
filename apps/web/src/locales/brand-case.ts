@@ -1,6 +1,6 @@
 /** single words that keep their capital wherever they appear: other companies, their products, people, places, days */
 export const KEEP_WORDS: ReadonlySet<string> = new Set([
-  "Takodachi", "Tako",
+  "Tako", "Tako",
   // companies and products
   "Activepieces", "Agentcard", "Android", "AssemblyAI", "Cartesia", "Deepgram", "Whisper", "Anthropic", "Antigravity", "Apple", "Azure", "Bionic", "Caddy", "Cerebras", "Chatterbox", "Chrome",
   "Claude", "Clef", "Cloudflare", "Codex", "Copilot", "Cua", "Cursor", "Debian", "Discord", "Docker", "Dropbox", "Electron", "Entra", "Firefox",

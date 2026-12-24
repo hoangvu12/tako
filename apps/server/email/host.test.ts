@@ -115,7 +115,7 @@ describe("a turn's Email tools", () => {
 
   it("a send the person did not approve never reaches the mail server", async () => {
     let sent = 0;
-    const { call, rows } = await fixture({ sendMessage: (async () => { sent++; return { messageId: "<1@x>", accepted: [], rejected: [], filed: false }; }) as never }, undefined, true, async () => ({ ok: false, text: "Takodachi did not send this: the user declined." }));
+    const { call, rows } = await fixture({ sendMessage: (async () => { sent++; return { messageId: "<1@x>", accepted: [], rejected: [], filed: false }; }) as never }, undefined, true, async () => ({ ok: false, text: "Tako did not send this: the user declined." }));
     const answer = await call("EMAIL_SEND_MESSAGE", { to: ["a@b.example"], subject: "Hi", text: "Body" });
     expect(answer).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/user declined/) }] });
     expect(sent).toBe(0);

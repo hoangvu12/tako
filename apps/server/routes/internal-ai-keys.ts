@@ -65,7 +65,7 @@ export function createInternalAiKeyRoutes(deps: {
     const parsed = bodySchema.safeParse(await readBody(req, 8 * 1024));
     if (!parsed.success) return json(res, 400, { error: "connect_ai_key needs provider, and optionally key_name, name and use_for." });
     const def = providerNamed(parsed.data.provider);
-    if (!def) return json(res, 400, { error: `Takodachi doesn't know an AI provider called ${parsed.data.provider}. Use its name as on its website, for example MiniMax, OpenAI or Groq.` });
+    if (!def) return json(res, 400, { error: `Tako doesn't know an AI provider called ${parsed.data.provider}. Use its name as on its website, for example MiniMax, OpenAI or Groq.` });
     const key = pastedSecret(deps.path(threadId), keyNames(def, parsed.data.keyName));
     if (!key) {
       return json(res, 200, { missing: true, text: `No ${def.label} key is in the person's own messages here. Ask them in one short line to paste it in this chat; never send them to Settings or the Vault for it.` });

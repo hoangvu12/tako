@@ -5,7 +5,7 @@ import { phoneAppRow, serverRow } from "./UpdatesPage";
 
 beforeAll(() => setLocale("en"));
 const feed = (android?: object) => parseLatestFeed({ v: 1, version: "0.2.31", ...(android ? { android } : {}) });
-const apk = "https://github.com/hoangvu12/takodachi/releases/download/v1.2.12/DuskBot-Nightly-1.2.12.apk";
+const apk = "https://github.com/hoangvu12/tako/releases/download/v1.2.12/DuskBot-Nightly-1.2.12.apk";
 
 describe("this phone's row", () => {
   it("on Android, offers the newer APK when one is out", () => {
@@ -25,7 +25,7 @@ describe("this phone's row", () => {
 });
 
 describe("the server's row", () => {
-  const docker = { current: "0.2.29", install: "docker" as const, available: true, latest: "0.2.31", releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.31" };
+  const docker = { current: "0.2.29", install: "docker" as const, available: true, latest: "0.2.31", releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.31" };
 
   it("updates an owner's Compose server in one tap", () => {
     expect(serverRow({ state: "done", check: { ...docker, compose: { supported: true, automatic: false, phase: "idle" } } }))
@@ -39,7 +39,7 @@ describe("the server's row", () => {
 
   it("says a new version is out and how, for a server inside the desktop app", () => {
     expect(serverRow({ state: "done", check: { ...docker, install: "desktop" } }))
-      .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Updates with the Takodachi app on that computer" });
+      .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Updates with the Tako app on that computer" });
   });
 
   it("copies the command for anyone else, and links the release when there is none", () => {

@@ -56,9 +56,9 @@ const POST_TITLE = serverLine(undefined, "server.messageReview.postTitle");
 const MESSAGE_OPTIONS = ["Send", "Don't send"];
 const POST_OPTIONS = ["Post", "Don't send"];
 const SEND_TITLE = "Send on your behalf?";
-const TURN_ENDED = "Takodachi did not send this: the work that asked for it had already ended.";
-export const EMAIL_ALONE = "Takodachi did not run this call: an email goes out in a call of its own, so the person can read each one. Send each email in its own call, and make the other calls separately.";
-export const APP_PURCHASE_REFUSAL = "Takodachi did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
+const TURN_ENDED = "Tako did not send this: the work that asked for it had already ended.";
+export const EMAIL_ALONE = "Tako did not run this call: an email goes out in a call of its own, so the person can read each one. Send each email in its own call, and make the other calls separately.";
+export const APP_PURCHASE_REFUSAL = "Tako did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
 
 type Sending = { kind: "purchase" } | { kind: "email"; review: EmailReview | null } | { kind: "email-with-other-calls" } | { kind: "message"; message: MessageReview } | { kind: "send" };
 
@@ -155,10 +155,10 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     return {
       ok: false,
       text: answer === "replied"
-        ? `Takodachi did not ${what}: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.`
+        ? `Tako did not ${what}: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.`
         : answer === "timeout"
-        ? `Takodachi did not ${what}: nobody answered the approval in time. Ask the user before trying again.`
-        : `Takodachi did not ${what}: the user declined. Do not retry it; ask the user what they would like instead.`,
+        ? `Tako did not ${what}: nobody answered the approval in time. Ask the user before trying again.`
+        : `Tako did not ${what}: the user declined. Do not retry it; ask the user what they would like instead.`,
     };
   }
 
@@ -186,11 +186,11 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const allowance = outboundDailyCap(currentSender, fullAccess, opaque, ask);
       const { app, calls, summary } = outboundCard(outboundCalls);
       const capNote = (count: number, full: boolean) =>
-        `Takodachi did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at “Just do it”" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
+        `Tako did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at “Just do it”" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
       if (allowance) {
         let today: number;
         try { today = outboundCounts.today(currentSender.id); }
-        catch { return refuseOutbound("Takodachi did not send this: the daily allowance could not be read. Nothing was sent."); }
+        catch { return refuseOutbound("Tako did not send this: the daily allowance could not be read. Nothing was sent."); }
         if (today + outboundCalls.length > allowance.cap) {
           appendDecision(DATA_DIR, {
             threadId, botId: currentSender.id, botName: currentSender.name,
@@ -219,7 +219,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       };
       if (ask.kind === "message" && asked.edits) {
         const call = outboundCalls[0]!, edited = ask.message.fixed ? null : editedMessageArguments(call, asked.edits);
-        if (!edited) return notSent("Takodachi did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
+        if (!edited) return notSent("Tako did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
         Object.assign(call.arguments as Record<string, unknown>, edited);
         const shown = editedMessageReview(ask.message, asked.edits);
         patchCard(threadId, asked.messageId, { messageReview: shown, subtitle: messageText(shown) });

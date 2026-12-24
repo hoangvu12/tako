@@ -15,7 +15,7 @@ import { browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const DOWNLOADS_BASE = "https://github.com/hoangvu12/takodachi/releases/download/browser-parts";
+export const DOWNLOADS_BASE = "https://github.com/hoangvu12/tako/releases/download/browser-parts";
 
 /** Same vendor builds, same id: a later app version reuses the browser it already has. */
 export function browserPartId(target) {

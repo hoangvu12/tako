@@ -14,7 +14,7 @@ export class WorkspaceBackupMaintenance {
   assertAvailable(): void {
     if (this.updating) throw Object.assign(new Error("The server is installing an update. Try again after it restarts."), { status: 503 });
     if (this.active) throw Object.assign(new Error(this.pendingRestore
-      ? "A workspace restore is ready. Fully quit and reopen Takodachi (or restart the hosted server) to finish."
+      ? "A workspace restore is ready. Fully quit and reopen Tako (or restart the hosted server) to finish."
       : "A workspace backup is in progress. Try again when it finishes."), { status: 503 });
   }
 

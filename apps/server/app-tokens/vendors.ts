@@ -59,7 +59,7 @@ async function read(fetchImpl: Fetch, url: string, init: RequestInit, signal: Ab
   if (response.status === 404) throw new TokenCheckError("refused", "The app couldn't find that account. Check the site or store name and the token.");
   if (!response.ok) throw new TokenCheckError("refused", `The app answered with an error (${response.status}). Check the token and try again.`);
   const body = await response.json().catch(() => null);
-  if (!body || typeof body !== "object") throw new TokenCheckError("refused", "The app gave an answer Takodachi couldn't read.");
+  if (!body || typeof body !== "object") throw new TokenCheckError("refused", "The app gave an answer Tako couldn't read.");
   return body as Record<string, any>;
 }
 

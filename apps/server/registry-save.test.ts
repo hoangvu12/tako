@@ -38,7 +38,7 @@ describe("bots.json save failures", () => {
     failNextSave(store);
 
     expect(() => store.switchTask(bot.id, first.threadId))
-      .toThrow("Couldn't save the thread switch: another program is holding Takodachi's bots.json, or its folder is read-only.");
+      .toThrow("Couldn't save the thread switch: another program is holding Tako's bots.json, or its folder is read-only.");
     expect(bot).toMatchObject({ threadId: second.threadId, resumeCursors: { claude: "session-two" } });
     expect(bot.pinnedMessageId).toBeUndefined();
     expect(changes).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("bots.json save failures", () => {
     failNextSave(store);
 
     expect(() => store.setResumeCursor(bot.id, "claude", "session-three"))
-      .toThrow("Couldn't save the conversation's engine session: another program is holding Takodachi's bots.json, or its folder is read-only.");
+      .toThrow("Couldn't save the conversation's engine session: another program is holding Tako's bots.json, or its folder is read-only.");
     expect(second.resumeCursors.claude).toBe("session-three");
     failNextSave(store);
     expect(() => store.setHandedMessages(bot.id, second.threadId, "claude", { session: "session-three", ids: [] }))
@@ -150,7 +150,7 @@ describe("bots.json save failures", () => {
   it("names the unsaved action and keeps the raw error as its cause", () => {
     const fullDisk = new RegistrySaveError("the thread's usage", Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" }));
 
-    expect(fullDisk.message).toBe("Couldn't save the thread's usage: Takodachi couldn't write bots.json.");
+    expect(fullDisk.message).toBe("Couldn't save the thread's usage: Tako couldn't write bots.json.");
     expect(fullDisk.cause).toMatchObject({ code: "ENOSPC" });
   });
 });

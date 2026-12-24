@@ -105,7 +105,7 @@ describe("a signed-in phone that is not a paired phone", () => {
     expect((test.body as PushTestResponse).results).toEqual([{ id: adopted.body.device.id, name: "Ram's iPhone", platform: "ios", service: "apns", outcome: "sent" }]);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.target).toEqual({ service: "apns", token: "a".repeat(64), environment: "production" });
-    expect(sent[0]!.message).toMatchObject({ kind: "test", botName: "Takodachi" });
+    expect(sent[0]!.message).toMatchObject({ kind: "test", botName: "Tako" });
     // the owner sees it among the phones
     expect((await call(mobile, owner, "GET", "/api/mobile/devices")).body.devices).toHaveLength(1);
   });

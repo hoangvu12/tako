@@ -11,7 +11,7 @@ export async function callMessengerTool(_name: string, args: Json, context: Tool
 
 export const MESSENGER_TOOL_DEFINITION = {
   name: MESSENGER_TOOL,
-  description: "Telegram and Discord bot accounts for this bot: the person's direct chat there is this bot's main chat, and groups they let in can talk to it. status: what is connected, groups let in, groups waiting for the person's yes. connect: link the bot token the person pasted (leave it out; Takodachi takes it from their messages). allow / remove_access: a group by name from status, or by id. disconnect: stop using it. send: text to the person's own chat once claimed; automations and job wake-ups alert them with it. Getting a token: Telegram, message @BotFather with /newbot; Discord, Developer Portal, their app, Bot, Reset Token.",
+  description: "Telegram and Discord bot accounts for this bot: the person's direct chat there is this bot's main chat, and groups they let in can talk to it. status: what is connected, groups let in, groups waiting for the person's yes. connect: link the bot token the person pasted (leave it out; Tako takes it from their messages). allow / remove_access: a group by name from status, or by id. disconnect: stop using it. send: text to the person's own chat once claimed; automations and job wake-ups alert them with it. Getting a token: Telegram, message @BotFather with /newbot; Discord, Developer Portal, their app, Bot, Reset Token.",
   inputSchema: {
     type: "object",
     additionalProperties: false,

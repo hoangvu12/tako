@@ -24,7 +24,7 @@ describe("service units", () => {
 
   it("renders a systemd unit that restarts, runs as the user, and grants low ports only for --domain", () => {
     const unit = systemdUnit(spec);
-    expect(unit).toContain("Description=Takodachi (agentada)");
+    expect(unit).toContain("Description=Tako (agentada)");
     expect(unit).toContain("User=maus");
     expect(unit).toContain("Environment=DUSK_DATA_DIR=/home/maus/.duskbot");
     expect(unit).toContain("ExecStart=/usr/bin/node /usr/lib/node_modules/duskbot/cli.js serve --port 8799 --data-dir /home/maus/.duskbot --domain maus.example.com --no-pair");

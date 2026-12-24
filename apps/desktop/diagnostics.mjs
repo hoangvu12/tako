@@ -271,7 +271,7 @@ export function buildDiagnosticsReport({
   now = new Date().toISOString(),
 } = {}) {
   const lines = [];
-  lines.push("Takodachi logs");
+  lines.push("Tako logs");
   lines.push(`Generated: ${now}`);
   lines.push("");
   lines.push("## App");
@@ -314,7 +314,7 @@ export function buildDiagnosticsReport({
 export function diagnosticsFileName(date = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   return (
-    `takodachi-logs-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+    `tako-logs-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
     `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.txt`
   );
 }

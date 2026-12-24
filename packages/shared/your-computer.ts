@@ -25,7 +25,7 @@ export type YourComputerKey = keyof typeof YOUR_COMPUTER_WORDS;
 export const YOUR_COMPUTER_TOOL = "use_your_computer";
 
 /** A failed turn's line starts with this when the desktop app's own driver is not ready; the app adds the permission fix. */
-export const THIS_COMPUTER_NOT_READY = "Takodachi can't use this computer yet: ";
+export const THIS_COMPUTER_NOT_READY = "Tako can't use this computer yet: ";
 
 /** A copy run from source drives this Mac through the separate CuaDriver app, so macOS lists the grants under its name;
  * apps/desktop/cua-gate.mjs writes "... required for CuaDriver; ..." when it waits for one. */
@@ -33,7 +33,7 @@ export const COMPUTER_HELPER_APP = "CuaDriver";
 
 /** The app the person must turn on in System Settings for a reason that names missing grants. */
 export function permissionHolder(reason: string): string {
-  return reason.includes(`required for ${COMPUTER_HELPER_APP}`) ? COMPUTER_HELPER_APP : "Takodachi";
+  return reason.includes(`required for ${COMPUTER_HELPER_APP}`) ? COMPUTER_HELPER_APP : "Tako";
 }
 
 export function isThisComputerNotReady(line: string): boolean {
@@ -42,7 +42,7 @@ export function isThisComputerNotReady(line: string): boolean {
 
 /** A failed turn's line when the server it ran on was not started by the desktop app, so it was never handed this computer. */
 export const THIS_COMPUTER_NOT_GRANTED =
-  "Only the Takodachi app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.";
+  "Only the Tako app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.";
 
 const BROWSERS: Record<string, string> = {
   chrome: "Chrome", "google chrome": "Chrome", chromium: "Chromium", safari: "Safari", firefox: "Firefox",

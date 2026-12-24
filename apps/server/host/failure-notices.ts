@@ -34,7 +34,7 @@ export interface FailureNoticeDeps {
 
 /** How long a run stopped for memory waits before it starts again; the memory gate then holds it until memory frees up. */
 export const MEMORY_RETRY_MS = 30_000;
-export const MEMORY_RETRY_TEXT = "[Takodachi started this again by itself, once: the last run was stopped to free memory on this server. "
+export const MEMORY_RETRY_TEXT = "[Tako app started this again by itself, once: the last run was stopped to free memory on this server. "
   + "Continue the request above from where it stopped and finish it. If the same problem comes back, say exactly what is blocking and stop.]";
 
 export function createFailureNotices(deps: FailureNoticeDeps) {

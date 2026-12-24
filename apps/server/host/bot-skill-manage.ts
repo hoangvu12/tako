@@ -117,7 +117,7 @@ export function createBotSkillManage(deps: {
       return await link.call(target.owner, switchThere, { botId: target.id, from: askerSchema.parse(from), name, ...(carried ? { skill: carried } : {}), on }, { timeoutMs: LINK_TIMEOUT_MS });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
-      if (error.status === 404) return { error: `${device.name} runs an older Takodachi that can't take this. ${unchanged} Update it there, then try again.` };
+      if (error.status === 404) return { error: `${device.name} runs an older version of Tako that can't take this. ${unchanged} Update it there, then try again.` };
       if (error.status === 503) return { error: `${error.message} ${unchanged}` };
       return { error: error.status === 504 ? mayHaveGoneThrough(device.name) : `${device.name}: ${error.message}` };
     }

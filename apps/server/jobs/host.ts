@@ -363,7 +363,7 @@ export function createJobsHost(deps: JobsHostDeps) {
       return void json(res, answer.ok ? 202 : answer.status, answer.ok ? { ok: true } : { error: answer.error });
     } catch (error) {
       log(`jobs: a notify failed: ${error instanceof Error ? error.message : String(error)}`);
-      return void json(res, 503, { error: "Takodachi could not take this notification now; send it again shortly." });
+      return void json(res, 503, { error: "Tako could not take this notification now; send it again shortly." });
     }
   }
 

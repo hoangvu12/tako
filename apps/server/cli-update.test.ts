@@ -122,8 +122,8 @@ describe("what changed for the server", () => {
     const changes = serverChanges(changelog, "0.2.31", "0.2.33");
     expect(changes.map(release => release.version)).toEqual(["0.2.33", "0.2.32"]);
     expect(changes[0]!.items).toEqual([
-      { text: "tako pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/hoangvu12/takodachi/issues/352" },
-      { text: "zip files attach [31m in chat", area: "all", pr: 400, url: "https://github.com/hoangvu12/takodachi/pull/400" },
+      { text: "tako pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/hoangvu12/tako/issues/352" },
+      { text: "zip files attach [31m in chat", area: "all", pr: 400, url: "https://github.com/hoangvu12/tako/pull/400" },
     ]);
   });
 
@@ -136,7 +136,7 @@ describe("tako update for each install", () => {
   it("tells it is up to date", async () => {
     const p = probes({ current: "0.2.33" });
     expect(await runUpdate(args({ check: true }), p.value)).toBe(0);
-    expect(p.out).toEqual(["Takodachi 0.2.33 is up to date."]);
+    expect(p.out).toEqual(["Tako 0.2.33 is up to date."]);
   });
 
   it("npm --check: the news and the update step, nothing downloaded", async () => {
@@ -145,15 +145,15 @@ describe("tako update for each install", () => {
     expect(detectInstall(p.value)).toBe("npm");
     expect(await runUpdate(args({ check: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out.join("\n")).toBe([
-      "Takodachi 0.2.33 is out (you have 0.2.31).",
+      "Tako 0.2.33 is out (you have 0.2.31).",
       "",
       "What's new for your server:",
       "  0.2.33",
-      "  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352",
-      "  - zip files attach [31m in chat  https://github.com/hoangvu12/takodachi/pull/400",
+      "  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/tako/issues/352",
+      "  - zip files attach [31m in chat  https://github.com/hoangvu12/tako/pull/400",
       "  0.2.32",
       "  - faster startup",
-      "Full changelog: https://github.com/hoangvu12/takodachi/releases",
+      "Full changelog: https://github.com/hoangvu12/tako/releases",
       "",
       `tako update downloads 0.2.33, checks it against the signed release and installs it into ${root.prefix}. Automatic updates are on: a server started with tako serve (or its service) installs new versions itself while no bot is working. tako update --no-auto turns them off.`,
     ].join("\n"));
@@ -174,15 +174,15 @@ describe("tako update for each install", () => {
     expect(JSON.parse(readFileSync(join(root.prefix, "lib", "node_modules", ".duskbot-previous", "package.json"), "utf8")).version).toBe("0.2.31");
     expect(existsSync(next)).toBe(false);
     expect(existsSync(join(root.prefix, "lib", "node_modules", ".duskbot-update.lock"))).toBe(false);
-    expect(p.out.slice(-2)).toEqual(["Installed Takodachi 0.2.33.", "If the server is running, stop it and start it again to use the new version."]);
+    expect(p.out.slice(-2)).toEqual(["Installed Tako 0.2.33.", "If the server is running, stop it and start it again to use the new version."]);
   });
 
   it("npm on a terminal: one progress line in MB and percent while it downloads", async () => {
     const root = npmRoot();
     const p = probes({ serverRoot: root.serverRoot, isTTY: true });
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(0);
-    expect(p.progress[0]).toBe("Downloading Takodachi 0.2.33...");
-    expect(p.progress.at(-1)).toBe("Downloading Takodachi 0.2.33  done [end]");
+    expect(p.progress[0]).toBe("Downloading Tako 0.2.33...");
+    expect(p.progress.at(-1)).toBe("Downloading Tako 0.2.33  done [end]");
     expect(p.out.join("\n")).not.toContain("Downloading");
     expect(progressText(12.3 * 1024 * 1024, 85 * 1024 * 1024)).toBe("12.3 of 85.0 MB (14%)");
     expect(progressText(5 * 1024 * 1024, 0)).toBe("5.0 MB");
@@ -220,7 +220,7 @@ describe("tako update for each install", () => {
     expect(readSelfUpdate(p.value.dataDir).automatic).toBe(true);
     const env = probes({ serverRoot: root.serverRoot, env: { DUSK_AUTO_UPDATE: "0" } });
     expect(await runUpdate(args({ command: "version" }), env.value)).toBe(0);
-    expect(env.out).toEqual([`Takodachi 0.2.31 (npm, ${root.prefix}, automatic updates off)`]);
+    expect(env.out).toEqual([`Tako 0.2.31 (npm, ${root.prefix}, automatic updates off)`]);
     const docker = probes({ markers: ["/.dockerenv"] });
     expect(await runUpdate({ ...args(), auto: false }, docker.value)).toBe(1);
     expect(p.value.fetch).not.toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe("tako update for each install", () => {
     const root = npmRoot();
     const declined = probes({ serverRoot: root.serverRoot, isTTY: true, confirm: vi.fn(async () => false) });
     expect(await runUpdate(args(), declined.value)).toBe(EXIT_UPDATE_AVAILABLE);
-    expect(declined.value.confirm).toHaveBeenCalledWith("Install Takodachi 0.2.33 now?");
+    expect(declined.value.confirm).toHaveBeenCalledWith("Install Tako 0.2.33 now?");
     expect(declined.out.at(-1)).toBe("Nothing was changed.");
     const piped = probes({ serverRoot: root.serverRoot });
     expect(await runUpdate(args(), piped.value)).toBe(EXIT_UPDATE_AVAILABLE);
@@ -273,7 +273,7 @@ describe("tako update for each install", () => {
     expect((fallback.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toContain(`${FEED}/v0.2.33/duskbot-0.2.33.tgz`);
     const missing = probes({ serverRoot: npmRoot().serverRoot, fetch: feed({ cli: null, sums: `${sha("dmg")}  DuskBot-0.2.33-arm64.dmg\n` }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), missing.value)).toBe(1);
-    expect(missing.err).toEqual(["The server package for 0.2.33 isn't published, so nothing was installed. See https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md"]);
+    expect(missing.err).toEqual(["The server package for 0.2.33 isn't published, so nothing was installed. See https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"]);
   });
 
   it("npm: a prefix it cannot write names the command that can", async () => {
@@ -299,15 +299,15 @@ describe("tako update for each install", () => {
     ["docker", ["/.dockerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: docker compose pull dusk && docker compose up -d"],
     ["docker", ["/.dockerenv"], { DUSK_COMPOSE_IMAGE: "ghcr.io/duskbotai/duskbot:v0.2.31" }, "This server runs in a container pinned to ghcr.io/duskbotai/duskbot:v0.2.31. On the host, set DUSK_IMAGE to ghcr.io/duskbotai/duskbot:v0.2.33, then run: docker compose up -d"],
     ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull dusk && podman compose up -d"],
-    ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The Takodachi app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/takodachi/releases"],
+    ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The Tako app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/tako/releases"],
     ["git", [join(["", "srv", "duskbot", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "duskbot"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
-    ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/takodachi/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md"],
+    ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/tako/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"],
   ] as const)("%s: shows the news and the one step that updates it, and changes nothing", async (kind, markers, env, step) => {
     const p = probes({ markers: [...markers], env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, ...env } });
     expect(detectInstall(p.value)).toBe(kind);
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
-    expect(p.out[0]).toBe("Takodachi 0.2.33 is out (you have 0.2.31).");
-    expect(p.out).toContain("  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352");
+    expect(p.out[0]).toBe("Tako 0.2.33 is out (you have 0.2.31).");
+    expect(p.out).toContain("  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/tako/issues/352");
     expect(p.out.at(-1)).toBe(step);
     expect(p.run).not.toHaveBeenCalled();
   });
@@ -317,7 +317,7 @@ describe("tako update for each install", () => {
     expect(await runUpdate(args({ check: true, json: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out).toHaveLength(1);
     expect(JSON.parse(p.out[0]!)).toEqual({
-      current: "0.2.31", latest: "0.2.33", available: true, install: "docker", changes: [], changelog: "https://github.com/hoangvu12/takodachi/releases",
+      current: "0.2.31", latest: "0.2.33", available: true, install: "docker", changes: [], changelog: "https://github.com/hoangvu12/tako/releases",
       action: { kind: "command", command: "docker compose pull dusk && docker compose up -d", message: expect.stringContaining("docker compose pull dusk") },
     });
   });
@@ -332,7 +332,7 @@ describe("tako update for each install", () => {
     const root = npmRoot();
     const p = probes({ serverRoot: root.serverRoot, fetch: vi.fn() as unknown as typeof fetch });
     expect(await runUpdate(args({ command: "version" }), p.value)).toBe(0);
-    expect(p.out).toEqual([`Takodachi 0.2.31 (npm, ${root.prefix}, updates itself)`]);
+    expect(p.out).toEqual([`Tako 0.2.31 (npm, ${root.prefix}, updates itself)`]);
     expect(p.value.fetch).not.toHaveBeenCalled();
   });
 });

@@ -37,7 +37,7 @@ it("says so when the place's server keeps the top switch off instead of leaving 
 
   expect(fixture.api).toHaveBeenCalledWith("/api/config", expect.objectContaining({ method: "PATCH" }));
   expect(master().getAttribute("aria-checked")).toBe("false");
-  expect(document.querySelector("[role=alert]")?.textContent).toMatch(/older Takodachi/);
+  expect(document.querySelector("[role=alert]")?.textContent).toMatch(/older version of Tako/);
 });
 
 it("turns the top switch on with no message when the server keeps it", async () => {
@@ -71,7 +71,7 @@ it("the phone's Advanced page says the same on a place whose server is older", a
   await act(async () => { master().click(); });
 
   expect(master().getAttribute("aria-checked")).toBe("false");
-  expect(document.querySelector("[role=alert]")?.textContent).toMatch(/older Takodachi/);
+  expect(document.querySelector("[role=alert]")?.textContent).toMatch(/older version of Tako/);
 });
 
 it("says on each switch that needs Every step that it does, on the desktop and the phone", async () => {

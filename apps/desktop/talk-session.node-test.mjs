@@ -48,13 +48,13 @@ const holdAsk = updates => {
 test("the box's words and timings are fixed", () => {
   assert.deepEqual(TALK_TIMING, { replyHideMs: 12_000, noticeHideMs: 4_000, stillWorkingMs: 120_000, hoverRecheckMs: 500, maxListenMs: 60_000 });
   assert.deepEqual(TALK_TEXT, {
-    busy: "Voice is in use in Takodachi",
-    serverDown: "Open Takodachi to talk",
+    busy: "Voice is in use in Tako",
+    serverDown: "Open Tako to talk",
     starting: "The app is still starting. Try again in a moment.",
     noDusk: "Set up your helper first, then try again.",
     moved: "Your bots moved to your server: talk to them there",
     permission: "Talking needs Microphone + Speech Recognition access in System Settings → Privacy & Security.",
-    micOff: "Turn on the microphone for Takodachi in System Settings → Privacy & Security.",
+    micOff: "Turn on the microphone for Tako in System Settings → Privacy & Security.",
     dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
     unavailable: "Talking couldn't start. Try again.",
     failed: "Your helper couldn't take that · Open chat",
@@ -136,7 +136,7 @@ test("voice in use refuses without listening", () => {
   const h = harness({ busy: true }); h.session.press();
   assert.deepEqual(h.starts, []);
   assert.equal(h.prepares, 0);
-  assert.deepEqual(h.views, [{ state: "error", text: "Voice is in use in Takodachi" }]);
+  assert.deepEqual(h.views, [{ state: "error", text: "Voice is in use in Tako" }]);
   mock.timers.tick(3_999); assert.equal(h.closed, 0);
   mock.timers.tick(1); assert.equal(h.closed, 1);
 });
@@ -182,7 +182,7 @@ test("permission and setup problems say what to fix, in the composer's words: on
 
 test("a server that can't take asks says why and stops listening: down, still starting, no Dusk, or moved to My Cloud", async () => {
   const notices = [
-    ["server-down", "Open Takodachi to talk"],
+    ["server-down", "Open Tako to talk"],
     ["starting", TALK_TEXT.starting],
     ["no-dusk", TALK_TEXT.noDusk],
     ["moved", "Your bots moved to your server: talk to them there"],
@@ -200,7 +200,7 @@ test("a server that can't take asks says why and stops listening: down, still st
   }
 });
 
-test("a server that goes away as the words are sent says Open Takodachi to talk", async () => {
+test("a server that goes away as the words are sent says Open Tako to talk", async () => {
   let fail;
   const late = harness({ prepare: () => new Promise((_, reject) => { fail = reject; }) });
   late.session.press(); say(late, "hello"); release(late); await flush();

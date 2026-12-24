@@ -31,7 +31,7 @@ export function webhookAddress(webhooks: Pick<WebhookManager, "currentSecret">, 
   const current = webhooks.currentSecret(id, true);
   if (!current) return null;
   if (!current.secret) {
-    return { unavailable: "This automation's address was made before Takodachi kept addresses, and an app already sends to it, so it can't be shown again. Ask the person to use Copy address on the automation's card, or Replace address there for a new one." };
+    return { unavailable: "This automation's address was made before Tako kept addresses, and an app already sends to it, so it can't be shown again. Ask the person to use Copy address on the automation's card, or Replace address there for a new one." };
   }
   const credential = webhookCredential(baseUrl, current.webhook.endpointId, current.secret);
   const reach = LOOPBACK.test(credential.endpointUrl) ? "is on this computer"

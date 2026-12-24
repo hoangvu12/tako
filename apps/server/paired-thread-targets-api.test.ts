@@ -70,7 +70,7 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
     for (const [method, suffix, body] of actions) {
       const result = await paired(method, `/api/bots/${bot.id}${suffix}`, body);
       expect(result.status, `${method} ${suffix}`).toBe(409);
-      expect(result.body.error).toMatch(/Update the Takodachi app on this device.*choose a thread/);
+      expect(result.body.error).toMatch(/Update the Tako app on this device.*choose a thread/);
     }
     const legacyPhone = await api("POST", `/api/bots/${bot.id}/read`, undefined, { "x-dusk-companion": "1", "x-dusk-companion-device": "fixture-phone" });
     expect(legacyPhone.status).toBe(409);

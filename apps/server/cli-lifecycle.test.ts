@@ -228,7 +228,7 @@ describe("CLI startup lifecycle", () => {
     const output = log.mock.calls.map(([line]) => line).join("\n");
     expect(output).toContain(`expires:       ${new Date(expiresAt).toLocaleTimeString()} (single use)`);
     expect(output).toMatch(/[▀▄█]/);
-    expect(output).toContain("Scan this in the Takodachi app");
+    expect(output).toContain("Scan this in the Tako app");
     expect(output).toContain("notifications:  Android (FCM) through this server's own keys");
     expect(output).toContain("This phone gets chat and approvals, not settings or pairing.");
     expect(output).toContain("open this link on the phone:  duskbot://pair?v=2&p=fixture\n");

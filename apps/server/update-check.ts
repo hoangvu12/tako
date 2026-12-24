@@ -12,7 +12,7 @@ export function tracksOfficialLatest(image: string | undefined): boolean {
   return image === OFFICIAL_SERVER_IMAGE || image === `${OFFICIAL_SERVER_IMAGE}:latest`;
 }
 
-export const LATEST_RELEASE_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases/latest";
+export const LATEST_RELEASE_URL = "https://api.github.com/repos/hoangvu12/tako/releases/latest";
 
 export function installKind(input: {
   desktopManaged: boolean;
@@ -28,7 +28,7 @@ export function installKind(input: {
   return "unknown";
 }
 
-export const RELEASES_PAGE = "https://github.com/hoangvu12/takodachi/releases";
+export const RELEASES_PAGE = "https://github.com/hoangvu12/tako/releases";
 /** the signed desktop release manifest: `{ v: 1, signature: "r1.<kid>.<manifest>.<sig>" }`, written by scripts/release-manifest.ts */
 export const DESKTOP_MANIFEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 export const DESKTOP_DOWNLOAD_URL = RELEASES_PAGE;
@@ -88,7 +88,7 @@ export function createUpdateChecker(options: {
       if (!response.ok) throw new Error(`GitHub releases answered ${response.status}. Try again later.`);
       const body = await response.json() as { tag_name?: unknown; draft?: unknown; prerelease?: unknown } | null;
       const tag = typeof body?.tag_name === "string" && /^v(\d+\.\d+\.\d+)$/.exec(body.tag_name);
-      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable Takodachi release.");
+      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable Tako release.");
       return tag[1]!;
     }).catch(error => { release = undefined; throw error; });
     release = { expires: now() + RELEASE_CHECK_TTL_MS, result };
@@ -101,7 +101,7 @@ export function createUpdateChecker(options: {
     if (options.install === "docker" && official) {
       const latest = await stableRelease();
       const result = { ...base, latest, available: newerVersion(latest, options.current),
-        releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${latest}` };
+        releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${latest}` };
       if (!image) return result;
       return tracksOfficialLatest(image)
         ? { ...result, command: "docker compose pull dusk && docker compose up -d" }

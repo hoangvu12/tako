@@ -55,7 +55,7 @@ describe("a Claude session's permission requests", () => {
 
   it("files a timeout's or the system's note as unanswered, not as the person's choice", async () => {
     for (const source of ["timeout", "system"]) {
-      const { ask } = person({ behavior: "answer", source, message: "Takodachi: nobody answered in time. Use your best judgment and continue." });
+      const { ask } = person({ behavior: "answer", source, message: "Tako: nobody answered in time. Use your best judgment and continue." });
       expect(await canUseToolResponse("req-1", { tool_name: "AskUserQuestion", input: QUESTION }, ask))
         .toEqual({ behavior: "allow", updatedInput: { ...QUESTION, answers: {} } });
     }

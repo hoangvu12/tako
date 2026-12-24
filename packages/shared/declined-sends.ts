@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { isOutboundTool } from "./outbound.ts";
 
-export const DECLINED_BEFORE = "Takodachi did not send this: the person already said no to this exact message in this chat. Do not send it again, reword it or reach them another way; tell them it was not sent, unless they ask you to send it again.";
+export const DECLINED_BEFORE = "Tako did not send this: the person already said no to this exact message in this chat. Do not send it again, reword it or reach them another way; tell them it was not sent, unless they ask you to send it again.";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 

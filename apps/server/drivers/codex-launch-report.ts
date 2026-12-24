@@ -9,7 +9,7 @@ export async function initializeCodexAppServer<T>(request: (method: string, para
   let initialized: T;
   try {
     initialized = await request("initialize", {
-      clientInfo: { name: "duskbot", title: "Takodachi", version: serverVersion() },
+      clientInfo: { name: "duskbot", title: "Tako", version: serverVersion() },
       // Named permission profiles are an experimental app-server field in Codex 0.151.
       capabilities: { experimentalApi: true },
     });

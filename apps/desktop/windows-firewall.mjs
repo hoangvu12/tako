@@ -47,7 +47,7 @@ export function createWindowsFirewall({ exe = process.execPath, env = process.en
       try {
         await run(args);
       } catch {
-        throw new Error("Windows didn't allow the change, so the firewall still blocks Takodachi.");
+        throw new Error("Windows didn't allow the change, so the firewall still blocks Tako.");
       }
       return check();
     },

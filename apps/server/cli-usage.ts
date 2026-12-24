@@ -50,7 +50,7 @@ start   same as tako: use your saved settings and open the workspace
 serve   starts the server without prompts and prints a pairing link + QR code
 pair    mints a pairing code against a running server (--client: chat only).
         Without --phone it signs in a web browser. --phone ios|android pairs
-        the Takodachi phone app instead, the only way a phone gets
+        the Tako phone app instead, the only way a phone gets
         notifications; it needs an HTTPS address the phone can reach (the
         server's own or --public-url https://host) and
         says so plainly when there is none. --public-url names that address
@@ -59,7 +59,7 @@ push    which paired phones can get notifications; "push test" sends each a
         test notification and says what the push service answered
 sessions lists paired devices; "sessions revoke ID" signs one out
 status  what the server says about itself
-update  whether a newer Takodachi is out, what changed for the server, and
+update  whether a newer version of Tako is out, what changed for the server, and
         the right way to update this install: an npm install downloads it,
         checks it against the signed release and installs it (asks first;
         --yes skips the question); Docker, the desktop app and a git
@@ -78,7 +78,7 @@ service keep the server running across reboots: writes a systemd unit
         package permanently first (see the end of this help).
 browser install: the bots' browser engine (agent-browser, pinned) into the
         data dir, and Chrome for Testing into the user's browser cache
-        (Linux ARM64: Takodachi's pinned download, into the data dir).
+        (Linux ARM64: Tako's pinned download, into the data dir).
         --with-deps also installs
         the Linux libraries Chrome needs (run as root once). Then run
         browser install as the user running serve, from that user's home.

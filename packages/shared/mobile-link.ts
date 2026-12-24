@@ -357,7 +357,7 @@ export function mobileOpenLink(target: MobileOpenTarget): string {
 /** The hosts whose `/m/` pages the phone app opens itself (the app's associated domains). */
 export const UNIVERSAL_LINK_HOSTS: readonly string[] = ["dusk.bot"];
 
-/** The desktop's one QR: `duskbot://pair?m=...`. A camera opens whichever Takodachi app is installed with it, as no
+/** The desktop's one QR: `duskbot://pair?m=...`. A camera opens whichever Tako app is installed with it, as no
  * https link can for an app the link's site does not vouch for. */
 export function pairingQrLink(deepLink: string): string {
   let query = "";

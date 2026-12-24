@@ -11,7 +11,7 @@ const TITLE_CHARS = 140;
 const HEADER = [
   "---",
   "title: What you're working toward",
-  "description: Ongoing goals Takodachi looks out for. Edit a line to change what it looks for, or delete it.",
+  "description: Ongoing goals Tako looks out for. Edit a line to change what it looks for, or delete it.",
   "aliases: goals, plans, job hunting, looking for, working toward",
   "---",
   "",

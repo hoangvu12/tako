@@ -116,6 +116,6 @@ export async function updateClaudeCli(
     if (!version) throw new Error("Claude returned an empty version");
     return { version };
   } catch {
-    throw new Error("Claude finished updating, but Takodachi could not verify the installed version. Refresh Engines to check it.");
+    throw new Error("Claude finished updating, but Tako could not verify the installed version. Refresh Engines to check it.");
   }
 }

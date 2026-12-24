@@ -14,15 +14,15 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Takodachi uses the camera to scan the pairing code shown on your computer, and to take a photo you attach to a message.</string>
+	<string>Tako uses the camera to scan the pairing code shown on your computer, and to take a photo you attach to a message.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Takodachi shows your recent photos here so you can pick one to attach to a message.</string>
+	<string>Tako shows your recent photos here so you can pick one to attach to a message.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Takodachi uses the microphone only while you dictate a message to a bot or talk with one on a call.</string>
+	<string>Tako uses the microphone only while you dictate a message to a bot or talk with one on a call.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Takodachi turns what you say into text when you dictate a message.</string>
+	<string>Tako turns what you say into text when you dictate a message.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Takodachi connects to the computer you paired on your Wi-Fi network, so your chats go straight to it.</string>
+	<string>Tako connects to the computer you paired on your Wi-Fi network, so your chats go straight to it.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -49,7 +49,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Takodachi</string>
+	<string>Tako</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -57,7 +57,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Takodachi</string>
+	<string>Tako</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

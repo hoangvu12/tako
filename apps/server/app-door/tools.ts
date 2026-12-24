@@ -114,7 +114,7 @@ export function createAppTools(deps: AppToolsDeps) {
     }
     if (answer.waits) return said(answer.text);
     if (!answer.reconnect || !answer.app) return refused(answer.text);
-    const note = `Takodachi note: ${answer.text}`;
+    const note = `Tako app note: ${answer.text}`;
     if (deps.unattended.confines(turn.threadId)) return refused(`${note} Say so in your answer; the person reconnects it.`);
     deps.cards.show(turn.threadId, [{ app: answer.app, account: answer.reconnect.account }]);
     return refused(`${note} The person now has a card to reconnect it. Finish what doesn't need it, then end your turn: the work goes on by itself once they reconnected.`);

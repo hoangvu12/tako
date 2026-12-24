@@ -83,7 +83,7 @@ export function createVaultPlaceholders(deps: {
 
   async function run(owner: PlaceholderOwner, raw: unknown): Promise<Answer> {
     const parsed = secretRunRequest.safeParse(raw);
-    if (!parsed.success) return { status: 400, body: { error: "tako-secret sent a command Takodachi can't read." } };
+    if (!parsed.success) return { status: 400, body: { error: "tako-secret sent a command Tako can't read." } };
     const resolved = await swap(owner, parsed.data);
     if (!resolved.ok) return { status: 400, body: { error: resolved.error } };
     return { status: 200, body: { argv: resolved.value.argv, env: resolved.value.env, mask: hiddenForms(resolved.used) } };

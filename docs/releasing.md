@@ -125,7 +125,7 @@ The Mac installers leave out the bots' browser (agent-browser and Chromium's hea
 (`agent-browser-<engine>_chrome-<version>_darwin-arm64.zip`) and writes the `parts.json` the app ships, pinning the
 zip's URL, size and SHA-256. The zip lives on the `browser-parts` release, not on each nightly, so the nightly cleanup
 never takes it away from apps that have not fetched it yet: the app downloads it on its first open
-(`apps/server/app-parts.ts`) from `https://github.com/hoangvu12/takodachi/releases/download/browser-parts/<part id>.zip`
+(`apps/server/app-parts.ts`) from `https://github.com/hoangvu12/tako/releases/download/browser-parts/<part id>.zip`
 and uses it only after the size, SHA-256 and every Mach-O's signature check out.
 
 The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
@@ -140,8 +140,8 @@ bound to its install path).
 
 1. Every 30 minutes (plus up to 10 minutes of jitter, the first 20 seconds after start, and 30 seconds after a wake), reads `latest.json` from the `feed` release, checks its signature, and when the version is newer reads
    that version's `SHA256SUMS` and checks it against the sha256 the signature vouches for.
-2. Downloads `Takodachi-<version>-<arch>.zip` from the version's release
-   (`https://github.com/hoangvu12/takodachi/releases/download/v<version>/...`) into
+2. Downloads `Tako-<version>-<arch>.zip` from the version's release
+   (`https://github.com/hoangvu12/tako/releases/download/v<version>/...`) into
    `~/Library/Application Support/<app>/app-update/` and checks it against `SHA256SUMS`.
 3. Hands the zip to Electron's `autoUpdater` (Squirrel.Mac) through a feed on `127.0.0.1` at a random path, open only
    for that one download. Squirrel.Mac unpacks it and refuses it unless it is signed with the same Developer ID as the
@@ -152,7 +152,7 @@ bound to its install path).
 
 Anything that fails on the way, and every build that is not Developer ID signed (`codesign -dv` names no
 `Developer ID Application` authority and team), falls back to the old behaviour: one notification per version that
-opens that version's release on https://github.com/hoangvu12/takodachi/releases (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
+opens that version's release on https://github.com/hoangvu12/tako/releases (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
 the same way (`apps/desktop/app-update-windows.mjs`, `apps/desktop/app-update-linux.mjs`); a .deb keeps that notification.
 Every self-installing platform fetches its update as a delta when it can (see "Block maps and delta updates").
 

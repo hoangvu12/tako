@@ -68,7 +68,7 @@ it.each(["desktop-d", "server-a"] as const)("hands back only what a thread on %s
   const halfWay = [{ tool: "send_message", arguments: { text: "Half way: 2 of 4.", end_turn: false } }];
   const slow = [
     { key: `slow-${host}`, match: [`Do the slow part ${host}.`], streamTools: true, steps: halfWay, readyFile: gate(`ready-${host}`), gateFile: gate(host), reply: "All 4 done." },
-    { key: "rerun", match: ["Takodachi restarted while"], repeat: true, gateFile: gate(host), reply: "All 4 done." },
+    { key: "rerun", match: ["Tako restarted while"], repeat: true, gateFile: gate(host), reply: "All 4 done." },
   ];
   plan(serverA, slow);
   plan(desktopD, [

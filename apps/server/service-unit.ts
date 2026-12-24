@@ -36,7 +36,7 @@ export function systemdUnit(spec: ServiceSpec): string {
   const lines = [
     "# Written by `tako service install`. Re-run it to change the options.",
     "[Unit]",
-    `Description=Takodachi${spec.label ? ` (${spec.label})` : ""}`,
+    `Description=Tako${spec.label ? ` (${spec.label})` : ""}`,
     "After=network-online.target",
     "Wants=network-online.target",
     "",
@@ -221,7 +221,7 @@ export function sentinelSystemdService(spec: SentinelServiceSpec): string {
   return [
     "# Written by `tako service install --sentinel`. Started by its timer.",
     "[Unit]",
-    "Description=Takodachi Sentinel health scan",
+    "Description=Tako Sentinel health scan",
     "",
     "[Service]",
     "Type=oneshot",
@@ -238,7 +238,7 @@ export function sentinelSystemdTimer(): string {
   return [
     "# Written by `tako service install --sentinel`.",
     "[Unit]",
-    "Description=Run the Takodachi Sentinel health scan every two minutes",
+    "Description=Run the Tako Sentinel health scan every two minutes",
     "",
     "[Timer]",
     `OnBootSec=${SENTINEL_INTERVAL_SECONDS}s`,

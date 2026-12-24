@@ -29,7 +29,7 @@ it("opening My Cloud from the app needs no click and no code to type", async () 
   vi.stubGlobal("window", { duskDesktop: { workspaces: {} } });
   f.pair.mockResolvedValue({ ok: true });
   const html = render(code);
-  expect(html).toContain("Connecting to this Takodachi…");
+  expect(html).toContain("Connecting to this Tako…");
   expect(html.toLowerCase()).not.toContain("pairing code"); expect(html).not.toContain("<form");
   f.effects[0](); await flush();
   expect(f.pair).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code }));
@@ -53,7 +53,7 @@ it("a browser keeps the code in the form for the person to confirm", () => {
 it("is titled with the server's own name once it answered", () => {
   const environment = { environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: { remoteSessions: true as const, selfUpdate: "operator" as const } };
   expect(pairTitle(environment)).toBe("Connect to Acme Labs");
-  expect(pairTitle(null)).toBe("Connect to this Takodachi");
+  expect(pairTitle(null)).toBe("Connect to this Tako");
 });
 
 it("in an iPhone tab, says to add the page to the Home Screen before entering the code, since that copy keeps its own sign-in", () => {

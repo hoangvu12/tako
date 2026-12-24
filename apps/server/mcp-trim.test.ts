@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_RESULT_BUDGET, trimResultText } from "./mcp-trim.ts";
 
-const BANNER = "⚠️ TRUNCATED by Takodachi:";
+const BANNER = "⚠️ TRUNCATED by Tako:";
 /** What was kept, between the banner at the start and the one at the end. */
 const keptBody = (text: string) => text.slice(text.indexOf("\n\n") + 2, text.lastIndexOf(`\n\n${BANNER}`));
 

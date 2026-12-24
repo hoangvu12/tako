@@ -70,8 +70,8 @@ describe("a page question a bot call brought up", () => {
 
   it("tells the bot what was asked and how to say yes, without agent-browser's warning about a tool it does not offer", () => {
     const dialog = { type: "confirm" as const, message: "sure?", defaultValue: "" };
-    expect(dialogNote(dialog, { accept: false })).toBe('The page asked "sure?" (a confirm dialog) and Takodachi answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept".');
-    expect(dialogNote(dialog, { accept: true })).toBe('The page asked "sure?" (a confirm dialog) and Takodachi answered OK, as this call asked.');
+    expect(dialogNote(dialog, { accept: false })).toBe('The page asked "sure?" (a confirm dialog) and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept".');
+    expect(dialogNote(dialog, { accept: true })).toBe('The page asked "sure?" (a confirm dialog) and Tako answered OK, as this call asked.');
     const answered = { content: [{ type: "text", text: JSON.stringify({ data: { clicked: "#c", dialogOpened: true }, success: true, warning: "A JavaScript confirm dialog is blocking the page: \"sure?\" — answer it with agent_browser_dialog (accept true or false)" }) }] };
     expect(JSON.parse((withoutDialogWarning(answered) as typeof answered).content[0]!.text)).toEqual({ data: { clicked: "#c", dialogOpened: true }, success: true });
   });
@@ -98,7 +98,7 @@ describe("a navigation to a site that never answers", () => {
     const result = await dialogs.during("s", { name: "agent_browser_open", arguments: { url: "http://hang.test" } }, devTools, navigation, 50);
     expect(sent).toContain("Page.stopLoading");
     expect(stoppedLoad(result)).toBe(true);
-    expect(result).toEqual({ isError: true, content: [{ type: "text", text: "The site did not answer within 0 s, so Takodachi stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source." }] });
+    expect(result).toEqual({ isError: true, content: [{ type: "text", text: "The site did not answer within 0 s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source." }] });
     // a stopped back reads as if it had gone back: it is answered as stopped all the same
     const again = browser();
     const back = await again.dialogs.during("s", { name: "agent_browser_back", arguments: {} }, again.devTools, () => again.stopped.then(() => ({ content: [{ type: "text", text: "http://before.test/" }] })), 50);

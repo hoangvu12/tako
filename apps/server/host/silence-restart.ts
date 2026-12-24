@@ -23,7 +23,7 @@ export function restartedLine(silentMs: number): string {
 }
 
 export function silenceNote(tools: readonly string[], silentMs: number): string {
-  return `[Takodachi: your work went silent for ${ranFor(silentMs)} while ${tools.map((tool) => JSON.stringify(tool)).join(", ")} ran, so it was restarted. Carry on with the task from where it stopped. That step may not have finished: check what it left before you use its result or run it again.]`;
+  return `[Tako app: your work went silent for ${ranFor(silentMs)} while ${tools.map((tool) => JSON.stringify(tool)).join(", ")} ran, so it was restarted. Carry on with the task from where it stopped. That step may not have finished: check what it left before you use its result or run it again.]`;
 }
 
 function processState(pid: number | undefined): string {

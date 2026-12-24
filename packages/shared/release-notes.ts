@@ -1,7 +1,7 @@
 import { compareVersions, RELEASE_VERSION } from "./update-guard.ts";
 
-export const GITHUB_RELEASES_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases?per_page=30";
-export const RELEASES_PAGE = "https://github.com/hoangvu12/takodachi/releases";
+export const GITHUB_RELEASES_URL = "https://api.github.com/repos/hoangvu12/tako/releases?per_page=30";
+export const RELEASES_PAGE = "https://github.com/hoangvu12/tako/releases";
 const OUR_DOWNLOAD = /^https:\/\/github\.com\/hoangvu12\/(?:tako|takodachi)\/releases\//;
 export const LATEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 

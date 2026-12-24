@@ -167,7 +167,7 @@ tako run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
 tako help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
 \`\`\`
 
-[Your own server](https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md)
+[Your own server](https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md)
 `,
 );
 console.log(`npm package assembled at ${out} (duskbot@${app.version})`);

@@ -79,7 +79,7 @@ export function isErrorDump(text: string): boolean {
   return ERROR_DUMP.test(text) || SYSTEM_PROMPT_OPENING.test(text);
 }
 
-export const ERROR_DUMP_REFUSAL = "Not sent: this text is an error report or Takodachi's own instructions, never a message for anyone outside Takodachi. "
+export const ERROR_DUMP_REFUSAL = "Not sent: this text is an error report or Tako's own instructions, never a message for anyone outside Tako. "
   + "Write the message itself, or tell the person in this chat what went wrong.";
 
 /** Whether any outbound call's arguments carry an error dump. */

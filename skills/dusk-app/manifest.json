@@ -1,8 +1,8 @@
 {
   "id": "dusk-app",
-  "name": "Takodachi app map",
+  "name": "Tako app map",
   "version": "1.0.0",
-  "description": "Where things are in the Takodachi app: menus, Settings panes, the bot panel, and what differs on desktop, web and phone.",
+  "description": "Where things are in the Tako app: menus, Settings panes, the bot panel, and what differs on desktop, web and phone.",
   "defaultEnabled": true,
   "triggerTerms": [],
   "requiredCapabilities": []

@@ -48,7 +48,7 @@ describe("Discord chat channel", () => {
   it("starts the shared chat over on a second /new", async () => {
     const f = await claimed();
     f.fake.message({ author: OWNER, channelId: "301", content: "/new" });
-    await f.said(/^Reset\? This is the same chat as in the Takodachi app/);
+    await f.said(/^Reset\? This is the same chat as in the Tako app/);
     expect(f.cleared).toEqual([]);
     f.fake.message({ author: OWNER, channelId: "301", content: "/new" });
     await f.said("Done: this conversation starts over.");

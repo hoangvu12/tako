@@ -176,7 +176,7 @@ const TRIGGER_FIELDS_SCHEMA = {
   },
   run_on_startup: {
     type: "boolean",
-    description: "Repeating schedules only: also run once whenever Takodachi starts, for a computer often off when it is due.",
+    description: "Repeating schedules only: also run once whenever Tako starts, for a computer often off when it is due.",
   },
   check: {
     type: "object",
@@ -278,7 +278,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "select_computer",
     description:
-      "Choose where this conversation does computer work. Call with no arguments to see the real choices and the current place. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one. For a screen task, select the place the person asked for, or when they left it open a suitable one or auto, without asking them to use menus. Browser-only work can stay in the browser; work needing desktop apps or something the browser lacks gets an available desktop computer, unasked. Never move work from a computer they named to another one. Takodachi reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A pending result means end this turn at once: Takodachi resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions, override Off, or switch a teammate, routine or channel.",
+      "Choose where this conversation does computer work. Call with no arguments to see the real choices and the current place. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one. For a screen task, select the place the person asked for, or when they left it open a suitable one or auto, without asking them to use menus. Browser-only work can stay in the browser; work needing desktop apps or something the browser lacks gets an available desktop computer, unasked. Never move work from a computer they named to another one. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A pending result means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions, override Off, or switch a teammate, routine or channel.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       surface: { type: "string", enum: ["auto", "cloud", "local", "browser"],
         description: "auto = suitable configured computer, cloud = the bot's sandboxed computer on your own VPS, local = user's own desktop, browser = built-in browser. Omit to list." }, computer: { type: "string", description: "One of the owner's computers, by name. Lasts for this conversation." },
@@ -409,7 +409,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "request_credential",
     description:
-      "Ask the person for a secret on a secure card in the app or their QR-paired phone, so the value never passes through chat or through you. credential_id names a key Takodachi keeps: onePasswordToken for a 1Password service account token, email for a mailbox on another mail host (one card for address and password), login for a site's or app's password. Gmail and Outlook come through connected apps, never this card. Any other secret takes label, reason and delivery. Already pasted in their message, even unnamed? Call with pasted_as: Takodachi saves it and shows no card; never copy the value. After a card, end your turn; you resume when they save or decline. An AI provider key for chatting (OpenAI, MiniMax...) goes to connect_ai_key.",
+      "Ask the person for a secret on a secure card in the app or their QR-paired phone, so the value never passes through chat or through you. credential_id names a key Tako keeps: onePasswordToken for a 1Password service account token, email for a mailbox on another mail host (one card for address and password), login for a site's or app's password. Gmail and Outlook come through connected apps, never this card. Any other secret takes label, reason and delivery. Already pasted in their message, even unnamed? Call with pasted_as: Tako saves it and shows no card; never copy the value. After a card, end your turn; you resume when they save or decline. An AI provider key for chatting (OpenAI, MiniMax...) goes to connect_ai_key.",
     inputSchema: {
       type: "object",
       properties: {
@@ -435,7 +435,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "use_secret",
     description:
-      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Takodachi swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
+      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Tako swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -449,7 +449,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "request_sign_in",
     description:
-      "Ask the person for a step only they can do, where you work now: a passkey, phone approval, OAuth consent or one-time code you cannot read, or a human check (human_check true). Do everything else yourself. A missing password: request_credential login. A code sent to the person's own email or messages for a sign-in they asked for: read it there and type it yourself. A human check or bot block: call with human_check true at once, no waiting yourself; Takodachi waits, reloads and tries the person's connection, then says what to do next. They get a card and press Done; a human check also hands back once the page clears. Never ask for a password or code in chat. Then end your turn without restating the card; you are resumed when they finish or decline.",
+      "Ask the person for a step only they can do, where you work now: a passkey, phone approval, OAuth consent or one-time code you cannot read, or a human check (human_check true). Do everything else yourself. A missing password: request_credential login. A code sent to the person's own email or messages for a sign-in they asked for: read it there and type it yourself. A human check or bot block: call with human_check true at once, no waiting yourself; Tako waits, reloads and tries the person's connection, then says what to do next. They get a card and press Done; a human check also hands back once the page clears. Never ask for a password or code in chat. Then end your turn without restating the card; you are resumed when they finish or decline.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -465,7 +465,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "request_screen_access",
     description:
-      "Only when a task truly needs this Mac's own desktop apps or screen, never for web work (your built-in browser does that): shows the person one way to let Takodachi control this Mac. Then carry on with what you can do without it, or say in one short line that you will go on once it is allowed.",
+      "Only when a task truly needs this Mac's own desktop apps or screen, never for web work (your built-in browser does that): shows the person one way to let Tako control this Mac. Then carry on with what you can do without it, or say in one short line that you will go on once it is allowed.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -478,7 +478,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "fill_login",
     description:
-      "Sign in with a login the person saved in Takodachi or in their connected 1Password. Call it on the login page, in your browser or desktop Chromium: Takodachi types the username, password and any one-time code itself, submits each step, and says where the page went; you never see the password. A login fills only on its own site. A desktop app or another device: use_secret instead. None saved: request_credential login first.",
+      "Sign in with a login the person saved in Tako or in their connected 1Password. Call it on the login page, in your browser or desktop Chromium: Tako types the username, password and any one-time code itself, submits each step, and says where the page went; you never see the password. A login fills only on its own site. A desktop app or another device: use_secret instead. None saved: request_credential login first.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

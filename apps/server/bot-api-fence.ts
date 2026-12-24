@@ -25,7 +25,7 @@ export const BOT_API_REFUSAL = "This call came in through the Bot API, so it can
 const BOT_API_ENGINE_REFUSAL = "This thread came in through the Bot API, and this bot's AI can't work in it. Start a new conversation.";
 
 const GROUP_REFUSAL = "Everybody in this group can write here, so it can only answer from what this bot already knows and the web.";
-const GROUP_ENGINE_REFUSAL = "I can't answer in a group with the AI I run on now: it can't be kept away from my owner's things. My owner can pick Claude or Codex for me in Takodachi.";
+const GROUP_ENGINE_REFUSAL = "I can't answer in a group with the AI I run on now: it can't be kept away from my owner's things. My owner can pick Claude or Codex for me in Tako.";
 
 export function lockWords(task: Pick<WireTask, "chatGroup"> | null | undefined): { refusal: string; engine: string } {
   return task?.chatGroup ? { refusal: GROUP_REFUSAL, engine: GROUP_ENGINE_REFUSAL } : { refusal: BOT_API_REFUSAL, engine: BOT_API_ENGINE_REFUSAL };

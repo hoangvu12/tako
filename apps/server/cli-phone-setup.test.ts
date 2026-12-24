@@ -68,7 +68,7 @@ describe("optional phone setup", () => {
     const result = await runPhoneSetup(options, ui.io);
     expect(result).toEqual({ options });
     expect(result.options).toBe(options);
-    expect(ui.io.choose).toHaveBeenCalledWith("Use Takodachi on your phone?", expect.any(Array), 0);
+    expect(ui.io.choose).toHaveBeenCalledWith("Use Tako on your phone?", expect.any(Array), 0);
     ui.consumed();
   });
 
@@ -163,7 +163,7 @@ describe("phone pairing instructions", () => {
 
   it("sends an Android phone to the app first, and still offers the browser", () => {
     const text = phonePairingInstructions("android", { origin: "https://maus.example", ready: true }).join("\n");
-    expect(text).toContain("open the Takodachi app and scan the QR with its pairing scanner");
+    expect(text).toContain("open the Tako app and scan the QR with its pairing scanner");
     expect(text).toContain("Camera will not open it in a browser");
     expect(text).toContain("https://maus.example/pair");
     expect(text).not.toContain("not the Android native pairing scanner");

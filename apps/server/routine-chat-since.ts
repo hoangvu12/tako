@@ -173,7 +173,7 @@ export function routineChatNote(threadId: string, botId: string, mainChat: strin
     readable(routine, threadId)).slice(0, NOTE_ROUTINES);
   if (!tied.length) return "";
   const named = tied.map((routine) => `“${oneLine(routine.name, 80)}” (trigger_id ${routine.id}${routine.failureStreak ? `, its last ${routine.failureStreak} run${routine.failureStreak > 1 ? "s" : ""} did not finish` : ""})`).join(" and ");
-  return `[Takodachi: automation ${named} works in this chat, but each run starts from its saved instructions, not from what is said here. ` +
+  return `[Tako app: automation ${named} works in this chat, but each run starts from its saved instructions, not from what is said here. ` +
     "If this message corrects it, save the correction now in its one place: the automation's own instructions change with trigger " +
     `action=update (the whole new instructions, a link exactly as given). ${SECRET_RULE} ` +
     "Then say in one line that its next run will use it.]\n";
