@@ -24,7 +24,7 @@ vi.mock("./ConfirmDialog", async (importOriginal) => ({
 // Advanced rows draw the name through RenameTitle on every render, which is what the counts read.
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" }, localComputer: { available: false } }, ready: true }),
+  useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
 }));
 
 const { Sidebar } = await import("./Sidebar");

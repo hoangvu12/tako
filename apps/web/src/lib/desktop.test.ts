@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-function capabilities(status: "checking" | "ready"): DesktopCapabilities {
+function capabilities(windowFrame: boolean): DesktopCapabilities {
   return {
     host: {
       platform: "linux",
@@ -9,22 +9,12 @@ function capabilities(status: "checking" | "ready"): DesktopCapabilities {
       packaged: true,
     },
     windowChrome: "native",
-    screenPreview: {
-      available: true,
-      interaction: "direct",
-    },
+    windowFrame,
     dictation: {
       available: false,
       engine: "none",
       onDevice: false,
       reasonCode: "unsupported-platform",
-    },
-    localComputer: {
-      available: status === "ready",
-      support: "limited",
-      enabled: true,
-      status,
-      reasonCode: status === "checking" ? "checking-driver" : undefined,
     },
   };
 }
@@ -48,13 +38,13 @@ describe("desktop capability cache", () => {
     });
     const desktop = await import("./desktop");
     const pending = desktop.loadDesktopCapabilities();
-    const ready = capabilities("ready");
+    const newer = capabilities(false);
 
-    desktop.cacheDesktopCapabilities(ready);
-    resolveInitial(capabilities("checking"));
+    desktop.cacheDesktopCapabilities(newer);
+    resolveInitial(capabilities(true));
 
-    await expect(pending).resolves.toBe(ready);
-    await expect(desktop.loadDesktopCapabilities()).resolves.toBe(ready);
+    await expect(pending).resolves.toBe(newer);
+    await expect(desktop.loadDesktopCapabilities()).resolves.toBe(newer);
   });
 });
 

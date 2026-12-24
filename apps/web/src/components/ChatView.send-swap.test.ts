@@ -7,7 +7,7 @@ import type { AppState, Bot, Message } from "../state/store";
 vi.mock("./DesktopCapabilities", async (original) => ({
   ...await original<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ ready: true, capabilities: { dictation: { available: false },
-    host: { packaged: true, platform: "other" }, localComputer: { available: false } } }),
+    host: { packaged: true, platform: "other" } } }),
   useCaptionChrome: () => ({}),
 }));
 vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));

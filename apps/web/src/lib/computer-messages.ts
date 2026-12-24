@@ -12,8 +12,8 @@ export function localizeComputerProblem(problem: string | null | undefined): str
   const exact: Record<string, Parameters<typeof t>[0]> = {
     "Create the Local VM": "computer.problem.createVm",
     "The Local VM is stopped; start it to continue": "computer.problem.vmStopped",
-    "The Local VM started, but Cua Driver is not ready yet": "computer.problem.cuaNotReady",
-    "The existing Local VM uses an older desktop or Cua Driver; recreate it": "computer.problem.oldImage",
+    "The Local VM started, but its desktop is not ready yet": "computer.problem.desktopNotReady",
+    "The existing Local VM uses an older desktop; recreate it": "computer.problem.oldImage",
     "The existing container was not created by Tako; recreate it": "computer.problem.unmanaged",
     "The existing Local VM exposes its viewer publicly; recreate it": "computer.problem.publicViewer",
     "The existing Local VM is missing safety limits; recreate it": "computer.problem.missingLimits",

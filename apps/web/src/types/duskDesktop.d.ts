@@ -58,29 +58,11 @@ const __APP_VERSION__: string;
     /** The page draws the window's frame: false once the person turned it off. Absent on an older app, whose window
      * draws it. */
     windowFrame?: boolean;
-    screenPreview: {
-      available: boolean;
-      interaction: "direct" | "portal-picker" | "none";
-      reasonCode?: string;
-    };
     dictation: {
       available: boolean;
       engine: "apple-speech" | "windows-speech" | "fish-audio" | "none";
       onDevice: boolean;
       reasonCode?: string;
-    };
-    localComputer: {
-      available: boolean;
-      support: "supported" | "limited" | "unsupported";
-      enabled: boolean;
-      status: "disabled" | "checking" | "starting" | "ready" | "error" | "stopped" | "unavailable";
-      reasonCode?: string;
-      message?: string;
-      driverPath?: string;
-      driverVersion?: string;
-      driverSource?: "bundled" | "environment" | "user-local" | "path";
-      session?: "x11" | "wayland" | "headless" | "unknown";
-      compositor?: "gnome-mutter";
     };
   };
 
@@ -279,19 +261,8 @@ const __APP_VERSION__: string;
             modelSelection?: import("../state/store").ModelSelection; updateBotDefault?: boolean },
         ): Promise<import("../state/store").Bot>;
       };
-      localControl: {
-        status(): Promise<LinuxLocalControlStatus>;
-        enable(): Promise<LinuxLocalControlStatus>;
-        disable(): Promise<LinuxLocalControlStatus>;
-        retry(): Promise<LinuxLocalControlStatus>;
-      };
-      /** Arms one user-initiated display capture request from this frame. */
-      beginScreenPreviewIntent(): boolean;
       /** While held, the reload and menu shortcuts go to the page. */
       holdKeys?(held: boolean): void;
-      /** Absent before the desktop app that ships it; rejects when the running main process predates it. */
-      screenLive?: { begin(): Promise<boolean> };
-      screenFrame(): Promise<string | null>;
       /** Start native dictation. Call mode supplies endpointMs so silence
        * finalizes a turn; composer dictation omits it and remains manual. */
       speechStart(options?: { endpointMs?: number; locale?: string; vocabulary?: string[] }): Promise<void>;
@@ -334,11 +305,8 @@ const __APP_VERSION__: string;
       permStatus(): Promise<{ mic: string; pageMic?: "allowed" | "refused" }>;
       /** Triggers the macOS microphone prompt; resolves true when granted. */
       permRequestMic(): Promise<boolean>;
-      /** Opens System Settings on a privacy pane: mic|screen|speech|accessibility. */
-      permOpenSettings(pane: "mic" | "screen" | "speech" | "accessibility"): Promise<void>;
-      /** macOS permissions a bot needs to use this Mac, asked for from the first run. Absent in older builds and off
-       * this computer's own page. */
-      macPermissions?: import("../lib/mac-permissions").MacPermissionsBridge;
+      /** Opens System Settings on a privacy pane: mic|speech. */
+      permOpenSettings(pane: "mic" | "speech"): Promise<void>;
       /** Relaunch the local desktop app through its normal shutdown cleanup. */
       relaunch?(): Promise<boolean>;
       /** This computer's own page only: hands the local server the desktop key again; false while the server is not ready, null when this window's page is not this computer's own server. */
@@ -453,19 +421,6 @@ const __APP_VERSION__: string;
       ): Promise<ConfigStatus>;
     };
   }
-}
-
-export interface LinuxLocalControlStatus {
-  enabled: boolean;
-  status: "disabled" | "checking" | "starting" | "ready" | "error" | "stopped" | "unavailable";
-  reasonCode?: string;
-  message?: string;
-  driverPath?: string;
-  driverVersion?: string;
-  driverSource?: "bundled" | "environment" | "user-local" | "path";
-  session?: "x11" | "wayland" | "headless" | "unknown";
-  compositor?: "gnome-mutter";
-  warnings?: Array<{ label: string; status: string; message: string; detail?: string }>;
 }
 
 /** `off`: remote access is off (it can start); `signed-out`: no dusk account to make the relay with; `error`: the link

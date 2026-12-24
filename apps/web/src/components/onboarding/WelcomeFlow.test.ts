@@ -321,10 +321,9 @@ describe("on the desktop app", () => {
     expect(document.body.querySelector("[data-funnel-progress]"), "one screen has no progress to show").toBeNull();
   });
 
-  it("with nothing of the person's own here, is two screens: the hello, then connecting an AI, then the chat; never where bots live, bringing in, the phone or permissions", async () => {
+  it("with nothing of the person's own here, is two screens: the hello, then connecting an AI, then the chat; never where bots live, bringing in or the phone", async () => {
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-    const macPermissions = { status: async () => ({ accessibility: "denied", screen: "denied", notifications: "denied" }) };
-    desktop({ platform: "darwin", macPermissions });
+    desktop({ platform: "darwin" });
     await show();
     expect(step()).toBe("welcome");
     expect(title()).toBe("Wah! Meet Tako");
