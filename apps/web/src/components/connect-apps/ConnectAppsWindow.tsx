@@ -151,6 +151,10 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       rest: ids(shown.filter((entry) => !isMine.has(entry) || offline)),
     };
   }
+  if (page.kind === "home" && layout.current && !offline) {
+    const { mine: there, rest } = layout.current;
+    there.push(...mine.map((entry) => entry.id).filter((id) => !there.includes(id) && !rest.includes(id)));
+  }
   const drawn = (ids: string[] | undefined) => (ids ?? []).flatMap((id) => byId.get(id) ?? []);
   const hits = useMemo(() => (searching ? searchApps(entries, trimmed) : []), [entries, searching, trimmed]);
 

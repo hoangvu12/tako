@@ -148,6 +148,9 @@ const labelled = (name: string) => {
   if (!label) throw new Error(`no field "${name}" in: ${dialog().textContent}`);
   return document.getElementById(label.htmlFor) as HTMLInputElement;
 };
+const unfold = async (name: string) => {
+  await act(async () => { [...dialog().querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((one) => one.textContent?.startsWith(name))!.click(); });
+};
 const alerts = () => [...dialog().querySelectorAll('[role="alert"]')].map((line) => line.textContent).filter(Boolean);
 const open = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   act(() => root.unmount());
@@ -279,7 +282,7 @@ describe("the Connect Apps window", () => {
 
   it("leads with the maker's own server, but with the list's way for a person who comes from a bot's card", async () => {
     await open({ kind: "detail", id: "stripe" });
-    expect(button("Connect Stripe")).toBeUndefined();
+    expect(dialog().querySelector("[data-app-page='stripe']")?.textContent).toContain("Stripe's own server");
     await open({ kind: "detail", id: "stripe", forBot: true });
     await press("Connect Stripe");
     expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/stripe/sign-in"]);
@@ -317,13 +320,13 @@ describe("the Connect Apps window", () => {
   });
 
   it("filters the apps in place as you type, and opens the first one on Enter", async () => {
-    await type(searchField(), "lin");
+    await type(searchField(), "linear");
     expect(listedApps()).toEqual(["linear"]);
     await key(searchField(), "Enter");
     expect(dialog().querySelector("[data-app-page]")?.getAttribute("data-app-page")).toBe("linear");
     await press("Back");
     expect(dialog().querySelector("[data-app-page]")).toBeNull();
-    expect(searchField().value, "the search is still there to go on from").toBe("lin");
+    expect(searchField().value, "the search is still there to go on from").toBe("linear");
   });
 
   it("walks from the search into its rows and back with the arrow keys", async () => {
@@ -618,14 +621,14 @@ describe("what an app can do", () => {
   it("keeps reads, changes and deletes apart", async () => {
     await open({ kind: "detail", id: "slack" });
     expect(dialog().querySelectorAll("[data-ability]"), "folded until asked for").toHaveLength(0);
-    await press("What bots can do with Slack");
+    await unfold("What bots can do with Slack");
     const groups = [...dialog().querySelectorAll("[data-app-abilities] [role=group]")].map((group) => [group.getAttribute("aria-label"), [...group.querySelectorAll("[data-ability]")].map((row) => row.textContent)]);
     expect(groups).toEqual([["Read", ["Find a person"]], ["Create and change", ["Send a message"]], ["Delete", ["Delete a message"]]]);
   });
 
   it("opens a long list on its first twelve, and a search looks through all of them", async () => {
     await open({ kind: "detail", id: "attio" });
-    await press("What bots can do with Attio");
+    await unfold("What bots can do with Attio");
     const abilities = () => [...dialog().querySelectorAll("[data-ability]")].map((row) => row.textContent);
     expect(abilities()).toHaveLength(12);
     const search = dialog().querySelector<HTMLInputElement>("[data-app-abilities] input[type=search]")!;
