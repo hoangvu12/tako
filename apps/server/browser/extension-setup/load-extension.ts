@@ -7,7 +7,7 @@ import { SetupProblem } from "./problems.ts";
 
 const WINDOW_MS = 20_000;
 const LOOK_MS = 1_000;
-const TIMES_SHOWN = 3;
+const TIMES_SHOWN = 2;
 const PAGE_TRIES = 3;
 const MOST_TABS = 5;
 const FOLDER_DIALOG_MS = 10_000;
