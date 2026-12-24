@@ -1,6 +1,3 @@
-// The agents tools' internal calls that need only the capability's bot and conversation, its body and its folders: research,
-// a document's text, Dusk's notifications and the usage limits. Runs inside index.ts's /api/internal/ block, after the
-// capability bearer is checked; each route answers its own paths and passes the rest on.
 import { createEngineLimitsRoutes, type EngineLimitsDeps } from "./engine-limits.ts";
 import { documentTextRoute, type DocumentTextContext } from "./document-text.ts";
 import { createDuskNotificationRoutes, type LiveNotificationsDeps } from "./dusk-notifications.ts";

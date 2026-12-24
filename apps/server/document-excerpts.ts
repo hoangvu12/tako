@@ -1,5 +1,3 @@
-// What of a long document fits a prompt: its start, with an outline of the whole. PDF text carries a form feed between
-// pages (pdf.js through pdf-text.worker.ts, and pdftotext).
 const PAGE_BREAK = /\n?\f\n?/;
 const OUTLINE_LINES = 80;
 const OUTLINE_CHARS = 3_000;
@@ -50,7 +48,6 @@ function cut(text: string, maxChars: number): string {
   return text.slice(0, end > maxChars * 0.8 ? end : maxChars);
 }
 
-/** The whole text with each page's number on a line of its own, for a text with pages. */
 export function numberedPages(text: string): string {
   const pages = text.split(PAGE_BREAK);
   return pages.length < 2 ? text : pages.map((page, index) => `[page ${index + 1}]\n${page}`).join("\n");

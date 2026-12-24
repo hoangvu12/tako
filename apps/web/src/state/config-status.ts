@@ -87,7 +87,6 @@ export interface ConfigStatus {
   };
   /** Live calls (OpenAI GPT-Live): configured-or-not, never the key. */
   live?: LiveSettings;
-  /** Keys kept inside another setting (voice, pictures, live calls), by their desktop credential name. */
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   /** Shared write-only credential for on-demand GPT Image avatars. */
   imageGen?: {

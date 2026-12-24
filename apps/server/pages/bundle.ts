@@ -148,7 +148,6 @@ export async function readBotPageBundle(requested: string, folders: BotFolders):
   return readPageBundle(path, vmWorkspace ? [vmWorkspace, ...roots] : roots, undefined, { videos: true });
 }
 
-/** A file inside a bot's own folders (or its Local VM's workspace), by the same rules as a page. */
 export async function botFileSource(requested: string, folders: BotFolders): Promise<string> {
   const { roots, vmWorkspace } = await folders();
   const path = vmWorkspace ? guestWorkspaceToHost(requested, VM_WORKSPACE_GUEST, vmWorkspace) ?? requested : requested;

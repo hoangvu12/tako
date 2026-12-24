@@ -1,6 +1,3 @@
-// Every credential on the keys page, saved through a real server the way its row saves it, read back from GET
-// /api/config and shown masked. The services that check a key before it is kept (elevenlabs, fish audio, deepgram, cartesia and
-// assemblyai) answer from one loopback stand-in, so nothing leaves this machine.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync } from "node:fs";

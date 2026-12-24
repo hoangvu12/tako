@@ -16,17 +16,16 @@ export function dismissRetiredCards(store: Store): number {
   return dismissed;
 }
 
-/** The removed add-a-key suggestion leaves the conversation; what followed it hangs on what came before it. */
 export function removeRetiredSuggestions(store: Store): void {
   for (const threadId of threadsWithSuggestion(RETIRED_SUGGESTION.kind, RETIRED_SUGGESTION.text)) {
     const rows = store.messagesFor(threadId);
     const gone = new Map(rows.filter((row) => (row.setupSuggestion?.kind as string | undefined) === RETIRED_SUGGESTION.kind).map((row) => [row.id, row.parentId ?? null]));
-    const above = (id: string | null): string | null => {
+    const nearestKept = (id: string | null): string | null => {
       let at = id;
       while (at !== null && gone.has(at)) at = gone.get(at)!;
       return at;
     };
-    const kept = rows.filter((row) => !gone.has(row.id)).map((row) => (row.parentId && gone.has(row.parentId) ? { ...row, parentId: above(row.parentId) } : row));
-    store.replaceTranscript(threadId, kept, above(store.activeLeaf(threadId)));
+    const kept = rows.filter((row) => !gone.has(row.id)).map((row) => (row.parentId && gone.has(row.parentId) ? { ...row, parentId: nearestKept(row.parentId) } : row));
+    store.replaceTranscript(threadId, kept, nearestKept(store.activeLeaf(threadId)));
   }
 }

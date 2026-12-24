@@ -648,12 +648,12 @@ export function ensureDirs() {
 }
 
 const RETIRED_SECTIONS = ["box", "decider"] as const;
+const RETIRED_FILES = ["decider-log", "helper-suggestion.json"] as const;
 
-/** Sections of removed features are deleted from config.json with the keys in them, never kept or read, and so are their files. */
 export function dropRetiredSettings(dataDir: string): void {
   const p = join(dataDir, "config.json");
   try {
-    for (const name of ["decider-log", "helper-suggestion.json"]) rmSync(join(dataDir, name), { recursive: true, force: true });
+    for (const name of RETIRED_FILES) rmSync(join(dataDir, name), { recursive: true, force: true });
     if (!existsSync(p)) return;
     const disk = jsonObjectSchema.safeParse(parseJson(readFileSync(p, "utf8")));
     if (!disk.success || !RETIRED_SECTIONS.some((name) => Object.hasOwn(disk.data, name))) return;

@@ -1,7 +1,3 @@
-// Every engine reads an attached document, with or without a shell: the text of each PDF, Word,
-// Excel, PowerPoint, OpenDocument, plain text or code upload the person attached rides in the turn right under its tag. Only the app's own
-// uploads are read (a uuid name straight inside the attachments folder, no link), so a tag typed into prose never opens
-// another file.
 import { lstat, mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
@@ -13,7 +9,6 @@ import { decodeAttachmentAttribute } from "./message-file.ts";
 import { unpackAttachedZip, zipBlock, ZipUnpackError } from "./attached-zip.ts";
 import { HEIF_EXTENSIONS, heifAsJpeg, VIDEO_EXTENSIONS, videoNote } from "./attached-media.ts";
 
-/** Characters of document text one turn carries; past it the bot is told to read the rest with read_file. */
 export const ATTACHED_TEXT_MAX_CHARS = 60_000;
 /** A document up to this many characters goes in whole; a longer one as its first pages and an outline. */
 export const DOCUMENT_INLINE_CHARS = 20_000;

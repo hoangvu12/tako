@@ -350,13 +350,11 @@ export function createBrief(deps: BriefDeps) {
     return { bot, threadId, messageId };
   }
 
-  /** An email picked for the brief by a watch run: its row, with the why kept for this process. */
   function keepImportant(email: EmailHeader, why: string, needsReply: boolean, at: number): void {
     headers.set(email.id, { ...email, why });
     state.important = [...state.important.filter((row) => row.messageId !== email.id), { messageId: email.id, threadId: email.threadId, at: email.at, judgedAt: at, needsReply }].slice(-MAX_ROWS);
   }
 
-  /** What the checks found that needs no AI: today's meetings, clashes, reminders, other routines and trouble. */
   async function report(found: CheckReport): Promise<void> {
     if (found.meetings) calendar = { meetings: found.meetings, clashes: found.clashes ?? [] };
     trouble = found.trouble ?? [];

@@ -1,6 +1,3 @@
-// The rest of a document for read_file: the text of a file attached to this conversation or kept in the bot's own folders.
-// Runs inside index.ts's /api/internal/ block, after the capability bearer is checked; the bot is the capability's, never
-// a body field, and a file is read only from the bot's own folders, by the same rules as a published page.
 import type { ServerResponse } from "node:http";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
@@ -22,7 +19,6 @@ export interface DocumentTextContext {
   json: typeof sendJson;
   readBody: () => Promise<unknown>;
   folders: BotFolders;
-  /** Only an exact attachment referenced by this capability's conversation; the caller closes the handle. */
   openAttachment(path: string): Promise<OpenedMessageFile | null>;
 }
 

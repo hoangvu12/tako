@@ -19,8 +19,6 @@ import { proactiveOwner } from "./proactive-owner.ts";
 import { localMinute } from "./proactive-prefs.ts";
 import { CHECKS_FILE } from "./routine-checks.ts";
 
-// Dusk owns the proactive side: the "Keep an eye on my day" routine, and the brief. Each
-// `start()` reads the store, the routines and the proactive files from disk, as the server does when it starts.
 const selection = () => ({ instanceId: "claude", model: "claude-sonnet-5" });
 const ada: EmailHeader = { id: "m1", threadId: "t1", at: 0, from: "Ada <ada@x.test>", subject: "Q3 numbers", preview: "Can you send them?" };
 const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
@@ -64,7 +62,6 @@ async function turnOn(place: ReturnType<typeof start>): Promise<Routine> {
   return place.briefing().find((routine) => routine.name === WATCH_NAME)!;
 }
 
-/** The watch finds this email and its run answers that it matters. */
 async function findsImportant(place: ReturnType<typeof start>, watch: Routine, email: EmailHeader, why: string, needsReply: boolean): Promise<void> {
   place.google.mails = [{ ...email, at: Date.now(), snippet: email.preview }];
   const { run } = await place.proactive.checks.check(watch, { manual: true });
