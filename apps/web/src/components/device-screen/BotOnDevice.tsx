@@ -85,7 +85,7 @@ function Watched({ device }: { device: WireDevice }) {
     const screen = deviceScreen(device.id);
     if (!screen.read().watching) screen.watch();
   }, [device.id]);
-  return <DeviceScreenView device={device} />;
+  return <DeviceScreenView device={device} stops={false} />;
 }
 
 const Resting = ({ bot, children }: { bot: Bot; children: ReactNode }) => (

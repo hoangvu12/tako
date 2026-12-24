@@ -134,7 +134,7 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
                   </span>
                 )}
               </span>
-              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-4 group-focus-within/tab:pe-4">{name}</span>
+              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-4 group-focus-within/tab:pe-4 touch:pe-4">{name}</span>
             </button>
             <button type="button" data-local-browser-tab-close={tab.tabId} aria-label={t("browser.panel.closeTab", { title: name })} title={t("browser.panel.closeTab", { title: name })}
               disabled={!ready} onClick={() => onClose(tab)}

@@ -49,7 +49,7 @@ function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: 
   return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
 }
 
-export function DeviceScreenView({ device }: { device: WatchedDevice }) {
+export function DeviceScreenView({ device, stops = true }: { device: WatchedDevice; stops?: boolean }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
   const visible = usePageVisible();
@@ -120,7 +120,7 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
               <button type="button" onClick={() => screen.control(false)} className={rowButtonCls}>{t("deviceScreen.giveBack")}</button>
             </>
           )}
-          <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>
+          {stops && <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>}
         </div>
       )}
       <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
