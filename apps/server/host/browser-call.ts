@@ -3,7 +3,7 @@ import { landingSite, siteNotes, withSiteNotes } from "../browser-site-notes.ts"
 import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, uploadableFiles } from "../browser-upload.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
-import { builtInBrowserEnabled, type AppConfig } from "../config.ts";
+import { browserToolsEnabled, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { trailError } from "../trail.ts";
@@ -53,7 +53,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   return async function browserCall(internalCapability: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> {
     const body = await withSecrets(internalCapability, frame);
     const bot = store.bot(internalCapability.botId);
-    if (!bot || bot.browser === false || bot.computer === "off" || !builtInBrowserEnabled(cfg)) {
+    if (!bot || bot.browser === false || bot.computer === "off" || !browserToolsEnabled(cfg)) {
       throw Object.assign(new Error("browser tools are not enabled for this bot"), { status: 403 });
     }
     if (body?.method !== "tools/list" && body?.method !== "tools/call") throw Object.assign(new Error("unsupported browser method"), { status: 400 });
@@ -80,7 +80,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const result = await browserRuntime.agentRpc(browser.session, browser.spec, body.method, params, () => {
       requireActive(internalCapability);
       const current = store.bot(bot.id);
-      if (!current || current.browser === false || current.computer === "off" || !builtInBrowserEnabled(cfg) ||
+      if (!current || current.browser === false || current.computer === "off" || !browserToolsEnabled(cfg) ||
           currentBrowserSession(current.id, internalCapability.browserProfile ?? current.browserProfile) !== browser.session) {
         throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
       }

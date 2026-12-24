@@ -8,6 +8,7 @@ import {
   computerToolsRefusal,
   followedPin,
   isHandedWork,
+  mountsBrowser,
   parseSurface,
   pinSource,
   placeUnavailable,
@@ -122,6 +123,23 @@ describe("resolveSurface", () => {
     expect(resolveSurface({ destination: undefined, pinnedSurface: "vm", browserOn: true, botOpened: true })).toMatchObject({ computer: "vm", browser: true, pinned: "vm" });
     expect(resolveSurface({ destination: undefined, browserOn: true, botOpened: true })).toMatchObject({ computer: undefined, browser: true, botOpened: true });
     expect(resolveSurface({ destination: "off", browserOn: true, botOpened: true })).toMatchObject({ computer: "off", browser: false });
+  });
+
+  it("a chat on a virtual computer has that computer's browser even where this server offers none of its own", () => {
+    for (const destination of ["cloud", "vm", undefined] as const) {
+      const plan = resolveSurface({ destination, browserOn: false });
+      expect(mountsBrowser(plan, destination ?? "cloud")).toBe(true);
+      expect(mountsBrowser(plan, null)).toBe(false);
+    }
+  });
+
+  it("beside this computer the server's own browser is there only in a thread a bot opened", () => {
+    for (const destination of ["local", undefined] as const) {
+      expect(mountsBrowser(resolveSurface({ destination, browserOn: true }), "local")).toBe(false);
+      expect(mountsBrowser(resolveSurface({ destination, browserOn: true, botOpened: true }), "local")).toBe(true);
+      expect(mountsBrowser(resolveSurface({ destination, browserOn: false, botOpened: true }), "local")).toBe(false);
+    }
+    expect(mountsBrowser(resolveSurface({ destination: undefined, browserOn: true }), null)).toBe(true);
   });
 
   it("Off mounts no computer and no browser, and says which setting did it", () => {

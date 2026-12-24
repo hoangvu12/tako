@@ -160,7 +160,7 @@ import {
   advancedStatus, quickUpdatesEnabled,
   skillAuthoringEnabled,
   tidyHour,
-  builtInBrowserEnabled,
+  browserToolsEnabled, builtInBrowserEnabled,
   builtInBrowserOffered,
   persistableInstanceConfigs, withProviderChosen,
   type AppConfig,
@@ -446,7 +446,7 @@ import { lazyClaimRetryText, settledWithin, startAutoVmClaim, type AutoVmClaimTa
 import { CONTROL_ACT_WITHIN_MS, CONTROL_BUSY, CONTROL_HANDED_BACK, CONTROL_WAIT_MS, CONTROL_WAITED, controlRefusal, type ControlState } from "./control-client.ts";
 import { computerParkedText, computerPersonAwayText, type ComputerHolder } from "./computer-wait.ts";
 import { modelContextWindow } from "./model-context-window.ts";
-import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, parseSurface, pinSource, PlaceUnavailableError, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
+import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, isVirtualComputer, mountsBrowser, parseSurface, pinSource, PlaceUnavailableError, placeUnavailable, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, computerKindForResource, type ComputerKind, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
 import {
   PendingTurnCancellations,
   ProviderTurnGenerationRegistry,
@@ -2575,9 +2575,9 @@ async function previewSystemPrompt(bot: BotRecord) {
     destination: previewComputer,
     browserOn: caps?.browserMcp === true && builtInBrowserEnabled(cfg) && bot.browser !== false, engineShell: Boolean(instance && supportsWorkspaceFiles(instance.driverKind)),
   });
-  const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind);
+  const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind), previewBrowser = browserToolsFor(bot, instance) && mountsBrowser(previewPlan, parseSurface(previewComputer) ?? null);
   const built = buildSystemPrompt(persona, bot.soul ?? "", [
-    aboutYou(bot, { computer: computerPromptKind, browser: Boolean(previewPlan.browser), routines: agentsMounted, apps: appsMounted, managedWrites: agentsMounted }),
+    aboutYou(bot, { computer: computerPromptKind, browser: previewBrowser, routines: agentsMounted, apps: appsMounted, managedWrites: agentsMounted }),
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
     {
       id: "setup",
@@ -2589,17 +2589,17 @@ async function previewSystemPrompt(bot: BotRecord) {
       }),
     },
     { id: "shell", label: "Long-running commands", text: privateWorkspace ? longCommandsPrompt(computerPromptKind) : "" },
-    { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind, deviceInUse(bot.id, bot.threadId)) + (computerPromptKind === "vps" && !previewPlan.browser && agentsMounted ? vaultSays.logins : "") },
+    { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind, deviceInUse(bot.id, bot.threadId)) + (computerPromptKind === "vps" && !previewBrowser && agentsMounted ? vaultSays.logins : "") },
     { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
     { id: "route-traffic", label: "Network", text: computerEgress.prompt() },
     { id: "plan", label: "Surface", text: previewPlan.computer === undefined ? "" : surfacePrompt({
       computer: previewPlan.computer && previewPlan.computer !== "off" && computerPromptKind ? previewPlan.computer : null,
-      browser: previewPlan.computer === undefined ? false : previewPlan.browser,
+      browser: previewPlan.computer !== undefined && previewBrowser,
     }, { note: previewPlan.note, device: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab }) },
-    { id: "apps", label: "Connected apps", text: appsMounted ? connectedAppsPrompt(bot, previewPlan.computer !== undefined && Boolean(previewPlan.browser)) : "" },
+    { id: "apps", label: "Connected apps", text: appsMounted ? connectedAppsPrompt(bot, previewPlan.computer !== undefined && previewBrowser) : "" },
     { id: "email", label: "Email", text: caps?.emailMcp === true ? emailHost.prompt(bot) : "" },
     { id: "mcp", label: "MCP servers", text: caps?.customMcp ? mcpPrompt(bot, engineMcpServers(bot)) : "" }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(bot) },
-    { id: "browser", label: "Browser", text: previewPlan.browser ? browserPromptFor(bot, agentsMounted, vaultSays) : "" },
+    { id: "browser", label: "Browser", text: previewBrowser ? browserPromptFor(bot, agentsMounted, vaultSays) : "" },
     { id: "coordination", label: "Team", text: agentsMounted && coordination ? ` ${coordination}` : "" },
     { id: "credential", label: "Credentials", text: agentsMounted ? CREDENTIAL_PROMPT + vaultSays.secrets : "" },
     { id: "routine", label: "Triggers", text: agentsMounted ? TRIGGER_PROMPT : "" },
@@ -5073,6 +5073,7 @@ function providerOperationConflict(_provider: RemoteComputerProvider): string | 
   return null;
 }
 const screenWaitsOnGrant = (bot: BotRecord, threadId: string) => screenGrantWanted(turnSurfacePlan(bot, undefined, threadId, true).computer, () => false);
+function browserToolsFor(bot: BotRecord, instance: ReturnType<typeof registry.get>): boolean { return browserToolsEnabled(cfg) && bot.browser !== false && instance?.adapter.capabilities.browserMcp === true; }
 /** `chosen`: the place the person set, so the browser's tools are handed the same way on every turn. */
 function turnSurfacePlan(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string, chosen = false) {
   const shared = inheritedTeamComputer(bot);
@@ -7624,17 +7625,14 @@ async function beginTurn(
       const mountedComputer = surfaceOfComputerKind(computerKind);
       if (
         liveBot &&
-        plan.browser &&
         !deferredSharedComputer &&
-        !(plan.computer === undefined && mountedComputer && !plan.botOpened) &&
-        builtInBrowserEnabled(cfg) &&
-        liveBot.browser !== false &&
-        instance.adapter.capabilities.browserMcp === true
+        mountsBrowser(plan, mountedComputer) &&
+        browserToolsFor(liveBot, instance)
       ) {
         const selectedProfile = liveBot.browserProfile;
-        await browserEngineInstalled(bot.id);
+        if (!isVirtualComputer(mountedComputer)) await browserEngineInstalled(bot.id);
         browser = await browserIntegration(bot.id, selectedProfile, { threadId, generation: dispatchClaimId });
-        if (browser) integrations.browser = browser.integration; else browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall) });
+        if (browser) integrations.browser = browser.integration; else if (!isVirtualComputer(mountedComputer)) browserMissing = browserMissingWhy(browserEngineStatus(), { pending: browserPart.pending(), installing: Boolean(browserEngineInstall) });
         if (browser) {
           // The preview shares the profile with tool calls: claim the same browser:<session> resource, and skip the frame while another thread holds it.
           browserCapture = browserPreviewCapture(threadId, browser);
@@ -10103,19 +10101,19 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, relayed: (r
   browser: async (botId) => {
     const bot = store.bot(botId);
     if (!bot) return { status: 404, error: "no such bot" };
-    if (!builtInBrowserEnabled(cfg) || bot.browser === false) return { status: 409, error: "Enable this bot's browser in its profile first." };
+    if (!browserToolsEnabled(cfg) || bot.browser === false) return { status: 409, error: "Enable this bot's browser in its profile first." };
     const browser = await browserIntegration(bot.id, bot.browserProfile);
     return browser ? { botId: bot.id, session: browser.session, spec: browser.spec, personsOwn: browser.personsOwn } : { status: 503, error: "Install the browser first." };
   },
   current: (botId, session, auth) => {
     const current = store.bot(botId);
-    return !!current && current.browser !== false && builtInBrowserEnabled(cfg) && currentBrowserSession(current.id, current.browserProfile) === session
+    return !!current && current.browser !== false && browserToolsEnabled(cfg) && currentBrowserSession(current.id, current.browserProfile) === session
       && (auth.kind !== "session" || (sessions.isLive(auth.session.id) && visibleTo(viewerFor(auth)).bot(botId)));
   },
   recent: async (botId) => {
     const bot = store.bot(botId);
     if (!bot) return { status: 404, error: "no such bot" };
-    if (!builtInBrowserEnabled(cfg) || bot.browser === false) return { open: false, closed: null };
+    if (!browserToolsEnabled(cfg) || bot.browser === false) return { open: false, closed: null };
     const current = await currentBrowserSpec(bot.id, bot.browserProfile);
     if (!current) return { open: false, closed: null };
     const open = await somethingToWatch(current);
@@ -10124,7 +10122,7 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, relayed: (r
   close: async (botId) => {
     const bot = store.bot(botId);
     if (!bot) return { status: 404, error: "no such bot" };
-    if (!builtInBrowserEnabled(cfg) || bot.browser === false) return { closed: false };
+    if (!browserToolsEnabled(cfg) || bot.browser === false) return { closed: false };
     const current = await currentBrowserSpec(bot.id, bot.browserProfile);
     if (!current || !browserRunning(current.session, current.spec)) return { closed: false };
     return { closed: await closeBrowser(current.session, current.spec) };
