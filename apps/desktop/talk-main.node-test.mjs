@@ -80,7 +80,7 @@ test("every list of the app's windows leaves the talk box out", () => {
   // the one other use only listens for Windows session end on every window, talk box included (browser-flush.mjs)
   assert.equal(main.match(/BrowserWindow\.getAllWindows\(\)/g).length, 2);
   assert.match(main, /installSessionEndFlush\(\{ app, windows: \(\) => BrowserWindow\.getAllWindows\(\),/);
-  assert.match(main, /function appWindows\(\) \{\s*return BrowserWindow\.getAllWindows\(\)\.filter\(\(win\) => !isTalkPanel\(win\) && !isAmbientWindow\(win\) && !isPointWindow\(win\)\);/);
+  assert.match(main, /function appWindows\(\) \{\s*return BrowserWindow\.getAllWindows\(\)\.filter\(\(win\) => !isTalkPanel\(win\) && !isAmbientWindow\(win\) && !isPointWindow\(win\) && !isInUseBar\(win\)\);/);
   // a Dock click reveals a window chosen from the app's own windows, or opens one (revealForLink, ae44ce520)
   assert.match(main, /app\.on\("activate", \(\) => revealForLink\(\)\);/);
   assert.match(main, /windowToReveal\(\{ splash: startupScreen\?\.window \?\? null, main: mainWindow, others: appWindows\(\) \}\)/);

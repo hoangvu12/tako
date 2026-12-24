@@ -91,18 +91,26 @@ function openServer(program: DesktopProgram, flags: string[] = []) {
   };
 }
 
+const nothingHappened = ({ error }: { error?: Refusal }) => error?.disposition?.delivery === "not_delivered";
+
+/** On Windows agent-desktop 1.4.1 types with the real keyboard only into a field that already has the focus. */
+async function typeInFocus(server: ToolServer, args: ProgramCall["arguments"], signal: AbortSignal): Promise<DesktopAnswer> {
+  const atOnce = await server.call("desktop_type", args, signal);
+  if (!nothingHappened(outcome(atOnce))) return atOnce;
+  const focused = await server.call("desktop_focus", { ref_id: args.ref_id }, signal);
+  return focused.isError ? atOnce : server.call("desktop_type", args, signal);
+}
+
 /** With the real keyboard agent-desktop 1.4.1 types a line break as Return, which sends a message in most chat apps. */
 async function typeAsOneDraft(server: ToolServer, field: ProgramCall["arguments"], lines: readonly string[], signal: AbortSignal): Promise<DesktopAnswer> {
   let answer = lines[0] ? null : await server.call("desktop_focus", { ref_id: field.ref_id }, signal);
   for (const [typed, line] of lines.entries()) {
     if (typed) answer = await server.call("desktop_press", { combo: "shift+return" }, signal);
-    if (line && !answer?.isError) answer = await server.call("desktop_type", { ...field, text: line }, signal);
+    if (line && !answer?.isError) answer = await typeInFocus(server, { ...field, text: line }, signal);
     if (answer?.isError) return typed ? { ...answer, content: [{ type: "text", text: `Only ${typed} of ${lines.length} lines were typed.` }, ...answer.content] } : answer;
   }
   return answer!;
 }
-
-const nothingHappened = ({ error }: { error?: Refusal }) => error?.disposition?.delivery === "not_delivered";
 
 const POINTED_OR_PRESSED = ["desktop_click", "desktop_right_click", "desktop_scroll"];
 
@@ -140,8 +148,9 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
       if (!realMouse && !always) return accessibility().call(name, args, signal);
       headed ??= openServer(program, ["--headed", `--session=${session}`]);
       if (always && POINTED_OR_PRESSED.includes(name)) return pointOrPress(headed, accessibility, name, args, signal);
-      const lines = name === "desktop_type" && typeof args.text === "string" ? linesToType(args.text) : null;
-      return lines ? typeAsOneDraft(headed, args, lines, signal) : headed.call(name, args, signal);
+      if (name !== "desktop_type") return headed.call(name, args, signal);
+      const lines = typeof args.text === "string" ? linesToType(args.text) : null;
+      return lines ? typeAsOneDraft(headed, args, lines, signal) : typeInFocus(headed, args, signal);
     },
     async close(): Promise<void> {
       const session = await started.catch(() => null);
