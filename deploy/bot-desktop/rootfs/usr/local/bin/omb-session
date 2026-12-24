@@ -1,5 +1,5 @@
 #!/bin/sh
-# the desktop session, as uid 1000: X + VNC, the window manager, dock, viewer bridge and Cua Driver. no compositor.
+# the desktop session, as uid 1000: X + VNC, the window manager, dock and viewer bridge. no compositor.
 set -eu
 
 geometry="${DUSK_RESOLUTION:-1280x800}"
@@ -8,7 +8,6 @@ screen="${DUSK_SCREEN_DISPLAY:-1}"
 case "$screen" in
   1)
     runtime=/run/user/1000
-    cua_socket="$runtime/duskbot-cua.sock"
     profile=/home/cua/.config/chromium
     cdp_port=9222
     logs=/tmp/omb-log
@@ -22,7 +21,6 @@ case "$screen" in
     case "$generation" in ????????-????-????-????-????????????) ;; *) exit 64 ;; esac
     case "$generation" in *[!0-9a-f-]*) exit 64 ;; esac
     runtime="/run/user/1000/omb-screens/$screen"
-    cua_socket="$runtime/cua.sock"
     profile="/home/cua/.config/omb/screens/$hash/chromium"
     export XDG_STATE_HOME="/home/cua/.local/state/omb/screens/$hash"
     cdp_port=$((9222 + screen))
@@ -92,10 +90,6 @@ fi
 
 keep openbox openbox --config-file /etc/xdg/openbox/rc.xml
 keep tint2 tint2 -c /etc/xdg/tint2/tint2rc
-keep cua-driver env CUA_DRIVER_BROWSER_NO_SANDBOX=1 CUA_DRIVER_INSTALL_CHANNEL=python_package \
-  CUA_DRIVER_RS_TELEMETRY_ENABLED=0 CUA_DRIVER_WINDOW_CHANGE_TIMEOUT_MS=200 NO_COLOR=1 \
-  /usr/local/libexec/duskbot/cua-driver serve --socket "$cua_socket" \
-  --permission-mode standard --cursor-reduced-motion on --no-overlay
 
 [ "${DUSK_BROWSER_AT_START:-off}" = off ] || (sleep 0.3; exec chromium "${DUSK_START_URL:-https://www.google.com}" >>"$logs/chromium.log" 2>&1) &
 
