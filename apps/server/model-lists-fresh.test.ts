@@ -146,6 +146,39 @@ describe("model lists stay fresh", () => {
     await registry.disposeAll();
   });
 
+  it("shows a CLI's new model one interval after a single failed read, and within 30 minutes once the retry failed too", async () => {
+    vi.useFakeTimers();
+    const { e, registry, ids } = await registryWith({ timer: true, cli: "fakecli" });
+    e.state.fail = true;
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS);
+    e.state.fail = false;
+    e.state.upstream = list("gpt-6.3-astra");
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS);
+    expect(ids()).toEqual(["gpt-6.3-astra"]);
+
+    e.state.fail = true;
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS * 7);
+    e.state.fail = false;
+    e.state.upstream = list("gpt-6.4-nova");
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS * 5);
+    expect(ids()).toEqual(["gpt-6.3-astra"]);
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS);
+    expect(ids()).toEqual(["gpt-6.4-nova"]);
+    await registry.disposeAll();
+  });
+
+  it("reads a CLI list that failed twice as soon as the picker opens", async () => {
+    vi.useFakeTimers();
+    const { e, registry, ids } = await registryWith({ timer: true, cli: "fakecli" });
+    e.state.fail = true;
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS * 2 + 31_000);
+    e.state.fail = false;
+    e.state.upstream = list("gpt-6.3-astra");
+    await registry.freshenModelLists({ httpMaxAgeMs: 60_000, cliMaxAgeMs: 2 * 60_000, minGapMs: 30_000 });
+    expect(ids()).toEqual(["gpt-6.3-astra"]);
+    await registry.disposeAll();
+  });
+
   it("asks models.dev again after an hour, or after five minutes when the picker opens, and renames the models it names", async () => {
     let now = Date.parse("2026-12-12T00:00:00Z");
     let upstream = modelsDev({ "gpt-6.2-sol": "GPT-6.2 Sol" });

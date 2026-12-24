@@ -165,19 +165,30 @@ export function openStartupModelCatalog(input: {
   return { pending: startAfter.then(() => input.refresh()).then(persist, () => undefined) };
 }
 
+export type ReadsWithoutFreshList = WeakMap<object, { lastAt: number; count: number }>;
+
 /** Reads again, one engine at a time, each list last read over its `maxAge` ago (null: not now): a server that runs for
  * days (dusk cloud) otherwise keeps the list it started with. */
 export async function refreshStaleModelLists<T extends Pick<ProviderInstance, "instanceId" | "refreshModels">>(
   instances: ReadonlyArray<T>,
   now = Date.now(),
   maxAge: number | ((instance: T) => number | null) = ENGINE_LIST_REFRESH_MS,
+  readsWithoutFreshList?: ReadsWithoutFreshList,
 ): Promise<void> {
   for (const instance of instances) {
     if (!instance.refreshModels) continue;
     const maxAgeMs = typeof maxAge === "function" ? maxAge(instance) : maxAge;
     if (maxAgeMs === null) continue;
     const checkedAt = readStartupModelCacheEntry(instance.instanceId)?.checkedAt ?? null;
-    if (checkedAt !== null && now - checkedAt >= 0 && now - checkedAt < maxAgeMs) continue;
+    const withinMaxAge = (at: number) => now - at >= 0 && now - at < maxAgeMs;
+    if (checkedAt !== null && withinMaxAge(checkedAt)) {
+      readsWithoutFreshList?.delete(instance);
+      continue;
+    }
+    const earlier = readsWithoutFreshList?.get(instance);
+    const alreadyRetried = earlier !== undefined && earlier.count > 1;
+    if (alreadyRetried && withinMaxAge(earlier.lastAt)) continue;
+    readsWithoutFreshList?.set(instance, { lastAt: now, count: (earlier?.count ?? 0) + 1 });
     try {
       await instance.refreshModels();
     } catch {}
