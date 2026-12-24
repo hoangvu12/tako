@@ -34,8 +34,10 @@ const PRIVATE = subnets(PRIVATE_NETWORKS);
 /** Every network that isn't the public internet; the metadata addresses lie inside them. */
 export const NOT_PUBLIC_NETWORKS = [...LOOPBACK_NETWORKS, ...RESERVED_NETWORKS, ...LINK_LOCAL_NETWORKS, ...PRIVATE_NETWORKS];
 // AWS (IPv4 and IPv6), Azure, GCP and Oracle answer on 169.254.169.254; Alibaba on 100.100.100.200.
-const METADATA = new BlockList();
-for (const address of ["169.254.169.254", "fd00:ec2::254", "100.100.100.200"]) METADATA.addAddress(address, family(address));
+const METADATA_NETWORKS = [["169.254.169.254", 32], ["fd00:ec2::254", 128], ["100.100.100.200", 32]];
+const METADATA = subnets(METADATA_NETWORKS);
+/** Networks no app or account has a reason to be on. */
+export const LINK_LOCAL_AND_METADATA_NETWORKS = [...LINK_LOCAL_NETWORKS, ...METADATA_NETWORKS];
 
 const NAT64 = subnets([["64:ff9b::", 96]]);
 const SIX_TO_FOUR = subnets([["2002::", 16]]);

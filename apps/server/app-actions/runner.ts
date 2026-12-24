@@ -121,13 +121,13 @@ function destinationIn(args: unknown[]): Destination {
 
 const family = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
 
-function keepOff(offLimits: OffLimits[], hostsOfAccount: Set<string>): (to: Destination) => void {
-  const closed = offLimits.map(({ closedPorts, atNetworks }) => {
+function keepOff(offLimits: OffLimits[], placesOfAccount: Set<string>): (to: Destination) => void {
+  const closed = offLimits.map(({ closedPorts, exceptAccount, atNetworks }) => {
     const addresses = new BlockList();
     for (const [address, prefixLength] of atNetworks) addresses.addSubnet(address, prefixLength, family(address));
-    return { closes: ({ port }: Destination, host: string) => closedPorts === "all" ? !hostsOfAccount.has(host) : closedPorts.includes(Number(port)), all: closedPorts === "all", addresses };
+    return { closes: ({ port }: Destination, host: string) => closedPorts === "all" ? !(exceptAccount && placesOfAccount.has(`${host}:${port}`)) : closedPorts.includes(Number(port)), all: closedPorts === "all", addresses };
   });
-  const refusal = (all: boolean) => traffic.refused = new Refusal("wrong-input", all ? "That address is on this computer or a private network. An event only goes there when the account itself is there." : "That address belongs to Tako itself. An app can't open it.");
+  const refusal = (all: boolean) => traffic.refused = new Refusal("wrong-input", all ? "That address is on this computer or a private network. An event only goes there when the account itself names it, with that port." : "That address belongs to Tako itself. An app can't open it.");
   return (to) => {
     const host = (to.host || "localhost").toLowerCase(), here = closed.filter(({ closes }) => closes(to, host));
     if (!here.length) return;
@@ -147,9 +147,9 @@ function keepOff(offLimits: OffLimits[], hostsOfAccount: Set<string>): (to: Dest
   };
 }
 
-function watchTraffic(secrets: string[], offLimits: OffLimits[], hostsOfAccount: Set<string>): void {
+function watchTraffic(secrets: string[], offLimits: OffLimits[], placesOfAccount: Set<string>): void {
   const connect = Socket.prototype.connect as Call;
-  const refuseTako = keepOff(offLimits, hostsOfAccount);
+  const refuseTako = keepOff(offLimits, placesOfAccount);
   Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
     traffic.tried = true;
     const to = destinationIn(args);
@@ -469,9 +469,17 @@ function* sitesIn(access: unknown): Generator<string> {
   }
 }
 
-function hostsIn(access: unknown): string[] {
-  if (access && typeof access === "object") return Object.values(access).flatMap(hostsIn);
-  return typeof access === "string" ? [access, `http://${access}`].filter((one) => URL.canParse(one)).map((one) => new URL(one).hostname.replace(/^\[|\]$/gu, "").toLowerCase()) : [];
+const HOLDS_HOST = /url|host|domain|server|broker|endpoint|root|address/iu;
+
+function placesNamedIn({ port: ownPort, ...fields }: Json): string[] {
+  const texts = Object.entries(fields).filter(([name]) => HOLDS_HOST.test(name)).flatMap(([, value]) => String(value).split(/[\s,]+/u));
+  return texts.flatMap((text) => {
+    const bare = !text.includes("://"), address = bare ? `http://${text}` : text;
+    if (!URL.canParse(address)) return [];
+    const { protocol, hostname, port } = new URL(address), said = port || ownPort;
+    const ports: unknown[] = said ? [said] : bare ? [80, 443] : [/^(?:https|wss):$/u.test(protocol) ? 443 : 80];
+    return ports.map((one) => `${hostname.replace(/^\[|\]$/gu, "").toLowerCase()}:${one}`);
+  });
 }
 
 function sitesInPackage(): Set<string> {
@@ -662,7 +670,7 @@ async function main(): Promise<void> {
   process.on("unhandledRejection", (error) => finish(failureOf(error)));
   closeProcess();
   keepCertificateChecks();
-  watchTraffic(secrets, request.offLimits, new Set(hostsIn(access)));
+  watchTraffic(secrets, request.offLimits, new Set(placesNamedIn(isRecord(access.props) ? access.props : {})));
   try {
     const exported = Object.values(createRequire(import.meta.url)(process.argv[2]!) as Json);
     const piece = exported.find((one) => isRecord(one) && typeof one.actions === "function") as Piece | undefined;
