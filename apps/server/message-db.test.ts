@@ -1,5 +1,5 @@
 import { searchOwnMessages } from "./own-message-search.ts";
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -24,6 +24,7 @@ import { closeMessageDb,
   readThread,
   readThreadTail,
   recallMessages,
+  replaceThread,
   searchMessages,
   setActiveLeaf,
   updateMessage } from "./message-db.ts";
@@ -182,6 +183,37 @@ describe("message-db", () => {
     expect(recentMessages(["reset-a"], {}).map((hit) => hit.messageId)).toEqual(["r3"]);
     expect(searchMessages("budget").map((hit) => hit.messageId).sort()).toEqual(["r2", "r3"]);
     expect(readThread("reset-a", legacy("reset-a")).messages.map((m) => m.id)).toContain("r1");
+  });
+
+  it("searches from the latest of several resets, from the one before once that is deleted, and never from a summary that quotes one", () => {
+    const folded = (id: string, at: number, compaction: Partial<NonNullable<Message["compaction"]>>): Message =>
+      ({ id, at, role: "bot", kind: "compaction", compaction: { summary: "", firstKeptId: "", foldedThroughId: "", tokensBefore: 0, by: "person", ...compaction } });
+    for (const at of [1, 3, 5, 7]) insertMessage("many", msg(`budget-${at}`, `budget ${at}`, { at }));
+    insertMessage("many", folded("reset-2", 2, { cleared: true }));
+    insertMessage("many", folded("reset-4", 4, { cleared: true }));
+    insertMessage("many", folded("summary-6", 6, { by: "harness", summary: 'The row says "cleared":true.' }));
+    const found = () => searchMessages("budget").map((hit) => hit.messageId);
+    expect(found()).toEqual(["budget-7", "budget-5"]);
+    updateMessage("many", folded("reset-4", 5, { cleared: true }));
+    expect(found()).toEqual(["budget-7"]);
+    replaceThread("many", readThread("many", legacy("many")).messages.filter((m) => m.id !== "reset-4"), null);
+    expect(found()).toEqual(["budget-7", "budget-5", "budget-3"]);
+  });
+
+  it("opens, writes to and searches a database made before the reset index that holds a summary row with damaged JSON", () => {
+    insertMessage("kept", msg("said", "the budget is 5000 dollars", { at: 1 }));
+    closeMessageDb();
+    const file = join(DATA_DIR, "messages.db");
+    const old = new DatabaseSync(file);
+    old.exec("DROP INDEX messages_cleared_at");
+    old.prepare("INSERT INTO messages VALUES ('kept', ?, 0, 'bot', 'compaction', NULL, '{\"compaction\":{\"summary\":\"cut')").run("before");
+    old.close();
+    expect(searchMessages("budget").map((hit) => hit.messageId)).toEqual(["said"]);
+    const other = new DatabaseSync(file);
+    other.prepare("INSERT INTO messages VALUES ('kept', 'after', 0, 'bot', 'compaction', NULL, '{\"compaction\":')").run();
+    other.close();
+    expect(recentMessages(["kept"], {}).map((hit) => hit.messageId)).toEqual(["said"]);
+    expect(readdirSync(DATA_DIR).filter((name) => name.includes("damaged"))).toEqual([]);
   });
 
   it("finds a pasted link when the search words are not all in it", () => {
