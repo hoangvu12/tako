@@ -79,7 +79,7 @@ const pendingUpdates = new Map<string, Promise<VpsComputerStatus>>();
 const updatingDesktops = new Set<string>();
 const SCREENSHOT_BUDGET_MS = 35_000;
 const PREPARATION_LOCK_TIMEOUT_MS = SCREENSHOT_BUDGET_MS + LOCK_ACQUIRE_TIMEOUT_MS;
-type VpsScreenshot = { png: string; format: "jpeg" };
+type VpsScreenshot = { png: string; format: "png" | "jpeg" };
 const pendingScreenshots = new Map<string, Promise<VpsScreenshot>>();
 const viewerConnections = new Map<string, { privateIp: string; password: string }>();
 
@@ -1185,7 +1185,7 @@ export async function vpsComputerScreenshot(
       const encoded = (await boundedRunner(vpsDockerArgs(alias, desktopPictureOn(containerRef, screen?.target)), { timeoutMs: 30_000 })).stdout.trim();
       const checked = wholeScreenshot(Buffer.from(encoded, "base64"));
       if (!checked.ok) throw Object.assign(new Error("The VPS computer returned an incomplete picture of its screen"), { status: 502 });
-      frame = { png: encoded, format: "jpeg" };
+      frame = { png: encoded, format: checked.mime === "image/jpeg" ? "jpeg" : "png" };
     } catch (error) {
       if (cacheable) statusCache.delete(key);
       throw error;

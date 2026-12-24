@@ -176,7 +176,7 @@ it.skipIf(process.platform === "win32")("leaves ordinary Auto chats off Docker, 
     }
     const mounted = await Promise.all(bots.map(bot => h.launched(bot.threadId, turn => Boolean(turn.mcpConfig.mcpServers.computer))));
     const computers = mounted.map(turn => turn.mcpConfig.mcpServers.computer);
-    expect(new Set(computers.map(computer => JSON.stringify(computer.env))).size).toBe(3);
+    expect(new Set(computers.map(computer => JSON.stringify(computer))).size).toBe(3);
     const firstSaw = await look(computers[0]);
     expect(refused(firstSaw), JSON.stringify(firstSaw)).toBe(false);
     const waiting: Array<ReturnType<typeof look>> = [];

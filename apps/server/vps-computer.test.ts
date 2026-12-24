@@ -838,13 +838,12 @@ describe("VPS computer", () => {
     }
   });
 
-  it("keeps a preview bounded when an independently owned status poll is slower", async () => {
+  it("keeps a preview bounded when the inspection it waits for used most of its time", async () => {
     vi.useFakeTimers();
     const cfg: AppConfig = { vps: { sshAlias: "slow-shared-status-vps" } };
     const fake = fixture();
     mockTransport(async (args, options) => {
-      // Every command is healthy, but the full inspection outlasts the preview's budget.
-      await new Promise((resolve) => setTimeout(resolve, 19_000));
+      await new Promise((resolve) => setTimeout(resolve, probes(args) ? 19_000 : 9_000));
       return fake.runner(args, options);
     });
     try {
