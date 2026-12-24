@@ -5,8 +5,9 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { MAUS_COLOR_NAMES, type MausColor } from "@/lib/mascot";
 import { useSystemControl } from "@/lib/system-control";
+import { systemMenu } from "@/lib/system-menu";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
-import { rowCls, SwitchRow as ListSwitchRow } from "../ListRows";
+import { rowCls, RowText, SwitchRow as ListSwitchRow } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
 
 export {
@@ -35,6 +36,24 @@ export function BotSwitch({ color, ...props }: Parameters<typeof Toggle>[0] & { 
 
 export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitchRow>[0], "tone"> & { color: MausColor }) {
   return <ListSwitchRow {...props} tone={SWITCH_TONE[color]} />;
+}
+
+export function PillRow({ label, children, row }: { label: string; children: ReactNode; row: string }) {
+  return (
+    <div
+      data-panel-row={row}
+      data-select-row=""
+      className={cn(rowCls, "relative gap-1.5")}
+      onClick={(event) => {
+        if (!systemMenu()) return;
+        const pill = event.currentTarget.querySelector<HTMLButtonElement>("[data-select-pill]");
+        if (pill && !pill.contains(event.target as Node)) pill.click();
+      }}
+    >
+      <RowText title={label} />
+      {children}
+    </div>
+  );
 }
 
 export function ColRow({ children, ...rest }: { children: ReactNode; "data-panel-row"?: string }) {

@@ -1,8 +1,6 @@
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState } from "react";
 
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { systemMenu } from "@/lib/system-menu";
 import { api, useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { SelectPill } from "../ui/SelectPill";
@@ -10,7 +8,7 @@ import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
 import { BotDmsCard } from "../BotDms";
 import { ConversationsCard } from "./ConversationsCard";
-import { Card, PanelSections, rowCls, RowText } from "./rows";
+import { Card, PanelSections, PillRow, rowCls, RowText } from "./rows";
 import { ModelSelectRow } from "../native/ModelSelectRow";
 import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
@@ -34,24 +32,6 @@ function useVoiceOptions(bot: Bot, enabled: boolean) {
     return () => { alive = false; };
   }, [enabled, bot.id]);
   return voices;
-}
-
-function VoiceChatRow({ label, children, row }: { label: string; children: ReactNode; row: string }) {
-  return (
-    <div
-      data-panel-row={row}
-      data-select-row=""
-      className={cn(rowCls, "relative gap-1.5")}
-      onClick={(event) => {
-        if (!systemMenu()) return;
-        const pill = event.currentTarget.querySelector<HTMLButtonElement>("[data-select-pill]");
-        if (pill && !pill.contains(event.target as Node)) pill.click();
-      }}
-    >
-      <RowText title={label} />
-      {children}
-    </div>
-  );
 }
 
 /** Grok's Voice chat card: Voice, Speed and Language as ghost select pills. Voice is the bot's speaking voice; speed and
@@ -114,10 +94,10 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   ];
   return (
     <Card label={t("botPanel.section.voiceChat")} anchor="call">
-      <VoiceChatRow row="voice" label={t("botPanel.ui.voiceTitle")}>
+      <PillRow row="voice" label={t("botPanel.ui.voiceTitle")}>
         <SelectPill data-panel-select="voice" aria-label={t("botPanel.ui.voiceTitle")} value={voice} options={voiceOptions} onChange={(next: string) => patch({ voice: next })} />
-      </VoiceChatRow>
-      <VoiceChatRow row="speed" label={t("botPanel.voice.speed")}>
+      </PillRow>
+      <PillRow row="speed" label={t("botPanel.voice.speed")}>
         <SelectPill
           data-panel-select="speed"
           aria-label={t("botPanel.voice.speed")}
@@ -125,8 +105,8 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           options={speeds.map((value) => ({ value, label: `${value}x` }))}
           onChange={(next: string) => setVoicePrefs(bot.id, { speed: next })}
         />
-      </VoiceChatRow>
-      <VoiceChatRow row="language" label={t("botPanel.voice.language")}>
+      </PillRow>
+      <PillRow row="language" label={t("botPanel.voice.language")}>
         <SelectPill
           data-panel-select="language"
           aria-label={t("botPanel.voice.language")}
@@ -134,7 +114,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           options={VOICE_LANGUAGES.map(([code, name]) => ({ value: code, label: name }))}
           onChange={(language: string) => setVoicePrefs(bot.id, { language })}
         />
-      </VoiceChatRow>
+      </PillRow>
     </Card>
   );
 }

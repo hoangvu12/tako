@@ -187,6 +187,12 @@ describe("independent bot threads", () => {
     expect(open.bots[0]?.onlyPeopleAdded).toBeUndefined();
   });
 
+  it("a frame without threadsUse puts the bot's coding threads back on the default", () => {
+    const own = reducer(start(), { type: "botPatched", bot: { ...bot, threadsUse: "bot" } });
+    expect(own.bots[0]?.threadsUse).toBe("bot");
+    expect(reducer(own, { type: "botPatched", bot }).bots[0]?.threadsUse).toBeUndefined();
+  });
+
   it("an Index row without movedTo clears the move once the bot has arrived on the other device", () => {
     const moving = reducer(start(), { type: "botPatched", bot: { ...bot, fromIndex: true, movedTo: { team: { id: "device-b", name: "Device B" }, state: "moving", at: 1 } } });
     const arrived = reducer(moving, { type: "botPatched", bot: { ...bot, fromIndex: true } });

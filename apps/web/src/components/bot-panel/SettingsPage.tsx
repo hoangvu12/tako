@@ -9,18 +9,21 @@ import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerive
 import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { SoulField } from "../SoulField";
-import { LIMIT_MODES } from "../../../../../packages/shared/wire";
+import { LIMIT_MODES, THREADS_USE } from "../../../../../packages/shared/wire";
 import { BackupAis, MAX_BACKUPS } from "./BackupAis";
-import { radioArrows, CheckRow } from "./rows";
+import { radioArrows, CheckRow, PillRow } from "./rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
+import { SelectPill } from "../ui/SelectPill";
 import { useSkillsOnLine } from "../skills/use-skills";
 import { useConnectedChatApps } from "./use-chat-apps";
 import { useMemoryCount } from "./use-memory-library";
 import { usePlaceChoices } from "./use-place-choices";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
+
+const THREADS_USE_WORDS = { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" } as const;
 
 function useMemoryLine(bot: Bot): string {
   const notes = useMemoryCount(bot) ?? 0;
@@ -30,9 +33,9 @@ function useMemoryLine(bot: Bot): string {
 
 /** The bot's settings as Grok-style list rows: what it knows, then what it can reach, each row opening its page of the
  * bot's settings in Settings (its Bots page); then its rare actions. The Advanced tab draws it; the model lives on Details. */
-export function SettingsPage({ bot, onOpen, more }: {
+export function SettingsPage({ bot, derived, onOpen, more }: {
   bot: Bot;
-  derived?: Derived;
+  derived: Derived;
   onOpen?: (page: SheetPage) => void;
   /** rows that join the rest under More settings */
   more?: ReactNode;
@@ -59,6 +62,10 @@ export function SettingsPage({ bot, onOpen, more }: {
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
         <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
+        <PillRow row="threads-use" label={t("appSkills.threads.title")}>
+          <SelectPill data-panel-select="threads-use" aria-label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"} disabled={!editable}
+            options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onChange={(threadsUse) => derived.patch({ threadsUse })} />
+        </PillRow>
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">
