@@ -99,13 +99,17 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     expect(document.body.textContent).toBe("Nova isn't using a computer now.");
   });
 
-  it("doesn't mirror the computer the person sits at", async () => {
+  it.each([
+    ["in its app", "This is the computer you're at."],
+    ["on a phone", "Open the Tako app on a computer to watch."],
+  ])("doesn't mirror the computer Tako runs on, seen %s", async (where, says) => {
+    if (where === "on a phone") delete window.duskDesktop;
     now = using("screen");
     workshop.self = true;
     await showTab();
     workshop.self = false;
     expect(screen()).toBeNull();
-    expect(document.body.textContent).toContain("This is the computer you're at.");
+    expect(document.body.textContent).toContain(says);
   });
 });
 
