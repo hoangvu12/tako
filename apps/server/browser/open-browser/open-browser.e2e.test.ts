@@ -130,6 +130,7 @@ const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop")
 async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {
   const leave = new AbortController();
   const response = await fetch(`${home.url}/api/bots/${bot.id}/browser/live?threadId=${bot.threadId}`, { headers: await signIn(), signal: leave.signal });
+  if (response.status !== 200) throw new Error(`The view was refused: ${await response.text()}`);
   const seen: Array<{ event: string; data: any }> = [];
   let rest = "";
   for await (const part of response.body!.pipeThrough(new TextDecoderStream())) {
@@ -139,10 +140,11 @@ async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }
       const field = (name: string) => message.split("\n").find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
       if (field("data")) seen.push({ event: field("event") ?? "message", data: JSON.parse(field("data")!) });
     }
-    if (enough(seen)) break;
+    if (!enough(seen)) continue;
+    leave.abort();
+    return seen;
   }
-  leave.abort();
-  return seen;
+  throw new Error(`The view ended early: ${JSON.stringify(seen).slice(0, 1_000)}`);
 }
 
 describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_000 }, () => {

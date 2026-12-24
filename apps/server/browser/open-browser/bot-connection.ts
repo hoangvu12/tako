@@ -29,7 +29,7 @@ const PAGE_METHODS = new Set([
   "Page.addScriptToEvaluateOnNewDocument", "Page.captureScreenshot", "Page.createIsolatedWorld", "Page.enable", "Page.getFrameTree", "Page.getLayoutMetrics",
   "Page.getNavigationHistory", "Page.handleJavaScriptDialog", "Page.navigate", "Page.navigateToHistoryEntry", "Page.reload", "Page.removeScriptToEvaluateOnNewDocument",
   "Page.screencastFrameAck", "Page.setWebLifecycleState", "Page.startScreencast", "Page.stopLoading", "Page.stopScreencast",
-  "Runtime.callFunctionOn", "Runtime.disable", "Runtime.enable", "Runtime.evaluate", "Runtime.releaseObject", "Runtime.runIfWaitingForDebugger",
+  "Runtime.callFunctionOn", "Runtime.disable", "Runtime.enable", "Runtime.evaluate", "Runtime.releaseObject", "Runtime.releaseObjectGroup", "Runtime.runIfWaitingForDebugger",
   "Target.setAutoAttach",
 ]);
 
