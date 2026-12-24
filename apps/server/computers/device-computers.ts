@@ -1,4 +1,4 @@
-import type { ComputerAnswer, ComputerInUse, ComputerQuestion, ComputerUnavailable } from "../../../packages/shared/computer-use.ts";
+import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, ComputerUnavailable, ComputerUseView } from "../../../packages/shared/computer-use.ts";
 import { settledWithin } from "../auto-vm-claims.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
@@ -18,11 +18,13 @@ export interface DeviceCall {
 export interface DeviceControl {
   call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<ToolResult | { refused: ComputerRefusal }>;
   allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
+  view(deviceId: string): Promise<ComputerUseView>;
+  change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
   turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn">): void;
 }
 
 export interface DeviceComputersDeps {
-  control: DeviceControl;
+  control: Pick<DeviceControl, "call" | "allow" | "turnOver">;
   nameOf(deviceId: string): string;
   bot(botId: string): DeviceCall["bot"];
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */

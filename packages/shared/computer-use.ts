@@ -20,8 +20,8 @@ export interface ComputerMayChange {
 }
 
 /** The device a chat's bot works on, and what the person watches: the bot's own browser tab while it only used web pages
- * there, the whole screen from its first app on. `GET /api/bots/:id/computer-use?threadId=`, and the `using` of a
- * `computer-use` event. */
+ * there, the whole screen from its first app on. `using` of `GET /api/bots/:id/computer-use?threadId=` and of a
+ * `computer-use` event; null while the chat uses no device. */
 export interface ComputerInUse {
   deviceId: string;
   name: string;
