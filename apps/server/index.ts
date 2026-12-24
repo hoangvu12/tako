@@ -6710,6 +6710,17 @@ const browserCall = createBrowserCall<InternalCapability>({
   computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 
+async function pictureForCard(botId: string, threadId: string): Promise<string | null> {
+  if (store.botByThread(threadId)?.id !== botId) return null;
+  if (deviceComputers.inUse(threadId)) {
+    const jpeg = await deviceComputers.picture(threadId);
+    return jpeg && `data:image/jpeg;base64,${jpeg}`;
+  }
+  const entry = screenPollers.get(threadId);
+  await entry?.capture();
+  return entry?.last ? `data:${entry.last.mime};base64,${entry.last.png}` : null;
+}
+
 /** The screen this turn works on, as it is now: its browser tab or its computer. */
 async function screenNow(threadId: string): Promise<Frame> {
   const entry = screenPollers.get(threadId);
@@ -9800,7 +9811,7 @@ const computerTools = createComputerTools<InternalCapability>({
   used: (turn, _name, _args, result) => { computerPurchases.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
-ROUTES.push(createComputerUseRoutes({ view: deviceControl.view, change: deviceControl.change, inUse: deviceComputers.inUse, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
+ROUTES.push(createComputerUseRoutes({ view: deviceControl.view, change: deviceControl.change, inUse: deviceComputers.inUse, picture: pictureForCard, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const threadDepthHere = (threadId: string) => threadDepth(threadId, (id) => { const owner = store.botByThread(id); const task = owner && store.taskByThread(owner.id, id); return task?.parent?.threadId ?? task?.openedBy?.threadId; }, remoteThreads.hostedDepth);
 const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hostedBots, lines: openedLines, wentQuiet: handoffTicks.kick, busy: hasTurnToFinish, workUnder: threadWorkUnder, awaitsAnswerOrHandOff: (threadId) => coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId), deliver: (bot, task, parentThreadId, { messageId, ok, result }, accepted, origin) => {
   const text = `#${task.title} ${ok ? "finished" : "failed"} [thread id: ${task.threadId}]:\n\n${clippedReport(result)}`;

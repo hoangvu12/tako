@@ -37,6 +37,7 @@ import { FoldedNoticesContext } from "./FailedReplyCard";
 import { isAutoSummaryRow } from "@/lib/auto-summary";
 import { QuotedText, ReplyQuote } from "./ReplyQuote"; import { useQuotedMessage } from "@/lib/quoted-messages";
 import { ConnectorCard } from "./ConnectorCard";
+import { ComputerCardSlot, ComputerQuestionSlot } from "./ComputerCard"; import type { ComputerCard } from "@/hooks/use-computer-card";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
 import { RoutineRunRow } from "./RoutineRunCard"; import { InboxAnswers, InboxCaption, RelayLabel } from "./InboxLine"; import { InboxCardSlot } from "./inbox/InboxCard";
@@ -472,7 +473,10 @@ export const MessagesList = memo(function MessagesList({
   onRegenerate,
   onReply,
   workingLineAnchorId = null,
-}: {
+  computerCardUnderId,
+  cardInPlaceOf,
+  cardStands,
+}: Pick<ComputerCard, "computerCardUnderId" | "cardInPlaceOf" | "cardStands"> & {
   messages: Message[];
   transcript: Message[];
   lookups: TranscriptLookups;
@@ -517,7 +521,7 @@ export const MessagesList = memo(function MessagesList({
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   let dividerPlaced = false;
-  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds }), [items, unreadIds, showToolCalls, botId]);
+  const layout = useMemo(() => simpleRowLayout(items, { botId, showToolCalls, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }), [items, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId]);
   const joins = useMemo(() => {
     if (!workingLineAnchorId) return layout.joins;
     const at = items.findIndex((item) => item.kind === "message" && item.message.id === workingLineAnchorId);
@@ -557,8 +561,9 @@ export const MessagesList = memo(function MessagesList({
         const first = item.kind === "message" ? item.message : item.messages[0];
         const stamp = needsStamp(prev, first) && <DaySeparator at={first.at} today={today} prev={prev} next={first} />;
         const dividerRow = dividerAbove(item.kind === "message" ? [item.message] : item.messages);
+        const card = computerCardUnderId && (item.kind === "message" ? [item.message] : item.messages).some(({ id }) => id === computerCardUnderId) ? <ComputerCardSlot key="computer-card" /> : null;
         if (item.kind === "turn" || item.kind === "run") {
-          if (!showToolCalls) return dividerRow && <div key={item.id} className="contents">{dividerRow}</div>;
+          if (!showToolCalls) return (dividerRow || card) && <div key={card ? computerCardUnderId : item.id} className="contents" data-mid={card ? computerCardUnderId : undefined}>{dividerRow}{card}</div>;
           const forceOpen = item.messages.some((step) => step.id === focusedId);
           const steps = item.messages.map((step) => <div key={step.id} className="contents" data-mid={step.id}><ActivityChip message={step} place={place} /></div>);
           return (
@@ -568,6 +573,7 @@ export const MessagesList = memo(function MessagesList({
               {item.kind === "turn"
                 ? <AdvancedTurn turnId={item.turnId} messages={item.messages} label={item.label} startedAt={item.startedAt} unended={item.unended} threadId={threadId} forceOpen={forceOpen} trace={shows.trace ? traces.get(item.turnId) : undefined} cancelTool={cancelTool} />
                 : <ActivityRun messages={item.messages} forceOpen={forceOpen}>{steps}</ActivityRun>}
+              {card}
             </div>
           );
         }
@@ -628,13 +634,13 @@ export const MessagesList = memo(function MessagesList({
             }
           }
         })();
-        if (!row) return dividerRow && <div key={m.id} className="contents">{dividerRow}</div>;
+        if (!row) return (dividerRow || card) && <div key={m.id} className="contents" data-mid={card ? m.id : undefined}>{dividerRow}{card}</div>;
         return (
           <div key={stableRowKey(m)} className="contents" data-mid={m.id} data-tuck={layout.tucks[i] ? "" : undefined}>
             {dividerRow}
             {stamp}
             {m.inbox && <InboxCaption message={m} />}
-            {asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <OffWhileOffline><SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} /></OffWhileOffline>}
+            {m.card?.computer ? <ComputerQuestionSlot cardStands={cardStands && cardInPlaceOf === m.id} answered={Boolean(m.card.answered || m.card.expired || m.card.stopped)}><OffWhileOffline>{row}</OffWhileOffline></ComputerQuestionSlot> : asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row}{card}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <OffWhileOffline><SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} /></OffWhileOffline>}
           </div>
         );
       })}

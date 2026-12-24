@@ -32,7 +32,7 @@ import { useLandedReply } from "@/hooks/use-landed-reply";
 import { useNotesWork } from "@/lib/notes-arrival";
 import { useTypingHold } from "@/hooks/use-typing-hold";
 import { useChatSwitchMotion } from "@/hooks/use-chat-switch-motion";
-import { STATUS_MOUNT_MS, useReached } from "@/hooks/use-reached";
+import { useLingering } from "@/hooks/use-lingering"; import { STATUS_MOUNT_MS, useReached } from "@/hooks/use-reached";
 import { lifeDraw } from "@/lib/reply-life";
 import { lastNonReceipt } from "@/lib/receipts";
 import { routineToRun, useRoutineRetry } from "@/lib/routine-retry"; import { useTurnLive } from "@/state/turn-status"; import { useLiveReplyActive } from "@/state/live-reply"; import { useTurnNow } from "./NowCard";
@@ -87,6 +87,7 @@ import { useReactor } from "@/lib/cloud-guest";
 import { latestFailure, latestReply, type TranscriptSnapshot } from "@/lib/transcript-announcer";
 import { pendingApprovals } from "./PendingApproval";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
+import { ComputerCardContext } from "./ComputerCard"; import { ComputerPill } from "./ComputerPill"; import { useComputerCard } from "@/hooks/use-computer-card";
 import { JumpToLatestButton } from "./JumpToLatestButton"; import { StartedWorkPill } from "./StartedWork"; import { teammatesWorkingLabel } from "@/lib/started-work";
 import { UsageBanner } from "./native/UsageMeter";
 import { mayTakeOver, useRescueGrace } from "@/lib/rescue-grace";
@@ -146,17 +147,6 @@ export function withoutLateRows(messages: Message[], press: StopPress | undefine
     ...(press.turnId ? { turnId: press.turnId } : {}) } as Message];
 }
 
-export function useLingering(on: boolean, ms: number): boolean {
-  const [lingering, setLingering] = useState(on);
-  if (on && !lingering) setLingering(true);
-  useEffect(() => {
-    if (on || !lingering) return;
-    const timer = setTimeout(() => setLingering(false), ms);
-    return () => clearTimeout(timer);
-  }, [on, lingering, ms]);
-  return on || lingering;
-}
-
 /** Simple mode's room under the last row, above the composer's own clearance: the last bubble ends 64px over the composer,
  * 10px more than grok's 54 so the mascot's line is not crowded against the message box. */
 export const SIMPLE_TRAILING_GAP = 44;
@@ -212,7 +202,7 @@ export function useFirstPaintRows(key: string, rows: Message[], hold: boolean, s
 }
 
 
-export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; besideTheChat?: boolean }) {
+export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { bot: Bot; besideTheChat?: boolean; onComputer?: () => void }) {
   const bot = useMemo(() => shownTranscript(currentTaskBot(profile)), [profile]);
   const transcriptPending = profile.transcriptLoaded === false;
   const { state, dispatch } = useStore();
@@ -371,6 +361,8 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
   // a first reply's wait is no phrase for the line: the line already says the bot is at work
   const lastForLine = useMemo(() => lastMessage?.tool?.rescue ? lastNonReceipt(messages.filter((m) => !m.tool?.rescue)) : lastMessage, [messages, lastMessage]);
   const surfaceOpener = useSurfaceOpener(bot);
+  const { work, seen: cardSeen, ...cardPlace } = useComputerCard(bot, messages, besideTheChat ? () => undefined : surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
+  const cardRowId = cardPlace.cardInPlaceOf ?? cardPlace.computerCardUnderId;
   const live = useTurnLive(bot.threadId), now = useTurnNow(bot, messages, lastForLine, live);
   // a send from this window is the turn's start here: its row shows with the bubble, before the server answers the send
   const sent = useSentTurn(bot.threadId);
@@ -416,7 +408,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
   const paintedMessages = useFirstPaintRows(transcriptKey, windowedMessages, expandedTail || Boolean(focus && !focus.consumed) || laterCount > 0 || unreadDivider.messageId !== null, scrollRef, following && unreadDivider.messageId === null);
   const lastShownRow = windowedMessages.findLast((message) => !quietRow(message, showToolCalls));
   const lastRowIsBubble = Boolean(lastShownRow && isBotTextRow(lastShownRow, bot.id));
-  const presenceUnderBubble = lastRowIsBubble;
+  const presenceUnderBubble = lastRowIsBubble && !(cardPlace.cardStands && windowedMessages.findIndex(({ id }) => id === cardRowId) > windowedMessages.indexOf(lastShownRow!));
   const lastRowUnderLine = useRef<string | undefined>(undefined);
   if (presenceVisible) lastRowUnderLine.current = lastShownRow?.id;
   const replyTookLine = lastRowIsBubble && lastShownRow?.id !== lastRowUnderLine.current;
@@ -622,7 +614,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
             <div ref={topSentinelRef} className="h-2 w-full pointer-events-none" aria-hidden="true" />
           ) : null}
           {(windowedMessages.length === 0 || (latestVisibleIndex === -1 && hiddenCount === 0 && !hasMore)) && !bot.busy && !transcriptPending && !greetingWritten && <EmptyChat bot={bot} />}
-          <ChatRowsContext.Provider value={rows}><LiveToolsContext value={liveTools}><ChatBusyContext value={busy}><FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={messages} transcript={scrollRef}>
+          <ComputerCardContext value={work}><ChatRowsContext.Provider value={rows}><LiveToolsContext value={liveTools}><ChatBusyContext value={busy}><FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={messages} transcript={scrollRef}>
             <MessagesList
               messages={paintedMessages}
               transcript={messages}
@@ -641,9 +633,10 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
               onSubmitEdit={submitEdit}
               onRegenerate={regenerate}
               onReply={selectReply}
-              workingLineAnchorId={lastRowIsBubble && presenceShown ? lastShownRow?.id ?? null : null}
+              {...cardPlace}
+              workingLineAnchorId={presenceUnderBubble && presenceShown ? lastShownRow?.id ?? null : null}
             />
-          </ConversationImageViewer></FoldedNoticesContext></ChatBusyContext></LiveToolsContext></ChatRowsContext.Provider>
+          </ConversationImageViewer></FoldedNoticesContext></ChatBusyContext></LiveToolsContext></ChatRowsContext.Provider></ComputerCardContext>
           {laterCount > 0 && (
             // clear of the jump-to-latest button, which floats over the transcript's last 40px while this shows
             <div className="mb-10 flex justify-center">
@@ -694,7 +687,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
       <TranscriptAnnouncer threadKey={transcriptKey} snapshot={announcement} />
 
       <div ref={composerDockRef} data-grok-inset="" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] chat-column-dock">
-      <StartedWorkPill threadId={bot.threadId} jumpShown={!following} jump={<JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />} />
+      <StartedWorkPill threadId={bot.threadId} beside={work && !(cardSeen && paintedMessages.some(({ id }) => id === cardRowId)) && <ComputerPill work={work} onShow={() => dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: cardRowId! })} />} jumpShown={!following} jump={<JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />} />
       {/* every card above the composer comes and goes through one slot, so the composer and the chat never jump; each row
           stays mounted and its card decides whether it shows */}
       <ComposerNoticeSlot>

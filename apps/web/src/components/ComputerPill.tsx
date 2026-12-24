@@ -1,0 +1,48 @@
+import { useLayoutEffect, useRef } from "react";
+import type { ComputerAtWork } from "@/hooks/use-computer-card";
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import { Monitor } from "../icons";
+import { StopSquare, useIsThisPc, useWorkTitle } from "./ComputerCard";
+import { jumpRoom, PILL, PILL_PART } from "./StartedWork";
+import { ICON } from "./strip-rows";
+
+const ICON_GAP = 6;
+
+function hideWordsWithoutRoom(pill: HTMLElement) {
+  const row = pill.closest<HTMLElement>("[data-pill-row]")!, room = pill.closest<HTMLElement>("[data-pill-room]")!;
+  const words = [...pill.querySelectorAll<HTMLElement>("[data-pill-words]")];
+  const isHidden = (word: HTMLElement) => word.style.position === "absolute";
+  const fit = () => {
+    const widthOf = (word: HTMLElement) => word.offsetWidth + ICON_GAP;
+    let over = jumpRoom() + row.offsetWidth - room.clientWidth;
+    for (const word of words) if (isHidden(word)) over += widthOf(word);
+    for (const word of words) {
+      const hides = over > 0;
+      if (hides) over -= widthOf(word);
+      if (hides !== isHidden(word)) Object.assign(word.style, hides ? { position: "absolute", visibility: "hidden" } : { position: "", visibility: "" });
+    }
+  };
+  fit();
+  const observer = new ResizeObserver(fit);
+  for (const element of [room, row, ...words]) observer.observe(element);
+  return () => observer.disconnect();
+}
+
+export function ComputerPill({ work, onShow }: { work: ComputerAtWork; onShow: () => void }) {
+  const pill = useRef<HTMLDivElement>(null);
+  const title = useWorkTitle(work);
+  const opens = useIsThisPc(work) || work.liveIsShown ? undefined : work.opens;
+  const isStopping = work.state === "stopping";
+  useLayoutEffect(() => hideWordsWithoutRoom(pill.current!), []);
+  return (
+    <div ref={pill} data-computer-pill="" role="group" aria-label={title} className={PILL}>
+      <button type="button" aria-label={title} title={title} onClick={opens?.open ?? onShow} className={cn(PILL_PART, "justify-center gap-1.5 px-2 font-medium")}>
+        <Monitor size={ICON} aria-hidden="true" className="shrink-0 text-ink-secondary" /><span data-pill-words="" dir="auto" className="max-w-[180px] truncate">{title}</span>
+      </button>
+      <button type="button" aria-label={t("chat.stop")} disabled={isStopping} onClick={work.stop} className={cn(PILL_PART, "justify-center gap-1.5 px-2 text-ink-secondary hover:text-ink disabled:opacity-40")}>
+        <StopSquare pulses={isStopping} /><span data-pill-words="">{t("chat.stop")}</span>
+      </button>
+    </div>
+  );
+}

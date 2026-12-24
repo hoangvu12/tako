@@ -635,6 +635,14 @@ describe("transcript viewport", () => {
     expect(view.current.windowedMessages).toHaveLength(120);
   });
 
+  it("shows what comes after a jump to a message whose window ends at the latest", () => {
+    store.state.focusMessage = { threadId: "thread", messageId: "m10", nonce: 1, consumed: false };
+    const view = mount({ messages: rows(20) });
+    view.rerender({ messages: rows(21) });
+    expect(view.current.laterCount).toBe(0);
+    expect(view.current.windowedMessages.at(-1)?.id).toBe("m20");
+  });
+
   it("brings the next rows in under a search result's window as the reader scrolls to its end, keeping their row", () => {
     store.state.focusMessage = { threadId: "thread", messageId: "m10", nonce: 1, consumed: false };
     const view = mount({ messages: rows(300) });
