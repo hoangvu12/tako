@@ -140,9 +140,9 @@ export function FrameReadout() {
     fit();
     return () => observer.disconnect();
   }, [enabled]);
-  return enabled ? <div ref={ref} className="pointer-events-none absolute left-0 @container/meter overflow-hidden">
+  return enabled ? <div ref={ref} className="pointer-events-none absolute left-0 @container/meter overflow-hidden in-[[inert]]:hidden">
     <div data-frame-meter="" className="hidden w-fit items-center gap-2 whitespace-nowrap text-[11px] font-medium text-ink-secondary tabular-nums select-none @min-[54px]/meter:flex">
-      <span /><span className="hidden @min-[158px]/meter:inline" />
+      <span /> <span className="hidden @min-[158px]/meter:inline" />
     </div>
   </div> : null;
 }

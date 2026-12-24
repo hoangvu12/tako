@@ -12,11 +12,11 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
   onResizing: (resizing: boolean) => void;
 }) {
   const height = useComposerFieldHeight();
-  const drag = useRef<{ y: number; from: number; max: number; to: number | null; frame: number } | null>(null);
+  const drag = useRef<{ y: number; from: number; max: number; to: number | null; frame: number; stop: () => void } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [max, setMax] = useState(FIELD_MIN);
   useEffect(() => () => {
-    if (drag.current) cancelAnimationFrame(drag.current.frame);
+    if (drag.current) { cancelAnimationFrame(drag.current.frame); drag.current.stop(); }
   }, []);
   const measure = () => {
     const shell = shellRef.current, input = inputRef.current;
@@ -31,6 +31,7 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
     if (!ended) return;
     drag.current = null;
     cancelAnimationFrame(ended.frame);
+    ended.stop();
     setDragging(false);
     onResizing(false);
     if (ended.to !== null) setComposerFieldHeight(ended.to, ended.max, true);
@@ -51,23 +52,37 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
       onPointerDown={(event) => {
         if (event.button !== 0 || drag.current) return;
         event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
+        const pointerId = event.pointerId;
+        event.currentTarget.setPointerCapture(pointerId);
+        // the window hears the pointer: the composer re-renders as it grows, which can drop a pointer capture
+        const move = (moved: PointerEvent) => {
+          const current = drag.current;
+          if (!current || moved.pointerId !== pointerId) return;
+          current.to = current.from + current.y - moved.clientY;
+          if (current.frame) return;
+          current.frame = requestAnimationFrame(() => {
+            current.frame = 0;
+            if (drag.current === current && current.to !== null) setComposerFieldHeight(current.to, current.max);
+          });
+        };
+        const up = (ended: PointerEvent) => { if (ended.pointerId === pointerId) end(); };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", up);
+        window.addEventListener("lostpointercapture", up);
+        window.addEventListener("blur", end);
+        const stop = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+          window.removeEventListener("pointercancel", up);
+          window.removeEventListener("lostpointercapture", up);
+          window.removeEventListener("blur", end);
+        };
         const { fieldNow, max: limit } = measure();
-        drag.current = { y: event.clientY, from: fieldNow, max: limit, to: null, frame: 0 };
+        drag.current = { y: event.clientY, from: fieldNow, max: limit, to: null, frame: 0, stop };
         setDragging(true);
         onResizing(true);
       }}
-      onPointerMove={(event) => {
-        const current = drag.current;
-        if (!current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        current.to = current.from + current.y - event.clientY;
-        if (current.frame) return;
-        current.frame = requestAnimationFrame(() => {
-          current.frame = 0;
-          if (drag.current === current && current.to !== null) setComposerFieldHeight(current.to, current.max);
-        });
-      }}
-      onLostPointerCapture={end}
       onDoubleClick={() => setComposerFieldHeight(null, max, true)}
       onKeyDown={(event) => {
         const { fieldNow, max: limit } = measure();
