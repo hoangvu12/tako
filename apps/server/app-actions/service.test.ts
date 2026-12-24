@@ -167,10 +167,11 @@ describe("running an app's event", () => {
     const read = (feed?: string) => guarded.runEvent({ app: "stand-in", event: "new_note", step: "read", access: access(), input: feed ? { feed } : {}, memory: {} });
     const inside = app.key.address.replace("127.0.0.1", "localhost");
     expect(await read()).toMatchObject({ ok: true });
+    const before = app.requests.length;
     for (const feed of [`${inside}/inside`, `${app.key.address}/go/${encodeURIComponent(`${inside}/inside`)}`, "http://169.254.169.254/latest", "http://192.168.0.1/", "http://[64:ff9b::10.0.0.1]/"]) {
       expect(await read(feed)).toMatchObject({ ok: false, message: expect.stringContaining("private network") });
     }
-    expect(app.requests.map((request) => request.path)).not.toContain("/inside");
+    expect(app.requests.slice(before).map((request) => request.path)).not.toContain("/inside");
   });
 
   it("never repeats a routine's secret address in what went wrong or what happened", async () => {
