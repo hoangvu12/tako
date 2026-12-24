@@ -6694,7 +6694,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   },
   computerCallGate, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
   device: (turn) => deviceComputers.target(turn),
-  uploadToDevice: ({ botId, threadId, generation }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files),
+  uploadToDevice: ({ botId, threadId, generation, turnStartedAt }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files, Date.now() - (turnStartedAt ?? Date.now())),
   messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 

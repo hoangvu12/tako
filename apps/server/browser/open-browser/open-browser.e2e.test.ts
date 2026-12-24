@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, get, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
@@ -27,7 +27,7 @@ const enabled = process.platform === "linux" && chromeProgram !== null && engine
 if (!enabled) console.info("skipping the person's open browser: it needs Linux, Google Chrome and agent-browser (DUSK_AGENT_BROWSER_PATH)");
 
 type Bot = Pick<WireBot, "id" | "threadId">;
-interface Sent { name: string; city: string; file: string; text: string }
+interface Sent { name: string; city: string; files: Record<string, string> }
 
 let scratch: string;
 let linked: LinkedServers;
@@ -43,7 +43,7 @@ const PAGES: Record<string, string> = {
   "/person": "<!doctype html><title>The person's own tab</title><h1>Mine</h1>",
   "/form": `<!doctype html><title>Form</title><form method=post enctype=multipart/form-data action=/send>
     <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
-    <label>Paper <input type=file name=paper></label><button>Send</button></form>`,
+    <label>Paper <input type=file name=paper multiple></label><button>Send</button></form>`,
   "/alert": "<!doctype html><title>Alert</title><button onclick=\"alert('Saved'); document.title = 'Told'\">Save</button>",
   "/sent": "<!doctype html><title>Sent</title><p>Thank you</p><a id=report href=/report>Report</a>",
 };
@@ -55,8 +55,8 @@ async function answerSite(): Promise<void> {
       const parts: Buffer[] = [];
       for await (const part of req) parts.push(part as Buffer);
       const form = await new Response(Buffer.concat(parts), { headers: { "content-type": String(req.headers["content-type"]) } }).formData();
-      const paper = form.get("paper") as File;
-      sent.push({ name: String(form.get("name")), city: String(form.get("city")), file: paper.name, text: await paper.text() });
+      const papers = form.getAll("paper") as File[];
+      sent.push({ name: String(form.get("name")), city: String(form.get("city")), files: Object.fromEntries(await Promise.all(papers.map(async (paper) => [paper.name, await paper.text()]))) });
       return void res.writeHead(303, { location: "/sent" }).end();
     }
     const { pathname, searchParams } = new URL(req.url!, origin);
@@ -192,7 +192,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     for (const [tool, args] of [["fill", { selector: "[name=name]", text: "Trần Thị Bưởi" }], ["select", { selector: "[name=city]", values: ["Huế"] }], ["upload", { selector: "[name=paper]", files: [paper] }], ["click", { selector: "button" }]] as const) {
       expect(await use(tool, args)).toMatchObject({ failed: false });
     }
-    await soon(() => sent).toEqual([{ name: "Trần Thị Bưởi", city: "Huế", file: "Đơn.txt", text: "written at home" }]);
+    await soon(() => sent).toEqual([{ name: "Trần Thị Bưởi", city: "Huế", files: { "Đơn.txt": "written at home" } }]);
 
     const seen = await watch(bot, (all) => all.some(({ event }) => event === "frame") && all.some(({ event }) => event === "tabs"));
     const shown = seen.filter(({ event }) => event === "tabs").flatMap(({ data }) => data.tabs.map(({ url }: { url: string }) => url));
@@ -209,6 +209,26 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await tabs()).toEqual(expect.arrayContaining([expect.objectContaining({ url: `${origin}/person`, attached: false }), expect.objectContaining({ url: `${origin}/sent`, attached: true })]));
     await end();
     await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+  });
+
+  it("sends a page what it saved on that computer in this turn, along with files from home, and nothing else from there", async () => {
+    const bot = await botOnDesk("Kim");
+    const letter = join(home.dataDir, "workspaces", bot.id, "Letter.txt");
+    const older = join(scratch, "Older.txt"), invoice = join(scratch, "Hóa đơn.txt"), takos = join(desk.dataDir, "Notes.txt");
+    mkdirSync(dirname(letter), { recursive: true });
+    writeFileSync(older, "from last week");
+    utimesSync(older, new Date(), new Date(Date.now() - 60 * 60_000));
+    const { use, end } = await startTurn(bot, "Upload the invoice");
+    for (const file of [letter, invoice, takos]) writeFileSync(file, "just written");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+
+    const upload = (...files: string[]) => use("upload", { selector: "[name=paper]", files });
+    expect(await upload(letter, older)).toEqual({ failed: true, text: expect.stringContaining("was not saved during this turn") });
+    expect(await upload(takos)).toEqual({ failed: true, text: expect.stringContaining("in the app's own data") });
+    expect(await upload(letter, invoice)).toMatchObject({ failed: false });
+    await use("click", { selector: "button" });
+    await soon(() => sent.at(-1)!.files).toEqual({ "Letter.txt": "just written", "Hóa đơn.txt": "just written" });
+    await end();
   });
 
   it("sees only its own chat's tabs, and closes no other", async () => {
