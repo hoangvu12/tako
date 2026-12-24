@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 
 import "../../designs/wasm-crash-fix.ts";
+import { recordsText } from "../../records-block.ts";
 
 export const SCRIPT_LIMITS = {
   scriptChars: 65_536,
@@ -59,20 +60,29 @@ export async function runScript(input: {
       const listed: RunningStep = { label: `${ask.program} ${ask.command}`, state: "running" };
       steps.push(listed);
       const answer = await input.runStep(ask, over.signal).catch((error: unknown): StepAnswer => ({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+      if ("ends" in answer) {
+        listed.state = "refused";
+        return stop(answer.ends);
+      }
       if (over.signal.aborted) return;
-      listed.state = "ends" in answer ? "refused" : answer.ok ? "done" : "failed";
-      if ("ends" in answer) return stop(answer.ends);
+      listed.state = answer.ok ? "done" : "failed";
       if (!answer.ok) return worker.postMessage({ step, answer } satisfies ToWorker);
       pictures.push(...answer.pictures ?? []);
       worker.postMessage({ step, answer: { ok: true, value: answer.value } } satisfies ToWorker);
     }
 
+    function timeOver(): void {
+      over.abort();
+      const unlessAStepEndedIt = () => stop(`The script ran for more than ${input.timeoutMs / 1000} seconds and was stopped.`);
+      setImmediate(unlessAStepEndedIt);
+    }
+
     worker.on("message", (message: FromWorker) => {
       if ("ready" in message) {
         clearTimeout(timer);
-        timer = setTimeout(() => stop(`The script ran for more than ${input.timeoutMs / 1000} seconds and was stopped.`), input.timeoutMs);
+        timer = setTimeout(timeOver, input.timeoutMs);
       } else if ("ask" in message) void take(message.step, message.ask);
-      else resolve(message.done);
+      else resolve({ ok: message.done.ok, said: message.done.said && recordsText("your script on this computer", message.done.said) });
     });
     worker.once("error", (error) => stop(`The script was stopped: ${error instanceof Error ? error.message : String(error)}`));
   });
