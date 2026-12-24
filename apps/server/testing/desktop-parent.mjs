@@ -40,6 +40,7 @@ function appThatShowsComputerUse(post) {
   });
   mkdirSync(folder, { recursive: true });
   told("state", () => ({ unavailable: locked() ? "locked" : null }));
+  commands.add("computer-use/default-browser", () => ({ program: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" }));
   told("begin", ({ chat }) => {
     shown.add(chat);
     return locked() ? "locked" : "go";

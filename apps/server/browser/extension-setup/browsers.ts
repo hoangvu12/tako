@@ -1,20 +1,21 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { registryDefault, registryValues } from "./registry.ts";
+import { registryValues } from "./registry.ts";
 
 export type BrowserName = "chrome" | "edge" | "brave";
 
-export interface InstalledBrowser {
+export interface StableBrowser {
   name: BrowserName;
+  called: string;
   program: string;
   extensionsPage: string;
   hostsKey: string;
 }
 
 interface WindowsBrowser {
+  called: string;
   program: string;
-  folder: string;
   profiles: string;
   extensionsPage: string;
   /** Where the browser looks up the programs its extensions may start. Brave on Windows reads Chrome's, not its own. */
@@ -25,18 +26,17 @@ interface WindowsBrowser {
 const CHROME_HOSTS = "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts";
 
 export const WINDOWS_BROWSERS: Record<BrowserName, WindowsBrowser> = {
-  chrome: { program: "chrome.exe", folder: "Google\\Chrome\\Application", profiles: "Google\\Chrome\\User Data", extensionsPage: "chrome://extensions", hostsKey: CHROME_HOSTS, policies: "SOFTWARE\\Policies\\Google\\Chrome" },
-  edge: { program: "msedge.exe", folder: "Microsoft\\Edge\\Application", profiles: "Microsoft\\Edge\\User Data", extensionsPage: "edge://extensions", hostsKey: "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts", policies: "SOFTWARE\\Policies\\Microsoft\\Edge" },
-  brave: { program: "brave.exe", folder: "BraveSoftware\\Brave-Browser\\Application", profiles: "BraveSoftware\\Brave-Browser\\User Data", extensionsPage: "brave://extensions", hostsKey: CHROME_HOSTS, policies: "SOFTWARE\\Policies\\BraveSoftware\\Brave" },
+  chrome: { called: "Chrome", program: "\\Google\\Chrome\\Application\\chrome.exe", profiles: "Google\\Chrome\\User Data", extensionsPage: "chrome://extensions", hostsKey: CHROME_HOSTS, policies: "SOFTWARE\\Policies\\Google\\Chrome" },
+  edge: { called: "Edge", program: "\\Microsoft\\Edge\\Application\\msedge.exe", profiles: "Microsoft\\Edge\\User Data", extensionsPage: "edge://extensions", hostsKey: "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts", policies: "SOFTWARE\\Policies\\Microsoft\\Edge" },
+  brave: { called: "Brave", program: "\\BraveSoftware\\Brave-Browser\\Application\\brave.exe", profiles: "BraveSoftware\\Brave-Browser\\User Data", extensionsPage: "brave://extensions", hostsKey: CHROME_HOSTS, policies: "SOFTWARE\\Policies\\BraveSoftware\\Brave" },
 };
 
-export async function installedBrowser(name: BrowserName, env: NodeJS.ProcessEnv = process.env): Promise<InstalledBrowser | null> {
-  if (process.platform !== "win32") return null;
-  const { program, folder, extensionsPage, hostsKey } = WINDOWS_BROWSERS[name];
-  const registered = await Promise.all(["HKLM", "HKCU"].map((hive) => registryDefault(`${hive}\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${program}`)));
-  const usual = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].map((root) => root && join(root, folder, program));
-  const found = [...registered.map((path) => path?.replace(/^"|"$/gu, "")), ...usual].find((path) => path && basename(path).toLowerCase() === program && existsSync(path));
-  return found ? { name, program: found, extensionsPage, hostsKey } : null;
+/** Not a beta or developer build: those keep their profiles elsewhere. */
+export function stableBrowser(program: string): StableBrowser | null {
+  const name = (Object.keys(WINDOWS_BROWSERS) as BrowserName[]).find((one) => program.toLowerCase().endsWith(WINDOWS_BROWSERS[one].program.toLowerCase()));
+  if (!name) return null;
+  const { called, extensionsPage, hostsKey } = WINDOWS_BROWSERS[name];
+  return { name, called, program, extensionsPage, hostsKey };
 }
 
 function blockedBySettings(json: string | undefined, extensionId: string): boolean {

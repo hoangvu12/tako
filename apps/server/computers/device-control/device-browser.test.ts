@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
-import { newSecret, saveAddress } from "../../browser/open-browser/address.ts";
+import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser/address.ts";
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
 import { computerApp } from "./computer-app.ts";
@@ -43,7 +43,7 @@ function appThatShowsBots(told: unknown[]) {
   return computerApp(createDesktopApp({ port: { on: (_event, listener) => { heard.push(listener); }, postMessage: (message) => { commands.receive(server, message); } }, deviceName: () => "this computer" }));
 }
 
-function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["setupFor"] = () => null) {
+function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["setupFor"] = async () => null) {
   const told: unknown[] = [];
   let cancelDebugging: (chats: string[]) => void = () => {};
   const control = startDeviceControl({
@@ -103,8 +103,10 @@ describe("the extension's setup before a call", () => {
   const addresses = () => join(dataDir, "addresses");
   const said = (answer: object) => (answer as { content: Array<{ text: string }> }).content[0]!.text;
 
-  function deviceThatSetsUp(setUp: (signal: AbortSignal) => Promise<unknown>) {
-    const { setupFor, done: turnOver } = createDeviceBrowser({ addresses: addresses(), dataDir, setUp });
+  function deviceThatSetsUp(add: (signal: AbortSignal) => Promise<unknown>) {
+    const connected = async () => openBrowsers(addresses())[0] ?? null;
+    const setUp = async (signal: AbortSignal) => { await add(signal); return (await connected())!; };
+    const { setupFor, done: turnOver } = createDeviceBrowser({ dataDir, personsBrowser: { connected, setUp } });
     const real = device(async ({ chat }) => ({ content: [{ type: "text", text: `worked for ${chat}` }], isError: false }), setupFor);
     return { ...real, turnOver };
   }

@@ -34,9 +34,9 @@ class ChromiumPage implements ExtensionsPage {
   }
 
   async #control(id: string, role: string): Promise<DesktopElement | null> {
-    const [found] = await this.#desktop.find(this.#window, "--native-id", id);
+    const [found] = await this.#desktop.find(this.#window, { native_id: id });
     if (found?.role !== "group") return found ?? null;
-    return (await this.#desktop.findInside(found.ref_id!, role))[0] ?? null;
+    return (await this.#desktop.findInside(found.ref_id!, { role }))[0] ?? null;
   }
 }
 
@@ -83,20 +83,20 @@ class EdgePage implements ExtensionsPage {
 
   /** Edge's page takes the keyboard into its search field, and hides those buttons while it searches. */
   async #clearSearch(): Promise<void> {
-    const typed = (await this.#desktop.find(this.#window, "--role", "textfield")).find(({ path, value }) => value && path.some((step) => step.startsWith("document")));
+    const typed = (await this.#desktop.find(this.#window, { role: "textfield" })).find(({ path, value }) => value && path.some((step) => step.startsWith("document")));
     if (typed) await this.#desktop.setValue(typed.ref_id!, "").catch(ignoreRefusal);
   }
 
   async #isThere(): Promise<boolean> {
-    return (await this.#desktop.find(this.#window, "--role", "document")).some(({ value }) => value?.startsWith("edge://extensions"));
+    return (await this.#desktop.find(this.#window, { role: "document" })).some(({ value }) => value?.startsWith("edge://extensions"));
   }
 
   async #switch(): Promise<DesktopElement | null> {
-    return (await this.#desktop.find(this.#window, "--native-id", "dev-switch"))[0] ?? null;
+    return (await this.#desktop.find(this.#window, { native_id: "dev-switch" }))[0] ?? null;
   }
 
   async #buttons(): Promise<DesktopElement[]> {
-    return (await this.#desktop.find(this.#window, "--role", "button", "--limit", "0")).filter(({ path }) => path.some((step) => step.startsWith("document")));
+    return (await this.#desktop.find(this.#window, { role: "button", limit: 0 })).filter(({ path }) => path.some((step) => step.startsWith("document")));
   }
 }
 

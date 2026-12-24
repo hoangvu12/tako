@@ -35,6 +35,8 @@ import { chromeLauncher } from "../browser/chrome/launcher.ts";
 import { LAUNCHER_SECCOMP_FD, type LauncherBox } from "../browser/chrome/wrapper.ts";
 import type { HostKind } from "../browser/chrome/flags.ts";
 import { browserEngineKind, type BrowserEngineKind } from "../browser/config.ts";
+import { agentBrowserProgram } from "../browser/agent-browser-program.ts";
+import { ExtensionSetup } from "../browser/extension-setup/extension-setup.ts";
 import { createDeviceBrowser } from "../browser/open-browser/device-browser.ts";
 import { ChromeEngine, chromeTarget, LiveRouter, profileKey, RuntimeRouter } from "../browser/engines.ts";
 import { readOnAgentBrowser, type ReadAnswer, type ResponseRead } from "../x-providers/cdp-read.ts";
@@ -46,7 +48,7 @@ import type { EngineBrowsers } from "../engine-memory.ts";
 import { augmentedPath } from "../env-path.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import type { FillLoginDeps } from "../login-fill.ts";
-import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
+import { AGENTS_NODE_FLAG, resolveProxy, SERVER_ROOT, SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { diskUsedPercent, guardDisk, ScratchLedger, sweepScratch } from "../scratch.ts";
 import type { Store } from "../store.ts";
 import type { TurnResources } from "../turn-resources.ts";
@@ -172,10 +174,12 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   });
   const browserLive = new LiveRouter(agentBrowserLive, chromeEngine);
   const usedBrowserSessions = new Map<string, Spec>();
-  const deviceBrowser = createDeviceBrowser({
-    addresses: join(DATA_DIR, "browser-extension", "addresses"), dataDir: DATA_DIR,
-    setUp: async () => { throw new Error("No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there."); },
+  const extensionSetup = new ExtensionSetup({
+    folder: join(process.env.DUSK_USER_DATA ?? DATA_DIR, "browser-extension"),
+    source: join(SERVER_ROOT, "browser", "open-browser", "extension"),
+    relay: { program: process.execPath, script: resolveProxy("browser/open-browser/relay") },
   });
+  const deviceBrowser = createDeviceBrowser({ dataDir: DATA_DIR, personsBrowser: extensionSetup });
   const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
   const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
@@ -191,17 +195,16 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   const browserSweep = {
     start() {
       agentBrowserSweep.start();
+      extensionSetup.start().catch((error: unknown) => { console.warn(`[extension-setup] ${String(error)}`); });
       chromeEngine.start({ inUse: browserEngineKind(cfg) === "chrome", prepare: builtInBrowserEnabled(cfg) });
       return browserSweep;
     },
-    closeAll: () => {
-      return agentBrowserSweep.closeAll();
-    },
+    closeAll: () => Promise.all([agentBrowserSweep.closeAll(), extensionSetup.stop()]),
   };
   /** Quits the bots' browsers so their cookies reach disk. agent-browser's are closed only when the app is surely going:
    * its runtime keeps a client for a browser closed under it. `pictures` keeps each tab's last screen for Recent tabs. */
   async function flushBrowsers(final: boolean, pictures = false): Promise<void> {
-    await Promise.all([chromeEngine.service.closeAll({ pictures }), final ? agentBrowserSweep.closeOwned() : undefined]);
+    await Promise.all([chromeEngine.service.closeAll({ pictures }), ...(final ? [agentBrowserSweep.closeOwned(), extensionSetup.stop()] : [])]);
   }
   // The viewer and the agent must address the SAME temporary browser.
   const temporaryBrowserSessions = new Map<string, string>();
@@ -326,7 +329,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       usedBrowserSessions.set(session, spec);
       return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
     }
-    const status = browserEngineStatus();
+    const status = await agentBrowserProgram();
     if (status.kind !== "ready") {
       noteBrowserEngineUnavailable(status);
       return null;

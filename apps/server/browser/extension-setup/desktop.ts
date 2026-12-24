@@ -1,7 +1,7 @@
-import { execFile } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const LONGEST_COMMAND_MS = 45_000;
+import type { DesktopSession } from "../../computers/device-control/desktop-session.ts";
+
 const LOOK_AGAIN_MS = 150;
 /** agent-desktop would watch ten seconds for a new window to take the front, also one that opened behind the others. */
 const LAUNCH_MS = 2_000;
@@ -22,75 +22,81 @@ export interface DesktopElement {
   path: string[];
 }
 
-export class DesktopRefusal extends Error {
-  readonly code: string;
-
-  constructor(command: string, error: { code: string; message: string }) {
-    super(`${command}: ${error.message}`);
-    this.code = error.code;
-  }
+export interface Query {
+  role?: string;
+  native_id?: string;
+  /** 0 for all; agent-desktop answers with the first fifty otherwise. */
+  limit?: number;
 }
+
+export class DesktopRefusal extends Error {}
 
 export function ignoreRefusal(error: unknown): null {
   if (error instanceof DesktopRefusal) return null;
   throw error;
 }
 
-type Answer = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
+type Answer = { ok: true; data: unknown } | { ok: false; error: { message: string } };
 
 /** agent-desktop's "headed" commands take the front window; the others leave it where it is. */
 export class Desktop {
-  readonly #program: string;
-  readonly #env: NodeJS.ProcessEnv;
+  readonly #session: DesktopSession;
+  readonly #signal: AbortSignal;
 
-  constructor(program: string, env: NodeJS.ProcessEnv = process.env) {
-    this.#program = program;
-    this.#env = env;
+  constructor(session: DesktopSession, signal: AbortSignal) {
+    this.#session = session;
+    this.#signal = signal;
   }
 
-  async #run<Data>(...args: string[]): Promise<Data> {
-    const output = await new Promise<string>((resolve, reject) => {
-      execFile(this.#program, args, { env: this.#env, encoding: "utf8", timeout: LONGEST_COMMAND_MS, windowsHide: true }, (error, stdout) => (stdout ? resolve(stdout) : reject(error ?? new Error(`agent-desktop ${args[0]} said nothing`))));
-    });
-    const answer = JSON.parse(output) as Answer;
-    if (!answer.ok) throw new DesktopRefusal(args.join(" "), answer.error);
+  async #run<Data>(command: string, args: Record<string, unknown> = {}, headed = false): Promise<Data> {
+    const { content: [said] } = await this.#session.call({ name: `desktop_${command}`, arguments: args, headed }, this.#signal);
+    const answer = JSON.parse((said as { text: string }).text) as Answer;
+    if (!answer.ok) throw new DesktopRefusal(`${command} ${JSON.stringify(args)}: ${answer.error.message}`);
     return answer.data as Data;
   }
 
   windows(): Promise<DesktopWindow[]> {
-    return this.#run("list-windows");
+    return this.#run("list_windows");
+  }
+
+  async front(): Promise<DesktopWindow | null> {
+    return (await this.windows()).find((window) => window.is_focused) ?? null;
   }
 
   async launch(program: string, ...args: string[]): Promise<void> {
-    await this.#run("launch", program, `--timeout=${LAUNCH_MS}`, ...args.map((arg) => `--arg=${arg}`));
+    await this.#run("launch", { app: program, args, timeout: LAUNCH_MS }).catch(ignoreRefusal);
   }
 
-  async find(window: string, ...query: string[]): Promise<DesktopElement[]> {
-    return (await this.#run<{ matches: DesktopElement[] }>("find", "--window-id", window, ...query)).matches;
+  async find(window: string, query: Query): Promise<DesktopElement[]> {
+    return (await this.#run<{ matches: DesktopElement[] }>("find", { window_id: window, ...query })).matches;
   }
 
-  async findInside(element: string, role: string): Promise<DesktopElement[]> {
-    return (await this.#run<{ matches: DesktopElement[] }>("find", "--root", element, "--role", role)).matches;
+  async findInside(element: string, query: Query): Promise<DesktopElement[]> {
+    return (await this.#run<{ matches: DesktopElement[] }>("find", { root: element, ...query })).matches;
   }
 
   async setValue(element: string, value: string): Promise<void> {
-    await this.#run("set-value", element, value);
+    await this.#run("set_value", { ref_id: element, value });
   }
 
   async check(element: string): Promise<void> {
-    await this.#run("check", element);
+    await this.#run("check", { ref_id: element });
   }
 
   async click(element: string): Promise<void> {
-    await this.#run("click", element);
+    await this.#run("click", { ref_id: element });
   }
 
-  async pressHeaded(window: string, keys: string): Promise<void> {
-    await this.#run("--headed", "press", keys, "--window-id", window);
+  async pressHeaded(window: string, combo: string): Promise<void> {
+    await this.#run("press", { combo, window_id: window }, true);
   }
 
-  async focusHeaded(window: string): Promise<void> {
-    await this.#run("--headed", "focus-window", "--window-id", window);
+  /** Not when the person went to a window of their own meanwhile. */
+  async giveFrontBack(front: DesktopWindow | null, ours: string): Promise<void> {
+    if (!front) return;
+    const now = await this.front();
+    if (now && now.id !== ours) return;
+    await this.#run("focus_window", { window_id: front.id }, true).catch(ignoreRefusal);
   }
 }
 

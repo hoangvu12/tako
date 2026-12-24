@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { resolve } from "node:path";
 
-import { agentBrowserIntegration, browserEngineEncryptionKey, browserEngineStatus, closeBrowserSession, prepareBrowserSessionState } from "../../browser-engine.ts";
+import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, prepareBrowserSessionState } from "../../browser-engine.ts";
 import { BrowserLive } from "../../browser-live.ts";
 import { relayCommand, relayDevTools, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
@@ -14,7 +14,9 @@ import { inWords, type DesktopAnswer } from "../../computers/device-control/desk
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
-import { botAddress, openBrowsers } from "./address.ts";
+import { agentBrowserProgram } from "../agent-browser-program.ts";
+import type { PersonsDesktop } from "../extension-setup/extension-setup.ts";
+import { botAddress, type OpenBrowser } from "./address.ts";
 import type { TabAction, TabView } from "./device-tab-view.ts";
 import { uploadsOf } from "./device-uploads.ts";
 
@@ -52,15 +54,19 @@ function downloadsOf() {
 
 /** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
  * extension's relay. */
-export function createDeviceBrowser({ addresses, dataDir, setUp }: {
-  addresses: string;
+export function createDeviceBrowser({ dataDir, personsBrowser }: {
   dataDir: string;
-  /** Puts the extension in the browser the person uses. An error's message is what the bot is told. */
-  setUp(signal: AbortSignal): Promise<unknown>;
+  personsBrowser: {
+    /** The browser the person uses, when it is open and has the extension. */
+    connected(desktop: PersonsDesktop): Promise<OpenBrowser | null>;
+    /** Opens it and puts the extension in it. An error's message is what the bot is told. */
+    setUp(signal: AbortSignal, desktop: PersonsDesktop): Promise<OpenBrowser>;
+  };
 }) {
   const sessions = `open-${shortHash(resolve(dataDir), 8)}-`;
   const works = new Map<string, Work>();
   const lettingGo = new Map<string, Promise<void>>();
+  const browserOf = new Map<string, OpenBrowser>();
   /** Why there is no browser for a chat, until its turn is over: the setup isn't tried twice in one turn. */
   const notSetUp = new Map<string, string>();
   let lastFailure: Error | null = null;
@@ -88,9 +94,9 @@ export function createDeviceBrowser({ addresses, dataDir, setUp }: {
 
   async function start(work: Work, botName: string): Promise<Engine> {
     await lettingGo.get(work.session);
-    const program = browserEngineStatus();
+    const program = await agentBrowserProgram();
     if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
-    const browser = openBrowsers(addresses)[0];
+    const browser = browserOf.get(work.chat);
     if (!browser) throw new NothingRan(notSetUp.get(work.chat) ?? NO_TAB);
     const address = botAddress(browser, { id: work.chat, name: botName });
     const spec = agentBrowserIntegration({
@@ -136,6 +142,7 @@ export function createDeviceBrowser({ addresses, dataDir, setUp }: {
     if (!work || works.get(work.session) !== work) return;
     const { session } = work;
     works.delete(session);
+    browserOf.delete(work.chat);
     live.closeForSession(session);
     const gone = end(work);
     lettingGo.set(session, gone);
@@ -170,17 +177,21 @@ export function createDeviceBrowser({ addresses, dataDir, setUp }: {
   }
 
   const deviceBrowser: DeviceBrowser = {
-    setupFor(chat, tool) {
-      const isThere = () => openBrowsers(addresses).length > 0;
-      if (!OPENS_A_TAB.has(tool) || works.has(sessionOf(chat)) || notSetUp.has(chat) || isThere()) return null;
+    async setupFor(chat, tool, desktop) {
+      const isThere = async () => {
+        const browser = await personsBrowser.connected(desktop);
+        if (browser) browserOf.set(chat, browser);
+        return browser !== null;
+      };
+      if (!OPENS_A_TAB.has(tool) || works.has(sessionOf(chat)) || notSetUp.has(chat) || await isThere()) return null;
       const failedBefore = lastFailure;
       return async (signal) => {
-        if (isThere()) return "ready";
+        if (await isThere()) return "ready";
         // Another chat's setup may have failed while this one waited for its turn at the computer.
         if (lastFailure === failedBefore) {
           notSetUp.set(chat, SETUP_CUT_OFF);
           try {
-            await setUp(signal);
+            browserOf.set(chat, await personsBrowser.setUp(signal, desktop));
             notSetUp.delete(chat);
             return "ready";
           } catch (error) {
@@ -203,6 +214,7 @@ export function createDeviceBrowser({ addresses, dataDir, setUp }: {
     },
     async done(chat) {
       notSetUp.delete(chat);
+      browserOf.delete(chat);
       await letGo(works.get(sessionOf(chat)));
     },
     onStopped(listener) { tellStopped = listener; },
