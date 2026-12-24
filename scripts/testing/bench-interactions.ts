@@ -7,14 +7,15 @@ function summarize(events: Event[]) {
   const marks = events.filter(e => e.name === "bench-frame").sort((a,b) => a.ts - b.ts);
   if (marks.length < 2) throw new Error(`Missing frame markers: ${marks.length}`);
   const main = events.filter(e => e.pid === marks[0]!.pid && e.tid === marks[0]!.tid && e.dur > 0);
-  const tasks = main.filter(e => e.name === "RunTask");
-  if (!tasks.length) throw new Error("Missing main-thread tasks");
+  const taskName = main.some(e => e.name === "RunTask") ? "RunTask" : "ThreadControllerImpl::RunTask";
+  const tasks = main.filter(e => e.name === taskName);
+  if (!tasks.length) throw new Error(`Missing main-thread tasks: ${[...new Set(main.map(e => e.name))]}`);
   const boundaries = marks.map(m => tasks.find(t => t.ts <= m.ts && t.ts + t.dur >= m.ts)?.ts ?? m.ts);
   const samples = boundaries.slice(1).map((end,i) => {
     const start = boundaries[i]!;
     const frame = main.filter(e => e.ts >= start && e.ts < end);
     const cost = (name: string) => frame.reduce((n,e) => n + (e.name === name ? e.tdur ?? e.dur : 0), 0) / 1000;
-    return { work: cost("RunTask"), style: cost("UpdateLayoutTree"), layout: cost("Layout"), paint: cost("Paint"), script: cost("FunctionCall"), interval: (marks[i+1]!.ts - marks[i]!.ts)/1000 };
+    return { work: cost(taskName), style: cost("UpdateLayoutTree"), layout: cost("Layout"), paint: cost("Paint"), script: cost("FunctionCall"), interval: (marks[i+1]!.ts - marks[i]!.ts)/1000 };
   });
   const values = samples.map(s => s.work).sort((a,b) => a-b);
   return { frames: samples.length, p95: values[Math.ceil(values.length * .95)-1], worst: values.at(-1), dropped: samples.reduce((n,s) => n + Math.max(0, Math.round(s.interval / (1000/60))-1),0), samples };
@@ -32,7 +33,7 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
     let done!: () => void;
     const complete = new Promise<void>(resolve => { done = resolve; });
     const stop = page.on("Tracing.tracingComplete", done);
-    await page.send("Tracing.start", { categories: "-*,devtools.timeline,toplevel,blink.user_timing" });
+    await page.send("Tracing.start", { categories: "-*,devtools.timeline,disabled-by-default-devtools.timeline,toplevel,blink.user_timing" });
     await page.evaluate(`new Promise(resolve => { const b=window.__bench; b.reset(); b.recording=true; function tick(){ performance.mark('bench-frame'); if(b.recording) requestAnimationFrame(tick); resolve(true) } requestAnimationFrame(tick) })`);
     await action();
     if (tail) await sleep(tail);
