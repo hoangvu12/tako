@@ -2,7 +2,7 @@ import { ModalLayer } from "../ui/ModalLayer";
 import { OffReason, StaysOff } from "../OfflineDevice";
 import "../../styles/settings.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Art } from "../ui/Art";
+import { TakoPicture } from "../ui/TakoPicture";
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, X } from "../../icons";
 import { engineReady } from "@/components/EngineLibrary";
 import { ModelDirectory } from "@/components/models/ModelDirectory";
@@ -175,13 +175,13 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
             {more ? t("connectAi.more") : device ? t("connectAi.onDevice", { device: device.name }) : t("onboarding.meet.connectAi")}
           </h2>
         </div>
-        <div data-art-hover="" className="settings-scroll p-4 pt-2">
+        <div className="settings-scroll p-4 pt-2">
           <OffReason />
           <StaysOff><StageSwap stage={more ? "directory" : "grid"}>
             {more
               ? <div data-connect-ai-directory=""><ModelDirectory /></div>
               : <>
-                  <Art name="plug" className="mx-auto mb-4 block" />
+                  <div className="mb-4 flex justify-center"><TakoPicture look="laptop" state="working" /></div>
                   <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} />
                   {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
                 </>}

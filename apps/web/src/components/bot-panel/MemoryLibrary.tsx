@@ -16,7 +16,7 @@ import { SettingsSelect } from "../SettingsSelect";
 import { RowIconButton, rowButtonCls, textAreaCls, textFieldCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { DELETE_UNDO_MS } from "../ui/Toast";
-import { ArtState } from "../ui/Art";
+import { EmptyNote } from "../ui/TakoPicture";
 import { UndoToast } from "../bot-access/ShareBotButton";
 import { MemoryReadError, Segmented } from "./rows";
 import { useDigests, useLibrarySearch, type MemoryLibraryState } from "./use-memory-library";
@@ -280,7 +280,7 @@ export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibra
       {query.trim() ? <SearchResults bot={bot} query={query} library={library} editable={editable} onClear={() => setQuery("")} />
         : groups.length === 0 ? (
           <Card data-sheet-group="memory">
-            <ArtState data-art-state="memory" art="notebook" title={t("empty.memory.title")} className="py-6">{t("empty.memory.hint", { name: bot.name })}</ArtState>
+            <EmptyNote tako={{ look: "wide-eyes" }} title={t("empty.memory.title")} className="py-6">{t("empty.memory.hint", { name: bot.name })}</EmptyNote>
           </Card>
         ) : groups.map((group, index) => (
           <Card key={group.id} data-sheet-group={`memory-${group.id}`} label={t(GROUP_TITLE[group.id])}

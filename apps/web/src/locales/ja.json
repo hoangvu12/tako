@@ -789,7 +789,6 @@
   "sidebar.presetsImported": "「新しいボット」に追加したプリセットボット: {count} 件",
   "sidebar.nav.automations": "自動化",
   "sidebar.nav.connectedApps": "連携アプリ",
-  "sidebar.appSettings": "アプリの設定",
   "sidebar.tools": "ツール",
   "sidebar.section.expand": "{name} を開く",
   "sidebar.section.collapse": "{name} を畳む",

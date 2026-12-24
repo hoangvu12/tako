@@ -14,7 +14,7 @@ import { OffWhen } from "../OfflineDevice";
 import { DeviceSplit } from "./DeviceSplit";
 import { SpendCap } from "./SpendCap";
 import { LoadFailedRow } from "./LoadFailedRow";
-import { ArtState } from "../ui/Art";
+import { EmptyNote } from "../ui/TakoPicture";
 
 const SHOWN = 6;
 
@@ -67,7 +67,7 @@ export function BatteryCard({ version }: { version: number }) {
   return (
     <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery">
       {!report && failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={retry} />
-        : !report ? <NoteRow>{t("common.checking")}</NoteRow> : !bots.length && report.missingDevices?.length ? null : !bots.length ? <ArtState data-art-state="battery" art="mug" title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</ArtState> : (
+        : !report ? <NoteRow>{t("common.checking")}</NoteRow> : !bots.length && report.missingDevices?.length ? null : !bots.length ? <EmptyNote tako={{ look: "mug", state: "sleeping" }} title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</EmptyNote> : (
         <ul className="contents">
           <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} />
           {(all ? bots : bots.slice(0, SHOWN)).flatMap((bot) => [line(bot, false), ...routinesOf(bot.id).map((routine) => line(routine, true))])}

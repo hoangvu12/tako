@@ -8,7 +8,7 @@ import { THEME_SKINS } from "@/lib/skins";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import { RELEASES_PAGE } from "../../../../../packages/shared/release-notes";
 import { haptic } from "../haptics";
-import { Art } from "@/components/ui/Art";
+import { TakoPicture } from "@/components/ui/TakoPicture";
 import { useKeyboardSync } from "../keyboard";
 import { usePlatform, type CameraPermission } from "../platform";
 import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, type TypedPairing } from "../connection/pair";
@@ -186,7 +186,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
 
         {step === "confirm" && confirm && (
           <StepPane id="confirm">
-            <Screen art={<Art name="computer" size={84} />} actions={<>
+            <Screen art={<TakoPicture look="laptop" size={96} />} actions={<>
               <button type="button" disabled={busy} className={PRIMARY} onClick={() => void redeem(confirm, "confirm")}>{busy ? <WorkingDots /> : t("mobile.pair.link")}</button>
               <button type="button" data-link-cancel="" className={QUIET} onClick={() => { cancelLink(); setConfirm(null); setFailure(null); if (onCancel && startAtLink) leave(); else go("welcome"); }}>{t("mobile.pair.cancel")}</button>
             </>}>
@@ -202,7 +202,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
             <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={(event) => { event.preventDefault(); if (value.trim()) void redeem(value, step); }}>
               <div className="flex h-[calc(var(--m-safe-top)+60px)] shrink-0 items-end px-4 pb-2">{back()}</div>
               <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-4 in-data-[keyboard=open]:pt-0 text-center">
-                <Art name="computer" size={76} className="mb-5 in-data-[keyboard=open]:hidden" />
+                <span className="mb-5 flex in-data-[keyboard=open]:hidden"><TakoPicture look="laptop" size={96} /></span>
                 <h1 className={HEADLINE}>{t("mobile.onboarding.pasteTitle")}</h1>
                 <p className={LINE}>{t("mobile.onboarding.pasteBody")}</p>
                 <div className="mt-7 w-full text-left in-data-[keyboard=open]:mt-4">

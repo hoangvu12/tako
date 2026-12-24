@@ -124,7 +124,7 @@ computer, where dusk bot is not, so sign-in comes back another way:
 - **Over https (My Cloud, a hosted workspace, a server behind https).** When
   the server lets apps register themselves, your browser returns to the
   address you are using dusk bot at, at `/mcp-oauth/callback`, and the tab
-  says **Signed in. You can close this tab and return to dusk bot.** Nothing
+  says **You're signed in**, and that you can close it. Nothing
   to copy. Whop works this way. The address is the server's public address
   (a Cloud or hosted workspace's own, a connected domain, or `DUSK_PUBLIC_URL`)
   when you are on it, or the https address your browser is on when none is

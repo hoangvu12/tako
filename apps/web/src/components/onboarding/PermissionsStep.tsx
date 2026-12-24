@@ -1,21 +1,20 @@
 // The permissions a bot needs to use this Mac, each one press away, asked for when a job first needs them.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check } from "../../icons";
+import { Check, Monitor, MousePointerClick, type GlyphIcon } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { MAC_PERMISSIONS, openMacPermissionPane, screenNeedsReopen, type MacPermission, type MacPermissionState, type MacPermissionStatus, type MacPermissionsBridge } from "@/lib/mac-permissions";
 import { macCuaPermissionHelper, missingMacCuaPermissions } from "@/lib/mac-cua-permissions";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { ArtObject, type ArtObjectName } from "../ui/Art";
 import { GrokDialog, mdPrimaryCls } from "../ui/GrokDialog";
 import { QUIET } from "./FunnelSteps";
 
 /** How often the screen reads the grants while it is open: they are made in System Settings, outside this window. */
 export const PERMISSIONS_POLL_MS = 1_500;
 
-const ROWS: Record<MacPermission, { art: ArtObjectName; name: Parameters<typeof t>[0]; why: Parameters<typeof t>[0] }> = {
-  accessibility: { art: "click", name: "funnel.permissions.accessibility", why: "funnel.permissions.accessibilityWhy" },
-  screen: { art: "computer", name: "funnel.permissions.screen", why: "funnel.permissions.screenWhy" },
+const ROWS: Record<MacPermission, { Icon: GlyphIcon; name: Parameters<typeof t>[0]; why: Parameters<typeof t>[0] }> = {
+  accessibility: { Icon: MousePointerClick, name: "funnel.permissions.accessibility", why: "funnel.permissions.accessibilityWhy" },
+  screen: { Icon: Monitor, name: "funnel.permissions.screen", why: "funnel.permissions.screenWhy" },
 };
 
 /** The permissions a bot needs to use this Mac, each with where it stands and one press to grant it, read again while it shows:
@@ -85,7 +84,7 @@ export function MacPermissionList({ bridge, relaunch, onStatus }: {
           return (
             <li key={kind} data-permission={kind} data-permission-state={state}
               className="flex min-h-14 items-center gap-3.5 rounded-2xl bg-ink/[0.035] py-2.5 pe-2.5 ps-4">
-              <ArtObject name={row.art} className="size-8" />
+              <row.Icon size={18} className="shrink-0 text-ink-secondary" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[14px] font-medium leading-5 text-ink">{t(row.name)}</span>
                 <span className="text-[13px] leading-[18px] text-ink-secondary">{t(row.why)}</span>

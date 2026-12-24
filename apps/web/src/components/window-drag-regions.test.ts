@@ -11,7 +11,7 @@ const PLATFORM: Record<Chrome, string> = { "mac-inset": "darwin", "win-caption":
 const fixture = { chrome: "native" as Chrome };
 
 const { ChatView } = await import("./ChatView");
-const { DesktopCapabilitiesProvider, WindowDragStrip, captionChrome, windowFramed } = await import("./DesktopCapabilities");
+const { DesktopCapabilitiesProvider, WindowDragStrip, captionChrome } = await import("./DesktopCapabilities");
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const noDragRule = /\/\* Window drag regions\.[\s\S]*?\*\/\s*([^{]+)\{\s*-webkit-app-region: no-drag;/.exec(css);
@@ -63,17 +63,6 @@ describe("caption chrome", () => {
     },
   );
 
-  it("frames the window on macOS and Windows: nothing under the frame's top bar moves out of the window's buttons", () => {
-    expect([windowFramed({ windowChrome: "mac-inset" }), windowFramed({ windowChrome: "win-caption" }), windowFramed({ windowChrome: "native" }), windowFramed(undefined)])
-      .toEqual([true, true, false, false]);
-    expect(windowFramed({ windowChrome: "mac-inset", windowFrame: false }), "the person turned it off").toBe(false);
-    expect(captionChrome("mac-inset").draggable, "the headers still drag a window with no title bar of its own").toBe(true);
-    for (const chrome of ["mac-inset", "win-caption", "native"] as const) {
-      expect(Object.keys(captionChrome(chrome))).not.toContain("padClass");
-      expect(Object.keys(captionChrome(chrome))).not.toContain("controlsShiftStyle");
-    }
-  });
-
   it("opts controls, menus and dialogs out of a drag region in styles.css", () => {
     const document = new Window().document;
     document.body.innerHTML = `<div data-window-drag><button></button><input><a href="#"></a><span role="button"></span><span></span><div class="field"><select></select><svg></svg></div></div><div role="menu"></div><div class="fixed backdrop"><div role="dialog"></div></div><div class="fixed overlay"><p></p></div><div data-browser-transport="stream"></div>`;
@@ -94,15 +83,6 @@ describe("chat header", () => {
     expect(controls.length).toBeGreaterThan(0);
     for (const control of controls) expect(cutOut(control, header), control.outerHTML.slice(0, 120)).toBe(true);
     expect(region(header.querySelector("[data-chathead-identity]"))).toBe("no-drag");
-  });
-
-  it("keeps the right-hand controls level on Windows too: the caption buttons sit in the frame's top bar above it", () => {
-    const controls = (chrome: Chrome) => {
-      fixture.chrome = chrome;
-      return dom(view()).querySelector("[data-chathead-controls]");
-    };
-    expect(styleValue(controls("win-caption"), "margin-top")).toBe("");
-    expect(styleValue(controls("mac-inset"), "margin-top")).toBe("");
   });
 
   it("leaves Linux's native title bar alone", () => {

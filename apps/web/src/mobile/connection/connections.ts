@@ -6,19 +6,11 @@ import { forgetTranscriptShelf } from "@/state/transcript-cache";
 import { outboxKey } from "./active";
 import { PairError } from "./pair";
 import { raceRoutes, routeTryMs, routeHeadStart, routeKey, routeOrder, type RouteOutcome } from "./route-order";
-import { asleepAnswer, goneAnswer, wakingAnswer } from "@/lib/cloud-power";
+import { asleepAnswer, wakingAnswer } from "@/lib/cloud-power";
 
 /** `asleep`: the place's edge said its dusk cloud sleeps (or is waking). It is still the place: the app opens on it and
  * wakes it, because the edge never wakes a cloud for a read, so asking again could never get past this answer. */
 export type WorkspaceTransport = PhoneTransport & { asleep?: true };
-
-/** The place's edge says its dusk cloud was deleted: no route will ever reach it again. */
-export class PlaceGoneError extends Error {
-  constructor() {
-    super("this server was deleted");
-    this.name = "PlaceGoneError";
-  }
-}
 
 /** where a phone keeps the `routeKey` of the route that last reached a place */
 const lastRouteKey = (id: string) => `dusk.mobile.route.${id}`;
@@ -49,7 +41,7 @@ export async function openLastRoute(record: MobileConnectionRecord, token: strin
 export async function connectToWorkspace(record: MobileConnectionRecord, token: string, platform: MobilePlatform, signal: AbortSignal, opened?: PhoneTransport): Promise<WorkspaceTransport> {
   const routes = placeRoutes(record);
   const ordered = routeOrder(routes, await platform.prefs.get(lastRouteKey(record.id)).catch(() => null));
-  let refused = false, deleted = false;
+  let refused = false;
   const sleeping: WorkspaceTransport[] = [];
   const attempt = async (route: MobileTransport, raced: AbortSignal): Promise<RouteOutcome<PhoneTransport>> => {
     let transport: PhoneTransport | null = null;
@@ -71,7 +63,6 @@ export async function connectToWorkspace(record: MobileConnectionRecord, token: 
       if (raced.aborted) return { kind: "failed" };
       if (response.status === 401) { refused = true; return { kind: "final" }; }
       if (asleepAnswer(response) || wakingAnswer(response)) sleeping[ordered.indexOf(route)] = { ...transport, asleep: true };
-      if (goneAnswer(response)) deleted = true;
       return { kind: "failed" };
     }
     return { kind: "ok", value: transport };
@@ -84,7 +75,6 @@ export async function connectToWorkspace(record: MobileConnectionRecord, token: 
   if (refused) throw new PairError("refused");
   const asleep = sleeping.find(Boolean);
   if (asleep) return asleep;
-  if (deleted) throw new PlaceGoneError();
   throw new PairError("unreachable");
 }
 

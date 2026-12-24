@@ -91,12 +91,6 @@ function AppFaceIcon({ face, className }: { face: AppFace; className?: string })
   );
 }
 
-
-/** `circle` is the collapsed rail's round button. */
-export function SidebarConnectApps({ circle = false }: { circle?: boolean }) {
-  return <ConnectAppsButton circle={circle} apps={useSidebarApps()} />;
-}
-
 /** The button for apps already read by its caller, as the footer does to fold it to a circle once one is connected. */
 export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, onEngage }: {
   circle: boolean; apps: SidebarApps;

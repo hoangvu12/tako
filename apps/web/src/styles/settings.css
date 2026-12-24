@@ -46,7 +46,7 @@
   box-sizing: border-box;
   width: min(900px, 100vw - 32px);
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 2 * var(--dialog-edge, 16px));
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 14px;
@@ -59,7 +59,7 @@
 }
 .settings-dialog:focus-visible { outline: none; }
 /* Connect an AI: a card over the window; on a phone, a page of its own (below) */
-.settings-dialog[data-connect-ai] { width: min(520px, 100vw - 32px); max-height: min(680px, 100vh - 32px); }
+.settings-dialog[data-connect-ai] { width: min(520px, 100vw - 32px); max-height: min(680px, 100vh - 2 * var(--dialog-edge, 16px)); }
 .settings-layout {
   display: flex;
   box-sizing: border-box;

@@ -329,7 +329,7 @@ describe("the usage meta", () => {
 });
 
 describe("grok's profile menu", () => {
-  const base = { onGetApp: vi.fn(), onShortcuts: vi.fn(), onAbout: vi.fn(), onSettings: vi.fn() };
+  const base = { onGetApp: vi.fn(), onShortcuts: vi.fn(), onAbout: vi.fn(), onSettings: vi.fn(), places: [] };
 
   it("leads with the automation the avatar's red dot is for, so the dot always has somewhere to go", () => {
     const onNeedsYou = vi.fn();
@@ -344,6 +344,16 @@ describe("grok's profile menu", () => {
     const items = grokProfileMenuItems({ ...base, onGetApp: undefined, onNeedsYou: vi.fn() });
     expect(items.map((item) => item.key)).toEqual(["needs-you", "shortcuts", "about", "settings"]);
     expect(items[1]).toMatchObject({ key: "shortcuts", separatorBefore: true });
+  });
+
+  it("ends with Settings, then the place this window is in, which opens the list of places", () => {
+    const openMenu = vi.fn();
+    const places = placeMenuItems({ current: { local: true, name: "This computer" }, openMenu, switchable: true });
+    const items = grokProfileMenuItems({ ...base, places });
+    expect(items.map((item) => item.label).slice(-2)).toEqual(["Settings", "This computer"]);
+    expect(items.at(-1)).toMatchObject({ separatorBefore: true });
+    items.at(-1)!.onSelect();
+    expect(openMenu).toHaveBeenCalledOnce();
   });
 
   it("keeps grok's own rows alone while nothing needs the person", () => {

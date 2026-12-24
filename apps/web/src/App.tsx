@@ -1,7 +1,7 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/OnBotDevice";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { openBot, StoreProvider, useStore } from "@/state/store";
@@ -40,10 +40,8 @@ import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
 import { inboxVersion, useInboxLoader } from "@/state/inbox";
-import { DesktopCapabilitiesProvider, useCaptionChrome, narrowPastLights, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
+import { DesktopCapabilitiesProvider, roomForWindowButtons, useCaptionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
-import { WindowFrameBar } from "@/components/WindowFrameBar";
-import { cn } from "@/lib/cn";
 import { NoEngines } from "@/components/NoEngines";
 import { useEndClosedScreens } from "@/components/device-screen/use-end-closed-screens";
 import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
@@ -249,17 +247,18 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     });
   }, [dispatch]);
 
-  const framed = windowFramed(capabilities);
-  const pastLights = narrowPastLights(capabilities);
+  useLayoutEffect(() => {
+    for (const [name, room] of Object.entries(roomForWindowButtons(capabilities.windowChrome))) document.documentElement.style.setProperty(name, room);
+  }, [capabilities.windowChrome]);
+
   const strips = <>
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={pastLights}>
-      <WindowFrameBar />
-      {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
+    <div className="flex h-full flex-col">
+      <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>
       <div className="relative flex min-h-0 flex-1">
       <button
         type="button"
@@ -272,12 +271,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <Menu size={18} className="max-md:hidden" />
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>
-      {/* A framed window shows the app, its sidebar and the chat or page, as one square pane under the top bar, running to
-          the window's right and bottom edges. */}
-      <div data-window-card={framed ? "" : undefined} {...behindWelcome}
-        className={framed ? "relative flex min-w-0 flex-1 flex-col overflow-hidden bg-app" : "contents"}>
-      {framed && strips}
-      <div className={framed ? "relative flex min-h-0 flex-1" : "contents"}>
+      <div data-app-behind-welcome className="contents" {...behindWelcome}>
       <Sidebar
         beside={minWidthBesideSidebar(sideOpen)}
         open={drawerOpen}
@@ -287,7 +281,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         }}
       />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
-        <div className="contents" inert={sideCovers}>
+        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (
@@ -301,7 +295,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         </SideColumn>
       </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
-      </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
       <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
@@ -332,9 +325,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       />
       </div>
       {/* Last child on purpose: Blink resolves -webkit-app-region in DOM order, so no-drag buttons must follow every drag region. */}
-      <WindowCaptionButtons
-        visible={capabilities.windowChrome === "win-caption" && Boolean(window.duskDesktop?.windowControls)}
-      />
+      <WindowCaptionButtons />
     </div>
   );
 }
