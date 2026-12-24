@@ -7,6 +7,7 @@ import { GitBranch, Github } from "../icons";
 import { GITHUB_REF_CLASS, LinkWithFavicon } from "./ChatLinks";
 import { GITHUB_REF_ICONS, LinkHoverCard } from "./LinkHoverCard";
 import type { MessageAttachmentContext } from "./AttachmentPreview";
+import "../styles/pull-request.css";
 
 const TINTS = 4;
 const tintOf = (login: string): number => [...login].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9973, 0) % TINTS;
