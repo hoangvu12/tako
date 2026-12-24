@@ -23,7 +23,7 @@ const CLOSE_MS = 5_000;
 const CLOSE_TOOL = "agent_browser_close";
 const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
 
-const NO_BROWSER = "No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there.";
+const SETUP_CUT_OFF = "Adding Tako's extension to the person's browser was cut off, so nothing ran.";
 const NO_TAB = "You have no tab open in the person's browser, so nothing ran. Tabs from earlier close some minutes after you stop using them. Open the page you need with agent_browser_open.";
 const CLOSED = "Your tabs in the person's browser are closed.";
 const NOT_THERE = "The bot isn't working in this browser now.";
@@ -52,10 +52,18 @@ function downloadsOf() {
 
 /** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
  * extension's relay. */
-export function createDeviceBrowser({ addresses, dataDir }: { addresses: string; dataDir: string }) {
+export function createDeviceBrowser({ addresses, dataDir, setUp }: {
+  addresses: string;
+  dataDir: string;
+  /** Puts the extension in the browser the person uses. An error's message is what the bot is told. */
+  setUp(signal: AbortSignal): Promise<unknown>;
+}) {
   const sessions = `open-${shortHash(resolve(dataDir), 8)}-`;
   const works = new Map<string, Work>();
   const lettingGo = new Map<string, Promise<void>>();
+  /** Why there is no browser for a chat, until its turn is over: the setup isn't tried twice in one turn. */
+  const notSetUp = new Map<string, string>();
+  let lastFailure: Error | null = null;
   let tellStopped: (chats: string[]) => void = () => {};
 
   const runtime = new BrowserRuntime({
@@ -83,7 +91,7 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
     const program = browserEngineStatus();
     if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
     const browser = openBrowsers(addresses)[0];
-    if (!browser) throw new NothingRan(NO_BROWSER);
+    if (!browser) throw new NothingRan(notSetUp.get(work.chat) ?? NO_TAB);
     const address = botAddress(browser, { id: work.chat, name: botName });
     const spec = agentBrowserIntegration({
       binaryPath: program.binaryPath, session: work.session, encryptionKey: browserEngineEncryptionKey(),
@@ -162,6 +170,28 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
   }
 
   const deviceBrowser: DeviceBrowser = {
+    setupFor(chat, tool) {
+      const isThere = () => openBrowsers(addresses).length > 0;
+      if (!OPENS_A_TAB.has(tool) || works.has(sessionOf(chat)) || notSetUp.has(chat) || isThere()) return null;
+      const failedBefore = lastFailure;
+      return async (signal) => {
+        if (isThere()) return "ready";
+        // Another chat's setup may have failed while this one waited for its turn at the computer.
+        if (lastFailure === failedBefore) {
+          notSetUp.set(chat, SETUP_CUT_OFF);
+          try {
+            await setUp(signal);
+            notSetUp.delete(chat);
+            return "ready";
+          } catch (error) {
+            signal.throwIfAborted();
+            lastFailure = error as Error;
+          }
+        }
+        notSetUp.set(chat, lastFailure!.message);
+        return inWords(lastFailure!.message);
+      };
+    },
     async call({ bot, chat }, tool, args, signal) {
       const stopped = new Promise<never>((_resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); });
       try {
@@ -171,7 +201,10 @@ export function createDeviceBrowser({ addresses, dataDir }: { addresses: string;
         throw error;
       }
     },
-    done: (chat) => letGo(works.get(sessionOf(chat))),
+    async done(chat) {
+      notSetUp.delete(chat);
+      await letGo(works.get(sessionOf(chat)));
+    },
     onStopped(listener) { tellStopped = listener; },
   };
 

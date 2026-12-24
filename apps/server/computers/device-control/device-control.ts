@@ -57,6 +57,8 @@ type DeviceTurn = z.infer<typeof deviceTurn>;
 
 /** The bots' own tabs in the browser the person has open on this device. */
 export interface DeviceBrowser {
+  /** Puts Tako's extension in the person's browser when the call needs that: some twenty seconds in their window. */
+  setupFor(chat: string, tool: string): ((signal: AbortSignal) => Promise<DesktopAnswer | "ready">) | null;
   call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
   /** The chat's use of this device is over, also after a Stop. Comes for a chat that never used the browser too. */
   done(chat: string): Promise<void>;
@@ -73,6 +75,8 @@ interface Use {
   idle: NodeJS.Timeout;
   desktop?: DesktopSession;
 }
+
+type CallHere = DeviceCall & { id: string; key: string; stop: AbortSignal; limit: AbortSignal };
 
 interface Running extends DeviceTurn {
   from: string;
@@ -146,12 +150,12 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   });
 
   /** Security: every call on this device goes through here, so nothing runs that the person didn't allow, can't see or can't stop. */
-  async function guarded(
-    { id, key, stop, ...call }: DeviceCall & { id: string; key: string; stop: AbortSignal },
+  async function guarded<Answer>(
+    { id, key, stop, limit, ...call }: CallHere,
     how: { real: boolean; stays: boolean },
-    run: (use: Use, signal: AbortSignal) => Promise<DesktopAnswer>,
-  ): Promise<DesktopAnswer | DeviceRefusal> {
-    const signal = AbortSignal.any([stop, AbortSignal.timeout(CALL_LIMIT_MS)]);
+    run: (use: Use, signal: AbortSignal) => Promise<Answer>,
+  ): Promise<Answer | DesktopAnswer | DeviceRefusal> {
+    const signal = AbortSignal.any([stop, limit]);
     const { chat, turn, bot } = call;
     let began = false;
     try {
@@ -173,7 +177,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     }
   }
 
-  async function onDesktop(call: DeviceCall & { id: string; key: string; stop: AbortSignal }): Promise<DesktopAnswer | DeviceRefusal> {
+  async function onDesktop(call: CallHere): Promise<DesktopAnswer | DeviceRefusal> {
     const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
     if (!tool) return { refused: "older-version" };
     if (!program) return { refused: await unavailable() ?? "unsupported" };
@@ -190,8 +194,11 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     });
   }
 
-  async function inBrowser(call: DeviceCall & { id: string; key: string; stop: AbortSignal }): Promise<DesktopAnswer | DeviceRefusal> {
+  async function inBrowser(call: CallHere): Promise<DesktopAnswer | DeviceRefusal> {
     if (!browser) return { refused: await unavailable() ?? "unsupported" };
+    const setUp = browser.setupFor(call.chat, call.tool);
+    const isReady = setUp ? await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal)) : "ready";
+    if (isReady !== "ready") return isReady;
     return guarded(call, { real: false, stays: false }, (_use, signal) => browser.call(call, call.tool, call.arguments, signal));
   }
 
@@ -199,7 +206,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
     const run = call.tool.startsWith("agent_browser_") ? inBrowser : onDesktop;
-    const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal });
+    const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));
   }

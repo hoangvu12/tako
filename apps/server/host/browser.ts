@@ -172,7 +172,10 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   });
   const browserLive = new LiveRouter(agentBrowserLive, chromeEngine);
   const usedBrowserSessions = new Map<string, Spec>();
-  const deviceBrowser = createDeviceBrowser({ addresses: join(DATA_DIR, "browser-extension", "addresses"), dataDir: DATA_DIR });
+  const deviceBrowser = createDeviceBrowser({
+    addresses: join(DATA_DIR, "browser-extension", "addresses"), dataDir: DATA_DIR,
+    setUp: async () => { throw new Error("No browser that is open on this computer has the Tako extension, so nothing ran. Ask the person to open their browser there."); },
+  });
   const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
   const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
