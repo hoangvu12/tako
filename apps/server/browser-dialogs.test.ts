@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { BotDialogs, dialogAnswerOf, dialogNote, DialogWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
@@ -82,60 +82,46 @@ describe("a page question a bot call brought up", () => {
 });
 
 describe("a navigation to a site that never answers", () => {
-  afterEach(() => { vi.useRealTimers(); });
-
   function browser() {
-    let emit: (method: string, params: Record<string, unknown>) => void = () => {};
+    let stop: () => void = () => {};
+    const stopped = new Promise<void>((resolve) => { stop = resolve; });
     const sent: string[] = [];
     const connect = async (_url: string, _timeout: number, listeners: CdpListeners): Promise<Cdp> => {
-      emit = (method, params) => listeners.event?.({ method, params, sessionId: "page-1" });
       return { send: vi.fn(async (method: string) => {
         sent.push(method);
-        if (method === "Target.setAutoAttach") listeners.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page", targetId: "tab-1" } } });
+        if (method === "Target.setAutoAttach") listeners.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page" } } });
+        if (method === "Page.stopLoading") stop();
         return {};
       }), close: vi.fn() } as unknown as Cdp;
     };
     const dialogs = new BotDialogs(() => false, connect);
-    const call = (tool: string, run: () => Promise<unknown>) => dialogs.during("s", { name: `agent_browser_${tool}`, arguments: {} }, async () => "ws://127.0.0.1:9222/devtools/browser/x", run);
-    return { call, sent, emit: (method: string, params: Record<string, unknown>) => emit(method, params) };
+    const devTools = async () => "ws://127.0.0.1:9222/devtools/browser/x";
+    return { dialogs, devTools, stopped, sent };
   }
-  const page = { content: [{ type: "text", text: "http://before.test/" }] };
 
-  it("is stopped once agent-browser gave up on the address, and answered plainly", async () => {
-    const { call, sent } = browser();
-    const answer = await call("open", async () => ({ isError: true, content: [{ type: "text", text: "Timed out after 25000ms waiting for the page to start navigating" }] }));
+  it("is stopped, which frees the engine, and answered plainly", async () => {
+    const { dialogs, devTools, stopped, sent } = browser();
+    const navigation = () => stopped.then(() => ({ isError: true, content: [{ type: "text", text: "Navigation failed: net::ERR_ABORTED" }] }));
+    const result = await dialogs.during("s", { name: "agent_browser_open", arguments: { url: "http://hang.test" } }, devTools, navigation, 50);
     expect(sent).toContain("Page.stopLoading");
-    expect(stoppedLoad(answer)).toBe(true);
-    expect(answer).toEqual({ isError: true, content: [{ type: "text", text: "The site did not answer within 25 s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source." }] });
+    expect(stoppedLoad(result)).toBe(true);
+    expect(result).toEqual({ isError: true, content: [{ type: "text", text: "The site did not answer within 0 s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source." }] });
+    // agent-browser 0.45.1 gives up on an address itself, while the page goes on loading it and answers nothing
+    const gaveUp = browser();
+    const open = await gaveUp.dialogs.during("s", { name: "agent_browser_open", arguments: { url: "http://hang.test" } }, gaveUp.devTools, async () => ({ isError: true, content: [{ type: "text", text: "Timed out after 25000ms waiting for the page to start navigating" }] }));
+    expect(gaveUp.sent).toContain("Page.stopLoading");
+    expect(open).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/^The site did not answer within 25 s, so Tako stopped loading it/) }] });
+    // a stopped back reads as if it had gone back: it is answered as stopped all the same
+    const again = browser();
+    const back = await again.dialogs.during("s", { name: "agent_browser_back", arguments: {} }, again.devTools, () => again.stopped.then(() => ({ content: [{ type: "text", text: "http://before.test/" }] })), 50);
+    expect(stoppedLoad(back)).toBe(true);
   });
 
-  it.each(["back", "forward", "reload"])("is stopped after a %s that agent-browser answers as if it had arrived", async (tool) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const { call, sent, emit } = browser();
-    const answer = await call(tool, async () => {
-      emit("Page.frameStartedNavigating", { frameId: "tab-1" });
-      emit("Page.frameNavigated", { frame: { id: "an-ad", parentId: "tab-1" } });
-      vi.setSystemTime(Date.now() + 10_000);
-      return page;
-    });
-    expect(sent).toContain("Page.stopLoading");
-    expect(answer).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/^The site did not answer within 10 s, so Tako stopped loading it/) }] });
-  });
-
-  it("leaves a page that came but is still loading, and calls that do not navigate, alone", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const { call, sent, emit } = browser();
-    await expect(call("back", async () => {
-      emit("Page.frameStartedNavigating", { frameId: "tab-1" });
-      emit("Page.frameNavigated", { frame: { id: "tab-1" } });
-      vi.setSystemTime(Date.now() + 10_000);
-      return page;
-    })).resolves.toBe(page);
-    await expect(call("eval", async () => {
-      emit("Page.frameStartedNavigating", { frameId: "tab-1" });
-      vi.setSystemTime(Date.now() + 40_000);
-      return page;
-    })).resolves.toBe(page);
+  it("leaves a site that answers in time, and calls that do not navigate, alone", async () => {
+    const { dialogs, devTools, sent } = browser();
+    const page = { content: [{ type: "text", text: "Example" }] };
+    await expect(dialogs.during("s", { name: "agent_browser_open", arguments: {} }, devTools, async () => page, 50)).resolves.toBe(page);
+    await expect(dialogs.during("s", { name: "agent_browser_eval", arguments: {} }, devTools, () => new Promise((resolve) => setTimeout(() => resolve(page), 120)), 50)).resolves.toBe(page);
     expect(sent).not.toContain("Page.stopLoading");
   });
 });
