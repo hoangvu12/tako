@@ -6,7 +6,6 @@ const mayFetch = () => process.env.DUSK_BROWSER_AUTO_INSTALL !== "0" && !browser
 
 let fetching: Promise<unknown> | null = null;
 
-/** agent-browser alone, for a browser that runs already: a computer has it also when its own built-in browser is switched off. */
 export async function agentBrowserProgram(): Promise<BrowserEngineStatus> {
   const status = browserEngineStatus();
   if (status.kind === "ready" || !status.installable || !mayFetch()) return status;

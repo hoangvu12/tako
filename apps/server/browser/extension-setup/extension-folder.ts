@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The name the extension asks its browser for, in the extension's own `background.js`. */
 export const RELAY_NAME = "com.takodachi.browser_relay";
 
 const UNSTAMPED = 'const BUILD = "";';

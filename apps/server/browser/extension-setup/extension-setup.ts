@@ -12,13 +12,10 @@ import { SetupWindow, startBrowser, windowsOf } from "./setup-window.ts";
 
 const RECONNECT_MS = 20_000;
 const CLOSE_WITHIN_MS = 20_000;
-/** A Stop ends every agent-desktop on the computer, also a new one, until the stopped call is over. */
-const CLOSE_AFTER_MS = [500, 2_000, 4_000];
+const PAUSES_WHILE_STOP_ENDS_PROGRAMS_MS = [500, 2_000, 4_000];
 
-/** The person's computer, as the bots control it. */
 export interface PersonsDesktop {
   open(): DesktopSession;
-  /** The program Windows opens links with. */
   defaultBrowser(): Promise<string | null>;
 }
 
@@ -32,7 +29,6 @@ async function defaultBrowser(desktop: PersonsDesktop): Promise<StableBrowser | 
   return program ? stableBrowser(program) : null;
 }
 
-/** Tako's extension in the browser the person uses by default. */
 export class ExtensionSetup {
   readonly addresses: string;
   readonly #source: string;
@@ -128,7 +124,6 @@ export class ExtensionSetup {
     const keyIsNew = folderIsNew || await registryDefault(key) === null;
     undo.registration = async () => {
       if (!keyIsNew) return;
-      // An extension that finds its relay no longer registered removes itself.
       await deleteRegistryKey(key);
       await this.#endRelays(browser.name);
       if (folderIsNew) this.#folder.remove();
@@ -152,7 +147,7 @@ export class ExtensionSetup {
 
 async function closeWindow(window: SetupWindow, desktop: PersonsDesktop): Promise<void> {
   let failure: unknown;
-  for (const pause of CLOSE_AFTER_MS) {
+  for (const pause of PAUSES_WHILE_STOP_ENDS_PROGRAMS_MS) {
     await sleep(pause);
     const session = desktop.open();
     try {

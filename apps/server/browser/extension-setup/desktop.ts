@@ -91,11 +91,11 @@ export class Desktop {
     await this.#run("press", { combo, window_id: window }, true);
   }
 
-  /** Not when the person went to a window of their own meanwhile. */
   async giveFrontBack(front: DesktopWindow | null, ours: string): Promise<void> {
     if (!front) return;
     const now = await this.front();
-    if (now && now.id !== ours) return;
+    const personWentElsewhere = now && now.id !== ours;
+    if (personWentElsewhere) return;
     await this.#run("focus_window", { window_id: front.id }, true).catch(ignoreRefusal);
   }
 }

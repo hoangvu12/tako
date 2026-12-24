@@ -8,9 +8,8 @@ const OPENS_LATE_MS = 3_000;
 const DIALOG_CLOSES_MS = 10_000;
 const MOST_TABS = 5;
 
-/** Its title tells it from the browser's popups and from a window the person opens at the same moment. */
-const TITLE = "Tako";
-const FIRST_PAGE = `data:text/html,<title>${TITLE}</title>`;
+const OUR_TITLE = "Tako";
+const PAGE_WITH_OUR_TITLE = `data:text/html,<title>${OUR_TITLE}</title>`;
 
 // Windows' own ids in its folder dialog.
 const FOLDER_FIELD = "1152";
@@ -34,7 +33,6 @@ export async function startBrowser(desktop: Desktop, program: string, front: Des
   await desktop.giveFrontBack(front, opened.id);
 }
 
-/** The window of Tako's own in the person's browser, and the folder dialog it opens there. */
 export class SetupWindow {
   readonly #program: string;
   #before: Set<string> | null = null;
@@ -47,7 +45,7 @@ export class SetupWindow {
 
   async open(desktop: Desktop, front: DesktopWindow | null): Promise<string> {
     this.#before = await this.#ids(desktop);
-    await desktop.launch(this.#program, "--new-window", FIRST_PAGE);
+    await desktop.launch(this.#program, "--new-window", PAGE_WITH_OUR_TITLE);
     this.#id = await waitFor(() => this.#look(desktop), OPENS_MS);
     if (!this.#id) throw new SetupProblem("no-window");
     await desktop.giveFrontBack(front, this.#id);
@@ -81,7 +79,6 @@ export class SetupWindow {
     this.#beforeDialog = null;
   }
 
-  /** Never takes the front window. After a Stop, a window or the dialog can still be about to open. */
   async close(desktop: Desktop): Promise<void> {
     if (!this.#before) return;
     this.#id ??= await waitFor(() => this.#look(desktop), OPENS_LATE_MS);
@@ -96,7 +93,7 @@ export class SetupWindow {
   }
 
   async #look(desktop: Desktop): Promise<string | null> {
-    return (await windowsOf(desktop, this.#program)).find(({ id, title }) => title.startsWith(TITLE) && !this.#before!.has(id))?.id ?? null;
+    return (await windowsOf(desktop, this.#program)).find(({ id, title }) => title.startsWith(OUR_TITLE) && !this.#before!.has(id))?.id ?? null;
   }
 
   async #leaveDialog(desktop: Desktop, dialog: string, button: typeof OK | typeof CANCEL): Promise<boolean> {
