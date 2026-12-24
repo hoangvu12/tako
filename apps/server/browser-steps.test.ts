@@ -131,7 +131,7 @@ describe("the refs a bot holds", () => {
 });
 
 /** `clock`: time moves only when the steps wait, or when a test moves it. */
-async function setup(options: { record?: boolean; stopped?: () => boolean; clock?: boolean } = {}) {
+async function setup(options: { record?: boolean; stopped?: () => boolean; hidesPage?: boolean; clock?: boolean } = {}) {
   const daemon = await new FakeRelay("bot-steps").start();
   const root = join(mkdtempSync(join(tmpdir(), "dusk-steps-")), "evidence");
   const evidence = new BrowserEvidence({ root, statfs: async () => ({ bavail: 1e9, bsize: 4096 }) });
@@ -142,7 +142,7 @@ async function setup(options: { record?: boolean; stopped?: () => boolean; clock
   const ctx: StepContext = { botId: "bot-1", botName: "Ava", threadId: "thread-1", generation: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", turnId: () => "turn-9", record: options.record ?? false };
   const call = (tool: string, args: Record<string, unknown> = {}): StepCall => ({
     session: daemon.session, spec: daemon.spec, tool: `agent_browser_${tool}`, args, ctx,
-    stopped: options.stopped ?? (() => false), alive: () => true, resize,
+    stopped: options.stopped ?? (() => false), alive: () => true, resize, hidesPage: async () => options.hidesPage ?? false,
   });
   const run = async (tool: string, args: Record<string, unknown> = {}, during?: () => void, result: unknown = { content: [{ type: "text", text: "ok" }] }) => {
     const state = await steps.before(call(tool, args));

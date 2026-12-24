@@ -3,9 +3,10 @@
 // nothing lands in another window of the desktop. The password is only ever an Input.insertText argument.
 import { CdpConnection, type CdpSession, type Params } from "./browser/cdp/connection.ts";
 import { webSocketTransport } from "./browser/cdp/transport.ts";
+import { BOTS_SCRIPT_RAN_AT } from "./browser-bots-script.ts";
 import type { FillLoginDeps } from "./login-fill.ts";
 
-export type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click">;
+export type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan">;
 
 export interface BoxLoginPage {
   input: LoginInput;
@@ -16,6 +17,7 @@ export interface BoxLoginPage {
 const WORLD = "dusk-login";
 const VERSION_ATTEMPTS = 4;
 const VERSION_RETRY_MS = 1_500;
+const LOAD_ANEW_MS = 15_000;
 
 type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
@@ -124,6 +126,21 @@ async function frontPage(connection: CdpConnection): Promise<{ target: TargetInf
   return chosen;
 }
 
+/** A navigation within the document loads nothing, so waiting for one ends there. */
+async function loads(session: CdpSession, start: () => Promise<unknown>): Promise<void> {
+  let done = () => {};
+  const loaded = new Promise<void>((resolve) => { done = resolve; });
+  const offs = ["Page.loadEventFired", "Page.navigatedWithinDocument"].map((event) => session.on(event, done));
+  const timer = setTimeout(done, LOAD_ANEW_MS);
+  try {
+    await start();
+    await loaded;
+  } finally {
+    clearTimeout(timer);
+    for (const off of offs) off();
+  }
+}
+
 const KEYS: Record<string, Params> = {
   Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" },
 };
@@ -175,6 +192,19 @@ export async function openBoxLoginPage(httpUrl: string, options: BoxLoginOptions
       if (args[0] === "get" && args[1] === "url") return { url: await href() };
       if (args[0] === "eval" && typeof args[1] === "string") return { result: await world.evaluate(args[1]) };
       return null;
+    },
+    reloadIfBotsScriptRan: async () => {
+      let dropped = false;
+      for (const load of ["Page.navigate", "Page.reload"]) {
+        const { result } = await session.send<{ result: { value?: unknown } }>("Runtime.evaluate", { expression: BOTS_SCRIPT_RAN_AT, returnByValue: true }, { pageWorld: true });
+        if (typeof result.value !== "string") throw new Error("the page did not say what ran on it");
+        if (!result.value) return dropped;
+        guard();
+        await session.send("Page.enable");
+        await loads(session, () => session.send(load, load === "Page.navigate" ? { url: result.value } : {}));
+        dropped = true;
+      }
+      return dropped;
     },
     insertText: async (text) => {
       guard();

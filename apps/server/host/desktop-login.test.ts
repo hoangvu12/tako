@@ -7,7 +7,7 @@ import { DESKTOP_TAKEN } from "./fill-login-turn.ts";
 
 const bot = { id: "b1", name: "Vaultie" } as BotRecord;
 const turn = { botId: "b1", threadId: "t1", generation: "g1" };
-const input = { engine: async () => null, insertText: async () => {}, press: async () => {}, click: async () => {} };
+const input = { engine: async () => null, insertText: async () => {}, press: async () => {}, click: async () => {}, reloadIfBotsScriptRan: async () => false };
 
 function desktop(over: Partial<DesktopLoginDeps<typeof turn>> = {}) {
   let guard: BoxLoginOptions["guard"];
@@ -21,6 +21,7 @@ function desktop(over: Partial<DesktopLoginDeps<typeof turn>> = {}) {
     personHolds: () => holds,
     active: () => true,
     touched: () => {},
+    holdInBrowserTools: async () => {},
     open: open as never,
     ...over,
   };
@@ -54,13 +55,19 @@ describe("fill_login on the bot's VPS desktop", () => {
   it("clears what an unsubmitted fill left on the page when its hold ends", async () => {
     vi.useFakeTimers();
     try {
+      let stands = true;
       const { login, close } = desktop();
       const opened = await login.openDesktopLogin(bot, turn);
       if (!opened || "refusal" in opened) throw new Error("expected the desktop page");
       const clear = vi.fn(async () => {});
-      opened.finish({ url: "https://example.com/login", ms: 60_000, clear });
+      opened.finish({ url: "https://example.com/login", ms: 60_000, clear, unsentStands: async () => stands });
       expect(close).not.toHaveBeenCalled();
+      expect(await login.showsSecret("t1")).toBe(true);
+      stands = false;
+      expect(await login.showsSecret("t1")).toBe(false);
+      stands = true;
       await vi.advanceTimersByTimeAsync(60_000);
+      expect(await login.showsSecret("t1")).toBe(false);
       expect(clear).toHaveBeenCalledOnce();
       expect(close).toHaveBeenCalledOnce();
     } finally {

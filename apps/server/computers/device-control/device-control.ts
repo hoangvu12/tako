@@ -5,10 +5,13 @@ import { z } from "zod";
 import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import type { PersonsDesktop } from "../../browser/extension-setup/extension-setup.ts";
 import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
+import { scrubBrowserResult } from "../../browser-tool-shape.ts";
 import { isBrowserTool } from "../../browser/tools.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
+import { sealedCall, sealedCalls } from "../../device-link/sealed-calls.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
+import { scrubHeldSecrets } from "../../redact.ts";
 import { whyStopped, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
 import type { ComputerApp } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
@@ -23,6 +26,7 @@ const IDLE_MS = 5 * 60_000;
 const LOOK_FIRST = "Part of it may have happened: check before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
 const TAKES_THE_WINDOW_IN_FRONT = ["press", "minimize", "maximize", "restore", "resize-window", "move-window"].map(programTool);
+const SHOWS_A_SECRET = "A filled password or one-time code stands on a page in this computer's browser, so no picture of the screen is taken now. Send the form there first, or try again in a minute: what was not sent is cleared by then.";
 const NAME_A_WINDOW = `On this computer that command needs window_id or app: without one it goes to the window the person has in front. Nothing happened. desktop_observe {command: "list-windows"} lists the windows.`;
 const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
 
@@ -43,6 +47,7 @@ const answer: z.ZodType<DesktopAnswer & Pick<DeviceAnswer, "cut">> = z.object({
     z.object({ type: z.literal("image"), data: z.string(), mimeType: z.string() }),
   ])),
   isError: z.boolean(),
+  structuredContent: z.unknown().optional(),
   cut: stopped.optional(),
 });
 type Answer = z.infer<typeof answer>;
@@ -51,7 +56,8 @@ const useView: z.ZodType<ComputerUseView> = z.object({
   bots: z.array(z.object({ botId: z.string(), may: z.enum(COMPUTER_MAY) })),
 });
 
-const callRoute = linkRoute("device-control-call", deviceCall, z.union([refusal, answer]));
+/** Security: sealed, since what a bot types can be a value from the Vault. */
+const callRoute = linkRoute("device-control-call", sealedCall, z.union([refusal, answer]));
 const cancelRoute = linkRoute("device-control-cancel", z.strictObject({ id: wireId }), z.object({ running: z.boolean() }));
 const endTurnRoute = linkRoute("device-control-end-turn", endedTurn, z.object({}));
 const viewRoute = linkRoute("device-control-view", z.strictObject({}), useView);
@@ -71,6 +77,7 @@ export interface DeviceBrowser {
   /** The chat's use of this device is over. After a stop no script the bot started goes on in its tabs. Comes for a chat
    * that never used the browser too. */
   done(chat: string, how: { stopped: boolean }): Promise<void>;
+  showsSecret(): Promise<boolean>;
   /** The person cancelled the debugging there: every chat that was working in that browser. */
   onStopped(listener: (chats: string[]) => void): void;
 }
@@ -203,6 +210,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     if ("refused" in asked) return inWords(asked.refused);
     if (TAKES_THE_WINDOW_IN_FRONT.includes(asked.name) && !asked.arguments.window_id && !asked.arguments.app) return inWords(NAME_A_WINDOW);
     return guarded(call, { real: asked.headed, stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name) }, async (use, signal) => {
+      if (asked.name === programTool("screenshot") && await browser?.showsSecret()) return inWords(SHOWS_A_SECRET);
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {
         const answer = await desktop.call(asked, signal);
@@ -226,7 +234,8 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
     const run = isBrowserTool(call.tool) ? inBrowser : onDesktop;
-    const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
+    const answering = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
+    const answered = answering.then((said) => scrubBrowserResult(said, scrubHeldSecrets) as Answer | DeviceRefusal);
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));
   }
@@ -244,7 +253,8 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     if (uses.get(`${from}:${chat}`)?.turn === turn) endUse(`${from}:${chat}`, { stopped: wasStopped });
   }
 
-  link.handle(callRoute, (call, caller) => runHere(call, caller.id));
+  const { sealedFor, open } = sealedCalls(link, "device-control-key");
+  link.handle(callRoute, async (sealed, caller) => runHere(deviceCall.parse(open(sealed)), caller.id));
   link.handle(cancelRoute, async ({ id }, caller) => cancelHere(id, caller.id));
   link.handle(endTurnRoute, async (turn, caller) => {
     await endTurnHere(turn, caller.id);
@@ -294,7 +304,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       signal.addEventListener("abort", cancel, { once: true });
       try {
         if (here) return await runHere(asked, link.id);
-        return await Promise.race([link.call(deviceId, callRoute, asked, { timeoutMs: HARNESS_CALL_BUDGET_MS }), goneOffline(deviceId, settled.signal)]);
+        return await Promise.race([sealedFor(deviceId, asked, (sealed) => link.call(deviceId, callRoute, sealed, { timeoutMs: HARNESS_CALL_BUDGET_MS })), goneOffline(deviceId, settled.signal)]);
       } catch (error) {
         if (!(error instanceof DeviceLinkError)) throw error;
         const refused = neverReached(deviceId, error) ?? (error.status === 404 ? "offline" : null);

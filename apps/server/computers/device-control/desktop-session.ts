@@ -19,7 +19,7 @@ export interface DesktopProgram {
 export interface BotCursor { label: string; accent: string }
 
 export type AnswerPart = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
-export interface DesktopAnswer { content: AnswerPart[]; isError: boolean }
+export interface DesktopAnswer { content: AnswerPart[]; isError: boolean; structuredContent?: unknown }
 
 interface Frame { id?: number; result?: DesktopAnswer; error?: { message: string } }
 

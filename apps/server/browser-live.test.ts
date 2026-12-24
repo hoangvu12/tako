@@ -63,6 +63,7 @@ function output(data: unknown) { return { stdout: JSON.stringify({ success: true
 let live: BrowserLive;
 let held: Map<string, string>;
 let runtime: BrowserRuntime;
+let hidePage: (session: string, hidden: boolean) => void;
 beforeEach(() => {
   held = new Map();
   runtime = {
@@ -80,6 +81,7 @@ beforeEach(() => {
     personTyped: vi.fn(),
     watch: vi.fn(() => () => {}),
     onIdleClose: vi.fn(),
+    onPageHidden: (listener: typeof hidePage) => { hidePage = listener; },
     settled: vi.fn(async () => {}),
     working: vi.fn(() => true),
     launchReady: vi.fn(async () => {}),
@@ -365,6 +367,23 @@ describe("authenticated browser viewer relay", () => {
     finish(output({}));
     await rejected;
     expect(SocketFixture.instances).toHaveLength(0);
+  });
+  it("shows no frame of a page with a filled secret on it, but to the person who took over, and then the page as it is", async () => {
+    const { res, socket, action } = await open();
+    const other = await open({ botId: "bot-b", session: "profile-b" });
+    const frames = () => res.events("frame").map((event) => event.seq);
+    hidePage("profile-a", true);
+    socket.receive(frame);
+    socket.receive({ ...frame, seq: 2 });
+    other.socket.receive(frame);
+    expect([frames(), other.res.events("frame").length]).toEqual([[], 1]);
+    await action({ type: "take" });
+    expect(frames()).toEqual([2]);
+    await action({ type: "release" });
+    socket.receive({ ...frame, seq: 3 });
+    expect(frames()).toEqual([2]);
+    hidePage("profile-a", false);
+    expect(frames()).toEqual([2, 3]);
   });
   it("lets two frames travel to its view unacknowledged, and the next only on the view's own ACK of a frame it was sent", async () => {
     const { res, socket, action } = await open();
@@ -859,6 +878,7 @@ describe("authenticated browser viewer relay", () => {
     let finish!: () => void;
     const frame = runtime.previewFrame("profile-a", () => new Promise<boolean>((resolve) => { finish = () => resolve(true); }));
     const discarded = expect(frame).rejects.toThrow("took control of the browser");
+    await vi.waitFor(() => expect(finish).toBeDefined());
     const taking = a.action({ type: "take" });
     finish(); await discarded;
     expect(await taking).toEqual({ ok: true, waited: false });

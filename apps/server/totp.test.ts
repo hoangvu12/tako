@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeBase32, hotp, parseTotpKey, totpCode, type TotpAlgorithm } from "./totp.ts";
+import { codeAt, codeNowAndNext, decodeBase32, hotp, parseTotpKey, totpCode, type TotpAlgorithm } from "./totp.ts";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 function encodeBase32(bytes: Buffer): string {
@@ -84,5 +84,15 @@ describe("2FA setup keys", () => {
     ["nothing", ""],
   ])("refuses %s", (_name, raw) => {
     expect(parseTotpKey(raw)).toBeNull();
+  });
+});
+
+describe("codes sent instead of the key", () => {
+  it("are the key's own code of now and of the next period, each until its period ends", () => {
+    const key = parseTotpKey("JBSWY3DPEHPK3PXP")!;
+    const now = 1_700_000_015_000;
+    const codes = codeNowAndNext(key, now);
+    expect(codes).toEqual([{ code: totpCode(key, now), until: 1_700_000_040_000 }, { code: totpCode(key, now + 30_000), until: 1_700_000_070_000 }]);
+    expect([now, now + 30_000, now + 60_000].map((at) => codeAt(codes, at)?.code)).toEqual([codes[0]!.code, codes[1]!.code, undefined]);
   });
 });

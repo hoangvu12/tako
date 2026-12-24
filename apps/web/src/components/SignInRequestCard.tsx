@@ -164,8 +164,8 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
     else if (card.place === "cloud" || card.place === "vm") void control.open();
     else dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place });
   };
-  // fill_login reaches only the built-in browser; a desktop paired to another host relays no passwords.
-  const canSave = card.place === "browser" && window.duskDesktop?.remoteClient?.active !== true;
+  const pairedToAnotherHost = window.duskDesktop?.remoteClient?.active === true;
+  const canSave = (card.place === "browser" || card.place === "local") && !pairedToAnotherHost;
   let pageHost = card.site;
   try { pageHost = new URL(card.url).hostname; } catch {}
   const takeOver = cardPrimary();
