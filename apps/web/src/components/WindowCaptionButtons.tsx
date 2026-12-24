@@ -3,8 +3,7 @@ import { Minus, Square, Copy, X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
-/** Drawn by the renderer because the WCO overlay API cannot style hover. They stand at the right end of the page's top row,
- * and each fills its height, so the window's corner closes a maximised window. */
+/** Drawn by the renderer because the WCO overlay API cannot style hover. */
 export function WindowCaptionButtons({ visible }: { visible: boolean }) {
   const [maximized, setMaximized] = useState(false);
 
@@ -34,9 +33,9 @@ export function WindowCaptionButtons({ visible }: { visible: boolean }) {
   return (
     <div
       aria-hidden
+      data-window-buttons=""
       style={noDrag}
       // z-40: above docked panels (z-20/z-40, earlier in the DOM); centre-screen modals (z-50) still paint over.
-      data-window-buttons=""
       className="absolute right-0 top-0 z-40 flex h-[60px]"
     >
       <button

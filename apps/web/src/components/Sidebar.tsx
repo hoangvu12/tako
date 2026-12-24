@@ -89,7 +89,6 @@ import { friendlyError } from "@/lib/plain-error";
 import { useActivityReorder, useRailMorph } from "./sidebar-motion";
 import { openRowRevealer } from "@/lib/sidebar-reveal";
 
-/** The centre of macOS's traffic lights (14px tall), where the window puts them at 16,16. */
 export const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
 
 const SECTION_LABEL_KEYS: Record<string, LocaleKey> = {

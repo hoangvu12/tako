@@ -119,7 +119,6 @@ export function SidebarSpot({ bridge, ...look }: SpotLook & { bridge?: AppUpdate
   return <SpotView {...look} state={useSidebarSpot(bridge ?? ownBridge())} />;
 }
 
-/** `round`: the folded list's form, its words in the tooltip. */
 export function SpotView({ className, round = false, state }: SpotLook & { state: ReturnType<typeof useSidebarSpot> }) {
   const { spot, act, updated, seen, bridge } = state;
   return <>

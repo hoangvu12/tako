@@ -425,7 +425,6 @@ export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSetting
   onShortcuts: () => void;
   onAbout: () => void;
   onSettings: () => void;
-  /** where this window is, which opens the list of places */
   places: SidebarMenuItem[];
 }): SidebarMenuItem[] {
   const icon = (name: IconName) => <Icon name={name} size={14} />;
