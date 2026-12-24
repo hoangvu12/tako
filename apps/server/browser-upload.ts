@@ -133,7 +133,7 @@ export function storeUploads(files: ReadonlyArray<{ name: string; bytes: Uint8Ar
   });
 }
 
-function sweepNamedCopies(folder: string, now: number): void {
+export function sweepNamedCopies(folder: string, now: number): void {
   let entries: string[];
   try { entries = readdirSync(folder); } catch { return; }
   for (const entry of entries) {

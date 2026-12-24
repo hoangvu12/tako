@@ -9,7 +9,10 @@ The desktop application ships two separate components:
   included as `LICENSE-axe-core.txt` and `LICENSE-axe-core-THIRD-PARTY.txt`.
   These files match the `v0.45.1` source tag; there is no root-level NOTICE in
   that tag. The SHA-256 digests of all seven executables were read from
-  GitHub's release metadata on 2026-12-24.
+  GitHub's release metadata on 2026-12-24. Its guide for agents
+  (`skill-data/core/SKILL.md` of that tag, without its front matter) is
+  `apps/server/browser/agent-browser-guide.json`: the released executables
+  don't carry it.
 - **Chromium Headless Shell 153.0.8010.47**, Google's official
   `chrome-headless-shell` assets published through Chrome for Testing:
   <https://googlechromelabs.github.io/chrome-for-testing/153.0.8010.47.json>.

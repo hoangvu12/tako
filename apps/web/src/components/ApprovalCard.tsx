@@ -449,7 +449,7 @@ export function ApprovalCard({
       <CompactApprovalRow
         header={header}
         summary={outbound?.summary || undefined}
-        detail={card.computer ? "" : ask?.detail ?? card.subtitle}
+        detail={card.computer ? "" : card.subtitle}
         showDetailInline={waiting && !outbound && !appLine}
         outcome={outcome}
         byVoice={byVoice}

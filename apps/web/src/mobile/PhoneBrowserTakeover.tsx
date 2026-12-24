@@ -156,7 +156,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       setError("");
       if (input.type === "releaseControl") { browserControl.current.handBack(); return true; }
       if (input.type === "takeControl") { browserControl.current.takeControl(); return true; }
-      if (input.type === "restart" || input.type === "dialog") return clientRef.current?.send(input) ?? false;
+      if (input.type === "dialog") return clientRef.current?.send(input) ?? false;
       browserControl.current.interact(input);
       return true;
     }

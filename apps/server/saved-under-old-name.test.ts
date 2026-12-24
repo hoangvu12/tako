@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { isErrorDump } from "../../packages/shared/failed-turn.ts";
 import { rowFailureKind } from "../../packages/shared/failure-plan.ts";
-import { isThisComputerNotReady } from "../../packages/shared/your-computer.ts";
 import { serverWords } from "./headless/client.ts";
 import { signedOutApps } from "./host/routine-auth.ts";
 import { isLimitResume } from "./limit-resume.ts";
@@ -26,10 +25,6 @@ describe("texts saved while the app was called Takodachi", () => {
   it("an app a routine found signed out is still named", () => {
     const output = "Takodachi note: gmail is signed out (its sign-in expired or was revoked), so this call did not run.";
     expect(signedOutApps([{ at: 5, tool: { output } }], { threadId: "t", startedAt: 1, finishedAt: 9 })).toEqual(["gmail"]);
-  });
-
-  it("a computer that was not ready still gets its fix", () => {
-    expect(isThisComputerNotReady("Takodachi can't use this computer yet: Accessibility required.")).toBe(true);
   });
 
   it.each(["You are Sage, a personal bot in Takodachi. Role: Planner.", "About you: you are Sage, a Takodachi bot. Takodachi is the app you live in."])("a bot's old instructions are still kept from going out: %s", (text) => {

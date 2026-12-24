@@ -1035,6 +1035,31 @@ describe("Store", () => {
     expect(reloadedAgain.bot(caseVariant.id)?.browserProfile).toBe("work");
   });
 
+  it("moves the bots that browsed in the person's own Chrome to this computer, and keeps their profile as a plain one", () => {
+    vi.stubEnv("DUSK_DESKTOP_PARENT", "1");
+    try {
+      const store = new Store(selection);
+      const [inTheirChrome, onVps, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
+      const configFile = join(DATA_DIR, "config.json"), botsFile = join(DATA_DIR, "bots.json");
+      writeFileSync(configFile, JSON.stringify({ browserProfiles: [{ id: "mine", name: "Mine", browser: "chrome" }, { id: "work", name: "Work" }] }));
+      const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
+      Object.assign(bots.find((bot) => bot.id === inTheirChrome.id)!, { browserProfile: "mine", computer: "browser" });
+      Object.assign(bots.find((bot) => bot.id === onVps.id)!, { browserProfile: "mine", computer: "cloud" });
+      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work", computer: "browser" });
+      writeFileSync(botsFile, JSON.stringify(bots));
+
+      for (const reloaded of [new Store(selection), new Store(selection)]) {
+        expect(reloaded.bot(inTheirChrome.id)).toMatchObject({ computer: "local" });
+        expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty("browserProfile");
+        expect(reloaded.bot(onVps.id)).toMatchObject({ computer: "cloud" });
+        expect(reloaded.bot(elsewhere.id)).toMatchObject({ computer: "browser", browserProfile: "work" });
+        expect(JSON.parse(readFileSync(configFile, "utf8")).browserProfiles).toEqual([{ id: "mine", name: "Mine" }, { id: "work", name: "Work" }]);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("keeps explicit suffix browser references stable across legacy migration", () => {
     const store = new Store(selection);
     const upper = store.createBot();

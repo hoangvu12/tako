@@ -17,10 +17,6 @@ export interface PreviewStreamHostSetup {
   readonly command: string;
 }
 
-export type PreviewViewportSetting =
-  | { readonly mode: "fill" }
-  | { readonly mode: "preset"; readonly preset: "desktop" | "tablet" | "phone"; readonly landscape?: boolean };
-
 /** Where a bot's browser is served: `httpBase` and `wsBase` end in `/api/bots/<id>/browser`. */
 export interface PreviewStreamAccess {
   readonly httpBase: string;
@@ -90,8 +86,6 @@ export type PreviewStreamInput =
   | { readonly type: "takeControl" }
   | { readonly type: "releaseControl" }
   | { readonly type: "dialog"; readonly accept: boolean; readonly promptText?: string }
-  | { readonly type: "viewport"; readonly setting: PreviewViewportSetting }
-  | { readonly type: "zoom"; readonly factor: number }
   | {
       readonly type: "mouse";
       readonly action: "move" | "down" | "up";
@@ -137,10 +131,7 @@ export type PreviewStreamInput =
   | { readonly type: "tabClose"; readonly tabId: string }
   | { readonly type: "selectChoose"; readonly id: string; readonly index: number }
   /** Answers the sign-in prompt `id` of tab `tabId`, as it was shown; without a username and password it cancels it. */
-  | { readonly type: "authAnswer"; readonly tabId: string; readonly id: string; readonly username?: string; readonly password?: string }
-  | { readonly type: "restart" }
-  /** Starts the browser again after it closed unused (the server sent `asleep`); `awake` follows once it runs. */
-  | { readonly type: "wake" };
+  | { readonly type: "authAnswer"; readonly tabId: string; readonly id: string; readonly username?: string; readonly password?: string };
 
 export interface PreviewStreamDownload {
   readonly fileName: string;
@@ -243,7 +234,7 @@ export interface PreviewStreamEvents {
   readonly onPopup?: (tabId: string) => void;
   /** The page opened a file picker (`null` once answered or replaced). */
   readonly onFileChooser?: (chooser: PreviewStreamFileChooser | null) => void;
-  /** dusk bot's own messages: tabs, nav, selectPopup, cursor, authPrompt, starting, notice, asleep, awake. */
+  /** dusk bot's own messages: tabs, nav, selectPopup, cursor, authPrompt, starting, notice, asleep. */
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
   /** Input sent while disconnected is dropped. */
   readonly onConnectedChange: (connected: boolean) => void;
@@ -263,10 +254,10 @@ export interface PreviewStreamClient {
   readonly stop: () => void;
 }
 
-/** A viewer that may operate sizes the page while it watches, and may restart or wake it; the person holding the browser
+/** A viewer that may operate sizes the page while it watches; the person holding the browser
  * hands it back from any of their views; everything else needs control, or a take of this view's the server queues it behind. */
 const allowed = (input: PreviewStreamInput, control: PreviewStreamControl, taking: boolean): boolean =>
-  input.type === "takeControl" || input.type === "resize" || input.type === "frameCap" || input.type === "restart" || input.type === "wake"
+  input.type === "takeControl" || input.type === "resize" || input.type === "frameCap"
   || (input.type === "releaseControl" && control.owned === true) || control.controller === "you" || (taking && control.pipelinedTake === true);
 
 const ACK_MESSAGE = JSON.stringify({ type: "ack" });

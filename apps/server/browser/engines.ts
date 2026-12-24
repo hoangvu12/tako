@@ -5,12 +5,11 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { BrowserLive } from "../browser-live.ts";
-import { relayPorts, relayTarget } from "../browser-relay.ts";
 import { browserRefusal, type BrowserRuntime, type BrowserSpawnSpec } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";
 import type { FillLoginDeps } from "../login-fill.ts";
 import { LocalBackend } from "./backends.ts";
-import { pointName, pointNameScript, purchaseGate, withPointNames } from "../purchase-gate.ts";
+import { purchaseGate, purchaseRefusal } from "../purchase-gate.ts";
 import { toolNameOf } from "../browser-runtime-results.ts";
 import { sandboxDisabled } from "./chrome/host-setup.ts";
 import type { HostKind } from "./chrome/flags.ts";
@@ -43,7 +42,6 @@ export function profileKey(botId: string, session: string, profile: { guest: boo
 
 const MAX_RUNNING: Record<HostKind, number> = { desktop: 6, server: 4, container: 2 };
 const SWEEP_MS = 60_000;
-const BOT_LEFT_CHECK_MS = 5_000;
 
 export interface ChromeEngineOptions {
   dataDir: string;
@@ -228,8 +226,8 @@ export class RuntimeRouter {
   }
 
   async agentRpc(session: string, spec: BrowserSpawnSpec, method: "tools/list" | "tools/call", params: unknown, beforeDispatch?: () => void, ctx?: StepContext): Promise<unknown> {
-    const refusal = method === "tools/call" ? this.#refusal?.(session, spec, params) ?? purchaseGate.check(session, toolNameOf(params), await withPointNames(toolNameOf(params), (params as { arguments?: unknown } | null)?.arguments,
-      async (x, y) => pointName(await this.agentRpc(session, spec, "tools/call", { name: "agent_browser_eval", arguments: { script: pointNameScript(x, y), timeoutMs: 3_000 } }).catch(() => null)))) : null;
+    const refusal = method === "tools/call" ? this.#refusal?.(session, spec, params) ?? await purchaseRefusal(session, { name: toolNameOf(params), arguments: (params as { arguments?: unknown } | null)?.arguments },
+      (script) => this.agentRpc(session, spec, "tools/call", { name: "agent_browser_eval", arguments: { script, timeoutMs: 3_000 } })) : null;
     if (refusal) return { isError: true, content: [{ type: "text", text: refusal }] };
     const afterClaim = method === "tools/call" ? this.#afterClaim : undefined;
     const dispatch = afterClaim ? () => {
@@ -306,11 +304,6 @@ export class RuntimeRouter {
 type OpenOptions = Parameters<BrowserLive["open"]>[0];
 type SessionSpec = { session: string; spec: { command: string; args?: readonly string[] } };
 
-function endUnstartedView(res: OpenOptions["res"], message: string): void {
-  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-  res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message })}\n\n`);
-}
-
 /**
  * BrowserLive's API: a viewer of a new-engine session gets the v1 adapter, every other the agent-browser one. The v2
  * stream, its file pickers and its downloads exist on the new engine only.
@@ -324,15 +317,7 @@ export class LiveRouter {
     this.#chrome = chrome;
   }
 
-  async open({ personsOwn, ...options }: OpenOptions & { personsOwn: boolean }): Promise<void> {
-    if (personsOwn) {
-      const target = relayTarget({ command: options.spec.command, env: { ...options.spec.env } }, options.session);
-      const botIsThere = async () => await relayPorts.attachedPort(target) !== null;
-      if (!await botIsThere()) return endUnstartedView(options.res, "The bot isn't working in this browser now.");
-      if (options.res.destroyed) return;
-      const endOnceBotLeft = setInterval(() => void botIsThere().then((there) => { if (!there) this.#old.closeForSession(options.session); }), BOT_LEFT_CHECK_MS);
-      options.res.once("close", () => clearInterval(endOnceBotLeft));
-    }
+  async open(options: OpenOptions): Promise<void> {
     if (chromeTarget(options.session, options.spec)) {
       const { spec: _spec, ...rest } = options;
       return this.#chrome.live.open(rest);

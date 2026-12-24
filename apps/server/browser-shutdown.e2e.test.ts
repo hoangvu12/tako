@@ -89,8 +89,6 @@ async function browserTurnThenQuit(config: Record<string, unknown> = {}, browser
   await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots
     .find((item: { id: string }) => item.id === bot.id)?.busy, { timeout: 20_000 }).toBe(false);
   const session = browserProfile ?? `bot-${bot.id}`;
-  // The person's Chrome has no saved state of dusk bot's to prepare, so a turn on
-  // My Chrome runs no engine command of its own; every other browser does.
   const turnCommands = fixture.commands();
   // The bot's browser is open when the person quits.
   fixture.run(session);
@@ -109,42 +107,6 @@ describe.skipIf(process.platform === "win32")("closing the browsers at shutdown"
     expect(turnCommands.some((line) => line.startsWith(`${session} `))).toBe(true);
     expect(commands).toContain(`${session} close`);
     expect(stillRunning).toBe(false);
-  }, 60_000);
-
-  it("leaves the person's Chrome running for a profile set to My Chrome", async () => {
-    const { session, turnCommands, commands, stillRunning } = await browserTurnThenQuit({
-      browserEngine: { attachCdpUrl: "9222" },
-      browserProfiles: [{ id: "profile-mine", name: "Mine", browser: "chrome" }],
-    }, "profile-mine");
-    expect(turnCommands.filter((line) => line.startsWith(`${session} `))).toEqual([]);
-    expect(commands).not.toContain(`${session} close`);
-    expect(stillRunning).toBe(true);
-  }, 60_000);
-
-  it("keeps a built-in profile on its own browser even when a Chrome address is configured", async () => {
-    const { session, turnCommands, commands } = await browserTurnThenQuit({ browserEngine: { attachCdpUrl: "9222" } });
-    expect(turnCommands.some((line) => line.startsWith(`${session} `))).toBe(true);
-    expect(commands).toContain(`${session} close`);
-  }, 60_000);
-
-  it("closes a profile's built-in browser, saving its logins, when the profile switches to My Chrome", async () => {
-    const work = { id: "profile-work", name: "Work" };
-    const { session } = await browserTurnThenQuit({ browserProfiles: [work] }, "profile-work", async (api, fixture) => {
-      appendFileSync(fixture.log, "--- switch\n");
-      const switched = await api("PATCH", "/api/config", { browserProfiles: [{ ...work, browser: "chrome" }], expectedBrowserProfiles: [work] });
-      expect(switched.status).toBe(200);
-      expect(switched.body.browserProfiles).toEqual([{ ...work, browser: "chrome" }]);
-      await expect.poll(() => readFileSync(fixture.log, "utf8").split("--- switch\n")[1]?.split("\n"), { timeout: 10_000 }).toContain("profile-work close");
-      await expect.poll(() => existsSync(join(fixture.home, "running", "profile-work"))).toBe(false);
-      fixture.run("profile-work");
-      // The list the person saw carries the choice, so switching back is not
-      // mistaken for another window's edit.
-      const back = await api("PATCH", "/api/config", { browserProfiles: [work], expectedBrowserProfiles: [{ ...work, browser: "chrome" }] });
-      expect(back.status).toBe(200);
-      expect(back.body.browserProfiles).toEqual([work]);
-      await expect.poll(() => readFileSync(fixture.log, "utf8").split("--- switch\n")[1]?.split("\n").filter((line) => line === "profile-work close").length, { timeout: 10_000 }).toBe(2);
-    });
-    expect(session).toBe("profile-work");
   }, 60_000);
 
   it("closes the browsers a crashed server left when it starts again", async () => {

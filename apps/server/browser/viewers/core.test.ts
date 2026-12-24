@@ -9,7 +9,7 @@ import type { HoldLimits } from "../hold.ts";
 import { FakeBackend, FakeChrome, type FakeDocument } from "../testing/fake-chrome.ts";
 import { personUrl } from "../dispatch.ts";
 import { ACK_PACE_MS, SETTLE_MS, type ViewerOutput } from "./core.ts";
-import { fillPage, MIN_WINDOW_WIDTH, requestedSize, UNATTACHED_VIEWPORT, viewportFor } from "./viewport.ts";
+import { fillPage, requestedSize, UNATTACHED_VIEWPORT } from "./viewport.ts";
 
 const folders: string[] = [];
 const services: BrowserService[] = [];
@@ -115,7 +115,7 @@ describe("the page fills the panel", () => {
     await until(() => chrome().viewport, same({ width: 1280, height: 960 }));
   });
 
-  it("never makes a window larger than its screen: a filled panel keeps its shape, emulated past the screen, a set size its width", async () => {
+  it("never makes a window larger than its screen: a filled panel keeps its shape, emulated past the screen", async () => {
     const { watch, chrome, page } = await setup({ pageLimit: { width: 1440, height: 757 } });
     expect(chrome().viewport).toEqual({ width: 1211, height: 757 });
     const { viewer, outputs } = await watch({ size: { width: 1600, height: 1000 } });
@@ -127,30 +127,7 @@ describe("the page fills the panel", () => {
     await viewer.input({ type: "resize", width: 2000, height: 800 });
     expect(chrome().viewport).toEqual({ width: 1440, height: 576 });
     expect(page().emulated).toBeNull();
-    await viewer.input({ type: "takeControl" });
-    await viewer.input({ type: "viewport", setting: { mode: "preset", preset: "tablet" } });
-    expect(chrome().viewport).toEqual({ width: 820, height: 757 });
-    await viewer.input({ type: "viewport", setting: { mode: "preset", preset: "phone" } });
-    expect(chrome().viewport).toEqual({ width: MIN_WINDOW_WIDTH, height: 757 });
-    expect(chrome().sentTo(page())).toContainEqual(expect.objectContaining({ method: "Emulation.setDeviceMetricsOverride", params: expect.objectContaining({ width: 390, height: 757 }) }));
-    expect(outputs.filter((output) => output.type === "viewport").at(-1)).toMatchObject({ width: 390, height: 757 });
     expect(chrome().window.height).toBeLessThanOrEqual(757 + 143);
-  });
-
-  it("resizes the real window, so a page narrower than any window comes from a preset only, emulated", async () => {
-    const { watch, chrome, page } = await setup();
-    const { viewer } = await watch({ size: { width: 1600, height: 1000 } });
-    expect(chrome().sentTo(page()).some((sent) => sent.method === "Emulation.setDeviceMetricsOverride")).toBe(false);
-    await viewer.input({ type: "takeControl" });
-    await viewer.input({ type: "viewport", setting: { mode: "preset", preset: "tablet" } });
-    expect(chrome().viewport).toEqual({ width: 820, height: 1180 });
-    await viewer.input({ type: "viewport", setting: { mode: "preset", preset: "phone" } });
-    expect(chrome().viewport).toEqual({ width: MIN_WINDOW_WIDTH, height: 844 });
-    expect(chrome().sentTo(page())).toContainEqual(expect.objectContaining({ method: "Emulation.setDeviceMetricsOverride", params: expect.objectContaining({ width: 390, height: 844, deviceScaleFactor: 2, mobile: false }) }));
-    await viewer.input({ type: "viewport", setting: { mode: "fill" } });
-    expect(chrome().viewport).toEqual({ width: 1600, height: 1000 });
-    expect(chrome().sentTo(page()).some((sent) => sent.method === "Emulation.clearDeviceMetricsOverride")).toBe(true);
-    expect(viewportFor({ mode: "preset", preset: "phone", landscape: true }, null)).toEqual({ width: 844, height: 390 });
   });
 
   it("ends a drag on a still of the final size, though Chromium sends no frame for it", async () => {
@@ -185,20 +162,18 @@ describe("the page fills the panel", () => {
     expect(outputs.filter((output) => output.type === "viewport").at(-1)).toMatchObject({ width: 1376, height: 701 });
   });
 
-  it("emulates a page narrower than any window on a tab that opens later too", async () => {
-    const { watch, chrome, call } = await setup();
-    const { viewer } = await watch();
-    await viewer.input({ type: "takeControl" });
-    await viewer.input({ type: "viewport", setting: { mode: "preset", preset: "phone" } });
-    await viewer.input({ type: "releaseControl" });
+  it("emulates a page taller than the screen on tabs that open later too, the bot's and the page's own, and leaves the window alone", async () => {
+    const { watch, chrome, call } = await setup({ pageLimit: { width: 1440, height: 757 } });
+    await watch({ size: { width: 400, height: 750 } });
     expect((await call("agent_browser_tabs", { action: "new" })).isError).toBeUndefined();
     const opened = [...chrome().pages.values()].at(-1)!;
-    await until(() => opened.emulated ?? null, same({ width: 390, height: 844 }));
+    await until(() => opened.emulated ?? null, same({ width: 1280, height: 2400 }));
+    const popup = chrome().popup(opened, "https://example.net/");
+    await until(() => popup.emulated ?? null, same({ width: 1280, height: 2400 }));
     const resizes = () => chrome().sent.filter((sent) => sent.method === "Browser.setWindowBounds").length;
     const before = resizes();
     expect((await call("agent_browser_tabs", { action: "switch", tab: "t1" })).isError).toBeUndefined();
     expect(resizes()).toBe(before);
-    expect(chrome().window.width).toBe(MIN_WINDOW_WIDTH);
   });
 });
 
@@ -491,82 +466,20 @@ describe("what the panel shows besides the page", () => {
     expect(second.outputs).toContainEqual({ type: "fileChooserClosed", id: reoffered!.id });
   });
 
-  it("zooms as Chrome does: the page lays out in fewer CSS pixels drawn larger, and the window keeps its size", async () => {
-    const { watch, chrome, page } = await setup();
-    const { viewer, outputs } = await watch({ size: { width: 1600, height: 1000 } });
-    await viewer.input({ type: "takeControl" });
-    await viewer.input({ type: "zoom", factor: 1.25 });
-    expect(chrome().viewport).toEqual({ width: 1600, height: 1000 });
-    expect(chrome().sentTo(page())).toContainEqual(expect.objectContaining({ method: "Emulation.setDeviceMetricsOverride", params: { width: 1280, height: 800, deviceScaleFactor: 2.5, mobile: false } }));
-    expect(outputs.at(-2)).toEqual({ type: "viewport", width: 1280, height: 800, setting: { mode: "fill" }, zoom: 1.25 });
-    await viewer.input({ type: "zoom", factor: 9 });
-    expect(outputs.filter((output) => output.type === "viewport").at(-1)).toMatchObject({ width: 320, height: 200, zoom: 5 });
-    await viewer.input({ type: "zoom", factor: 1 });
-    expect(chrome().sentTo(page()).at(-1)?.method).not.toBe("Emulation.setDeviceMetricsOverride");
-    expect(outputs.filter((output) => output.type === "viewport").at(-1)).toMatchObject({ width: 1600, height: 1000, zoom: 1 });
-  });
-
-  it("zooms the tabs that open later too, the person's and the page's own, so input still maps onto them", async () => {
-    const { watch, chrome, page } = await setup();
-    const { viewer, outputs } = await watch({ size: { width: 1600, height: 1000 } });
-    await viewer.input({ type: "takeControl" });
-    await viewer.input({ type: "zoom", factor: 1.25 });
-    const zoomed = { method: "Emulation.setDeviceMetricsOverride", params: { width: 1280, height: 800, deviceScaleFactor: 2.5, mobile: false } };
-    await viewer.input({ type: "tabNew", url: "https://example.org/" });
-    await sleep(30);
-    const added = page();
-    expect(chrome().sentTo(added)).toContainEqual(expect.objectContaining(zoomed));
-    const popup = chrome().popup(added, "https://example.net/");
-    await sleep(30);
-    expect(chrome().sentTo(popup)).toContainEqual(expect.objectContaining(zoomed));
-    expect(outputs.filter((output) => output.type === "viewport").at(-1)).toMatchObject({ width: 1280, height: 800, zoom: 1.25 });
-  });
-
-  it("keeps a zoom applied while a scaled still is being taken, which Chrome would otherwise undo when it ends", async () => {
-    const { service, target, watch, chrome, page } = await setup();
-    const panel = await watch({ size: { width: 1500, height: 900 }, maxWidth: 3000, maxHeight: 1800 });
-    await panel.viewer.input({ type: "takeControl" });
-    const pip = await service.attachViewer(target, { owner: "local-owner", canOperate: false, maxWidth: 1280, maxHeight: 1280 }, (output) => {
+  it("keeps a size applied while a scaled still is being taken, which Chrome would otherwise undo when it ends", async () => {
+    const { service, target, watch, chrome, page } = await setup({ pageLimit: { width: 1440, height: 757 } });
+    const panel = await watch({ size: { width: 1200, height: 750 }, maxWidth: 3000, maxHeight: 1800 });
+    const small = await service.attachViewer(target, { owner: "local-owner", canOperate: false, maxWidth: 1280, maxHeight: 1280 }, (output) => {
       if (output.type === "frame") output.ack();
     });
     chrome().delay = (method) => (method === "Page.captureScreenshot" ? 150 : 0);
     const clipped = () => chrome().sent.filter((sent) => sent.method === "Page.captureScreenshot" && sent.params.clip).length;
     const before = clipped();
-    const still = pip.pushStill();
+    const still = small.pushStill();
     await until(clipped, (count) => count > before);
-    await panel.viewer.input({ type: "zoom", factor: 1.5 });
+    await panel.viewer.input({ type: "resize", width: 400, height: 750 });
     await still;
-    expect(page().emulated).toEqual({ width: 1000, height: 600 });
-  });
-
-  it("sizes a still by the zoom the page is drawn at, not by one still being applied", async () => {
-    const { watch, chrome } = await setup();
-    const panel = await watch({ size: { width: 1500, height: 900 }, maxWidth: 3000, maxHeight: 1800 });
-    await panel.viewer.input({ type: "takeControl" });
-    chrome().delay = (method) => (method === "Emulation.setDeviceMetricsOverride" ? 150 : 0);
-    const zooming = panel.viewer.input({ type: "zoom", factor: 1.5 });
-    await until(() => chrome().sent.some((sent) => sent.method === "Emulation.setDeviceMetricsOverride"), Boolean);
-    const clipped = () => chrome().sent.filter((sent) => sent.method === "Page.captureScreenshot" && sent.params.clip).length;
-    const before = clipped();
-    await panel.viewer.pushStill();
-    expect(clipped()).toBe(before);
-    await zooming;
-  });
-
-  it("leaves a zoomed tab's window alone when the bot brings that tab back to the front", async () => {
-    const { watch, chrome, call } = await setup();
-    const { viewer } = await watch({ size: { width: 1600, height: 1000 } });
-    await viewer.input({ type: "takeControl" });
-    await viewer.input({ type: "zoom", factor: 1.25 });
-    await viewer.input({ type: "releaseControl" });
-    expect((await call("agent_browser_tabs", { action: "new" })).isError).toBeUndefined();
-    const opened = [...chrome().pages.values()].at(-1)!;
-    await until(() => opened.emulated ?? null, same({ width: 1280, height: 800 }));
-    const resizes = () => chrome().sent.filter((sent) => sent.method === "Browser.setWindowBounds").length;
-    const before = resizes();
-    expect((await call("agent_browser_tabs", { action: "switch", tab: "t1" })).isError).toBeUndefined();
-    expect(resizes()).toBe(before);
-    expect(chrome().viewport).toEqual({ width: 1600, height: 1000 });
+    expect(page().emulated).toEqual({ width: 1280, height: 2400 });
   });
 
   it("shows a page's dialog only to the person holding the browser while someone holds it", async () => {
@@ -579,13 +492,6 @@ describe("what the panel shows besides the page", () => {
     const control = (outputs: ViewerOutput[]) => outputs.filter((output) => output.type === "control").at(-1);
     expect(control(holder.outputs)).toMatchObject({ controller: "you", dialog: { type: "alert", message: "Your one-time code is 918273" } });
     expect(control(other.outputs)).toMatchObject({ controller: "another-viewer", dialog: null });
-  });
-
-  it("refuses a zoom from a viewer that does not hold the browser", async () => {
-    const { watch, chrome, page } = await setup();
-    const { viewer } = await watch({ size: { width: 1600, height: 1000 } });
-    await viewer.input({ type: "zoom", factor: 2 });
-    expect(chrome().sentTo(page()).some((sent) => sent.method === "Emulation.setDeviceMetricsOverride")).toBe(false);
   });
 
   it("tells viewers where the tab in front is, whether it loads, and where its history goes", async () => {

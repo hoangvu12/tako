@@ -101,19 +101,13 @@ suite("viewers of the new browser on real Chrome", () => {
     await until(() => pageSize(target), same([1280, 800, 2]));
   }, hostTimeout(90_000));
 
-  it("follows the viewer that asked last, and a preset narrower than any window is emulated", async () => {
+  it("follows the viewer that asked last", async () => {
     const target = await opened();
     const first = await watch(target, { size: { width: 1000, height: 700 } });
     const second = await watch(target, { size: { width: 1400, height: 900 } });
     await until(() => pageSize(target), same([1400, 900, 2]));
     await first.viewer.input({ type: "resize", width: 900, height: 600 });
     await until(() => pageSize(target), same([1280, 853, 2]));
-    await second.viewer.input({ type: "takeControl" });
-    await second.viewer.input({ type: "viewport", setting: { mode: "preset", preset: "phone" } });
-    await until(() => pageSize(target), same([390, 844, 2]));
-    await second.viewer.input({ type: "viewport", setting: { mode: "fill" } });
-    await until(() => pageSize(target), same([1280, 853, 2]));
-    await second.viewer.input({ type: "releaseControl" });
     await first.viewer.close();
     await second.viewer.close();
   }, hostTimeout(90_000));
@@ -261,10 +255,6 @@ suite("a bot's browser on a laptop's screen", () => {
       await showsWithin(fits({ width: 1600, height: 1000 }));
       await viewer.input({ type: "resize", width: 3000, height: 1800 });
       await showsWithin(fits({ width: 3000, height: 1800 }));
-      await viewer.input({ type: "takeControl" });
-      await viewer.input({ type: "viewport", setting: { mode: "preset", preset: "tablet" } });
-      await showsWithin({ width: 820, height: pageLimit(screen).height });
-      await viewer.input({ type: "releaseControl" });
       await viewer.close();
     } finally {
       await real.close();

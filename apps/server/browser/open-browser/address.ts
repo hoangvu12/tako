@@ -61,3 +61,7 @@ export function botOf(path: string, secret: string): { id: string; name: string 
   const right = Buffer.from(keyOf(secret, id));
   return given.length === right.length && timingSafeEqual(given, right) ? { id: decodeURIComponent(id), name: decodeURIComponent(name) } : null;
 }
+
+export async function endRelay({ port, secret }: OpenBrowser): Promise<void> {
+  await fetch(`http://127.0.0.1:${port}/`, { method: "DELETE", headers: { authorization: secret }, signal: AbortSignal.timeout(2000) }).catch(() => {});
+}

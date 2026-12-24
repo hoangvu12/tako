@@ -37,7 +37,6 @@ const mutations = [
   { type: "takeControl" },
   { type: "releaseControl" },
   { type: "dialog", accept: true },
-  { type: "viewport", setting: { mode: "fill" } },
   { type: "selectChoose", id: "list", index: 1 },
 ];
 
@@ -115,7 +114,7 @@ async function serve({ attach, current = () => true, download, close }: {
       },
       download: (_browser, id) => download?.(id),
     },
-    browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "dusk-cdp", args: ["bot:pepper"], env: {} }, personsOwn: false } : { status: 404, error: "no such bot" }),
+    browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "dusk-cdp", args: ["bot:pepper"], env: {} } } : { status: 404, error: "no such bot" }),
     authorize: async () => null,
     current,
     ...(close ? { close } : {}),
@@ -170,7 +169,7 @@ describe("the v2 stream", () => {
     const acked = withResolvers();
     const fixture = await serve({
       attach: async (_options, push) => {
-        push({ type: "viewport", width: 1280, height: 800, setting: { mode: "fill" }, zoom: 1 });
+        push({ type: "viewport", width: 1280, height: 800 });
         push({ type: "frame", data: FRAME, metadata: METADATA, still: false, ack: () => acked.resolve() });
         return { id: "viewer", input: async (message: unknown) => { fixture.inputs.push(message); }, close: async () => {} } as unknown as Viewer;
       },
@@ -198,7 +197,7 @@ describe("the v2 stream", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     socket.close();
     expect(frames).toEqual([new Uint8Array(FRAME)]);
-    expect(texts).toEqual([{ type: "viewport", width: 1280, height: 800, setting: { mode: "fill" }, zoom: 1 }]);
+    expect(texts).toEqual([{ type: "viewport", width: 1280, height: 800 }]);
     expect(fixture.inputs).toEqual(interactive ? [...mutations, null] : []);
     expect(fixture.attachments).toEqual([{
       owner: "local-owner", person: "local-owner", canOperate: interactive, maxWidth: 1280, maxHeight: 800, quality: 70, pace: "hi", authPrompts: true, pagePopups: true,

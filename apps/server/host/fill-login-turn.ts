@@ -35,7 +35,6 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
   /** Continues this request in the bot's own browser once the turn ends; false when this turn cannot move. */
   moveToBrowser(turn: Turn): boolean;
   /** The bot's browser profile is the person's own Chrome. */
-  myChrome(bot: BotRecord): boolean;
   /** Null while the browser engine is not installed. */
   target(bot: BotRecord, threadId: string): Promise<{ session: string; spec: Spec; env: NodeJS.ProcessEnv } | null>;
   claim(turn: Turn, resource: string): boolean;
@@ -54,10 +53,12 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
 }
 
 const ONLY_IN_BROWSER = "fill_login types a password only into a page of your own browser, where Tako checks the page's site first";
+const ON_THEIR_COMPUTER = "fill_login doesn't work on the person's own computer. In their browser there they are often signed in already: open the site and look. If it asks for a sign-in, call request_sign_in and ask them to sign in in your tab.";
 
 export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDeps<T>) {
   // Security: on a screen the server cannot prove which site a focused box belongs to, so a secret is never typed there.
   async function elsewhere(bot: BotRecord, turn: Turn, place: Surface | null): Promise<Answer> {
+    if (place === "local") return { ok: false, text: ON_THEIR_COMPUTER };
     const current = deps.current(bot, turn.threadId);
     const where = place ? surfaceLabel(place) : null;
     const notHere = where ? `; it never types one on the screen of ${where}` : "";
@@ -76,8 +77,7 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     if (!deps.moveToBrowser(turn)) {
       return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}, and this run cannot move to your browser. ${signIn}` };
     }
-    const chrome = deps.myChrome(current) ? ", which is the person's own Chrome (My Chrome), signed in as them" : "";
-    return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}. Tako is moving this conversation to your own browser${chrome}. End this turn now without using the screen tools: the request continues there with your browser tools. Open the site's sign-in page in that browser, then call fill_login.` };
+    return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}. Tako is moving this conversation to your own browser. End this turn now without using the screen tools: the request continues there with your browser tools. Open the site's sign-in page in that browser, then call fill_login.` };
   }
 
   // a clear "wrong password" or refused code removes a saved login; an unclear refusal marks it once; a temporary one does nothing
