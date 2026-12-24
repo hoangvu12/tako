@@ -592,6 +592,24 @@ describe("lifecycle", () => {
     expect((await failure(long)).error.code).toBe("cancelled");
   });
 
+  it("cancels the running statement and the ones queued behind it when it closes", async () => {
+    const db = await engine().forBot("closed-with-queue");
+    const long = failure(db.run(LONG_QUERY, panel));
+    const queued = failure(db.run("SELECT 7", panel));
+    await db.run("SELECT 1", bot);
+    await db.close();
+    expect((await long).error.code).toBe("cancelled");
+    expect((await queued).error.code).toBe("cancelled");
+  });
+
+  it("cancels a first statement when the database closes in the same moment, and stays closed", async () => {
+    const db = await engine().forBot("closed-at-once");
+    const first = failure(db.run("SELECT 1", bot));
+    await db.close();
+    expect((await first).error.code).toBe("cancelled");
+    expect((db as unknown as { isOpen: boolean }).isOpen).toBe(false);
+  });
+
   it("deletes a bot's database, its WAL and its spill directory", async () => {
     const e = engine();
     const db = await e.forBot("doomed");
