@@ -134,8 +134,6 @@ function missingTableName(message: string): string | null {
 
 type InterruptCause = "timeout" | "cancelled";
 
-type RunState = { interrupted: InterruptCause | null; retry?: NodeJS.Timeout };
-
 function failureFrom(error: unknown, sql: string, interrupted: InterruptCause | null, timeoutMs: number): DataFailure {
   if (error instanceof DataFailure) return error;
   const message = error instanceof Error ? error.message : String(error);
@@ -150,7 +148,7 @@ function failureFrom(error: unknown, sql: string, interrupted: InterruptCause | 
 
 export class Lane {
   private queue: Promise<unknown> = Promise.resolve();
-  private running: RunState | null = null;
+  private interruptRunning: ((cause: InterruptCause) => void) | null = null;
 
   readonly connection: DuckDB.DuckDBConnection;
   constructor(connection: DuckDB.DuckDBConnection) { this.connection = connection; }
@@ -164,25 +162,14 @@ export class Lane {
   private async execute<T>(sql: string, options: { timeoutMs?: number; signal?: AbortSignal }, work: (connection: DuckDB.DuckDBConnection) => Promise<T>): Promise<T> {
     const timeoutMs = options.timeoutMs ?? DATA_LIMITS.sqlTimeoutMs;
     if (options.signal?.aborted) throw new DataFailure({ code: "cancelled", message: "Cancelled before it ran.", sql });
-    const state: RunState = { interrupted: null };
-    const deadline = Date.now() + timeoutMs;
-    this.running = state;
-    // DuckDB honours an interrupt only once its statement is dispatched, so a cause keeps re-delivering
-    // until the statement settles: one that lands first is not lost, and no cause blocks the next.
+    const state: { interrupted: InterruptCause | null; retry?: NodeJS.Timeout } = { interrupted: null };
+    // DuckDB honours an interrupt only once its statement is dispatched.
     const interrupt = (cause: InterruptCause) => {
       state.interrupted ??= cause;
       this.connection.interrupt();
-      if (state.retry || Date.now() >= deadline) return;
-      const retry = setInterval(() => {
-        if (Date.now() >= deadline) {
-          clearInterval(retry);
-          state.retry = undefined;
-          return;
-        }
-        this.connection.interrupt();
-      }, INTERRUPT_DELIVERY_MS);
-      state.retry = retry;
+      state.retry ??= setInterval(() => this.connection.interrupt(), INTERRUPT_DELIVERY_MS);
     };
+    this.interruptRunning = interrupt;
     const timer = setTimeout(() => interrupt("timeout"), timeoutMs);
     const onAbort = () => interrupt("cancelled");
     options.signal?.addEventListener("abort", onAbort, { once: true });
@@ -192,16 +179,14 @@ export class Lane {
       throw failureFrom(error, sql, state.interrupted, timeoutMs);
     } finally {
       clearTimeout(timer);
-      if (state.retry) clearInterval(state.retry);
+      clearInterval(state.retry);
       options.signal?.removeEventListener("abort", onAbort);
-      this.running = null;
+      this.interruptRunning = null;
     }
   }
 
   interrupt(): void {
-    if (!this.running) return;
-    this.running.interrupted ??= "cancelled";
-    this.connection.interrupt();
+    this.interruptRunning?.("cancelled");
   }
 }
 

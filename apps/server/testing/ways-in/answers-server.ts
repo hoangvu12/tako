@@ -5,12 +5,7 @@ export const API_ANSWERS = answers(
   [action("storage.clean-chat"), [String.raw`ANY /api/storage/bot-files/([\w-]+)/([\w-]+)`]],
   [person({ spot: "phone-notifications" }, "the test is for the phone in the person's hand"), ["POST /api/mobile/push/test"]],
   [no("a developer tool; the installed app has no button for it"), ["POST /api/start-fresh"]],
-  [no("a log that is only read; no page shows it"), each(String.raw`
-    GET /api/admin-activity
-    GET /api/admin-activity.csv
-    GET /api/bots/([\w-]+)/activity
-    GET /api/decisions
-    GET /api/decisions.csv`)],
+  [no("a log that is only read; no page shows it"), ["GET /api/decisions"]],
   [action("bot-job.stop"), [String.raw`ANY /api/bots/([\w-]+)/bot-jobs/([\w-]+)/stop`]],
   [action("notification.read"), [String.raw`ANY /api/notifications/([\w-]+)/read`]],
   [action("notification.read-all"), ["ANY /api/notifications/read-all"]],
@@ -214,8 +209,6 @@ export const API_ANSWERS = answers(
     POST /api/app-tokens/accounts/([a-f0-9]{16})
     POST /api/app-tokens/device/([a-f0-9]{32})
     POST /api/attachments/([\w.-]+)
-    POST /api/bots/([\w-]+)(?:/model)?
-    POST /api/bots/([\w-]+)(?:/profile)?
     POST /api/bots/([\w-]+)/browser/live
     POST /api/bots/([\w-]+)/computer/exec
     POST /api/bots/([\w-]+)/connector-cards/([\w-]+)/status

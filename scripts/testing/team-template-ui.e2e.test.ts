@@ -69,7 +69,7 @@ describe("additive template imports in the real renderer", () => {
       await openTemplatesWhenFree(ui);
       await click("Import");
       if (source === "github") {
-        await ui("type", "--name", "GitHub team URL", "--text", "github.com/fixture/sales-crew");
+        await ui("type", "--name", "Template link", "--text", "github.com/fixture/sales-crew");
         await expect.poll(snapshot, { timeout: 10_000 }).toContain('button "Load"');
         await click("Load");
       } else {

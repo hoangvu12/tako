@@ -3,7 +3,6 @@ import "./engine-guard.ts"; import "./system-proxy.ts";import { aliasLegacyCooki
 import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, realpathSync, rmSync } from "node:fs";
 import { homedir, hostname } from "node:os";
@@ -183,7 +182,6 @@ import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type
 import { createTraceRecorder } from "./usage-trace/recorder.ts";
 import { ledgerCost } from "./model-prices.ts";
 import type { RequestAuth } from "./request-auth.ts";
-import { adminAuditPlan } from "./admin-audit-plan.ts"; import { createAdminAudit } from "./host/admin-audit-rows.ts";
 import { onKeyRejectionChange } from "./key-rejections.ts";
 import { cliProbeEnvironment, testCliBinary } from "./cli-probe.ts";
 import { buildNoticeNotification, buildNotification, type Notification } from "./notify.ts";
@@ -474,13 +472,6 @@ import {
 } from "./request-auth.ts";
 import { cookieMaxAgeSeconds, formatPairingCode, SessionRegistry, type Scope, type SessionRecord } from "./sessions.ts";
 import { ThreadStarters } from "./thread-starters.ts";
-import {
-  appendAdminAction,
-  configChangeRows,
-  flushAdminActivity,
-  pruneAdminActivity,
-  type AdminActor,
-} from "./admin-activity.ts";
 import {
   frameForMember,
   memberBody, memberFramePayload,
@@ -911,53 +902,12 @@ function memberFrameContext(visible: VisibleSet): FrameContext {
   };
 }
 
-function adminActivityRecording(): boolean {
+function othersHaveChatAccess(): boolean {
   if (DESKTOP_MANAGED) return false;
   const chatOnly = (scopes: readonly string[]) => !scopes.includes("admin");
   return sessions.list().some((session) => chatOnly(session.scopes)) ||
     sessions.openPairings().some((pairing) => chatOnly(pairing.scopes));
 }
-
-function adminActorFor(auth: RequestAuth, req: IncomingMessage): AdminActor {
-  if (auth.kind === "loopback" && auth.trust !== "service" &&
-    (req.headers["x-dusk-cli"] === "1" || req.headers["x-dusk-cli-owner"] !== undefined)) return { kind: "cli" };
-  return decisionActorFor(auth);
-}
-
-const adminActorScope = new AsyncLocalStorage<{ actor: AdminActor; sharedAtStart: boolean } | null>();
-onConfigSaved((before, after) => {
-  const scope = adminActorScope.getStore();
-  if (!scope || DESKTOP_MANAGED) return;
-  if (!scope.sharedAtStart && !adminActivityRecording()) return;
-  for (const row of configChangeRows(before, after)) appendAdminAction(DATA_DIR, { ...row, actor: scope.actor });
-});
-
-/** Each row compares only what this request named or created, so another admin's concurrent change is not attributed here. */
-function beginAdminAudit(req: IncomingMessage, res: ServerResponse, method: string, path: string, auth: RequestAuth): void {
-  const plan = DESKTOP_MANAGED ? null : adminAuditPlan(method, path);
-  const actor = plan ? adminActorFor(auth, req) : null;
-  const sharedAtStart = plan ? adminActivityRecording() : false;
-  // Set for every request, so a kept-alive connection never inherits one.
-  adminActorScope.enterWith(plan?.config && actor ? { actor, sharedAtStart } : null);
-  if (!plan || !actor) return;
-  const before = {
-    bot: adminAudit.bot(plan.botId ?? plan.deletesBot),
-    botName: store.bot(plan.botId ?? plan.deletesBot ?? "")?.name,
-    hook: adminAudit.hook(plan.webhookId),
-    session: plan.sessionId ? sessions.list().find((session) => session.id === plan.sessionId) : undefined,
-  };
-  let answered: unknown;
-  if (plan.createsBots || plan.createsWebhook || plan.pairing) onJsonBody(res, (body) => (answered = body));
-  res.once("finish", () => {
-    if (res.statusCode >= 400 || (!sharedAtStart && !adminActivityRecording())) return;
-    try {
-      for (const row of adminAudit.rows(plan, req, path, before, answered)) appendAdminAction(DATA_DIR, { ...row, actor });
-    } catch (error) {
-      console.warn(`admin activity: could not record ${method} ${path}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  });
-}
-
 
 const spend = createSpend({ dataDir: DATA_DIR, onHit: (hit) => routineGuard.capHit(hit), onSpike: (hit) => routineGuard.spike(hit) }); let routineGone = (_id: string) => {};const routineGuard = createRoutineGuard({ dataDir: DATA_DIR, routine: (id) => routines?.listRoutines().find((one) => one.id === id), runs: () => routines?.listRuns() ?? [], pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, recheck: (id, at) => void routines?.deferNextRun(id, at, true), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), spendOver: (botId, routineId) => spend.over(botId, routineId), allowanceHeld: (run, language) => routineHost.allowanceHeld(run, language), signedOut: (run) => (run.threadId ? signedOutApps(store.messagesFor(run.threadId), run) : []), resume: (id) => { try { routines?.update(id, { enabled: true }); } catch (error) { console.error(`routines: could not resume ${id}: ${error instanceof Error ? error.message : String(error)}`); } },
   reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: toolkitName(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, readApp: (...asked) => appsHost.readChosen(...asked), workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.DUSK_PROBE_LOOPBACK_ORIGIN });
@@ -2429,7 +2379,6 @@ const store = new Store(
 );
 let leavingBots: () => MovingBot[] = () => []; const movingBots = createMovingBots({ bots: () => store.bots, leaving: () => leavingBots(), botOfThread: (threadId) => store.botByThread(threadId)?.id,
   botOfAutomation: (subject, id) => (subject === "routine" ? routines?.listRoutines() : subject === "run" ? routines?.listRuns() : subject === "wait" ? botWaits.all() : webhooks.list())?.find((one) => one.id === id)?.botId });
-const adminAudit = createAdminAudit({ store, sessions, webhooks: () => webhooks.list() });
 const outsideLineage = createOutsideLineage({
   home: false, solo: () => false, store,
   confinedNow: (threadId) => guestDrivenTurns.has(threadId), activeRun: activeRoutineRunForThread,
@@ -8761,7 +8710,7 @@ const webhooks = new WebhookManager({
     if (!forceNew && trigger.resultsThreadId && store.taskByThread(trigger.botId, trigger.resultsThreadId)) return trigger.resultsThreadId;
     return store.createTask(trigger.botId, "Updates", false, undefined, undefined, undefined, undefined, undefined, false, true)?.threadId;
   } }); routineGone = (routineId) => { const linked = webhooks.forRoutine(routineId); if (linked) webhooks.remove(linked.id); };
-const webhookRequests = new WebhookRequestService({ store, webhooks, botName: (botId) => store.bot(botId)?.name ?? "the bot" }); const botApi = createBotApiHost({ store, startTurn, threadBusy, canStart: (botId, threadId) => { movingBots.assertStays(botId); return canAdmitDirectTurn(botId, threadId); }, canConfine: (botId) => registry.get(store.bot(botId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.guestTurns === "confined", discard: (botId, threadId) => { store.deleteTask(botId, threadId); }, hooksBaseUrl: () => webhookIngressStatus().baseUrl, manageRefusal: (auth, botId) => auth.scopes.includes("admin") ? null : refusalFor(store.bot(botId)?.name ?? "this bot", "edit"), claimRequest: () => workspaceMaintenance.request(), record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }) });
+const webhookRequests = new WebhookRequestService({ store, webhooks, botName: (botId) => store.bot(botId)?.name ?? "the bot" }); const botApi = createBotApiHost({ store, startTurn, threadBusy, canStart: (botId, threadId) => { movingBots.assertStays(botId); return canAdmitDirectTurn(botId, threadId); }, canConfine: (botId) => registry.get(store.bot(botId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.guestTurns === "confined", discard: (botId, threadId) => { store.deleteTask(botId, threadId); }, hooksBaseUrl: () => webhookIngressStatus().baseUrl, manageRefusal: (auth, botId) => auth.scopes.includes("admin") ? null : refusalFor(store.bot(botId)?.name ?? "this bot", "edit"), claimRequest: () => workspaceMaintenance.request() });
 const triggerInfo = createTriggerInfoHost({ store, webhooks, webhookBase: () => webhookIngressStatus().baseUrl, bots: () => store.bots, routineUsage: () => spend.routineUsage(), routines: () => routines!, timeZone: routineTimeZone });
 tieAutomationsToBots(store, { routines: routines!, webhooks, waits: botWaits }, (botId) => movedOut.get(botId) !== null);
 // before the freeze: a frozen copy is still its owner's to delete
@@ -9749,7 +9698,7 @@ const workspaceBackupAccess = {
     pause: () => { routines?.stop(); botWaits.stop(); awayGuard.stop(); watchdog.stop(); memoryUpkeep.pause(); },
     resume: () => { routines?.start(); botWaits.start(); awayGuard.start(); watchdog.start(); memoryUpkeep.resume(); },
     flush: async () => {
-      await Promise.all([flushAllProfileHistory(), flushAllMemoryJournals(), flushUsageLedger(DATA_DIR), flushDecisionLog(DATA_DIR), flushAdminActivity(DATA_DIR)]);
+      await Promise.all([flushAllProfileHistory(), flushAllMemoryJournals(), flushUsageLedger(DATA_DIR), flushDecisionLog(DATA_DIR)]);
       // Writers gated and work idle: release the WAL connection for a consistent snapshot; Store reopens it lazily.
       await closeMessageSearch();
       closeMessageDb();
@@ -9961,7 +9910,6 @@ const taskRoutes = createTaskRoutes({
   defaultSelection,
   defaultsPresetFor,
   packageImportDeps,
-  threadShown,
   personTimeZone: () => proactive.brief.timeZone(),
   scheduleWriter: () => {
     const writer = store.bots.filter((bot) => !bot.hidden).map((bot) => sideJobs.text("import-schedule", bot.id)).find(Boolean);
@@ -10144,7 +10092,7 @@ ROUTES.push(createComputerRoutes({
 ROUTES.push(createStatusRoutes({
   store, cfg, outboundCounts,
   staticDir: STATIC_DIR,
-  adminActivityRecording, configStatus, broadcast, threadShown,
+  configStatus, broadcast, threadShown,
   browserEngineInstall: browserInstallDeps.browserEngineInstall,
   browserEngineInstallError: browserInstallDeps.browserEngineInstallError,
   browserPart, sealer,
@@ -10240,7 +10188,7 @@ const liveCalls = new LiveCallController({
   },
   broadcast: (frame) => broadcast(frame, { adminOnly: true }),
   settings: () => liveCallSettings(cfg),
-  azureRefusal: (auth) => azureLiveCallRefusal(auth, { othersOnLoopback: adminActivityRecording() }),
+  azureRefusal: (auth) => azureLiveCallRefusal(auth, { othersOnLoopback: othersHaveChatAccess() }),
   createSession: ({ key, endpoint, sdp, botId, threadId, voice }) => createLiveSession({ key, endpoint, sdp, voice, bot: liveBotFor(botId), history: liveHistoryFrom(store.activePath(threadId)) }),
   openSocket: openLiveSocket,
   attachUrl: (sessionId, endpoint) => liveAttachUrl(sessionId, endpoint),
@@ -10422,7 +10370,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
     if (hidden) return json(res, 404, { error: hidden }); const refused = botAccess.accessRefusal(req, auth, method, path, visible); if (refused) return json(res, 403, { error: refused });
     // Every bot a member is sent (on a Team Cloud an admin's too) comes narrowed to what they may see once the request is done (memberBot).
     if (viewer.kind === "member" || visible.filtersThreads) onJsonBody(res, (body) => memberBody(body, visibleTo(viewer)));
-    beginAdminAudit(req, res, method, path, auth);
 
     if (method === "POST" && path === "/api/workspace-backup/restore" && teamComputers.list().some(computer => computer.section !== null)) {
       return json(res, 409, { error: "Unassign team computers before restoring a workspace; restored team names must not gain access to existing desktops" });
@@ -12085,10 +12032,7 @@ console.log(LOOPBACK.trust === "service"
   ? `local requests: service trust (${LOOPBACK.reason}); without a session, loopback may use only health, reading bots and threads, opening a thread, following a request and bot capability routes`
   : `local requests: owner trust (${LOOPBACK.reason})`);
 if (LOOPBACK.warning) console.warn(`local requests: ${LOOPBACK.warning}`);
-const pruneDecisionLog = () => {
-  void pruneDecisions(DATA_DIR, decisionRetentionDays(cfg.decisions?.retentionDays));
-  void pruneAdminActivity(DATA_DIR, decisionRetentionDays(cfg.decisions?.retentionDays));
-};
+const pruneDecisionLog = () => void pruneDecisions(DATA_DIR, decisionRetentionDays(cfg.decisions?.retentionDays));
 pruneDecisionLog();
 setInterval(pruneDecisionLog, 6 * 60 * 60_000).unref();
 // on a linked vps every bot's computer is this server's own sandbox
@@ -12265,7 +12209,6 @@ const gracefulShutdown = createGracefulShutdown({
     () => flushAllMemoryJournals(),
     () => flushUsageLedger(DATA_DIR),
     () => flushDecisionLog(DATA_DIR),
-    () => flushAdminActivity(DATA_DIR),
     () => bus.flush(),
     () => closeMessageSearch(),
   ],

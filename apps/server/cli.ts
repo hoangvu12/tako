@@ -154,8 +154,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 let serveOwnerToken: string | undefined;
 
 async function api(port: number, path: string, init: { method?: string; body?: string; timeoutMs?: number } = {}): Promise<{ status: number; body: any }> {
-  // x-dusk-cli names the tool in the activity log; on loopback it grants nothing.
-  const headers: Record<string, string> = { "content-type": "application/json", "x-dusk-cli": "1", ...(serveOwnerToken ? { "x-dusk-cli-owner": serveOwnerToken } : {}) };
+  const headers: Record<string, string> = { "content-type": "application/json", ...(serveOwnerToken ? { "x-dusk-cli-owner": serveOwnerToken } : {}) };
   const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: init.method, body: init.body, headers, signal: AbortSignal.timeout(init.timeoutMs ?? 3000) });
   const body: unknown = await res.json().catch(() => ({}));
   return { status: res.status, body };

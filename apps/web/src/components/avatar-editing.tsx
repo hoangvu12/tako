@@ -15,6 +15,14 @@ export type AvatarPatch = Partial<
 
 export const RESET_MASCOT_PATCH: AvatarPatch = { avatarCrop: "mascot", color: "green", mascotExpression: null, look: "plain", takoBody: "regular", mascotFaceColor: null };
 
+export const NO_PICTURE_PATCH = {
+  avatarUrl: null,
+  avatarCrop: "mascot",
+  avatarZoom: AVATAR_ZOOM_MIN,
+  avatarFocusX: AVATAR_FOCUS_CENTER,
+  avatarFocusY: AVATAR_FOCUS_CENTER,
+} satisfies AvatarPatch;
+
 const FRAME_SIZE = 168;
 
 export function AvatarFraming({
@@ -106,13 +114,7 @@ export function useAvatarImage(bot: Bot, onPatch: (patch: AvatarPatch) => void) 
 
   const removeImage = () => {
     setError(null);
-    onPatch({
-      avatarUrl: null,
-      avatarCrop: "mascot",
-      avatarZoom: AVATAR_ZOOM_MIN,
-      avatarFocusX: AVATAR_FOCUS_CENTER,
-      avatarFocusY: AVATAR_FOCUS_CENTER,
-    });
+    onPatch(NO_PICTURE_PATCH);
   };
 
   const generate = async (direction: string) => {

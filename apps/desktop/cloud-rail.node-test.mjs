@@ -9,7 +9,6 @@ const VPS = "https://bots.example.test", LOCAL = "http://127.0.0.1:8799";
 const saved = (activeId = "vps") => ({ activeId, environments: [
   { id: "vps", kind: "remote", name: "Office", origin: VPS, color: "teal" },
   { id: "box", kind: "remote", name: "Box", origin: "https://box.example.test" },
-  { id: "lab", kind: "local", name: "Lab", dataDir: "/Users/person/lab" },
 ] });
 
 test("the list: this computer, then each saved server with its colour, never an address; none with fewer than two places", () => {
@@ -44,7 +43,6 @@ test("the list's channels: only for this app's pages, a place only by an id main
   r.w.trusted = true;
   r.call("workspaces:open", "vps");
   assert.throws(() => r.call("workspaces:open", "https://evil.example.test"), /isn't here/);
-  assert.throws(() => r.call("workspaces:open", "lab"), /isn't here/, "a local environment is the Server menu's, not this list's");
   r.call("workspaces:add", "link");
   r.call("workspaces:add", "link", "  https://bots.example.test/#pair=abc  ");
   r.call("workspaces:add", "link", { href: "https://evil.example.test" });

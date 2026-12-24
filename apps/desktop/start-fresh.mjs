@@ -1,7 +1,7 @@
 import nodeFs from "node:fs";
 import path from "node:path";
 
-import { DATA_DIR_NAMES, SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./legacy-names.mjs";
 
 export const CONFIRM_PHRASE = "start fresh";
 export const confirmed = (typed) => typeof typed === "string" && typed.trim().toLowerCase() === CONFIRM_PHRASE;
@@ -103,7 +103,7 @@ export function createStartFresh(deps) {
 }
 
 /**
- * At start, before anything reads them: when a start-fresh is pending, this computer's data folders and dusk bot's own files
+ * At start, before anything reads them: when a start-fresh is pending, this computer's data folder and dusk bot's own files
  * in userData are deleted. True when it ran, so the caller clears the window's storage too. The marker goes last, so a
  * start cut off halfway deletes again.
  * @param {{ userData: string, dataDir: string, fs?: typeof nodeFs, log?: (line: string) => void }} input
@@ -112,21 +112,9 @@ export function applyPendingDesktopStartFresh({ userData, dataDir, fs = nodeFs, 
   const marker = path.join(userData, DESKTOP_MARKER);
   if (!fs.existsSync(marker)) return false;
   const rm = (target) => { try { fs.rmSync(target, { recursive: true, force: true }); } catch (error) { log(`start fresh: could not delete ${target} (${errorText(error)})`); } };
-  // named local workspaces this app made, read before environments.json goes; only folders named like a data folder
-  const extra = new Set();
   let names = [];
   try { names = fs.readdirSync(userData); } catch {}
-  for (const name of names.filter((one) => /^environments(-.+)?\.json$/.test(one))) {
-    try {
-      const saved = JSON.parse(fs.readFileSync(path.join(userData, name), "utf8"));
-      for (const entry of Array.isArray(saved?.environments) ? saved.environments : []) {
-        if (entry?.kind === "local" && typeof entry.dataDir === "string" && path.isAbsolute(entry.dataDir) && DATA_DIR_NAMES.some((prefix) => path.basename(entry.dataDir).startsWith(prefix))) extra.add(path.resolve(entry.dataDir));
-      }
-    } catch {}
-  }
-  extra.delete(path.resolve(dataDir));
   try { for (const name of fs.readdirSync(dataDir)) if (!keptInDataDir(name)) rm(path.join(dataDir, name)); } catch (error) { if (error?.code !== "ENOENT") log(`start fresh: ${errorText(error)}`); }
-  for (const dir of extra) rm(dir);
   for (const name of names) {
     if (KEPT_IN_USER_DATA.has(name)) continue;
     if (/\.(json|bin)$/.test(name) || /\.unreadable-\d+$/.test(name) || OWN_FOLDERS.test(name)) rm(path.join(userData, name));

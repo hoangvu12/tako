@@ -90,13 +90,12 @@ Use only mapped, tested commands:
 - [Codex browser routing and native search](codex-browser-routing.md)
 - [Codex helper event isolation](codex-helpers.md)
 - [Qwen model route selection](qwen-models.md)
-- [Team backups](team-backups.md)
 - [Sharing a whole team](team-sharing.md)
 - [Preset bots](presets.md)
 - [Teams and shared instructions](teams.md)
 - [Full workspace backups](workspace-backups.md)
 - [Shared-workspace trust: loopback, card answerers, decision log](shared-workspace-trust.md)
-- [Shared-workspace governance: bot visibility and admin activity](shared-workspace-governance.md)
+- [Shared-workspace governance: bot visibility](shared-workspace-governance.md)
 - [Usage ledger](usage-ledger.md)
 - [Saved tool output](tool-output.md)
 - [Reading documents and assigned library files](pdf-extraction.md)
@@ -109,11 +108,6 @@ Other renderer-only behavior (Settings, sidebar drag-and-drop, the VM modal, and
 the built-in browser panel) is still not proven by the harness. Use
 the relevant Electron/package smoke test and state that limitation. Add a map
 entry only after the shared control surface can really drive it.
-
-The [switchable local environments recipe](local-environments.md) verifies
-creating, switching between and recovering named local environments by hand on
-a packaged desktop install; the control surface cannot drive it, so it is not
-in the map above.
 
 The [talk shortcut recipe](talk-shortcut.md) checks hold-to-talk from any app, the
 reply box and the Quick asks chat by hand on a packaged side-by-side build; the

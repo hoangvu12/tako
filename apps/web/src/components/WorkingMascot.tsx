@@ -1,12 +1,14 @@
-import { MASCOT_INK, type MausColor } from "@/lib/mascot";
-import { mascotFaceInk, type MascotFaceColor } from "../../../../packages/shared/bot-avatar";
+import { MASCOT_INK } from "@/lib/mascot";
+import { mascotFaceInk, showsOwnPicture } from "../../../../packages/shared/bot-avatar";
+import { BotAvatar, type BotAvatarProps } from "./Avatar";
 import { useBotMarkState, type MarkBot } from "./mascot-presence";
 import { DuskMark } from "./mascot-view";
 
-type WorkingBot = MarkBot & { id: string; color: MausColor; look?: string | null; takoBody?: string | null; mascotFaceColor?: MascotFaceColor | null };
+type WorkingBot = MarkBot & BotAvatarProps["bot"] & { id: string };
 
-export function WorkingMascot({ bot, size, className }: { bot: WorkingBot; size: number; className?: string }) {
+export function WorkingMascot({ bot, size }: { bot: WorkingBot; size: number }) {
   const state = useBotMarkState(bot);
+  if (showsOwnPicture(bot)) return <BotAvatar bot={bot} size={size} state={state} label="" />;
   return (
     <DuskMark
       look={bot.look}
@@ -16,7 +18,6 @@ export function WorkingMascot({ bot, size, className }: { bot: WorkingBot; size:
       state={state}
       size={size}
       botId={bot.id}
-      className={className}
     />
   );
 }

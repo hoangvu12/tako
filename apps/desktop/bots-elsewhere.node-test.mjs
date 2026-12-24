@@ -6,8 +6,8 @@ const memory = (value = null) => { let kept = value; return { read: () => { if (
 const SERVER = { id: "srv", kind: "remote", name: "my-vps", origin: "http://vps.localhost:53713" };
 const HAND = { id: "hand", kind: "remote", name: "Lab box", origin: "http://lab.example.com:8799" };
 
-test("the saved servers are listed in the person's order, other data folders of this computer are not", () => {
-  assert.deepEqual(placesElsewhere([HAND, { id: "local-2", kind: "local", name: "Work", dataDir: "/x" }, SERVER]),
+test("the saved servers are listed in the person's order", () => {
+  assert.deepEqual(placesElsewhere([HAND, SERVER]),
     [{ id: "hand", name: "Lab box" }, { id: "srv", name: "my-vps" }]);
   assert.deepEqual(placesElsewhere([]), []);
 });

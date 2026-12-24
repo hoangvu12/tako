@@ -3,34 +3,14 @@ import { botBodyId } from "../../packages/shared/bot-body.ts";
 import { takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
 import { chiefTaken } from "../../packages/shared/bot-owner.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
-import { MAX_TEAM_BACKUP_BYTES, parseTeamBackup, type BackupTask, type TeamBackup } from "../../packages/shared/team-backup.ts";
-import { helperModelAllowed, type BotVisibility } from "../../packages/shared/wire.ts";
+import { parseTeamBackup, type BackupTask, type TeamBackup } from "../../packages/shared/team-backup.ts";
+import type { BotVisibility } from "../../packages/shared/wire.ts";
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import type { Routine, RoutineManager } from "./routines.ts";
-import { adoptLibrary, libraryRows } from "./cloud-send-memory.ts";
+import { adoptLibrary } from "./cloud-send-memory.ts";
 import { localDay } from "./local-time.ts";
 import { botScope } from "./memory-library.ts";
 import { importMemoryText } from "./memory-library-import.ts";
-import { redactSecretsInText } from "./redact.ts";
-import {
-  listMemoryLogs, listMemoryTopics, readMemoryFile, readMemoryLog, readMemoryTopic,
-} from "./workspace.ts";
-
-/** Scrubbed on the way out: files the bot's own tools wrote never passed the server's scrub. */
-function memoryFor(botId: string): TeamBackup["bots"][number]["memory"] {
-  const file = redactSecretsInText(readMemoryFile(botId).text);
-  const topics = listMemoryTopics(botId).flatMap((topic) => {
-    const text = readMemoryTopic(botId, topic.name);
-    return text === null ? [] : [{ name: topic.name, text: redactSecretsInText(text) }];
-  });
-  const logs = listMemoryLogs(botId).flatMap((name) => {
-    const text = readMemoryLog(botId, name);
-    return text === null ? [] : [{ name, text: redactSecretsInText(text) }];
-  });
-  const library = libraryRows(botScope(botId)).map((fact) => ({ ...fact, text: redactSecretsInText(fact.text), messageId: null }));
-  if (!file && !topics.length && !logs.length && !library.length) return undefined;
-  return { file, topics, logs, library };
-}
 
 function restoreMemory(botId: string, memory: NonNullable<TeamBackup["bots"][number]["memory"]>): void {
   const today = localDay(Date.now());
@@ -38,87 +18,6 @@ function restoreMemory(botId: string, memory: NonNullable<TeamBackup["bots"][num
   for (const topic of memory.topics) importMemoryText(botId, `memory/${topic.name}`, topic.text, today);
   for (const log of memory.logs) importMemoryText(botId, `memory/log/${log.name}`, log.text, today);
   adoptLibrary(botScope(botId), memory.library ?? []);
-}
-
-/** Readable history only: no executable cards, queue entries, approval requests, local paths or session handles. */
-function messageText(message: Message): string {
-  const parts = [message.text ?? ""];
-  if (message.card) parts.push(message.card.title, message.card.subtitle, ...message.card.options, message.card.answered ?? "");
-  if (message.tool) parts.push(`[${message.tool.name}${message.tool.ok === false ? ": failed" : ""}]`);
-  if (message.kind === "connector") parts.push("[Connection card: reconnect in Settings]");
-  if (message.kind === "secret") parts.push("[Secret request, not restored]");
-  if (message.kind === "signin") parts.push("[Sign-in request, not restored]");
-  if (message.routineRun) parts.push(`[Routine: ${message.routineRun.routineName} (${message.routineRun.status})]`, message.routineRun.summary ?? "", message.routineRun.error ?? "");
-  if (message.goalRun) parts.push(`[Goal: ${message.goalRun.status}]`, message.goalRun.goal, message.goalRun.detail ?? "");
-  if (message.kind === "screen" || message.attachments?.length) parts.push("[Image or attachment: file not included in this backup]");
-  return parts.filter(Boolean).join("\n");
-}
-
-/** `shown`: on a Team Cloud someone else's private chat is never in the exporting person's backup. */
-export function createTeamBackup(store: Store, routines: Routine[], name: string, shown: (threadId: string) => boolean = () => true): TeamBackup {
-  const warnings: string[] = [];
-  const history = (record: BotRecord): BackupTask[] => {
-    const tasks: Array<Pick<TaskRecord, "threadId" | "title" | "createdAt"> & Partial<TaskRecord>> = record.tasks?.length ? record.tasks : [{ threadId: record.threadId, title: "Conversation", createdAt: record.createdAt }];
-    return tasks.filter((task) => shown(task.threadId)).map((task) => ({
-      key: task.threadId, title: task.title, createdAt: task.createdAt,
-      titleFromFirstMessage: "titleFromFirstMessage" in task && task.titleFromFirstMessage || undefined,
-      outside: "outside" in task && task.outside || undefined,
-      botApi: task.botApi, chatGroup: task.chatGroup,
-      openedBy: "openedBy" in task && task.openedBy
-        ? { botId: task.openedBy.botId, name: task.openedBy.name, at: task.openedBy.at,
-            ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) }
-        : undefined,
-      closedBy: "closedBy" in task && task.closedBy
-        ? { botId: task.closedBy.botId, name: task.closedBy.name, at: task.closedBy.at }
-        : undefined,
-      pinned: task.pinned === true ? true : undefined,
-      activeLeafId: store.activeLeaf(task.threadId),
-      messages: store.messagesFor(task.threadId).map((message) => ({
-        id: message.id, role: message.role, text: messageText(message), at: message.at,
-        parentId: message.parentId ?? null, replyToId: message.replyToId,
-        from: message.from, ...(message.serverCard ? { serverCard: true as const } : {}),
-        via: message.via, ...(message.relayed ? { relayed: true, writer: message.sender?.name } : {}),
-      })),
-    }));
-  };
-  // A bot none of whose conversations the exporter may read (another member's own Dusk) is not theirs to export.
-  const histories = new Map(store.bots.map((bot) => [bot.id, history(bot)]));
-  const exported = store.bots.filter((bot) => histories.get(bot.id)!.length > 0);
-  const botIds = new Set(exported.map((bot) => bot.id));
-  const validRoutines = routines.filter((routine) => {
-    const valid = botIds.has(routine.botId);
-    if (!valid) warnings.push(`Routine “${routine.name}” is not included because its bot was deleted.`);
-    return valid;
-  });
-  const document = parseTeamBackup({
-    format: "dusk.backup", version: 1, name, exportedAt: Date.now(),
-    warnings,
-    bots: exported.map((bot) => ({
-      key: bot.id, name: bot.name, title: bot.title, description: bot.description, soul: bot.soul,
-      section: bot.section, color: bot.color,
-      mascotExpression: bot.mascotExpression ?? undefined, mascotBody: bot.mascotBody ?? undefined,
-      look: bot.look ?? undefined, takoBody: bot.takoBody ?? undefined, mascotFaceColor: bot.mascotFaceColor ?? undefined,
-      chiefOfStaff: Boolean(bot.chiefOfStaff), hidden: Boolean(bot.hidden), playbooks: bot.playbooks ?? [],
-      // Grants travel so the team's shape survives, but the import still lands every bot grant-less.
-      ...(bot.connectorTools ? { connectorTools: structuredClone(bot.connectorTools) } : {}),
-      ...(bot.toolScope !== undefined ? { toolScope: structuredClone(bot.toolScope) } : {}),
-      // A bot kept off the helper model stays off it wherever its notes and chats land.
-      ...(helperModelAllowed(bot) ? {} : { helperModel: false }),
-      memory: memoryFor(bot.id),
-      // Someone else's private chat selected: the backup opens on the first conversation it carries instead.
-      ...((tasks) => ({ activeTask: tasks.some((task) => task.key === bot.threadId) ? bot.threadId : tasks[0]?.key ?? bot.threadId, tasks }))(histories.get(bot.id)!),
-    })),
-    routines: validRoutines.map((routine) => ({
-      name: routine.name, prompt: routine.prompt, target: routine.target, botId: routine.botId,
-      runOn: routine.runOn, schedule: routine.schedule,
-      durationMinutes: routine.durationMinutes, timeoutMinutes: routine.timeoutMinutes, catchUpMinutes: routine.catchUpMinutes,
-      ...(routine.checks ? { checks: routine.checks } : {}), ...(routine.access ? { access: routine.access } : {}), ...(routine.deliver ? { deliver: routine.deliver } : {}),
-    })),
-  });
-  if (Buffer.byteLength(JSON.stringify(document)) > MAX_TEAM_BACKUP_BYTES) {
-    throw new Error("This backup exceeds the 50 MB portable-backup limit. Nothing was exported or changed.");
-  }
-  return document;
 }
 
 /** Always additive: rollback owns only the fresh records and cannot touch an existing bot or chat. */

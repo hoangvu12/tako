@@ -201,7 +201,7 @@ export function BotAvatar({ bot, size = 44, label, apartFromBot = false, ...masc
   const origin = `${focusX * 100}% ${focusY * 100}%`;
   return (
     <span
-      className="relative block shrink-0 overflow-hidden bg-raised"
+      className="relative block shrink-0 overflow-hidden bg-raised after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_14%,transparent)]"
       style={{ width: size, height: size, borderRadius: radius }}
     >
       <img

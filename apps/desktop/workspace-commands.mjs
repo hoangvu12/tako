@@ -13,13 +13,12 @@ export function addWorkspaceCommands(commands, { saved, place, open, remove, con
   commands.add("workspaces/list", () => [place("local"), ...saved().environments].map(listed));
   commands.add("workspaces/open", async ({ id }) => {
     const result = await open(known(id).id);
-    if (result === false || result?.ok === false) throw new Error("The app could not open this workspace.");
+    if (result === false) throw new Error("The app could not open this workspace.");
     return { outcome: "opened" };
   });
   commands.add("workspaces/remove", async ({ id }) => {
-    const result = await remove(known(id).id);
-    if (result?.error === "active") throw new Error("This environment is open; open another one first.");
-    if (result === false || result?.ok === false || place(id)) throw new Error("The app could not remove this workspace.");
+    await remove(known(id).id);
+    if (place(id)) throw new Error("The app could not remove this workspace.");
     return { outcome: "removed" };
   });
   commands.add("workspaces/add", async ({ pairingLink, name }) => ({ outcome: (await connect(pairingLink, name)) ? "connected" : "not connected: the person said no, or the server didn't answer" }));

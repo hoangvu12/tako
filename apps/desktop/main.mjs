@@ -1,4 +1,4 @@
-import { carryLegacySafeStorageKey, DATA_DIR_NAMES, dataDirFor, devAppName, fromLegacyLink, LEGACY } from "./legacy-names.mjs";
+import { carryLegacySafeStorageKey, dataDirFor, devAppName, fromLegacyLink, LEGACY } from "./legacy-names.mjs";
 import { app, autoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -79,7 +79,6 @@ import localOriginModule from "./local-origin.cjs"; import { createLocalOriginAn
 import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, createPolicyGuard, storedBucket, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, setupSources, DOWNLOAD_PAGE, releaseLinkOrDownloadPage, releaseFileNames } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates, swappedVersion } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs"; import { createDemoUpdater, demoUpdateFlag } from "./app-update-demo.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { offerMoveToApplications } from "./move-to-applications.mjs";
-import { switchLocalEnvironment } from "./environment-switch.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, exitCodeText } from "./process-exit.mjs";
 import { colorDotIcons, placeKindIcons } from "./menu-icons.mjs";
 import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
@@ -117,7 +116,7 @@ const localUi = process.env.DUSK_REMOTE_UI === "server" ? null : createLocalUi({
     // module-level state below this line is not initialised until main has run once
     try {
       if (desktopRemoteAccess) return [];
-      saved = environmentsState.environments.filter((entry) => entry.kind !== "local").map((entry) => entry.origin);
+      saved = environmentsState.environments.map((entry) => entry.origin);
     } catch {}
     return servedOrigins([...saved, ...visitedPlaces], [DEV_URL, rendererOrigin(), `http://127.0.0.1:${SERVER_PORT}`, `http://localhost:${SERVER_PORT}`]);
   },
@@ -210,10 +209,10 @@ let linkHomeAsk = null;
 function askToOpenLinkHere(win, drop) {
   const active = activeEnvironment(environmentsState);
   // the link's workspace is the chosen one already, only not on screen yet
-  if (!activeRemote(environmentsState)) return;
+  if (!active) return;
   if (linkHomeAsk) return;
   linkHomeAsk = dialog.showMessageBox(win, { title: "Tako", type: "question", buttons: ["Open this computer", "Not now"], defaultId: 0, cancelId: 1, noLink: true,
-    message: "Open this link on this computer?", detail: `The window shows ${active?.name ?? "another server"} now; it stays there unless you choose Open this computer.` })
+    message: "Open this link on this computer?", detail: `The window shows ${active.name} now; it stays there unless you choose Open this computer.` })
     .then(({ response }) => {
       if (response === 0) return workspaceMenuAction(() => switchEnvironment(LOCAL_ID));
       drop();
@@ -285,10 +284,6 @@ let localRuntimeStarting = null;
 let secureCredentials = {};
 let secureCredentialState = null;
 let desktopDataDirLease = null;
-// The folder this process leases; environmentsState.activeId can name a remote server instead.
-let runningDataDir = null;
-/** The folder `pnpm dev:app`'s own harness child runs on (it holds its own lease). */
-let localSwitchInFlight = false;
 let desktopPrefs = null;
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
@@ -311,7 +306,7 @@ const serverSupervisor = createServerSupervisor({
     reportOwnListeners(proc);
     routineWake.start();
     for (const win of appWindows()) {
-      if (!serverUnavailableWindows.has(win) || activeRemote(environmentsState)) continue;
+      if (!serverUnavailableWindows.has(win) || activeEnvironment(environmentsState)) continue;
       void win.loadURL(`http://127.0.0.1:${SERVER_PORT}`).then(() => {
         serverUnavailableWindows.delete(win);
       }).catch((error) => {
@@ -669,7 +664,7 @@ function receivePhoneSecretSave(proc, rawMessage) {
   return true;
 }
 
-async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmentDir(environmentsState, desktopDataDir())) {
+async function startServerOn(port) {
   if (desktopShutdownStarted) return { proc: null, abort: true };
   const { entry, compileCacheDir } = serverChildLaunch({
     resourcesPath: process.resourcesPath,
@@ -679,7 +674,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     ...process.env,
     // The parent owns the data-dir lease; a child only validates it, so fallback-port children never replace it.
     ...desktopDataDirLease.utilityServerLeaseEnvironment(),
-    DUSK_DATA_DIR: dataDir,
+    DUSK_DATA_DIR: desktopDataDir(),
     // Fail-closed until this process sends the private connection; never a descriptor inherited from the shell.
     DUSK_DESKTOP_PARENT: "1",
     DUSK_DESKTOP_LAUNCH_ID: desktopLaunchId,
@@ -983,7 +978,7 @@ ipcMain.on("desktop:unread-count", (event, value, badgePng) => {
   applyUnreadBadge(sender);
 });
 
-const { LOCAL_ID, activeEnvironment, activeRemote, allowedOrigins, bootEnvironmentDir, isThisAppsServer, parseHostedWorkspaceLink, savedPlace, startupEnvironmentDir, withActive, withEnvironment, withLocalEnvironment, withMicrophone, withPlaceColor, withoutEnvironment, workspaceMenuTemplate, workspaceNavigationAllowed, workspaceSenderAllowed, workspaceSummary, workspaceWindowTitle } = environmentsModule;
+const { LOCAL_ID, activeEnvironment, allowedOrigins, isThisAppsServer, parseHostedWorkspaceLink, savedPlace, withActive, withEnvironment, withMicrophone, withPlaceColor, withoutEnvironment, workspaceMenuTemplate, workspaceNavigationAllowed, workspaceSenderAllowed, workspaceSummary, workspaceWindowTitle } = environmentsModule;
 let environmentsState = { environments: [], activeId: LOCAL_ID };
 const appImageMenuEntry = createAppImageMenuEntry({ home: os.homedir(), file: path.join(app.getPath("userData"), "app-menu-entry.json"), iconSource: path.join(process.resourcesPath, "icon.svg"), log: slog }); const loginItem = createOpenAtLogin({ app, file: path.join(app.getPath("userData"), "open-at-login.json"), home: os.homedir() });
 const setOpenAtLogin = installOpenAtLogin({ ipcMain, guard: localOnly, loginItem, changed: (state) => { refreshApplicationMenu(); mainWindow?.webContents.send("open-at-login:changed", state); } });
@@ -1024,7 +1019,7 @@ function refreshApplicationMenu() {
   );
 }
 
-/** `why`: "chosen", "joined", "gone" or "unusable" (workspace-choice.mjs) when this write may change the chosen workspace; any
+/** `why`: "chosen", "joined" or "gone" (workspace-choice.mjs) when this write may change the chosen workspace; any
  * other write keeps it, unless the chosen entry is gone from `next`. */
 function persistEnvironments(next, why = null) {
   const before = environmentsState;
@@ -1042,7 +1037,7 @@ function persistEnvironments(next, why = null) {
 
 const workspaceReconnect = createWorkspaceReconnect({ fetch: windowFetch, store: jsonFile(path.join(app.getPath("userData"), "workspace-frames.json")),
   window: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null), localOrigin: rendererOrigin, localReady: () => serverReady,
-  active: () => activeRemote(environmentsState), keeps: entry => handSaved(entry),
+  active: () => activeEnvironment(environmentsState), keeps: entry => handSaved(entry),
   places: () => [{ id: LOCAL_ID, name: "This computer", local: true }, ...environmentsState.environments.map(entry => ({ id: entry.id, name: entry.name }))],
   choose: id => workspaceMenuAction(() => switchEnvironment(id)), remove: id => workspaceMenuAction(() => forgetEnvironment(id)), log: slog,
   publish: view => { if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) mainWindow.webContents.send("workspace-reconnect:changed", view); } });
@@ -1091,108 +1086,6 @@ async function openLocalPageWhenServed(url) {
   return false;
 }
 
-function acquireDataDirLeaseFor(dir) {
-  return dir === desktopDataDir()
-    ? acquireDataDirLease(dir, { legacyDataDir: path.join(app.getPath("home"), ".opengrokbot") })
-    : acquireDataDirLease(dir);
-}
-
-/** Pause the supervisor first, or its recovery forks on the wrong data dir; resume() stays in the finally. */
-async function switchLocalEnvironmentTo(targetDir, targetId) {
-  if (!app.isPackaged) return { ok: false, error: "dev" };
-  // A second switch would be un-paused by the first's finally mid-handoff.
-  if (localSwitchInFlight) return { ok: false, error: "busy" };
-  const previousDir = runningDataDir ?? startupEnvironmentDir(environmentsState, desktopDataDir());
-  let startedProc = null;
-  let switchSucceeded = false;
-  const failedSwitch = () => {
-    dialog.showErrorBox(
-      "Could not switch environments",
-      "Tako could not switch to that environment. The app log has the details.",
-    );
-    return { ok: false, error: "switch-failed" };
-  };
-  localSwitchInFlight = true;
-  serverSupervisor.pause();
-  try {
-    const result = await switchLocalEnvironment({
-      targetDir,
-      targetId,
-      port: SERVER_PORT,
-      deps: {
-        stopChild: async () => {
-          // A child that will not die still writes to its folder: abort with the lease still held.
-          const proc = serverProc;
-          if (proc && !(await stopUtilityServer(proc))) throw new Error("the server child did not stop");
-        },
-        releaseLease: async () => {
-          desktopDataDirLease?.release();
-          desktopDataDirLease = null;
-        },
-        acquireLease: async (dir) => {
-          desktopDataDirLease = acquireDataDirLeaseFor(dir);
-          runningDataDir = dir;
-        },
-        createDir: async (dir) => {
-          await fs.promises.mkdir(dir, { recursive: true });
-        },
-        startChild: async (port) => {
-          const started = await startServerOn(port, targetDir);
-          if (!started.proc) return null;
-          startedProc = started.proc;
-          serverSupervisor.ready(started.proc);
-          return started.proc;
-        },
-        probeReady: async () => "ready",
-        rollback: async () => {
-          if (startedProc) await stopUtilityServer(startedProc);
-          try {
-            desktopDataDirLease?.release();
-          } catch (error) {
-            slog(`switch rollback lease release failed: ${error?.message ?? error}`);
-          }
-          desktopDataDirLease = null;
-          desktopDataDirLease = acquireDataDirLeaseFor(previousDir);
-          runningDataDir = previousDir;
-          const restored = await startServerOn(SERVER_PORT, previousDir);
-          // startServerOn only watches; without ready() the rolled-back child has no owner.
-          if (restored.proc) serverSupervisor.ready(restored.proc);
-          else {
-            const error = new Error(`could not restart the server on ${previousDir}`);
-            slog(`switch rollback ${error.message}`);
-            throw error;
-          }
-        },
-        persistActive: (id) => persistEnvironments(withActive(environmentsState, id), "chosen"),
-        log: slog,
-      },
-    });
-    if (!result.ok) {
-      slog(`environment switch to ${targetDir} failed (${result.error})`);
-      return failedSwitch();
-    }
-    switchSucceeded = true;
-    await navigateMainWindow(rendererOrigin());
-    return { ok: true };
-  } catch (error) {
-    slog(`environment switch to ${targetDir} failed (${error?.message ?? error})`);
-    return failedSwitch();
-  } finally {
-    localSwitchInFlight = false;
-    serverSupervisor.resume();
-    if (!switchSucceeded && (!serverProc || !serverSupervisor.isCurrent(serverProc))) {
-      slog(`environment switch to ${targetDir} left no server child; restarting the active environment`);
-      try {
-        const revived = await startServerOn(SERVER_PORT);
-        if (revived.proc) serverSupervisor.ready(revived.proc);
-        else slog(`could not restart the server after the failed environment switch`);
-      } catch (error) {
-        slog(`restart after failed environment switch threw (${error?.message ?? error})`);
-      }
-    }
-  }
-}
-
 const placesChosen = placesChosenStore(jsonFile(path.join(app.getPath("userData"), "places-chosen.json")));
 
 async function switchEnvironment(id) {
@@ -1203,39 +1096,9 @@ async function switchEnvironment(id) {
 async function switchEnvironmentNow(id) {
   placesChosen.choose();
   const entry = environmentsState.environments.find((candidate) => candidate.id === id);
-  if (localRuntimeStarting && (id === LOCAL_ID || entry?.kind === "local")) await waitForLocalStartup(localRuntimeStarting);
-  if (entry?.kind === "local") return await switchLocalEnvironmentTo(entry.dataDir, entry.id);
-  if (id === LOCAL_ID && (runningDataDir ?? desktopDataDir()) !== desktopDataDir()) {
-    return await switchLocalEnvironmentTo(desktopDataDir(), LOCAL_ID);
-  }
-  if (entry && handSaved(entry) && !(await serverOpens(entry, { fetch: windowFetch, dialog, forget: (gone) => forgetEnvironment(gone, false, true) }))) return false;
+  if (localRuntimeStarting && id === LOCAL_ID) await waitForLocalStartup(localRuntimeStarting);
+  if (entry && handSaved(entry) && !(await serverOpens(entry, { fetch: windowFetch, dialog, forget: (gone) => forgetEnvironment(gone, true) }))) return false;
   persistEnvironments(withActive(environmentsState, id), "chosen"); return navigateMainWindow(activeOrigin());
-}
-
-function createLocalEnvironment(name, dataDir) {
-  if (!app.isPackaged) return { ok: false, error: "dev", state: environmentsState };
-  const state = environmentsState;
-  let candidateDir;
-  if (dataDir === undefined || dataDir === null || dataDir === "") {
-    const slug = typeof name === "string"
-      ? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-      : "";
-    if (typeof name !== "string" || !name.trim()) return { ok: false, error: "name", state };
-    candidateDir = path.join(os.homedir(), `.duskbot-${slug || randomUUID().slice(0, 8)}`);
-  } else {
-    candidateDir = typeof dataDir === "string" ? dataDir.trim() : "";
-    if (
-      !candidateDir
-      || candidateDir.split("/").some((segment) => segment === "." || segment === "..")
-      || candidateDir !== path.normalize(candidateDir)
-    ) {
-      return { ok: false, error: "path", state };
-    }
-  }
-  const result = withLocalEnvironment(state, { name, dataDir: candidateDir }, randomUUID, desktopDataDir());
-  if (!result.ok) return { ok: false, error: result.error, state };
-  persistEnvironments(result.state);
-  return { ok: true, state: environmentsState };
 }
 
 function openWorkspaceSettings(computerId) {
@@ -1316,11 +1179,10 @@ function askRemoteMicrophone(origin) {
   return remoteMicrophoneAsks.get(origin);
 }
 
-async function forgetEnvironment(id, purge = false, confirmed = false) {
+async function forgetEnvironment(id, confirmed = false) {
   const env = environmentsState.environments.find((e) => e.id === id);
   if (!env) return;
-  if (env.kind === "local" && environmentsState.activeId === id) return { ok: false, error: "active" };
-  if (env.kind !== "local" && !confirmed) {
+  if (!confirmed) {
     const { response } = await dialog.showMessageBox({
       title: "Tako", type: "warning",
       buttons: ["Forget", "Cancel"],
@@ -1333,30 +1195,8 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
   }
   remoteMicrophoneRefused.delete(env.origin);
   const wasActive = environmentsState.activeId === id;
-  if (purge === true && env.kind === "local") {
-    // Never rm -rf "This computer"'s dir; the entry stays until the delete has actually happened.
-    if (localSwitchInFlight) return { ok: false, error: "busy" };
-    const resolved = path.resolve(env.dataDir);
-    const root = path.resolve(desktopDataDir());
-    // realpath, so a symlink named like a data dir cannot fool the guard.
-    const canonical = (dir) => { try { return fs.realpathSync(dir); } catch { return dir; } };
-    const resolvedCanon = canonical(resolved);
-    const rootCanon = canonical(root);
-    if (runningDataDir && canonical(runningDataDir) === resolvedCanon) return { ok: false, error: "active" };
-    if (DATA_DIR_NAMES.some(name => path.basename(resolved).startsWith(name)) && resolvedCanon !== rootCanon && !resolvedCanon.startsWith(rootCanon + path.sep)) {
-      try {
-        await fs.promises.rm(resolved, { recursive: true, force: true });
-      } catch (error) {
-        slog(`forget environment: purge failed (${error?.message ?? error})`);
-        return { ok: false, error: "purge" };
-      }
-    } else {
-      slog(`forget environment: purge skipped for ${env.dataDir}`);
-    }
-  }
   persistEnvironments(withoutEnvironment(environmentsState, id));
   if (wasActive) navigateMainWindow(activeOrigin());
-  if (!env.origin) return { ok: true };
   try {
     // Revoke the session on the server while the cookie is still here.
     const response = await windowFetch(`${env.origin}/api/auth/logout`, { method: "POST", credentials: "include", headers: { origin: env.origin }, signal: AbortSignal.timeout(5_000) });
@@ -1529,7 +1369,7 @@ function createWindow() {
   });
   win.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return; // -3: aborted by a newer navigation
-    const remote = activeRemote(environmentsState);
+    const remote = activeEnvironment(environmentsState);
     if (!remote) return;
     let origin = null;
     try {
@@ -1540,7 +1380,7 @@ function createWindow() {
     workspaceReconnect.lost(remote);
   });
   win.webContents.on("did-navigate", (_event, url, code) => {
-    const remote = activeRemote(environmentsState);
+    const remote = activeEnvironment(environmentsState);
     let origin = null;
     try { origin = new URL(url).origin; } catch {}
     if (remote && proxyAnswersForDownServer(code) && origin === remote.origin) return void workspaceReconnect.lost(remote);
@@ -1601,7 +1441,7 @@ function createWindow() {
     });
   }
 
-  const remote = activeRemote(environmentsState);
+  const remote = activeEnvironment(environmentsState);
   if (!serverReady && (desktopRemoteAccess || (app.isPackaged && !remote))) serverUnavailableWindows.add(win);
   if (desktopRemoteAccess) {
     win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
@@ -1964,18 +1804,18 @@ const rail = installCloudRail({ ipcMain,
   guard: handler => (event, ...args) => (chromeRail.owns(event) ? handler(event, ...args) : workspaceOnly(handler)(event, ...args)),
   trusted: event => chromeRail.owns(event) || senderIsLocal(event),
   targets: () => [mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null, { send: channel => chromeRail.send(channel), isDestroyed: () => false }],
-  places: railList, open: id => workspaceMenuAction(() => switchEnvironment(id)), forget: id => forgetEnvironment(id, false, true),
+  places: railList, open: id => workspaceMenuAction(() => switchEnvironment(id)), forget: id => forgetEnvironment(id, true),
   add: { choices: () => ({ link: !desktopRemoteAccess, address: !desktopRemoteAccess }),
     run: (choice, link) => (choice === "link" ? (link ? connectHostedWorkspace(link) : addServerFromClipboard()) : openWorkspaceSettings()) } });
 const desktopNotifications = installDesktopNotifications({ ipcMain, Notification, nativeImage, fetch: windowFetch, window: () => mainWindow, mayNotify: (contents, url) => appPermissions?.check(contents, "notifications", url, { isMainFrame: true }) === true, reveal: revealForLink, powerMonitor, openPlace: origin => workspaceMenuAction(() => switchEnvironment(origin === rendererOrigin() ? LOCAL_ID : environmentsState.environments.find(entry => entry.origin === origin)?.id)) });
 installBotsElsewhere({ ipcMain, guard: localWorkspaceOnly, places: () => placesElsewhere(environmentsState.environments),
   open: id => workspaceMenuAction(() => switchEnvironment(id)), chosen: placesChosen, log: slog,
-  counts: () => readBotCounts({ places: environmentsState.environments.filter(entry => entry.kind !== "local" && entry.origin), fetch: windowFetch }) });
+  counts: () => readBotCounts({ places: environmentsState.environments, fetch: windowFetch }) });
 const placeLook = installPlaceLook({ ipcMain, guard: workspaceOnly, place: () => savedPlace(environmentsState), save: (id, color) => persistEnvironments(withPlaceColor(environmentsState, id, color)),
   rail: { owns: event => chromeRail.owns(event), places: railList, saved: id => savedPlace(environmentsState, id) } });
 desktopCommands.add("workspaces/color", ({ swatch }) => placeLook.color(swatch));
 addWorkspaceCommands(desktopCommands, { saved: () => environmentsState, place: id => savedPlace(environmentsState, id), open: switchEnvironment,
-  remove: id => forgetEnvironment(id, false, true), connect: connectHostedWorkspace, recolor: placeLook.recolorSaved });
+  remove: id => forgetEnvironment(id, true), connect: connectHostedWorkspace, recolor: placeLook.recolorSaved });
 
 installUserPresence({ ipcMain, guard: workspaceOnly, dialog, systemPreferences, log: slog, window: () => mainWindow, trusted: senderIsLocal });
 // window.confirm() has no parent window, so (tiling) window managers cannot center it over the app.
@@ -1990,29 +1830,6 @@ ipcMain.handle("dialog:confirm", localWorkspaceOnly("dialog:confirm", async (_ev
   });
   return response === 0;
 }));
-
-ipcMain.handle("environments:state", localWorkspaceOnly("environments:state", (event) => ({
-  localOrigin: rendererOrigin(),
-  remote: !senderIsLocal(event),
-  packaged: app.isPackaged,
-  activeId: environmentsState.activeId,
-  environments: environmentsState.environments,
-})));
-ipcMain.handle("environments:switch", localWorkspaceOnly("environments:switch", (_event, id) => switchEnvironment(typeof id === "string" ? id : LOCAL_ID)));
-ipcMain.handle("environments:create", localWorkspaceOnly("environments:create", (_event, name, dataDir) => createLocalEnvironment(
-  typeof name === "string" ? name : "",
-  typeof dataDir === "string" ? dataDir : undefined,
-)));
-ipcMain.handle("environments:pick-dir", localWorkspaceOnly("environments:pick-dir", async () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, { properties: ["openDirectory", "createDirectory"] });
-  const chosen = canceled ? null : filePaths[0];
-  return chosen ? { ok: true, path: chosen } : { ok: false };
-}));
-ipcMain.handle("environments:add-from-link", localWorkspaceOnly("environments:add-from-link", (_event, link, name) => {
-  return connectHostedWorkspace(link, typeof name === "string" ? name : undefined);
-}));
-ipcMain.handle("environments:forget", localWorkspaceOnly("environments:forget", (_event, id, purge) => forgetEnvironment(typeof id === "string" ? id : "", purge === true)));
 
 ipcMain.handle("workspaces:state", workspaceOnly(() => workspaceSummary(environmentsState)));
 let workspaceMenuOpen = false;
@@ -2148,30 +1965,15 @@ app.whenReady().then(async () => {
     item.setSavePath(collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()));
     revealDownloadWhenDone(item, (filePath) => shell.showItemInFolder(filePath));
   });
-  // Registry before lease: the lease and the child's DUSK_DATA_DIR both follow a named environment.
   environmentsState = environmentsStore.read();
   ownServers.refresh();
   watchSessions(session.defaultSession.cookies, ownServers.sessionChanged);
-  let bootDataDir = desktopDataDir();
-  if (app.isPackaged) {
-    const boot = bootEnvironmentDir(environmentsState, desktopDataDir());
-    if (boot.fellBack) {
-      slog(`boot environment ${boot.missingDir} is missing; falling back to the default data dir`);
-      persistEnvironments({ ...environmentsState, activeId: LOCAL_ID }, "unusable");
-      dialog.showErrorBox(
-        "The environment's folder is missing",
-        `${boot.missingDir} is not there anymore, so Tako came up on this computer's default data folder instead. Restore or remount that folder, then choose the environment again from the Server menu.`,
-      );
-    }
-    bootDataDir = boot.dataDir;
-  }
   if (app.isPackaged) {
     try {
       // Acquire before either plaintext credential migration touches config.json.
-      desktopDataDirLease = acquireDataDirLease(bootDataDir, {
+      desktopDataDirLease = acquireDataDirLease(desktopDataDir(), {
         legacyDataDir: path.join(app.getPath("home"), ".opengrokbot"),
       });
-      runningDataDir = bootDataDir;
     } catch (error) {
       dialog.showErrorBox(
         "Tako could not start safely",
@@ -2209,7 +2011,7 @@ app.whenReady().then(async () => {
       chromeRail.send("desktop-language:changed", language);
     },
     page: event => senderIsLocal(event) ? "local" : activePageOrigin(event) ? "server" : null });
-  talk.start({ globalShortcut, screen, prefs: desktopPrefs, remote: () => Boolean(desktopRemoteAccess), starting: () => !serverReady, localRequest: localServerRequest, dataDir: () => runningDataDir });
+  talk.start({ globalShortcut, screen, prefs: desktopPrefs, remote: () => Boolean(desktopRemoteAccess), starting: () => !serverReady, localRequest: localServerRequest, dataDir: desktopDataDir });
   ambientSurfaces.start(screen);
   pointAndChat.start({ screen, globalShortcut, powerMonitor, prefs: desktopPrefs });
   ownOriginSettled();
@@ -2243,46 +2045,7 @@ app.whenReady().then(async () => {
       return;
     }
   } else if (app.isPackaged) {
-    const startLocal = async () => {
-        const booted = await startServerPackaged();
-        if (!booted && !desktopShutdownStarted && bootDataDir !== desktopDataDir()) {
-          slog(`boot environment ${bootDataDir} did not start; falling back to the default data dir`);
-          persistEnvironments({ ...environmentsState, activeId: LOCAL_ID }, "unusable");
-          try {
-            desktopDataDirLease?.release();
-          } catch (error) {
-            slog(`boot fallback lease release failed: ${error?.message ?? error}`);
-          }
-          desktopDataDirLease = null;
-          try {
-            desktopDataDirLease = acquireDataDirLease(desktopDataDir(), {
-              legacyDataDir: path.join(app.getPath("home"), ".opengrokbot"),
-            });
-            runningDataDir = desktopDataDir();
-          } catch (error) {
-            dialog.showErrorBox(
-              "Tako could not start safely",
-              error?.message ?? "Another process is using this Tako data folder.",
-            );
-            app.quit();
-            return;
-          }
-          const retried = await startServerPackaged();
-          if (retried) {
-            dialog.showErrorBox(
-              "The environment was unhealthy",
-              `Tako could not start on ${bootDataDir} and came up on this computer's default data folder instead. Choose that environment again from the Server menu once it is available.`,
-            );
-          } else {
-            dialog.showErrorBox(
-              "Tako could not start",
-              `Tako could not start on ${bootDataDir} or on this computer's default data folder. Check that both folders are readable, then start the app again.`,
-            );
-            app.quit();
-          }
-        }
-    };
-    localRuntimeStarting = startLocal();
+    localRuntimeStarting = startServerPackaged();
     try { await localRuntimeStarting; }
     finally { localRuntimeStarting = null; }
   }

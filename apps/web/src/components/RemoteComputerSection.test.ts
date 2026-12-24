@@ -60,7 +60,7 @@ describe("remote connection Settings", () => {
   });
 
   it("leaves server connections to Your servers when only the server bridge is there", () => {
-    const html = render({ environments: { addFromLink: vi.fn() } });
+    const html = render({ environments: { onOpenSettings: vi.fn() } });
     expect(html).toContain("requires the installed app");
     expect(html).not.toContain("<form");
   });

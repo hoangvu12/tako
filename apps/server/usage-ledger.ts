@@ -355,7 +355,7 @@ export function summarizeUsage(rows: UsageRow[], groupBy: UsageGroupBy, prices: 
   return { groups: ordered, total };
 }
 
-export function csvCell(value: string | number | null): string {
+function csvCell(value: string | number | null): string {
   if (value === null) return "";
   const text = String(value);
   // A leading formula character is neutralised, so a spreadsheet never executes a bot name or an email.

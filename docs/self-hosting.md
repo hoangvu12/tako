@@ -886,13 +886,7 @@ and age out the same way. Admins can read it back:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" "https://maus.example.com/api/decisions?limit=200"
-curl -H "Authorization: Bearer $TOKEN" -o decisions.csv \
-  "https://maus.example.com/api/decisions.csv?from=2026-09-01&to=2026-09-30"
 ```
-
-The CSV has one line per decision (time, decision, source, bot, tool,
-summary, rule, unattended, answered by, thread, request); cells that would
-start a spreadsheet formula are prefixed with `'`.
 
 ### The safety floor
 
@@ -948,47 +942,6 @@ not see the command: at Full access that is Claude Code
 (`bypassPermissions`), Codex (approvals off) and the ACP agents started in
 their own yolo mode. Treat it as a net under saved commands and API-key bots,
 not as a sandbox.
-
-### Admin activity
-
-On a workspace with an email sign-in list naming more than one person or a
-whole `@domain`, or a device paired (or a pairing code open) with chat-only
-access, every admin change is recorded beside the decision log, in `<data dir>/admin-activity/YYYY-MM.ndjson` (0600), and kept for the
-same window (`decisions.retentionDays` / `DUSK_DECISION_RETENTION_DAYS`; a
-quiet server prunes on a timer, and pending rows are written out at
-shutdown): settings
-(which keys changed), pairing codes and revoked
-sessions, webhooks, MCP servers, engines and keys, bots created, deleted or
-given different permissions, and who can see a bot.
-Each row names who acted — the session's email or device label, `This
-computer` for the owner — and the values before and after. Values are
-redacted: anything under a key that names a credential, every value in a
-headers or environment map, the value after a flag such as `--api-key` or
-`-k`, URL parameters such as `?key=`, a token before a URL's host
-(`https://TOKEN@host`), and key-like URL path parts (`/s/<key>/sse`) are
-written as `[hidden]`, so a key change
-shows that the key changed and never the key. Each row covers only what that
-request named or saved, so two admins changing things at the same moment are
-each credited with their own change. The desktop app, and a server one person
-uses, keep no such log.
-
-**Settings → Activity** (admins, in the browser) shows these rows together
-with the cards people answered, filtered by who, what and when, and exports
-them as CSV. The same over the API:
-
-```sh
-curl -H "Authorization: Bearer $TOKEN" \
-  "https://maus.example.com/api/admin-activity?from=2026-09-01&to=2026-09-30&what=visibility"
-curl -H "Authorization: Bearer $TOKEN" -o activity.csv \
-  "https://maus.example.com/api/admin-activity.csv?who=ada@company.com"
-```
-
-`what` is `all` (admin changes and answered cards, the default), `approvals`,
-`decisions` (every decision, automatic ones too), or one of `config`,
-`people`, `session`, `webhook`, `mcp`, `engine`, `bot`, `budget`,
-`visibility`; `who` matches part of a name or email; without `from` the list
-starts 30 days ago. Nothing here is sent to your organization's cloud Admin,
-which keeps its own activity log.
 
 ## A bot that also runs outside the server
 

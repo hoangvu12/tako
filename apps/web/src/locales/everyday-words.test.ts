@@ -33,9 +33,9 @@ const EVERYDAY_KEYS: Record<string, readonly string[]> = {
     "computer.err.noDesktopLink", "computer.err.vmNotReady", "computer.err.vmEngine", "computer.err.vmOpenSettings", "vm.dest.vm",
   ],
   "the bot panel": [
-    "botSettings.replyStyle.conversationalHint", "voice.engine",
+    "voice.engine",
   ],
-  "adding and sharing a bot": ["newBot.presetKeeps", "presetShare.never"],
+  "adding a bot": ["newBot.presetKeeps"],
   "signing in to an AI, the Cloud's own sign-in included": [
     "engineSetup.claude.description", "engineSetup.claude.connectedAccount", "engineSetup.device.description", "engineSetup.device.security",
     "engineSetup.device.connectedAccount", "engineSetup.device.failed", "engineSetup.device.enableHint", "engineSetup.grok.description",

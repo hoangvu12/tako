@@ -3,8 +3,7 @@ import environments from "./environments.cjs";
 export const CHOSEN = "chosen";
 export const JOINED = "joined";
 export const GONE = "gone";
-export const UNUSABLE = "unusable";
-const ALLOWED = new Set([CHOSEN, JOINED, GONE, UNUSABLE]);
+const ALLOWED = new Set([CHOSEN, JOINED, GONE]);
 
 /** The workspace `next` may show after `before`: its own choice when `why` allows it or the chosen entry is gone from
  * `next`, else the one chosen before. Returns `next` itself when nothing is held back. */

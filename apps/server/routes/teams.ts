@@ -1,9 +1,9 @@
-import { MAX_TEAM_BACKUP_BYTES } from "../../../packages/shared/team-backup.ts";
 import type { BotVisibility, WireBot } from "../../../packages/shared/wire.ts";
 import { BOT_SHARING_OFF_ERROR } from "../../../packages/shared/bot-sharing.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { botSharingOn } from "../bot-sharing.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
+import { MAX_TEAM_FILE_BYTES } from "../../../packages/shared/package-format.ts";
 import { isBotPackage, packageSummary, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
 import { parseVisibility } from "../bot-visibility.ts";
 import type { ModelSelection } from "../contracts.ts";
@@ -25,7 +25,7 @@ import { readPublishedLibrary, writePublishedLibrary, type DefaultsPreset } from
 import { scoutProject, suggestTeam } from "../project-scout.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { BotRecord, Store } from "../store.ts";
-import { createTeamBackup, importTeamBackup } from "../team-backup.ts";
+import { importTeamBackup } from "../team-backup.ts";
 import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-library.ts";
 import { GrokMarketplaceError, grokMarketplaceImport, type ScheduleWriter } from "../grok-marketplace.ts";
 import type { GrokImportReply } from "../../../packages/shared/grok-marketplace.ts";
@@ -46,8 +46,6 @@ export interface TeamRouteDeps {
   packageImportDeps(selection: ModelSelection): PackageImportDeps;
   checkedExportSkillNames(value: unknown, bots: readonly BotRecord[]): { ok: true; names: string[] } | { ok: false; error: string };
   collectExportSkills(bots: readonly BotRecord[], names: readonly string[]): ReadonlyMap<string, readonly ExportablePackageSkill[]>;
-  /** On a Team Cloud: false for someone else's private chat, which a team backup never carries. */
-  threadShown?(auth: RequestAuth): (threadId: string) => boolean;
   personTimeZone(): string;
   scheduleWriter(): ScheduleWriter | null;
 }
@@ -102,14 +100,10 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
             : "My Tako Team";
       const chosen: unknown = body.botIds;
       if (chosen !== undefined && (!Array.isArray(chosen) || !chosen.length || chosen.some((id) => !store.bots.some((bot) => bot.id === id && !bot.hidden)))) return json(res, 404, { error: "Choose bots that exist." });
-      if (chosen !== undefined && body.format === "backup") return json(res, 400, { error: "A backup holds every bot on this device. Leave botIds out." });
       const exported = store.bots.filter((bot) => !bot.hidden && (!Array.isArray(chosen) || chosen.includes(bot.id)));
       const memberIds = exported.map((bot) => bot.id);
-      if ((body.format === "backup" ? store.bots.length : memberIds.length) === 0) return json(res, 400, { error: "Create a bot before exporting your team" });
+      if (memberIds.length === 0) return json(res, 400, { error: "Create a bot before exporting your team" });
       try {
-        if (body.format === "backup") {
-          return json(res, 200, createTeamBackup(store, routines!.listRoutines(), name, deps.threadShown?.(auth)));
-        }
         if (body.format === "package") {
           const selectedBots = exported;
           const skillNames = checkedExportSkillNames(body.skillIds, selectedBots);
@@ -237,7 +231,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
         importVisibility = parsed.visibility;
       }
       const library = url.searchParams.get("library");
-      const body = library ? await fetchLibraryTeam(library) : await readBody(req, MAX_TEAM_BACKUP_BYTES);
+      const body = library ? await fetchLibraryTeam(library) : await readBody(req, MAX_TEAM_FILE_BYTES);
       if (withCurrentFormat(body)?.format === "dusk.backup") {
         if (importMode !== "add") return json(res, 400, { error: "Import backups alongside your existing bots; project mode is only for templates" });
         try {
