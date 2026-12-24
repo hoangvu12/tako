@@ -102,16 +102,18 @@ async function typeAsOneDraft(server: ToolServer, field: ProgramCall["arguments"
   return answer!;
 }
 
+const nothingHappened = ({ error }: { error?: Refusal }) => error?.disposition?.delivery === "not_delivered";
+
 const POINTED_OR_PRESSED = ["desktop_click", "desktop_right_click", "desktop_scroll"];
 
 /** In a Chromium window agent-desktop 1.4.1 can't prove what lies on top, so its mouse refuses every element there. Accessibility reaches them. */
 async function pointOrPress(mouse: ToolServer, accessibility: () => ToolServer, name: string, args: ProgramCall["arguments"], signal: AbortSignal): Promise<DesktopAnswer> {
   const atOnce = await mouse.call(name, { ...args, timeout_ms: 0 }, signal);
-  const { error } = outcome(atOnce);
-  if (error?.disposition?.delivery !== "not_delivered") return atOnce;
-  if (error.details?.kind !== "hit_test_unproven") return mouse.call(name, args, signal);
+  const refused = outcome(atOnce);
+  if (!nothingHappened(refused)) return atOnce;
+  if (refused.error?.details?.kind !== "hit_test_unproven") return mouse.call(name, args, signal);
   const pressed = await accessibility().call(name, args, signal);
-  return pressed.isError ? atOnce : pressed;
+  return nothingHappened(outcome(pressed)) ? atOnce : pressed;
 }
 
 export type DesktopSession = ReturnType<typeof openDesktopSession>;

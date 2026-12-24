@@ -110,6 +110,17 @@ describe("a bot's own computer", () => {
     expect(wakes).toHaveLength(1);
   });
 
+  it("clicks in a web page, where the mouse is refused, and never calls a click undone that may have happened", async () => {
+    const { act, wakes } = cloudComputer();
+    const call = act({ command: "click", ref_id: "@page:e1" });
+    await soon(() => wakes.length).toEqual(1);
+    wakes[0]!.woken();
+    expect(textOf(await call)).toBe(DONE);
+
+    const [unanswered] = (await act({ command: "click", ref_id: "@page:e2" })).content;
+    expect(JSON.parse(unanswered!.type === "text" ? unanswered!.text : "").error.disposition.delivery).toBe("delivery_uncertain");
+  });
+
   it("types a message of several lines as one draft, since Return would send it line by line", async () => {
     const { act, requests, wakes } = cloudComputer();
     const keyboard = () => requests().filter(({ tool }) => /_(focus|press|type)$/.test(tool!)).map(({ tool, arguments: args }) => [tool, args]);

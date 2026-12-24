@@ -22,6 +22,10 @@ const DATA: Record<string, (args: Args) => unknown> = {
   desktop_get: ({ property }) => ({ property, value: property === "bounds" ? { x: 100, y: 200, width: 40, height: 20 } : null }),
 };
 
+const undelivered = { code: "ACTION_FAILED", message: "The pointer target is unproven", details: { kind: "hit_test_unproven" }, disposition: { delivery: "not_delivered", retry: "safe" } };
+const uncertain = { code: "TIMEOUT", message: "The press got no answer", disposition: { delivery: "delivery_uncertain", retry: "unsafe" } };
+const refusals = ({ ref_id }: Args) => ref_id === "@page:e1" && headed ? undelivered : ref_id === "@page:e2" ? (headed ? undelivered : uncertain) : null;
+
 const note = (asked: object) => appendFileSync(join(folder, "asked.jsonl"), `${JSON.stringify(asked)}\n`);
 const answer = (id: number, result: object) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
 const picture = (tool: string) => tool === "desktop_screenshot" ? [{ type: "image", data: PIXEL, mimeType: "image/png" }] : [];
@@ -42,5 +46,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   const tool = params.name!;
   note({ tool, arguments: params.arguments, ...(headed ? { headed } : {}), ...(computer.length ? { computer } : {}) });
   if (tool === "desktop_wait") return void lasting.set(id!, tool);
+  const error = refusals(params.arguments!);
+  if (error) return answer(id!, { content: [{ type: "text", text: JSON.stringify({ ok: false, error }) }], isError: true });
   done(id!, tool, DATA[tool]?.(params.arguments!) ?? {});
 });
