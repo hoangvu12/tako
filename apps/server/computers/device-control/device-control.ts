@@ -28,6 +28,7 @@ const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-win
 
 const wireId = z.string().min(1).max(200);
 const deviceTurn = z.strictObject({ chat: wireId, turn: wireId });
+const endedTurn = deviceTurn.extend({ stopped: z.boolean() });
 const deviceCall = deviceTurn.extend({
   id: wireId,
   bot: z.strictObject({ id: wireId, name: z.string().min(1).max(200), color: z.string().regex(/^#[0-9a-f]{6}$/i) }),
@@ -52,7 +53,7 @@ const useView: z.ZodType<ComputerUseView> = z.object({
 
 const callRoute = linkRoute("device-control-call", deviceCall, z.union([refusal, answer]));
 const cancelRoute = linkRoute("device-control-cancel", z.strictObject({ id: wireId }), z.object({ running: z.boolean() }));
-const endTurnRoute = linkRoute("device-control-end-turn", deviceTurn, z.object({}));
+const endTurnRoute = linkRoute("device-control-end-turn", endedTurn, z.object({}));
 const viewRoute = linkRoute("device-control-view", z.strictObject({}), useView);
 /** Security: these two write what a bot may do here. Only another device of the person reaches them, and its server calls
  * them only for a person's own answer. */
@@ -67,8 +68,9 @@ export interface DeviceBrowser {
    * itself then says why it failed. */
   setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<void>) | null>;
   call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
-  /** The chat's use of this device is over, also after a Stop. Comes for a chat that never used the browser too. */
-  done(chat: string): Promise<void>;
+  /** The chat's use of this device is over. After a stop no script the bot started goes on in its tabs. Comes for a chat
+   * that never used the browser too. */
+  done(chat: string, how: { stopped: boolean }): Promise<void>;
   /** The person cancelled the debugging there: every chat that was working in that browser. */
   onStopped(listener: (chats: string[]) => void): void;
 }
@@ -121,16 +123,16 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     use.desktop = undefined;
   }
 
-  function letGo(key: string, use: Use): void {
+  function letGo(key: string, use: Use, how: { stopped: boolean }): void {
     uses.delete(key);
     clearTimeout(use.idle);
     closeDesktop(use);
-    browser?.done(use.chat).catch(inTheLog);
+    browser?.done(use.chat, how).catch(inTheLog);
   }
 
-  function endUse(key: string): void {
+  function endUse(key: string, how = { stopped: false }): void {
     const use = uses.get(key)!;
-    letGo(key, use);
+    letGo(key, use, how);
     app.done(use.chat).catch(inTheLog);
   }
 
@@ -148,7 +150,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     for (const [key, use] of uses) {
       if (!chats.includes(use.chat)) continue;
       permissions.stop(use, why);
-      letGo(key, use);
+      letGo(key, use, { stopped: true });
     }
     await Promise.all(calls.map((call) => call.answered));
   }
@@ -235,11 +237,11 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return { running: call !== undefined };
   }
 
-  async function endTurnHere({ chat, turn }: DeviceTurn, from: string): Promise<void> {
+  async function endTurnHere({ chat, turn, stopped: wasStopped }: z.infer<typeof endedTurn>, from: string): Promise<void> {
     const calls = [...running.values()].filter((call) => call.from === from && call.chat === chat && call.turn === turn);
     for (const call of calls) call.stop.abort();
     await Promise.all(calls.map((call) => call.answered));
-    if (uses.get(`${from}:${chat}`)?.turn === turn) endUse(`${from}:${chat}`);
+    if (uses.get(`${from}:${chat}`)?.turn === turn) endUse(`${from}:${chat}`, { stopped: wasStopped });
   }
 
   link.handle(callRoute, (call, caller) => runHere(call, caller.id));

@@ -41,6 +41,11 @@ export function pointNameScript(x: number, y: number): string {
   return `(() => { const el = document.elementFromPoint(${Number(x)}, ${Number(y)}); if (!el || el.tagName === "IFRAME") return "DUSK_HIT::END"; const c = el.closest("button,a,[role=button],[role=link],input[type=submit],input[type=button],summary") || el; const t = (c.getAttribute("aria-label") || c.value || c.innerText || c.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 200); return "DUSK_HIT:" + encodeURIComponent(t || "-") + ":END"; })()`;
 }
 
+export function isPointNameScript(script: string): boolean {
+  const [, x, y] = /elementFromPoint\((\S+), (\S+)\)/u.exec(script) ?? [];
+  return script === pointNameScript(Number(x), Number(y));
+}
+
 /** The name an eval of pointNameScript returned, or null. */
 export function pointName(result: unknown): string | null {
   const found = HIT_MARK.exec(resultText(result))?.[1];

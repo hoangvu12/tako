@@ -1,9 +1,10 @@
 import { stepContext } from "../browser-steps.ts";
 import { landingSite, siteNotes, withSiteNotes } from "../browser-site-notes.ts";
 import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
-import { BrowserUploadRefusal, uploadableFiles } from "../browser-upload.ts";
+import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
+import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
 import type { ComputerTarget } from "../computers/computer-tools.ts";
@@ -43,7 +44,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   noteVpsTurnActivity(turn: TurnOwner): void;
   /** The person's computer this turn works on, whose open browser its calls go to. */
   device(turn: Turn): ComputerTarget | null;
-  uploadToDevice(turn: Turn, files: Array<{ file: string; name: string | null }>): Promise<string[]>;
+  uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
   liveTurn(threadId: string): string | null;
   messageFileRootsForThread(botId: string, threadId: string): string[];
   attachmentNameInThread(threadId: string, path: string): string | null;
@@ -65,13 +66,27 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return { files: upload.files.map((file, i) => ({ file, name: attachmentNameInThread(turn.threadId, (files as string[])[i]!) })) };
   }
 
+  /** Security: a path that isn't the bot's here names a file on the device, which decides about it itself. */
+  function uploadsInDevice(turn: Turn, files: unknown): { files: UploadInDevice[] } | { error: string } {
+    const each = eachUploadable(files, messageFileRootsForThread(turn.botId, turn.threadId));
+    if ("error" in each) return each;
+    const uploads: UploadInDevice[] = [];
+    for (const [i, one] of each.entries()) {
+      const path = (files as string[])[i]!;
+      if ("file" in one) uploads.push({ file: one.file, name: attachmentNameInThread(turn.threadId, path) });
+      else if (one.notHere) uploads.push({ savedThere: path });
+      else return { error: one.error };
+    }
+    return { files: uploads };
+  }
+
   async function onDevice(turn: Turn, target: ComputerTarget, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const session = turn.browserSession!;
     const purchase = await purchaseRefusal(session, { name, arguments: args }, (tool, given) => target.call(tool, given, signal));
     if (purchase) return refused(purchase);
     let sent = args;
     if (name === BROWSER_UPLOAD_TOOL) {
-      const upload = askedUploads(turn, args.files);
+      const upload = uploadsInDevice(turn, args.files);
       if ("error" in upload) return refused(upload.error);
       const page = await target.call("agent_browser_get_url", {}, signal);
       if (page.isError) return page;

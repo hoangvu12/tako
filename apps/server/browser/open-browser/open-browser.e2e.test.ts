@@ -1,12 +1,13 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { createServer, get, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
-import { browserEngineStatus } from "../../browser-engine.ts";
+import { agentBrowserStreamPorts, browserEngineStatus } from "../../browser-engine.ts";
 import { findChrome, launchPipeChrome, type PipeChrome } from "../../testing/chrome-pipe.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
@@ -27,7 +28,7 @@ const enabled = process.platform === "linux" && chromeProgram !== null && engine
 if (!enabled) console.info("skipping the person's open browser: it needs Linux, Google Chrome and agent-browser (DUSK_AGENT_BROWSER_PATH)");
 
 type Bot = Pick<WireBot, "id" | "threadId">;
-interface Sent { name: string; city: string; file: string; text: string }
+interface Sent { name: string; city: string; files: Record<string, string> }
 
 let scratch: string;
 let linked: LinkedServers;
@@ -36,6 +37,7 @@ let desk: LinkedServer;
 let chrome: PipeChrome;
 let site: Server;
 let origin: string;
+let ticks = 0;
 const sent: Sent[] = [];
 const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
 
@@ -43,7 +45,7 @@ const PAGES: Record<string, string> = {
   "/person": "<!doctype html><title>The person's own tab</title><h1>Mine</h1>",
   "/form": `<!doctype html><title>Form</title><form method=post enctype=multipart/form-data action=/send>
     <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
-    <label>Paper <input type=file name=paper></label><button>Send</button></form>`,
+    <label>Paper <input type=file name=paper multiple></label><button>Send</button></form>`,
   "/alert": "<!doctype html><title>Alert</title><button onclick=\"alert('Saved'); document.title = 'Told'\">Save</button>",
   "/sent": "<!doctype html><title>Sent</title><p>Thank you</p><a id=report href=/report>Report</a>",
 };
@@ -55,11 +57,15 @@ async function answerSite(): Promise<void> {
       const parts: Buffer[] = [];
       for await (const part of req) parts.push(part as Buffer);
       const form = await new Response(Buffer.concat(parts), { headers: { "content-type": String(req.headers["content-type"]) } }).formData();
-      const paper = form.get("paper") as File;
-      sent.push({ name: String(form.get("name")), city: String(form.get("city")), file: paper.name, text: await paper.text() });
+      const papers = form.getAll("paper") as File[];
+      sent.push({ name: String(form.get("name")), city: String(form.get("city")), files: Object.fromEntries(await Promise.all(papers.map(async (paper) => [paper.name, await paper.text()]))) });
       return void res.writeHead(303, { location: "/sent" }).end();
     }
-    const page = PAGES[req.url ?? ""];
+    const { pathname, searchParams } = new URL(req.url!, origin);
+    const to = searchParams.get("to");
+    if (pathname === "/tick") return void res.end(String(++ticks));
+    if (pathname === "/redirect") return void res.writeHead(302, { location: to! }).end();
+    const page = pathname === "/frame" ? `<title>Frame</title><iframe src="${to}"></iframe>` : pathname === "/opener" ? `<title>Opener</title><button onclick="window.open('${to}')">Open</button>` : PAGES[pathname];
     res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(page);
   });
   await new Promise<void>((listening) => site.listen(0, "127.0.0.1", listening));
@@ -73,6 +79,7 @@ async function openPersonsBrowser(): Promise<void> {
   writeFileSync(starter, `#!/bin/sh\nBROWSER_RELAY_DIR='${addresses()}' BROWSER_EXTENSION_BUILD='' exec '${process.execPath}' '${join(HERE, "relay.ts")}'\n`);
   chmodSync(starter, 0o755);
   writeFileSync(join(hosts, `${RELAY_NAME}.json`), JSON.stringify({ name: RELAY_NAME, description: "Tako", path: starter, type: "stdio", allowed_origins: [`chrome-extension://${EXTENSION}/`] }));
+  await chrome.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(scratch, "downloads") });
   await chrome.send("Target.createTarget", { url: `${origin}/person` });
   await chrome.send("Extensions.loadUnpacked", { path: join(HERE, "extension") });
   await soon(() => openBrowsers(addresses()).length).toEqual(1);
@@ -119,7 +126,8 @@ async function afterTheYes<T extends { text: string }>(bot: Bot, call: Promise<T
   return call;
 }
 
-const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
+const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos as Array<{ targetId: string; type: string; url: string; attached: boolean }>).filter(({ type, url }) => type === "page" && url !== "about:blank");
+const ticksIn = async (ms: number) => { const before = ticks; await sleep(ms); return ticks - before; };
 const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), "pressed");
 
 /** What a live view of the chat's tab shows until `enough`. */
@@ -189,7 +197,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     for (const [tool, args] of [["fill", { selector: "[name=name]", text: "Trần Thị Bưởi" }], ["select", { selector: "[name=city]", values: ["Huế"] }], ["upload", { selector: "[name=paper]", files: [paper] }], ["click", { selector: "button" }]] as const) {
       expect(await use(tool, args)).toMatchObject({ failed: false });
     }
-    await soon(() => sent).toEqual([{ name: "Trần Thị Bưởi", city: "Huế", file: "Đơn.txt", text: "written at home" }]);
+    await soon(() => sent).toEqual([{ name: "Trần Thị Bưởi", city: "Huế", files: { "Đơn.txt": "written at home" } }]);
 
     const seen = await watch(bot, (all) => all.some(({ event }) => event === "frame") && all.some(({ event }) => event === "tabs"));
     const shown = seen.filter(({ event }) => event === "tabs").flatMap(({ data }) => data.tabs.map(({ url }: { url: string }) => url));
@@ -208,6 +216,26 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
   });
 
+  it("sends a page what it saved on that computer in this turn, along with files from home, and nothing else from there", async () => {
+    const bot = await botOnDesk("Kim");
+    const letter = join(home.dataDir, "workspaces", bot.id, "Letter.txt");
+    const older = join(scratch, "Older.txt"), invoice = join(scratch, "Hóa đơn.txt"), takos = join(desk.dataDir, "Notes.txt");
+    mkdirSync(dirname(letter), { recursive: true });
+    writeFileSync(older, "from last week");
+    utimesSync(older, new Date(), new Date(Date.now() - 60 * 60_000));
+    const { use, end } = await startTurn(bot, "Upload the invoice");
+    for (const file of [letter, invoice, takos]) writeFileSync(file, "just written");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+
+    const upload = (...files: string[]) => use("upload", { selector: "[name=paper]", files });
+    expect(await upload(letter, older)).toEqual({ failed: true, text: expect.stringContaining("was not saved during this turn") });
+    expect(await upload(takos)).toEqual({ failed: true, text: expect.stringContaining("in the app's own data") });
+    expect(await upload(letter, invoice)).toMatchObject({ failed: false });
+    await use("click", { selector: "button" });
+    await soon(() => sent.at(-1)!.files).toEqual({ "Letter.txt": "just written", "Hóa đơn.txt": "just written" });
+    await end();
+  });
+
   it("sees only its own chat's tabs, and closes no other", async () => {
     const [cy, di] = [await botOnDesk("Cy"), await botOnDesk("Di")];
     const [first, second] = [await startTurn(cy, "Open the form for Cy"), await startTurn(di, "Open the form for Di")];
@@ -220,6 +248,35 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect((await tabs()).map(({ url }) => new URL(url).pathname).sort()).toEqual(expect.arrayContaining(["/person", "/sent"]));
     expect((await second.use("get_title")).text).toContain("Sent");
     await Promise.all([first.end(), second.end()]);
+  });
+
+  it("gets to no page of Tako, whatever leads there", async () => {
+    const [ira, jo] = [await botOnDesk("Ira"), await botOnDesk("Jo")];
+    const { use, end } = await startTurn(ira, "Look around");
+    const notOpened = (address: string) => expect.stringContaining(`${new URL(address).host} wasn't opened (blocked: Tako's own service).`);
+    await afterTheYes(ira, use("open", { url: `${origin}/form` }));
+
+    const before = agentBrowserStreamPorts({ XDG_RUNTIME_DIR: scratch });
+    const other = await startTurn(jo, "Look at the form");
+    await afterTheYes(jo, other.use("open", { url: `${origin}/form` }));
+    const [started] = agentBrowserStreamPorts({ XDG_RUNTIME_DIR: scratch }).filter((port) => !before.includes(port));
+    const engineOfJo = `http://localhost:${started}/`;
+
+    for (const address of [`${home.url}/`, engineOfJo]) expect((await use("open", { url: address })).text).toEqual(notOpened(address));
+    for (const way of ["redirect", "frame"]) expect((await use("open", { url: `${origin}/${way}?to=${engineOfJo}` })).text, way).toEqual(notOpened(engineOfJo));
+    await use("open", { url: `${origin}/opener?to=${engineOfJo}` });
+    let told = (await use("click", { selector: "button" })).text;
+    await soon(async () => (told += (await use("tab_list")).text)).toEqual(notOpened(engineOfJo));
+    expect((await use("eval", { script: `fetch("${engineOfJo}", { mode: "no-cors" }).then(() => "reached", () => "failed")` })).text).toContain("failed");
+
+    const front = "tako-front.localhost:4321";
+    const paired = (await api("POST", "auth/pairing", { label: "Browser", scopes: ["admin", "client"] })).body.code;
+    const signedIn = await fetch(`${home.url}/api/auth/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: paired, label: "Browser", cookie: true }) });
+    const [cookie] = signedIn.headers.getSetCookie()[0]!.split(";");
+    get(`${home.url}/api/bots`, { headers: { host: front, cookie } }, (response) => response.resume());
+    await soon(async () => (await use("open", { url: `http://${front}/` })).text).toEqual(notOpened(`http://${front}/`));
+    expect(await use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
+    await Promise.all([end(), other.end()]);
   });
 
   it("goes on after a page that shows an alert", async () => {
@@ -249,5 +306,34 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await next.use("restart_browser")).toEqual({ failed: false, text: "Your tabs in the person's browser are closed." });
     expect(await next.use("open", { url: `${origin}/form` })).toMatchObject({ failed: false });
     await next.end();
+  });
+
+  it("leaves no script of its own going after a Stop, and a form in another tab as it was", async () => {
+    const bot = await botOnDesk("Uma");
+    const tick = { script: "setInterval(() => fetch('/tick'), 50); 'ticking'" };
+    const tabWith = (list: string, page: string) => new RegExp(`"tabId":\\s*"(t\\d+)"[^}]*${page}"`).exec(list)![1];
+    const { use, end } = await startTurn(bot, "Fill in the form and count");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    await use("fill", { selector: "[name=name]", text: "Half done" });
+    await use("tab_new", { url: `${origin}/alert` });
+    expect((await use("eval", tick)).text).toContain("ticking");
+    expect(await ticksIn(2_000)).toBeGreaterThan(0);
+    const waiting = use("wait_for_text", { text: "never there" });
+    setTimeout(pressStop, 1_000);
+    await waiting;
+    await soon(() => ticksIn(2_000)).toEqual(0);
+    await end();
+
+    const next = await startTurn(bot, "Count once more");
+    const list = (await afterTheYes(bot, next.use("tab_list"))).text;
+    await next.use("tab_switch", { tab: tabWith(list, "/alert") });
+    expect((await next.use("eval", tick)).text).toContain("ticking");
+    await next.use("tab_switch", { tab: tabWith(list, "/form") });
+    expect((await next.use("eval", { script: "document.querySelector('[name=name]').value" })).text).toContain("Half done");
+    const { targetId } = (await tabs()).find(({ url }) => url === `${origin}/alert`)!;
+    await chrome.send("Target.activateTarget", { targetId });
+    expect(await ticksIn(2_000)).toBeGreaterThan(0);
+    await next.end();
+    await soon(() => ticksIn(2_000)).toEqual(0);
   });
 });

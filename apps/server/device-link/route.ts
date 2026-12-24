@@ -31,4 +31,8 @@ export const deviceSettings = z.object({
   alwaysOn: z.boolean().optional(),
 }).strict();
 
-export const deviceIdentity = z.object({ id: z.string().min(1), name: z.string(), alwaysOn: z.boolean(), platform: z.string().optional(), checksRecipient: z.boolean().optional() });
+/** Where a web browser reaches Tako: these ports under any name of the device, and these hosts. */
+export const webAddresses = z.object({ ports: z.array(z.number().int()), hosts: z.array(z.string()) });
+export type WebAddresses = z.infer<typeof webAddresses>;
+
+export const deviceIdentity = z.object({ id: z.string().min(1), name: z.string(), alwaysOn: z.boolean(), platform: z.string().optional(), checksRecipient: z.boolean().optional(), webAddresses: webAddresses.optional() });

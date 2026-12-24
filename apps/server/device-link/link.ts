@@ -8,7 +8,7 @@ import { environmentLabel } from "../environment.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
-import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, type LinkCaller, type LinkRoute } from "./route.ts";
+import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, webAddresses, type LinkCaller, type LinkRoute, type WebAddresses } from "./route.ts";
 import { linkPort } from "./link-port.ts";
 import { createOwnerGate } from "./owner-gate.ts";
 import { NO_ANSWER, readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
@@ -30,7 +30,7 @@ const settings = linkRoute("device-settings", deviceSettings, deviceIdentity);
 
 const savedSchema = z.object({
   self: z.object({ name: z.string().optional(), tailscaleName: z.string().optional(), alwaysOn: z.boolean().optional() }).default({}),
-  peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string().optional(), platform: z.string().optional(), lastSeenAt: z.string().optional(), left: z.boolean().optional() })).default({}),
+  peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string().optional(), platform: z.string().optional(), lastSeenAt: z.string().optional(), left: z.boolean().optional(), webAddresses: webAddresses.optional() })).default({}),
 });
 
 interface Recipient { address: string; name: string; id?: string }
@@ -43,6 +43,8 @@ export interface DeviceLink {
   readonly id: string;
   readonly name: string;
   devices(): WireDevice[];
+  /** Of Tako on this device and on every other one of the person, away or not. */
+  webAddresses(): WebAddresses;
   hasLeft(deviceId: string): boolean;
   onLeftChanged(listener: () => void): void;
   call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options?: { timeoutMs?: number }): Promise<z.output<Out>>;
@@ -86,7 +88,7 @@ function errorText(body: unknown): string | null {
   return typeof error === "string" ? error : null;
 }
 
-export function startDeviceLink(deps: { dataDir: string; id: string; headless: boolean; home(): string | null; onTailnetAddress: (address: string) => void }): DeviceLink {
+export function startDeviceLink(deps: { dataDir: string; id: string; headless: boolean; home(): string | null; webAddresses(): WebAddresses; onTailnetAddress: (address: string) => void }): DeviceLink {
   const { id } = deps;
   const cli = tailscaleCli(deps.dataDir);
   const port = linkPort();
@@ -275,9 +277,9 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       return { online: busy, unreachable: there.filter((peerId) => !busy.includes(peerId)) };
     }
     if (!them || them.id === id) return null;
-    const { name, alwaysOn, platform } = them;
+    const { name, alwaysOn, platform, webAddresses: reachedAt } = them;
     const { lastSeenAt } = saved.peers[them.id] ?? {};
-    saved.peers[them.id] = { name, alwaysOn, address: peer.address, ...(platform ? { platform } : {}), ...(lastSeenAt ? { lastSeenAt } : {}) };
+    saved.peers[them.id] = { name, alwaysOn, address: peer.address, ...(platform ? { platform } : {}), ...(lastSeenAt ? { lastSeenAt } : {}), ...(reachedAt ? { webAddresses: reachedAt } : {}) };
     seenNow(them.id);
     missedOne.delete(them.id);
     return { online: [them.id] };
@@ -341,6 +343,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     id,
     get name() { return selfIdentity().name; },
     devices,
+    webAddresses() {
+      const all = [deps.webAddresses(), ...Object.values(saved.peers).flatMap((peer) => peer.webAddresses ?? [])];
+      return { ports: [...new Set(all.flatMap(({ ports }) => ports))], hosts: [...new Set(all.flatMap(({ hosts }) => hosts))] };
+    },
     hasLeft,
     onLeftChanged(listener) { leftListeners.add(listener); },
     call,
@@ -374,7 +380,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       return json(res, 200, devices().find((device) => device.id === deviceId));
     },
   };
-  link.handle(identity, async () => ({ ...selfIdentity(), checksRecipient: true }));
+  link.handle(identity, async () => ({ ...selfIdentity(), checksRecipient: true, webAddresses: deps.webAddresses() }));
   link.handle(settings, async (change) => applySelf(change));
   void loop();
   return link;

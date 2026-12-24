@@ -341,6 +341,14 @@ describe("resolveRequestAuth", () => {
     expect(resolve({ host: "localhost" }).auth?.kind).toBe("loopback");
   });
 
+  it("remembers the host at which a signed-in browser opens Tako, unless that is this computer itself", () => {
+    const cookie = `${cookieName}=${pairedToken()}`;
+    resolve({ host: "127.0.0.1:8799", cookie });
+    expect(sessions.openedAt()).toEqual([]);
+    resolve({ host: "box.tail1.ts.net", "x-forwarded-proto": "https", "x-forwarded-for": "100.64.0.2", cookie });
+    expect(new SessionRegistry({ file: join(dir, "sessions.json") }).openedAt()).toEqual(["box.tail1.ts.net"]);
+  });
+
   it("renews a session only for a request that passed the origin and scope checks", () => {
     let clock = 1_700_000_000_000;
     sessions = new SessionRegistry({ file: join(dir, "sessions.json"), now: () => clock });

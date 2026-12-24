@@ -12,7 +12,7 @@ import { relayCommand, relayDevTools, relayInput } from "../browser-relay.ts";
 import { RECENT_TABS_LIMIT, recentTabs, within, type ClosingTab } from "../browser-recent-tabs.ts";
 import { browserSteps } from "../browser-steps.ts";
 import { BrowserLive } from "../browser-live.ts";
-import { browserEgress } from "../browser/egress/registry.ts";
+import { browserEgress, listeningPorts } from "../browser/egress/registry.ts";
 import {
   agentBrowserIntegration,
   BUILT_IN_BROWSER_SYSTEM_PROMPT,
@@ -45,6 +45,8 @@ import { CHROME_BROWSER_SYSTEM_PROMPT, LOCAL_MODEL_BROWSER_PROMPT } from "../bro
 import { REFUSED_SIGN_IN } from "../browser/agent-browser-args.ts";
 import { passkeyAnnotation } from "../browser/passkey-notice.ts";
 import type { EngineBrowsers } from "../engine-memory.ts";
+import { linkPort } from "../device-link/link-port.ts";
+import type { WebAddresses } from "../device-link/route.ts";
 import { augmentedPath } from "../env-path.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import type { FillLoginDeps } from "../login-fill.ts";
@@ -81,6 +83,8 @@ export interface BrowserHostDeps {
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
   signingIn?(botId: string): boolean;
+  /** Where a browser reaches Tako on the person's devices. */
+  webAddresses(): WebAddresses;
   /** The turn works on one of the person's own computers, so its calls go to the browser they have open there. */
   onDevice?(turn: BrowserTurn): boolean;
 }
@@ -180,7 +184,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     source: join(SERVER_ROOT, "browser", "open-browser", "extension"),
     relay: { program: process.execPath, script: resolveProxy("browser/open-browser/relay") },
   });
-  const deviceBrowser = createDeviceBrowser({ dataDir: DATA_DIR, personsBrowser: extensionSetup });
+  const deviceBrowser = createDeviceBrowser({
+    dataDir: DATA_DIR, personsBrowser: extensionSetup,
+    takosAddresses() {
+      const { ports, hosts } = deps.webAddresses();
+      return { ports: [...new Set([...listeningPorts(), linkPort(), ...ports])], hosts };
+    },
+  });
   const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
   const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
