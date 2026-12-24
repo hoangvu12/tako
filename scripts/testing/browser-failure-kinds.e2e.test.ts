@@ -34,12 +34,11 @@ const EXPECTED: Array<[string, Record<string, unknown>, boolean, RegExp, number?
   ["agent_browser_click", { selector: "#late" }, true, /Text that appeared on the page: "Ready"/],
   ["agent_browser_click", { selector: "#never" }, false, /after waiting 5 s for it to show/],
   ["agent_browser_batch", { steps: [{ do: "navigate", url: "ORIGIN/form" }, { action: "fill", selector: "#name", text: "x" }, { do: "click", selector: "#greet" }, { do: "wait", ms: 100 }, { do: "get_text", selector: "#result" }] }, true, /Ran all 5 steps[\s\S]*Hello, x/],
-  // a site that accepts the connection and never answers, opened and then gone back to
+  // a site that accepts the connection and never answers, opened and reloaded
   ["agent_browser_open", { url: "ORIGIN/hang" }, false, STOPPED, 45_000],
   ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
   ["agent_browser_open", { url: "ORIGIN/once" }, true, /Once/],
-  ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/],
-  ["agent_browser_back", {}, false, STOPPED, 45_000],
+  ["agent_browser_reload", {}, false, STOPPED, 45_000],
   ["agent_browser_get_url", {}, true, /^\S+$/, 3_000],
   ["agent_browser_open", { url: "ORIGIN/form" }, true, /textbox "Name"/, 10_000],
   // a page that shows while a picture in it never arrives
