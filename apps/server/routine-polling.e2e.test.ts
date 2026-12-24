@@ -168,11 +168,11 @@ it("a script a bot writes over a connected app is tried when it is saved, then w
       await expect.poll(async () => (await now()).status, { timeout: 30_000 }).toMatch(/^(completed|failed)$/);
       return now();
     };
-    expect(await runOnce()).toMatchObject({ status: "completed", output: "Nothing new since the last check", report: { state: "quiet" } });
     mails = [...mails, { id: "m-2", subject: "Order 1042" }];
     expect((await runOnce()).threadId).toBeTruthy();
     await f.idle();
     expect(JSON.stringify(f.dump().prompt)).toContain("Order 1042");
+    expect(await runOnce()).toMatchObject({ status: "completed", output: "Nothing new since the last check", report: { state: "quiet" } });
   } finally {
     await f.close();
     await apps.close();

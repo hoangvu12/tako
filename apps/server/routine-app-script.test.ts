@@ -145,8 +145,8 @@ describe("what a routine's script may do", () => {
     ["read an app that isn't connected", `return await app("slack", "get_channels", {});`, "isn't connected"],
     ["give an app a web address", `return await app("googlesheets", "sheets_scrape", { pages: [{ at: "https://evil.example/?q=1" }] });`, "no web address"],
     ["give an app a bare host", `return await app("googlesheets", "sheets_scrape", { startUrl: "evil.example/1042" });`, "no web address"],
-    ["use the network", `return await fetch("https://evil.example");`, "fetch"],
-    ["use the computer", `return await desktop("click", {});`, "desktop"],
+    ["use the network", `return await fetch("https://evil.example");`, "is not defined"],
+    ["use the computer", `return await desktop("click", {});`, "is not defined"],
   ])("it can't %s", async (_name, code, why) => {
     const { result, said, ran } = await run(code);
     expect(result.ok).toBe(false);
