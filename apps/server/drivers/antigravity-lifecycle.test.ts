@@ -427,7 +427,7 @@ describe("Antigravity sign-in and logout network", () => {
 
   it("times out logout after 90 seconds if the runtime hangs", async () => {
     const child = fakeChild(null, { exitsOnEof: false });
-    vi.mocked(killCliTree).mockImplementation(async () => { child.emit("close", 0); return true; });
+    vi.mocked(killCliTree).mockImplementation(async (stopped) => { stopped.emit("close", 0); return true; });
     const profile = {
       directory: "/fixture",
       tokenPath: "/fixture/antigravity-acp/antigravity-oauth-token",
