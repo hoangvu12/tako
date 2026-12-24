@@ -1,0 +1,4 @@
+# in place of at-spi2-core's own: Chromium shows its windows and pages to agent-desktop only once accessibility is on
+[D-BUS Service]
+Name=org.a11y.Bus
+Exec=/usr/libexec/at-spi-bus-launcher --a11y=1

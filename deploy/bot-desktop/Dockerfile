@@ -79,12 +79,10 @@ RUN set -eux; \
 
 COPY --from=agent-desktop /out/ /usr/local/libexec/duskbot/
 
-# The harness's screenshot transfer runs /opt/venv/bin/python with Pillow; the system python has it.
 # Two modes (omb-init): "free" (the host fences the network, the bot has sudo and a writable root) and "strict" (the box
 # fences itself, read-only root, no sudo). Runtime state points into /run, /tmp or the home volume in both.
 RUN set -eux; \
     /usr/local/libexec/duskbot/agent-desktop --version; \
-    install -d /opt/venv/bin; ln -s /usr/bin/python3 /opt/venv/bin/python; \
     useradd --uid 1000 --user-group --create-home --shell /bin/bash cua; \
     install -d -o cua -g cua -m 0700 /home/cua/Downloads /home/cua/workspace /home/cua/scratch; \
     printf '%s\n' "PS1='\\[\\e[38;5;208m\\]\\h-cloud\\[\\e[0m\\]:\\w\\$ '" >> /home/cua/.bashrc; \

@@ -27,6 +27,7 @@ PROFILE_ROOT = Path("/home/cua/.config/omb/screens")
 PRIMARY = Path("/run/user/1000/omb-primary")
 HASH = re.compile(r"[a-f0-9]{64}\Z")
 GENERATION = re.compile(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\Z")
+SCREEN_PROFILE = re.compile(rf"--user-data-dir={PROFILE_ROOT}/([a-f0-9]{{64}})/chromium".encode())
 AGENT_DESKTOP_STATE = Path("/tmp/omb-agent-desktop")
 BROWSER_LAUNCH = ("/bin/sh", "-c", "chromium about:blank & wait")
 LOW_MEMORY = "This computer is low on memory. Close an unused browser or use a larger computer, then retry."
@@ -180,9 +181,17 @@ def browser_port(display):
     return 9222 if display == 1 else 9222 + display
 
 
-def browser_listeners(display, entries):
+# Chromium overwrites its own environment, so a browser is known by the profile it runs on
+def browser_owner(pid):
+    try:
+        profile = SCREEN_PROFILE.search((Path("/proc") / str(pid) / "cmdline").read_bytes())
+    except OSError:
+        return None
+    return profile and profile[1].decode("ascii")
+
+
+def browser_listeners(display):
     port = browser_port(display)
-    groups = {(entry["group"], entry["session"]) for entry in entries}
     inodes = set()
     for name in ("tcp", "tcp6"):
         for line in Path(f"/proc/net/{name}").read_text().splitlines()[1:]:
@@ -194,7 +203,7 @@ def browser_listeners(display, entries):
         if not path.name.isdigit():
             continue
         identity = process_identity(int(path.name))
-        if not identity or (display > 1 and (identity["group"], identity["session"]) not in groups):
+        if not identity or (display > 1 and not browser_owner(identity["pid"])):
             continue
         try:
             if any(os.readlink(fd) in inodes for fd in (path / "fd").iterdir()):
@@ -204,9 +213,9 @@ def browser_listeners(display, entries):
     return bool(inodes), browsers
 
 
-def close_browser(display, entries):
+def close_browser(display):
     port = browser_port(display)
-    _, browsers = browser_listeners(display, entries)
+    _, browsers = browser_listeners(display)
     if not browsers:
         return
     deadline = time.monotonic() + 4
@@ -254,15 +263,18 @@ def close_browser(display, entries):
     return not any(process_identity(entry["pid"]) == entry for entry in browsers)
 
 
-def close_browsers(targets):
-    with ThreadPoolExecutor(max_workers=len(targets)) as executor:
-        return list(executor.map(lambda target: close_browser(*target), targets))
+def close_browsers(displays):
+    with ThreadPoolExecutor(max_workers=len(displays)) as executor:
+        return list(executor.map(close_browser, displays))
 
 
 def stop_processes(display, generation=None, bot=None):
     def targets():
         return [entry for entry in processes(display) if (generation is None or entry["generation"] == generation) and (bot is None or entry["botHash"] == bot)]
-    close_browser(display, targets())
+    close_browser(display)
+    for browser in browser_listeners(display)[1]:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(browser["pid"], signal.SIGKILL)
     for entry in targets():
         send(entry, signal.SIGTERM)
     deadline = time.monotonic() + 2
@@ -427,11 +439,10 @@ def ensure(display, bot, generation):
 
 def browser_ready(state):
     display = state["display"]
-    entries = [entry for entry in processes(display) if entry["botHash"] == state["botHash"] and entry["generation"] == state["generation"]]
-    listening, browsers = browser_listeners(display, entries)
+    listening, browsers = browser_listeners(display)
     if not listening:
         return False
-    if not browsers:
+    if not any(browser_owner(browser["pid"]) == state["botHash"] for browser in browsers):
         raise RuntimeError("The browser endpoint does not belong to this independent screen")
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -625,7 +636,7 @@ def close_primary():
         with locked(ROOT / ".browser-start.lock", wait_seconds=4):
             managed = managed_processes()
             screens = {entry["display"] for entry in managed}
-            closed = close_browsers([(1, []), *((display, [entry for entry in managed if entry["display"] == display]) for display in screens)])
+            closed = close_browsers([1, *screens])
             if process_identity(parent["pid"]) != parent:
                 raise RuntimeError("The primary desktop session changed during shutdown")
             for entry in managed:
@@ -691,7 +702,7 @@ def main():
                         with locked(ROOT / str(display) / ".browser.lock"), locked(ROOT / ".browser-start.lock", wait_seconds=30):
                             if read_state(display) != previous:
                                 raise RuntimeError("The independent screen lease changed")
-                            close_browser(display, processes(display))
+                            close_browser(display)
                             if browser_ready(previous):
                                 raise RuntimeError("The independent browser did not close")
                             answer(display=display, botHash=bot, generation=generation, browserClosed=True)
