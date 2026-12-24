@@ -62,9 +62,28 @@ function PanelRow({ entry }: { entry: KeyEntry }) {
   );
 }
 
+function ElsewhereRow({ entry }: { entry: KeyEntry }) {
+  const { state, dispatch } = useStore();
+  const titleId = useId();
+  const opens = entry.opens;
+  const saved = savedState(entry, state.config);
+  const name = t(entry.labelKey);
+  return (
+    <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name}
+      hint={saved.configured ? t("keys.connected") : entry.whereKey ? t(entry.whereKey) : undefined}
+      actions={opens && (
+        <button type="button" data-key-open className={rowButtonCls} aria-label={`${t("keys.row.open")}: ${name}`}
+          onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })}>
+          <KeyActionLabel>{t("keys.row.open")}</KeyActionLabel>
+        </button>
+      )} />
+  );
+}
+
 export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
   if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} quiet={quiet(entry)} compact />;
   if (entry.kind === "panel") return <PanelRow entry={entry} />;
+  if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
   return (
     <>
       <KeyRow id={entry.id} quiet={quiet(entry)} compact setUp={SET_UP.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>

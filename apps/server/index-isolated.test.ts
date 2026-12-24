@@ -690,8 +690,8 @@ describe("harness HTTP API", () => {
             saves = saves.then(async () => {
               while (!existsSync(release)) await delay(10);
               try {
-                const patch = message.target === "fishAudioKey"
-                  ? { tts: { fishKey: message.value } }
+                const patch = message.target === "mistralApiKey"
+                  ? { mistral: { key: message.value } }
                   : null;
                 if (!patch) throw new Error("unsupported test credential target");
                 const response = await fetch(
@@ -770,7 +770,7 @@ describe("harness HTTP API", () => {
         body: JSON.stringify({
           fromBotId: botId,
           fromThreadId: threadId,
-          credentialId: "fishAudioKey",
+          credentialId: "mistralApiKey",
           reason: "needed for this task",
         }),
       });
@@ -827,7 +827,7 @@ describe("harness HTTP API", () => {
         botId: direct.id,
         threadId: directOriginalThread,
         messageId: directRequest.messageId,
-        target: "fishAudioKey",
+        target: "mistralApiKey",
         requestKey: directCard.secret.requestKey,
       }, "sk-test-direct");
       const provide = (botId: string, messageId: string, envelope: PhoneSecretContext) => fetch(
@@ -858,7 +858,7 @@ describe("harness HTTP API", () => {
         botId: raceBot.id,
         threadId: raceThread,
         messageId: supersededRequest.messageId,
-        target: "fishAudioKey",
+        target: "mistralApiKey",
         requestKey: (await raceCard(supersededRequest.messageId)).secret.requestKey,
       }, "sk-test-superseded");
       const supersededProvide = provide(raceBot.id, supersededRequest.messageId, supersededEnvelope);
@@ -877,7 +877,7 @@ describe("harness HTTP API", () => {
         botId: raceBot.id,
         threadId: raceThread,
         messageId: freshRequest.messageId,
-        target: "fishAudioKey",
+        target: "mistralApiKey",
         requestKey: (await raceCard(freshRequest.messageId)).secret.requestKey,
       }, "sk-test-fresh-card");
       const freshProvide = await provide(raceBot.id, freshRequest.messageId, freshEnvelope);
@@ -933,7 +933,7 @@ describe("harness HTTP API", () => {
         botId: direct.id,
         threadId: directOriginalThread,
         messageId: directRequest.messageId,
-        target: "fishAudioKey",
+        target: "mistralApiKey",
         requestKey: directCard.secret.requestKey,
       }, "sk-test-replacement");
       const replacement = await provide(direct.id, directRequest.messageId, replacementEnvelope);

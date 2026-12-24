@@ -2029,6 +2029,7 @@
   "botPanel.avatar.edit": "ボットのアバターを編集",
   "botPanel.avatar.tabBot": "ボット",
   "botPanel.avatar.tabUpload": "アップロード",
+  "botPanel.avatar.face": "顔",
   "botPanel.avatar.remove": "画像を削除",
   "botPanel.avatar.lookGroup.basics": "基本",
   "botPanel.avatar.lookGroup.eyes": "目",

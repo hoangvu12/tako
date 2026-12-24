@@ -54,7 +54,7 @@ export interface KeyEntry {
   env: readonly string[];
   words: readonly string[];
   mark: KeyMark;
-  kind: "key" | "uses" | "panel";
+  kind: "key" | "uses" | "panel" | "elsewhere";
   target?: KeyTarget;
   uses?: KeyId;
   opens?: AppSettingsSection;

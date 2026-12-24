@@ -1927,6 +1927,7 @@
   "botPanel.conversations.showFewer": "Mostra meno",
   "botPanel.avatar.edit": "Modifica l'avatar del bot",
   "botPanel.avatar.tabUpload": "Carica",
+  "botPanel.avatar.face": "Faccia",
   "botPanel.avatar.remove": "Rimuovi immagine",
   "botPanel.avatar.lookGroup.basics": "Base",
   "botPanel.avatar.lookGroup.eyes": "Occhi",
