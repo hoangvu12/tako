@@ -1,8 +1,8 @@
 {
-  "client_id": "https://hoangvu12.github.io/takodachi/oauth/mcp-client.json",
-  "client_name": "Takodachi",
-  "client_uri": "https://github.com/hoangvu12/takodachi",
-  "logo_uri": "https://hoangvu12.github.io/takodachi/oauth/icon-512.png",
+  "client_id": "https://hoangvu12.github.io/tako/oauth/mcp-client.json",
+  "client_name": "Tako",
+  "client_uri": "https://github.com/hoangvu12/tako",
+  "logo_uri": "https://hoangvu12.github.io/tako/oauth/icon-512.png",
   "redirect_uris": ["http://127.0.0.1:47615/mcp-oauth/callback"],
   "application_type": "native",
   "grant_types": ["authorization_code", "refresh_token"],
