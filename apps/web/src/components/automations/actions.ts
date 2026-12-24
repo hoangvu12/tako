@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { runUnderway, runWaitingOnYou, type Automation } from "@/lib/automations";
 import { t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
-import { confirmWithSystem } from "@/lib/system-dialog";
 import type { Routine, RoutineRun } from "@/lib/routines";
 import { duplicateRoutineInput } from "@/lib/routine-duplicate";
 import { keptWebhookAddress, loadWebhookCredentials, removeWebhookCredential, saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-credentials";
@@ -17,7 +16,6 @@ export function useAutomationActions() {
   const { state, dispatch } = useStore();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  /** What the error is about, e.g. "toggle:<id>", so it shows beside the thing that was clicked. */
   const [errorFor, setErrorFor] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -50,22 +48,16 @@ export function useAutomationActions() {
     ? new Promise<void>((resolve, reject) => dispatch({ type: "runRoutine", routineId: automation.id, onStarted: () => resolve(), onError: reject }))
     : api(`/api/webhooks/${automation.id}/test`, { method: "POST", body: JSON.stringify({ event: "dusk.test", message: "A test run from Automations" }) }));
 
-  /** Asks once (a person deleting their own automation), then deletes it; `null` when the caller already asked. */
-  const remove = async (automation: Automation, question: string | null): Promise<boolean> => {
-    if (question !== null && !(await confirmWithSystem(question, t("common.delete"), { cancelLabel: t("common.cancel") }))) return false;
-    if (automation.kind === "schedule") {
-      await attempt(`delete:${automation.id}`, async () => {
-        await api(`/api/routines/${automation.id}`, { method: "DELETE" });
-        dispatch({ type: "routineDeleted", routineId: automation.id });
-      });
-      return true;
-    }
+  const remove = async (automation: Automation): Promise<boolean> => {
+    let removed = false;
     await attempt(`delete:${automation.id}`, async () => {
-      await api(`/api/webhooks/${automation.id}`, { method: "DELETE" });
+      await api(`/api/${automation.kind === "schedule" ? "routines" : "webhooks"}/${automation.id}`, { method: "DELETE" });
+      removed = true;
+      if (automation.kind === "schedule") return dispatch({ type: "routineDeleted", routineId: automation.id });
       dispatch({ type: "webhookDeleted", webhookId: automation.id });
       removeWebhookCredential(webhookCredentialStore(), automation.id);
     });
-    return true;
+    return removed;
   };
 
   /** Makes a paused copy of a routine; resolves to the copy, or null when it could not be made. */
@@ -134,5 +126,5 @@ export function useAutomationActions() {
     if (!thread || thread.activity !== "waiting-on-you") dispatch({ type: "notice", notice: { kind: "note", botName: bot?.name ?? null, text: t("automations.answer.nothingWaiting") } });
   };
 
-  return { busy, error, errorFor, setError, copied, toggle, runNow, test, remove, duplicate, copyAddress, copyRoutineAddress, openRun, answerRun };
+  return { busy, error, addressError: errorFor?.startsWith("copy:") ? error : undefined, copied, toggle, runNow, test, remove, duplicate, copyAddress, copyRoutineAddress, openRun, answerRun };
 }

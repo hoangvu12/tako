@@ -66,7 +66,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
       const pill = strip.querySelector("[aria-selected=true]")?.parentElement?.getBoundingClientRect();
       if (!pill) return;
       const { left, right } = strip.getBoundingClientRect();
-      strip.scrollLeft += Math.min(0, pill.left - left) + Math.max(0, pill.right - right);
+      strip.scrollLeft += Math.min(pill.left - left, Math.max(0, pill.right - right));
     });
     for (const sized of [strip, ...strip.children]) keepFrontInView.observe(sized);
     return () => keepFrontInView.disconnect();
@@ -165,20 +165,20 @@ function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFro
         tabIndex={isFront ? 0 : -1}
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
         onClick={bringToFront}
-        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7" : "pe-3.5")}
+        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7 @max-[320px]:w-9 @max-[320px]:justify-center @max-[320px]:px-0" : "pe-3.5")}
       >
         {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
           : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
-        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)]" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
+        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)] @max-[320px]:absolute @max-[320px]:inset-0 @max-[320px]:max-w-none @max-[320px]:px-5 @max-[320px]:opacity-0" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
       </button>
       {closes && (
         <button type="button" data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close}
-          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", !isFront && "touch:hidden")}>
+          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", isFront ? "@max-[320px]:inset-0 @max-[320px]:size-9 @max-[320px]:bg-raised @max-[320px]:hover:bg-raised" : "touch:hidden @max-[320px]:hidden")}>
           <X size={12} aria-hidden="true" />
         </button>
       )}
       {isWorking && (
-        <span className={cn("pointer-events-none absolute end-2.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
+        <span className={cn("pointer-events-none absolute end-2.5 @max-[320px]:end-0.5 @max-[320px]:bottom-0.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
           <Loader2 size={12} role="img" aria-label={t("chat.activity.working")} className="motion-safe:animate-spin" />
         </span>
       )}

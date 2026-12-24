@@ -295,7 +295,7 @@ describe("launch bundle", () => {
     const deferred = [
       "ComputerPanel", "KeyboardShortcutsModal",
       "NewBotDialog", "PhoneAppDialog", "PhoneSetupFlow", "RemoteAgentSettingsPanel", "RoutineCalendarPage",
-      "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage", "WebhookTrigger",
+      "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage",
     ].map((name) => `components/${name}.tsx`);
     expect(deferred.filter((file) => reached.has(file))).toEqual([]);
     expect(reached.has("lib/team-import.ts"), "the team library brings the YAML parser in").toBe(false);

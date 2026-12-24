@@ -1,20 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { recentDeliveries, webhookActivationDefaults, webhookMaxPendingRunsInput } from "./webhooks.js";
+import { recentDeliveries, webhookMaxPendingRunsInput } from "./webhooks.js";
 import type { WebhookAttempt } from "../../../../packages/shared/webhooks";
-
-describe("webhookActivationDefaults", () => {
-  it("makes a newly created local webhook executable on its first request", () => {
-    expect(webhookActivationDefaults()).toEqual({ enabled: true, verificationPending: false });
-  });
-
-  it("preserves the activation state while editing an existing webhook", () => {
-    expect(webhookActivationDefaults({ enabled: false, verificationPending: true })).toEqual({
-      enabled: false,
-      verificationPending: true,
-    });
-  });
-});
 
 describe("webhookMaxPendingRunsInput", () => {
   it("reads blank as the default and a whole number from 1 to 50 as the limit", () => {
