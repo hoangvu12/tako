@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, promisify, stripVTControlCharacters } from "node:util";
 import { findRetryEntry, loadRetryList } from "./ci-retry-list.mjs";
 
-export const EXPIRES_AFTER_DAYS = 60;
+export const EXPIRES_AFTER_DAYS = 14;
 export const MIN_COMMITS_TO_PROPOSE = 2;
 const SETUP_STEP = /^(Set up job|Run [\w.-]+\/[\w.-]+@|Run pnpm install)/;
 const FAILED = new Set(["failure", "timed_out"]);

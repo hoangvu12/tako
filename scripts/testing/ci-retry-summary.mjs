@@ -21,20 +21,20 @@ export function retrySummary(logText, list) {
   const errorMarkdown = listErrors.length ? ["### The flaky-test list could not be read", "", ...listErrors.map((message) => `- ${cell(message)}`), "", "No test was retried in this job.", ""].join("\n") : "";
   if (rows.length === 0) return { markdown: errorMarkdown, annotations: errorAnnotations };
   const markdown = [
-    "### Flaky tests that needed a retry",
+    "### SHAKY: listed tests that were red first",
     "",
     "Listed in `scripts/testing/ci-retry-list.json`; fix the test, then delete its entry.",
     "",
-    "| Test | Retries | Result | Owner | Why it is listed |",
-    "|---|---|---|---|---|",
+    "| Test | Retries | Result | First error | Owner | Why it is listed |",
+    "|---|---|---|---|---|---|",
     ...rows.map((row) => {
       const entry = findRetryEntry(list, row);
-      return `| \`${cell(row.file)}\` > ${cell(row.test)} | ${row.retries} | ${row.state === "pass" ? "passed on a retry" : "failed every attempt"} | ${cell(entry?.owner ?? "unlisted")} | ${cell(entry?.reason)} |`;
+      return `| \`${cell(row.file)}\` > ${cell(row.test)} | ${row.retries} | ${row.state === "pass" ? "passed on a retry" : "failed every attempt"} | ${cell(row.error)} | ${cell(entry?.owner ?? "unlisted")} | ${cell(entry?.reason)} |`;
     }),
     "",
   ].join("\n");
   const annotations = rows.map((row) =>
-    `::warning file=${escapeProperty(row.file)},title=${escapeProperty("Flaky test retried")}::${escapeData(`${row.test} needed ${row.retries} ${row.retries === 1 ? "retry" : "retries"} (${row.state === "pass" ? "passed" : "failed"}). Listed in scripts/testing/ci-retry-list.json.`)}`);
+    `::warning file=${escapeProperty(row.file)},title=${escapeProperty("SHAKY")}::${escapeData(`${row.test} needed ${row.retries} ${row.retries === 1 ? "retry" : "retries"} (${row.state === "pass" ? "passed" : "failed"}). First error: ${row.error} Listed in scripts/testing/ci-retry-list.json.`)}`);
   return { markdown: errorMarkdown + markdown, annotations: [...errorAnnotations, ...annotations] };
 }
 
