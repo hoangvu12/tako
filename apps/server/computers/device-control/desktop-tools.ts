@@ -4,6 +4,8 @@ import shipped from "./agent-desktop-tools.json" with { type: "json" };
 
 export type DesktopTool = "desktop_observe" | "desktop_act";
 export const DESKTOP_TOOLS = ["desktop_observe", "desktop_act"] as const satisfies readonly DesktopTool[];
+/** Under any prefix an engine gives it. */
+export const namesDesktopTool = (title: unknown): boolean => typeof title === "string" && DESKTOP_TOOLS.some((tool) => title.includes(tool));
 
 export const DESKTOP_COMMANDS: Record<DesktopTool, readonly string[]> = {
   desktop_observe: [

@@ -57,6 +57,7 @@ import { appendNative } from "../native.ts";
 import { acpSessionOperationKey, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
 import { openQuestionRequest, questionRequestFor, type AcpQuestionRequest } from "./question-requests.ts";
 import { commandSummary, toolDetailPreview } from "../../tool-summary.ts";
+import { namesDesktopTool } from "../../computers/device-control/desktop-tools.ts";
 import { acpToolEndEvents } from "./tool-items.ts";
 import { AcpHost } from "./host.ts";
 import { exitDetail } from "./exit-report.ts";
@@ -925,8 +926,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 type: "item.started",
                 itemType: "tool",
                 itemId,
-                title: String(u.rawInput?.command ?? u.title ?? "tool").slice(0, 80),
-                summary: commandSummary(u.rawInput),
+                title: String((namesDesktopTool(u.title) ? undefined : u.rawInput?.command) ?? u.title ?? "tool").slice(0, 80),
+                summary: commandSummary(u.rawInput, u.title),
                 input: toolDetailPreview(u.rawInput),
               });
               if (finished) toolEnded(itemId);

@@ -1,5 +1,6 @@
 // Redacted before it is cut: a key sliced in half would slip past the shapes redaction knows.
 import { MAX_QUESTION_TEXT } from "../../packages/shared/ask-question.ts";
+import { namesDesktopTool } from "./computers/device-control/desktop-tools.ts";
 import { HELD_SECRET_MASK, redactSecrets, redactSecretsInText } from "./redact.ts";
 
 export function toolDetailPreview(value: unknown): string | undefined {
@@ -56,9 +57,10 @@ function fieldsOf(input: unknown): Record<string, unknown> | undefined {
 
 const cut = (text: string, limit: number) => redactSecretsInText(text).trim().slice(0, limit);
 
-export function commandSummary(input: unknown): string | undefined {
+/** The shell command a call runs. The desktop tools' `command` is an action such as "click", so they have none. */
+export function commandSummary(input: unknown, tool?: unknown): string | undefined {
   const command = fieldsOf(input)?.command;
-  if (typeof command !== "string") return undefined;
+  if (typeof command !== "string" || namesDesktopTool(tool)) return undefined;
   return cut(command.replace(/\s*[\r\n]+\s*/g, " "), LIMIT);
 }
 

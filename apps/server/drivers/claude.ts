@@ -1485,7 +1485,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                   itemType: "tool",
                   itemId: b.id,
                   title: b.name,
-                  summary: commandSummary(b.input),
+                  summary: commandSummary(b.input, b.name),
                   input: toolDetailPreview(b.input),
                 });
               }
