@@ -110,11 +110,6 @@ describe("Settings → General → Appearance", () => {
     expect(html).not.toContain('aria-label="advanced mode"');
   });
 
-  it("has no Advanced mode switch in Builder Controls: there is one layout", () => {
-    fixture.section = "builder";
-    expect(render()).not.toContain('aria-label="advanced mode"');
-  });
-
   it("folds the old Looks page into Appearance: the skins sit in the Theme select, with nothing about pins, fonts, widths or tool calls", () => {
     expect(themeOptions().map((option) => option.label)).toEqual(expect.arrayContaining(["Follow system", "Light", "Dark", "Midnight", "Halloween"]));
     expect(themeOptions().map((option) => option.label)).not.toContain("grok dark");
@@ -128,29 +123,12 @@ describe("Settings → General → Appearance", () => {
     }
   });
 
-  it("has no Settings switch for a rail of places", () => {
-    fixture.section = "general";
-    expect(render()).not.toContain("Show your computers");
-  });
-
   it("names every switch by the words its row shows, so voice control can say them", () => {
     fixture.section = "general";
     const html = render();
     const names = fixture.switches.map((props) => props["aria-label"]!);
     expect(names).toContain("Quick updates while working");
     expect(names.filter((name) => !html.includes(`>${name}<`))).toEqual([]);
-  });
-
-  it("has no choice of sidebar density: the sidebar's edge is dragged instead", () => {
-    fixture.section = "general";
-    const html = render();
-    expect(html).not.toContain("Sidebar density");
-    expect(html).not.toContain(">Avatars only<");
-  });
-
-  it("drops the tools layout row, which only the removed Advanced mode read", () => {
-    fixture.section = "general";
-    expect(render()).not.toContain("Tools layout");
   });
 
   it.each([

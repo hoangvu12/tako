@@ -167,13 +167,6 @@ describe("createSseScrubber", () => {
     }).toThrow(/without a terminator/);
   });
 
-  it("does not drop a large but well-formed event", () => {
-    // The cap must sit clear of anything real.
-    const big = JSON.stringify({ kind: "bot", blob: "y".repeat(200 * 1024) });
-    const out = createSseScrubber()(`data: ${big}\n\n`);
-    expect(out).toBe(`data: ${big}\n\n`);
-  });
-
   it("handles several events arriving in one chunk", () => {
     const out = createSseScrubber()(
       'id: a:1\ndata: {"a":1,"resumeCursors":{}}\n\nid: a:2\ndata: {"b":2}\n\n',

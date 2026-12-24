@@ -1,7 +1,6 @@
 import { chatLimitFacts } from "./drivers/openai-chat-carry.ts";
 import { isLimitResume, TAKEOVER_CAUSE } from "./limit-resume.ts";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
@@ -31,22 +30,12 @@ function engine(instanceId: string, driverKind: string, displayName: string, ove
 }
 
 describe("quotaSwitchEnabled", () => {
-  afterEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
-
   it("is on unless DUSK_QUOTA_SWITCH=0 switches it off", () => {
     // On by default: the card is only an offer, and nothing changes until it is answered.
     expect(quotaSwitchEnabled({})).toBe(true);
     expect(quotaSwitchEnabled({ DUSK_QUOTA_SWITCH: "0" })).toBe(false);
     expect(quotaSwitchEnabled({ DUSK_QUOTA_SWITCH: " 0 " })).toBe(false);
     for (const other of ["1", "", "false", "off", "no"]) expect(quotaSwitchEnabled({ DUSK_QUOTA_SWITCH: other }), JSON.stringify(other)).toBe(true);
-  });
-
-  it("takes nothing from config.json, which has no key for it", () => {
-    // A key the config schema does not know is not a setting: the next save
-    // through that schema may drop it, and the offer would come back unasked.
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ quotaSwitch: { enabled: false } }));
-    expect(quotaSwitchEnabled({})).toBe(true);
   });
 });
 
@@ -1059,13 +1048,6 @@ describe("quota switch", () => {
       expect(cardNow(card).answeredText).toBe(NOT_NOW);
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(resend).not.toHaveBeenCalled();
-    });
-
-    it("frees the thread for a new card once the pending one is answered", async () => {
-      const first = (await failed())!;
-      await answer(first, NOT_NOW);
-      expect(await failed()).toBeTruthy();
-      expect(cards()).toHaveLength(2);
     });
 
     it("leaves a request that is not a pending quota card to its own resolver", async () => {

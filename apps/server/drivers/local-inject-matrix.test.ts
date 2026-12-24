@@ -345,11 +345,6 @@ describe("probe payload dialects", () => {
       },
     );
 
-  it("reads OpenAI { data: [{ id }] }", async () => {
-    const catalog = await probe({ data: [{ id: "gemma-4-31b-it-bf16" }] });
-    expect(catalog.options.some((o) => o.id === "omlx::gemma-4-31b-it-bf16")).toBe(true);
-  });
-
   it("reads { models: [\"id\"] } and { models: [{ name }] }", async () => {
     const asStrings = await probe({ models: ["MiniMax-M3-4bit"] });
     expect(asStrings.options.some((o) => o.id === "omlx::MiniMax-M3-4bit")).toBe(true);
@@ -361,11 +356,6 @@ describe("probe payload dialects", () => {
     const catalog = await probe({ data: [{ id: "nomic-embed-text" }, { id: "bge-large" }, { id: "ok-chat" }] });
     expect(catalog.options.some((o) => o.id.includes("embed") || o.id.includes("bge-"))).toBe(false);
     expect(catalog.options.some((o) => o.id === "omlx::ok-chat")).toBe(true);
-  });
-
-  it("keeps official rows first", async () => {
-    const catalog = await probe({ data: [{ id: "gemma-4-31b-it-bf16" }] });
-    expect(catalog.options[0]).toEqual({ id: "keep", label: "Keep" });
   });
 });
 

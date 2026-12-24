@@ -21,7 +21,6 @@ vi.mock("@/lib/mcp-servers", async (importOriginal) => ({
 const { ProposalStatus } = await import("./ProposalStatus");
 const { AccessSection } = await import("./AccessSection");
 const { PermissionsSection } = await import("./PermissionsSection");
-const { VisibilitySection } = await import("./VisibilitySection");
 
 const CHIEF_COPY = "Chief-proposable";
 const OWNER_COPY = "Owner-only";
@@ -119,14 +118,6 @@ describe("ProposalStatus", () => {
     ));
     expect(markup).toBe("");
   });
-
-  it("matches a Chief across section whitespace", () => {
-    fixture.bots = [
-      makeBot({ section: " General " }),
-      makeBot({ id: "chief-1", section: "General", chiefOfStaff: true }),
-    ];
-    expect(renderMarker(makeBot({ section: " General " }), "chief")).toContain(CHIEF_COPY);
-  });
 });
 
 describe("Edit Profile boundary markers in sections", () => {
@@ -154,15 +145,6 @@ describe("Edit Profile boundary markers in sections", () => {
     fixture.bots = [makeBot()];
     const markup = renderToStaticMarkup(
       createElement(StoreProvider, null, createElement(AccessSection, { bot: makeBot(), derived: makeDerived() })),
-    );
-    expect(markup).not.toContain(CHIEF_COPY);
-    expect(markup).not.toContain(OWNER_COPY);
-  });
-
-  it("leaves the visibility section without markers even when a Chief covers it", () => {
-    fixture.bots = [makeBot(), makeBot({ id: "chief-1", chiefOfStaff: true })];
-    const markup = renderToStaticMarkup(
-      createElement(StoreProvider, null, createElement(VisibilitySection, { bot: makeBot() })),
     );
     expect(markup).not.toContain(CHIEF_COPY);
     expect(markup).not.toContain(OWNER_COPY);

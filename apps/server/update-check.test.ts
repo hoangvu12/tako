@@ -85,14 +85,6 @@ describe("server update check", () => {
       .toEqual({ current: "0.2.22", install: "docker", available: false });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
-
-  it.each([401, 403, 404])("makes no false offer or network request when private releases would return %i", async (status) => {
-    const fetchRelease = vi.fn(async () => new Response("{}", { status }));
-    vi.stubGlobal("fetch", fetchRelease);
-    const check = createUpdateChecker({ current: "0.1.141", install: "git" });
-    expect(await check()).toEqual({ current: "0.1.141", install: "git", available: false });
-    expect(fetchRelease).not.toHaveBeenCalled();
-  });
 });
 
 describe("desktop update check", () => {

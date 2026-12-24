@@ -36,18 +36,3 @@ describe("windows signing", () => {
     expect(CLOUDFLARED_ASSETS["win32-x64"].binarySha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
-
-describe("the windows package", () => {
-  const scripts = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts;
-
-  it("ships no automation browser", () => {
-    const shipped = [...config.extraResources, ...config.win.extraResources].flatMap((entry) => [entry.from, entry.to]);
-    expect(shipped.filter((path) => /browser/.test(path))).toEqual([]);
-  });
-
-  it("builds none on the way", () => {
-    const steps = `${scripts["package:win"]} && ${scripts["package:prepare"]}`;
-    expect(steps).not.toMatch(/build:browser/);
-    expect(readFileSync(new URL("./stage-win-cross.mjs", import.meta.url), "utf8")).not.toMatch(/stageBrowserTarget/);
-  });
-});

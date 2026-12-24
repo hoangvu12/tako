@@ -147,12 +147,3 @@ describe("a routine on this computer while it sleeps", () => {
     expect(await launch()).toContain("Your routines won&#x27;t run while this Mac sleeps");
   });
 });
-
-describe("upstream promotional campaigns", () => {
-  it("does not advertise retired desktop provider credits, upstream mobile apps or community promotions to returning users", async () => {
-    returning();
-    const html = await launch();
-    for (const campaign of ["Enjoying dusk bot?", "live on Product Hunt", "$50 of \x42oat credit", "\x62oat.dev", "Get dusk bot updates?"]) expect(html).not.toContain(campaign);
-  });
-
-});

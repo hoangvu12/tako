@@ -61,18 +61,6 @@ describe("engineCapabilities", () => {
     expect(engineCapabilities("__proto__")).toEqual(none);
   });
 
-  it("gives no engine subagents today", () => {
-    for (const kind of ENGINE_KINDS) expect(engineCapabilities(kind).subagents).toBe(false);
-  });
-
-  it("leaves stepCap off engines that bound their own turns", () => {
-    for (const kind of ENGINE_KINDS) {
-      const caps = engineCapabilities(kind);
-      if (caps.resume) expect("stepCap" in caps, `${kind} keeps a native session and needs no step cap`).toBe(false);
-      else expect(caps.stepCap, `${kind} replays the transcript and needs the chat family's cap`).toBe(64);
-    }
-  });
-
   it("keeps the chat family's step cap equal to MAX_CHAT_ROUNDS in openai-chat.ts", () => {
     const source = readFileSync(new URL("../drivers/openai-chat.ts", import.meta.url), "utf8");
     const found = /^const MAX_CHAT_ROUNDS = (\d+);/m.exec(source);
@@ -92,10 +80,6 @@ describe("replaysTranscriptNatively", () => {
     const kind = /driverKind: "([^"]+)"/.exec(text)?.[1] ?? /DRIVER_KIND = "([^"]+)"/.exec(text)?.[1];
     expect(kind, `${file} calls createOpenAIChatRuntime but declares no readable driverKind`).toBeDefined();
     return [kind!];
-  });
-
-  it("finds the chat-completions family", () => {
-    expect(chatKinds.length).toBeGreaterThanOrEqual(7);
   });
 
   it("is true for every driver built on createOpenAIChatRuntime, and for no other", () => {

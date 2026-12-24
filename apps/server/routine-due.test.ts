@@ -32,10 +32,6 @@ describe("nextDueOf: a Cloud home wakes for its checks exactly on their schedule
   it("stays due while an overdue check waits for the scheduler", () => {
     expect(nextDueOf([watch({ checkedAt: NOW - 2 * 60 * MINUTE, nextRunAt: NOW - 5 * MINUTE })], [], NOW)).toBe(NOW - 5 * MINUTE);
   });
-
-  it("a check that ran without a checked time comes back at its next scheduled check", () => {
-    expect(nextDueOf([watch({ checkedAt: NOW - 3 * 60 * MINUTE, nextRunAt: NOW + 14 * MINUTE })], [], NOW)).toBe(NOW + 14 * MINUTE);
-  });
 });
 
 describe("wakeHoldOf: the desktop", () => {

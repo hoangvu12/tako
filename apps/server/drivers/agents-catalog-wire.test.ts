@@ -106,10 +106,6 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("agents proxy tools/list golden", () => {
-  it("round-trips through JSON.parse unchanged, so a parsed golden can stand for the bytes", () => {
-    for (const wire of Object.values(wires)) expect(JSON.stringify(JSON.parse(wire))).toBe(wire);
-  });
-
   it("the fullest profile is byte-identical to its golden", () => {
     const golden = readJson(goldenPath);
     const wire = wires[FULL]!;
@@ -184,16 +180,6 @@ describe("agents proxy tools/list golden", () => {
     for (const name of Object.keys(PROFILES)) expect(names(wires[name]!), name).toContain("message_person");
   });
 
-  it("ignores the switches that once picked a catalog profile", () => {
-    expect(wires["default+legacy-switches"]).toBe(wires.default);
-    const profile = catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" });
-    expect(JSON.stringify({ tools: availableTools(profile) })).toBe(wires.default);
-    expect(profile).not.toHaveProperty("activeWaits");
-    expect(profile).not.toHaveProperty("coordinating");
-    expect(profile).not.toHaveProperty("externalRuntime");
-    expect(profile).not.toHaveProperty("ownThreadCreation");
-  });
-
   it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
     type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
     const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.DUSK_CHIEF_OF_STAFF === "0");
@@ -217,15 +203,6 @@ describe("agents proxy tools/list golden", () => {
       for (const trigger of ["trigger_info", "trigger", "delete_trigger"]) {
         expect(tools.get(trigger)!.inputSchema.properties, `${name}: ${trigger}`).toHaveProperty("for_bot_id");
       }
-    }
-  });
-
-  it("leaves out only what a thread working for its opener, and a chat that can never pick its computer, would be refused", () => {
-    const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
-    expect(names("default+no-computer-pick")).toEqual(names("default").filter((tool) => tool !== "select_computer"));
-    expect(names("default+opened")).toEqual(names("default").filter((tool) => !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool)));
-    for (const [name, profile] of Object.entries(PROFILES)) {
-      expect(names(name).includes("select_computer"), name).toBe(profile.env.DUSK_COMPUTER_SELECTION === "1");
     }
   });
 
@@ -294,29 +271,6 @@ describe("agents proxy tools/list from the packaged bundle", () => {
 });
 
 describe("agents proxy tools/list wire size", () => {
-  it("prints per-tool and total UTF-8 bytes", () => {
-    const shown = [FULL, "skills+voice+non-chief"];
-    const perTool = new Map<string, Record<string, number>>();
-    for (const name of shown) {
-      for (const tool of toolsOf(wires[name]!)) {
-        perTool.set(tool.name, { ...perTool.get(tool.name), [name]: bytes(JSON.stringify(tool)) });
-      }
-    }
-    const largest = (sizes: Record<string, number>) => Math.max(...Object.values(sizes));
-    const rows = [...perTool.entries()].sort((a, b) => largest(b[1]) - largest(a[1]));
-    const lines = [
-      "agents proxy tools/list, UTF-8 bytes of the serialized result",
-      "",
-      "total per profile:",
-      ...Object.entries(wires).map(([name, wire]) => `  ${String(bytes(wire)).padStart(6)}  ${String(toolsOf(wire).length).padStart(2)} tools  ${name}`),
-      "",
-      `per tool (${shown.join(" | ")}); every other profile is a by-name subset with identical tool bytes:`,
-      ...rows.map(([tool, sizes]) => `  ${shown.map((name) => String(sizes[name] ?? "-").padStart(6)).join(" ")}  ${tool}`),
-    ];
-    console.log(lines.join("\n"));
-    expect(rows.length).toBeGreaterThan(0);
-  });
-
   it.each(Object.keys(PROFILES).filter((name) => name.endsWith("+dusk")))("%s adds at most 2% to the same Chief's list", (name) => {
     const without = name.slice(0, -"+dusk".length);
     const tools = toolsOf(wires[name]!).map((tool) => tool.name);

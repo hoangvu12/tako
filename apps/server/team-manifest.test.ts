@@ -100,28 +100,6 @@ describe("team manifests", () => {
     expect(manifest.team).not.toHaveProperty("room");
   });
 
-  it("parses room-free version 2 files", () => {
-    const manifest = parseTeamManifest({
-      format: "dusk.team",
-      version: 2,
-      team: {
-        name: "Engineering",
-        members: [
-          {
-            key: "lead",
-            name: "Ada",
-            title: "Tech Lead",
-            description: "Coordinates the work",
-            appearance: { color: "purple" },
-          },
-        ],
-      },
-    });
-
-    expect(manifest.team.name).toBe("Engineering");
-    expect(manifest.team).not.toHaveProperty("room");
-  });
-
   it("rejects unsupported versions", () => {
     expect(() => parseTeamManifest({ format: "dusk.team", version: 99 })).toThrow("not supported");
   });

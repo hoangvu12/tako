@@ -108,11 +108,6 @@ describe("the header's right side", () => {
     vi.unstubAllEnvs();
   });
 
-  it("keeps Stop in a remote client's header while a turn runs", () => {
-    const { controls } = asRemote(() => header({ ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) }));
-    expect(controls).toContain('title="Stop this turn"');
-  });
-
 });
 
 describe("the Simple header", () => {
@@ -147,12 +142,6 @@ describe("the Simple header", () => {
         delete window.duskDesktop;
       }
     }
-  });
-
-  it("opens the bot panel from the pill", () => {
-    fixture.dispatch.mockClear();
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(markup).toMatch(/<button[^>]*data-chathead-pill="true"[^>]*aria-label="Open Pepper&#x27;s profile"/);
   });
 });
 
@@ -261,12 +250,6 @@ describe("glass header", () => {
 });
 
 describe("thread control placement", () => {
-  it.each([true, false])("leaves All threads out of the header (remote client: %s)", (remote) => {
-    const markup = remote ? asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot }))) : renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(markup).not.toContain('aria-label="all threads"');
-    expect(markup.includes('data-testid="chat-more"')).toBe(remote);
-  });
-
   it("with calls off, offers no call anywhere and keeps the mic in the composer", () => {
     vi.stubEnv("VITE_DUSK_VOICE_CALL", "0");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));

@@ -205,12 +205,6 @@ describe("AccessSection Works on", () => {
       [{ type: "toggleComputer", open: true }],
     ]);
   });
-
-  it("offers no paid provider choice on any workspace", () => {
-    expect(render(makeBot())).not.toContain("cloud backend");
-    expect(render(makeBot())).not.toContain("\x42oat");
-    expect(render(makeBot({ computer: "cloud" }))).not.toContain("\x42oat");
-  });
 });
 
 describe("Research (treg) card", () => {

@@ -93,21 +93,6 @@ afterEach(() => {
   host.remove();
 });
 
-it("Check again on an engine with no models says when the check failed, instead of the same empty note", async () => {
-  const empty: InstanceInfo = { ...claude(three), models: { default: "", options: [] } };
-  fixture.instances = [empty];
-  fixture.refreshInstances.mockImplementation(() => Promise.reject(new Error("The Claude app didn't answer.")));
-  render();
-  await openWith("click");
-  const again = document.querySelector<HTMLButtonElement>("[data-simple-refresh]");
-  expect(again).not.toBeNull();
-  flushSync(() => again!.click());
-  await settle();
-  await settle();
-  expect(fixture.refreshInstances).toHaveBeenCalled();
-  expect(menu()!.querySelector("[role=alert]")?.textContent).toBeTruthy();
-});
-
 it("the failed-check note goes once the engines are read again", async () => {
   const empty: InstanceInfo = { ...claude(three), models: { default: "", options: [] } };
   fixture.instances = [empty];

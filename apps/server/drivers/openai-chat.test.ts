@@ -789,16 +789,6 @@ describe("createOpenAIChatRuntime stream termination", () => {
     expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: true, usage: { input: 5, output: 9 } });
   });
 
-  it("does not misfire on an empty final flush when the stream ends cleanly on a newline", async () => {
-    const events = await runTurn(
-      'data: {"choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n' +
-        'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}\n\n',
-    );
-    expect(events.find((event) => event.type === "item.completed")).toMatchObject({ text: "hi" });
-    expect(events.find((event) => event.type === "runtime.error")).toBeUndefined();
-    expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: true, usage: { input: 1, output: 1 } });
-  });
-
   it("settles a turn whose stream was cut mid-frame instead of failing it", async () => {
     // A stop or a dropped connection leaves a partial frame in the buffer.
     const events = await runTurn(

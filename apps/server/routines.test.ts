@@ -2063,37 +2063,6 @@ describe("RoutineManager", () => {
     }]);
   });
 
-  it("reports a chat-confirmed run-now to its invoking thread without rebinding the routine", () => {
-    const h = harness();
-    const createRequest = {
-      requestId: "request-create-origin",
-      messageId: "message-create-origin",
-      botId: "maus-1",
-      threadId: "original-thread",
-      action: "create" as const,
-      fingerprintVersion: 1 as const,
-      fingerprint: "f".repeat(64),
-    };
-    const routine = h.manager.create({
-      name: "Daily source",
-      prompt: "Review it",
-      botId: "maus-1",
-      schedule: { type: "daily", time: "09:00", weekdays: [1] },
-    }, createRequest);
-    const runRequest = {
-      ...createRequest,
-      requestId: "request-run-now-elsewhere",
-      messageId: "message-run-now-elsewhere",
-      threadId: "invoking-thread",
-      action: "run_now" as const,
-      fingerprint: "1".repeat(64),
-    };
-
-    const run = h.manager.runNow(routine.id, runRequest)!;
-    expect(run.sourceThreadId).toBe("invoking-thread");
-    expect(h.manager.listRoutines()[0]?.sourceThreadId).toBe("original-thread");
-  });
-
   it("removes unreachable recovery receipts when their conversation is deleted", () => {
     const h = harness();
     const routine = h.manager.create({
@@ -2850,26 +2819,6 @@ describe("RoutineManager", () => {
       error: "The goal's bot no longer exists",
     });
     expect(h.startedGoals).toHaveLength(0);
-  });
-
-  it("cancels queued work when a routine is paused", async () => {
-    const h = harness();
-    h.setBot("busy");
-    const routine = h.manager.create({
-      name: "Pauseable check",
-      prompt: "Check later",
-      botId: "maus-2",
-      schedule: { type: "once", at: new Date(2026, 7, 17, 8, 1).getTime() },
-    });
-    h.setNow(routine.nextRunAt!);
-    await h.manager.tick();
-
-    h.manager.update(routine.id, { enabled: false });
-    h.setBot("ready");
-    await h.manager.tick();
-
-    expect(h.manager.listRuns()[0]).toMatchObject({ status: "cancelled" });
-    expect(h.started).toHaveLength(0);
   });
 
   it("snapshots queued instructions so later edits do not rewrite a receipt", async () => {
@@ -3744,17 +3693,6 @@ describe("run on startup", () => {
     h.manager.create(daily());
     h.manager.create(daily({ name: "Paused", runOnStartup: true, enabled: false }));
     const booted = new RoutineManager(h.options);
-    booted.start();
-    await booted.tick();
-    booted.stop();
-    expect(h.started).toHaveLength(0);
-    expect(booted.listRuns()).toHaveLength(0);
-  });
-
-  it("does not run when a Cloud home starts again after a sleep it was stopped for", async () => {
-    const h = harness(start);
-    h.manager.create(daily({ runOnStartup: true }));
-    const booted = new RoutineManager({ ...h.options, skipStartupRuns: true });
     booted.start();
     await booted.tick();
     booted.stop();

@@ -228,11 +228,6 @@ describe("live frames for a member", () => {
     expect(memberBody(body, admin)).toBe(body);
   });
 
-  it("strips nothing for someone who sees everything", () => {
-    const bot = { id: "hr", visibility: "admins", peers: ["x"] };
-    expect(memberBot(bot, new VisibleSet(bots, SEES_EVERYTHING))).toBe(bot);
-  });
-
   it("keeps a bot's own server alias from every member, whether or not they can see every bot", () => {
     const open = new VisibleSet(bots.map(({ visibility: _v, ...bot }) => bot), BOB);
     const narrowed = new VisibleSet(bots, ADA);

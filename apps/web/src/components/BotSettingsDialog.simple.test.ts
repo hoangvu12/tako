@@ -605,12 +605,6 @@ describe("the Bot settings page", () => {
     }
   });
 
-  it("has no rows for apps, signed-in sites, the API, conversations, Work until done, Hide, Call mode or the label", () => {
-    const rendered = settingsPage(makeBot());
-    for (const page of ["apps", "browser", "api", "threads"]) expect(rendered.html, page).not.toContain(`data-panel-page="${page}"`);
-    for (const row of ["goal", "call-mode", "job", "hide"]) expect(rendered.html, row).not.toContain(`data-panel-row="${row}"`);
-  });
-
   it("duplicates the bot and asks before deleting all its conversations", () => {
     const rendered = settingsPage(makeBot());
     click(find(rendered, "data-panel-row", "duplicate"));

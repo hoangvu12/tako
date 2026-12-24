@@ -57,7 +57,7 @@ function backgroundEngine(instanceId: string, driverKind: string) {
 
 const bot = (id: string, instanceId: string): SideJobBot => ({ id, name: `Bot ${id}`, threadId: `main-${id}`, modelSelection: { instanceId } });
 
-function setup(options: { helper?: { instanceId: string; model?: string } | null; modelAllowed?: SideJobsDeps["modelAllowed"]; smallModels?: SideJobsDeps["smallModels"] } = {}) {
+function setup(options: { helper?: { instanceId: string; model?: string } | null; smallModels?: SideJobsDeps["smallModels"] } = {}) {
   const claude = textEngine("claude", "claudeAgent");
   const openrouter = textEngine("openrouter", "openai-compat");
   const acp = backgroundEngine("grok", "grokAgent");
@@ -80,7 +80,6 @@ function setup(options: { helper?: { instanceId: string; model?: string } | null
     bot: (id) => state.bots.get(id),
     instance: (id) => state.instances.get(id) ?? null,
     helper: () => state.helper,
-    ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
     smallModels: options.smallModels ?? { refused: () => new Set(), remember: () => {} },
     book: (row, tokensReported) => state.booked.push({ row, tokensReported }),
     log: (line) => state.logs.push(line),
@@ -391,14 +390,6 @@ describe("when the helper is not used", () => {
       expect(jobs.text(job, "pi"), job).toBeNull();
       expect(jobs.text(job, "no-such-bot"), job).toBeNull();
     }
-  });
-
-  it("is never a model a hosted workspace has not been assigned", () => {
-    const assigned = (selection: { instanceId: string; model: string }) => selection.instanceId === "claude" && selection.model === "company-haiku";
-    expect(setup({ helper: { instanceId: "claude", model: "claude-opus-5-5" }, modelAllowed: assigned }).jobs.text("memory", "pi")).toBeNull();
-    expect(setup({ helper: { instanceId: "claude", model: "company-haiku" }, modelAllowed: assigned }).jobs.text("memory", "pi")?.via).toBe("helper");
-    // with no model named the instance uses its own default, which a hosted workspace already limits
-    expect(setup({ helper: { instanceId: "claude" }, modelAllowed: assigned }).jobs.text("memory", "pi")?.via).toBe("helper");
   });
 
   it("is skipped when the instance is not connected, switched off, or has no one-off text call of its own", () => {

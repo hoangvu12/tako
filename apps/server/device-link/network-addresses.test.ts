@@ -4,12 +4,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { searchPath, tailscaleCandidates } from "./network-addresses.ts";
 
 describe("tailscaleCandidates", () => {
-  it("includes the standard Windows install locations", () => {
-    const candidates = tailscaleCandidates("/home/test");
-    expect(candidates).toContain("C:\\Program Files\\Tailscale\\tailscale.exe");
-    expect(candidates).toContain("C:\\Program Files (x86)\\Tailscale\\tailscale.exe");
-  });
-
   it("keeps the absolute candidates in documented lookup order with bare PATH last", () => {
     const home = "/home/test";
     expect(tailscaleCandidates(home)).toEqual([

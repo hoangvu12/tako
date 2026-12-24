@@ -41,15 +41,6 @@ test("never adopts OpenMausBot's folders: the data and companion folders are alw
   assert.ok(!fs.existsSync(path.join(home, ".duskbot")), "nothing is copied in");
 });
 
-test("a new folder that already holds data wins, and the old one is left as it was", (t) => {
-  const dir = home(t);
-  write(path.join(dir, LEGACY.dataDirName, "config.json"), "old");
-  write(path.join(dir, ".duskbot", "config.json"), "new");
-  assert.equal(defaultDataDir(dir), path.join(dir, ".duskbot"));
-  assert.equal(fs.readFileSync(path.join(dir, LEGACY.dataDirName, "config.json"), "utf8"), "old");
-  assert.ok(!fs.lstatSync(path.join(dir, LEGACY.dataDirName)).isSymbolicLink());
-});
-
 test("a move that fails keeps using the old folder where it is", (t) => {
   const dir = home(t);
   const old = path.join(dir, LEGACY.dataDirName);

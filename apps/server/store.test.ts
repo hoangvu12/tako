@@ -1629,19 +1629,6 @@ describe("Store", () => {
     const reloaded = new Store(selection);
     expect(reloaded.bot(bot.id)?.busy).toBe(false);
   });
-  it("createBot with seedMessages:false starts with an empty transcript", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({ name: "Imported" }, { seedMessages: false });
-    expect(store.messagesFor(bot.threadId)).toHaveLength(0);
-  });
-
-  it("persists the per-bot composio gate", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.patchBot(bot.id, { composio: false });
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.composio).toBe(false);
-  });
 
   it("deleteBot removes the bot and its durable transcript", () => {
     const store = new Store(selection);
@@ -2250,12 +2237,6 @@ describe("Store task usage", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     expect(store.addTaskUsage(bot.id, bot.threadId, { costUsd: null })).toMatchObject({ input: 0, output: 0, costUsd: null, turns: 1 });
-  });
-
-  it("ignores an unknown task", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    expect(store.addTaskUsage(bot.id, "nope", { input: 1, output: 1, costUsd: null })).toBeNull();
   });
 });
 

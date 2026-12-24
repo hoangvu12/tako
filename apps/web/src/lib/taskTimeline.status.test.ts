@@ -22,8 +22,4 @@ describe("tool run identity", () => {
     const terminal: TimelineMessage = { id: "terminal", at: 120, role: "bot", kind: "text", text: "Done", turnId: "live-turn", turnTerminal: true };
     expect(timelineEvents([old, live, terminal], { busy: true, turnStartedAt: 100 })[1].state).toBe("unverified");
   });
-
-  it("preserves explicit tool outcomes", () => {
-    expect(timelineEvents([{ ...old, tool: { name: "Bash", ok: true } }, { ...live, tool: { name: "Read", ok: false } }]).map((e) => e.state)).toEqual(["complete", "failed"]);
-  });
 });

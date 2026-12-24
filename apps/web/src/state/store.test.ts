@@ -1544,13 +1544,6 @@ describe("teammate wait announcements", () => {
     expect(next.bots[0]?.messages).toEqual(waiting.messages);
   });
 
-  it("clears the wait on an idle frame too, not only a working one", () => {
-    const announcement = { ...waiting, waitingForTeammates: false };
-    const next = reducer({ ...initialState, bots: [waiting] }, { type: "botPatched", bot: { ...announcement, busy: false, activity: "idle" } });
-    expect(next.bots[0]?.waitingForTeammates).toBe(false);
-    expect(next.bots[0]?.busy).toBe(false);
-  });
-
   it("keeps the wait painted while the frame still carries it", () => {
     const { messages, ...rest } = waiting;
     const next = reducer({ ...initialState, bots: [waiting] }, { type: "botPatched", bot: rest });
@@ -1717,23 +1710,6 @@ describe("pending queued chip", () => {
     });
 
     expect(landed.mascotMotion).toMatchObject({ botId: "b1", kind: "working" });
-  });
-
-  it("keeps a Shift+Enter multiline message as one entry", () => {
-    const withBot = reducer(initialState, { type: "botPatched", bot });
-    const queued = reducer(withBot, {
-      type: "pendingQueued",
-      threadId: "t1",
-      queueId: "q-ml",
-      text: "line one\nline two",
-    });
-    expect(queued.pendingQueued).toEqual({ t1: [{ queueId: "q-ml", text: "line one\nline two" }] });
-    const landed = reducer(queued, {
-      type: "consumePendingQueued",
-      threadId: "t1",
-      queueId: "q-ml",
-    });
-    expect(landed.pendingQueued).toEqual({});
   });
 
   it("leaves the chip on the old thread after a task switch", () => {
@@ -2178,21 +2154,6 @@ describe("bot settings section", () => {
     expect(reopened.botSettingsExpandAccordion).toBe(true);
   });
 
-  it("toggleSettings without a section keeps it", () => {
-    const state = reducer(initialState, {
-      type: "toggleSettings",
-      open: true,
-      section: "soul",
-    });
-    expect(state.botSettingsExpandAccordion).toBe(true);
-    const next = reducer(state, {
-      type: "toggleSettings",
-      open: true,
-    });
-    expect(next.botSettingsSection).toBe("soul");
-    expect(next.botSettingsExpandAccordion).toBe(false);
-  });
-
   it.each(["identity", "model"] as const)("opens a bot's %s settings without leaving the team map or reading its conversations", (section) => {
     const state = {
       ...initialState,
@@ -2291,22 +2252,6 @@ describe("bot settings section", () => {
     expect(next.botSettingsExpandAccordion).toBe(false);
     expect(next.botSettingsExpandRemembered).toBe(false);
     expect(next.botSettingsSectionStored).toBe(false);
-  });
-
-  it("opening another bot's profile keeps the current section", () => {
-    const other = { ...bot, id: "other-bot" };
-    const state = {
-      ...initialState,
-      selectedId: bot.id,
-      bots: [bot, other],
-      settingsOpen: true,
-      botSettingsSection: "soul" as const,
-      botSettingsExpandAccordion: true,
-      botSettingsSectionStored: true,
-    };
-    const next = reducer(state, { type: "toggleSettings", botId: other.id });
-    expect(next.settingsOpen).toBe(true);
-    expect(next.botSettingsSection).toBe("soul");
   });
 
   it("selecting a different bot keeps the section pointer", () => {

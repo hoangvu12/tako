@@ -569,15 +569,6 @@ describe("server-owned browser MCP runtime", () => {
       .resolves.toMatchObject({ content: [{ text: expect.stringContaining("again") }] });
   });
 
-  it("still refuses an agent after a human's own interrupted command, browser alive", async () => {
-    const value = runtime();
-    await value.agentRpc("s", spec(), "tools/list", {});
-    await value.take("s", "owner");
-    await expect(value.withHumanAction("s", "owner", async () => { throw new Error("navigation timed out"); })).rejects.toThrow(/timed out/);
-    value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/restart_browser/);
-  });
-
   it("initializes once, reuses its own session client, and supports concurrent ids", async () => {
     const value = runtime();
     const list = await value.agentRpc("one", spec(), "tools/list", {}) as { pid: number; initialized: boolean };

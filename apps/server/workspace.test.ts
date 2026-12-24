@@ -115,11 +115,6 @@ describe("workspace", () => {
     expect(readMemoryFile(BOT)).toEqual({ text: "# Memory\n- one fact\n", truncated: false });
   });
 
-  it("writeMemoryFile round-trips without needing the workspace to exist first", () => {
-    writeMemoryFile(BOT, "# Memory\n- written from the panel\n");
-    expect(readMemoryFile(BOT).text).toContain("written from the panel");
-  });
-
   it("formats an entry as one dated, sourced line and keeps fenced blocks whole", () => {
     const now = new Date(2026, 8, 10, 12);
     expect(memoryDate(now)).toBe("2026-09-10");

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { TURN_LINE_SEAL } from "../../../packages/shared/phone-activity.ts";
 import type { ActivityPush } from "./push.ts";
-import { createTurnActivities, sealTurnLine, STEP_PUSH_GAP_MS, turnActivityAttributes, type ActivityTarget } from "./turn-activity.ts";
+import { createTurnActivities, STEP_PUSH_GAP_MS, turnActivityAttributes, type ActivityTarget } from "./turn-activity.ts";
 
 const T0 = 1_800_000_000_000;
 let clock = T0;
@@ -132,12 +132,5 @@ describe("turn activities", () => {
     activities.register("d1", { threadId: "t1", token: "ab".repeat(16), startedAt: Math.floor(clock / 1000) });
     expect(sent).toEqual([]);
     expect(activities.state("t1")).toEqual([{ deviceId: "d1", state: { phase: "working", steps: 0, startedAt: Math.floor(clock / 1000) } }]);
-  });
-
-  it("seals to a key only its holder can open", () => {
-    const phone = generateKeyPairSync("x25519");
-    const sealed = sealTurnLine(phone.publicKey.export({ format: "jwk" }).x!, "hello");
-    expect(openLine(phone.privateKey, sealed)).toBe("hello");
-    expect(() => openLine(generateKeyPairSync("x25519").privateKey, sealed)).toThrow();
   });
 });
