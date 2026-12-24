@@ -48,7 +48,7 @@ it("makes the backup once the password is typed on the card, and puts a file in 
   expect(JSON.stringify(await messages())).not.toContain(PASSWORD);
 
   const { id, name, bytes } = ready!.backup!;
-  expect(name).toMatch(/^Tako-\d{4}-\d{2}-\d{2}\.duskbackup$/);
+  expect(name).toMatch(/^Tako-\d{4}-\d{2}-\d{2}\.takobackup$/);
   await server.stop();
   const hoursAgo = new Date(Date.now() - 5 * 60 * 60_000);
   utimesSync(join(server.dataDir, ".backups", id), hoursAgo, hoursAgo);
@@ -58,8 +58,8 @@ it("makes the backup once the password is typed on the card, and puts a file in 
 
   const elsewhere = mkdtempSync(join(tmpdir(), "dusk-chat-backup-"));
   try {
-    writeFileSync(join(elsewhere, "sent.duskbackup"), file);
-    const { summary } = await stageWorkspaceBackup(elsewhere, join(elsewhere, "sent.duskbackup"), { password: PASSWORD });
+    writeFileSync(join(elsewhere, "sent.takobackup"), file);
+    const { summary } = await stageWorkspaceBackup(elsewhere, join(elsewhere, "sent.takobackup"), { password: PASSWORD });
     expect(summary.bots).toBeGreaterThan(0);
   } finally { rmSync(elsewhere, { recursive: true, force: true }); }
 }, 90_000);

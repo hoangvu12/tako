@@ -2836,7 +2836,7 @@
   "backup.exporting": "Creazione del backup cifrato…",
   "backup.downloadAgain": "Scarica {filename}",
   "backup.import": "Importa backup",
-  "backup.importHint": "Scegli un file .duskbackup cifrato e convalidalo prima di modificare qualsiasi cosa. I backup supportano fino a 10 GB di dati dell'installazione. I vecchi backup dei team e i modelli condivisibili si possono ancora importare dai modelli.",
+  "backup.importHint": "Scegli un file .takobackup cifrato e convalidalo prima di modificare qualsiasi cosa. I backup supportano fino a 10 GB di dati dell'installazione. I vecchi backup dei team e i modelli condivisibili si possono ancora importare dai modelli.",
   "backup.file": "File di backup",
   "backup.importPassword": "Password di questo backup",
   "backup.validate": "Controlla questo file",

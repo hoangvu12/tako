@@ -2866,7 +2866,7 @@
   "backup.exporting": "Criando backup criptografado…",
   "backup.downloadAgain": "Baixar {filename}",
   "backup.import": "Importar backup",
-  "backup.importHint": "Escolha um arquivo .duskbackup criptografado e valide-o antes de alterar qualquer coisa. Os backups aceitam até 10 GB de dados da instalação. Backups de equipe mais antigos e modelos compartilháveis ainda podem ser importados em modelos.",
+  "backup.importHint": "Escolha um arquivo .takobackup criptografado e valide-o antes de alterar qualquer coisa. Os backups aceitam até 10 GB de dados da instalação. Backups de equipe mais antigos e modelos compartilháveis ainda podem ser importados em modelos.",
   "backup.file": "Arquivo de backup",
   "backup.importPassword": "Senha deste backup",
   "backup.validate": "Verificar este arquivo",

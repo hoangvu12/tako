@@ -93,7 +93,7 @@ function encryptedPayload(root: string, plaintext: Buffer): string {
   payloadKey ??= scryptSync(PASSWORD, PAYLOAD_SALT, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 });
   const cipher = createCipheriv("aes-256-gcm", payloadKey, iv);
   cipher.setAAD(header);
-  const path = join(root, "malicious.duskbackup");
+  const path = join(root, "malicious.takobackup");
   writeFileSync(path, Buffer.concat([header, cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]));
   return path;
 }
@@ -291,7 +291,7 @@ describe("encrypted full workspace backups", () => {
     const db = fixture(source);
     const add = db.prepare("INSERT INTO messages VALUES ('thread', ?, NULL, ?)");
     add.run("card", JSON.stringify({ id: "card", secret: { backup: "waiting" } }));
-    add.run("line", JSON.stringify({ id: "line", backup: { id: "older", name: "Tako.duskbackup", bytes: 5 } }));
+    add.run("line", JSON.stringify({ id: "line", backup: { id: "older", name: "Tako.takobackup", bytes: 5 } }));
     db.close();
     const exported = await createWorkspaceBackup(source, { password: PASSWORD });
     const staged = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
@@ -373,7 +373,7 @@ describe("encrypted full workspace backups", () => {
     expect(readdirSync(join(target, ".backups"))).toEqual([]);
     const corrupted = readFileSync(exported.path);
     corrupted[corrupted.length - 1] ^= 1;
-    const path = join(source, "corrupted.duskbackup");
+    const path = join(source, "corrupted.takobackup");
     writeFileSync(path, corrupted);
     await expect(stageWorkspaceBackup(target, path, { password: PASSWORD })).rejects.toThrow(/damaged/);
     expect(readFileSync(join(target, "untouched"), "utf8")).toBe("original");

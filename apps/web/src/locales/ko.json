@@ -3164,7 +3164,7 @@
   "backup.exporting": "암호화된 백업 만드는 중…",
   "backup.downloadAgain": "{filename} 다운로드",
   "backup.import": "백업 가져오기",
-  "backup.importHint": "암호화된 .duskbackup 파일을 선택하고, 변경하기 전에 검증하세요. 백업은 최대 10 GB의 설치 데이터를 지원해요. 이전 팀 백업과 공유용 템플릿은 템플릿에서 계속 가져올 수 있어요.",
+  "backup.importHint": "암호화된 .takobackup 파일을 선택하고, 변경하기 전에 검증하세요. 백업은 최대 10 GB의 설치 데이터를 지원해요. 이전 팀 백업과 공유용 템플릿은 템플릿에서 계속 가져올 수 있어요.",
   "backup.file": "백업 파일",
   "backup.importPassword": "이 백업의 비밀번호",
   "backup.validate": "이 파일 확인",

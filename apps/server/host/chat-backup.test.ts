@@ -47,7 +47,7 @@ it("waits a day for the bots to be quiet, then says no backup was made", async (
 it("deletes the file a day after it was made, and its line in the chat says so", async () => {
   const folder = join(dataDir, ".backups", JOB);
   mkdirSync(folder, { recursive: true });
-  const ready = { id: JOB, path: join(folder, "workspace.duskbackup"), name: "Tako.duskbackup", bytes: 5 };
+  const ready = { id: JOB, path: join(folder, "workspace.takobackup"), name: "Tako.takobackup", bytes: 5 };
   writeFileSync(ready.path, "bytes");
   lines.push({ id: "line", backup: { id: JOB, name: ready.name, bytes: 5 } } as Message);
   writeFileSync(join(dataDir, ".backups", "chat-backup.json"), JSON.stringify({ ready: { ...ready, threadId: "t", messageId: "line", keptUntil: Date.now() + 2 * HOUR } }));

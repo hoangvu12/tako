@@ -16,7 +16,7 @@ interface Waiting { threadId: string; cardId: string; until: number }
 interface Ready { threadId: string; messageId: string; id: string; path: string; name: string; bytes: number; keptUntil: number }
 interface Saved { waiting?: Waiting; ready?: Ready }
 
-export const backupFileName = ({ createdAt }: WorkspaceBackupSummary): string => `Tako-${localDay(Date.parse(createdAt))}.duskbackup`;
+export const backupFileName = ({ createdAt }: WorkspaceBackupSummary): string => `Tako-${localDay(Date.parse(createdAt))}.takobackup`;
 
 export interface ChatBackupDeps {
   dataDir: string;
