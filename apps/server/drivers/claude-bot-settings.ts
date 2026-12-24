@@ -5,12 +5,12 @@ import { dirname, join } from "node:path";
 
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
 
-export type Settings = Record<string, unknown>;
+type Settings = Record<string, unknown>;
 
 /** Far above any real settings file; only bounds what is read for a turn. */
 const MAX_BYTES = 1024 * 1024;
 
-export const isObject = (value: unknown): value is Settings => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Settings => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** `value`'s entries that `keep` maps to something, or undefined when none does. */
 function entriesOf(value: unknown, keep: (entry: unknown, name: string) => unknown): Settings | undefined {
@@ -108,15 +108,7 @@ function commandHooksWithoutApproval({ hooks, ...matcher }: Matcher): Matcher | 
   return held.length ? { ...matcher, hooks: held } : undefined;
 }
 
-export function hooksWithoutApproval(hooks: unknown, matcherFor: (matcher: string) => string = (matcher) => matcher): Settings | undefined {
-  return entriesOf(hooks, (matchers, event) => {
-    if (event === "PermissionRequest" || !Array.isArray(matchers)) return undefined;
-    const own = (matchers.filter(isMatcher) as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: matcherFor(entry.matcher) }));
-    return nonEmpty(event === "PreToolUse" ? own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined) : own);
-  });
-}
-
-export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = []): Settings {
+export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = [], wholeSetup = false): Settings {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
@@ -128,11 +120,16 @@ export function userSettingsFor(dir: string, processEnv: Record<string, string |
     const prefix = `mcp__${theirs.replace(/[^\w-]/g, "_")}`;
     return said === prefix ? `mcp__${name}` : said.replaceAll(`${prefix}__`, `mcp__${name}__`);
   }, text)])];
-  const { permissions, env, hooks, enabledPlugins: _plugins, extraKnownMarketplaces: _marketplaces, ...rest } = carried(parsed, processEnv);
+  const { permissions, env, hooks, enabledPlugins, extraKnownMarketplaces, ...rest } = carried(parsed, processEnv);
   return definedOnly({
     ...rest,
-    hooks: hooksWithoutApproval(hooks, (matcher) => underBothNames(matcher).join("|")),
-    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
+    ...(wholeSetup ? { enabledPlugins, extraKnownMarketplaces } : {}),
+    hooks: entriesOf(hooks, (matchers, event) => {
+      if (event === "PermissionRequest" && !wholeSetup) return undefined;
+      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: underBothNames(entry.matcher).join("|") }));
+      return event === "PreToolUse" && !wholeSetup ? nonEmpty(own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined)) : own;
+    }),
+    permissions: entriesOf(permissions, (rules, key) => wholeSetup || key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
     env: entriesOf(env, (value, name) => /^(ANTHROPIC|CLAUDE)_/.test(name) ? undefined : value),
     attribution: entriesOf(parsed.attribution, (value, key) =>
       (key === "commit" || key === "pr") && typeof value === "string" || key === "sessionUrl" && typeof value === "boolean" ? value : undefined),

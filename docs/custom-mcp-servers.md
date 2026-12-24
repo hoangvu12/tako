@@ -354,7 +354,8 @@ account or model:
   refuse, and an approval from it is dropped, so dusk bot still asks; one of any
   other type is left out;
 - no plugins and no skills in a bot's own chat. A coding thread has both unless
-  the bot is set otherwise ([skills](skills.md#coding-threads)).
+  the bot is set otherwise, and then also the allow rules, the extra folders and
+  the hooks that approve ([skills](skills.md#coding-threads)).
 
 A guest's turn takes nothing from it. claude.ai connectors stay out too.
 
