@@ -79,7 +79,7 @@ async function imapSession<T>(account: Pick<EmailAccount, "username" | "password
 /** A header is a field name and a colon. What a broken reader gets back, such as a lone ")", is not one. */
 export const readsAsHeaders = (raw: string): boolean => /^[!-9;-~]+:/mu.test(raw);
 
-export interface MessageSummary { uid: number; from: string; to: string[]; subject: string; date: string | null; unread: boolean; size?: number }
+export interface MessageSummary { uid: number; from: string; to: string[]; subject: string; date: string | null; unread: boolean; flagged: boolean; size?: number }
 
 function summary(message: { uid: number; envelope?: { from?: Address[]; to?: Address[]; subject?: string; date?: unknown }; flags?: Set<string>; size?: number; internalDate?: unknown }): MessageSummary {
   return {
@@ -89,6 +89,7 @@ function summary(message: { uid: number; envelope?: { from?: Address[]; to?: Add
     subject: message.envelope?.subject ?? "",
     date: isoDate(message.envelope?.date) ?? isoDate(message.internalDate),
     unread: !message.flags?.has("\\Seen"),
+    flagged: message.flags?.has("\\Flagged") ?? false,
     ...(message.size ? { size: message.size } : {}),
   };
 }
@@ -234,6 +235,53 @@ export async function readMessage(account: EmailAccount, guard: EmailGuard, inpu
       };
     } finally { lock.release(); }
   });
+}
+
+export interface ChangeInput { mailbox: string; uids: number[] }
+export interface ChangeResult { uids: number[]; notFound?: number[] }
+
+/** Runs `change` on the messages that are there. IMAP answers OK for a uid no message has, so they are looked up first. */
+async function changeMessages(client: import("imapflow").ImapFlow, { mailbox, uids }: ChangeInput, change: (uids: number[]) => Promise<void>): Promise<ChangeResult> {
+  const lock = await client.getMailboxLock(mailbox);
+  try {
+    const there = new Set((await client.search({ uid: uids.join(",") }, { uid: true })) || []);
+    const found = uids.filter((uid) => there.has(uid));
+    if (!found.length) throw new EmailError("not-found", `No message with uid ${uids.join(", ")} in ${mailbox}.`);
+    await change(found);
+    const notFound = uids.filter((uid) => !there.has(uid));
+    return { uids: found, ...(notFound.length ? { notFound } : {}) };
+  } finally { lock.release(); }
+}
+
+function moveTo(client: import("imapflow").ImapFlow, input: ChangeInput, to: string): Promise<ChangeResult> {
+  // Without MOVE or UIDPLUS (RFC 6851, RFC 4315) a move ends in an EXPUNGE of everything marked deleted in the mailbox.
+  if (!["MOVE", "UIDPLUS", "IMAP4rev2"].some((name) => client.capabilities.has(name))) throw new EmailError("refused", "This mail server can't move messages.");
+  return changeMessages(client, input, async (uids) => {
+    if (!(await client.messageMove(uids, to, { uid: true }))) throw new EmailError("server", `The mail server did not move them to ${to}. EMAIL_LIST_MAILBOXES names the mailboxes there are.`);
+  });
+}
+
+export async function moveMessages(account: EmailAccount, guard: EmailGuard, input: ChangeInput & { to: string }): Promise<ChangeResult> {
+  return imapSession(account, guard, (client) => moveTo(client, input, input.to));
+}
+
+/** Moves messages to the folder the server uses as its archive. */
+export async function archiveMessages(account: EmailAccount, guard: EmailGuard, input: ChangeInput): Promise<ChangeResult & { archive: string }> {
+  return imapSession(account, guard, async (client) => {
+    const archive = (await client.list()).find((box) => box.specialUse === "\\Archive")?.path;
+    if (!archive) throw new EmailError("not-found", "This mail server names no archive, so nothing was moved. EMAIL_LIST_MAILBOXES names the mailboxes there are, and EMAIL_MOVE_MESSAGES moves to any of them.");
+    return { archive, ...await moveTo(client, input, archive) };
+  });
+}
+
+export async function markMessages(account: EmailAccount, guard: EmailGuard, input: ChangeInput & { read?: boolean; flagged?: boolean }): Promise<ChangeResult> {
+  return imapSession(account, guard, (client) => changeMessages(client, input, async (uids) => {
+    for (const [flag, on] of [["\\Seen", input.read], ["\\Flagged", input.flagged]] as const) {
+      if (on === undefined) continue;
+      const stored = on ? await client.messageFlagsAdd(uids, [flag], { uid: true }) : await client.messageFlagsRemove(uids, [flag], { uid: true });
+      if (!stored) throw new EmailError("server", "The mail server did not mark them.");
+    }
+  }));
 }
 
 export interface SendInput {

@@ -15,7 +15,7 @@ import type { EmailCardDetails, OwnEmailAnswer } from "../outbound-hold.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { emailAttachments, readUnchanged, type MailFile } from "./attachments.ts";
 import type { CardEmail, MailOutcome } from "./cards.ts";
-import { EmailError, LIST_MAX, listMailboxes, listMessages, readMessage, searchMessages, sendMessage } from "./client.ts";
+import { archiveMessages, EmailError, LIST_MAX, listMailboxes, listMessages, markMessages, moveMessages, readMessage, searchMessages, sendMessage } from "./client.ts";
 import { EMAIL_INSTRUCTIONS, EMAIL_NOT_CONNECTED_TEXT, EMAIL_PROMPT } from "./instructions.ts";
 import type { EmailService } from "./service.ts";
 import type { EmailAccount } from "./store.ts";
@@ -47,7 +47,7 @@ export interface EmailHostDeps {
   /** Calls back on what the store changes. */
   onChange?(listener: (change: { type: string; threadId?: string; botId?: string }) => void): unknown;
   /** Test seams. */
-  run?: Partial<{ listMailboxes: typeof listMailboxes; listMessages: typeof listMessages; searchMessages: typeof searchMessages; readMessage: typeof readMessage; sendMessage: typeof sendMessage }>;
+  run?: Partial<{ listMailboxes: typeof listMailboxes; listMessages: typeof listMessages; searchMessages: typeof searchMessages; readMessage: typeof readMessage; moveMessages: typeof moveMessages; archiveMessages: typeof archiveMessages; markMessages: typeof markMessages; sendMessage: typeof sendMessage }>;
 }
 
 /** Whether this bot gets the Email tools at all: off with connected apps off, or with a scope or grant record that leaves it out. */
@@ -85,7 +85,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       for (const bot of bots) gone(join(root, bot, change.threadId));
     }
   });
-  const run = { listMailboxes, listMessages, readMessage, searchMessages, sendMessage, ...deps.run };
+  const run = { listMailboxes, listMessages, readMessage, searchMessages, moveMessages, archiveMessages, markMessages, sendMessage, ...deps.run };
   const allowedHere = () => deps.appAllowed?.() ?? true;
   const mounts = (bot: EmailBot) => allowedHere() && service.mounted() && emailAllowedFor(bot);
 
@@ -107,6 +107,9 @@ export function createEmailHost(deps: EmailHostDeps) {
       case "EMAIL_LIST_MESSAGES": return emailText({ account: from, mailbox: box, ...await run.listMessages(mailbox, guard, { mailbox: box, limit, ...(args.before_uid ? { beforeUid: args.before_uid } : {}) }) });
       case "EMAIL_SEARCH_MESSAGES": return emailText({ account: from, mailbox: box, ...await run.searchMessages(mailbox, guard, { mailbox: box, limit, ...pick(args, ["text", "from", "to", "subject", "since", "before", "unread"]) }) });
       case "EMAIL_READ_MESSAGE": return emailText({ account: from, mailbox: box, ...await run.readMessage(mailbox, guard, { mailbox: box, uid: args.uid, ...(args.save_attachments === true ? { saveTo: boxUploadsDir(deps.dataDir, capability.botId, capability.threadId) } : {}) }) });
+      case "EMAIL_MOVE_MESSAGES": return emailText({ account: from, from: box, to: args.to_mailbox, ...await run.moveMessages(mailbox, guard, { mailbox: box, uids: args.uids, to: args.to_mailbox }) });
+      case "EMAIL_ARCHIVE_MESSAGES": return emailText({ account: from, from: box, ...await run.archiveMessages(mailbox, guard, { mailbox: box, uids: args.uids }) });
+      case "EMAIL_MARK_MESSAGES": return emailText({ account: from, mailbox: box, ...pick(args, ["read", "flagged"]), ...await run.markMessages(mailbox, guard, { mailbox: box, uids: args.uids, ...pick(args, ["read", "flagged"]) }) });
       case "EMAIL_SEND_MESSAGE": {
         return emailText({ account: from, ...await send(args, mailbox, files, inReplyToId), ...(files.length ? { attached: files.map((file) => file.name) } : {}) });
       }
@@ -183,8 +186,9 @@ export function createEmailHost(deps: EmailHostDeps) {
       if ("content" in mailbox) return mailbox;
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
       let files: MailFile[] = [], inReplyToId: string | undefined;
+      if (name === "EMAIL_MARK_MESSAGES" && args.read === undefined && args.flagged === undefined) return emailError("Say how to mark them, in read or flagged.");
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
-      else {
+      if (name === "EMAIL_SEND_MESSAGE") {
         if (![args.to, args.cc, args.bcc].some(Boolean)) return emailError("Say who it goes to, in to, cc or bcc.");
         const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), boxUploadsDir(deps.dataDir, capability.botId, capability.threadId)]);
         if (!attached.ok) return emailError(attached.error);
