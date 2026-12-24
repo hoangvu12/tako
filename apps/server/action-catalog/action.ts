@@ -20,6 +20,7 @@ export interface Action {
   writesInstructions(input: Record<string, unknown>): boolean;
   risk: Risk;
   asksFirst(input: Record<string, unknown>): boolean;
+  asksEvenWithFullAccess: boolean;
   personOnly: { doneIn: DoneIn } | null;
   otherDevice: boolean;
   done: string | null;
@@ -33,6 +34,7 @@ interface Options {
   body?: ActionBody;
   writesInstructions?: true | ((input: Record<string, unknown>) => boolean);
   asksOnlyWhen?: (input: Record<string, unknown>) => boolean;
+  asksEvenWithFullAccess?: true;
   done?: string;
 }
 
@@ -42,6 +44,7 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
   const [method, path] = route.split(" ") as [Method, string];
   const risk = riskOf(id, options.risk);
   if (options.asksOnlyWhen && risk !== "approval") throw new Error(`${id} asks only for approval Actions`);
+  if (options.asksEvenWithFullAccess && risk !== "approval") throw new Error(`${id} asks even with full access, so its risk is approval`);
   const params = Object.fromEntries([...path.matchAll(/:(\w+)/g)].map(([, name]) => [name!, z.string().min(1)]));
   const taken = Object.keys(fields).find((name) => name in params);
   if (taken) throw new Error(`${id} names ${taken} in its path and its fields, so the route would never get the field`);
@@ -60,6 +63,7 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
     writesInstructions: (input) => (typeof options.writesInstructions === "function" ? options.writesInstructions(input) : options.writesInstructions === true),
     risk,
     asksFirst: (input) => risk === "approval" && (options.asksOnlyWhen?.(input) ?? true),
+    asksEvenWithFullAccess: options.asksEvenWithFullAccess ?? false,
     personOnly: options.personOnly ? { doneIn: options.personOnly } : null,
     otherDevice: options.otherDevice ?? false,
     done: options.done ?? null,

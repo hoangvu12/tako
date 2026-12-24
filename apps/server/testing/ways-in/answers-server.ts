@@ -1,6 +1,7 @@
 import { action, answers, each, no, person, tool } from "./answers.ts";
 
 export const API_ANSWERS = answers(
+  [action("storage.clean-chat"), [String.raw`ANY /api/storage/bot-files/([\w-]+)/([\w-]+)`]],
   [action("bot-job.stop"), [String.raw`ANY /api/bots/([\w-]+)/bot-jobs/([\w-]+)/stop`]],
   [action("notification.read"), [String.raw`ANY /api/notifications/([\w-]+)/read`]],
   [action("notification.read-all"), ["ANY /api/notifications/read-all"]],
