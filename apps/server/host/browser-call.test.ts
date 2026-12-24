@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import type { OnComputer } from "../computers/virtual/page-uploads.ts";
+import type { RunOnComputer } from "../computers/virtual/page-uploads.ts";
 import { createVirtualComputers } from "../computers/virtual/virtual-computers.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
 import { createBrowserLoops } from "./browser-loops.ts";
@@ -71,7 +71,7 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
   function pageInComputer() {
     const computerHome = folder(), attachments = folder(), received: string[][] = [];
     const here = (path: string) => path.replaceAll(HOME, computerHome);
-    const onComputer: OnComputer = async ([program, ...args], { input }) =>
+    const onComputer: RunOnComputer = async ([program, ...args], { input }) =>
       ({ stdout: execFileSync(program!, args.map(here), { input: input ? await buffer(input) : "", encoding: "utf8" }) });
     const save = (path: string, text: string) => { mkdirSync(dirname(here(path)), { recursive: true }); writeFileSync(here(path), text); return path; };
     const attach = (text: string) => { const path = join(attachments, "5f3a.pdf"); writeFileSync(path, text); return path; };
@@ -128,13 +128,13 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
     expect(received).toEqual([]);
   });
 
-  it("keeps the person's secrets, links and everything outside the home folder from the page", async () => {
+  it("keeps the person's secrets, links, folders and everything outside the home folder from the page", async () => {
     const { upload, save, computerHome, received } = pageInComputer();
     const secret = save(`${HOME}/workspace/.duskbot-secrets/key`, "secret");
     symlinkSync(join(computerHome, "workspace", ".duskbot-secrets"), join(computerHome, "workspace", "notes"));
     const outside = join(folder(), "outside");
     writeFileSync(outside, "outside");
-    for (const path of [secret, `${HOME}/workspace/notes/key`, outside, `${HOME}/../..${outside}`]) {
+    for (const path of [secret, `${HOME}/workspace/notes/key`, `${HOME}/workspace`, outside, `${HOME}/../..${outside}`]) {
       expect(await upload(path), path).toMatchObject({ isError: true });
     }
     expect(received).toEqual([]);

@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { augmentedPath, resolveCliSpawn } from "./env-path.ts";
 import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_VERSION, botDesktopLabelsMatch, dockerSecurityIsHardened, fetchBotDesktopImage, type DockerHardeningConfig } from "./bot-desktop.ts";
 import { desktopPictureOn, desktopProbeOn, desktopProgramOn, forgetSessionOn, onScreen } from "./computers/virtual/virtual-screen.ts";
-import type { OnComputer } from "./computers/virtual/page-uploads.ts";
+import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import type { AwakeComputer } from "./computers/virtual/virtual-computers.ts";
 import { DATA_DIR } from "./config.ts";
 import { PIDS_LIMIT, raisePidsLimit } from "./container-limits.ts";
@@ -867,7 +867,7 @@ export async function containerExec(
   return { exitCode: result.code, stdout: result.stdout, stderr: result.stderr, timedOut: stopped === "timeout", ...(stopped ? { stopped } : {}) };
 }
 
-export async function onLocalVm(target: LocalVmTarget): Promise<OnComputer> {
+export async function runOnLocalVm(target: LocalVmTarget): Promise<RunOnComputer> {
   const { runtime } = await containerRuntimeStatus();
   if (!runtime) throw Object.assign(new Error("No container runtime is available for the Local VM"), { status: 409 });
   return (command, options) => runDocker({ command: runtime, args: onScreen(target.containerName, undefined, command, ["-i"]) }, options);

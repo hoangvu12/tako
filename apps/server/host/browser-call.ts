@@ -10,7 +10,7 @@ import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
 import type { ComputerTarget } from "../computers/computer-tools.ts";
-import { uploadsOnComputer, type OnComputer } from "../computers/virtual/page-uploads.ts";
+import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page-uploads.ts";
 import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import { purchaseGate, purchaseRefusal } from "../purchase-gate.ts";
@@ -48,8 +48,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   /** The person's computer this turn works on, whose open browser its calls go to. */
   device(turn: Turn): ComputerTarget | null;
   uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
-  /** The virtual computer whose own browser this turn uses. */
-  computerOfBrowser(turn: Turn): Promise<OnComputer | null>;
+  computerOfBrowser(turn: Turn): Promise<RunOnComputer | null>;
   liveTurn(threadId: string): string | null;
   messageFileRootsForThread(botId: string, threadId: string): string[];
   attachmentNameInThread(threadId: string, path: string): string | null;

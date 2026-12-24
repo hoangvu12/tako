@@ -94,7 +94,7 @@ import { createVpsCapacityHost, knownScreenCapacity, setVpsCapacityHost } from "
 import { computerLikely, rememberComputerTurn, takeComputerLikely } from "./computer-likely.ts"; import { vpsTurnStartPlan, WAKES_ON_CALL_VPS_NOTE } from "./vps-turn-start.ts"; import { computerServerSpec, createVirtualComputers, type AwakeComputer, type VirtualTurn } from "./computers/virtual/virtual-computers.ts";
 import type { VpsLifecycleResource, VpsLifecycleTarget, VpsLifecycleStage } from "./vps-lifecycle.ts";
 import { closeVpsBrowser } from "./vps-browser-close.ts";
-import { NO_EXEC_COMPUTER, onVps, VPS_EXEC_CHANGED, vpsContainerExec, withVpsGuestFile } from "./vps-exec.ts";
+import { NO_EXEC_COMPUTER, runOnVps, VPS_EXEC_CHANGED, vpsContainerExec, withVpsGuestFile } from "./vps-exec.ts";
 import { closeVpsBrowserConnections } from "./vps-connections.ts";
 import { containerMemory, createMemoryGate, outOfMemoryText } from "./vps-container-health.ts";
 import { compareVpsContainerStarts } from "./vps-container-start.ts";
@@ -132,7 +132,7 @@ import {
   containerRuntimeStatus,
   localVmDesktop,
   localVmWakeAction,
-  onLocalVm,
+  runOnLocalVm,
   perBotLocalVmTarget,
   poolLocalVmTarget,
   SHARED_LOCAL_VM_TARGET,
@@ -142,7 +142,7 @@ import {
   type Runtime,
 } from "./container-computer.ts";
 import { localVmChrome } from "./computers/virtual/local-vm-browser.ts";
-import type { OnComputer } from "./computers/virtual/page-uploads.ts";
+import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import { attachForTurn, saveBotAttachment, type SavedBotAttachment, savedScreenAttachment } from "./bot-attachment.ts";
 import {
   cacheUntilConfigChanges,
@@ -1890,15 +1890,15 @@ async function botBoxChrome(botId: string, turn?: { threadId: string; generation
   return url ?? false;
 }
 
-async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<OnComputer | null> {
+async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<RunOnComputer | null> {
   const vm = localVmThreadTargets.get(turn.threadId);
-  if (vm) return onLocalVm(vm);
+  if (vm) return runOnLocalVm(vm);
   const mounted = turnVpsTargets.get(turn.threadId);
-  if (mounted?.generation === turn.generation) return onVps(vpsSshAlias(mounted.config)!, mounted.containerId);
+  if (mounted?.generation === turn.generation) return runOnVps(vpsSshAlias(mounted.config)!, mounted.containerId);
   const bot = store.bot(turn.botId);
   if (!bot || !browsesInOwnBox(bot)) return null;
   const own = await vps.vpsComputerStatus(vpsConfigForBot(cfg, bot), bot.id);
-  return onVps(own.sshAlias!, own.container_id!);
+  return runOnVps(own.sshAlias!, own.container_id!);
 }
 
 const {
