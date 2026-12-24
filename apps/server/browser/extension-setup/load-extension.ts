@@ -1,0 +1,144 @@
+import { basename } from "node:path";
+
+import type { InstalledBrowser } from "./browsers.ts";
+import { DesktopRefusal, waitFor, type Desktop, type DesktopElement, type DesktopWindow } from "./desktop.ts";
+import { SetupProblem } from "./problems.ts";
+
+const WINDOW_MS = 20_000;
+const PAGE_MS = 5_000;
+const PAGE_TRIES = 3;
+const FOLDER_DIALOG_MS = 10_000;
+const CONNECTED_MS = 30_000;
+const SWITCHED_ON_AGAIN_MS = 5_000;
+
+// Automation ids stay the same in every language; names don't.
+const DEVELOPER_MODE = "devMode";
+const LOAD_UNPACKED = "loadUnpacked";
+const FOLDER_FIELD = "1152";
+const FOLDER_OK = "1";
+const FOLDER_CANCEL = "2";
+
+const ignoreRefusal = (error: unknown) => {
+  if (!(error instanceof DesktopRefusal)) throw error;
+};
+
+/** Loads an extension the way a person does, in a browser window of its own that is closed again: the extensions page,
+ * Developer mode, "Load unpacked", the folder. Only typing the page's address needs the front window; it goes back at once. */
+export class ExtensionLoader {
+  readonly #desktop: Desktop;
+  readonly #browser: InstalledBrowser;
+  readonly #folder: string;
+  readonly #connected: () => boolean;
+
+  constructor(options: { desktop: Desktop; browser: InstalledBrowser; folder: string; connected: () => boolean }) {
+    this.#desktop = options.desktop;
+    this.#browser = options.browser;
+    this.#folder = options.folder;
+    this.#connected = options.connected;
+  }
+
+  /** `known` when the browser has the extension already, switched off with its Developer mode. */
+  async load(known: boolean): Promise<void> {
+    const front = (await this.#desktop.windows()).find((window) => window.is_focused) ?? null;
+    // A closed browser first opens the windows of the person's last visit; ours has to come after those.
+    if ((await this.#windows()).length === 0) await this.#open(front);
+    const page = await this.#open(front, "--new-window");
+    try {
+      await this.#showExtensionsPage(page.id, front);
+      await this.#turnDeveloperModeOn(page.id);
+      if (!known || !await waitFor(() => this.#connected() || null, SWITCHED_ON_AGAIN_MS)) await this.#loadFolder(page.id);
+      if (!await waitFor(() => this.#connected() || null, CONNECTED_MS)) throw new SetupProblem("not-connected");
+    } catch (error) {
+      if (!await this.#isOpen(page.id)) throw new SetupProblem("window-closed", { cause: error });
+      throw error instanceof DesktopRefusal ? new SetupProblem("unknown-page", { cause: error }) : error;
+    } finally {
+      await this.#closeTab(page.id);
+      await this.#giveFrontBack(front, page.id);
+    }
+  }
+
+  async #windows(): Promise<DesktopWindow[]> {
+    const program = basename(this.#browser.program).toLowerCase();
+    return (await this.#desktop.windows()).filter((window) => window.app_name.toLowerCase() === program);
+  }
+
+  async #isOpen(id: string): Promise<boolean> {
+    return (await this.#windows()).some((window) => window.id === id);
+  }
+
+  async #open(front: DesktopWindow | null, ...args: string[]): Promise<DesktopWindow> {
+    const before = new Set((await this.#windows()).map(({ id }) => id));
+    await this.#desktop.launch(this.#browser.program, ...args).catch(ignoreRefusal);
+    const opened = await waitFor(async () => (await this.#windows()).find(({ id }) => !before.has(id)) ?? null, WINDOW_MS);
+    if (!opened) throw new SetupProblem("no-window");
+    await this.#giveFrontBack(front, opened.id);
+    return opened;
+  }
+
+  async #showExtensionsPage(window: string, front: DesktopWindow | null): Promise<void> {
+    for (let tries = 0; tries < PAGE_TRIES; tries++) {
+      const address = await waitFor(async () => {
+        const fields = await this.#desktop.find(window, "--role", "textfield");
+        return fields.find((field) => field.path.some((step) => step.startsWith("toolbar")))?.ref_id ?? null;
+      }, WINDOW_MS);
+      if (!address) throw new SetupProblem("unknown-page");
+      await this.#desktop.setValue(address, this.#browser.extensionsPage);
+      await this.#desktop.pressHeaded(window, "return");
+      await this.#giveFrontBack(front, window);
+      if (await waitFor(() => this.#control(window, DEVELOPER_MODE, "switch"), PAGE_MS)) return;
+    }
+    throw new SetupProblem("unknown-page");
+  }
+
+  async #turnDeveloperModeOn(window: string): Promise<void> {
+    const developerMode = (await this.#control(window, DEVELOPER_MODE, "switch"))!;
+    if (developerMode.states.includes("disabled")) throw new SetupProblem("blocked-by-organization");
+    if (!developerMode.states.includes("checked")) await this.#desktop.check(developerMode.ref_id!);
+  }
+
+  async #loadFolder(window: string): Promise<void> {
+    const button = await waitFor(() => this.#control(window, LOAD_UNPACKED, "button"), PAGE_MS);
+    if (!button) throw new SetupProblem("blocked-by-organization");
+    const before = new Set((await this.#windows()).map(({ id }) => id));
+    await this.#desktop.click(button.ref_id!);
+    const dialog = await waitFor(async () => (await this.#windows()).find(({ id }) => !before.has(id)) ?? null, FOLDER_DIALOG_MS);
+    if (!dialog) throw new SetupProblem("unknown-page");
+    try {
+      const field = await waitFor(() => this.#control(dialog.id, FOLDER_FIELD, "textfield"), FOLDER_DIALOG_MS);
+      const ok = await this.#control(dialog.id, FOLDER_OK, "button");
+      if (!field || !ok) throw new SetupProblem("unknown-page");
+      await this.#desktop.setValue(field.ref_id!, this.#folder);
+      await this.#desktop.click(ok.ref_id!);
+      if (!await waitFor(async () => await this.#isOpen(dialog.id) ? null : true, FOLDER_DIALOG_MS)) throw new SetupProblem("unknown-page");
+    } catch (error) {
+      if (!await this.#isOpen(dialog.id)) throw new SetupProblem("window-closed", { cause: error });
+      const cancel = await this.#control(dialog.id, FOLDER_CANCEL, "button").catch(() => null);
+      if (cancel) await this.#desktop.click(cancel.ref_id!);
+      throw error;
+    }
+  }
+
+  async #control(window: string, id: string, role: string): Promise<DesktopElement | null> {
+    const found = await this.#desktop.find(window, "--native-id", id);
+    const control = found.find((element) => element.role === role);
+    // Brave puts a control of its own inside Chromium's.
+    const group = found.find((element) => element.role === "group" && element.ref_id);
+    return control ?? (group ? (await this.#desktop.findInside(group.ref_id!, role))[0] ?? null : null);
+  }
+
+  async #closeTab(window: string): Promise<void> {
+    if (!await this.#isOpen(window)) return;
+    const inTab = (button: DesktopElement) => button.path.some((step) => step.startsWith("tab:"));
+    const buttons = await this.#desktop.find(window, "--role", "button", "--limit", "0");
+    // A tab's other buttons are switched off, as "Mute tab" is without sound, or have no name.
+    const close = buttons.find((button) => inTab(button) && button.name && !button.states.includes("disabled"));
+    if (close) await this.#desktop.click(close.ref_id!).catch(ignoreRefusal);
+  }
+
+  async #giveFrontBack(front: DesktopWindow | null, ours: string): Promise<void> {
+    if (!front) return;
+    const now = (await this.#desktop.windows()).find((window) => window.is_focused);
+    if (now && now.id !== ours) return;
+    await this.#desktop.focusHeaded(front.id).catch(ignoreRefusal);
+  }
+}
