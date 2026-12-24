@@ -3,13 +3,13 @@
 // purpose, run with UPDATE_AGENTS_CATALOG_GOLDENS=1, review the golden diff, and move BUDGET_BASELINE by hand.
 import { OPENER_ONLY_AGENT_TOOL_NAMES } from "../agent-tool-policy.ts";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { agentsCatalogProfiles } from "../testing/agents-catalog-profiles.ts";
 import { waitForExit } from "../testing/cleanup.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 
@@ -18,46 +18,7 @@ const PROXY_SOURCE = join(HERE, "agents-proxy.ts");
 const GOLDENS = join(HERE, "agents-catalog-goldens");
 const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
 
-interface Profile {
-  env: Record<string, string>;
-}
-
-const flag = (on: boolean) => (on ? "1" : "0");
-
-/** Every combination agentsIntegration() can produce; a name without "+non-chief" is a Chief of Staff's conversation, and
- * every one is a direct chat whose bot may pick its computer, unless it says otherwise. */
-function profiles(): Record<string, Profile> {
-  const all: Record<string, Profile> = {};
-  for (const chief of [true, false]) {
-    for (const skills of [false, true]) {
-      for (const voice of [false, true]) {
-        const name = [skills && "skills", voice && "voice", !chief && "non-chief"]
-          .filter(Boolean).join("+") || "default";
-        all[name] = {
-          env: {
-            DUSK_SKILL_AUTHORING_ENABLED: flag(skills),
-            DUSK_VOICE_NOTES: flag(voice),
-            DUSK_CHIEF_OF_STAFF: flag(chief),
-            DUSK_COMPUTER_SELECTION: "1",
-          },
-        };
-      }
-    }
-  }
-  all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" } };
-  all["skills+voice+x+team"] = { env: { ...all["skills+voice+x"]!.env, DUSK_TEAM_PEOPLE: "1" } };
-  all["default+legacy-switches"] = {
-    env: { ...all.default!.env, DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" },
-  };
-  // The person's Dusk holds a Chief's powers and adds its notification pair; DUSK_ADDS bounds what that costs.
-  for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { env: { ...all[name]!.env, DUSK_DEFAULT_BOT: "1" } };
-  // A chat that can never pick its computer: its Works on is Off, or it works on its team's computer.
-  all["default+no-computer-pick"] = { env: { ...all.default!.env, DUSK_COMPUTER_SELECTION: "0" } };
-  all["default+opened"] = { env: { ...all.default!.env, DUSK_OPENED_THREAD: "1" } };
-  return all;
-}
-
-const PROFILES = profiles();
+const PROFILES = Object.fromEntries(Object.entries(agentsCatalogProfiles()).map(([name, env]) => [name, { env }]));
 const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 const CHIEF_TARGET_TOOLS = ["propose_profile", "propose_model"];
 const CHIEF_PROFILE_TARGET = " A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot.";
@@ -66,7 +27,7 @@ const DUSK_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** Dusk's tools may make its list at most this much longer than the same Chief's without them. */
 const DUSK_ADDS = 0.02;
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
-/** The fullest profile, checked in whole; every other one is pinned by tool names, bytes and sha256. */
+/** The fullest profile, checked in whole; every other one is this list without what its switches leave out. */
 const FULL = "skills+voice+x+team";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
@@ -126,12 +87,10 @@ async function wireForEveryProfile(entry: string): Promise<Record<string, string
 }
 
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
-const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 type Tool = { name: string };
 const toolsOf = (wire: string) => (JSON.parse(wire) as { tools: Tool[] }).tools;
 
 const goldenPath = join(GOLDENS, "full.tools-list.json");
-const manifestPath = join(GOLDENS, "profiles.json");
 // Pretty-printed for readable diffs and compared after JSON.parse, so a CRLF checkout cannot fail them.
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path: string, value: unknown) => {
@@ -139,21 +98,12 @@ const writeJson = (path: string, value: unknown) => {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 };
 
-const manifestOf = (wires: Record<string, string>) =>
-  Object.fromEntries(Object.entries(wires).map(([name, wire]) => [
-    name,
-    { bytes: bytes(wire), sha256: sha256(wire), tools: toolsOf(wire).map((tool) => tool.name) },
-  ]));
-
 let wires: Record<string, string> = {};
 const withTriggers = () => Object.fromEntries(Object.entries(wires).filter(([name]) => PROFILES[name]!.env.DUSK_OPENED_THREAD !== "1"));
 
 beforeAll(async () => {
   wires = await wireForEveryProfile(PROXY_SOURCE);
-  if (UPDATE) {
-    writeJson(goldenPath, JSON.parse(wires[FULL]!));
-    writeJson(manifestPath, manifestOf(wires));
-  }
+  if (UPDATE) writeJson(goldenPath, JSON.parse(wires[FULL]!));
 }, 120_000);
 
 describe("agents proxy tools/list golden", () => {
@@ -179,8 +129,19 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("every profile matches its pinned tool names, byte count and sha256", () => {
-    expect(manifestOf(wires)).toEqual(readJson(manifestPath));
+  it("lists for every profile the full golden's tools without the ones its switches leave out", () => {
+    const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
+    for (const [name, { env }] of Object.entries(PROFILES)) {
+      const leftOut = new Set([
+        ...(env.DUSK_VOICE_NOTES === "1" ? [] : ["send_voice_note"]),
+        ...(env.DUSK_SKILL_AUTHORING_ENABLED === "1" ? [] : ["skills_list", "skill_manage"]),
+        ...(env.DUSK_RESEARCH === "1" ? [] : RESEARCH_TOOLS),
+        ...(env.DUSK_CHIEF_OF_STAFF === "1" ? [] : CHIEF_ONLY_TOOLS),
+        ...(env.DUSK_COMPUTER_SELECTION === "1" ? [] : ["select_computer"]),
+        ...(env.DUSK_OPENED_THREAD === "1" ? OPENER_ONLY_AGENT_TOOL_NAMES : []),
+      ]);
+      expect(names(name), name).toEqual([...names(FULL).filter((tool) => !leftOut.has(tool)), ...(env.DUSK_DEFAULT_BOT === "1" ? DUSK_TOOLS : [])]);
+    }
   });
 
   it("every profile is a by-name subset of the full golden, tool bytes included", () => {
