@@ -4097,8 +4097,6 @@
   "browser.auth.realm": "{origin} 要求「{realm}」",
   "browser.auth.username": "使用者名稱",
   "remoteAgent.updateFailed": "無法更新此代理程式。",
-  "remoteAgent.title": "遠端代理程式設定",
-  "remoteAgent.close": "關閉遠端代理程式設定",
   "remoteAgent.notificationsHint": "在主機和已配對的用戶端上，為此代理程式啟用任務完成及需要注意的通知。",
   "chat.markdown.diagramFailed": "無法繪製圖表：",
   "chat.markdown.legacyFile": "舊版檔案參照無法使用",

@@ -2539,8 +2539,6 @@
   "browser.auth.realm": "{origin} запитує «{realm}»",
   "browser.auth.username": "Ім’я користувача",
   "remoteAgent.updateFailed": "Не вдалося оновити цього агента.",
-  "remoteAgent.title": "Налаштування віддаленого агента",
-  "remoteAgent.close": "Закрити налаштування віддаленого агента",
   "remoteAgent.notificationsHint": "Увімкнути сповіщення про завершення та потребу в увазі для цього агента на хості й спарених клієнтах.",
   "chat.markdown.diagramFailed": "Не вдалося відобразити діаграму:",
   "chat.markdown.legacyFile": "Застаріле посилання на файл недоступне",

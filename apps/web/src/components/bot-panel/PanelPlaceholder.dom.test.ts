@@ -15,23 +15,20 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function mount(onClose = () => {}) {
+function mount() {
   const host = document.createElement("div");
   document.body.append(host);
-  flushSync(() => createRoot(host).render(createElement(PanelPlaceholder, { onClose })));
+  flushSync(() => createRoot(host).render(createElement(PanelPlaceholder)));
   return host;
 }
 
 describe("PanelPlaceholder", () => {
-  it("draws the panel's shell while the window loads, never a remembered bot's face or name, and closes", () => {
+  it("draws the panel's shell while the window loads, never a remembered bot's face or name", () => {
     localStorage.setItem("duskbot.botPanelLast.v1", JSON.stringify({ id: "b1", name: "Tally", color: "green" }));
-    const onClose = vi.fn();
-    const host = mount(onClose);
+    const host = mount();
     const panel = host.querySelector("[data-panel-placeholder]")!;
     expect(panel.getAttribute("aria-busy")).toBe("true");
     expect(panel.textContent).not.toContain("Tally");
     expect(panel.querySelectorAll(".animate-pulse, [class*='animate-pulse']").length).toBeGreaterThan(5);
-    host.querySelector<HTMLButtonElement>("button[aria-label]")!.click();
-    expect(onClose).toHaveBeenCalledOnce();
   });
 });

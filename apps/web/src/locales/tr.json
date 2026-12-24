@@ -3602,8 +3602,6 @@
   "browser.auth.realm": "{origin}, “{realm}” istiyor",
   "browser.auth.username": "Kullanıcı adı",
   "remoteAgent.updateFailed": "Bu ajan güncellenemedi.",
-  "remoteAgent.title": "Uzak ajan ayarları",
-  "remoteAgent.close": "Uzak ajan ayarlarını kapat",
   "remoteAgent.notificationsHint": "Bu ajan için ana makinede ve eşleştirilmiş istemcilerde tamamlanma ve dikkat gerektiren durum bildirimlerini etkinleştirin.",
   "chat.markdown.diagramFailed": "Diyagram görüntülenemedi:",
   "chat.markdown.legacyFile": "Eski dosya başvurusu kullanılamıyor",
