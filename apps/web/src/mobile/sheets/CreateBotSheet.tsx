@@ -78,7 +78,9 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
           <LookGrid color={color} selected={look} onPick={(id) => { if (id !== look) { setLook(id); haptic("pick"); } }} />
         </div>
-        {open && <NewBotDevice device={device} disabled={pending} onChange={setDevice} />}
+        <div className="empty:hidden [--color-composer:var(--color-menu)] [&_[data-settings-group-head]]:px-4 [&_[data-settings-heading]]:text-[14px] [&_[data-settings-heading]]:font-medium [&_[data-settings-group-head]+div]:rounded-[16px]">
+          {open && <NewBotDevice device={device} disabled={pending} onChange={setDevice} />}
+        </div>
         <div className="mt-auto pt-2">
           <button type="submit" disabled={!name.trim() || pending} aria-busy={pending} aria-describedby={!name.trim() ? `${nameId}-hint` : undefined} className="mobile-press flex h-12 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-app disabled:opacity-40">
             {pending ? <><WorkingDots size={4} /><span className="sr-only">{t("mobile.create.creating")}</span></> : t("mobile.create.submit")}

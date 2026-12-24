@@ -45,6 +45,8 @@ async function untilRelaying(here: LinkedServer, there: LinkedServer, botId: str
 const keepMainThreadOutOfTheQueue = async (server: LinkedServer, bot: Bot) => expect((await api(server, "PATCH", `bots/${bot.id}`, { mainThreadChoice: bot.threadId })).status).toBe(200);
 
 async function turnToken(server: LinkedServer, { id, threadId }: Bot): Promise<string> {
+  await expect.poll(async () => (await api(server, "GET", "bots?messages=0")).bots.find((bot: { id: string }) => bot.id === id).busy ?? false, POLL).toBe(false);
+  rmSync(gate, { force: true });
   const dump = join(server.dataDir, "fake-claude-dump.json");
   rmSync(dump, { force: true });
   await api(server, "POST", `bots/${id}/messages`, { text: "Tell me when the report is ready", threadId });
@@ -156,7 +158,6 @@ describe.each([
   it("lists its wait and cancels it, live", async () => {
     const live = await openSse(`${here().url}/api/events`);
     try {
-      rmSync(gate, { force: true });
       const token = await turnToken(there(), bot());
       const made = await fetch(`${there().url}/api/internal/waits`, {
         method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
@@ -180,7 +181,6 @@ describe.each([
     const ready = join(gates, `ready-${bot().id}`);
     const views = await Promise.all([here(), there()].map(async (server) => ({ server, live: await openSse(`${server.url}/api/events`) })));
     try {
-      rmSync(gate, { force: true });
       const token = await turnToken(there(), bot());
       const asBot = (path: string, body: unknown) => fetch(`${there().url}/api/internal/${path}`, {
         method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body),
