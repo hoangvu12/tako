@@ -1,7 +1,10 @@
 const HOST = "com.tako.browser_relay";
 const BUILD = "";
 const TAKEN_OUT = "Specified native messaging host not found.";
+const ENDED = "Native host has exited.";
 const QUICK_RECONNECT_AFTER_MS = 5000;
+const RECONNECT_MIN = 0.1;
+const RECONNECT_AT_MOST_MIN = 1;
 const PING_EVERY_MS = 15000;
 const PONG_WAIT_MS = 5000;
 const KEEP_PERSONS_TAB_MS = 2000;
@@ -79,16 +82,25 @@ async function connect() {
   mine.onMessage.addListener(fromRelay);
   mine.onDisconnect.addListener(() => {
     if (port !== mine) return;
-    foundNoRelay = chrome.runtime.lastError?.message === TAKEN_OUT ? foundNoRelay + 1 : 0;
+    const why = chrome.runtime.lastError?.message;
+    foundNoRelay = why === TAKEN_OUT ? foundNoRelay + 1 : 0;
     if (foundNoRelay === 2) return chrome.management.uninstallSelf();
-    relayGone(chrome.runtime.lastError?.message ?? "Tako's program ended.");
-    if (Date.now() - since > QUICK_RECONNECT_AFTER_MS) setTimeout(connect, 1000);
+    relayGone(why ?? "Tako's program ended.");
+    const worked = Date.now() - since > QUICK_RECONNECT_AFTER_MS;
+    if (worked) setTimeout(connect, 1000);
+    reconnectLater(why === ENDED && !worked);
   });
   mine.postMessage({ hello: { browser: browserName(), instance, build: BUILD, userAgent: navigator.userAgent } });
   pingsSent = lastPong = 0;
   clearInterval(pingTimer);
   pingTimer = setInterval(ping, PING_EVERY_MS);
   showState();
+}
+
+async function reconnectLater(startedForNothing) {
+  const last = await chrome.alarms.get("reconnect");
+  const periodInMinutes = startedForNothing ? Math.min(last.periodInMinutes * 2, RECONNECT_AT_MOST_MIN) : RECONNECT_MIN;
+  if (periodInMinutes !== last.periodInMinutes) await chrome.alarms.create("reconnect", { periodInMinutes });
 }
 
 function ping() {
@@ -535,7 +547,7 @@ function showState() {
 chrome.runtime.onStartup.addListener(connect);
 chrome.runtime.onInstalled.addListener(connect);
 // An open native port keeps the worker alive (Chrome 105+), but a starved one is still ended; only an alarm starts it again.
-chrome.alarms.create("reconnect", { periodInMinutes: 0.1 });
+chrome.alarms.get("reconnect").then((known) => known ?? chrome.alarms.create("reconnect", { periodInMinutes: RECONNECT_MIN }));
 chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name.startsWith(CLOSE_TABS_OF)) closeTabsOf(name.slice(CLOSE_TABS_OF.length));
   else connect();

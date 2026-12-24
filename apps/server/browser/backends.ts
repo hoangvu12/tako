@@ -9,15 +9,13 @@ import { clearSingleton, staleSingletonLock, type ProcessRegistry } from "./chro
 import { languageList } from "./chrome/wrapper.ts";
 import { downgradeRefusal, ensureProfile, forgetOpenTabs, markCleanExit, profileDir, profileHash, recordOpenedBy, versionOf, workspaceId } from "./chrome/profile.ts";
 
-export type BackendKind = "local" | "my-chrome" | "cdp-url";
+export type BackendKind = "local" | "cdp-url";
 
 export interface BackendCaps {
   persistentProfile: boolean;
   window: boolean;
   egressGate: boolean;
   identityOverride: boolean;
-  /** False for the person's own Chrome: the bot acts only in tabs it opened. */
-  ownsAllTabs: boolean;
   downloads: "local" | "none";
   uploads: "path" | "inject";
   botPasskeys: boolean;
@@ -77,7 +75,7 @@ export interface LocalBackendOptions {
   launch?: (options: LaunchOptions) => Promise<ChromeProcess>;
 }
 
-const LOCAL_CAPS: BackendCaps = { persistentProfile: true, window: true, egressGate: true, identityOverride: true, ownsAllTabs: true, downloads: "local", uploads: "path", botPasskeys: true };
+const LOCAL_CAPS: BackendCaps = { persistentProfile: true, window: true, egressGate: true, identityOverride: true, downloads: "local", uploads: "path", botPasskeys: true };
 
 /** A Chrome dusk bot launches on a profile folder of its own, driven over its DevTools pipe. */
 export class LocalBackend implements Backend {
