@@ -6,14 +6,12 @@ import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../../atomic.ts
 
 const saved = z.object({
   bots: z.record(z.string(), z.enum(COMPUTER_MAY)),
-  /** A chat the person allowed, until they stop it: then the turn they stopped. */
   chats: z.record(z.string(), z.object({ bot: z.string(), stoppedTurn: z.string().nullable() })),
 });
 type Saved = z.infer<typeof saved>;
 
 export interface BotTurn { bot: string; chat: string; turn: string }
 
-/** What the person decided about bots on this device. Read for every call, so a change counts for the next one. */
 export function computerPermissions(dataDir: string) {
   const file = join(dataDir, "computer-use.json");
   const read = () => readSavedStateOrEmpty<Saved>(file, saved, { bots: {}, chats: {} });

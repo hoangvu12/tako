@@ -19,7 +19,6 @@ export interface AppCall {
 
 export type ComputerApp = ReturnType<typeof computerApp>;
 
-/** The app on this device shows who uses the computer and lets the person stop it. */
 export function computerApp(app: Pick<DesktopApp, "ask" | "offers" | "onComputerUseStopped">) {
   const missing = (): Missing | null => {
     const offers = app.offers("computer-use/begin");

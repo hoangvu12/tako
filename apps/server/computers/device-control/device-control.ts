@@ -20,8 +20,7 @@ const IDLE_MS = 5 * 60_000;
 const BY_THE_PERSON = "stopped by the person";
 const LOOK_FIRST = "Part of it may have happened: look at the screen before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
-/** What these do is undone when the pointer or the front window goes back to where the person had it. */
-const STAYS = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
+const UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK = ["hover", "mouse-move", "focus-window", "right-click"].map(programTool);
 
 const wireId = z.string().min(1).max(200);
 const deviceTurn = z.strictObject({ chat: wireId, turn: wireId });
@@ -76,13 +75,12 @@ const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error in
 export function startDeviceControl({ link, app, dataDir, ...deps }: {
   link: DeviceLink;
   app: ComputerApp;
-  /** agent-desktop on this device; null where the app brings none */
-  program: Pick<DesktopProgram, "command" | "args" | "env"> | null;
+  agentDesktop: Pick<DesktopProgram, "command" | "args" | "env"> | null;
   dataDir: string;
 }): DeviceControl & { saveFile: ReturnType<typeof deviceFiles> } {
   const permissions = computerPermissions(dataDir);
   const kept = keptSessions(`tako-${link.id}`);
-  const program = deps.program && { ...deps.program, realMouse: "asked" as const, sessionName: kept.name, forget: kept.forget };
+  const program = deps.agentDesktop && { ...deps.agentDesktop, realMouse: "asked" as const, sessionName: kept.name, forget: kept.forget };
   if (program) kept.forgetAll();
   const uses = new Map<string, Use>();
   const running = new Map<string, Running>();
@@ -153,7 +151,7 @@ export function startDeviceControl({ link, app, dataDir, ...deps }: {
     if (!program) return { refused: await unavailable() ?? "unsupported" };
     const asked = programCall(tool, call.arguments);
     if ("refused" in asked) return inWords(asked.refused);
-    return guarded(call, { real: asked.headed, stays: STAYS.includes(asked.name) }, async (use, signal) => {
+    return guarded(call, { real: asked.headed, stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name) }, async (use, signal) => {
       const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
       try {
         return await desktop.call(asked, signal);
