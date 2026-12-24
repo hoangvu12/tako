@@ -1,44 +1,80 @@
-export interface ReplyBlock {
-  kind: "prose" | "table";
+import { pullRequestKey } from "../../../../packages/shared/pull-request";
+import { linkAlone, parsePullRequestUrl, type PullRequestLink } from "./github-refs";
+
+interface TextPart {
   text: string;
   start: number;
 }
 
+export type ProseBlock = TextPart & { kind: "prose" };
+export type PullBlock = TextPart & { kind: "pull"; pull: PullRequestLink };
+export type ReplyBlock = ProseBlock | PullBlock | (TextPart & { kind: "table" });
+
 const PIPE_ROW = /^ {0,3}\|/;
 const DELIMITER_ROW = /^ {0,3}\|?(?: *:?-+:? *\|)+(?: *:?-+:? *)?$/;
 const FENCE = /^ {0,3}(```|~~~)/;
+const LIST_OR_QUOTE = /^ {0,3}(?:[-*+][ \t]|\d{1,9}[.)][ \t]|>)/;
+const HEADING_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t\r]*$/;
 
-/** Splits a reply into prose and its tables, so Simple mode can draw each table as its own card. A table starts at a
- * top-level line opening with "|" that a delimiter row follows, and runs while its lines open with "|"; nothing inside a
- * code fence counts. A reply with no table comes back as one prose block. */
-export function splitReplyBlocks(text: string): ReplyBlock[] {
+function cutBlocks<Block extends TextPart>(text: string, offset: number, find: (lines: readonly string[], index: number) => { end: number; block: (part: TextPart) => Block } | null): Array<ProseBlock | Block> {
   const lines = text.split("\n");
   const starts: number[] = [];
   for (let index = 0, at = 0; index <= lines.length; index++) {
     starts.push(at);
     at += (lines[index]?.length ?? 0) + 1;
   }
-  const blocks: ReplyBlock[] = [];
-  const push = (kind: ReplyBlock["kind"], from: number, to: number) => {
+  const blocks: Array<ProseBlock | Block> = [];
+  const push = (from: number, to: number, block: (part: TextPart) => ProseBlock | Block) => {
     while (from < to && !lines[from]!.trim()) from++;
     while (to > from && !lines[to - 1]!.trim()) to--;
     if (from === to) return;
-    blocks.push({ kind, text: text.slice(starts[from], starts[to]! - 1).replace(/\r$/, ""), start: starts[from]! });
+    blocks.push(block({ text: text.slice(starts[from], starts[to]! - 1).replace(/\r$/, ""), start: offset + starts[from]! }));
   };
-  let prose = 0;
+  const prose = (part: TextPart): ProseBlock => ({ kind: "prose", ...part });
+  let from = 0;
   let fence: string | null = null;
   for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]!;
-    const marker = FENCE.exec(line)?.[1];
+    const marker = FENCE.exec(lines[index]!)?.[1];
     if (marker && (!fence || marker === fence)) fence = fence ? null : marker;
-    if (fence || marker || !PIPE_ROW.test(line) || !DELIMITER_ROW.test(lines[index + 1]?.replace(/\r$/, "") ?? "")) continue;
-    let end = index + 2;
-    while (end < lines.length && PIPE_ROW.test(lines[end]!)) end++;
-    push("prose", prose, index);
-    push("table", index, end);
-    prose = end;
-    index = end - 1;
+    const found = fence || marker ? null : find(lines, index);
+    if (!found) continue;
+    push(from, index, prose);
+    push(index, found.end, found.block);
+    from = found.end;
+    index = found.end - 1;
   }
-  push("prose", prose, lines.length);
-  return blocks.length ? blocks : [{ kind: "prose", text, start: 0 }];
+  push(from, lines.length, prose);
+  return blocks.length ? blocks : [prose({ text, start: offset })];
+}
+
+function tableEndAt(lines: readonly string[], index: number): number | null {
+  if (!PIPE_ROW.test(lines[index]!) || !DELIMITER_ROW.test(lines[index + 1]?.replace(/\r$/, "") ?? "")) return null;
+  let end = index + 2;
+  while (end < lines.length && PIPE_ROW.test(lines[end]!)) end++;
+  return end;
+}
+
+function pullAt(lines: readonly string[], index: number): PullRequestLink | null {
+  const line = lines[index]!;
+  const pull = /^\s/.test(line) ? null : parsePullRequestUrl(linkAlone(line) ?? undefined);
+  if (!pull || linkAlone(lines[index - 1] ?? "") || linkAlone(lines[index + 1] ?? "")) return null;
+  for (let above = index - 1; lines[above]?.trim(); above--) if (LIST_OR_QUOTE.test(lines[above]!)) return null;
+  return pull;
+}
+
+export function cutPullRequests({ text, start }: TextPart, cards: ReadonlySet<string> | "all"): Array<ProseBlock | PullBlock> {
+  if (cards !== "all" && !cards.size) return [{ kind: "prose", text, start }];
+  return cutBlocks(text, start, (lines, index) => {
+    const pull = pullAt(lines, index);
+    if (!pull || (cards !== "all" && !cards.has(pullRequestKey(pull)))) return null;
+    return { end: HEADING_UNDERLINE.test(lines[index + 1] ?? "") ? index + 2 : index + 1, block: (part) => ({ kind: "pull", pull, ...part }) };
+  });
+}
+
+export function splitReplyBlocks(text: string, cards: ReadonlySet<string> = new Set()): ReplyBlock[] {
+  const tables = cutBlocks<TextPart & { kind: "table" }>(text, 0, (lines, index) => {
+    const end = tableEndAt(lines, index);
+    return end === null ? null : { end, block: (part) => ({ kind: "table", ...part }) };
+  });
+  return tables.flatMap((block): ReplyBlock[] => block.kind === "prose" ? cutPullRequests(block, cards) : [block]);
 }

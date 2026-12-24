@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
+import { dropContextsTheRecordReplaces, forgetLiveContexts, noteContextEvent } from "@/state/live-context";
 import type { TaskUsage } from "@/state/store";
 import { ComposerContextRing } from "./ComposerContextRing";
 
@@ -10,14 +12,17 @@ import { ComposerContextRing } from "./ComposerContextRing";
 let root: ReturnType<typeof createRoot> | null = null;
 
 const usageWith = (context?: Partial<NonNullable<TaskUsage["context"]>>): TaskUsage => ({ input: 0, output: 0, costUsd: null, turns: 1, ...(context ? { context: context as TaskUsage["context"] } : {}) });
-const render = async (usage: TaskUsage | undefined) => { await act(async () => root!.render(createElement(ComposerContextRing, { usage }))); };
+const render = async (usage: TaskUsage | undefined) => { await act(async () => root!.render(createElement(ComposerContextRing, { threadId: "t1", usage }))); };
 const ring = () => document.querySelector<HTMLElement>('[role="img"]')!;
 const card = () => document.querySelector('[role="tooltip"]');
 const said = () => card()?.textContent ?? "";
+const engine = (event: { type: "thread.token-usage.updated"; contextTokens: number } | { type: "context.compaction"; phase: "ended"; tokensAfter?: number }) =>
+  act(async () => noteContextEvent({ eventId: "e", provider: "claude", threadId: "t1", createdAt: "", input: 0, output: 0, ...event } as RuntimeEvent));
+const name = () => ring().getAttribute("aria-label");
 const focusRing = () => act(async () => ring().focus());
 
 beforeEach(() => { root = createRoot(document.body.appendChild(document.createElement("div"))); });
-afterEach(async () => { await act(async () => root?.unmount()); root = null; document.body.replaceChildren(); });
+afterEach(async () => { await act(async () => root?.unmount()); root = null; document.body.replaceChildren(); forgetLiveContexts(); vi.useRealTimers(); });
 
 describe("the composer's context ring", () => {
   it("names how full the thread's context is and keeps its card closed until asked", async () => {
@@ -58,5 +63,38 @@ describe("the composer's context ring", () => {
     expect(said()).toContain("Waiting for context usage");
     await render(undefined);
     expect(said()).toContain("Context usage not reported yet");
+  });
+
+  it("follows a running turn, growing at most once a second and shrinking at once", async () => {
+    vi.useFakeTimers();
+    await render(usageWith({ tokens: 20_000, window: 200_000 }));
+    await engine({ type: "thread.token-usage.updated", contextTokens: 40_000 });
+    expect(name()).toBe("Context window, 20% full");
+    await engine({ type: "thread.token-usage.updated", contextTokens: 60_000 });
+    await engine({ type: "thread.token-usage.updated", contextTokens: 80_000 });
+    await render(usageWith({ tokens: 20_000, window: 200_000 }));
+    expect(name()).toBe("Context window, 20% full");
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(name()).toBe("Context window, 40% full");
+    await engine({ type: "context.compaction", phase: "ended", tokensAfter: 10_000 });
+    expect(name()).toBe("Context window, 5% full");
+  });
+
+  it("shows no size after a compaction that gives none, until the next answer", async () => {
+    await render(usageWith({ tokens: 180_000, window: 200_000 }));
+    await engine({ type: "context.compaction", phase: "ended" });
+    expect(name()).toBe("Context window");
+    await focusRing();
+    expect(said()).toContain("Waiting for context usage");
+    await engine({ type: "thread.token-usage.updated", contextTokens: 30_000 });
+    expect(name()).toBe("Context window, 15% full");
+  });
+
+  it("goes back to the thread's record when its turn is over", async () => {
+    await render(usageWith({ tokens: 20_000, window: 200_000 }));
+    await engine({ type: "thread.token-usage.updated", contextTokens: 40_000 });
+    dropContextsTheRecordReplaces([{ threadId: "t1", busy: false }]);
+    await render(usageWith({ tokens: 60_000, window: 200_000 }));
+    expect(name()).toBe("Context window, 30% full");
   });
 });

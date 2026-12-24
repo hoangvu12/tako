@@ -1,4 +1,4 @@
-import { GITHUB_OWNER, GITHUB_REPO } from "../../../../packages/shared/pull-request";
+import { GITHUB_OWNER, GITHUB_REPO, type PullRequestAddress } from "../../../../packages/shared/pull-request";
 
 /** owner/repo#N: GitHub numbers issues and pull requests together, so the text cannot say which. */
 export type GithubRefKind = "pull" | "issue" | "commit" | "ref";
@@ -19,12 +19,23 @@ const URL_SHAPE = new RegExp(
   "i",
 );
 
-const PULL_LINK_ALONE = /^(?:<(https?:\/\/[^\s<>]+)>|\[[^\]\n]*\]\((https?:\/\/[^\s()]+)\)|(https?:\/\/\S+))$/i;
+export type PullRequestLink = GithubRef & PullRequestAddress;
 
-export function pullRequestAlone(text: string): GithubRef | null {
-  const match = PULL_LINK_ALONE.exec(text.trim());
-  const ref = parseGithubUrl(match?.[1] ?? match?.[2] ?? match?.[3]);
-  return ref?.kind === "pull" ? ref : null;
+const HEADING = /^#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?$/;
+const EMPHASIS = /^(\*{1,3}|_{1,3})(.+)\1$/;
+const LINK_WORDS = String.raw`\[(?:\\.|[^\\\[\]]|\[[^\[\]]*\](?!\())*\]`;
+const LINK_ALONE = new RegExp(String.raw`^(?:<(https?://[^\s<>]+)>|${LINK_WORDS}\((https?://[^\s()]+)\)|(https?://\S+))$`, "i");
+
+export function linkAlone(line: string): string | null {
+  const said = line.trim();
+  const words = HEADING.exec(said)?.[1] ?? said;
+  const match = LINK_ALONE.exec(EMPHASIS.exec(words)?.[2] ?? words);
+  return match?.[1] ?? match?.[2] ?? match?.[3] ?? null;
+}
+
+export function parsePullRequestUrl(href: string | undefined): PullRequestLink | null {
+  const ref = parseGithubUrl(href);
+  return ref?.kind === "pull" && ref.number ? { ...ref, number: ref.number } : null;
 }
 
 export function parseGithubUrl(href: string | undefined): GithubRef | null {

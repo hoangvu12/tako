@@ -2,10 +2,11 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { parseGithubUrl } from "@/lib/github-refs";
 import { setLocale } from "@/lib/i18n";
-import type { MessageAttachmentContext } from "./AttachmentPreview";
-import { PullRequestMessage } from "./PullRequestCard";
+import type { AppState, Bot, InstanceInfo } from "@/state/store";
+
+const { ChatView } = await import("./ChatView");
+const { BotEditorStore, initialState } = await import("@/state/store");
 
 const PULL = { state: "open", title: "Show low tide times", description: "", author: { login: "mara-k" }, head: "feat/low-tide", base: "main", additions: 212, deletions: 18 };
 const MINUTES = 60_000;
@@ -16,10 +17,25 @@ let asked: number;
 let inFront: boolean;
 let number = 100;
 
-const show = () => act(async () => root.render(createElement(PullRequestMessage, {
-  address: parseGithubUrl(`https://github.com/birch/tide-times/pull/${number}`)!, message: { threadId: "t", messageId: "m" } as MessageAttachmentContext, children: "the link",
-})));
-const seen = () => document.body.textContent!.includes(PULL.title) ? "card" : document.body.textContent === "the link" ? "link" : "nothing yet";
+const link = () => `https://github.com/birch/tide-times/pull/${number}`;
+const alone = () => `Here it is.\n\n${link()}\n\nIt went in on Friday.`;
+
+const show = (text = alone()) => act(async () => {
+  const bot: Bot = {
+    id: "otto", name: "Otto", threadId: "otto-chat", mainThreadId: "otto-chat", title: "", description: "", notifications: true, color: "orange", unread: false,
+    modelSelection: { instanceId: "fake", model: "fake" }, tasks: [{ threadId: "otto-chat", title: "Otto", createdAt: 1 }], transcriptLoaded: true,
+    messages: [{ id: `reply-${number}`, role: "bot", kind: "text", at: Date.UTC(2026, 11, 23, 12), text, turnTerminal: true }],
+  };
+  const state: AppState = {
+    ...initialState, hydrated: true, connected: true, selectedId: "otto", bots: [bot],
+    instances: [{ instanceId: "fake", driverKind: "codex", displayName: "Fake", snapshot: { state: "available" }, models: { options: [] } } as unknown as InstanceInfo],
+    config: { features: {} } as AppState["config"],
+  };
+  const value = { state, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) }));
+});
+const pullLink = () => document.querySelector<HTMLAnchorElement>(`a[href="${link()}"]`);
+const seen = () => pullLink()?.textContent?.includes(PULL.title) ? "card" : pullLink() ? "link" : "nothing yet";
 const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const happens = (event: "focus" | "online") => act(async () => { window.dispatchEvent(new Event(event)); await vi.advanceTimersByTimeAsync(0); });
 
@@ -33,11 +49,13 @@ beforeEach(() => {
   inFront = true;
   vi.spyOn(document, "hasFocus").mockImplementation(() => inFront);
   vi.stubGlobal("IntersectionObserver", class {
-    constructor(private readonly report: (changes: Array<{ isIntersecting: boolean }>) => void) {}
-    observe() { this.report([{ isIntersecting: true }]); }
+    constructor(private readonly report: (changes: Array<{ isIntersecting: boolean; target: Element }>) => void) {}
+    observe(target: Element) { this.report([{ isIntersecting: true, target }]); }
+    unobserve() {}
     disconnect() {}
   });
-  vi.stubGlobal("fetch", async () => {
+  vi.stubGlobal("fetch", async (url: unknown) => {
+    if (!String(url).includes("/pull-request?")) return Response.json({});
     asked += 1;
     return github === "is out of reach" ? Response.json({ error: "GitHub did not answer in time" }, { status: 504 }) : Response.json({ pullRequest: github === "answers" ? PULL : null });
   });
@@ -84,5 +102,33 @@ describe("a pull request's card in an open window", () => {
     inFront = true;
     await happens("focus");
     expect(seen()).toBe("card");
+  });
+});
+
+describe("a pull request in a reply that says more", () => {
+  it("is a card between the words above and below it", async () => {
+    await show();
+    await later(0);
+    expect(document.body.textContent).toMatch(/Here it is\..*Show low tide times.*It went in on Friday\./s);
+  });
+
+  it("holds its place while GitHub is asked, where GitHub has answered before", async () => {
+    await show();
+    await later(0);
+    number += 1;
+    inFront = false;
+    await show();
+    expect(seen()).toBe("nothing yet");
+    inFront = true;
+    await happens("focus");
+    expect(seen()).toBe("card");
+  });
+
+  it("keeps its own words inside a sentence, with the card on hover", async () => {
+    await show(`The fix is in [the tide change](${link()}), since Friday.`);
+    await later(0);
+    expect(document.body.textContent).toContain("The fix is in the tide change, since Friday.");
+    await act(async () => { pullLink()!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })); await vi.advanceTimersByTimeAsync(400); });
+    expect(document.querySelector("[role=tooltip]")?.textContent).toContain(PULL.title);
   });
 });

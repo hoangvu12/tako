@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { pullRequestKey, type PullRequest } from "../../../../packages/shared/pull-request";
 import { api } from "@/state/api";
+import { cutPullRequests } from "./formatted-reply";
 import type { GithubRef } from "./github-refs";
 
 const REFRESH_MS = 120_000;
@@ -26,7 +27,7 @@ function entryOf(key: string): Entry {
   return entry;
 }
 
-export function pullRequestsAnswered(): boolean {
+function pullRequestsAnswered(): boolean {
   try { return localStorage.getItem(ANSWERED) === "1"; } catch { return false; }
 }
 
@@ -35,6 +36,21 @@ function noteAnswered(answered: boolean): void {
     if (answered) localStorage.setItem(ANSWERED, "1");
     else localStorage.removeItem(ANSWERED);
   } catch {}
+}
+
+export function usePullRequestCards(text: string, threadId: string): ReadonlySet<string> {
+  const [answers] = useState(pullRequestsAnswered);
+  const linked = useMemo(() => [...new Set(cutPullRequests({ text, start: 0 }, "all").flatMap((block) => block.kind === "pull" ? [pullRequestKey(block.pull)] : []))], [text]);
+  const subscribe = useCallback((listener: () => void) => {
+    const watched = linked.map((key) => entryOf(`${threadId} ${key}`).listeners);
+    for (const listeners of watched) listeners.add(listener);
+    return () => { for (const listeners of watched) listeners.delete(listener); };
+  }, [linked, threadId]);
+  const shown = useSyncExternalStore(subscribe, () => linked.filter((key) => {
+    const { value } = entryOf(`${threadId} ${key}`);
+    return typeof value !== "string" || (value === "unasked" && answers);
+  }).join(" "), () => "");
+  return useMemo(() => new Set(shown ? shown.split(" ") : []), [shown]);
 }
 
 const settled = (value: Known): boolean => typeof value !== "string" && (value.state === "merged" || value.state === "closed");

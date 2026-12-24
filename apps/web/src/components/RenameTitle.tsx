@@ -13,7 +13,6 @@ export function RenameTitle({
   onActivate,
   showEditButton = false,
   editRequest = 0,
-  title,
   className,
   editButtonClassName,
   inputClassName,
@@ -24,7 +23,6 @@ export function RenameTitle({
   onActivate?: () => void;
   showEditButton?: boolean;
   editRequest?: number;
-  title?: string;
   className?: string;
   editButtonClassName?: string;
   inputClassName?: string;
@@ -124,7 +122,7 @@ export function RenameTitle({
   return (
     <span
       className={cn("cursor-text", className)}
-      title={title ?? t("rename.doubleClick")}
+      data-tip-clipped={value}
       tabIndex={0}
       role="button"
       aria-label={t("rename.named", { name: value })}

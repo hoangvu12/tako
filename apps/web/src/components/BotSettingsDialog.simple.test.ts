@@ -114,7 +114,6 @@ const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./bot-panel/panel-link");
 const { SegmentedTabs } = await import("./ui/SegmentedTabs");
-const { PanelShareMenu } = await import("./bot-panel/PanelShareMenu");
 const { VOICE_LANGUAGES, VOICE_SPEEDS } = await import("./bot-panel/voice-prefs");
 const { LocalComputerAutoWarning } = await import("./LocalComputerAutoWarning");
 const { BotRoutines } = await import("./routines/BotRoutines");
@@ -255,13 +254,10 @@ beforeEach(() => {
 });
 
 describe("the bot panel in Simple mode", () => {
-  it("has Share and a close button on top, the hero, four tabs: Details, Computer, Designs and Advanced", () => {
+  it("has the hero and three tabs: Details, Designs and Advanced", () => {
     const bot = makeBot();
     const rendered = panel(bot);
-    expect(ofType(rendered, PanelShareMenu)!.props.bot).toBe(bot);
     expect(has(rendered, "data-panel-gear")).toBe(false);
-    click(find(rendered, "aria-label", "Close panel"));
-    expect(onClose).toHaveBeenCalled();
     const hero = ofType(rendered, PanelHero)!;
     expect(hero.props.bot).toBe(bot);
     expect(hero.props.patch).toBe(patch);
@@ -288,7 +284,6 @@ describe("the bot panel in Simple mode", () => {
     const settings = panel(bot);
     expect(shown(settings)).toEqual({ tab: "advanced", page: undefined });
     expect(ofType(settings, AdvancedTab)!.props.bot).toBe(bot);
-    expect(ofType(settings, PanelShareMenu)).toBeDefined();
     (ofType(settings, AdvancedTab)!.props.onOpen as (page: string) => void)("apps");
     const apps = panel(bot);
     expect(header(apps)).toEqual({ back: "Advanced", title: "Apps it can use" });

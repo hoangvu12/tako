@@ -14,6 +14,6 @@ export function useCloseTab() {
       title: t("side.unsaved.title", { name: kindOf(tab).title(tab, undefined) }), body: t("side.unsaved.body"),
       confirmLabel: t("side.unsaved.close"), cancelLabel: t("side.unsaved.keep"), tone: "danger",
     })) return;
-    dispatch({ type: "closeTab", id });
+    dispatch({ type: "closeTab", id, keepsSide: true });
   }, [dispatch]);
 }

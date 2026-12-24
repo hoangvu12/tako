@@ -308,6 +308,18 @@
   box-shadow: none;
   pointer-events: none;
 }
+.ui-tooltip[data-side="right"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 4px);
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: inherit;
+  transform: rotate(45deg);
+}
 
 /* Settings under the grok skin: Grok's settings dialog sits on the modal lift behind a half-pixel edge. */
 :root:is([data-skin="grok"]) [data-settings-look] .glass-surface {

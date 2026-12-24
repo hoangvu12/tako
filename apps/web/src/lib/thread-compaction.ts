@@ -56,7 +56,7 @@ export function useResendNotice(task: Task | undefined, claude: boolean, busy: b
   }, [expiry]);
   if (!threadId || !resendNoticeShows({ task, claude, busy, draft, now: Date.now(), dismissedFor: dismissed[threadId] })) return null;
   return {
-    tokens: task.usage!.context!.tokens,
+    tokens: task.usage!.context!.tokens!,
     dismiss: () => {
       const next: Record<string, ExpiryKey> = { ...dismissedExpiries(), [threadId]: expiry ?? "unknown" };
       setDismissed(next);

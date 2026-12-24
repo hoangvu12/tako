@@ -71,13 +71,7 @@ const bot: Bot = {
 };
 
 let root: Root;
-beforeAll(async () => {
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
-  const shell = document.createElement("div");
-  shell.className = "dusk-mobile";
-  shell.innerHTML = "<div data-mobile-chat></div>";
-  document.body.append(shell);
-  root = createRoot(shell.firstElementChild!);
+async function draw(bot: Bot) {
   const state: AppState = {
     ...initialState, connected: true, selectedId: "nova", bots: [bot],
     instances: [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo],
@@ -86,6 +80,15 @@ beforeAll(async () => {
   const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
   await new Promise((resolve) => setTimeout(resolve, 0));
+}
+beforeAll(async () => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  const shell = document.createElement("div");
+  shell.className = "dusk-mobile";
+  shell.innerHTML = "<div data-mobile-chat></div>";
+  document.body.append(shell);
+  root = createRoot(shell.firstElementChild!);
+  await draw(bot);
 });
 afterAll(() => {
   root.unmount();
@@ -195,5 +198,16 @@ describe("bubbles that are not plain text, on the phone", () => {
     expect(phone(outer, "padding")).toBeUndefined();
     const inner = outer.querySelector("[data-reply-blocks] [data-chat-bubble]")!;
     expect(phone(inner, "padding")).toBe("8px 14px");
+  });
+
+  it("gives each part of a conversational reply the same room and text size as a whole reply's bubble", async () => {
+    await draw({ ...bot, replyStyle: "conversational" });
+    const parts = rows()[3]!.querySelectorAll("[data-reply-segment]");
+    expect([...parts].map((el) => el.textContent)).toEqual([LONG, "and a second paragraph"]);
+    for (const part of parts) {
+      expect(phone(part, "padding")).toBe("8px 14px");
+      expect(phone(part, "padding-inline")).toBe("16px");
+      expect(phone(part, "font-size")).toBe("17px");
+    }
   });
 });

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { contextShare, type ContextTone } from "@/lib/usage";
+import { useLiveContext } from "@/state/live-context";
 import type { TaskUsage } from "@/state/store";
 import { HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS, placeCard } from "./LinkHoverCard";
 
@@ -15,8 +16,9 @@ const RING_INK: Record<ContextTone, string> = { quiet: "text-ink/[0.56] hover:te
 const PERCENT_INK: Record<ContextTone, string> = { quiet: "text-ink", warning: "text-warning", danger: "text-danger" };
 const BAR_FILL: Record<ContextTone, string> = { quiet: "bg-ink/60", warning: "bg-warning", danger: "bg-danger" };
 
-export function ComposerContextRing({ usage }: { usage: TaskUsage | undefined }) {
-  const { tokens, window: size, fraction, tone } = contextShare(usage);
+export function ComposerContextRing({ threadId, usage }: { threadId: string; usage: TaskUsage | undefined }) {
+  const live = useLiveContext(threadId);
+  const { tokens, window: size, fraction, tone } = contextShare(live ? { ...usage?.context, ...live } : usage?.context);
   const [open, setOpen] = useState(false);
   const id = useId();
   const ringRef = useRef<HTMLSpanElement | null>(null);
@@ -88,7 +90,7 @@ export function ComposerContextRing({ usage }: { usage: TaskUsage | undefined })
         <svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`} fill="none" aria-hidden="true" className="-rotate-90">
           <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke="currentColor" strokeWidth={RING_STROKE} opacity={0.25} />
           {fraction !== undefined && fraction > 0 && (
-            <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke="currentColor" strokeWidth={RING_STROKE} strokeLinecap="round"
+            <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} stroke="currentColor" strokeWidth={RING_STROKE} strokeLinecap="round" className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-300 motion-safe:ease-out"
               strokeDasharray={RING_LENGTH} strokeDashoffset={RING_LENGTH * (1 - fraction)} />
           )}
         </svg>

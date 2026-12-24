@@ -5,6 +5,9 @@ export type TurnUsage = { input: number; output: number; cachedInput?: number };
 const usageCount = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
+export const piPromptTokens = (usage: PiUsage | undefined): number =>
+  (usageCount(usage?.input) ?? 0) + (usageCount(usage?.cacheRead) ?? 0) + (usageCount(usage?.cacheWrite) ?? 0);
+
 /** One pi run's tokens and priced cost, in the app's shape where input includes cached tokens like the other drivers. */
 export class PiRunUsage {
   usage: TurnUsage | undefined;
@@ -21,7 +24,7 @@ export class PiRunUsage {
     const cacheRead = usageCount(usage.cacheRead);
     const cachedInput = cacheRead === undefined ? total?.cachedInput : (total?.cachedInput ?? 0) + cacheRead;
     this.usage = {
-      input: (total?.input ?? 0) + (usageCount(usage.input) ?? 0) + (cacheRead ?? 0) + (usageCount(usage.cacheWrite) ?? 0),
+      input: (total?.input ?? 0) + piPromptTokens(usage),
       output: (total?.output ?? 0) + (usageCount(usage.output) ?? 0),
       ...(cachedInput === undefined ? {} : { cachedInput }),
     };

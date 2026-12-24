@@ -5,11 +5,6 @@ import { t } from "@/lib/i18n";
 
 const STEP = 16;
 
-function holdPageCursor(held: boolean) {
-  document.body.style.cursor = held ? "col-resize" : "";
-  document.body.style.userSelect = held ? "none" : "";
-}
-
 export function PanelResizeEdge({ column, onResize, onResized }: {
   column: RefObject<HTMLElement | null>;
   onResize: (width: number) => void;
@@ -21,7 +16,6 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
   const widthNow = () => Math.round(column.current?.getBoundingClientRect().width ?? 0);
   useEffect(() => () => {
     if (drag.current) cancelAnimationFrame(drag.current.frame);
-    holdPageCursor(false);
   }, []);
   const end = () => {
     const ended = drag.current;
@@ -29,7 +23,6 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
     drag.current = null;
     cancelAnimationFrame(ended.frame);
     setDragging(false);
-    holdPageCursor(false);
     if (ended.to === null) return;
     onResize(ended.to);
     onResized(widthNow());
@@ -50,12 +43,11 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
           "hover:after:bg-ink/15 data-[panel-resize=dragging]:after:bg-ink/25 focus-visible:after:bg-focus")}
         onFocus={() => setSpoken(widthNow())}
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
+          if (event.button !== 0 || drag.current) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = { x: event.clientX, from: widthNow(), to: null, frame: 0 };
           setDragging(true);
-          holdPageCursor(true);
         }}
         onPointerMove={(event) => {
           const current = drag.current;
@@ -67,8 +59,7 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
             if (drag.current === current && current.to !== null) onResize(current.to);
           });
         }}
-        onPointerUp={end}
-        onPointerCancel={end}
+        onLostPointerCapture={end}
         onDoubleClick={() => onResized(null)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
