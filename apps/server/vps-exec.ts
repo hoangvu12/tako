@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { guestWorkspaceToHost } from "./bot-attachment.ts";
 import { VM_WORKSPACE_GUEST, type ContainerExecResult } from "./container-computer.ts";
+import type { OnComputer } from "./computers/virtual/page-uploads.ts";
 import { onScreen } from "./computers/virtual/virtual-screen.ts";
 import { EXEC_WRAPPER, execStop, parseExecMarker } from "./exec-outcome.ts";
 import type { IndependentScreenTarget } from "./shared-desktop-screens.ts";
@@ -26,6 +27,11 @@ function refusal(message: string, status: number): Error {
 export function vpsExecArgs(alias: string, containerId: string, command: string, opts: { seconds: number; marker: string; screen?: IndependentScreenTarget }): string[] {
   if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
   return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "dusk-exec", String(opts.seconds), command, opts.marker], ["-w", VM_WORKSPACE_GUEST]));
+}
+
+export function onVps(alias: string, containerId: string): OnComputer {
+  if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
+  return (command, options) => defaultRunner(vpsDockerArgs(alias, onScreen(containerId, undefined, command, ["-i"])), options);
 }
 
 /** Runs a bot's shell command on its own VPS desktop and reports the exit code; the limit is enforced inside the box. */

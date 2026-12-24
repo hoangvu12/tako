@@ -9,10 +9,12 @@ import { promisify } from "node:util";
 import { augmentedPath, resolveCliSpawn } from "./env-path.ts";
 import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_VERSION, botDesktopLabelsMatch, dockerSecurityIsHardened, fetchBotDesktopImage, type DockerHardeningConfig } from "./bot-desktop.ts";
 import { desktopPictureOn, desktopProbeOn, desktopProgramOn, forgetSessionOn, onScreen } from "./computers/virtual/virtual-screen.ts";
+import type { OnComputer } from "./computers/virtual/page-uploads.ts";
 import type { AwakeComputer } from "./computers/virtual/virtual-computers.ts";
 import { DATA_DIR } from "./config.ts";
 import { PIDS_LIMIT, raisePidsLimit } from "./container-limits.ts";
 import { execStop, type ExecStop } from "./exec-outcome.ts";
+import { runDocker } from "./vps-docker-transport.ts";
 
 const run = promisify(execFile);
 const SCREENSHOT_STATUS_TTL_MS = 10_000;
@@ -863,6 +865,12 @@ export async function containerExec(
   );
   const stopped = execStop({ exitCode: result.code, seconds, ranMs: now() - started });
   return { exitCode: result.code, stdout: result.stdout, stderr: result.stderr, timedOut: stopped === "timeout", ...(stopped ? { stopped } : {}) };
+}
+
+export async function onLocalVm(target: LocalVmTarget): Promise<OnComputer> {
+  const { runtime } = await containerRuntimeStatus();
+  if (!runtime) throw Object.assign(new Error("No container runtime is available for the Local VM"), { status: 409 });
+  return (command, options) => runDocker({ command: runtime, args: onScreen(target.containerName, undefined, command, ["-i"]) }, options);
 }
 
 export function localVmDesktop(runtime: Runtime, target: LocalVmTarget, startedAt: string | null | undefined): AwakeComputer {

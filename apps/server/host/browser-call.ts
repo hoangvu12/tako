@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { stepContext } from "../browser-steps.ts";
 import { landingSite, siteNotes, withSiteNotes } from "../browser-site-notes.ts";
 import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
@@ -8,7 +10,8 @@ import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
 import type { ComputerTarget } from "../computers/computer-tools.ts";
-import { browserToolsEnabled, type AppConfig } from "../config.ts";
+import { uploadsOnComputer, type OnComputer } from "../computers/virtual/page-uploads.ts";
+import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import { purchaseGate, purchaseRefusal } from "../purchase-gate.ts";
 import type { BotRecord, Store } from "../store.ts";
@@ -45,6 +48,8 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   /** The person's computer this turn works on, whose open browser its calls go to. */
   device(turn: Turn): ComputerTarget | null;
   uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
+  /** The virtual computer whose own browser this turn uses. */
+  computerOfBrowser(turn: Turn): Promise<OnComputer | null>;
   liveTurn(threadId: string): string | null;
   messageFileRootsForThread(botId: string, threadId: string): string[];
   attachmentNameInThread(threadId: string, path: string): string | null;
@@ -56,7 +61,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserRuntime, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
-  device, uploadToDevice, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
+  device, uploadToDevice, computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 
@@ -99,6 +104,17 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return withPasskeyNotice(result, "device") as ToolResult;
   }
 
+  async function uploadsAtHome(turn: Turn, browser: NonNullable<Awaited<ReturnType<typeof browserIntegration>>>, files: unknown, signal: AbortSignal): Promise<string[]> {
+    const allowed = <File>(upload: { files: File[] } | { error: string }): File[] => {
+      if ("error" in upload) throw new BrowserUploadRefusal(upload.error);
+      return upload.files;
+    };
+    const computer = await computerOfBrowser(turn);
+    return computer
+      ? uploadsOnComputer(allowed(uploadsInDevice(turn, files)), join(DATA_DIR, "browser-uploads"), computer, signal)
+      : uploadPaths(allowed(askedUploads(turn, files)), browser.session, browser.spec);
+  }
+
   async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, signal: AbortSignal): Promise<unknown> {
     if (frame.method === "tools/call" && turn.browserSession) {
       const waits = await browserSeats.take(turn, turn.browserSession, signal); requireActive(turn);
@@ -109,10 +125,8 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (!browser || browser.session !== turn.browserSession) throw Object.assign(new Error("this browser profile changed; start a new turn"), { status: 409 });
     let params = frame.params;
     if (frame.method === "tools/call" && params?.name === BROWSER_UPLOAD_TOOL) {
-      const upload = askedUploads(turn, params.arguments?.files);
-      if ("error" in upload) return refused(upload.error);
       try {
-        params = { ...params, arguments: { ...params.arguments, files: await uploadPaths(upload.files, browser.session, browser.spec) } };
+        params = { ...params, arguments: { ...params.arguments, files: await uploadsAtHome(turn, browser, params.arguments?.files, signal) } };
       } catch (error) { requireActive(turn); if (!(error instanceof BrowserUploadRefusal)) throw error; return refused(error.message); }
     }
     const result = await browserRuntime.agentRpc(browser.session, browser.spec, frame.method, params, () => {

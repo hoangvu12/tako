@@ -94,7 +94,7 @@ import { createVpsCapacityHost, knownScreenCapacity, setVpsCapacityHost } from "
 import { computerLikely, rememberComputerTurn, takeComputerLikely } from "./computer-likely.ts"; import { vpsTurnStartPlan, WAKES_ON_CALL_VPS_NOTE } from "./vps-turn-start.ts"; import { computerServerSpec, createVirtualComputers, type AwakeComputer, type VirtualTurn } from "./computers/virtual/virtual-computers.ts";
 import type { VpsLifecycleResource, VpsLifecycleTarget, VpsLifecycleStage } from "./vps-lifecycle.ts";
 import { closeVpsBrowser } from "./vps-browser-close.ts";
-import { NO_EXEC_COMPUTER, VPS_EXEC_CHANGED, vpsContainerExec, withVpsGuestFile } from "./vps-exec.ts";
+import { NO_EXEC_COMPUTER, onVps, VPS_EXEC_CHANGED, vpsContainerExec, withVpsGuestFile } from "./vps-exec.ts";
 import { closeVpsBrowserConnections } from "./vps-connections.ts";
 import { containerMemory, createMemoryGate, outOfMemoryText } from "./vps-container-health.ts";
 import { compareVpsContainerStarts } from "./vps-container-start.ts";
@@ -132,6 +132,7 @@ import {
   containerRuntimeStatus,
   localVmDesktop,
   localVmWakeAction,
+  onLocalVm,
   perBotLocalVmTarget,
   poolLocalVmTarget,
   SHARED_LOCAL_VM_TARGET,
@@ -141,6 +142,7 @@ import {
   type Runtime,
 } from "./container-computer.ts";
 import { localVmChrome } from "./computers/virtual/local-vm-browser.ts";
+import type { OnComputer } from "./computers/virtual/page-uploads.ts";
 import { attachForTurn, saveBotAttachment, type SavedBotAttachment, savedScreenAttachment } from "./bot-attachment.ts";
 import {
   cacheUntilConfigChanges,
@@ -1886,6 +1888,17 @@ async function botBoxChrome(botId: string, turn?: { threadId: string; generation
   if (shared && vpsDefaults().independentScreens && !screen) throw new Error("Wake this bot screen before opening its browser");
   const url = await vps.vpsBoxChrome(target.config, target.ownerId, screen?.containerId, undefined, screen);
   return url ?? false;
+}
+
+async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<OnComputer | null> {
+  const vm = localVmThreadTargets.get(turn.threadId);
+  if (vm) return onLocalVm(vm);
+  const mounted = turnVpsTargets.get(turn.threadId);
+  if (mounted?.generation === turn.generation) return onVps(vpsSshAlias(mounted.config)!, mounted.containerId);
+  const bot = store.bot(turn.botId);
+  if (!bot || !browsesInOwnBox(bot)) return null;
+  const own = await vps.vpsComputerStatus(vpsConfigForBot(cfg, bot), bot.id);
+  return onVps(own.sshAlias!, own.container_id!);
 }
 
 const {
@@ -6687,7 +6700,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   computerCallGate, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn: (threadId) => liveTurnByThread.get(threadId) ?? null,
   device: (turn) => deviceComputers.target(turn),
   uploadToDevice: ({ botId, threadId, generation, turnStartedAt }, files) => deviceControl.uploadToBrowser(deviceComputers.inUse(threadId)!.deviceId, { bot: botId, chat: threadId, turn: generation }, files, Date.now() - (turnStartedAt ?? Date.now())),
-  messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
+  computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 
 /** The screen this turn works on, as it is now: its browser tab or its computer. */

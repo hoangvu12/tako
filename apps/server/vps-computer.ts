@@ -7,6 +7,7 @@ import { boxChromes, desktopTunnels, evictVpsBoxChrome, NATIVE_VIEWER_LIFETIME_M
 export { closeVpsScreenConnections, closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, vpsDesktopConnection, type VpsScreenConnection } from "./vps-connections.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
+import type { Readable } from "node:stream";
 
 import { wholeScreenshot } from "./container-computer.ts";
 import { raisePidsLimit } from "./container-limits.ts";
@@ -90,7 +91,7 @@ function invalidateVpsStatus(key: string): void {
 }
 
 export interface VpsCommandOptions {
-  input?: string;
+  input?: string | Readable;
   timeoutMs?: number;
   signal?: AbortSignal;
 }

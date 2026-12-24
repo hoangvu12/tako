@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { Readable } from "node:stream";
 import { augmentedPath } from "./env-path.ts";
 import { killCliTree, spawnCli } from "./procs.ts";
 import type { VpsCommandOptions } from "./vps-computer.ts";
@@ -159,7 +160,9 @@ export function runDocker(docker: { command: string; args: string[] }, options: 
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted) abort();
     try {
-      if (!failure) child.stdin.end(options.input);
+      if (failure) return;
+      if (options.input instanceof Readable) options.input.once("error", fail).pipe(child.stdin);
+      else child.stdin.end(options.input);
     } catch (error) {
       fail(new Error(`Docker-over-SSH stdin failed: ${error instanceof Error ? error.message : String(error)}`));
     }
