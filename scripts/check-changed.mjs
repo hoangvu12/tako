@@ -45,12 +45,8 @@ async function types() {
 async function suites() {
   const vp = args => run("node_modules/.bin/vp", ["test", ...args]);
   if (full) return vp(["run"]);
+  if (!tests.length) return vp(["related", "--run", ...files]);
   const direct = files.filter(file => file.endsWith(".test.ts"));
-  const sources = files.filter(file => !direct.includes(file));
-  if (sources.length && !tests.length) {
-    for (const source of sources) await vp(["related", "--run", source]);
-  }
-  const named = [...new Set([...direct, ...tests])];
-  if (named.length) await vp(["run", ...named]);
+  return vp(["run", ...new Set([...direct, ...tests])]);
 }
 await Promise.all([types(), suites()]);
