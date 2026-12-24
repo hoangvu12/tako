@@ -266,6 +266,23 @@ describe("one bot's switches", () => {
     expect(bots.map((one) => one.threadsUse)).toEqual(["bot", undefined]);
   });
 
+  it("keep the coding threads row for the bot that is picked, and ask for one while every bot shows", async () => {
+    bots = [bot("Nova", { threadsUse: "bot" }), bot("Quill")];
+    const pick = async (name: string) => {
+      await press("Whose skills to show");
+      (await until(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === name))).click();
+    };
+    await open("nova");
+    await says("Only for Nova");
+    expect(readOut(control("Coding threads use")!)).toBe("This bot's skills");
+    await pick("Quill");
+    await says("Only for Quill");
+    expect(readOut(control("Coding threads use")!)).toBe("Your AI apps' skills");
+    await pick("All bots");
+    await says("Pick a bot below");
+    expect(control("Coding threads use")).toBeUndefined();
+  });
+
   it("show at once, and its project's own under them when those come", async () => {
     own = [{ name: "deploy", description: "Ships it", project: true }];
     let arrive = () => {};
