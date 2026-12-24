@@ -32,7 +32,6 @@ export interface EngineReadScope {
   hidden: string[];
   /** Folders besides the working folder the turn reads. */
   readable: string[];
-  /** Readable but never written, such as the bot's standing instructions. */
   readOnly: string[];
   /** Readable folders filled during the turn, which must exist before it starts. */
   missing: string[];

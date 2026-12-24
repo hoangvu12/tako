@@ -126,7 +126,6 @@ export function skillsIn(folders: readonly string[]): ProjectSkill[] {
   });
 }
 
-/** The person's own skill folders, which each engine reads wherever it runs. */
 function personalSkillFolders(engine: SkillEngine, home: string): string[] {
   const env = { ...process.env, ...engine.environment }, shared = join(home, ".agents", "skills");
   if (engine.driverKind === "claudeAgent") return [join(home, ".claude", "skills")];

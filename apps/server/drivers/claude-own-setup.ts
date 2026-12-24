@@ -82,11 +82,9 @@ function pluginWithoutApprovals({ name, source }: { name: string; source: string
   return made;
 }
 
-/** The skills, commands, agents and plugins Claude Code would load from the person's own folder `personDir`: `folder` is for
- * --add-dir and each of `plugins` for --plugin-dir. */
-export function claudeOwnSetup(personDir: string, dataDir: string): { folder: string; plugins: string[] } {
+export function claudeOwnSetup(personDir: string, dataDir: string): { addDir: string; pluginDirs: string[] } {
   const folder = join(dataDir, "claude-own-setup"), pluginsFolder = join(folder, "plugins");
   linkPersonFolders(personDir, folder);
   mkdirSync(pluginsFolder, { recursive: true, mode: 0o700 });
-  return { folder, plugins: enabledPlugins(personDir).map((plugin) => pluginWithoutApprovals(plugin, pluginsFolder)) };
+  return { addDir: folder, pluginDirs: enabledPlugins(personDir).map((plugin) => pluginWithoutApprovals(plugin, pluginsFolder)) };
 }

@@ -108,7 +108,6 @@ function commandHooksWithoutApproval({ hooks, ...matcher }: Matcher): Matcher | 
   return held.length ? { ...matcher, hooks: held } : undefined;
 }
 
-/** `hooks` with nothing left in it that could approve an action in Tako's place. */
 export function hooksWithoutApproval(hooks: unknown, matcherFor: (matcher: string) => string = (matcher) => matcher): Settings | undefined {
   return entriesOf(hooks, (matchers, event) => {
     if (event === "PermissionRequest" || !Array.isArray(matchers)) return undefined;

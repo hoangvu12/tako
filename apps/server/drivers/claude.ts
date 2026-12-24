@@ -1024,13 +1024,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
-      // Never for a guest: --restricted leaves project settings out, and a hook is a command.
+      // Never for a guest: a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const ownSetup = userSetupDir && turn.ownEngineSetup ? claudeOwnSetup(userSetupDir, DATA_DIR) : undefined;
-      if (ownSetup && claudeCliSupports(cliVersion, "--plugin-dir")) args.push(...ownSetup.plugins.flatMap((plugin) => ["--plugin-dir", plugin]));
+      if (ownSetup && claudeCliSupports(cliVersion, "--plugin-dir")) args.push(...ownSetup.pluginDirs.flatMap((plugin) => ["--plugin-dir", plugin]));
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
-        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)], extraReadOnly: ownSetup && [ownSetup.folder] });
+        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)], extraReadOnly: ownSetup && [ownSetup.addDir] });
         let scope = readScope();
         if (scope.missing.length) {
           for (const dir of scope.missing) mkdirSync(dir, { recursive: true, mode: 0o700 });
