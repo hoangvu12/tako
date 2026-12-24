@@ -1,32 +1,5 @@
 # Local computer helper launch
 
-The host CUA gate must run as a headless Node process even inside a packaged
-Electron app. Without `ELECTRON_RUN_AS_NODE=1`, spawning `process.execPath`
-can launch another desktop instance; its single-instance handler then shows
-and focuses the existing dusk bot window instead of answering MCP requests.
-
-Run the isolated regression:
-
-```sh
-pnpm exec vp test run apps/server/local-computer.test.ts \
-  apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
-  apps/server/system-prompt.test.ts apps/server/local-routing.test.ts
-```
-
-The proxy test builds the production connection descriptor inside both Node
-and the real Electron executable. It then starts that descriptor against an
-inert MCP child and a disposable loopback control endpoint, with a temporary
-home. It asserts Node mode **before** launching, so a regression cannot open
-the developer's app. It checks discovery, tool forwarding, exclusive control,
-outage refusal, and draining a large final response at shutdown.
-
-This proves the helper launch/transport, not arbitrary macOS background input
-or the user's reported session. No real CUA daemon, provider, user app, or
-screen is controlled. Browser and VNC/VM transports are separate and unchanged
-by this fix. The prompt prefers background window-targeted actions and asks
-before escalating to foreground control; that is guidance, not an OS-level
-background-input guarantee.
-
 ## Responsive desktop startup
 
 `pnpm exec vp test run apps/desktop/cua-launch.test.mjs` checks the desktop CUA
@@ -99,25 +72,6 @@ the app's log says about computer control and whether Start screen control
 worked; the `defender-check` artifact holds the rest. It is Windows Server,
 not Windows 10 or 11: SmartScreen's "Windows protected your PC" screen and
 Smart App Control still need a person's PC.
-
-### Foreground typing and menu clicks
-
-The bundled Windows driver (0.28.2) sends a foreground `type_text` as one burst
-of key packets, which Windows 11 Notepad scrambles, and answers a click that
-picks a menu item with `foreground_unavailable` after the click worked. With a
-driver older than 0.35.0, dusk bot types such text one character at a time
-and tells the bot that the click was sent:
-
-```sh
-node --test apps/desktop/paced-typing.node-test.mjs
-pnpm exec vp test run apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
-  apps/server/local-computer-guidance.test.ts apps/server/unconfirmed-click.test.ts
-```
-
-A fake driver scrambles a burst the way the report showed (" Zeile Drei"
-became " iiiiiiiiii"); the proxy test runs the real local proxy against it. No Windows app is driven. A
-driver of 0.35.0 or later types one character at a time itself, and these
-calls then reach it unchanged.
 
 The portable conversion checks use synthetic inert PE data:
 

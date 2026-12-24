@@ -1,7 +1,6 @@
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const REQUIRED_LINUX_TOOLS = ["click", "get_window_state", "list_apps", "type_text"];
 // Keep in sync with DRIVER_FILE_IDENTITY_KEYS in apps/desktop/cua-linux.cjs: Electron publishes it, the server revalidates it.
@@ -24,27 +23,6 @@ export type LocalComputerConnection = {
   generation?: string;
   scope: "local-computer";
 };
-
-export function gatedLocalComputer(
-  connection: LocalComputerConnection,
-  control: { url: string; token: string },
-): LocalComputerConnection {
-  return {
-    ...connection,
-    command: process.execPath,
-    args: ["--experimental-strip-types", SPAWNED_PROXIES.localComputer],
-    env: {
-      ...connection.env,
-      // Packaged, execPath is Electron: without this the MCP client relaunches dusk bot instead of the headless gate.
-      ELECTRON_RUN_AS_NODE: "1",
-      DUSK_CUA_COMMAND: connection.command,
-      DUSK_CUA_ARGS: JSON.stringify(connection.args),
-      DUSK_CUA_PLATFORM: connection.platform,
-      DUSK_CONTROL_URL: control.url,
-      DUSK_CONTROL_TOKEN: control.token,
-    },
-  };
-}
 
 type LegacyConnectionDescriptor = {
   mode?: string;

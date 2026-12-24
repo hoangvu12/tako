@@ -3,7 +3,7 @@
 Run the isolated regression fixtures:
 
 ```sh
-pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-container-mcp.test.ts apps/server/mcp-bridge.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
 ```
 
 `apps/server/vps-routing.test.ts` launches the real server and a fake engine in a temporary home.

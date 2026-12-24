@@ -7,23 +7,23 @@ import { build } from "esbuild";
 import { describe, expect, it } from "vite-plus/test";
 import { SERVER_ROOT, SPAWNED_PROXIES } from "./proxy-paths.ts";
 
-describe("local computer proxy runtime path", () => {
+describe("harness MCP proxy runtime path", () => {
   it("resolves an existing TypeScript entry in development", () => {
-    expect(SPAWNED_PROXIES.localComputer).toBe(join(SERVER_ROOT, "local-computer-proxy.ts"));
-    expect(existsSync(SPAWNED_PROXIES.localComputer)).toBe(true);
+    expect(SPAWNED_PROXIES.harnessMcp).toBe(join(SERVER_ROOT, "harness-mcp-proxy.ts"));
+    expect(existsSync(SPAWNED_PROXIES.harnessMcp)).toBe(true);
   });
 
   it("is included in the server bundle entry points", () => {
     const script = readFileSync(join(SERVER_ROOT, "../../scripts/bundle-server.mjs"), "utf8");
     const entryPoints = script.match(/const ENTRY_POINTS = \[([\s\S]*?)\];/)?.[1];
-    expect(entryPoints).toMatch(/["']local-computer-proxy\.ts["']/);
+    expect(entryPoints).toMatch(/["']harness-mcp-proxy\.ts["']/);
   });
 
   it("resolves the bundled JavaScript sibling without a source tree", async () => {
     const directory = realpathSync(mkdtempSync(join(tmpdir(), "dusk-proxy-paths-")));
     try {
       await build({
-        entryPoints: ["proxy-paths.ts", "local-computer-proxy.ts"].map((entry) => join(SERVER_ROOT, entry)),
+        entryPoints: ["proxy-paths.ts", "harness-mcp-proxy.ts"].map((entry) => join(SERVER_ROOT, entry)),
         bundle: true,
         platform: "node",
         target: "node20",
@@ -34,27 +34,16 @@ describe("local computer proxy runtime path", () => {
       const manifest = pathToFileURL(join(directory, "proxy-paths.js")).href;
       const output = execFileSync(process.execPath, ["--input-type=module", "-e", [
         `import { SERVER_ROOT, SPAWNED_PROXIES } from ${JSON.stringify(manifest)};`,
-        "console.log(JSON.stringify({ root: SERVER_ROOT, localComputer: SPAWNED_PROXIES.localComputer }));",
+        "console.log(JSON.stringify({ root: SERVER_ROOT, harnessMcp: SPAWNED_PROXIES.harnessMcp }));",
       ].join("\n")], { encoding: "utf8", timeout: 10_000 });
       const packaged = JSON.parse(output);
 
       expect(packaged.root).toBe(directory);
-      expect(packaged.localComputer).toBe(join(directory, "local-computer-proxy.js"));
-      expect(existsSync(packaged.localComputer)).toBe(true);
-      expect(existsSync(join(directory, "local-computer-proxy.ts"))).toBe(false);
+      expect(packaged.harnessMcp).toBe(join(directory, "harness-mcp-proxy.js"));
+      expect(existsSync(packaged.harnessMcp)).toBe(true);
+      expect(existsSync(join(directory, "harness-mcp-proxy.ts"))).toBe(false);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
-});
-
-describe("harness MCP proxy runtime path", () => {
-  it("ships the one proxy the built-in browser and the cloud computer share", () => {
-    expect(SPAWNED_PROXIES.harnessMcp).toBe(join(SERVER_ROOT, "harness-mcp-proxy.ts"));
-    expect(existsSync(SPAWNED_PROXIES.harnessMcp)).toBe(true);
-    const script = readFileSync(join(SERVER_ROOT, "../../scripts/bundle-server.mjs"), "utf8");
-    const entryPoints = script.match(/const ENTRY_POINTS = \[([\s\S]*?)\];/)?.[1];
-    expect(entryPoints).toMatch(/["']harness-mcp-proxy\.ts["']/);
-    expect(entryPoints).not.toMatch(/["']browser-proxy\.ts["']/);
   });
 });

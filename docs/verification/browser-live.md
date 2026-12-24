@@ -21,10 +21,8 @@ record zero attempts. Bounded action/readback evidence and the server log stay
 at the printed paths; all browser profiles and server data are disposable.
 
 This proves native browser actions, not control of arbitrary Mac applications.
-The [local computer helper checks](local-computer-launch.md) run the real
-Electron executable in Node mode against an inert driver. Actual desktop
-interaction still requires the app's macOS Accessibility and Screen Recording
-permissions and remains outside these tests.
+Actual desktop interaction still requires the app's macOS Accessibility and
+Screen Recording permissions and remains outside these tests.
 
 ## Live browser panel fixture
 

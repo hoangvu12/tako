@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createToolListNormalizer, fitToolList, fitToolListResult, providerSafeInputSchema, shortenedToolNote } from "./mcp-tool-schema.ts";
+import { fitToolList, fitToolListResult, providerSafeInputSchema, shortenedToolNote } from "./mcp-tool-schema.ts";
 import { createPageSchema, wideSchema } from "./testing/oversized-tool-schema.ts";
 import { schemaBytes, toolSchemaProfile } from "./tool-schema-profile.ts";
 
@@ -123,52 +123,6 @@ describe("providerSafeInputSchema", () => {
   });
 });
 
-describe("createToolListNormalizer", () => {
-  const list = (id: unknown, tools: unknown[]) => JSON.stringify({ jsonrpc: "2.0", id, result: { tools } });
-
-  it("rewrites the schemas in the response to a tools/list the agent sent", () => {
-    const normalizer = createToolListNormalizer();
-    normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/list" }));
-
-    const rewritten = JSON.parse(normalizer.rewriteResponse(list(7, [{ name: "browser_prepare", inputSchema: BROWSER_PREPARE_0_22_1 }])));
-
-    expect(rewritten.id).toBe(7);
-    expect(rewritten.result.tools[0].name).toBe("browser_prepare");
-    expect(rewritten.result.tools[0].inputSchema).not.toHaveProperty("anyOf");
-  });
-
-  it("matches string ids exactly and forgets an id once answered", () => {
-    const normalizer = createToolListNormalizer();
-    normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: "7", method: "tools/list" }));
-    const numeric = list(7, [{ name: "t", inputSchema: BROWSER_PREPARE_0_22_1 }]);
-    expect(normalizer.rewriteResponse(numeric)).toBe(numeric);
-
-    const first = list("7", [{ name: "t", inputSchema: BROWSER_PREPARE_0_22_1 }]);
-    expect(normalizer.rewriteResponse(first)).not.toBe(first);
-    expect(normalizer.rewriteResponse(first)).toBe(first);
-  });
-
-  it("passes every other line through byte-for-byte", () => {
-    const normalizer = createToolListNormalizer();
-    normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "x" } }));
-    const callResult = list(1, [{ name: "looks-like-a-list", inputSchema: BROWSER_PREPARE_0_22_1 }]);
-    for (const line of [callResult, "not json", '{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}']) {
-      expect(normalizer.rewriteResponse(line)).toBe(line);
-    }
-  });
-
-  it("leaves an error response and an already-safe list untouched", () => {
-    const normalizer = createToolListNormalizer();
-    normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }));
-    const error = JSON.stringify({ jsonrpc: "2.0", id: 2, error: { code: -32603, message: "boom" } });
-    expect(normalizer.rewriteResponse(error)).toBe(error);
-
-    normalizer.observeRequest(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" }));
-    const safe = list(3, [{ name: "click", inputSchema: { type: "object", properties: {} } }]);
-    expect(normalizer.rewriteResponse(safe)).toBe(safe);
-  });
-});
-
 describe("a tool list under a provider's schema profile", () => {
   const small = { name: "search", description: "Find pages.", inputSchema: { type: "object", properties: { query: { type: "string" } } } };
 
@@ -201,23 +155,6 @@ describe("a tool list under a provider's schema profile", () => {
     const result = { tools: [{ name: "create_page", inputSchema: createPageSchema() }] };
     expect(fitToolListResult(result, undefined)).toBe(result);
     expect(fitToolListResult({ content: [] }, MOONSHOT)).toEqual({ content: [] });
-  });
-
-  it("fits the response a bridge relays under a profile, and only roots it without one", () => {
-    const list = JSON.stringify({ jsonrpc: "2.0", id: 4, result: { tools: [small, { name: "create_page", inputSchema: createPageSchema() }] } });
-    const request = JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/list" });
-
-    const plain = createToolListNormalizer();
-    plain.observeRequest(request);
-    expect(plain.rewriteResponse(list)).toBe(list);
-
-    const lines: string[] = [];
-    const profiled = createToolListNormalizer(MOONSHOT, (line) => lines.push(line));
-    profiled.observeRequest(request);
-    const tools = JSON.parse(profiled.rewriteResponse(list)).result.tools;
-    expect(tools[0]).toEqual(small);
-    expect(schemaBytes(tools[1].inputSchema)).toBeLessThanOrEqual(12_000);
-    expect(lines).toHaveLength(1);
   });
 
   it("strips non-RE2 patterns and marks tools always-loaded for Antigravity while preserving existing _meta", () => {

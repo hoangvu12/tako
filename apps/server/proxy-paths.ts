@@ -12,7 +12,6 @@ export function resolveProxy(relative: string): string {
 
 export const SPAWNED_PROXIES = {
   harnessMcp: resolveProxy("harness-mcp-proxy"),
-  localComputer: resolveProxy("local-computer-proxy"),
   e2bSshBridge: resolveProxy("e2b-ssh-bridge"),
   agents: resolveProxy("drivers/agents-proxy"),
   dweb: resolveProxy("drivers/dweb-proxy"),

@@ -2,7 +2,6 @@ import type { Surface } from "../../packages/shared/wire.ts";
 import { canWorkOnCloud, type CloudEngine } from "../../packages/shared/cloud-computer.ts";
 import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../../packages/shared/place-view.ts";
-import { PLAIN_WORDS } from "./local-computer-guidance.ts";
 export type { Surface, PlaceSource };
 
 /** The bot's "Works on" setting; undefined = Auto. */
@@ -190,6 +189,9 @@ export function surfaceLabel(surface: Surface): string {
       return "the built-in browser";
   }
 }
+
+const PLAIN_WORDS =
+  "When you tell the person about any of this, use plain words: say what you could not do and what they can do, and never mention DevTools, CDP, debugging ports, profiles, grants, binding, attaching, endpoints or drivers.";
 
 /** This computer is the person's own: web work goes elsewhere first, and their first-use question is the harness's to ask. */
 const WEB_WORK_ORDER = "For web work such as finding, booking or looking something up, use, in this order:";

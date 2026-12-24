@@ -9449,8 +9449,4 @@ describe("computer control API (who is driving)", () => {
     expect(res.status).toBe(415);
   });
 
-  it("keeps the internal who-is-driving endpoint behind the boot token", async () => {
-    const res = await fetch(`${BASE}/api/internal/computer-control?botId=${botId}`);
-    expect(res.status).toBe(401);
-  });
 });
