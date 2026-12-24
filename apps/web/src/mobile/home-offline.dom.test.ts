@@ -49,6 +49,16 @@ it("holds back what a bot's offline device would have to save, and still opens i
   expect(usable()).not.toContain("Mark as unread");
 });
 
+it("marks a bot that needs the person apart from one that is only unread, in the list and pinned", () => {
+  const home = mountHome([
+    bot("asks", "Atlas", { activity: "waiting-on-you", unread: true }), bot("news", "Juniper", { unread: true }), bot("quiet", "Basil"),
+    bot("pinned", "Pepper", { activity: "waiting-on-you", pinned: true }),
+  ]);
+  const marks = (where?: Element | null) => [...where?.querySelectorAll("[data-home-mark]") ?? []].map((mark) => mark.getAttribute("data-home-mark"));
+  expect([home.row("Atlas"), home.row("Juniper"), home.row("Basil")].map(marks)).toEqual([["waiting"], ["unread"], []]);
+  expect(marks(home.host.querySelector("button[aria-label=\"Pepper, Needs attention\"]"))).toEqual(["waiting"]);
+});
+
 it("says once at the top that Home can't be reached while the shared list has a gap, and stops when it closes", () => {
   const home = mountHome([bot("here", "Atlas")]);
   const notice = () => home.host.querySelector("[role=status][data-home-shared-list]");

@@ -117,21 +117,25 @@ describe("bot-first sidebar", () => {
     expect(markup).toContain("truncate text-[13px] leading-[18px]");
   });
 
-  it("keeps a Simple row's preview line to its words with no engine mark, as grok does, puts the unread dot centred at the row's right end where ⋯ shows, and never moves the name", () => {
-    fixture.state = { ...fixture.state, instances: [{ instanceId: "fake", driverKind: "claudeAgent", displayName: "Claude" }] as unknown as AppState["instances"] };
-    const candidate = { ...bot, tasks: [], projects: [], unread: true, messages: [{ id: "m", role: "bot", kind: "text", text: "Done.", at: 1 }] } as Bot;
-    let tree: ReactNode;
-    function Capture() { tree = botRow(rowProps("comfortable", candidate)); return tree; }
-    const markup = renderToStaticMarkup(createElement(Capture));
-    const line = markup.slice(markup.indexOf(">Done.<"));
-    expect(line).toMatch(/^>Done\.<\/span><\/span><\/div><span class="sr-only">Unread<\/span>/);
-    const name = markup.slice(markup.indexOf('class="flex items-baseline justify-between gap-2 pr-7"'), markup.indexOf(">Done.<"));
-    expect(name).toMatch(/<span aria-hidden="true" data-row-dot="" class="pointer-events-none absolute inset-y-0 right-2 flex items-center transition-opacity duration-\[120ms\] group-has-\[:focus-visible\]:opacity-0 touch:opacity-0 max-md:hidden"><span data-testid="unread-dot" title="Unread activity" class="size-2 shrink-0 rounded-full animate-\[dusk-fade-in_130ms_cubic-bezier\(\.22,1,\.36,1\)\] bg-\[var\(--color-unread,var\(--color-accent\)\)\]"><\/span><\/span>/);
-    expect(name).toContain('<span aria-hidden="true" title="Unread activity" class="size-2 shrink-0 rounded-full animate-[dusk-fade-in_130ms_cubic-bezier(.22,1,.36,1)] bg-[var(--color-unread,var(--color-accent))] hidden self-center max-md:block touch:block"></span>');
-    expect(markup).not.toContain("data-provider-mark=");
-    expect(String(findElement(tree, "data-sidebar-bot-row", bot.id)!.props.className)).not.toContain("group-hover:pr-9");
-    expect(markup).not.toContain("group-hover:pr-7");
-    expect(markup).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bright-2 top-1 translate-y-0\b/);
+  it("marks an unread row with one dot on its avatar, says so once, and keeps the row's words where they were", () => {
+    const said = [{ id: "m", role: "bot", kind: "text", text: "Done.", at: 1 }] as Bot["messages"];
+    const row = (unread: boolean) => renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [], unread, messages: said })));
+    const nameLine = (markup: string) => /class="(flex items-baseline justify-between[^"]*)"/.exec(markup)?.[1];
+    const unread = row(true);
+    expect(unread.split('title="Unread activity"')).toHaveLength(2);
+    expect(unread.indexOf('data-testid="unread-dot"')).toBeLessThan(unread.indexOf("data-row-words"));
+    expect(unread).toContain('<span class="sr-only">Unread</span>');
+    expect(row(false)).not.toContain("Unread");
+    expect(nameLine(unread)).toBe(nameLine(row(false)));
+  });
+
+  it("shows only that a bot needs the person while it waits on them, unread or not", () => {
+    const quiet = { ...bot, tasks: [], projects: [], messages: [], activity: "waiting-on-you" as const };
+    for (const unread of [true, false]) {
+      const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...quiet, unread })));
+      expect(markup).toContain('data-testid="waiting-dot" title="Needs you"');
+      expect(markup).not.toContain('data-testid="unread-dot"');
+    }
   });
 
   it("sets an unread row's name and newest line in full ink and a heavier name, and a read row back to its quiet weight", () => {
@@ -157,7 +161,7 @@ describe("bot-first sidebar", () => {
   it("shows a waiting Simple row as grok's amber dot and preview, and a working one with no dot at all, with no badge or live region", () => {
     const quiet = { ...bot, tasks: [], projects: [], unread: false, messages: [] };
     const waiting = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...quiet, activity: "waiting-on-you" })));
-    expect(waiting).toContain('data-testid="waiting-dot" title="Needs you" class="size-2 shrink-0 rounded-full bg-[#da830e]"');
+    expect(waiting).toContain('data-testid="waiting-dot" title="Needs you"');
     expect(waiting).toContain("text-[#aa6300]");
     const asked = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...quiet, activity: "waiting-on-you", messages: [{ id: "q", role: "bot", kind: "text", text: "send the reply to vitaliu?", at: 1 }] } as Bot)));
     expect(asked).toContain(">Waiting for you: send the reply to vitaliu?</span>");
@@ -226,9 +230,7 @@ describe("bot-first sidebar", () => {
     expect(simple).toContain("bg-ink/[0.08]");
     expect(simple).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-none opacity-0 group-has-\[:focus-visible\]:pointer-events-auto group-has-\[:focus-visible\]:opacity-100\b[^"]*\btouch:opacity-70/);
     expect(simple).not.toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bgroup-hover:/);
-    expect(simple).toContain('class="flex items-baseline justify-between gap-2 pr-7"');
-    const read = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...candidate, unread: false })));
-    expect(read).toContain('class="flex items-baseline justify-between gap-2 group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"');
+    expect(simple).toContain('class="flex items-baseline justify-between gap-2 group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"');
   });
 
   it("keeps room beside a read row's time for its actions wherever they show without a hover, a narrow window included", () => {
@@ -250,7 +252,7 @@ describe("bot-first sidebar", () => {
   it("keeps a Simple row to its name and preview, with grok's main-bot star and no tooltip", () => {
     const instances = [{ instanceId: "fake", driverKind: "claude", displayName: "Claude", models: { options: [{ id: "test", label: "Sonnet" }] } }] as unknown as AppState["instances"];
     fixture.state = { ...fixture.state, instances, selectedId: bot.id };
-    const candidate = { ...bot, title: "Research", chiefOfStaff: true, pinned: true, tasks: [], projects: [], messages: [{ id: "m", role: "bot", kind: "text", text: "Done.", at: 1 }] } as Bot;
+    const candidate = { ...bot, title: "Research", chiefOfStaff: true, pinned: true, unread: false, tasks: [], projects: [], messages: [{ id: "m", role: "bot", kind: "text", text: "Done.", at: 1 }] } as Bot;
     let tree: ReactNode;
     function Capture() { tree = botRow({ ...rowProps("comfortable", candidate), main: true }); return tree; }
     const markup = renderToStaticMarkup(createElement(Capture));

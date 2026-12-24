@@ -13,7 +13,7 @@ import { useYou } from "@/components/use-you";
 import { UserFace } from "@/components/UserAvatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { SidebarWorkingWord } from "@/components/SidebarWorkingStep";
-import { FadedWhenOffline } from "@/components/SidebarRowMarkers";
+import { FadedWhenOffline, WAITING_TONE } from "@/components/SidebarRowMarkers";
 import { BOTS_SECTION_ID, partitionSidebarBots, userSectionId, withPrimaryTile } from "@/lib/sidebar-layout";
 import { botRowDropClass, useSidebarBotDrag } from "@/components/SidebarBotDrag";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "@/components/bot-sections";
@@ -396,14 +396,14 @@ const PinnedTile = memo(function PinnedTile({ entry, onOpen, onMenu, native }: {
   const bot = entry.bot;
   useLongPress(ref, (rect) => onMenu(entry, rect, ref.current, true), true, native?.(entry));
   return (
-    <button ref={ref} type="button" onClick={(event) => { holdPressed(event.currentTarget); onOpen(bot.id); }} className="mobile-press flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-1" aria-label={botShowsUnread(bot) ? t("mobile.home.unreadChat", { name: bot.name }) : bot.name}>
+    <button ref={ref} type="button" onClick={(event) => { holdPressed(event.currentTarget); onOpen(bot.id); }} className="mobile-press flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-1" aria-label={bot.activity === "waiting-on-you" ? `${bot.name}, ${t("sidebar.grok.needsAttention")}` : botShowsUnread(bot) ? t("mobile.home.unreadChat", { name: bot.name }) : bot.name}>
       <PinnedTileFace bot={bot} />
     </button>
   );
 });
 
 function PinnedTileFace({ bot }: { bot: Bot }) {
-  const unread = botShowsUnread(bot), working = busyOnRow(bot);
+  const unread = botShowsUnread(bot), working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
   return (
     <span className="flex w-[84px] flex-col items-center gap-1.5 py-1">
       <span className="relative">
@@ -413,7 +413,7 @@ function PinnedTileFace({ bot }: { bot: Bot }) {
             <Star size={12} fill="currentColor" strokeWidth={0} />
           </span>
         )}
-        {unread && <span aria-hidden className="absolute right-0.5 top-0.5 size-3 rounded-full bg-ink ring-[3px] ring-app" />}
+        {(waiting || unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("absolute right-0.5 top-0.5 size-3 rounded-full ring-[3px] ring-app", waiting ? WAITING_TONE : "bg-ink")} />}
       </span>
       <span className={cn("line-clamp-2 w-full break-words text-center text-[13px] leading-4", unread ? "font-semibold text-ink" : "font-medium text-ink-secondary")}>{bot.name}</span>
     </span>
@@ -454,7 +454,7 @@ const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, native, reorderin
 function RowFace({ entry }: { entry: Entry }) {
   const { bot } = entry;
   const { deviceOffline: offline, device } = bot;
-  const working = busyOnRow(bot);
+  const working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
       <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>
@@ -462,11 +462,11 @@ function RowFace({ entry }: { entry: Entry }) {
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>
           {entry.at > 0 && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{listTime(entry.at)}</span>}
-          {entry.unread && <span aria-hidden className="size-2.5 shrink-0 self-center rounded-full bg-ink" />}
+          {(waiting || entry.unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("size-2.5 shrink-0 self-center rounded-full", waiting ? WAITING_TONE : "bg-ink")} />}
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && bot.activity !== "waiting-on-you"
+            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
               ? <SidebarWorkingWord bot={bot} last={lastPreviewable(sidebarPreviewMessages(bot))} />
               : entry.preview || " "}
           </span>
