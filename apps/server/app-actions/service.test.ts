@@ -162,16 +162,34 @@ describe("running an app's event", () => {
     expect(await reads({ fetch: "https://files.stand-in.invalid:8443/a.json" })).toMatchObject(refused);
   });
 
+  const readsInside = (account: AppEventRun["access"], feed?: string) =>
+    createAppActions({ dataDir, catalog: app.catalog, offLimits: (asked) => offLimitsFor(asked).filter(({ closedPorts }) => closedPorts === "all") })
+      .runEvent({ app: "stand-in", event: "new_note", step: "read", access: account, input: feed ? { feed } : {}, memory: {} });
+  const keptOut = { ok: false, message: expect.stringContaining("private network") };
+
   it("keeps an event away from this computer and private networks, unless the account itself is there", async () => {
-    const guarded = createAppActions({ dataDir, catalog: app.catalog, offLimits: (asked) => offLimitsFor(asked).filter(({ closedPorts }) => closedPorts === "all") });
-    const read = (feed?: string) => guarded.runEvent({ app: "stand-in", event: "new_note", step: "read", access: access(), input: feed ? { feed } : {}, memory: {} });
+    const read = (feed?: string) => readsInside(access(), feed);
     const inside = app.key.address.replace("127.0.0.1", "localhost");
     expect(await read()).toMatchObject({ ok: true });
     const before = app.requests.length;
     for (const feed of [`${inside}/inside`, `${app.key.address}/go/${encodeURIComponent(`${inside}/inside`)}`, "http://169.254.169.254/latest", "http://192.168.0.1/", "http://[64:ff9b::10.0.0.1]/"]) {
-      expect(await read(feed)).toMatchObject({ ok: false, message: expect.stringContaining("private network") });
+      expect(await read(feed)).toMatchObject(keptOut);
     }
     expect(app.requests.slice(before).map((request) => request.path)).not.toContain("/inside");
+  });
+
+  it("lets an event go inside only to the port the account names, and never to a cloud's metadata address", async () => {
+    const { port } = new URL(app.key.address), at = (values: Record<string, string>) => actions.accessFor("stand-in", { way: "key", values: { ...app.key, ...values } });
+    expect(await readsInside(at({ host: "localhost", port }), `http://localhost:${port}/inside`)).toMatchObject({ ok: true });
+    expect(await readsInside(access(), `http://127.0.0.1:${await closedPort()}/`)).toMatchObject(keptOut);
+    expect(await readsInside(at({ address: "http://169.254.169.254" }))).toMatchObject(keptOut);
+  });
+
+  it("doesn't take an address in the app's sign-in reply for the account's own", async () => {
+    const inside = app.key.address.replace("127.0.0.1", "localhost");
+    const signedIn = actions.accessFor("stand-in", { way: "sign-in", tokens: { access_token: app.key.token, server_url: inside }, values: { address: app.key.address } });
+    expect(await readsInside(signedIn)).toMatchObject({ ok: true });
+    expect(await readsInside(signedIn, `${inside}/inside`)).toMatchObject(keptOut);
   });
 
   it("never repeats a routine's secret address in what went wrong or what happened", async () => {
