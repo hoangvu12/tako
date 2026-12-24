@@ -28,7 +28,7 @@
    directly, as a real unit test, or is deleted when an end-to-end scenario
    already covers the behaviour. A loader hook that rewrote index.ts rewrites
    the new file.
-7. **Size is enforced.** `scripts/testing/file-size-ratchet.test.ts` lists every
+7. **Size is enforced.** `scripts/file-size-limits.mjs` lists every
    source file over 1,000 lines; a listed count may only go down, nothing new
    may pass 1,000 without a line there, and nothing may pass 2,000. New modules
    here stay under 1,500 lines, most under 800.

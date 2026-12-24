@@ -255,23 +255,9 @@ out of its commits and screenshots.
   to contribute under the applicable project license.
 ## CI, in one glance
 
-Every PR runs locale validation (`pnpm i18n:check`), lint, CI-selection tests,
-verification-documentation checks, and the required `CI` gate. The changed files
-select the remaining checks; see [CI job selection](ci.md). Documentation-only
-PRs run the docs tests, while translation-only PRs run the locale subset. Runtime
-changes select broader tests and smokes.
+See [CI](ci.md) for the workflows and how to reproduce a failing test job.
 
-- **typecheck + lint** — the static job always runs the checks above, and adds typecheck, Electron syntax checks, and a production UI build when selected. It runs before the dependent jobs.
-- **vitest (os, part)**: full platform suites use eight Linux or Windows shards and four macOS shards; subset jobs have their own file lists and shard counts. Windows jobs run on PRs whose changes can affect Windows or carry the `windows` label. macOS Vitest shards run in the nightly/manual full lane. Files run serially within each shard, balanced by recorded platform time. Use the [reproduction steps](ci.md#vitest-shards) for the failing job.
-- **packaged server smoke (os)** — when selected, the server bundle is copied out of the repo and started with no `node_modules` in reach.
-- **macOS smokes (packaged server + Electron)** — when selected, real Electron utility processes run against disposable homes; never the live app.
-- **CI** — the required aggregate gate checks that selected jobs passed and unselected jobs were skipped. Its log names any failing dependency.
-
-For eligible owner runs on a CI VM, the static job also runs the selected Linux
-test lanes; their logs appear in groups named for each lane. Fork PRs use
-GitHub-hosted jobs. See [CI](ci.md).
-
-A `pre-push` hook installed by `pnpm install` checks the files a push changes, in seconds: lint, the locale check when a catalog changed, and the size and vocabulary guards when a source they read changed. Typecheck and the suite stay in CI. A checkout without dependencies checks nothing and lets the push go. `git push --no-verify` skips it once; `DUSK_SKIP_HOOKS=1` skips it for a session.
+A `pre-push` hook refuses a push that leaves a conflict marker, a missing German server line, a source file over its size or source hashes recorded before a release (`scripts/guards.mjs`). It needs no installed packages. `git push --no-verify` skips it once.
 
 Provider fakes under `apps/server/testing/fake-*.ts` must stay dependency-free: they run as bare subprocesses and at least one is copied out of the repo by a test, so a relative import from the repo dies at link time. `apps/server/testing/fakes-self-contained.test.ts` enforces it.
 
@@ -294,7 +280,7 @@ By contributing you agree your contributions are licensed under the
 
 The host is being split into modules under `apps/server/host/` (rules in
 `apps/server/host/README.md`) and `apps/server/routes/` (`apps/server/routes/README.md`).
-Two tests keep it from growing back: `scripts/testing/file-size-ratchet.test.ts`
+Two tests keep it from growing back: `scripts/file-size-limits.mjs`
 lists every source file over 1,000 lines and only lets a count go down, and
 `scripts/testing/index-route-ratchet.test.ts` counts the route guards left in
 index.ts. A move changes no behaviour (review it with

@@ -565,7 +565,6 @@
     "apps/web/src/lib/notes-import.e2e.test.ts": 11,
     "apps/web/src/lib/screen-direct.e2e.test.ts": 17,
     "apps/web/src/locales/vocabulary.test.ts": 13,
-    "scripts/ci-scope.test.ts": 9,
     "scripts/testing/advanced-mode-live.e2e.test.ts": 1,
     "scripts/testing/advanced-mode-ui.e2e.test.ts": 1,
     "scripts/testing/agent-browser-dm-composer.e2e.test.ts": 1,
@@ -621,7 +620,6 @@
   "win32": {
     "apps/companion/test/mdns.test.ts": 5,
     "apps/companion/test/proxy.test.ts": 7,
-    "scripts/ci-scope.test.ts": 16,
     "scripts/testing/bot-draft-visibility-ui.e2e.test.ts": 1,
     "scripts/testing/bot-tools-ui.e2e.test.ts": 1,
     "scripts/testing/browser-evidence.e2e.test.ts": 1,

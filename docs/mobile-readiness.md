@@ -80,7 +80,7 @@ Two runs drive real clients:
 1. **The phone bundle did not build.** `src/mobile/account/account-client.ts` imports the sign-in helpers from
    `electron/cloud-signin.mjs`, which gained a `node:crypto` import on 2026-11-10. `pnpm mobile:build` failed, so no
    store build was possible. The node-only function moved to `electron/cloud-signin-link.mjs`. CI only typechecked the
-   phone app; it now builds it too (`.github/workflows/ci.yml`).
+   phone app; it now builds it too.
 2. **A phone on the relay never reconnected.** Any failed poll or post closed the relay channel for good
    (`apps/web/src/mobile/transport/relay.ts`), so backgrounding the app, a change of network or a relay restart left it on
    "Reconnecting" until it was force-quit. A link (epoch, sequence, poll loop) now ends alone and the next request starts
