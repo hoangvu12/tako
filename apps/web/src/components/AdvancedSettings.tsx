@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { toggleMeter, useMeterEnabled, useSlowFrames } from "./FrameMeter";
+import { clearFrames, screenLabels, toggleMeter, useMeterEnabled, useSlowFrames } from "./FrameMeter";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { advancedFeature, advancedModeEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
@@ -70,12 +70,15 @@ function FrameSettings() {
   return <SettingRow icon="gauge" title={t("settings.frameMeter")} subtitle={t("settings.frameMeter.hint")} message={enabled && frames.length > 0 && (
     <details className="text-[13px] text-ink sm:ps-10">
       <summary className="cursor-pointer py-2">{t("settings.frameMeter.slow")} ({frames.length})</summary>
+      <button type="button" className="ui-button mb-1" data-clear-frames="" onClick={clearFrames}>{t("settings.frameMeter.clear")}</button>
       <ol className="m-0 max-h-48 list-none overflow-y-auto p-0 tabular-nums">
         {frames.map((frame, i) => <li key={`${frame.at}-${i}`} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
           <time className="text-ink-secondary">{new Date(frame.at).toLocaleTimeString()}</time>
           <span className="font-medium">{frame.ms} ms</span>
-          <span>{t(frame.screen)}</span>
-          <span className="break-all text-ink-secondary">{frame.source}</span>
+          <span>{t(screenLabels[frame.screen])}</span>
+          <span>{frame.trigger}</span>
+          <span className="basis-full text-ink-secondary">{t("settings.frameMeter.split", { script: frame.script, layout: frame.layout })}</span>
+          {frame.source && <span className="break-all text-ink-secondary">{frame.source}</span>}
         </li>)}
       </ol>
     </details>

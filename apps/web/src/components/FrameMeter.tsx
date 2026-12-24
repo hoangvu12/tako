@@ -1,11 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { t } from "@/lib/i18n";
 
 const preference = "duskbot.frameMeter";
 const history = "duskbot.slowFrames";
 const listeners = new Set<() => void>();
-const screens = ["composer.mention.chat", "side.label", "settings.title"] as const;
-type SlowFrame = { at: number; ms: number; screen: typeof screens[number]; source: string };
+export const screenLabels = { chat: "composer.mention.chat", side: "side.label", settings: "settings.title", dialog: "ambient.demo.window" } as const;
+type SlowFrame = { at: number; ms: number; screen: keyof typeof screenLabels; source: string; trigger: string; script: number; layout: number };
 let enabled = false;
 try { enabled = localStorage.getItem(preference) === "1"; } catch {}
 
@@ -29,7 +29,7 @@ function recent() {
   if (!frames) {
     try {
       const stored = JSON.parse(localStorage.getItem(history) ?? "[]");
-      if (Array.isArray(stored)) frames = stored.filter(row => row && Number.isFinite(row.at) && Number.isFinite(row.ms) && screens.includes(row.screen) && typeof row.source === "string").slice(0, 50);
+      if (Array.isArray(stored)) frames = stored.filter(row => row && Object.hasOwn(screenLabels, row.screen) && [row.at, row.ms, row.layout, row.script].every(Number.isFinite) && typeof row.source === "string" && typeof row.trigger === "string").slice(0, 50);
     } catch {}
   }
   return frames ??= [];
@@ -39,23 +39,51 @@ export function useSlowFrames() {
   return useSyncExternalStore(subscribe, recent, () => []);
 }
 
-interface FrameScript { duration: number; sourceURL: string; sourceCharPosition: number }
-interface AnimationFrame extends PerformanceEntry { scripts: FrameScript[]; styleAndLayoutStart: number }
-
-function sourceOf(frame: AnimationFrame) {
-  const script = frame.scripts.reduce<FrameScript | undefined>((top, item) => !top || item.duration > top.duration ? item : top, undefined);
-  if (!script) return frame.styleAndLayoutStart ? "Layout" : "Browser";
-  const url = URL.parse(script.sourceURL, location.href);
-  const chunk = url?.origin === location.origin && /^\/assets\/([\w.-]+)\.js$/.exec(url.pathname)?.[1];
-  return chunk ? `${chunk.slice(0, 60)}:${script.sourceCharPosition}` : "JavaScript";
+export function clearFrames() {
+  frames = [];
+  try { localStorage.removeItem(history); } catch {}
+  for (const listener of listeners) listener();
 }
 
-function Readout() {
-  const text = useRef<HTMLDivElement>(null);
+interface FrameScript {
+  duration: number;
+  forcedStyleAndLayoutDuration: number;
+  sourceURL: string;
+  sourceCharPosition: number;
+  invoker: string;
+  invokerType: string;
+}
+interface AnimationFrame extends PerformanceEntry { scripts: FrameScript[]; styleAndLayoutStart: number }
+
+function triggerOf(script: FrameScript) {
+  if (script.invokerType === "event-listener") return /\.on(click|dblclick|pointerdown|pointerup|pointermove|mousedown|mouseup|mousemove|scroll|wheel|keydown|keyup|input|change|focus|blur|message|load|resize)$/.exec(script.invoker)?.[1] ?? "event";
+  if (script.invoker.startsWith("Window.requestAnimationFrame")) return "requestAnimationFrame";
+  if (/^Window.set(Timeout|Interval)/.test(script.invoker)) return "timer";
+  return script.invokerType === "resolve-promise" || script.invokerType === "reject-promise" ? "promise" : "callback";
+}
+
+function summarize(frame: AnimationFrame): SlowFrame {
+  let script = 0, layout = frame.styleAndLayoutStart ? Math.max(0, frame.startTime + frame.duration - frame.styleAndLayoutStart) : 0;
+  let longest: FrameScript | undefined;
+  for (const item of frame.scripts) {
+    const forced = item.forcedStyleAndLayoutDuration ?? 0;
+    layout += forced;
+    script += Math.max(0, item.duration - forced);
+    if (!longest || item.duration > longest.duration) longest = item;
+  }
+  const url = longest?.sourceURL && URL.parse(longest.sourceURL, location.href);
+  const chunk = url && url.origin === location.origin && /^\/assets\/([\w.-]+)\.js$/.exec(url.pathname)?.[1];
+  const source = chunk && longest ? `${chunk.slice(0, 60)}:${longest.sourceCharPosition}` : "";
+  const screen = document.querySelector("[data-settings-rail-group]") ? "settings" : document.querySelector("[data-settings-sheet],dialog[open]") ? "dialog" : document.querySelector('[data-panel-slot="open"]') ? "side" : "chat";
+  return { at: Math.round(performance.timeOrigin + frame.startTime), ms: Math.round(frame.duration), screen, source, trigger: longest ? triggerOf(longest) : "", script: Math.round(script), layout: Math.round(layout) };
+}
+
+export function FrameMeter() {
+  const enabled = useMeterEnabled();
   useEffect(() => {
+    if (!enabled) return;
     const observer = new PerformanceObserver(list => {
-      const screen = document.querySelector("[data-settings-sheet]") ? screens[2] : document.querySelector('[data-panel-slot="open"]') ? screens[1] : screens[0];
-      const entries = list.getEntries().map(entry => ({ at: Math.round(performance.timeOrigin + entry.startTime), ms: Math.round(entry.duration), screen, source: sourceOf(entry as AnimationFrame) }));
+      const entries = list.getEntries().map(entry => summarize(entry as AnimationFrame));
       frames = [...entries.reverse(), ...recent()].slice(0, 50);
       try { localStorage.setItem(history, JSON.stringify(frames)); } catch {}
       for (const listener of listeners) listener();
@@ -69,10 +97,14 @@ function Readout() {
         count++;
       } else start = time;
       last = time;
-      if (time - start >= 500 && text.current) {
+      if (time - start >= 500) {
         while (samples[0] && samples[0].time < time - 5000) samples.shift();
         const peak = Math.round(samples.reduce((max, s) => Math.max(max, s.ms), 0));
-        text.current.textContent = t("settings.frameMeter.readout", { fps: Math.round(count * 1000 / (time - start)), ms: peak });
+        const fps = Math.round(count * 1000 / (time - start));
+        for (const meter of document.querySelectorAll("[data-frame-meter]")) {
+          meter.firstElementChild!.textContent = `${fps} FPS`;
+          meter.lastElementChild!.textContent = t("settings.frameMeter.slowest", { ms: peak });
+        }
         start = time;
         count = 0;
       }
@@ -86,10 +118,31 @@ function Readout() {
       observer.disconnect();
       document.removeEventListener("visibilitychange", reset);
     };
-  }, []);
-  return <div ref={text} data-frame-meter="" className="pointer-events-none fixed start-[70px] top-0.5 z-[9999] rounded-md border border-edge bg-panel px-2 text-[11px] leading-[18px] font-medium whitespace-pre text-ink tabular-nums shadow-sm select-none empty:hidden in-[:has([data-window-frame-bar])]:start-[112px]" />;
+  }, [enabled]);
+  return null;
 }
 
-export function FrameMeter() {
-  return useMeterEnabled() ? <Readout /> : null;
+export function FrameReadout() {
+  const enabled = useMeterEnabled();
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const meter = ref.current;
+    if (!enabled || !meter) return;
+    const row = meter.parentElement!;
+    const identity = row.querySelector<HTMLElement>("[data-chathead-identity]")!;
+    const pill = identity.querySelector<HTMLElement>("[data-chathead-group], [data-chathead-pill]") ?? identity;
+    const fit = () => {
+      const room = pill.getBoundingClientRect().left - row.getBoundingClientRect().left - 8;
+      meter.style.width = `${Math.max(0, room)}px`;
+    };
+    const observer = new ResizeObserver(fit);
+    for (const el of [row, identity, pill]) observer.observe(el);
+    fit();
+    return () => observer.disconnect();
+  }, [enabled]);
+  return enabled ? <div ref={ref} className="pointer-events-none absolute left-0 @container/meter overflow-hidden">
+    <div data-frame-meter="" className="hidden w-fit items-center gap-2 whitespace-nowrap text-[11px] font-medium text-ink-secondary tabular-nums select-none @min-[54px]/meter:flex">
+      <span /><span className="hidden @min-[158px]/meter:inline" />
+    </div>
+  </div> : null;
 }
