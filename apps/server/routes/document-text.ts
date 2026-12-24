@@ -4,11 +4,10 @@ import { extname } from "node:path";
 import { z } from "zod";
 
 import { numberedPages } from "../document-excerpts.ts";
-import { DOCUMENT_EXTENSIONS, documentText, DocumentTextError } from "../document-text.ts";
+import { DOCUMENT_EXTENSIONS, documentText, DocumentTextError, refuseLargeDocument } from "../document-text.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { openMessageFile, type OpenedMessageFile } from "../message-file.ts";
 import { botFileSource, PageBundleError, type BotFolders } from "../pages/bundle.ts";
-import { PDF_TEXT_LIMITS } from "../pdf-text-contract.ts";
 import { linesOf } from "../tool-output.ts";
 import { PASS } from "./table.ts";
 
@@ -40,16 +39,17 @@ async function openInFolders(path: string, folders: BotFolders): Promise<OpenedM
     if (!(error instanceof PageBundleError)) throw error;
     throw new Unreadable(error.status === 403 ? "Only files in your working folder or attached to this conversation can be read. Save it there first." : `Nothing was found at ${path.slice(0, 200)}.`);
   }
-  const info = await stat(source);
-  if (!info.isFile()) throw new Unreadable("That is a folder, not a file.");
-  if (info.size > PDF_TEXT_LIMITS.fileBytes) throw new Unreadable("The file is over 25 MB. Split it into smaller files.");
+  if (!(await stat(source)).isFile()) throw new Unreadable("That is a folder, not a file.");
   const { roots, vmWorkspace } = await folders();
   return openMessageFile(source, vmWorkspace ? [vmWorkspace, ...roots] : roots);
 }
 
 async function textOf(file: OpenedMessageFile, signal: AbortSignal): Promise<string> {
   const extension = extname(file.name).toLowerCase();
-  if (DOCUMENT_EXTENSIONS.has(extension)) return numberedPages(await documentText(await file.handle.readFile(), extension, signal));
+  if (DOCUMENT_EXTENSIONS.has(extension)) {
+    refuseLargeDocument(file.bytes);
+    return numberedPages(await documentText(await file.handle.readFile(), extension, signal));
+  }
   if (file.bytes > TEXT_FILE_BYTES) throw new Unreadable("The file is over 1 MB. Split it into smaller files.");
   const text = (await file.handle.readFile()).toString("utf8");
   if (text.includes("\u0000")) throw new Unreadable("That file has no text to read here.");
