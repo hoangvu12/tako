@@ -8,7 +8,7 @@ import type { AppActions, AppEventResult, AppRunResult } from "./contract.ts";
 import { findActions, findEvents } from "./find.ts";
 import { askPackage, type ProcessEnd } from "./package-process.ts";
 import { createPackageStore } from "./packages.ts";
-import type { OffLimits, RunnerRequest } from "./runner-protocol.ts";
+import type { RunnerRequest } from "./runner-protocol.ts";
 import { offLimitsFor } from "./tako-itself.ts";
 
 const ENDED = {
