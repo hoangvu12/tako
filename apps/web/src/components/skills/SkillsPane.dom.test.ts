@@ -42,8 +42,6 @@ function answer(method: string, path: string, on: string | null, body: any, newe
   if (id && body.read) return change(({ waiting: _waiting, ...one }) => one);
   if (id) return change((one) => ({ ...one, everyBot: body.everyBot || undefined }));
   const [, botId, ref] = /^\/api\/bots\/([^/]+)\/skills\/?(.*)$/.exec(path) ?? [];
-  const patched = method === "PATCH" && /^\/api\/bots\/([^/]+)$/.exec(path)?.[1];
-  if (patched) { bots = bots.map((one) => (one.id === patched ? { ...one, ...body } : one)); return { body: {} }; }
   if (ref) bots = bots.map((one) => (one.id === botId ? { ...one, ...withSwitch(one, [...here.skills, ...laptop.skills].find((two) => two.id === ref)!, body.enabled) } : one));
   return { body: { skills: own } };
 }
@@ -253,34 +251,6 @@ describe("one bot's switches", () => {
     expect(rows(), "another bot's own order").toEqual(["notes", "review", "travel", "pdf"]);
     await reopen("nova");
     expect(rows()).toEqual(["pdf", "travel", "notes", "review"]);
-  });
-
-  it("let the person choose what its coding threads use, also while it has no skills", async () => {
-    here.skills = [];
-    flushSync(() => root.render(createElement(App, { botId: "nova" })));
-    await until(() => control("Coding threads use"));
-    expect(readOut(control("Coding threads use")!)).toBe("Your AI apps' skills");
-    await press("Coding threads use");
-    (await until(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === "This bot's skills"))).click();
-    await until(() => readOut(control("Coding threads use")!) === "This bot's skills");
-    expect(bots.map((one) => one.threadsUse)).toEqual(["bot", undefined]);
-  });
-
-  it("keep the coding threads row for the bot that is picked, and ask for one while every bot shows", async () => {
-    bots = [bot("Nova", { threadsUse: "bot" }), bot("Quill")];
-    const pick = async (name: string) => {
-      await press("Whose skills to show");
-      (await until(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === name))).click();
-    };
-    await open("nova");
-    await says("Only for Nova");
-    expect(readOut(control("Coding threads use")!)).toBe("This bot's skills");
-    await pick("Quill");
-    await says("Only for Quill");
-    expect(readOut(control("Coding threads use")!)).toBe("Your AI apps' skills");
-    await pick("All bots");
-    await says("Pick a bot below");
-    expect(control("Coding threads use")).toBeUndefined();
   });
 
   it("show at once, and its project's own under them when those come", async () => {

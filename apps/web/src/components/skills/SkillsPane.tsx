@@ -8,8 +8,7 @@ import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type api, type Bot } from "@/state/store";
 import { projectSwitchedOn, switchIsOn, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
-import { THREADS_USE } from "../../../../../packages/shared/wire";
-import { Card, NavRow, NoteRow, OpenRow, pillCls, SelectRow, SwitchRow, useSubPage } from "../ListRows";
+import { Card, NavRow, NoteRow, OpenRow, pillCls, SwitchRow, useSubPage } from "../ListRows";
 import { OfflineText } from "../OfflineDevice";
 import { EmptyNote } from "../ui/TakoPicture";
 import { rowPrimaryCls } from "../ui/GrokDialog";
@@ -68,7 +67,7 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
   const apps = [...new Set(found.value?.skills.map((one) => skillAppName(one.app)))];
   const link = <AnimatePresence>{adding && <AddSkillLink key="link" request={request} onClose={() => setAdding(false)} />}</AnimatePresence>;
   if (!deviceId && !skills.length && !project.length) {
-    return list.value && projectKnown && (found.value || found.failed) && (<>
+    return list.value && projectKnown && (found.value || found.failed) && (
       <Card>
         <EmptyNote tako={{ look: "book" }} title={t("appSkills.none.title")} className="py-6" action={<>
           {apps.length > 0 && <button type="button" className={rowPrimaryCls} onClick={goImport}>{t("appSkills.import.row")}</button>}
@@ -76,8 +75,7 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
         </>}>{t(apps.length ? "appSkills.none.import" : "appSkills.none.link")}</EmptyNote>
         {link}
       </Card>
-      {bot && <Card><ThreadsUseRow bot={bot} saves={saves} /></Card>}
-    </>);
+    );
   }
 
   const matches = matchesSearch(query);
@@ -89,7 +87,6 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
         <NavRow title={t("appSkills.import.row")} value={apps.length > 0 && <span className="touch:hidden">{apps.join(", ")}</span>} onClick={goImport} />
         <NavRow title={t("appSkills.link.row")} onClick={() => setAdding(true)} />
         {link}
-        <ThreadsUseRow bot={bot} saves={saves} />
       </Card>
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
@@ -106,21 +103,6 @@ export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; on
             </Card>
           )}
       </div>
-    </>
-  );
-}
-
-const THREADS_USE_WORDS = { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" } as const;
-
-function ThreadsUseRow({ bot, saves }: { bot: Bot | undefined; saves: SkillSaves }) {
-  const title = t("appSkills.threads.title"), hint = <span className="line-clamp-1">{bot ? t("appSkills.threads.hint", { name: bot.name }) : t("appSkills.threads.pick")}</span>;
-  if (!bot) return <OpenRow title={title} hint={hint} />;
-  const key = switchKey(bot, "threadsUse");
-  return (
-    <>
-      <SelectRow title={title} hint={hint} value={bot.threadsUse ?? "engine"} disabled={switchesLocked(bot) || saves.busy(key)}
-        options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onChange={(value) => void saves.setThreadsUse(bot, value)} />
-      <SaveFailed saves={saves} of={key} />
     </>
   );
 }

@@ -42,10 +42,10 @@ turns one of those off too.
 ## Coding threads
 
 What the threads a bot opens for itself work with is a choice per bot, **Coding
-threads use** (`threadsUse`), in the row under **Add from a link** on the Skills
-page. A bot changes it with the Action `bot.set-threads-use`.
+threads use** (`threadsUse`), under **Skills** on the Advanced tab of the bot's
+panel. A bot changes it with the Action `bot.set-threads-use`.
 
-- **Your AI apps' skills** (`engine`, the default): what the engine would load if
+- **AI apps' skills** (`engine`, the default): what the engine would load if
   the person started it in that folder, on the device the thread runs on. The
   app's list, its scan and the bot's switches do not cover these.
 - **This bot's skills** (`bot`): the same skills as in the bot's own chat.
