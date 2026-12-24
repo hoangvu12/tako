@@ -19,9 +19,9 @@ import { TRANSCRIPT_WINDOW_SIZE } from "../lib/transcript-window";
 import { closeUnclosedFileLinks, originalOffset } from "../../../../packages/shared/markdown-unclosed-destinations";
 import { windowsPathDestinations } from "../../../../packages/shared/markdown-windows-paths";
 import { isUseMyComputerUrl, LinkWithFavicon, UseMyComputerLink } from "./ChatLinks";
-import { githubRefFromProps, pullRequestAlone, remarkGithubRefs } from "@/lib/github-refs";
+import { githubRefFromProps, parsePullRequestUrl, remarkGithubRefs } from "@/lib/github-refs";
 import { LinkHoverCard } from "@/components/LinkHoverCard";
-import { GithubLink, PullRequestMessage } from "@/components/PullRequestCard";
+import { GithubLink } from "@/components/PullRequestCard";
 import { useThreadLinkMenu } from "@/components/ThreadLinkMenu";
 import { looksLikeThreadRefUrl, parseThreadRefUrl, resolveThreadRefAddress, remarkThreadRefs } from "../lib/thread-refs";
 import { knownImageSize, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
@@ -708,8 +708,9 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
       </a>
     );
   }
-  const github = githubRefFromProps(props, href);
-  if (github) return <>{linkMenu.menu}<GithubLink address={github} href={href} message={message} onContextMenu={linkMenu.onContextMenu}>{children}</GithubLink></>;
+  const chip = githubRefFromProps(props, href);
+  const github = chip ?? parsePullRequestUrl(href);
+  if (github) return <>{linkMenu.menu}<GithubLink address={github} ownWords={!chip} href={href} message={message} onContextMenu={linkMenu.onContextMenu}>{children}</GithubLink></>;
   return (
     <LinkHoverCard href={href}>
       {(hoverAnchor) => (
@@ -890,12 +891,10 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
     return Markdown({ children: source, remarkPlugins, rehypePlugins, urlTransform: chatUrlTransform, components: MARKDOWN_COMPONENTS });
   };
   const markdown = reveal ? draw() : markdownCache.render(text, variant, draw);
-  const pull = pullRequestAlone(text);
-  const body = <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>;
   return (
     <MessageScopeContext.Provider value={{ message, sourceStart, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
       <MessageImageViewer>
-        {pull && message ? <PullRequestMessage address={pull} message={message}>{body}</PullRequestMessage> : body}
+        <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>
       </MessageImageViewer>
     </MessageScopeContext.Provider>
   );
