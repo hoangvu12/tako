@@ -14,13 +14,16 @@ const version = (skill: AppSkill) => String(skill.changedAt);
 const idsOf = (skill: AppSkill) => [skill.id, ...(skill.aliases ?? [])];
 const sameSkill = (a: AppSkill, b: AppSkill) => idsOf(a).some((id) => idsOf(b).includes(id));
 
-function joinNew(skills: AppSkill[], skill: AppSkill, device: string): void {
-  const { skill: kept, added } = placeSkill(skills, skill, (skill.origins[0] && originSuffix(skill.origins[0].app)) ?? device);
-  if (added) return;
+function joinInto(kept: AppSkill, skill: AppSkill): void {
   if (skill.everyBot) kept.everyBot = true;
   if (skill.readRevision === kept.revision) kept.readRevision = kept.revision;
   if (!skill.foundBy) delete kept.foundBy;
   kept.changedAt = Math.max(kept.changedAt + 1, skill.changedAt);
+}
+
+function joinNew(skills: AppSkill[], skill: AppSkill, device: string): void {
+  const { skill: kept, added } = placeSkill(skills, skill, (skill.origins[0] && originSuffix(skill.origins[0].app)) ?? device);
+  if (!added) joinInto(kept, skill);
 }
 
 export function skillsDoc({ deviceName, store }: { deviceName(): string; store: Pick<Store, "bots" | "patchBot"> }): SharedDoc {
@@ -54,15 +57,19 @@ export function skillsDoc({ deviceName, store }: { deviceName(): string; store: 
       for (const skill of mine.skills) {
         if (seen?.[skill.id] === version(skill)) continue;
         const held = skills.find((one) => one.id === skill.id) ?? skills.find((one) => sameSkill(one, skill));
-        if (!held) joinNew(skills, skill, mine.device);
-        else if (seen?.[skill.id] === version(held) || skill.changedAt > held.changedAt) {
-          const hasNotTheJoinedListYet = skill.id !== held.id, everyBot = skill.everyBot ?? (hasNotTheJoinedListYet ? held.everyBot : undefined);
+        if (!held) {
+          joinNew(skills, skill, mine.device);
+          continue;
+        }
+        const hasNotTheJoinedListYet = skill.id !== held.id, cameHereWithABot = version(skill) === version(held);
+        if (seen?.[skill.id] === version(held) || skill.changedAt > held.changedAt) {
+          const everyBot = skill.everyBot ?? (hasNotTheJoinedListYet ? held.everyBot : undefined);
           const aliases = [...new Set([...idsOf(held), ...idsOf(skill)])].filter((id) => id !== held.id);
           skills[skills.indexOf(held)] = {
             ...skill, id: held.id, name: held.name, ...(aliases.length ? { aliases } : {}), origins: joinOrigins(held.origins, skill.origins),
             everyBot, everyBotSinceJoin: everyBot && (held.everyBot ? held : skill).everyBotSinceJoin,
           };
-        }
+        } else if (skill.everyBot && !held.everyBot && (hasNotTheJoinedListYet || cameHereWithABot)) joinInto(held, skill);
       }
       return { device, skills: skills.filter((skill) => !removedThere.has(skill))
         .map((skill) => (joining && skill.everyBot && !forEveryBotHere.has(skill.id) ? { ...skill, everyBotSinceJoin: true } : skill)) };

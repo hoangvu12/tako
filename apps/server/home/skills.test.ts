@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { withSwitch } from "../../../packages/shared/app-skills.ts";
 import { APP_SKILLS_DIR } from "../app-skills/files.ts";
-import { appSkill, appSkills, removeAppSkill, replaceAppSkill, setEveryBot } from "../app-skills/list.ts";
+import { appSkill, appSkills, carriedSkill, removeAppSkill, replaceAppSkill, setEveryBot, takeInSkill } from "../app-skills/list.ts";
 import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
 import { skillsDoc } from "./skills.ts";
 import type { AgreedVersions } from "./docs.ts";
@@ -75,6 +75,22 @@ describe("joining two devices that have the same skill", () => {
     home.here(() => setEveryBot(notes.id, true));
     tablet.take(home.list(), false);
     expect(tablet.on(old)).toEqual([["notes"]]);
+  });
+
+  it("keeps \"Every bot\" of a skill that a bot brought along before the lists were joined", () => {
+    const { home, laptop, desk, book } = twoWithOneSkillEach();
+    const travel = laptop.here(() => skillInApp("travel", { everyBot: true }));
+    laptop.here(() => setEveryBot(book.id, true));
+    const carried = laptop.here(() => [book, travel].map((skill) => carriedSkill(appSkill(skill.id)!)));
+    home.here(() => {
+      for (const skill of carried) takeInSkill(skill, "Nova");
+      replaceAppSkill(desk.id, { skillMd: skillMd("review", "Reviews twice."), files: [] });
+    });
+    const old = home.bot(["travel"]), none = home.bot();
+    home.push(laptop.list());
+    laptop.take(home.list(), true);
+    for (const one of [home, laptop]) expect(one.skills()).toEqual([["review", "Reviews twice.", true], ["travel", "Does travel.", true]]);
+    expect(home.on(old, none, home.bot())).toEqual([["travel"], [], ["review", "travel"]]);
   });
 
   it("takes a text changed on the joining device before it had the joined list, and keeps \"Every bot\" of the other", () => {
