@@ -12,7 +12,7 @@ import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts";
 import { latestIntervalOccurrence } from "./routine-intervals.ts";
 import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, occurrenceAfterZoneMove, RoutineScheduleError, type RoutineSchedule, type RoutineScheduleInput } from "./routine-schedules.ts";
-import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts";
+import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts"; import { cancelQueuedAndMarkFailuresSeen, type RemovedRoutine } from "./routine-removal.ts";
 import {
   isRoutineProblemRun, type RoutineQuietFields, type RoutineQuietInput, type RoutineAccess, type RoutineChain, type RoutineCheck, type RoutineContextAttachment, type RoutineDelivery, type RoutineIntervalWindow, type RoutineRetryCause,
   type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger,
@@ -632,36 +632,38 @@ export class RoutineManager {
   remove(id: string, request?: RoutineRequestCommitFor<"delete">): boolean {
     this.assertWritable();
     if (request && this.matchingRoutineRequestReceipt(request)) return true;
-    const at = this.routines.findIndex((r) => r.id === id);
-    if (at === -1) return false;
-    const changedRuns: RoutineRun[] = [];
-    // deleting a routine is how most people stop it, so a run still working stops with it
-    const active = this.runs.filter((run) => run.routineId === id && (run.status === "running" || run.status === "waiting"));
-    this.commitMutation(() => {
-      this.routines.splice(at, 1);
-      for (const run of this.runs) {
-        if (run.routineId !== id) continue;
-        if (run.status === "queued") {
-          run.status = "cancelled";
-          run.attention = undefined;
-          run.finishedAt = this.now();
-          changedRuns.push(run);
-        } else if (!run.seenAt && isRoutineProblemRun(run)) {
-          run.seenAt = this.now();
-          changedRuns.push(run);
-        }
-      }
-      if (request) this.rememberRoutineRequest(request, id, this.now());
-    });
-    for (const run of changedRuns) this.emitRun(run);
-    for (const run of active) void this.cancelRun(run.id, ROUTINE_DELETED).catch(() => {});
-    this.options.emit?.({ kind: "routine.deleted", routineId: id });
+    if (!this.routines.some((routine) => routine.id === id)) return false;
+    const saved = this.saveRemoval([id], () => { if (request) this.rememberRoutineRequest(request, id, this.now()); });
+    for (const removed of saved) this.announceRemoval(removed);
     return true;
   }
 
-  /** A deleted bot's schedules go with it: each is removed, its unfinished runs stop, and its run history is dropped. */
+  private removeTogether(ids: readonly string[]): void {
+    for (const removed of this.saveRemoval(ids)) {
+      try { this.announceRemoval(removed); } catch (error) { console.error(`routines: could not finish removing ${removed.id}`, error); }
+    }
+  }
+
+  private saveRemoval(ids: readonly string[], alsoSaved?: () => void): RemovedRoutine[] {
+    if (ids.length === 0) return [];
+    let removed: RemovedRoutine[] = [];
+    this.commitMutation(() => {
+      this.routines = this.routines.filter((routine) => !ids.includes(routine.id));
+      removed = ids.map((id) => cancelQueuedAndMarkFailuresSeen(id, this.runs, this.now()));
+      alsoSaved?.();
+    });
+    return removed;
+  }
+
+  private announceRemoval({ id, changedRuns, activeRuns }: RemovedRoutine): void {
+    for (const run of changedRuns) this.emitRun(run);
+    for (const run of activeRuns) void this.cancelRun(run.id, ROUTINE_DELETED).catch(() => {});
+    this.options.emit?.({ kind: "routine.deleted", routineId: id });
+  }
+
   removeForBot(botId: string) {
-    for (const routine of this.routines.filter((candidate) => candidate.botId === botId)) this.remove(routine.id);
+    const owned = this.routines.filter((routine) => routine.botId === botId).map((routine) => routine.id);
+    this.removeTogether(owned);
     for (const run of this.runs) {
       if (run.botId !== botId || !["queued", "running", "waiting"].includes(run.status)) continue;
       run.status = "cancelled";
@@ -967,7 +969,7 @@ export class RoutineManager {
     try {
       const now = this.now();
       for (const run of this.runs) { const stop = stopDue(run, now); if (stop) await this.stopRun(run, stop.detail, stop.status); }
-      removeSpentOnce(this.routines, this.runs, now, (id) => this.remove(id));
+      removeSpentOnce(this.routines, this.runs, now, (ids) => this.removeTogether(ids));
       if (this.options.heldAfterWake?.()) return;
       const isDue = (routine: Routine) => !this.closing && routine.enabled && this.targetState(routine) !== "missing" && (!routine.checks
         ? routine.nextRunAt != null && routine.nextRunAt <= now
