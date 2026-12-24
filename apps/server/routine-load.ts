@@ -102,11 +102,12 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     checkedAt: instant(routine.checkedAt),
     checkTrouble: typeof routine.checkTrouble === "string" && routine.checkTrouble ? routine.checkTrouble.slice(0, 300) : undefined,
     wakeAt: instant(routine.wakeAt),
+    scriptRemoved: routine.scriptRemoved === true ? true : undefined,
     heldFor: isRoutineHoldCause(routine.heldFor) ? routine.heldFor : undefined,
     notes: typeof routine.notes === "string" && routine.notes.trim() ? routine.notes.slice(0, ROUTINE_NOTES_MAX) : undefined,
   };
   delete loaded.failureStreak;
-  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "heldFor", "notes"]));
+  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "heldFor", "notes"]));
 }
 
 export function loadRun(run: RoutineRun): RoutineRun {

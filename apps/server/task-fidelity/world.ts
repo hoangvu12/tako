@@ -33,6 +33,8 @@ export interface World {
   channelMessages?: Record<string, string[]>;
   emails?: Email[];
   events?: string[];
+  /** the orders sheet, read a page at a time; without `signedIn` the app turns every read down */
+  sheet?: { rows: Record<string, string>[]; pageSize?: number; signedIn: boolean };
   /** files the person has, by path, for the file tools */
   files?: Record<string, string>;
   /** what session_search answers */
@@ -158,6 +160,7 @@ const ACTIONS: Record<string, Array<[string, string]>> = {
   gmail: [["gmail_search_email", "Search emails"], ["gmail_reply_to_thread", "Reply in a thread"], ["gmail_send_email", "Send an email"], ["gmail_create_draft", "Create a draft"]],
   googlecalendar: [["google_calendar_list_events", "List events"], ["create_google_calendar_event", "Create an event"]],
   notion: [["notion_search", "Find a page or database"], ["create_database_item", "Add a row to a database"], ["notion_create_page", "Create a page"]],
+  googlesheets: [["sheets_get_next_rows", "Read a sheet's rows, a page at a time"], ["sheets_add_row", "Add a row to a sheet"]],
   linear: [["linear_list_issues", "List issues with state and assignee"], ["linear_get_cycle", "Get the current cycle"]],
 };
 
@@ -174,6 +177,11 @@ function runAction(world: World, app: string, action: string, args: Record<strin
   if (action === "google_calendar_list_events") return { events: world.events ?? [] };
   if (action === "notion_search") return { results: [{ id: "db-roadmap", title: "Roadmap", object: "database" }] };
   if (app === "notion") return { ok: true, id: "page-1" };
+  if (action === "sheets_get_next_rows" && world.sheet) {
+    if (!world.sheet.signedIn) return { error: "Google Sheets is signed out." };
+    const from = Number(args.from ?? 0), to = from + (world.sheet.pageSize ?? world.sheet.rows.length);
+    return { rows: world.sheet.rows.slice(from, to), next: to < world.sheet.rows.length ? to : null };
+  }
   if (action === "linear_list_issues") return { issues: [
     { title: "Usage-based billing API", state: "Done", assignee: "Priya" }, { title: "Invoice PDF redesign", state: "In Progress", assignee: "Marco" },
     { title: "Dunning emails", state: "Todo", assignee: "Priya" }] };

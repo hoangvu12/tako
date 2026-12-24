@@ -5,6 +5,7 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { startFakeApps } from "./testing/fake-apps.ts";
 
 async function fixture(name: string, env: Record<string, string>) {
   const folder = mkdtempSync(join(tmpdir(), `dusk-polling-${name}-`));
@@ -131,3 +132,49 @@ it("a script check asked for after the turn read a web page applies at once, in 
     await f.close();
   }
 }, 120_000);
+
+it("a script a bot writes over a connected app is tried when it is saved, then wakes the bot only for something new", async () => {
+  const apps = await startFakeApps();
+  let mails: { id: string; subject: string }[] = [{ id: "m-1", subject: "Order 1041" }];
+  apps.answer = () => ({ mails });
+  const code = `const { mails } = await app("gmail", "gmail_search_email", { subject: "Order" });\nreturn mails.map((mail) => mail.subject);`;
+  const routineCall = (check: object) => ({ server: "agents", name: "trigger", input: { action: "create", when: "schedule", name: "Order watch",
+    instructions: "Tell me about new orders.", schedule: { type: "interval", every_minutes: 60 }, check } });
+  const f = await fixture("app-script", {
+    DUSK_APP_CATALOG_DIR: apps.catalogDir,
+    FAKE_CLAUDE_REPLIES: JSON.stringify(["It failed.", "It is on.", "Order 1042 came in."]),
+    FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([
+      [routineCall({ kind: "apps", code: code.replace("gmail_search_email", "gmail_send_email") })], [routineCall({ kind: "apps", code })], [],
+    ]),
+  });
+  const routines = async () => (await f.api("GET", "/api/routines")).routines.filter((one: any) => one.name === "Order watch");
+  try {
+    await f.api("POST", "/api/connectors/apps/gmail/key", { values: apps.key }, 201);
+    await f.send("Watch my orders");
+    await f.idle();
+    expect(await routines()).toEqual([]);
+    expect(JSON.stringify(await f.transcript())).toContain("The script was tried once and failed");
+    expect(apps.calls).toEqual([]);
+
+    await f.send("Try again");
+    await f.idle();
+    const [routine] = await routines();
+    expect(routine).toMatchObject({ checks: ["probe"], probe: { kind: "apps", code } });
+    expect(apps.calls.map((call) => call.action)).toEqual(["gmail_search_email"]);
+
+    const runOnce = async () => {
+      const { run } = await f.api("POST", `/api/routines/${routine.id}/run`, undefined, 201);
+      const now = async () => (await f.api("GET", "/api/routines")).runs.find((one: any) => one.id === run.id);
+      await expect.poll(async () => (await now()).status, { timeout: 30_000 }).toMatch(/^(completed|failed)$/);
+      return now();
+    };
+    expect(await runOnce()).toMatchObject({ status: "completed", output: "Nothing new since the last check", report: { state: "quiet" } });
+    mails = [...mails, { id: "m-2", subject: "Order 1042" }];
+    expect((await runOnce()).threadId).toBeTruthy();
+    await f.idle();
+    expect(JSON.stringify(f.dump().prompt)).toContain("Order 1042");
+  } finally {
+    await f.close();
+    await apps.close();
+  }
+}, 180_000);

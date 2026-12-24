@@ -325,6 +325,15 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
+  async function readChosen(botId: string, { app: appId, action, input }: Omit<AppRequest, "account">, signal: AbortSignal): Promise<unknown> {
+    const bot = deps.bot(botId), app = listingOf(appId);
+    if (!bot || !app) throw new AppReadError("refused", bot ? `Tako has no app "${appId}".` : "This bot no longer exists.");
+    const found = await accountFor(bot, app);
+    if ("ok" in found) throw new AppReadError(found.reconnect ? "signed-out" : "refused", found.text);
+    if (!found.account) throw new AppReadError("refused", `${app.label} has no account, so no script reads it.`);
+    return runRead({ botId, app: appId, account: found.account.id, action, input, signal });
+  }
+
   async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
     const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
     if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId) || deps.outsideDriven(turn.threadId)) return "This bot may not look that up.";
@@ -352,7 +361,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     return Boolean(bot && app && action?.effect === "read" && open(bot, app)(action));
   }
 
-  return { run, runAppMail, runRead, mayRead, withAccountNow, choices, open, listingOf, actionOf };
+  return { run, runAppMail, runRead, readChosen, mayRead, withAccountNow, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;

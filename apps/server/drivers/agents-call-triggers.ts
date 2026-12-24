@@ -334,7 +334,11 @@ function routineCheck(raw: unknown, clear: unknown): { probe?: Json | null; erro
     return { probe: { kind, url: "", command: value.command.trim(), ...(value.post !== undefined ? { post: value.post } : {}), ...(value.access !== undefined ? { access: value.access } : {}),
       ...(typeof value.save_to === "string" ? { saveTo: value.save_to.trim() } : {}), ...(value.save_mode !== undefined ? { saveMode: value.save_mode } : {}) } };
   }
-  if (kind !== "page" && kind !== "feed" && kind !== "price") return { error: "check.kind must be page, feed, price or script." };
+  if (kind === "apps") {
+    if (typeof value.code !== "string" || !value.code.trim()) return { error: "An apps check needs code: JavaScript that reads the apps and returns what is there. The automations skill shows one." };
+    return { probe: { kind, url: "", code: value.code.trim() } };
+  }
+  if (kind !== "page" && kind !== "feed" && kind !== "price") return { error: "check.kind must be page, feed, price, script or apps." };
   if (typeof value.url !== "string" || !value.url.trim()) return { error: `A ${kind} check needs url: the full https address.` };
   const selector = typeof value.selector === "string" && value.selector.trim() ? value.selector.trim() : undefined;
   return { probe: { kind, url: value.url.trim(), ...(selector ? { selector } : {}) } };
@@ -350,14 +354,14 @@ export function secretInInstructions(text: string): boolean {
   return LINK_SECRET.test(text) || redactSecretsInText(text) !== text;
 }
 
-const SECRET_REFUSED = "Not saved: the name or instructions hold a secret (a key or token in a link, a password, an API key), and they show on the automation's card. " +
+const SECRET_REFUSED = "Not saved: the name, instructions or script hold a secret (a key or token in a link, a password, an API key), and they show on the automation's card. " +
   "Save the secret first with request_credential (a label saying what it is, pasted_as, delivery file), then write the instructions naming only that label " +
   "(\"open the feed link saved as 'Nitter feed link'\"; a run gets it back with request_credential by that label), and call again.";
 
 function triggerFields(args: Json): { fields: Json; error?: string } {
   const { fields, error } = routineFields(args);
   if (error) return { fields, error };
-  if ([fields.name, fields.instructions].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
+  if ([fields.name, fields.instructions, jsonRecord(fields.probe) ? fields.probe.code : undefined].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
   const eventTypes = args.webhook_event_types;
   if (eventTypes !== undefined && eventTypes !== null) {
     if (!Array.isArray(eventTypes) || eventTypes.some((value) => typeof value !== "string")) {
@@ -405,10 +409,18 @@ function appliedText(r: Json, done: string, action: string, forOtherBot: boolean
   const summary = typeof r.summary === "string" && r.summary.trim() ? `\n\n${r.summary.trim()}` : "";
   const detail = typeof r.detail === "string" && r.detail.trim() ? `\n\n${r.detail.trim()}` : "";
   const id = resultIdOf(r);
+  const script = typeof r.scriptReturned !== "string" ? "" : r.scriptReturned
+    ? `
+
+The script ran once and works. It returned what is below, which counts as seen: runs wake you only for what is new after it. Tell the person now if it matters to them.
+${r.scriptReturned}`
+    : "
+
+The script ran once and works. It found nothing now; runs wake you once it does.";
   const attention = r.settlementPending && typeof r.message === "string" ? `\n\nNeeds attention: ${r.message}`
     : jsonRecord(r.result) && typeof r.result.message === "string" ? `\n\nNeeds attention: ${r.result.message}` : "";
   return {
-    text: `${done}${id ? ` (trigger id ${id})` : ""}${typeof r.device === "string" ? ` on ${r.device}` : ""}. It applied at once; the person sees it ${typeof r.where === "string" ? r.where : "right here in the chat"}, with Pause, Edit and Undo.${summary}${detail}${attention}${addressText(r)}${stored}\n\nDo not ask for confirmation. ${closingWords(r, action, forOtherBot)}`,
+    text: `${done}${id ? ` (trigger id ${id})` : ""}${typeof r.device === "string" ? ` on ${r.device}` : ""}. It applied at once; the person sees it ${typeof r.where === "string" ? r.where : "right here in the chat"}, with Pause, Edit and Undo.${summary}${detail}${script}${attention}${addressText(r)}${stored}\n\nDo not ask for confirmation. ${closingWords(r, action, forOtherBot)}`,
   };
 }
 
@@ -557,7 +569,7 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   const { fields, error } = triggerFields(args);
   if (error) return { text: error, isError: true };
   if (!fields.name || !fields.instructions) return { text: "trigger action=create needs name and instructions.", isError: true };
-  if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && fields.probe.kind === "script"))) return { text: "suggest is for your own schedules without a script check. Tell the person in words what you would set up.", isError: true };
+  if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && (fields.probe.kind === "script" || fields.probe.kind === "apps")))) return { text: "suggest is for your own schedules without a script check. Tell the person in words what you would set up.", isError: true };
   const suggest = args.suggest === true ? { suggest: true } : {};
   if (when === "limit_reset") {
     const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup"].find((key) => args[key] !== undefined && args[key] !== null);

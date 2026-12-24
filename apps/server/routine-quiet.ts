@@ -14,13 +14,19 @@ let limitSkip: (runId: string) => boolean = () => false;
 export function useFreeReruns(isFree: (runId: string) => boolean, isSkipped: (runId: string) => boolean = () => false): void { freeRerun = isFree; limitSkip = isSkipped; }
 
 const MAX_COMMAND = 2_000;
+export const MAX_CODE = 10_000;
 const SELECTOR = /^[a-z][a-z0-9-]*$|^[a-z][a-z0-9-]*[#.][\w-]+$|^[#.][\w-]+$/i;
 
 /** A probe as asked for: undefined for none, an error for one that cannot be read. */
 export function cleanProbe(value: unknown): RoutineProbe | undefined {
   if (value == null) return undefined;
-  const { kind, url, selector, command, post, access, saveTo, saveMode } = value as Partial<RoutineProbe>;
+  const { kind, url, selector, command, post, access, saveTo, saveMode, code } = value as Partial<RoutineProbe>;
   if (kind !== "script" && (post !== undefined || access !== undefined || saveTo !== undefined || saveMode !== undefined)) throw new Error("A page, feed or price check cannot post what it reads, save it to a file or run with full access; only a script check can");
+  if (kind === "apps") {
+    const script = typeof code === "string" ? code.trim() : "";
+    if (!script || script.length > MAX_CODE) throw new Error(`Give the apps check its code, at most ${MAX_CODE} characters`);
+    return { kind, url: "", code: script };
+  }
   if (kind === "script") {
     const line = typeof command === "string" ? command.trim() : "";
     if (!line || line.length > MAX_COMMAND || /[\0\r\n]/.test(line)) throw new Error("Give the script check one command line of at most 2,000 characters");
@@ -74,15 +80,20 @@ export const flexOf = (routine: Pick<Routine, "timing" | "schedule" | "checks">)
   routine.timing === "around" && mayMove(routine.schedule) && !routine.checks?.length ? ROUTINE_AROUND_MS : 0;
 
 /** The probe and timing a patch leaves: its own, or the routine's when it names none. */
-export function quietPatch(patch: { probe?: RoutineProbe | null; timing?: RoutineTiming | null }, routine: Pick<Routine, "probe" | "timing">) {
+export function quietPatch(patch: { probe?: RoutineProbe | null; timing?: RoutineTiming | null; prompt?: string }, routine: Pick<Routine, "probe" | "timing" | "prompt">) {
   return {
-    probe: Object.hasOwn(patch, "probe") ? patch.probe : routine.probe,
+    probe: Object.hasOwn(patch, "probe") ? patch.probe : outlivesInstructions(routine.probe, routine.prompt, patch.prompt ?? routine.prompt) ? routine.probe : null,
     timing: Object.hasOwn(patch, "timing") ? patch.timing : routine.timing,
   };
 }
 
+/** An apps check was written for these instructions: new instructions without a check of their own leave it behind. */
+export const outlivesInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "apps" || before.trim() === after.trim();
+
 /** Drops the quiet fields an update cleared, and the probe's ticks once it has no checks. */
-export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "timing" | "checks">): void {
+export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "timing" | "checks">, removed: RoutineProbe | undefined): void {
+  if (removed?.kind === "apps") routine.scriptRemoved = true;
+  if (clean.probe) delete routine.scriptRemoved;
   if (!clean.probe) delete routine.probe;
   if (!clean.timing) delete routine.timing;
   if (!clean.checks) delete routine.ticks;
