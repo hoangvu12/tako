@@ -247,14 +247,15 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     });
   }, [dispatch]);
 
+  const strips = <>
+    <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
+    <ConfigFileStrip />
+    <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
+    <EgressFallbackNotice />
+  </>;
   return (
     <div className="flex h-full flex-col" style={{ ...roomForWindowButtons(capabilities.windowChrome), "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
-      <div data-notices-behind-welcome className="contents" {...behindWelcome}>
-        <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
-        <ConfigFileStrip />
-        <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-        <EgressFallbackNotice />
-      </div>
+      <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>
       <div className="relative flex min-h-0 flex-1">
       <button
         type="button"
