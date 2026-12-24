@@ -45,7 +45,9 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
     results[name] = { ...summary, ...counters, samples };
   }
   const long = `document.querySelector('[data-mid="${seed.bigLastMessageId}"]')`;
+  await click(`[data-sidebar-bot-row="${seed.bigBotId}"]`);
   await expect(long);
+  await sleep(600);
   const drag = async (edge: string, delta: number) => {
     for (let n=1; n<=20; n++) {
       const position = () => page.evaluate<{x:number;y:number}>(`(() => { const r=document.querySelector('[data-${edge}-resize]').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()`);
