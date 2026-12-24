@@ -53,7 +53,8 @@ let asked: string[];
 let dispatched: Action[];
 beforeEach(() => {
   setLocale("en");
-  answers = { "GET /api/auth/session": { kind: "loopback" }, "GET /api/devices": { devices: [] }, "GET /api/instances": { instances: [] } };
+  answers = { "GET /api/auth/session": { kind: "loopback" }, "GET /api/devices": { devices: [] }, "GET /api/instances": { instances: [] },
+    "GET /api/routines/r1/forecast": { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], runCosts: {}, spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } } };
   asked = [];
   dispatched = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {

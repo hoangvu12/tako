@@ -11,7 +11,7 @@ import { Surface } from "@/components/routines/RoutineRows";
 import { useShownRoutine, type ShownRoutine } from "@/components/routines/routine-saves";
 import { tabId } from "@/components/right-side/tab-kinds";
 import { rowCls } from "@/components/ListRows";
-import { SidebarPopoverMenu } from "@/components/SidebarPopoverMenu";
+import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/SidebarPopoverMenu";
 import { SteadyLabel } from "@/components/ui/SteadyLabel";
 import { automationSentence } from "@/lib/automations";
 import { botAccentScope } from "@/lib/bot-accent";
@@ -58,7 +58,7 @@ function Page({ open, shown, bot, onClose, onOpenCopy, onLeave }: PageProps & { 
     onLeave?.(bot);
     dispatch({ type: "switchTask", botId: bot.id, threadId: botOpensTo(bot) });
   };
-  const items = [
+  const items: SidebarMenuItem[] = [
     ...(onLeave ? [{ key: "chat", label: t("mobile.routines.results"), icon: <MessageSquare size={16} aria-hidden="true" />, onSelect: openChat }] : []),
     ...routineMenu(shown, actions, onOpenCopy, () => void askDelete()),
   ];

@@ -84,10 +84,12 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
   );
 }
 
+const iconCls = "-translate-y-px in-[.dusk-mobile]:translate-y-0";
+
 export function AddressLabel({ copied, has }: { copied: boolean; has: boolean }) {
   return (
     <>
-      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copied ? <Check size={14} aria-hidden="true" className={iconCls} /> : <Copy size={14} aria-hidden="true" className={iconCls} />}
       {t(copied ? "automations.address.copied" : has ? "automations.address.copy" : "routines.address.get")}
     </>
   );

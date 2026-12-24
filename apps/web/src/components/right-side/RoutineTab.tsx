@@ -70,7 +70,7 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
         {deleting ? (
           <>
             <button type="button" autoFocus onClick={() => setDeleting(false)} className={pillCls}>{t("common.cancel")}</button>
-            <button type="button" data-routine-action="confirm-delete" disabled={Boolean(actions.busy)} onClick={() => void remove()} className={cn(pillCls, "bg-danger text-white enabled:hover:bg-danger enabled:hover:brightness-110")}>{t("common.delete")}</button>
+            <button type="button" data-routine-action="confirm-delete" disabled={Boolean(actions.busy)} onClick={() => void remove()} className={cn(pillCls, "bg-danger text-danger-ink enabled:hover:bg-danger enabled:hover:brightness-110")}>{t("common.delete")}</button>
           </>
         ) : (
           <>

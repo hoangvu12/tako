@@ -23,6 +23,8 @@ const webhook: WebhookTrigger = { id: "h1", endpointId: "wh_abc", name: "Sales l
 const run = (id: string, status: RoutineRun["status"], extra: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning summary", target: "bot", botId: "scout", runOn: "maus",
   scheduledFor: now - 60_000, startedAt: now - 60_000, status, manual: false, threadId: "work", createdAt: now - 60_000, ...extra });
 
+const forecast = { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], runCosts: {}, spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } };
+
 type Answer = (body: Record<string, unknown>) => unknown;
 let root: Root;
 let state: AppState;
@@ -46,6 +48,10 @@ beforeEach(() => {
   sent = [];
   writes = [];
   answers = {
+    "GET /api/devices": () => ({ devices: [] }),
+    "GET /api/waits": () => ({ waits: [] }),
+    "GET /api/routines/r1/forecast": () => forecast,
+    "GET /api/routines/r2/forecast": () => forecast,
     "PATCH /api/routines/r1": (change) => ({ routine: { ...state.routines.find(({ id }) => id === "r1"), ...change } }),
     "PATCH /api/webhooks/h1": (change) => ({ webhook: { ...state.webhooks[0], ...change } }),
   };

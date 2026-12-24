@@ -111,10 +111,10 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
     "sign-in": () => openRun(automation.runs.find((run) => run.status !== "queued")),
   };
   const fix = status.fix && fixes[status.fix];
-  const notes = [
+  const notes: Array<{ text?: string | null; action?: ReactNode }> = [
     { text: status.reason, action: fix && <button type="button" data-routine-action="fix" onClick={fix} className={primaryPillCls}>{t(AUTOMATION_FIX_LABEL[status.fix!])}</button> },
     { text: routine?.warning },
-    { text: routine && !routine.enabled && routine.pausedFor && pauseLine(routine.pausedFor) },
+    { text: routine && !routine.enabled && routine.pausedFor ? pauseLine(routine.pausedFor) : null },
     { text: warning, action: slower },
     { text: slowerError },
   ].filter(({ text }) => text);
@@ -122,7 +122,7 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
   return (
     <Surface data-routine-card="attention" className="bg-warning/10 [--row-gap:12px]">
       {notes.map(({ text, action }) => (
-        <div key={text} role="status" className={rowCls}>
+        <div key={text} role="status" className={cn(rowCls, "in-[.dusk-mobile]:bg-[color-mix(in_srgb,var(--color-warning)_12%,var(--color-menu))]!")}>
           <AlertTriangle size={18} aria-hidden="true" className="shrink-0 text-warning" />
           <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-[13px] font-medium leading-[18px] text-ink in-[.dusk-mobile]:text-[15px]">{text}</span>
           {action}
@@ -141,7 +141,7 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
   };
   return (
     <Surface data-routine-card="words" className={cn("py-0 focus-within:inset-ring focus-within:inset-ring-ink/25", draft.isChanged && "inset-ring inset-ring-ink/25")}>
-      <div className="px-3.5 py-3">
+      <div className="content-center px-3.5 py-3">
         <textarea
           rows={1}
           aria-label={t("routines.inline.what")}

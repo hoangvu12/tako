@@ -905,14 +905,9 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "botQueues":
       return reconcileSnapshotQueues(replaceBotQueues(state, action.queues), state.bots);
     case "openRoutine": {
-      const { routineId } = action;
-      const routine = state.routines.find((one) => one.id === routineId) ?? state.webhooks.find((one) => one.id === routineId);
-      const botId = action.botId ?? routine?.botId;
-      if (!state.bots.some((bot) => bot.id === botId && !bot.hidden) || !botId) return state;
-      if (state.rightSide) {
-        const there = state.selectedId === botId ? state : reducer(state, { type: "select", id: botId });
-        return { ...reducer(there, { type: "openTab", tab: { kind: "routine", botId, routineId, name: routine?.name ?? "" } }), activeView: "chat", appSettingsOpen: false };
-      }
+      const { routineId } = action, known = [...state.routines, ...state.webhooks].find((one) => one.id === routineId), botId = action.botId ?? known?.botId;
+      if (!botId || !state.bots.some((bot) => bot.id === botId && !bot.hidden)) return state;
+      if (state.rightSide) return { ...reducer(state.selectedId === botId ? state : reducer(state, { type: "select", id: botId }), { type: "openTab", tab: { kind: "routine", botId, routineId, name: known?.name ?? "" } }), activeView: "chat", appSettingsOpen: false };
       const focused = { ...state, activeView: "chat" as const, routinesFocus: { routineId, nonce: state.routinesFocus.nonce + 1 } };
       return reducer(focused, { type: "toggleSettings", open: true, section: "routines", botId });
     }

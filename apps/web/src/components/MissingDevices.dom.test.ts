@@ -31,7 +31,10 @@ let answers: Record<string, unknown>;
 let asked: string[];
 beforeEach(() => {
   setLocale("en");
-  answers = {};
+  answers = {
+    "GET /api/devices": { devices: [] },
+    "GET /api/routines/r1/forecast": { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], runCosts: {}, spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } },
+  };
   asked = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     const ask = `${init?.method ?? "GET"} ${String(input)}`;
@@ -111,11 +114,11 @@ describe("the routines of a bot whose device can't be reached", () => {
 
   it("says why a change did not go through, in the server's words", async () => {
     const refusal = "laptop-c is offline. Nothing was changed.";
-    answers["POST /api/routines/r1/run"] = new Response(JSON.stringify({ error: refusal }), { status: 503 });
+    answers["PATCH /api/routines/r1"] = new Response(JSON.stringify({ error: refusal }), { status: 503 });
     const text = await show(phoneRoutines(juniper.id), { routines: [routine] });
     await act(async () => button(/Morning summary/).click());
     await settle();
-    await act(async () => button("Run now").click());
+    await act(async () => button("Turn “Morning summary” on or off").click());
     await settle();
     expect(text()).toContain(refusal);
   });

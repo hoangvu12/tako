@@ -81,7 +81,10 @@ describe("a bot's routines in its panel", () => {
 
   it("says why beside a closed routine when turning it on is refused, and keeps it off", async () => {
     fixture.state.routines = [{ ...routine, enabled: false, nextRunAt: null }];
-    fixture.api.mockRejectedValue(new Error("The assigned bot no longer exists"));
+    fixture.api.mockImplementation(async (_path: unknown, init: unknown) => {
+      if (init && (init as { method?: string }).method) throw new Error("The assigned bot no longer exists");
+      return { waits: [] };
+    });
     mount();
     expect(row("routine-1").textContent).toContain("Paused");
     flushSync(() => row("routine-1").querySelector<HTMLButtonElement>("[role=switch]")!.click());
