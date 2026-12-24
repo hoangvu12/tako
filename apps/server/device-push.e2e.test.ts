@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import type { MobilePairingResponse, MobileRedeemResponse } from "../../packages/shared/mobile-link.ts";
+import { NOTIFY_GRACE_MS } from "../../packages/shared/notification.ts";
+import type { LinkRequest } from "./testing/link-wire.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 import { startFakeFcm } from "./testing/fake-fcm.ts";
@@ -34,7 +36,7 @@ const pushesTo = (token: string, kind: string, id: string) =>
 
 beforeAll(async () => {
   fcm = await startFakeFcm();
-  linked = await launchLinkedServers(["server-a", "server-b"], { env: fcm.env });
+  linked = await launchLinkedServers(["server-a", "server-b"], { env: fcm.env, wires: true });
   [serverA, serverB] = linked.servers as [LinkedServer, LinkedServer];
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   await phone(serverA, FULL, ["admin", "client"]);
@@ -78,5 +80,47 @@ it("pushes a bot's notification on server B to server A's Full access phones onc
     expect(fcm.pushes.filter((one) => one.token === CLIENT_ONLY)).toEqual([]);
   } finally {
     live.close();
+  }
+}, 180_000);
+
+async function botOnB(name: string): Promise<{ id: string; threadId: string }> {
+  const { id } = (await runControlDusk(["new-bot", "--name", name, "--url", serverB.url]) as { bot: { id: string } }).bot;
+  return ((await api(serverB, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; threadId: string }>).find((one) => one.id === id)!;
+}
+
+async function notifiedByB(bot: { id: string; threadId: string }): Promise<{ id: string; kind: string }> {
+  expect((await api(serverB, "POST", `/api/bots/${bot.id}/messages`, { text: "How did it go?", threadId: bot.threadId })).status).toBeLessThan(300);
+  return vi.waitFor(async () => {
+    const found = ((await api(serverB, "GET", "/api/notifications")).notifications as Array<{ id: string; kind: string; botId: string }>).find((one) => one.botId === bot.id);
+    if (!found) throw new Error("server B has not notified yet");
+    return found;
+  }, POLL);
+}
+
+const pushesOf = ({ id, kind }: { id: string; kind: string }) => [FULL, ON_BOTH, CLIENT_ONLY].map((token) => pushesTo(token, kind, id));
+const pushedByNow = () => new Promise((resolve) => setTimeout(resolve, 2 * NOTIFY_GRACE_MS));
+
+it("pushes what server B sent while server A could not hear it or was off, once each, when server A hears it again", async () => {
+  const unheardBot = await botOnB("Unheard");
+  const whileOffBot = await botOnB("While off");
+  const isListening = ({ route }: LinkRequest) => route === "app-events";
+  const toB = linked.wires[1]!;
+  const release = toB.answerInstead(isListening, { status: 503, error: "Not now." });
+  try {
+    toB.passed.length = 0;
+    await expect.poll(() => toB.passed.some((sent) => isListening(sent) && sent.ended), POLL).toBe(true);
+    const unheard = await notifiedByB(unheardBot);
+    await expect.poll(() => pushesOf(unheard), POLL).toEqual([0, 1, 0]);
+    release();
+    await expect.poll(() => pushesOf(unheard), POLL).toEqual([1, 1, 0]);
+
+    await serverA.stop();
+    const whileOff = await notifiedByB(whileOffBot);
+    await serverA.start();
+    await expect.poll(() => pushesOf(whileOff), POLL).toEqual([1, 1, 0]);
+    await pushedByNow();
+    expect([pushesOf(unheard), pushesOf(whileOff)]).toEqual([[1, 1, 0], [1, 1, 0]]);
+  } finally {
+    release();
   }
 }, 180_000);

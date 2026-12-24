@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream";
 import { z } from "zod";
 
+import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import type { BotQueuedMessages } from "../../../packages/shared/wire.ts";
 import type { DeviceLink, RawHandler } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { pushedFrame } from "../mobile/pushed-to.ts";
 import { LINK_PERSON_HEADER } from "../request-auth.ts";
 
 export const OWN_ONLY_HEADER = "x-dusk-own-only";
@@ -18,9 +20,10 @@ export const appRequest = linkRoute("app-request",
   z.object({ status: z.number().int(), type: z.string(), body: z.string() }));
 
 const frame = z.object({ n: z.number().int(), payload: z.record(z.string(), z.unknown()) });
+const unheardNotification = z.object({ notification: z.custom<NotificationLogEntry>(), pushedTo: z.array(z.string()).optional() });
 export const appEvents = linkRoute("app-events",
-  z.object({ stream: z.string().nullable(), after: z.number().int(), waitMs: z.number().int().min(0).max(20_000) }),
-  z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame) }));
+  z.object({ stream: z.string().nullable(), after: z.number().int(), waitMs: z.number().int().min(0).max(20_000), heardUntil: z.number().optional() }),
+  z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame), heardUntil: z.number().optional(), unheard: z.array(unheardNotification).optional() }));
 
 export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
 export const MOVES_WHOLE_BOTS = "moves-all-places-of-bots";
@@ -107,6 +110,12 @@ export function ownRequest(own: Loopback, input: z.output<typeof appRequest.inpu
   });
 }
 
+async function unreadNotifications(own: Loopback, after: number, until: number): Promise<z.input<typeof unheardNotification>[]> {
+  const answer = await ownRequest(own, { method: "GET", path: "/api/notifications" });
+  const { notifications } = JSON.parse(Buffer.from(answer.body, "base64").toString("utf8")) as { notifications: NotificationLogEntry[] };
+  return notifications.filter(({ read, at }) => !read && at > after && at <= until).reverse().map((notification) => ({ notification, ...pushedFrame(notification) }));
+}
+
 function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
   const stream = randomUUID();
   const frames: z.output<typeof frame>[] = [];
@@ -154,12 +163,16 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
     }
   }, IDLE_CLOSE_MS).unref();
 
-  return async ({ stream: theirs, after, waitMs }: z.output<typeof appEvents.input>): Promise<z.input<typeof appEvents.output>> => {
+  return async ({ stream: theirs, after, waitMs, heardUntil }: z.output<typeof appEvents.input>): Promise<z.input<typeof appEvents.output>> => {
     lastPoll = Date.now();
     const reset = theirs !== stream || !open || (frames.length > 0 && frames[0]!.n > after + 1);
     if (!open) opening = connect();
     await opening;
-    if (reset) return { stream, reset: true, last: next, frames: [] };
+    if (reset) {
+      const last = next;
+      const now = Date.now();
+      return { stream, reset: true, last, frames: [], heardUntil: now, unheard: heardUntil === undefined ? [] : await unreadNotifications(own, heardUntil, now) };
+    }
     if (next <= after) {
       await new Promise<void>((resolve) => {
         const wake = () => { waiting.delete(wake); clearTimeout(timer); resolve(); };
@@ -167,7 +180,7 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
         waiting.add(wake);
       });
     }
-    return { stream, reset: false, last: next, frames: frames.filter((entry) => entry.n > after) };
+    return { stream, reset: false, last: next, frames: frames.filter((entry) => entry.n > after), heardUntil: Date.now() };
   };
 }
 
