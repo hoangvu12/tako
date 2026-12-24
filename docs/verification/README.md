@@ -163,10 +163,6 @@ reads the recorded steps back through the server.
 The [Local VM resume fixture](local-vm-resume.md) checks idle stop, restart
 recovery, guarded resume and the stopped-to-ready Computer panel flow.
 
-The [local computer launch regression](local-computer-launch.md) starts the
-host CUA gate through real Electron in a disposable home, without opening the
-desktop app or controlling the user's computer.
-
 The [bot desktop interaction fixture](bot-desktop-interaction.md) exercises real CUA input and the app's structured browser tools in fresh network-none Linux desktops, with independent HTTP receipts and an accessibility flag comparison.
 
 The [remote desktop viewer fixture](desktop-viewer.md) checks the bundled

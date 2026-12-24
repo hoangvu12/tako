@@ -58,9 +58,7 @@ For Ubuntu installation and real desktop checks, see [`docs/linux-desktop.md`](l
 
 Ubuntu release packages must come from the manual **Package Ubuntu** workflow on an exact release commit or tag,
 not from a developer workstation. The Ubuntu 24.04 runner builds and verifies both formats, launches the unpacked
-app and AppImage, routes `click` and `type_text` through the overlay-free bundled Cua runtime on Xorg, runs the
-fail-closed Wayland CUA smoke,
-and produces one release artifact containing:
+app and AppImage on Xorg and simulated Wayland, and produces one release artifact containing:
 
 - the versioned `.deb` and AppImage;
 - stable `DuskBot-amd64.deb` and `DuskBot.AppImage` copies used by the latest-download links;
@@ -219,27 +217,9 @@ with everything.
 - The harness (`apps/server/`) must stay portable Node. Anything macOS-only (TCC, Swift helpers,
   `~/Library` paths) belongs in `apps/desktop/` behind a `process.platform === "darwin"` gate.
 - Renderer code must consume the desktop capability contract rather than infer support from Electron,
-  the user agent, or the presence of a preload bridge. Screen preview, dictation, and local control are
-  independent capabilities.
-- Test Ubuntu platform claims on a real GNOME session. Xvfb proves packaging and fake-driver orchestration, not
-  Wayland portal behavior or real CUA inspection/input delivery.
-- Linux local control is enabled only on GNOME/Xorg after explicit opt-in. The owned daemon must start with
-  `--no-overlay`: the decorative full-screen Cua cursor surface is not part of the product contract and must never
-  sit between the person and their desktop. GNOME/Wayland must clear a legacy durable opt-in, report
-  `linux-wayland-seat-safety-blocked`, and never start Cua until it independently passes the real-seat matrix in
-  #345. Xvfb proves the overlay-free arguments, lifecycle, and input routing; it does not waive real-seat evidence.
-  An unrelated app must remain clickable/typeable before any approved action. Global opt-in plus per-bot
-  **This computer** remains mandatory; Linux Auto, full-auto/bypass modes, remembered grants, and cloud approvals
-  must never authorize the user's desktop.
-- Keep CUA discovery shell-free and pin accepted archive, inner-file, manifest, and driver contracts. Packaged Linux
-  builds must prefer their reviewed outside-ASAR runtime and fail closed instead of executing ambient PATH code;
-  source/dev builds may use the validated explicit/user-local paths. Never add a runtime downloader/self-updater or
-  silently install GNOME extensions. GNOME/Wayland readiness must require its exact compositor/helper/portal health
-  contract; never infer it from `WAYLAND_DISPLAY` or XWayland.
-- Native release changes must update the checked-in Cua license report/SBOM, preserve MIT/OFL/MPL notices, pass the
-  malicious-archive tests, and prove identical hashes in `linux-unpacked`, `.deb`, and AppImage artifacts. AppImage
-  must additionally prove post-copy hashing in its private `0700` execution stage; never weaken the general path
-  validator to accept a root-owned group-writable SquashFS path when its toolchain emits `0775` rather than `0755`.
+  the user agent, or the presence of a preload bridge. Read each capability on its own.
+- Test Ubuntu platform claims on a real GNOME session. Xvfb proves packaging and startup, not Wayland portal behavior
+  or real input.
 - **Never build command strings for a shell.** No `shell: true`, no spawning through `cmd.exe` with
   quoted strings — model names, personas, and MCP config JSON travel through argv, and cmd.exe
   metacharacter expansion is a real injection class. On Windows, resolve `.cmd` shims to their JS
@@ -284,7 +264,7 @@ changes select broader tests and smokes.
 - **typecheck + lint** — the static job always runs the checks above, and adds typecheck, Electron syntax checks, and a production UI build when selected. It runs before the dependent jobs.
 - **vitest (os, part)**: full platform suites use eight Linux or Windows shards and four macOS shards; subset jobs have their own file lists and shard counts. Windows jobs run on PRs whose changes can affect Windows or carry the `windows` label. macOS Vitest shards run in the nightly/manual full lane. Files run serially within each shard, balanced by recorded platform time. Use the [reproduction steps](ci.md#vitest-shards) for the failing job.
 - **packaged server smoke (os)** — when selected, the server bundle is copied out of the repo and started with no `node_modules` in reach.
-- **Windows CUA host smoke**, **macOS smokes (packaged server + Electron)** — when selected, real Electron utility processes run against disposable homes; never the live app.
+- **macOS smokes (packaged server + Electron)** — when selected, real Electron utility processes run against disposable homes; never the live app.
 - **CI** — the required aggregate gate checks that selected jobs passed and unselected jobs were skipped. Its log names any failing dependency.
 
 For eligible owner runs on a CI VM, the static job also runs the selected Linux
