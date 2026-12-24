@@ -5,6 +5,7 @@ import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
 
 export type ComputerRefusal = "ask" | "never" | "stopped" | ComputerUnavailable;
+type ComputerTrouble = Exclude<ComputerRefusal, "ask" | "never">;
 
 export interface DeviceCall {
   chat: string;
@@ -30,6 +31,8 @@ export interface DeviceComputersDeps {
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
+  /** Tells the person why the computer can't be used, once per turn and reason. */
+  trouble(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
   waitMs?: number;
 }
 
@@ -55,6 +58,7 @@ interface OpenTurn {
   computer: ComputerQuestion;
   asking?: Promise<string | null>;
   watch?: ComputerInUse["watch"];
+  troubles: Set<ComputerTrouble>;
 }
 
 export function createDeviceComputers(deps: DeviceComputersDeps) {
@@ -70,6 +74,15 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     if (entry.watch === watch) return;
     entry.watch = watch;
     deps.changed(entry.turn, { ...entry.computer, watch });
+  }
+
+  function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
+    if (refusal === "ask") return refuse(STILL_ASKING);
+    if (refusal !== "never" && !entry.troubles.has(refusal)) {
+      entry.troubles.add(refusal);
+      deps.trouble(entry.turn, entry.computer.name, refusal);
+    }
+    return refuse(inWords(refusal, entry.computer.name));
   }
 
   /** A yes is used up once the device has it: whoever takes it back there later is asked again. A no counts for the turn. */
@@ -101,14 +114,14 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       if (no) return refuse(no);
       answer = await deps.control.call(computer.deviceId, asked, signal);
     }
-    if ("refused" in answer) return refuse(answer.refused === "ask" ? STILL_ASKING : inWords(answer.refused, computer.name));
+    if ("refused" in answer) return refused(entry, answer.refused);
     noteUse(entry, name);
     return answer;
   }
 
   return {
     open(turn: ComputerTurn, deviceId: string): void {
-      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) } });
+      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set() });
     },
     target(turn: ComputerTurn): ComputerTarget | null {
       const entry = of(turn);

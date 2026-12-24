@@ -77,6 +77,7 @@ async function call(computer: Computer, tool: { name: string; arguments: object 
 }
 const done = { text: '{"ok":true,"data":{}}', failed: false };
 const refused = (text: string) => ({ text, failed: true });
+const threadOf = async (bot: Bot): Promise<WireMessage[]> => (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages;
 const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
 
 beforeAll(async () => {
@@ -185,8 +186,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await answerYourComputer(home.url, bot.threadId);
     await click;
     expect(await attach(report)).toMatchObject({ name: "Báo cáo 100%.txt" });
-    const { messages } = (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body as { messages: WireMessage[] };
-    const [sent] = messages.flatMap(({ attachments = [] }) => attachments);
+    const [sent] = (await threadOf(bot)).flatMap(({ attachments = [] }) => attachments);
     expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
     expect((await attach(older)).error).toContain("was not saved during this turn");
     expect((await attach(hidden)).error).toContain("files in hidden folders");
@@ -215,6 +215,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const computer = await turn(bot, "Close the window");
     writeFileSync(app(desk, "locked"), "");
     expect(await call(computer, CLICK)).toEqual(refused("desktop-d is locked, so nothing ran."));
+    expect((await threadOf(bot)).map(({ event }) => event).filter(Boolean)).toEqual([{ kind: "computer", state: "locked", name: "desktop-d" }]);
     expect((await api(home, "GET", `computer-use/${desk.id}`)).body.unavailable).toBe("locked");
     rmSync(app(desk, "locked"));
     await endTurn(bot);

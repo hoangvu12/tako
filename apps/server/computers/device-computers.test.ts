@@ -12,6 +12,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
   const ran: DeviceCall[] = [];
   const told: unknown[] = [];
   const over: unknown[] = [];
+  const troubles: string[] = [];
   let may: ComputerMay | "chat" = "ask";
   let refusal: ComputerRefusal | null = null;
   let questions = 0;
@@ -34,11 +35,12 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
       return said ? Promise.resolve(said) : new Promise((resolve) => { answer = resolve; });
     },
     changed: (_turn, using) => { told.push(using); },
+    trouble: ({ threadId }, computer, trouble) => { troubles.push(`${threadId}: ${computer} ${trouble}`); },
     waitMs,
   });
   computers.open(TURN, "pc");
   return {
-    computers, ran, told, over,
+    computers, ran, told, over, troubles,
     questions: () => questions,
     answer: (said: ComputerAnswer) => answer(said),
     set: (next: ComputerMay) => { may = next; },
@@ -88,6 +90,26 @@ describe("a bot on one of the person's own computers", () => {
     expect(await pc.use()).toMatchObject({ isError: true, endsScript: true });
     expect(textOf(await pc.use())).toContain("The person stopped you on Studio PC");
     expect(pc.questions()).toBe(0);
+  });
+
+  it("tells the person each reason once in a turn, and again in the next", async () => {
+    const pc = studioPc([]);
+    for (const refusal of ["offline", "offline", "locked", "offline"] as const) {
+      pc.refuse(refusal);
+      await pc.use();
+    }
+    expect(pc.troubles).toEqual(["chat: Studio PC offline", "chat: Studio PC locked"]);
+    pc.computers.open(TURN, "pc");
+    await pc.use();
+    expect(pc.troubles).toHaveLength(3);
+  });
+
+  it("tells the person nothing about their own no", async () => {
+    const pc = studioPc(["deny"]);
+    await pc.use();
+    pc.refuse("never");
+    await pc.use();
+    expect(pc.troubles).toEqual([]);
   });
 
   it("shows the bot's own tab until it uses an app, and nothing once the turn is over", async () => {
