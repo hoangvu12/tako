@@ -17,7 +17,6 @@ function harness(over: Partial<FillLoginTurnDeps> & { at?: Surface | null } = {}
     current: (b) => b,
     builtInBrowserOn: () => true,
     browserSelectable: () => true,
-    myChrome: () => false,
     claim: () => true,
     withSecretInput: (_session, _spec, fill) => fill(),
     logins: { sitesFor: async () => [BANK], candidates: async () => [], markUsed: async () => {} },

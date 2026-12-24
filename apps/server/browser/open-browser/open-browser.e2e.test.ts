@@ -83,7 +83,7 @@ async function api(method: string, path: string, body?: unknown): Promise<{ stat
 }
 
 async function signIn(): Promise<Record<string, string>> {
-  const { code } = (await api("POST", "auth/pairing", { label: "The person", scopes: ["admin"] })).body;
+  const { code } = (await api("POST", "auth/pairing", { label: "The person", scopes: ["admin", "client"] })).body;
   return { authorization: `Bearer ${(await api("POST", "auth/pair", { code, label: "The person" })).body.token}` };
 }
 
