@@ -435,8 +435,8 @@ export class BrowserRuntime {
     return outcome;
   }
 
-  /** agent-browser runs one command at a time, and a frame behind a stuck action stays queued past its own timeout (0.37.0:
-   * 27 frames during a 120 s stuck click kept it busy two more minutes), so frames are skipped while an action runs. */
+  /** agent-browser runs one command at a time, and a frame behind a stuck action stays queued past its own timeout
+   * (27 frames during a 120 s stuck click kept it busy two more minutes), so frames are skipped while an action runs. */
   async previewFrame<T>(session: string, capture: () => Promise<T>): Promise<T> {
     if (this.gate(session).agents > 0 || this.lanes.held(session)) throw new Error("The browser is busy with an agent action.");
     const phases: Partial<BrowserTiming> = {};
@@ -580,7 +580,6 @@ export class BrowserRuntime {
         const stepsStarted = performance.now();
         const stepState = call ? await this.steps!.before(call) : null;
         phases.stepsMs = performance.now() - stepsStarted;
-        // Read with eval, not a snapshot: agent-browser's snapshot renumbers every @eN ref the model holds.
         const observePage = async (): Promise<PageState | null> => {
           if (followUpMs() <= 0) return null;
           const observeStarted = performance.now();
@@ -818,7 +817,7 @@ export class BrowserRuntime {
     gate.lostCall = call;
   }
 
-  /** agent-browser runs one command per session even across connections (0.37.0), so a read that answers proves the lost call
+  /** agent-browser runs one command per session even across connections, so a read that answers proves the lost call
    * ended; it is never replayed. Resolves to the page URL, or null while the engine still does not answer. */
   private recoverAfterLoss(session: string, spec: BrowserSpawnSpec): Promise<string | null> {
     let check = this.recoveries.get(session);
@@ -1124,9 +1123,16 @@ export class BrowserRuntime {
   }
 }
 
+/** agent-browser's own dialog tools would be a second way to answer a page's question, and its saved flows are files no
+ * person or other bot sees. */
+const NOT_OFFERED = /^agent_browser_(?:dialog|flow)_/u;
+
 function withDuskTools(result: unknown): unknown {
   if (!result || typeof result !== "object" || !Array.isArray((result as { tools?: unknown }).tools)) return result;
   const own = [...RELAYED_TOOL_SPECS, AGENT_BROWSER_BATCH_SPEC, BROWSER_RESTART_TOOL_SPEC];
-  const tools = ((result as { tools: unknown[] }).tools).filter((tool) => !own.some((spec) => spec.name === (tool as { name?: unknown } | null)?.name));
+  const tools = ((result as { tools: unknown[] }).tools).filter((tool) => {
+    const name = String((tool as { name?: unknown } | null)?.name);
+    return !NOT_OFFERED.test(name) && !own.some((spec) => spec.name === name);
+  });
   return { ...result, tools: [...tools, ...own] };
 }

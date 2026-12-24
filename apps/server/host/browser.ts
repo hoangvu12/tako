@@ -82,7 +82,7 @@ export interface BrowserHostDeps {
 
 type Spec = { command: string; args?: readonly string[]; env: Record<string, string> };
 
-/** agent-browser 0.37 pictures only its active tab, so each tab is brought to the front in turn; the browser is closing. */
+/** agent-browser 0.45.1 pictures only its active tab, so each tab is brought to the front in turn; the browser is closing. */
 async function agentBrowserTabs(session: string, spec: { command: string; env: Record<string, string | undefined> }): Promise<ClosingTab[]> {
   const env = browserRuntimeEnv({ ...spec.env, AGENT_BROWSER_SESSION: session });
   const listed = await within(inRunningBrowser(spec.command, env, ["tab"], 5_000), 6_000);

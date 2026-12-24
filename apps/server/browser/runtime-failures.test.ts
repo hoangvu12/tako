@@ -1,5 +1,5 @@
 // Browser calls that failed in real use on the agent-browser engine, against a fake engine that answers as
-// agent-browser 0.37.0 did in a headless Chrome.
+// agent-browser 0.45.1 did in a headless Chrome.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +28,8 @@ lines.on('line', (line) => {
   }
   else if (m.params.name === 'agent_browser_click' && args.selector === '@e9') result = text('Unknown ref: e9', true);
   else if (m.params.name === 'agent_browser_click' && args.selector === '@e2') result = text('Could not locate element with role=button name=Next', true);
+  else if (m.params.name === 'agent_browser_click' && args.selector === '@e3') result = text('Ref @e3 is from a document that is no longer loaded (the page navigated or the frame was removed). Take a new snapshot and use a fresh ref.', true);
+  else if (m.params.name === 'agent_browser_click' && args.selector === '@e4') result = text('Stale ref for role=button name=Next cannot be recovered: several elements now match. Run snapshot again and use a fresh ref.', true);
   else if (m.params.name === 'agent_browser_click' && args.selector.startsWith('#') && !shown.has(args.selector)) result = text('Element not found: ' + args.selector + '. Verify the selector, role, or name is correct and the element exists in the DOM.', true);
   else if (m.params.name === 'agent_browser_click') { clicks += 1; result = text(JSON.stringify({ data: { clicked: args.selector }, error: null, success: true })); }
   else if (m.params.name === 'agent_browser_snapshot') result = text('- button "Ready" [ref=e1]\\n- link "Home" [ref=e2]');
@@ -95,7 +97,7 @@ describe("an element the page shows a moment later", () => {
 });
 
 describe("a ref from a snapshot the page moved on from", () => {
-  it.each([["e9", "Unknown ref"], ["e2", "a ref whose element is gone"]])("%s (%s) answers with the page's fresh refs", async (ref) => {
+  it.each([["e9", "Unknown ref"], ["e2", "a ref whose element is gone"], ["e3", "a ref of the page before"], ["e4", "a ref several elements match now"]])("%s (%s) answers with the page's fresh refs", async (ref) => {
     const { call } = engine();
     const stale = await call("agent_browser_click", { ref });
     expect(stale.isError).toBe(true);

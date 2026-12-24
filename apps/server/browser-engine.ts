@@ -22,7 +22,6 @@ import { anyChrome, chromeHost, legacyBrowserFound, resolveChromePlan, type Chro
 import {
   AGENT_BROWSER_VERSION,
   agentBrowserReleaseUrl,
-  agentBrowserReleaseVersion,
   resolveAgentBrowserReleaseAsset,
   type AgentBrowserReleaseAsset,
 } from "./browser-engine-release.ts";
@@ -44,7 +43,7 @@ export function browserProfilesRoot(dataDir = DATA_DIR): string {
   return join(dataDir, PROFILES_DIR);
 }
 
-/** A saved session's own Chrome profile, kept between launches: agent-browser 0.37 otherwise starts each Chrome on a new
+/** A saved session's own Chrome profile, kept between launches: agent-browser 0.45.1 otherwise starts each Chrome on a new
  * temporary profile that keeps only the cookies its restore file carries, never IndexedDB. */
 export function browserProfileDirectory(session: string, dataDir = DATA_DIR): string {
   if (!/^[A-Za-z0-9_.-]{1,96}$/.test(session)) throw new Error("Invalid browser session.");
@@ -196,7 +195,7 @@ export async function inRunningBrowser(binaryPath: string, env: NodeJS.ProcessEn
   throw new Error("The browser did not answer. Try again when the bot has finished.");
 }
 
-/** Where agent-browser 0.36/0.37 keeps a running daemon's `<session>.pid` and `<session>.stream` (deleted on exit):
+/** Where agent-browser 0.45.1 keeps a running daemon's `<session>.pid` and `<session>.stream` (deleted on exit):
  * AGENT_BROWSER_SOCKET_DIR, else `$XDG_RUNTIME_DIR/agent-browser` or `~/.agent-browser`, plus `namespaces/<name>/run`. */
 export function browserDaemonFile(env: NodeJS.ProcessEnv, suffix: ".pid" | ".stream"): string {
   const session = env.AGENT_BROWSER_SESSION ?? "";
@@ -214,7 +213,7 @@ function portInFile(path: string): number[] {
   } catch { return []; }
 }
 
-/** The stream servers of this machine's agent-browser daemons: agent-browser 0.37 upgrades a WebSocket from any origin. */
+/** The stream servers of this machine's agent-browser daemons, each of which runs its session's commands. */
 export function agentBrowserStreamPorts(env: NodeJS.ProcessEnv = browserRuntimeEnv({ AGENT_BROWSER_SESSION: "dusk" })): number[] {
   const directory = dirname(browserDaemonFile(env, ".stream"));
   try { return readdirSync(directory).filter((name) => name.endsWith(".stream")).flatMap((name) => portInFile(join(directory, name))); }
@@ -301,7 +300,7 @@ const runVersion: AgentBrowserVersionRunner = (binaryPath) => new Promise((resol
 });
 
 /** Status is read on request paths, so it never spawns or waits: it starts a probe and answers from the cache. */
-const probedVersions = new Map<string, { mtimeMs: number; version?: string | null; pending?: Promise<string | null> }>();
+const probedVersions = new Map<string, { mtimeMs: number; version?: string | null }>();
 const warnedBrowserVersions = new Set<string>();
 
 function versionWarning(version: string): string | undefined {
@@ -321,22 +320,16 @@ export function cachedAgentBrowserVersion(binaryPath: string, run: AgentBrowserV
   catch { return null; }
   const cached = probedVersions.get(binaryPath);
   if (cached && cached.mtimeMs === mtimeMs) return cached.version;
-  const entry: { mtimeMs: number; version?: string | null; pending?: Promise<string | null> } = { mtimeMs };
+  const entry: { mtimeMs: number; version?: string | null } = { mtimeMs };
   probedVersions.set(binaryPath, entry);
-  entry.pending = run(binaryPath)
+  void run(binaryPath)
     .then((output) => output.match(/\d+\.\d+\.\d+(?:-[\w.]+)?/)?.[0] ?? null, () => null)
     .then((version) => {
       entry.version = version;
-      delete entry.pending;
       const shown = version ?? "unknown";
       if (probedVersions.get(binaryPath) === entry) warnVersionOnce(binaryPath, shown, versionWarning(shown));
-      return version;
     });
   return undefined;
-}
-
-export function pendingAgentBrowserVersionProbe(binaryPath: string): Promise<string | null> | undefined {
-  return probedVersions.get(binaryPath)?.pending;
 }
 
 function executableName(platform: NodeJS.Platform = process.platform): string {
@@ -349,8 +342,7 @@ export function isMusl(platform: NodeJS.Platform = process.platform, exists: (p:
 }
 
 export function pinnedBinaryPath(dataDir = DATA_DIR, platform: NodeJS.Platform = process.platform, arch: string = process.arch): string {
-  const version = agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset(platform, arch));
-  return join(dataDir, ENGINE_DIR, version, executableName(platform));
+  return join(dataDir, ENGINE_DIR, AGENT_BROWSER_VERSION, executableName(platform));
 }
 
 function onPath(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, exists: (p: string) => boolean): string | null {
@@ -445,7 +437,7 @@ export async function installAgentBrowserBinary(options: {
   const directory = join(destination, "..");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const url = agentBrowserReleaseUrl(asset);
-  options.log?.(`downloading agent-browser ${agentBrowserReleaseVersion(asset)} (${Math.round(asset.bytes / 1024 / 1024)} MB, digest pinned)`);
+  options.log?.(`downloading agent-browser ${AGENT_BROWSER_VERSION} (${Math.round(asset.bytes / 1024 / 1024)} MB, digest pinned)`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
   timer.unref?.();
@@ -544,8 +536,7 @@ export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = 
   });
 }
 
-/** agent-browser 0.37's `install` exits at once on Linux ARM64 ("Chrome for Testing does not provide Linux ARM64 builds",
- * no longer true), so dusk bot installs the libraries and its pinned Chrome for Testing itself, where the launcher looks. */
+/** On Linux ARM64 dusk bot installs the libraries and its pinned Chrome for Testing itself, where the launcher looks. */
 async function ensureLinuxArmChrome(binaryPath: string, options: EnsureChromeOptions): Promise<void> {
   const log = options.log ?? (() => {});
   const dataDir = options.dataDir ?? DATA_DIR;
@@ -597,10 +588,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
   if (binaryPath) {
     const platform = options.platform ?? process.platform;
     const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform, options.arch);
-    if (managed) {
-      const version = agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset(platform, options.arch));
-      return { kind: "ready", binaryPath, version, managed };
-    }
+    if (managed) return { kind: "ready", binaryPath, version: AGENT_BROWSER_VERSION, managed };
     const actual = options.versionOf ? options.versionOf(binaryPath) : cachedAgentBrowserVersion(binaryPath);
     if (actual === undefined) return { kind: "ready", binaryPath, version: "unknown", managed };
     const version = actual ?? "unknown";
@@ -624,7 +612,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
 
 const PROFILE_CACHE_ARG = `--disk-cache-size=${64 * 1024 * 1024}`;
 
-/** agent-browser 0.37 relaunches a running Chrome without a word when a command's launch settings differ, so every
+/** agent-browser 0.45.1 relaunches a running Chrome when a command's launch settings differ, so every
  * command for a session must carry these same ones. Chrome fails every connection through port 0. */
 function agentBrowserEgressEnv(env: Record<string, string>, port: number, platform: NodeJS.Platform): Record<string, string> {
   const gate = gateChromeSettings(port, platform);
@@ -660,6 +648,8 @@ export function agentBrowserIntegration(input: {
     AGENT_BROWSER_SESSION: input.session,
     // agent-browser's MCP server runs child CLI commands without its own global flags, so these go through the env.
     AGENT_BROWSER_NO_WEBMCP: "1",
+    // Its check for a newer Chrome asks a website and adds advice to a bot's answer that only the person could follow.
+    AGENT_BROWSER_NO_VERSION_CHECK: "1",
     AGENT_BROWSER_ENCRYPTION_KEY: input.encryptionKey,
     // A user's native agent-browser config must not inject a shared Chrome profile or another saved-state path.
     AGENT_BROWSER_CONFIG: managedBrowserConfigPath(browserRuntimeEnv({

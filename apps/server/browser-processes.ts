@@ -1,4 +1,4 @@
-// agent-browser 0.37 starts each daemon in a session of its own (setsid) and each Chrome in its own process group, so neither
+// agent-browser 0.45.1 starts each daemon in a session of its own (setsid) and each Chrome in its own process group, so neither
 // stops with the server, and a killed daemon leaves its Chrome running, re-parented to init. Every process is recorded with
 // its start time, so a pid the system has since given to another program is never signalled.
 import { execFile } from "node:child_process";

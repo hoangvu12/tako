@@ -13,7 +13,8 @@ const snapshotTool = {
       session: { type: "string" }, namespace: { type: "string" }, extraArgs: { type: "array" }, caCert: { type: "string" }, clearCaCert: { type: "boolean" },
       allowedDomains: { type: "array" }, headed: { type: "boolean" }, idleTimeout: { type: "string" }, timeoutMs: { type: "integer" }, restore: { type: "boolean" },
       restoreCheckFn: { type: "string" }, restoreCheckText: { type: "string" }, restoreCheckUrl: { type: "string" }, restoreSave: { type: "string" },
-      all: { type: "boolean" }, path: { type: "string" }, screenshotDir: { type: "string" }, webgpu: { type: "boolean" }, webmcp: { type: "boolean" },
+      all: { type: "boolean" }, capture: { type: "array" }, delta: { type: "boolean" }, full: { type: "boolean" }, observe: { type: "boolean" },
+      relaunch: { type: "boolean" }, smoothScrolling: { type: "boolean" }, useSystemCa: { type: "boolean" }, path: { type: "string" }, screenshotDir: { type: "string" }, webgpu: { type: "boolean" }, webmcp: { type: "boolean" },
     },
     required: ["session", "interactive"],
   },
@@ -85,7 +86,7 @@ describe("browser tool shaping", () => {
   });
 
   it("names only tools the pinned engine advertises", () => {
-    // `agent-browser mcp --tools core` on the pinned 0.37.0 plus dusk bot's own tools: guidance naming a tool the engine does not list costs a failed call.
+    // `agent-browser mcp --tools core` on the pinned 0.45.1, without its dialog and flow tools, plus dusk bot's own: guidance naming a tool the engine does not list costs a failed call.
     const advertised = new Set([
       "agent_browser_tools_profiles", "agent_browser_open", "agent_browser_read", "agent_browser_snapshot", "agent_browser_click",
       "agent_browser_fill", "agent_browser_type", "agent_browser_press", "agent_browser_check", "agent_browser_uncheck",
@@ -131,6 +132,8 @@ describe("browser tool shaping", () => {
     for (const text of ["- button \"Say hello\" [ref=e5]", "Element not found", "{\"data\":{\"title\":\"x\"}}"]) expect(withoutLifecycle(text)).toBe(text);
     const shaped = shapeBrowserToolResult({ content: [{ type: "text", text: action(false) }] }) as { content: Array<{ text: string }> };
     expect(shaped.content[0].text).not.toContain("lifecycle");
+    const warned = action(false).replace('"success": true', '"success": true,\n  "warning": "the field is empty"') + "\n\nwarning: the field is empty";
+    expect(withoutLifecycle(warned)).toBe('{"data":{"filled":"@e4"},"error":null,"success":true}\n\nwarning: the field is empty');
   });
 
   it("reads the page state eval returns as a JSON string", () => {

@@ -1,5 +1,5 @@
-// Chrome's Linux system libraries, for hosts where `agent-browser install --with-deps` installs none: on Linux ARM64 it
-// exits before reaching them. The package lists follow agent-browser 0.37's (Apache 2.0); unzip unpacks dusk bot's download.
+// Chrome's Linux system libraries, for the Chrome dusk bot downloads itself on Linux ARM64. The package lists follow
+// agent-browser 0.45.1's (Apache 2.0); unzip unpacks dusk bot's download.
 import { spawn } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { delimiter, join } from "node:path";

@@ -154,7 +154,7 @@ describe("CI path scope", () => {
     [], [""], ["docs/../server/file.md"], ["./src/App.tsx"],
     [".github/workflows/ci.yml"], ["scripts/ci-scope.mjs"], ["scripts/testing/host-e2e.ts"], [".gitattributes"],
     ["package.json"], ["pnpm-lock.yaml"], ["pnpm-workspace.yaml"], ["tsconfig.json"], ["vite.config.ts"], [".oxlintrc.json"],
-    ["third_party/browser/agent-browser-windows-stdio.patch"], ["scripts/testing/ci-retry-runner.ts"], ["unknown/file"], ["apps/web/src/App.tsx", "package.json"],
+    ["third_party/browser/LICENSE-axe-core.txt"], ["scripts/testing/ci-retry-runner.ts"], ["unknown/file"], ["apps/web/src/App.tsx", "package.json"],
   ])("runs everything for %j", (...files) => {
     expect(selectCiScope(files)).toEqual(FULL_SCOPE);
   });
@@ -312,7 +312,7 @@ describe("Windows on a pull request", () => {
     "apps/desktop/main.mjs", "build/installer.nsh", "build/electron-builder.yml", "scripts/build-cua-win.mjs",
     "scripts/smoke-cua-win-embedded.mjs", "apps/server/win32-paths.ts", "apps/server/shell/windows.ts", "apps/server/foo.win32.test.ts",
     ".github/workflows/package-win.yml", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".gitattributes", "apps/web/vite.config.ts",
-    "third_party/browser/agent-browser-windows-stdio.patch", ".github/workflows/ci.yml", "scripts/ci-scope.mjs",
+    "third_party/browser/LICENSE-axe-core.txt", ".github/workflows/ci.yml", "scripts/ci-scope.mjs",
     "scripts/testing/host-e2e.ts", "scripts/testing/vitest-shard-weights.json", "apps/server/testing/host-timeout.ts",
     "scripts/prepare-cloudflared.mjs", "scripts/after-pack.mjs", ...Object.keys(HOST_E2E),
   ])("runs for %s", (file) => {

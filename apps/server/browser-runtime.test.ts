@@ -259,7 +259,7 @@ lines.on('line', line => {
   let result;
   if (m.method === 'tools/call' && process.env.CALL_LOG) fs.appendFileSync(process.env.CALL_LOG, m.params.name + '\\n');
   if (m.method === 'initialize') result = { protocolVersion:'2024-11-05',capabilities:{tools:{}} };
-  else if (m.method === 'tools/list') result = { tools:[{name:'echo'}],pid:process.pid,initialized };
+  else if (m.method === 'tools/list') result = { tools:[{name:'echo'},{name:'agent_browser_dialog_accept'},{name:'agent_browser_flow_save'}],pid:process.pid,initialized };
   // BUSY_FILE models agent-browser's one daemon per session, shared by every
   // MCP process: a hung command keeps it busy, and a read waits behind it.
   else if (m.params.name === 'hang') { if (process.env.BUSY_FILE) fs.writeFileSync(process.env.BUSY_FILE, 'busy'); return; }
