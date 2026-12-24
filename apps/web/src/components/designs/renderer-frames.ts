@@ -2,6 +2,7 @@ import type { CanvasKit, Image, Surface } from "canvaskit-wasm";
 import type { Design } from "../../../../../packages/shared/design/design";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { DesignRenderer, DesignView, RendererOptions } from "./renderer";
+import type { PixelWidth } from "./renderer-files";
 import type { PlaceNodes } from "./renderer-layouts";
 import { areaShown, touch, type PixelSize, type Place } from "./renderer-place";
 import { createScreens } from "./renderer-screens";
@@ -60,7 +61,7 @@ export interface Frames extends Omit<DesignRenderer, "parts"> {
 export interface FrameNeeds extends RendererOptions {
   placeNodes: PlaceNodes;
   imageOf(file: string, pixelWidth: number): Image | undefined;
-  onImages(botId: string, pixelWidths: ReadonlyMap<string, number>, isMoving: boolean): void;
+  onImages(botId: string, pixelWidths: ReadonlyMap<string, PixelWidth>, isMoving: boolean): void;
 }
 
 export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, { onImages, onScreenBoxesChanged, ...drawing }: FrameNeeds): Frames {
@@ -128,7 +129,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
       }
     }
     was = { isZooming, showsTiles };
-    onImages(design.botId, screens.imagesAt(scale, area), isMoving);
+    onImages(design.botId, screens.imagePixelWidthsAt(scale, area), isMoving);
     while (isComplete && !screens.areDone(smallPixels) && haveTime()) screens.drawNext(surface, smallPixels);
     return { isNew, isDone: isComplete && !showsTiles && screens.areDone(smallPixels) };
   }

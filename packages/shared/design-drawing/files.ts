@@ -16,8 +16,7 @@ export function filesOf(node: DesignNode): string[] {
 
 export interface DrawingFiles {
   fonts: TypefaceFontProvider;
-  /** `width`: how wide the image has to be to look sharp where it is drawn, before the canvas scales it. */
-  image(file: string, width: number): Image | undefined;
+  image(file: string, unscaledSharpWidth: number): Image | undefined;
   has(file: string): boolean;
   add(file: string, bytes: Uint8Array): void;
   dropImagesExcept(files: ReadonlySet<string>): void;

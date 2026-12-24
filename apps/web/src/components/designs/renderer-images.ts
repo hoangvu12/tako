@@ -40,8 +40,7 @@ export function createImageSizer(): ImageSizer {
 
 const LEAST_PIXEL_WIDTH = 256;
 
-/** Images come in halves of their own size, so a small change of the zoom asks for no other one. */
-export const stepOver = (pixelWidth: number): number => Math.max(LEAST_PIXEL_WIDTH, 2 ** Math.ceil(Math.log2(pixelWidth)));
+export const widthToHold = (pixelWidth: number): number => Math.max(LEAST_PIXEL_WIDTH, 2 ** Math.ceil(Math.log2(pixelWidth)));
 
 export interface HeldImages extends HeldFiles<Uint8Array | SizedImage> {
   image(file: string, pixelWidth: number): Image | undefined;
@@ -52,14 +51,14 @@ export function createHeldFiles(CK: CanvasKit, files: DrawingFiles, onFont: () =
   const held = new Map<string, Array<{ image: Image; isWhole: boolean }>>();
 
   function nearest(file: string, pixelWidth: number) {
-    const sizes = held.get(file) ?? [], tooLarge = 2 * stepOver(pixelWidth);
+    const sizes = held.get(file) ?? [], tooLarge = 2 * widthToHold(pixelWidth);
     return sizes.findLast(({ image }) => image.width() < tooLarge) ?? sizes[0];
   }
 
   return {
     has: (file) => files.has(file) || held.has(file),
     isRightAt(file, pixelWidth) {
-      const step = stepOver(pixelWidth), size = nearest(file, pixelWidth), width = size?.image.width() ?? 0;
+      const step = widthToHold(pixelWidth), size = nearest(file, pixelWidth), width = size?.image.width() ?? 0;
       return files.has(file) || (width < 2 * step && (width >= step || Boolean(size?.isWhole)));
     },
     hold(file, content) {
