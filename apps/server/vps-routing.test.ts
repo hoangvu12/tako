@@ -403,7 +403,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       rmSync(hold, { force: true });
       for (const result of await Promise.all(retries)) {
         expect(result.status).toBe(200);
-        expect(result.body).toMatchObject({ format: "jpeg", png: expect.any(String) });
+        expect(result.body).toMatchObject({ format: "png", png: expect.any(String) });
       }
       expect(captures() - before).toBe(1);
 
