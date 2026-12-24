@@ -35,6 +35,7 @@ import { navigateThreadMenu } from "./BotProjects";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNeedsYou, usePinnedCircles, useUniversalPins, type SidebarDensity } from "@/lib/sidebar-preferences";
 import { busyOnRow } from "@/lib/bot-row";
+import { showsOwnPicture } from "../../../../packages/shared/bot-avatar";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import { stepKey } from "@/lib/sidebar-bot-drop";
@@ -245,7 +246,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
   const { unread } = useBotUnread(bot);
-  const rowMark: RowMark | null = waiting ? "waiting" : teammateWait && !working ? "teammate" : queued && !working ? "queued" : unread ? "unread" : null;
+  const rowMark: RowMark | null = waiting ? "waiting" : working && showsOwnPicture(bot) ? "working" : teammateWait && !working ? "teammate" : queued && !working ? "queued" : unread ? "unread" : null;
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const workingLabel = useWorkingLabel(bot, simpleRow && working);
   const slot = useShortcutSlot(bot.id, simpleRow && !renaming && !deleting);

@@ -76,6 +76,11 @@ export interface BotAvatarProfile {
   avatarCrop: BotAvatarCrop;
 }
 
+export function showsOwnPicture(value: BotAvatarProfileInput): boolean {
+  const { avatarUrl, avatarCrop } = botAvatarProfile(value);
+  return avatarUrl !== undefined && avatarCrop !== "mascot";
+}
+
 export function botAvatarProfile(value: BotAvatarProfileInput): BotAvatarProfile {
   const profile: BotAvatarProfile = {
     avatarCrop: botAvatarCropSchema.safeParse(value.avatarCrop).data ?? "mascot",

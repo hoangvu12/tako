@@ -1,4 +1,5 @@
 import type { NotificationLogEntry, NotifyPhoneState } from "../../../../packages/shared/notification";
+import { showsOwnPicture } from "../../../../packages/shared/bot-avatar";
 import { ownPhone, reportShown } from "@/lib/desktop-presence";
 import { readOnArrival, showNotification, withdrawNotifications } from "@/lib/notify";
 import type { Action, AppState } from "./store";
@@ -16,7 +17,8 @@ export function receiveNotification(
 ): void {
   const { id } = notification;
   const inView = () => threadInView(state(), notification.threadId);
-  showNotification(notification, (target) => openThread(dispatch, target, state()), state().bots.find((bot) => bot.id === notification.botId)?.avatarUrl, {
+  const bot = state().bots.find((one) => one.id === notification.botId);
+  showNotification(notification, (target) => openThread(dispatch, target, state()), bot && showsOwnPicture(bot) ? bot.avatarUrl : null, {
     phone: ownPhone(phones),
     stillUnread: () => !state().notifications.some((entry) => entry.id === id && entry.read),
     inView,
