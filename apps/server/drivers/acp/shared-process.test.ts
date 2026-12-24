@@ -113,6 +113,18 @@ describe("ACP threads sharing one agent process", () => {
     expect(f.spawned).toHaveLength(3);
   });
 
+  it("restarts a thread's process when one of the bot's own skills is switched on or off", async () => {
+    const f = await fixture({ shareProcess: false });
+    const run = (...folders: string[]) => f.run("thread-a", { ownSkills: { folders, linkedIn: join(f.scratch, "thread-a") } });
+    await run("/store/pdf");
+    await run("/store/pdf");
+    expect(f.spawned).toHaveLength(1);
+    await run("/store/pdf", "/store/travel");
+    expect(f.spawned).toHaveLength(2);
+    await run("/store/pdf");
+    expect(f.spawned).toHaveLength(3);
+  });
+
   it("runs threads with the same spawn contract as separate sessions of one process, each on its own thread", async () => {
     const f = await fixture();
     const [a, b] = await Promise.all([f.run("thread-a"), f.run("thread-b")]);

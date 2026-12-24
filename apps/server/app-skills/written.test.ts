@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
-import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { botsWithSkills, skillInApp, skillMd, switchedOn } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
 import { appSkill, appSkills, appSkillText } from "./list.ts";
 import { applyStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, stageSkillWrite, undoSkillWrite, botWritableFiles, type StagedSkillWrite, type WrittenFile } from "./written.ts";
@@ -27,7 +27,7 @@ function writers() {
     if ("error" in applied) throw new Error(applied.error);
     return one;
   };
-  return { store, skills, newBot, propose, staged, apply, write, uses: (botId: string) => skills.turnSkills(store.bot(botId)!).map((skill) => skill.name) };
+  return { store, skills, newBot, propose, staged, apply, write, uses: (botId: string) => switchedOn(skills, store.bot(botId)!).map((skill) => skill.name) };
 }
 
 beforeEach(() => rmSync(APP_SKILLS_DIR, { recursive: true, force: true }));
