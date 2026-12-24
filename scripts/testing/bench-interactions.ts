@@ -8,14 +8,20 @@ function summarize(events: Event[]) {
   if (marks.length < 2) throw new Error(`Missing frame markers: ${marks.length}`);
   const main = events.filter(e => e.pid === marks[0]!.pid && e.tid === marks[0]!.tid && e.dur > 0);
   const taskName = main.some(e => e.name === "RunTask") ? "RunTask" : "ThreadControllerImpl::RunTask";
-  const tasks = main.filter(e => e.name === taskName);
+  const tasks = main.filter(e => e.name === taskName).sort((a,b) => a.ts-b.ts || b.dur-a.dur);
+  let endOfTask = 0;
+  const outer = tasks.filter(task => {
+    if (task.ts < endOfTask) return false;
+    endOfTask = task.ts + task.dur;
+    return true;
+  });
   if (!tasks.length) throw new Error(`Missing main-thread tasks: ${[...new Set(main.map(e => e.name))]}`);
-  const boundaries = marks.map(m => tasks.find(t => t.ts <= m.ts && t.ts + t.dur >= m.ts)?.ts ?? m.ts);
+  const boundaries = marks.map(m => outer.find(t => t.ts <= m.ts && t.ts + t.dur >= m.ts)?.ts ?? m.ts);
   const samples = boundaries.slice(1).map((end,i) => {
     const start = boundaries[i]!;
     const frame = main.filter(e => e.ts >= start && e.ts < end);
     const cost = (name: string) => frame.reduce((n,e) => n + (e.name === name ? e.tdur ?? e.dur : 0), 0) / 1000;
-    return { work: cost(taskName), style: cost("UpdateLayoutTree"), layout: cost("Layout"), paint: cost("Paint"), script: cost("FunctionCall"), interval: (marks[i+1]!.ts - marks[i]!.ts)/1000 };
+    return { work: outer.reduce((total,t) => total + (t.ts >= start && t.ts < end ? t.tdur ?? t.dur : 0), 0)/1000, style: cost("UpdateLayoutTree"), layout: cost("Layout"), paint: cost("Paint"), script: cost("FunctionCall"), interval: (marks[i+1]!.ts - marks[i]!.ts)/1000 };
   });
   const values = samples.map(s => s.work).sort((a,b) => a-b);
   return { frames: samples.length, p95: values[Math.ceil(values.length * .95)-1], worst: values.at(-1), dropped: samples.reduce((n,s) => n + Math.max(0, Math.round(s.interval / (1000/60))-1),0), samples };
@@ -68,8 +74,8 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
   await measure("open", () => click(pill));
   await expect(`document.querySelector('[data-panel-resize]')`);
   await drag("panel",-96);
-  await measure("tab", () => click("[data-panel-tab=computer]"));
-  await expect(`document.querySelector('[data-panel-tab=computer][aria-selected=true]')`);
+  await measure("tab", () => click("[data-panel-tab=advanced]"));
+  await expect(`document.querySelector('[data-panel-tab=advanced][aria-selected=true]')`);
   await measure("hide", () => click(pill));
   await expect(`!document.querySelector('[data-panel-resize]')`);
   await drag("sidebar",96);
