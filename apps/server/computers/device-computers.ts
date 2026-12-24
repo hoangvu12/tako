@@ -34,7 +34,6 @@ export interface DeviceComputersDeps {
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
   tellPerson(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
-  waitMs?: number;
 }
 
 const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
@@ -63,7 +62,6 @@ interface OpenTurn {
 
 export function createDeviceComputers(deps: DeviceComputersDeps) {
   const open = new Map<string, OpenTurn>();
-  const waitMs = deps.waitMs ?? CONTROL_WAIT_MS;
   const of = (turn: Pick<ComputerTurn, "threadId" | "generation">) => {
     const entry = open.get(turn.threadId);
     return entry?.turn.generation === turn.generation ? entry : undefined;
@@ -76,6 +74,12 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     deps.changed(entry.turn, { ...entry.computer, watch });
   }
 
+  function noLongerUses(entry: OpenTurn): void {
+    if (!entry.watch) return;
+    entry.watch = undefined;
+    deps.changed(entry.turn, null);
+  }
+
   function tellOnce({ turn, computer, troubles }: OpenTurn, trouble: ComputerTrouble): void {
     if (troubles.has(trouble) || (trouble === "offline" && troubles.has("lost"))) return;
     troubles.add(trouble);
@@ -85,6 +89,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
   function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
     if (refusal === "ask") return refuse(STILL_ASKING);
     if (refusal !== "never") tellOnce(entry, refusal);
+    if (refusal === "stopped") noLongerUses(entry);
     return refuse(refusal === "stopped" ? `The person stopped you on ${entry.computer.name}. Nothing more runs there in this turn.` : whyNotUsed(refusal, entry.computer.name));
   }
 
@@ -98,13 +103,14 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       return null;
     } catch (error) {
       entry.asking = undefined;
+      tellOnce(entry, "lost");
       return `${error instanceof Error ? error.message : String(error)} Nothing ran.`;
     }
   }
 
   async function saidNo(entry: OpenTurn, signal: AbortSignal): Promise<string | null> {
     let no: string | null = STILL_ASKING;
-    await settledWithin((entry.asking ??= question(entry)).then((answer) => { no = answer; }), waitMs, signal);
+    await settledWithin((entry.asking ??= question(entry)).then((answer) => { no = answer; }), CONTROL_WAIT_MS, signal);
     return no;
   }
 
@@ -118,9 +124,10 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       answer = await deps.control.call(computer.deviceId, asked, signal);
     }
     if ("refused" in answer) return refused(entry, answer.refused);
-    noteUse(entry, name);
     const { cut, ...result } = answer;
     if (cut) tellOnce(entry, cut);
+    if (cut === "stopped") noLongerUses(entry);
+    else noteUse(entry, name);
     return result;
   }
 
@@ -141,7 +148,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       if (!entry) return;
       open.delete(turn.threadId);
       deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation });
-      if (entry.watch) deps.changed(entry.turn, null);
+      noLongerUses(entry);
     },
   };
 }

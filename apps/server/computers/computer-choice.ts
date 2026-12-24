@@ -29,7 +29,8 @@ export interface ComputerChoiceContext {
   threadId: string;
   readBody: () => Promise<unknown>;
   whyNoComputer: string | undefined;
-  mounted: Surface | undefined;
+  /** Whether this turn works on one of the person's devices, or its request goes on there after it. */
+  onDevice: "now" | "next" | null;
   moveAfterTurn(surface: Surface): boolean;
 }
 
@@ -52,6 +53,9 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
     writeFileAtomicIfChanged(file, `${JSON.stringify({ ...load(), [key(botId, threadId)]: id }, null, 2)}\n`);
   const chosenDevice = (botId: string, threadId: string) => deviceId.safeParse(load()[key(botId, threadId)]).data ?? null;
   const deviceName = (id: string | null) => deps.devices.list().find((device) => device.id === id)?.name;
+  const workplace = (botId: string, threadId: string) => chosenDevice(botId, threadId) ?? deps.devices.list().find(({ self }) => self)?.id ?? null;
+  const staysOnDevice = ({ botId, threadId }: ComputerChoiceContext, picked: string) =>
+    `This request stays on ${deviceName(workplace(botId, threadId))}: nothing changed, and ${picked} isn't used. If you can't go on there, tell the person.`;
   const mayUse = ({ bots }: ComputerUseView, botId: string): ComputerMay => bots.find((bot) => bot.botId === botId)?.may ?? "ask";
   const pending = (computer: string) => ({ status: "pending", computer,
     message: `End this turn now without using the previous computer tools. Tako will continue the original request on ${computer} with a fresh tool connection.` });
@@ -67,14 +71,15 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
     ];
   }
 
-  async function chooseDevice({ botId, threadId, mounted, moveAfterTurn }: ComputerChoiceContext, device: WireDevice) {
+  async function chooseDevice(ctx: ComputerChoiceContext, device: WireDevice) {
+    const { botId, threadId, onDevice, moveAfterTurn } = ctx;
     const view = await deps.devices.use(device.id);
     const why = view.unavailable ?? (mayUse(view, botId) === "never" ? "never" : null);
     if (why) return { status: 409, body: { error: whyNotUsed(why, device.name) } };
-    if (mounted === "local" && device.id === (chosenDevice(botId, threadId) ?? deps.devices.list().find(({ self }) => self)?.id)) {
+    if (onDevice === "now" && device.id === workplace(botId, threadId)) {
       return { status: 200, body: { status: "ready", computer: device.name, message: "You already work there. Use its mounted tools." } };
     }
-    if (!moveAfterTurn("local")) return { status: 409, body: { error: computerPickRefusal(undefined) } };
+    if (!moveAfterTurn("local")) return { status: 409, body: { error: onDevice ? staysOnDevice(ctx, device.name) : computerPickRefusal(undefined) } };
     pin(botId, threadId, device.id);
     return { status: 200, body: pending(device.name) };
   }
@@ -110,8 +115,10 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
         const names = (await listed(ctx.botId)).map((one) => one.name);
         return void ctx.json(ctx.res, 404, { error: `No computer has that name. The person's computers: ${names.join(", ")}.` });
       }
+      const moves = ctx.moveAfterTurn("cloud");
+      if (!moves && ctx.onDevice) return void ctx.json(ctx.res, 409, { error: staysOnDevice(ctx, computer.name) });
       pin(ctx.botId, ctx.threadId, computer.id);
-      if (ctx.moveAfterTurn("cloud")) return void ctx.json(ctx.res, 200, pending(computer.name));
+      if (moves) return void ctx.json(ctx.res, 200, pending(computer.name));
       return void ctx.json(ctx.res, 200, { status: "chosen", computer: computer.name, message: `${computer.name} is chosen for this conversation. Its next screen action uses it.` });
     },
   };

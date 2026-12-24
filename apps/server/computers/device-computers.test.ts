@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ComputerAnswer, ComputerMay } from "../../../packages/shared/computer-use.ts";
+import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
 import { createDeviceComputers, type ComputerRefusal, type DeviceAnswer, type DeviceCall } from "./device-computers.ts";
 
@@ -8,7 +9,9 @@ const TURN = { botId: "miso", threadId: "chat", generation: "one" };
 const done: ToolResult = { content: [{ type: "text", text: "done" }] };
 const textOf = (result: ToolResult) => result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
 
-function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
+afterEach(() => { vi.useRealTimers(); });
+
+function studioPc(answers: ComputerAnswer[]) {
   const ran: DeviceCall[] = [];
   const told: unknown[] = [];
   const over: unknown[] = [];
@@ -16,6 +19,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
   let may: ComputerMay | "chat" = "ask";
   let refusal: ComputerRefusal | null = null;
   let cut: DeviceAnswer["cut"];
+  let reachable = true;
   let questions = 0;
   let answer: (said: ComputerAnswer) => void = () => {};
   const computers = createDeviceComputers({
@@ -25,7 +29,10 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
         ran.push(call);
         return cut ? { ...done, cut } : done;
       },
-      allow: async (_deviceId, _botId, _chat, said) => { may = said; },
+      allow: async (_deviceId, _botId, _chat, said) => {
+        if (!reachable) throw new Error("Studio PC did not answer.");
+        may = said;
+      },
       turnOver: (deviceId, turn) => { over.push([deviceId, turn]); },
     },
     nameOf: () => "Studio PC",
@@ -37,7 +44,6 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
     },
     changed: (_turn, using) => { told.push(using); },
     tellPerson: ({ threadId }, computer, trouble) => { troubles.push(`${threadId}: ${computer} ${trouble}`); },
-    waitMs,
   });
   computers.open(TURN, "pc");
   return {
@@ -47,6 +53,7 @@ function studioPc(answers: ComputerAnswer[], waitMs = 1_000) {
     set: (next: ComputerMay) => { may = next; },
     refuse: (next: ComputerRefusal | null) => { refusal = next; },
     cut: (next: DeviceAnswer["cut"]) => { cut = next; },
+    goAway: () => { reachable = false; },
     use: (tool = "desktop_act") => computers.target(TURN)!.call(tool, { command: "click" }, new AbortController().signal),
   };
 }
@@ -78,8 +85,11 @@ describe("a bot on one of the person's own computers", () => {
   });
 
   it("tells the bot to keep waiting while the question is open, and puts it once", async () => {
-    const pc = studioPc([], 20);
-    expect(textOf(await pc.use())).toContain("hasn't answered yet");
+    vi.useFakeTimers();
+    const pc = studioPc([]);
+    const first = pc.use();
+    await vi.advanceTimersByTimeAsync(CONTROL_WAIT_MS);
+    expect(textOf(await first)).toContain("hasn't answered yet");
     const waiting = pc.use();
     pc.answer("chat");
     expect(await waiting).toEqual(done);
@@ -115,12 +125,30 @@ describe("a bot on one of the person's own computers", () => {
     expect(pc.troubles).toEqual([`chat: Studio PC ${how}`]);
   });
 
+  it("tells the person that their yes didn't reach the computer", async () => {
+    const pc = studioPc(["always"]);
+    pc.goAway();
+    expect(textOf(await pc.use())).toBe("Studio PC did not answer. Nothing ran.");
+    expect(pc.ran).toEqual([]);
+    expect(pc.troubles).toEqual(["chat: Studio PC lost"]);
+  });
+
   it("tells the person nothing about their own no", async () => {
     const pc = studioPc(["deny"]);
     await pc.use();
     pc.refuse("never");
     await pc.use();
     expect(pc.troubles).toEqual([]);
+  });
+
+  it.each(["during a call", "between two calls"])("no longer shows the bot there once the person stopped it %s", async (when) => {
+    const pc = studioPc(["chat"]);
+    await pc.use();
+    if (when === "during a call") pc.cut("stopped");
+    else pc.refuse("stopped");
+    await pc.use();
+    expect(pc.computers.inUse("chat")).toBeNull();
+    expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "screen" }, null]);
   });
 
   it("shows the bot's own tab until it uses an app, and nothing once the turn is over", async () => {

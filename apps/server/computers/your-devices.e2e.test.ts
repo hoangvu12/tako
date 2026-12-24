@@ -1,5 +1,7 @@
 // A bot at home works on another of the person's devices: two real servers over the device link, with a stand-in for the app
 // and for agent-desktop on each.
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -21,6 +23,8 @@ const CLICK = { name: "desktop_act", arguments: { command: "click", ref_id: "@s1
 const WAIT = { name: "desktop_observe", arguments: { command: "wait" } };
 const SYSTEM = { win32: "Windows", darwin: "macOS", linux: "Linux" }[process.platform as string];
 const CARRIED_ON = "The computer selection is now";
+const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
+const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
 
 let scratch: string;
 let linked: LinkedServers;
@@ -34,12 +38,13 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
 }
 
 const lines = (file: string): any[] => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
-const askedFile = (server: LinkedServer) => join(server.dataDir, ".agent-desktop", "asked.jsonl");
+const agentDesktop = (server: LinkedServer, file: string) => join(`${server.dataDir}-home`, ".agent-desktop", file);
+const askedFile = (server: LinkedServer) => agentDesktop(server, "asked.jsonl");
 const app = (server: LinkedServer, file: string) => join(server.dataDir, "stand-in-app", file);
 const asked = (server: LinkedServer) => lines(askedFile(server));
 const tools = (server: LinkedServer) => asked(server).map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
 const shown = (server: LinkedServer) => lines(app(server, "told.jsonl")).filter((told) => !told.state);
-const keptSessions = (server: LinkedServer) => readdirSync(join(server.dataDir, ".agent-desktop", "sessions"));
+const keptSessions = (server: LinkedServer) => readdirSync(agentDesktop(server, "sessions"));
 const pressStop = (server: LinkedServer) => writeFileSync(app(server, "stop"), String(Date.now()));
 
 type Bot = Pick<WireBot, "id" | "name" | "color" | "threadId">;
@@ -77,7 +82,8 @@ const refused = (text: string) => ({ text, failed: true });
 const troubles = async (bot: Bot) => (await threadOf(bot)).flatMap(({ event }) => event?.kind === "computer" ? [event] : []);
 const threadOf = async (bot: Bot): Promise<WireMessage[]> => (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages;
 const pick = (input: object) => ({ name: "select_computer", server: "agents", input, unless: CARRIED_ON });
-const clickAfterwards = { name: CLICK.name, server: "computer", input: CLICK.arguments, for: CARRIED_ON };
+const pickOn = (computer: string, input: object) => ({ ...pick(input), unless: undefined, for: `${CARRIED_ON} ${computer}` });
+const clickOn = (computer: string) => ({ name: CLICK.name, server: "computer", input: CLICK.arguments, for: `${CARRIED_ON} ${computer}` });
 async function scriptedBot(name: string): Promise<Bot> {
   const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
   expect((await api(home, "PATCH", `bots/${bot.id}`, { modelSelection: { instanceId: "scripted", model: "claude-sonnet-5" } })).status).toBe(200);
@@ -93,7 +99,10 @@ const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/comput
 
 beforeAll(async () => {
   scratch = mkdtempSync(join(tmpdir(), "dusk-your-devices-"));
+  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  const sshTools = dirname(execFileSync(process.platform === "win32" ? "where" : "which", ["ssh-keygen"], { encoding: "utf8" }).split(/\r?\n/)[0]!);
   linked = await launchLinkedServers(["server-a", "desktop-d"], {
+    pathFirst: sshTools,
     env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts") },
     instances: { claude: {
       driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
@@ -107,6 +116,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => {
   await linked?.close();
+  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
+  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
   if (scratch) await removeTempDir(scratch);
 }, 60_000);
 beforeEach(() => { for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true }); });
@@ -114,7 +125,7 @@ beforeEach(() => { for (const server of linked.servers) for (const file of [aske
 describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
   it("sees the person's devices, picks one by name, and does the work there once the person allowed it", async () => {
     const bot = await scriptedBot("Mia");
-    await askToCall(bot, [pick({}), pick({ computer: "Desktop-D" }), clickAfterwards]);
+    await askToCall(bot, [pick({}), pick({ computer: "Desktop-D" }), clickOn("desktop-d")]);
     await openYourComputerCard(home.url, bot.threadId);
     const [listed, picked] = answers().map(({ text }) => JSON.parse(text));
     const device = { kind: "device", system: SYSTEM, whose: "the person's own, with their apps, files and sign-ins", state: "on", permission: "Tako asks the person before your first action there" };
@@ -148,6 +159,37 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     expect(await api(home, "POST", "internal/computer/choice", { name: "desktop-d" }, headers))
       .toEqual({ status: 403, body: { error: expect.stringContaining("Works on setting is Off") } });
     await endTurn(bot);
+  });
+});
+
+describe("a bot on a device that picks a computer of its own", { timeout: 90_000 }, () => {
+  let studio: string;
+  beforeAll(async () => {
+    const secret = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
+    const added = await api(home, "POST", "computers", { name: "Studio box", address: "dusk@127.0.0.1:1", secret });
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    studio = added.body.computer.id;
+  });
+  afterAll(async () => { await api(home, "DELETE", `computers/${studio}`); });
+
+  it("moves there after the person said no", async () => {
+    const bot = await scriptedBot("Rio");
+    await askToCall(bot, [pick({ computer: "desktop-d" }), clickOn("desktop-d"), pickOn("desktop-d", { computer: "Studio box" })]);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    await soon(() => answers().length).toEqual(3);
+    expect(answers()[1]).toEqual(refused("The person said no to using this computer, so nothing ran."));
+    expect(JSON.parse(answers()[2]!.text)).toMatchObject({ status: "pending", computer: "Studio box" });
+    await soon(async () => (await threadOf(bot)).some(({ tool }) => tool?.name.includes("Docker on Studio box can't be reached"))).toEqual(true);
+    expect(asked(desk)).toEqual([]);
+  });
+
+  it("hears that nothing changed when its request can't move once more", async () => {
+    const bot = await scriptedBot("Sam");
+    await askToCall(bot, [pick({ computer: "desktop-d" }), pickOn("desktop-d", { computer: "server-a" }), pickOn("server-a", { computer: "Studio box" }), pickOn("server-a", {})]);
+    await soon(() => answers().length).toEqual(4);
+    expect(answers()[2]).toEqual(refused("This request stays on server-a: nothing changed, and Studio box isn't used. If you can't go on there, tell the person."));
+    expect(JSON.parse(answers()[3]!.text)).toMatchObject({ chosenComputer: "server-a" });
+    expect([asked(home), asked(desk)]).toEqual([[], []]);
   });
 });
 
@@ -203,6 +245,18 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await answerYourComputer(home.url, bot.threadId, "deny");
     expect(await next).toEqual(refused("The person said no to using this computer, so nothing ran."));
     expect(tools(desk)).toHaveLength(6);
+    await endTurn(bot);
+  });
+
+  it("hears that the person hasn't answered yet when its script ends first", async () => {
+    const bot = await botOn(desk, "Kit");
+    const computer = await turn(bot, "Sort the photos on my computer");
+    const script = { name: "run_script", arguments: { script: `await desktop("click", { ref_id: "@s1:e1" });`, timeout_ms: 1_000 } };
+    expect(await call(computer, script)).toEqual(refused(`${STILL_ASKING}\nSteps:\n1. desktop click: refused`));
+    expect(asked(desk)).toEqual([]);
+    const click = call(computer, CLICK);
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await click).toEqual(done);
     await endTurn(bot);
   });
 
@@ -303,6 +357,17 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const bot = await botHere("Hal");
     expect(await turn(bot, "Tell me about my week")).toBeUndefined();
     await endTurn(bot);
+  });
+
+  it("is told that a device the person removed can't be used, and so is the chat", async () => {
+    const bot = await botOn(desk, "Ned");
+    const computer = await turn(bot, "Rename the folder on my computer");
+    await desk.unlink();
+    expect(await call(computer, CLICK)).toEqual(refused("desktop-d is offline, so nothing ran."));
+    expect(await troubles(bot)).toEqual([{ kind: "computer", state: "offline", name: "desktop-d" }]);
+    await endTurn(bot);
+    desk.relink();
+    await soon(async () => (await api(home, "GET", "devices")).body.devices.some(({ id, online }: { id: string; online: boolean }) => id === desk.id && online)).toEqual(true);
   });
 
   it("is told when that device goes away during a call and stays offline, and the chat says it once", async () => {
