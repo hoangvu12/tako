@@ -7,7 +7,6 @@ import { z } from "zod";
 import { isErrorDump } from "../../packages/shared/failed-turn.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { botApiEndpoint, type BotApiReply } from "../../packages/shared/bot-api.ts";
-import type { AdminActionRow } from "./admin-activity.ts";
 import { BOT_API_MAX_MESSAGE_CHARS, BOT_API_MAX_PENDING, BotApiManager, botApiPrompt, withoutAttachedImages, type BotApiAttempt, type BotApiStatus } from "./bot-api.ts";
 import { personKey } from "./person-key.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -61,8 +60,6 @@ export interface BotApiHostDeps {
   manageRefusal(auth: RequestAuth, botId: string): string | null;
   /** The same claim a webhook delivery makes on arrival (wakes, moves, maintenance). */
   claimRequest?(): () => void;
-  /** Settings → Activity on a Team Cloud. */
-  record?(auth: RequestAuth, row: Omit<AdminActionRow, "at" | "actor">): void;
   manager?: BotApiManager;
   waitMs?: number;
 }
@@ -282,12 +279,10 @@ export function createBotApiHost(deps: BotApiHostDeps) {
     if (method !== "POST") return PASS;
     const refusal = deps.manageRefusal(auth, botId);
     if (refusal) return answer(res, 403, { error: refusal });
-    const target = { kind: "bot", id: bot.id, name: bot.name };
     try {
       if (match[2] === "new-key") {
         if (!manager.enabled(botId)) return answer(res, 409, { error: "The Bot API is off for this bot" });
         const minted = manager.enable(botId, minter(auth));
-        deps.record?.(auth, { category: "bot-api", action: "bot-api.new-key", target });
         return answer(res, 200, { key: minted.key, ...view(botId, auth) });
       }
       const parsed = switchSchema.safeParse(await readBody(req));
@@ -296,10 +291,9 @@ export function createBotApiHost(deps: BotApiHostDeps) {
         // Already on keeps its key: only New key replaces one an app may be using.
         if (manager.enabled(botId)) return answer(res, 200, view(botId, auth));
         const minted = manager.enable(botId, minter(auth));
-        deps.record?.(auth, { category: "bot-api", action: "bot-api.on", target });
         return answer(res, 200, { key: minted.key, ...view(botId, auth) });
       }
-      if (manager.disable(botId)) deps.record?.(auth, { category: "bot-api", action: "bot-api.off", target });
+      manager.disable(botId);
       return answer(res, 200, view(botId, auth));
     } catch (error) {
       return answer(res, statusOf(error), { error: error instanceof Error ? error.message : String(error) });

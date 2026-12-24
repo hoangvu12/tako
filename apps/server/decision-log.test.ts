@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
-  appendDecision, decisionFileFor, decisionRetentionDays, decisionsCsv, DEFAULT_DECISION_RETENTION_DAYS, flushDecisionLog,
-  pruneDecisions, readDecisionRange, readDecisions, withDecisionActor, type DecisionRow,
+  appendDecision, decisionFileFor, decisionRetentionDays, DEFAULT_DECISION_RETENTION_DAYS, flushDecisionLog,
+  pruneDecisions, readDecisions, withDecisionActor, type DecisionRow,
 } from "./decision-log.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
@@ -146,9 +146,6 @@ describe("appendDecision / readDecisions", () => {
     expect(rows.find((r) => r.requestId === "spoken")).toMatchObject({ actor: { kind: "loopback" }, via: "call" });
     expect(rows.find((r) => r.requestId === "rule")?.via).toBeUndefined();
     expect(rows.find((r) => r.requestId === "tapped")?.via).toBeUndefined();
-    const csv = decisionsCsv(rows);
-    expect(csv).toContain("This computer (by voice)");
-    expect(csv.split("\n").filter((line) => line.includes("(by voice)"))).toHaveLength(1);
   });
 
   it("marks a person's decision made with a 👍 or 👎 on the card", async () => {
@@ -158,25 +155,6 @@ describe("appendDecision / readDecisions", () => {
     await flushDecisionLog(dir);
     const rows = readDecisions(dir, 10);
     expect(rows.find((r) => r.requestId === "reacted")).toMatchObject({ actor: { kind: "loopback" }, via: "reaction" });
-    const csv = decisionsCsv(rows);
-    expect(csv).toContain("This computer (by reaction)");
-    expect(csv).not.toContain("(by voice)");
-  });
-
-  it("exports a date range as CSV with formula cells neutralised and secrets still redacted", async () => {
-    const legacy = { at: "2026-02-10T10:00:00.000Z", threadId: "t1", requestId: "r1", botName: "=HYPERLINK(\"https://evil\")", tool: "Bash",
-      summary: "export STRIPE_API_KEY=sk-live-abcdefghijklmnop1234", decision: "user-approved", source: "user",
-      actor: { kind: "session", sessionId: "s1", label: "Laptop", email: "+ada@example.test" } };
-    writeFileSync(join(dir, "decisions.ndjson"), [legacy, { ...legacy, at: "2026-04-01T00:00:00.000Z", requestId: "outside" }].map((value) => JSON.stringify(value)).join("\n") + "\n");
-    const rows = readDecisionRange(dir, { from: new Date("2026-02-01T00:00:00Z"), to: new Date("2026-02-28T23:59:59Z") });
-    expect(rows.map((r) => r.requestId)).toEqual(["r1"]);
-    const csv = decisionsCsv(rows);
-    const [header, line] = csv.trim().split("\n");
-    expect(header).toBe("time,decision,source,bot,tool,summary,rule,unattended,answered_by,thread,request");
-    expect(line).toContain("'=HYPERLINK");
-    expect(line).toContain("'+ada@example.test");
-    expect(line).not.toContain("sk-live-abcdefghijklmnop1234");
-    expect(decisionsCsv([{ ...legacy, actor: { kind: "worker" } } as DecisionRow])).toContain("Local service");
   });
 
   it("skips a corrupt line instead of losing the rows around it", async () => {

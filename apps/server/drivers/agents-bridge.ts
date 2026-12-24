@@ -94,12 +94,9 @@ export function bridgedCallTarget(name: string, args: unknown): string | undefin
   return typeof target === "string" && target.trim() ? target : undefined;
 }
 
-/** A call's name once seen: an agents use_tool naming a catalog tool reads as that tool, in the engine's
- * spelling. `input` may be a driver's cut JSON preview; a name past the cut keeps the original title.
- * `bare` false leaves a title with no server alone: a plain `use_tool` could be any server's. */
-export function bridgedCallTitle(title: string, input: unknown, isCatalogTool: (name: string) => boolean, bare = true): string {
+export function bridgedCallTitle(title: string, input: unknown, isCatalogTool: (name: string) => boolean): string {
   const prefix = SERVER_PREFIXES.find((spelling) => title === `${spelling}${USE_TOOL}`);
-  if (prefix === undefined || (prefix === "" && !bare)) return title;
+  if (prefix === undefined) return title;
   let args = input;
   if (typeof input === "string") {
     try {

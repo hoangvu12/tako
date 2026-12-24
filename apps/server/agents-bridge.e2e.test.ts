@@ -288,16 +288,5 @@ it("knows a bridged call by the tool it ran, in the activity row, the work summa
     });
     // and the restart policy sees that something was posted, which it could not under the name use_tool
     expect(turnEvidence(bridged.rows as never)).toMatchObject({ toolCalls: 6, okToolCalls: 4, outward: ["mcp__agents__confirm_purchase"] });
-
-    // The bot's Activity log is read back from the event log, which keeps the
-    // call as the engine reported it. It names each of those calls by the
-    // tool it ran too, on both turns: the title says whose tool it was, and
-    // that is all there is to go on after the fact.
-    const { rows } = (await api("GET", `/api/bots/${bot.id}/activity`)).body as { rows: Array<{ tool: string; app: string | null; label: string; outcome: string }> };
-    const logged = (tool: string) => rows.filter((row) => row.tool === tool).map(({ app, label, outcome }) => ({ app, label, outcome }));
-    expect(logged("mcp__agents__list_triggers")).toEqual([{ app: "Team", label: "List triggers", outcome: "ran" }, { app: "Team", label: "List triggers", outcome: "ran" }]);
-    expect(logged("mcp__agents__confirm_purchase")).toHaveLength(2);
-    // what named no tool of the catalog is still a use_tool call, there as here
-    expect(logged("mcp__agents__use_tool")).toEqual(Array.from({ length: 4 }, () => ({ app: "Team", label: "Use tool", outcome: "failed" })));
   }, { FAKE_CLAUDE_TOOL_CALLS: JSON.stringify(calls) });
 }, hostTimeout(90_000));

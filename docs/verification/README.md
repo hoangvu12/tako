@@ -96,7 +96,7 @@ Use only mapped, tested commands:
 - [Teams and shared instructions](teams.md)
 - [Full workspace backups](workspace-backups.md)
 - [Shared-workspace trust: loopback, card answerers, decision log](shared-workspace-trust.md)
-- [Shared-workspace governance: bot visibility and admin activity](shared-workspace-governance.md)
+- [Shared-workspace governance: bot visibility](shared-workspace-governance.md)
 - [Usage ledger](usage-ledger.md)
 - [Saved tool output](tool-output.md)
 - [Reading documents and assigned library files](pdf-extraction.md)

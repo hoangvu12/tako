@@ -97,7 +97,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "index.json": "stays: only the app uses it",
 
   usage: "stays: what happened on this device",
-  "admin-activity": "stays: what happened on this device",
   decisions: "stays: what happened on this device",
   "job-logs": "stays: what happened on this device",
   ".backups": "stays: what happened on this device",

@@ -70,7 +70,6 @@ async function harness(script: Script, options: { waitMs?: number; full?: boolea
   dirs.push(dir);
   const fake = fakeStore();
   const turns: Array<{ botId: string; prompt: string; opts: BotApiTurnOptions }> = [];
-  const recorded: unknown[] = [];
   const manager = new BotApiManager({ file: join(dir, "bot-api.json") });
   const host = createBotApiHost({
     store: fake.store,
@@ -90,7 +89,6 @@ async function harness(script: Script, options: { waitMs?: number; full?: boolea
     discard: (botId, threadId) => { const bot = fake.bots.get(botId)!; bot.tasks = bot.tasks.filter((task) => task.threadId !== threadId); },
     hooksBaseUrl: () => "https://bots.example.test",
     manageRefusal: (auth) => (auth.scopes.includes("admin") ? null : "Only people who can edit Scout can change this."),
-    record: (_auth, row) => recorded.push(row),
   });
   const webhooks = { authorize: () => false, recordUnauthorized: () => null } as unknown as WebhookManager;
   const handle = createWebhookIngressHandler(webhooks, undefined, host.door);
@@ -119,7 +117,7 @@ async function harness(script: Script, options: { waitMs?: number; full?: boolea
     });
     return { out, ...answered! };
   };
-  return { fake, host, manager, turns, recorded, base, call, app };
+  return { fake, host, manager, turns, base, call, app };
 }
 
 describe("the Bot API door on the webhook receiver", () => {
@@ -153,7 +151,6 @@ describe("the Bot API door on the webhook receiver", () => {
     const status = await h.app("GET", "/api/bots/b1/bot-api", undefined, false);
     expect(status.body).toMatchObject({ enabled: true, callCount: 2, canManage: false });
     expect(JSON.stringify(status.body)).not.toContain(key);
-    expect(h.recorded).toEqual([{ category: "bot-api", action: "bot-api.on", target: { kind: "bot", id: "b1", name: "Scout" } }]);
   });
 
   it("refuses a wrong key (401), an API that is off (403), and never records calls for a bot that does not exist", async () => {
@@ -170,7 +167,6 @@ describe("the Bot API door on the webhook receiver", () => {
     const off = await h.app("POST", "/api/bots/b1/bot-api", { enabled: false });
     expect(off.body).toMatchObject({ enabled: false });
     expect((await h.call("b1", key, { message: "Hi" })).status).toBe(403);
-    expect(h.recorded.map((row) => (row as { action: string }).action)).toEqual(["bot-api.on", "bot-api.off"]);
   });
 
   it("only someone who may edit the bot switches it or mints a key; a new key retires the old one", async () => {
@@ -185,7 +181,6 @@ describe("the Bot API door on the webhook receiver", () => {
     expect((await h.call("b1", second, { message: "Hi" })).status).toBe(200);
     expect((await h.app("POST", "/api/bots/b1/bot-api", { enabled: "yes" })).status).toBe(400);
     expect((await h.app("GET", "/api/bots/nobody/bot-api")).status).toBe(404);
-    expect(h.recorded.map((row) => (row as { action: string }).action)).toEqual(["bot-api.on", "bot-api.new-key"]);
   });
 
   it("stops at an approval the bot asks for and says so; the caller reads the thread again later", async () => {

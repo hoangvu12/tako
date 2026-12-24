@@ -438,13 +438,6 @@ describe("seeing through a bridged call", () => {
     expect(bridgedCallTitle("mcp__agents__use_tool", toolDetailPreview({ arguments: { name: "confirm_purchase", command: "true" }, name: "vm_exec" }), isTool)).toBe("mcp__agents__vm_exec");
   });
 
-  it("leaves a title that names no server alone when asked to: a plain use_tool could be any server's", () => {
-    const args = { name: "list_triggers" };
-    expect(bridgedCallTitle("use_tool", args, isTool)).toBe("list_triggers");
-    expect(bridgedCallTitle("use_tool", args, isTool, false)).toBe("use_tool");
-    for (const prefix of ["mcp__agents__", "agents__", "agents_"]) expect(bridgedCallTitle(`${prefix}use_tool`, args, isTool, false), prefix).toBe(`${prefix}list_triggers`);
-  });
-
   it("leaves every other name as it came", () => {
     // not use_tool, not the agents server's, or naming nothing the catalog has
     for (const [title, input] of [

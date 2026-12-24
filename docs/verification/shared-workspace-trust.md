@@ -43,9 +43,7 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
   month file is deleted once all of it is older than the window (180 days by
   default; `decisions.retentionDays` or `DUSK_DECISION_RETENTION_DAYS`). An
   older server's `decisions.ndjson` and `.1` are still read and age out by
-  their last write. `GET /api/decisions?limit=` is unchanged; `GET
-  /api/decisions.csv?from=&to=` (admin) exports a date range with formula
-  cells neutralised and secrets redacted.
+  their last write. `GET /api/decisions?limit=` is unchanged.
 
 ## Driving it
 
