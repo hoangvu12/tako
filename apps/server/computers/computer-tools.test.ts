@@ -67,6 +67,33 @@ describe("a bot's calls on a computer", () => {
     expect(await call("desktop_observe", { command: "find" })).toEqual(words('{"ok":true}'));
   });
 
+  it("reads a window to a bot in lines and to a script in full", async () => {
+    const answer = {
+      version: "2.7", ok: true, command: "snapshot",
+      data: {
+        app: "Notes", complete: false, truncated: true, ref_count: 2, snapshot_id: "s1", window: { id: "w-7", title: "Shopping" },
+        tree: {
+          role: "window", name: "Shopping", role_description: "window", available_actions: ["SetFocus"],
+          children: [
+            { ref_id: "@s1:e1", role: "textfield", name: "List", value: "milk\nbread", states: ["focused"], available_actions: ["SetValue"], native_id: { kind: "automation_id", value: "15" } },
+            { role: "group", children: [{ ref_id: "@s1:e2", role: "listbox", children_count: 40 }] },
+          ],
+        },
+      },
+    };
+    const { call } = computer({ target: () => ({ call: async () => words(JSON.stringify(answer)) }) });
+    expect(textOf(await call("desktop_observe", { command: "snapshot" })).split("\n")).toEqual([
+      '{"app":"Notes","complete":false,"truncated":true,"ref_count":2,"window":{"id":"w-7","title":"Shopping"}}',
+      'The ref_id of e1 is "@s1:e1", and so on.',
+      'window "Shopping"',
+      '  e1 textfield "List" = "milk\\nbread" [focused]',
+      "  group",
+      "    e2 listbox children_count: 40",
+    ]);
+    const script = await call("run_script", { script: `return (await desktop("find", {})).tree.children[0].available_actions;` });
+    expect(textOf(script)).toContain("SetValue");
+  });
+
   it("sends a script's browser steps to the browser", async () => {
     const { reached, call } = computer();
     await call("run_script", { script: `await browser("open", { url: "https://example.com" });` });
