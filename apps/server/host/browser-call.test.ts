@@ -78,7 +78,7 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
     const { computers, call } = browserCalls({
       computerCallGate: async () => ({ held: false, helpOpen: false }),
       computerOfBrowser: async () => onComputer,
-      browserIntegration: async () => ({ profile: "", session: SESSION, spec: { command: "agent-browser", env: {} }, integration: { command: "agent-browser", env: {} } }),
+      browserIntegration: async () => ({ profile: "", session: SESSION, spec: { command: "agent-browser", args: [], env: {} }, integration: { command: "agent-browser", args: [], env: {} } }),
       browserRuntime: { agentRpc: async (_session: string, _spec: unknown, _method: string, params: { arguments: { files: string[] } }) => {
         received.push(params.arguments.files);
         return { content: [{ type: "text", text: "uploaded" }] };

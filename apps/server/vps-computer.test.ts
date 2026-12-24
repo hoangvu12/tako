@@ -41,6 +41,7 @@ import {
   inspectVpsForAuto,
   reuseVps,
   vpsTransportTiming,
+  type VpsCommandOptions,
   type VpsCommandRunner,
 } from "./vps-computer.ts";
 
@@ -118,7 +119,7 @@ function fixture({
 } = {}) {
   const name = vpsContainerName(BOT_ID);
   const home = { Type: "volume", Name: botDesktopVolume(name), Destination: "/home/cua", Driver: "local" };
-  const calls: Array<{ args: string[]; options?: { input?: string; timeoutMs?: number } }> = [];
+  const calls: Array<{ args: string[]; options?: VpsCommandOptions }> = [];
   const state = { image, container, running, imageLabelsMatch, inspectedImageId, containerImageId, startedAt };
   const runner: VpsCommandRunner = async (args, options) => {
     calls.push({ args, options });
