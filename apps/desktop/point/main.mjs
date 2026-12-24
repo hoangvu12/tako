@@ -423,7 +423,8 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     return handler(...args);
   };
   ipcMain.handle("point:shortcut", fromApp(() => shortcut?.state() ?? NOT_HERE));
-  ipcMain.handle("point:set-shortcut", fromApp((change) => shortcut?.set(change) ?? NOT_HERE));
+  const setShortcut = (change) => shortcut?.set(change) ?? NOT_HERE;
+  ipcMain.handle("point:set-shortcut", fromApp(setShortcut));
   ipcMain.handle("point:start", fromApp((wanted) => {
     if (!isSupported() || !isListed(wanted)) return;
     appWindow()?.minimize();
@@ -432,6 +433,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   }));
 
   return {
+    setShortcut,
     start({ screen: ready, globalShortcut, powerMonitor, prefs }) {
       if (!isHere) return;
       screen = ready;

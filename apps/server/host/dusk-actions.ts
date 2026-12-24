@@ -18,7 +18,7 @@ import { finishingAfterTheirAnswerLast, groupedByPlace, changesWhatTheBotMayDo, 
 import type { RequestAuth } from "../request-auth.ts";
 
 const MAX_ANSWER = 6_000;
-const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64"]);
+const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
 
 export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account";
 const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {

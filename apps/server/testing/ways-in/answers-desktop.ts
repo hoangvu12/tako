@@ -2,6 +2,15 @@ import { action, answers, each, no, person, tool } from "./answers.ts";
 
 export const DESKTOP_ANSWERS = answers(
   [action("desktop.open-workspace"), ["workspaces.open", "elsewhere.open", "environments.switch"]],
+  [action("desktop.add-workspace"), ["workspaces.add", "environments.addFromLink"]],
+  [action("desktop.create-workspace"), ["environments.create"]],
+  [action("desktop.recolor-workspace"), ["workspaces.recolor"]],
+  [action("desktop.set-point-shortcut"), ["point.setShortcut"]],
+  [action("desktop.phone-access-on"), ["companion.start"]],
+  [action("desktop.phone-access-off"), ["companion.stop"]],
+  [action("desktop.set-phone-rights"), ["companion.browserControl", "companion.cloudDesktop"]],
+  [action("desktop.remove-phone"), ["companion.revoke"]],
+  [action("desktop.set-phone-keep-awake"), ["companion.keepAwake"]],
   [action("desktop.set-workspace-color"), ["workspaces.color"]],
   [action("desktop.remove-workspace"), ["workspaces.remove", "environments.forget"]],
   [action("desktop.set-island-and-dock"), ["ambient.set"]],
@@ -128,6 +137,7 @@ export const SHELL_ANSWERS = answers(
     menu.mjs: This computer
     menu.mjs: \`\${e.name} · \${whereItLives(e)}\``)],
   [action("desktop.remove-workspace"), ["environments.cjs: workspace-forget", 'menu.mjs: active ? `Forget “${active.name}”` : "Forget server"']],
+  [action("desktop.add-workspace"), ["environments.cjs: workspace-connect", "menu.mjs: Add server from copied pairing link…", "menu.mjs: Connect to a server…"]],
   [action("desktop.set-open-at-login"), ["menu.mjs: open-at-login"]],
   [action("desktop.app-update.download"), ["update-notice.mjs: item without a name 1"]],
   [action("bot.interrupt"), ["ambient.act stop", "menu.mjs: stop-all-bots", "menu.mjs: stop-bot"]],

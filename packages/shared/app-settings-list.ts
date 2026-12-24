@@ -249,6 +249,11 @@ export const DESKTOP_SETTINGS = {
     enabled: { label: "settings.talk.title", settingsPage: GENERAL, shows: "switch" },
     key: { label: "settings.talk.keyAria", settingsPage: GENERAL, shows: "capitalized" },
   },
+  "point-shortcut": {
+    enabled: { label: "settings.point.title", settingsPage: GENERAL, shows: "switch" },
+    key: { label: "settings.point.keyAria", settingsPage: GENERAL, shows: "capitalized" },
+  },
+  "phone-keep-awake": { on: { label: "remote.keepAwake", settingsPage: COMPUTER, shows: "switch" } },
   "keep-awake": {
     keepAwake: { label: "automations.wake", settingsPage: COMPUTER, shows: "switch" },
     pluggedIn: { label: "routines.sleep.awake", settingsPage: COMPUTER, shows: "switch" },

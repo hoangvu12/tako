@@ -17,18 +17,9 @@
   ],
   "desktop": [
     "appUpdate.move",
-    "companion.browserControl",
-    "companion.cloudDesktop",
-    "companion.keepAwake",
-    "companion.revoke",
-    "companion.start",
-    "companion.stop",
     "elsewhere.stay",
-    "environments.addFromLink",
-    "environments.create",
     "exportDiagnostics",
     "openLogsFolder",
-    "point.setShortcut",
     "relaunch",
     "remoteClient.disconnect",
     "remoteClient.pair",
@@ -36,9 +27,7 @@
     "startFresh.retry",
     "startFresh.run",
     "voiceInput.keys.clear",
-    "voiceInput.prefs.write",
-    "workspaces.add",
-    "workspaces.recolor"
+    "voiceInput.prefs.write"
   ],
   "saved": [
     "dusk-composer-height",
@@ -75,9 +64,6 @@
   ],
   "desktop-shell": [
     "ambient.order",
-    "environments.cjs: workspace-connect",
-    "menu.mjs: Add server from copied pairing link…",
-    "menu.mjs: Connect to a server…",
     "menu.mjs: Save logs…",
     "menu.mjs: resetZoom",
     "menu.mjs: zoomIn",
