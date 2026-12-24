@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -124,6 +124,12 @@ describe("check parts", () => {
     const result = await runCheckScript("echo \"$DUSK_SECRET_TEST:$HOME\"", { env: { DUSK_SECRET_TEST: "leak", HOME: "/tmp", PATH: process.env.PATH }, sandbox: false });
     expect(result).toEqual({ ok: true, output: ":/tmp\n" });
     expect(await runCheckScript("exit 3", { env: { PATH: process.env.PATH, HOME: "/tmp" }, sandbox: false })).toMatchObject({ ok: false, error: expect.stringMatching(/exit code 3/) });
+  });
+
+  it("runs a command that quotes a path with a space in it", async () => {
+    const file = join(tempDir(), "look here.mjs");
+    writeFileSync(file, "console.log('two new')");
+    expect(await runCheckScript(`"${process.execPath}" "${file}"`, { sandbox: false })).toEqual({ ok: true, output: "two new\n" });
   });
 
   it("lets only the owner's own request set a script check, applying a fenced one even after outside content, through a card at an ask-first level or for an unfenced one", () => {
