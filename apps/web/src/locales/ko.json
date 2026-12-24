@@ -4638,8 +4638,6 @@
   "browser.auth.realm": "{origin}에서 “{realm}”을(를) 요청합니다",
   "browser.auth.username": "사용자 이름",
   "remoteAgent.updateFailed": "이 에이전트를 업데이트할 수 없습니다.",
-  "remoteAgent.title": "원격 에이전트 설정",
-  "remoteAgent.close": "원격 에이전트 설정 닫기",
   "remoteAgent.notificationsHint": "호스트와 페어링된 클라이언트에서 이 에이전트의 작업 완료 및 주의가 필요한 항목에 대한 알림을 켭니다.",
   "chat.markdown.diagramFailed": "다이어그램을 표시할 수 없습니다:",
   "chat.markdown.legacyFile": "이전 파일 참조를 사용할 수 없습니다",

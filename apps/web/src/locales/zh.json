@@ -5173,8 +5173,6 @@
   "browser.auth.realm": "{origin} 请求“{realm}”",
   "browser.auth.username": "用户名",
   "remoteAgent.updateFailed": "无法更新此代理。",
-  "remoteAgent.title": "远程代理设置",
-  "remoteAgent.close": "关闭远程代理设置",
   "remoteAgent.notificationsHint": "在主机和已配对的客户端上为此代理启用任务完成及需要关注的通知。",
   "chat.markdown.diagramFailed": "无法渲染图表：",
   "chat.markdown.legacyFile": "旧版文件引用不可用",

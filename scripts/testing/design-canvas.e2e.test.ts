@@ -270,7 +270,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.click(CARD);
     await expect.poll(async () => (await app.box("[data-side-column]")).x).toBe(864);
     await app.click(CLOSE);
-    await expect.poll(() => width("main")).toBe(832);
+    await expect.poll(() => width("main")).toBe(576);
     await app.slowTo(1);
     expect(await width("[data-sidebar]")).toBe(288);
   }, 120_000);

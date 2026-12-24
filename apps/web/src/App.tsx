@@ -60,7 +60,6 @@ import { minWidthBesideSidebar } from "@/lib/column-widths";
 import { readLastConversation } from "@/lib/last-conversation";
 import { setSidebarHasRoom } from "@/lib/sidebar-preferences";
 import { frontTab } from "@/state/right-side";
-import { PanelPlaceholder } from "@/components/bot-panel/PanelPlaceholder";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
@@ -259,7 +258,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen ? side.size : null)}px` } as CSSProperties}>
+    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
       <WindowFrameBar />
       {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
       <div className="relative flex min-h-0 flex-1">
@@ -297,8 +296,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
         )}
         </div>
-        <SideColumn glidesWithin={chatId} open={sideOpen} size={side.size} width={side.draggedWidths[side.size]} coversChat={sideCovers}>
-          {loadingBot && front?.kind === "bot" ? <PanelPlaceholder onClose={() => dispatch({ type: "closeSide", chatId })} /> : <RightSide bot={bot} chatId={chatId} />}
+        <SideColumn glidesWithin={chatId} open={sideOpen} width={side.draggedWidth} coversChat={sideCovers}>
+          <RightSide bot={bot} loading={loadingBot} chatId={chatId} />
         </SideColumn>
       </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>

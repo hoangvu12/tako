@@ -1,9 +1,8 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Bell, ImagePlus, Loader2, Trash2, X } from "../icons";
+import { useRef, useState } from "react";
+import { Bell, ImagePlus, Loader2, Trash2 } from "../icons";
 
 import { api, useStore, type Bot } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { VoiceSettings } from "./VoiceSettings";
 import { Switch } from "./SettingsPrimitives";
 import { BotAvatar } from "./Avatar";
@@ -16,13 +15,8 @@ type RemoteProfilePatch = Partial<
   Pick<Bot, "name" | "title" | "description" | "avatarUrl" | "avatarCrop" | "voice" | "speakReplies" | "notifications">
 >;
 
-export function RemoteAgentSettingsPanel({ bot, closable, lead }: {
-  bot: Bot;
-  closable: boolean;
-  lead: ReactNode;
-}) {
+export function RemoteAgentSettingsPanel({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
-  const { dragProps } = useCaptionChrome();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -30,7 +24,6 @@ export function RemoteAgentSettingsPanel({ bot, closable, lead }: {
   const pendingPatch = useRef<RemoteProfilePatch | null>(null);
   const patchQueue = useRef<Promise<void> | null>(null);
 
-  const close = () => dispatch({ type: "toggleSettings", open: false });
   const patch = (next: RemoteProfilePatch): Promise<void> => {
     pendingPatch.current = { ...pendingPatch.current, ...next };
     if (patchQueue.current) return patchQueue.current;
@@ -78,19 +71,6 @@ export function RemoteAgentSettingsPanel({ bot, closable, lead }: {
 
   return (
     <div data-remote-bot-panel className="flex h-full w-full min-w-0 flex-col">
-      {closable && <div {...dragProps} className="flex items-center gap-1 px-3 py-3">
-        {lead}
-        <span className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold text-ink">{t("remoteAgent.title")}</span>
-        <button
-          type="button"
-          onClick={close}
-          aria-label={t("remoteAgent.close")}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.05] hover:text-ink"
-        >
-          <X size={16} />
-        </button>
-      </div>}
-
       <div className="flex-1 overflow-y-auto px-5 pb-5">
         <div className="flex flex-col gap-4 pt-4">
           <div className="rounded-xl bg-card p-4">

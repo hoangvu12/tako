@@ -82,7 +82,7 @@ try {
     const open = async (skin: string, stored: number | null, tab = "Details") => {
       await chrome.send("Page.navigate", { url: ui!.previewUrl });
       await chrome.until(`Boolean(document.querySelector('main'))`, "the chat");
-      await chrome.evaluate(`localStorage.setItem('dusk-skin', ${JSON.stringify(skin)}); localStorage.setItem('duskbot.rightSide.v1', ${JSON.stringify(JSON.stringify({ draggedWidths: { narrow: stored } }))})`);
+      await chrome.evaluate(`localStorage.setItem('dusk-skin', ${JSON.stringify(skin)}); localStorage.setItem('duskbot.rightSide.v1', ${JSON.stringify(JSON.stringify({ draggedWidth: stored }))})`);
       await chrome.send("Page.reload");
       await chrome.until(`Boolean(document.querySelector('button[aria-label="Open Research\\'s profile"]'))`, "the profile button");
       await delay(800);
@@ -93,7 +93,7 @@ try {
     };
 
     await open("daylight", null);
-    check(await panelWidth() === 320, "opens at its usual 320px");
+    check(await panelWidth() === 576, "opens at half of the room beside the bot list");
     const hits = await chrome.evaluate(`(() => { const edge = document.querySelector('[data-side-column] [role="separator"]'); const r = edge.getBoundingClientRect();
       return [r.left + 1, r.left + r.width - 1].every((x) => [40, 300, 850].every((y) => document.elementFromPoint(x, y) === edge)) && r.width === 8 && getComputedStyle(edge).cursor === 'col-resize'; })()`);
     check(hits === true, "the 8px edge takes the pointer top to bottom, with the col-resize cursor");
@@ -105,8 +105,8 @@ try {
     for (let step = 1; step <= 12; step++) { await chrome.mouse("mouseMoved", x - step * 15, 400); await delay(16); }
     await chrome.mouse("mouseReleased", x - 180, 400);
     await delay(300);
-    check(await panelWidth() === 500, `a drag of 180px leaves it at 500px (${await panelWidth()})`);
-    check(await chrome.evaluate(`JSON.parse(localStorage.getItem('duskbot.rightSide.v1')).draggedWidths.narrow`) === 500, "and keeps 500 for the next open");
+    check(await panelWidth() === 756, `a drag of 180px leaves it at 756px (${await panelWidth()})`);
+    check(await chrome.evaluate(`JSON.parse(localStorage.getItem('duskbot.rightSide.v1')).draggedWidth`) === 756, "and keeps 756 for the next open");
     x = await edgeX();
     await chrome.mouse("mousePressed", x, 400);
     for (let step = 1; step <= 20; step++) { await chrome.mouse("mouseMoved", x - step * 60, 400); await delay(16); }
@@ -120,12 +120,12 @@ try {
     await chrome.mouse("mousePressed", x, 400, 2);
     await chrome.mouse("mouseReleased", x, 400, 2);
     await delay(300);
-    check(await panelWidth() === 320, "a double-click puts it back at 320px");
+    check(await panelWidth() === 576, "a double-click puts it back at half");
     await chrome.evaluate(`document.querySelector('[data-side-column] [role="separator"]').focus()`);
     await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
     await chrome.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
     await delay(200);
-    check(await chrome.evaluate(`document.querySelector('[data-side-column] [role="separator"]').getAttribute('aria-valuenow')`) === "336", "the left arrow widens it by 16px, and says so");
+    check(await chrome.evaluate(`document.querySelector('[data-side-column] [role="separator"]').getAttribute('aria-valuenow')`) === "592", "the left arrow widens it by 16px, and says so");
 
     await open("daylight", 360, "Computer");
     const before = await chrome.evaluate(`Math.round(document.querySelector('#bot-panel [role="tabpanel"]')?.getBoundingClientRect().width ?? 0)`) as number;
@@ -137,7 +137,7 @@ try {
     const after = await chrome.evaluate(`Math.round(document.querySelector('#bot-panel [role="tabpanel"]')?.getBoundingClientRect().width ?? 0)`) as number;
     check(after - before === 200, `the Computer tab follows the edge (${before} to ${after}px)`);
 
-    const sizes: Array<[string, number | null]> = [["narrow", 280], ["default", null], ["wide", 700]];
+    const sizes: Array<[string, number | null]> = [["least", 280], ["default", null], ["wide", 700]];
     for (const skin of ["daylight", "midnight"]) for (const [name, stored] of sizes) {
       await open(skin, stored);
       const file = join(shots, `panel-resize-${name}-${skin === "daylight" ? "light" : "dark"}.png`);

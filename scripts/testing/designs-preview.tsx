@@ -3,6 +3,7 @@ import App from "../../apps/web/src/App";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { LIVE_EVENTS_PATH } from "../../apps/web/src/lib/live-events";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";

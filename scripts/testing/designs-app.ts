@@ -17,7 +17,7 @@ const WIDTH_WITH_BOT_LIST = 1440;
 const WAIT_MS = 15_000;
 export const CARD = `[data-design-card="${DESIGN_ID}"]`;
 export const CANVAS = "[data-design-canvas]";
-export const CLOSE = "[data-side-close]";
+export const CLOSE = "[data-side-tab]:has([aria-selected=true]) [data-side-close]";
 export const SURFACE = "[data-canvas-surface]";
 export const COMPOSER = "[data-tour=composer] textarea";
 

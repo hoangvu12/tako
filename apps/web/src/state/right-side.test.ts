@@ -23,13 +23,12 @@ const side = (state: AppState) => ({
   tabs: openTabs(state.rightSide!, state.selectedId).map((tab) => tab.kind),
   front: frontTab(state.rightSide!, state.selectedId)?.kind,
   shown: sideShown(state.rightSide!, state.selectedId),
-  size: state.rightSide!.size,
 });
 
 describe("the right side", () => {
   it("keeps each bot's tabs and the one in front while the person is with another bot", () => {
     const left = after(start, open(design), open(page), open(helper), { type: "frontTab", id: tabId(page) });
-    expect(side(left)).toEqual({ tabs: ["bot", "design", "document", "helper"], front: "document", shown: true, size: "wide" });
+    expect(side(left)).toEqual({ tabs: ["bot", "design", "document", "helper"], front: "document", shown: true });
     const elsewhere = after(left, go("bo"));
     expect(side(elsewhere)).toMatchObject({ tabs: ["bot"], shown: false });
     expect(side(after(elsewhere, go("ada")))).toEqual(side(left));
@@ -42,22 +41,8 @@ describe("the right side", () => {
   it("goes back to the tab seen before when the front one closes, and never closes the bot's own", () => {
     const three = after(start, open(design), open(page), open(helper), { type: "frontTab", id: tabId(design) }, { type: "frontTab", id: tabId(helper) });
     expect(side(after(three, close(helper))).front).toBe("design");
-    expect(side(after(three, close(helper), close(design), close(page)))).toEqual({ tabs: ["bot"], front: "bot", shown: true, size: "narrow" });
+    expect(side(after(three, close(helper), close(design), close(page)))).toEqual({ tabs: ["bot"], front: "bot", shown: true });
     expect(side(after(three, close({ kind: "bot" }))).tabs).toContain("bot");
-  });
-
-  it("is wide from the first tab that needs it until the last one closes, whichever tab is in front", () => {
-    const narrow = after(start, { type: "showSide" });
-    expect(side(narrow).size).toBe("narrow");
-    const wide = after(narrow, open(design), open(page), { type: "frontTab", id: "bot" });
-    expect(side(wide).size).toBe("wide");
-    expect(side(after(wide, close(page))).size).toBe("wide");
-    expect(side(after(wide, close(page), close(design))).size).toBe("narrow");
-  });
-
-  it("does not resize for going to another bot whose side is open too", () => {
-    const both = after(start, go("bo"), { type: "showSide" }, go("ada"), open(design), go("bo"));
-    expect(side(both)).toMatchObject({ tabs: ["bot"], shown: true, size: "wide" });
   });
 
   it("closes and opens whole, with its tabs kept", () => {
@@ -71,7 +56,7 @@ describe("the right side", () => {
     const own: SideTab = { kind: "helper", botId: "ada", threadId: "ada-work", name: "Build" };
     const beside = after(start, open(design), open(own));
     const opened = after(beside, { type: "botPatched", bot: { ...bot("ada"), threadId: "ada-work" } });
-    expect(side(opened)).toEqual({ tabs: ["bot", "design"], front: "design", shown: true, size: "wide" });
+    expect(side(opened)).toEqual({ tabs: ["bot", "design"], front: "design", shown: true });
   });
 
   it("counts the inbox as visited, so closing a tab goes back to it", () => {
@@ -85,6 +70,12 @@ describe("the right side", () => {
     const back = after(start, open(design), open(inbox), { type: "closeSide" }, { type: "showSide" });
     expect(side(back)).toMatchObject({ front: "inbox", shown: true });
     expect(side(after(back, close(inbox)))).toMatchObject({ front: "design", shown: true });
+  });
+
+  it("has the bot's tab in front when the person closes the inbox over a closed side, and no side when the inbox makes way for a chat", () => {
+    const reading = after(start, open(inbox));
+    expect(side(after(reading, { type: "closeTab", id: "inbox", keepsSide: true }))).toEqual({ tabs: ["bot"], front: "bot", shown: true });
+    expect(side(after(reading, close(inbox))).shown).toBe(false);
   });
 
   it("shows the chat a link opens: an expanded tab lets go of it, with every tab kept", () => {
@@ -107,7 +98,7 @@ describe("the right side", () => {
 
   it("keeps a device's screen in front when the person goes to another bot, in one tab however often it is opened", () => {
     const elsewhere = after(start, open(screen), go("bo"));
-    for (const state of [elsewhere, after(elsewhere, open({ ...screen, name: "Desk" }))]) expect(side(state)).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true, size: "wide" });
+    for (const state of [elsewhere, after(elsewhere, open({ ...screen, name: "Desk" }))]) expect(side(state)).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true });
   });
 
   it("keeps the list of tasks in front when the person goes to another bot, and after a restart", () => {
@@ -115,7 +106,7 @@ describe("the right side", () => {
     vi.stubGlobal("localStorage", { getItem: () => kept, setItem: (_: string, value: string) => { kept = value; } });
     const elsewhere = after(start, open(tasks), go("bo"));
     saveRightSide(elsewhere.rightSide!);
-    for (const state of [elsewhere, { ...elsewhere, rightSide: savedRightSide() }]) expect(side(state)).toEqual({ tabs: ["bot", "tasks"], front: "tasks", shown: true, size: "wide" });
+    for (const state of [elsewhere, { ...elsewhere, rightSide: savedRightSide() }]) expect(side(state)).toEqual({ tabs: ["bot", "tasks"], front: "tasks", shown: true });
     vi.unstubAllGlobals();
   });
 
@@ -174,11 +165,6 @@ describe("the right side", () => {
     const moved = after(start, open(design), open(page), open(helper), { type: "orderTabs", ids: [helper, design, page].map(tabId) });
     expect(side(moved).tabs).toEqual(["bot", "helper", "design", "document"]);
   });
-
-  it("keeps a dragged width for its own size", () => {
-    const dragged = after(start, open(design), { type: "resizeSide", size: "wide", width: 700 }, close(design));
-    expect(dragged.rightSide!.draggedWidths).toEqual({ narrow: null, wide: 700 });
-  });
 });
 
 describe("the right side after a restart", () => {
@@ -186,12 +172,20 @@ describe("the right side after a restart", () => {
   beforeEach(() => vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) }));
   afterEach(() => { vi.unstubAllGlobals(); stored.clear(); });
 
-  it("has the same tabs, front one, size and widths", () => {
-    const left = after(start, open(design), open(helper), open(inbox), { type: "frontTab", id: tabId(design) }, { type: "resizeSide", size: "wide", width: 640 });
+  it("has the same tabs, front one and width", () => {
+    const left = after(start, open(design), open(helper), open(inbox), { type: "frontTab", id: tabId(design) }, { type: "resizeSide", width: 640 });
     saveRightSide(left.rightSide!);
     const back = { ...start, rightSide: savedRightSide() };
-    expect(side(back)).toEqual({ tabs: ["bot", "design", "helper", "inbox"], front: "design", shown: true, size: "wide" });
-    expect(back.rightSide.draggedWidths.wide).toBe(640);
+    expect(side(back)).toEqual({ tabs: ["bot", "design", "helper", "inbox"], front: "design", shown: true });
+    expect(back.rightSide.draggedWidth).toBe(640);
+  });
+
+  it("takes over the width dragged in a version that had two: the wide one, else the narrow one, else none", () => {
+    const from = (draggedWidths: object) => {
+      stored.set("duskbot.rightSide.v1", JSON.stringify({ chats: {}, appTabs: [], appFront: null, size: "narrow", draggedWidths, openedLast: "side" }));
+      return savedRightSide().draggedWidth;
+    };
+    expect([from({ narrow: 420, wide: 700 }), from({ narrow: 420, wide: null }), from({ narrow: null, wide: null })]).toEqual([700, 420, null]);
   });
 
   it("has the inbox in front again when the side was closed on it", () => {
