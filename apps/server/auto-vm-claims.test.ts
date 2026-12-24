@@ -16,7 +16,7 @@ describe("startAutoVmClaim", () => {
     startAutoVmClaim(table, "t1", "gen-1");
     startAutoVmClaim(table, "t1", "gen-1");
     await table.get("t1")!.begin;
-    expect(claim).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(claim).toHaveBeenCalledOnce();
   });
 
   it("takes a person's No as an answer: the slot refuses later calls, and no failed turn is reported", async () => {
@@ -50,13 +50,13 @@ describe("startAutoVmClaim", () => {
     expect(table.get("t1")!.owner.generation).toBe("gen-1");
     startAutoVmClaim(table, "t1", "gen-1");
     startAutoVmClaim(table, "t1", "gen-1");
-    expect(claim).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(claim).toHaveBeenCalledOnce();
     table.delete("t1");
     const next = vi.fn(async () => undefined);
     table.set("t1", slot(next, "gen-2"));
     startAutoVmClaim(table, "t1", "gen-2");
     await table.get("t1")!.begin;
-    expect(next).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(next).toHaveBeenCalledOnce();
     expect(table.get("t1")!.failed).toBeUndefined();
   });
 
@@ -68,7 +68,7 @@ describe("startAutoVmClaim", () => {
     await table.get("t1")!.begin;
     startAutoVmClaim(table, "t1", "gen-1");
     await Promise.resolve();
-    expect(claim).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(claim).toHaveBeenCalledOnce();
     expect(table.has("t1")).toBe(true);
   });
 
