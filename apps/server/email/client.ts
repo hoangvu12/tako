@@ -240,7 +240,7 @@ export async function readMessage(account: EmailAccount, guard: EmailGuard, inpu
 export interface ChangeInput { mailbox: string; uids: number[] }
 export interface ChangeResult { uids: number[]; notFound?: number[] }
 
-/** Runs `change` on the messages that are there. IMAP answers OK for a uid no message has, so they are looked up first. */
+/** IMAP answers OK for a uid no message has (RFC 3501, section 6.4.8). */
 async function changeMessages(client: import("imapflow").ImapFlow, { mailbox, uids }: ChangeInput, change: (uids: number[]) => Promise<void>): Promise<ChangeResult> {
   const lock = await client.getMailboxLock(mailbox);
   try {
@@ -255,7 +255,7 @@ async function changeMessages(client: import("imapflow").ImapFlow, { mailbox, ui
 
 function moveTo(client: import("imapflow").ImapFlow, input: ChangeInput, to: string): Promise<ChangeResult> {
   // Without MOVE or UIDPLUS (RFC 6851, RFC 4315) a move ends in an EXPUNGE of everything marked deleted in the mailbox.
-  if (!["MOVE", "UIDPLUS", "IMAP4rev2"].some((name) => client.capabilities.has(name))) throw new EmailError("refused", "This mail server can't move messages.");
+  if (!["MOVE", "UIDPLUS"].some((name) => client.capabilities.has(name))) throw new EmailError("refused", "This mail server can't move messages.");
   return changeMessages(client, input, async (uids) => {
     if (!(await client.messageMove(uids, to, { uid: true }))) throw new EmailError("server", `The mail server did not move them to ${to}. EMAIL_LIST_MAILBOXES names the mailboxes there are.`);
   });
@@ -265,7 +265,6 @@ export async function moveMessages(account: EmailAccount, guard: EmailGuard, inp
   return imapSession(account, guard, (client) => moveTo(client, input, input.to));
 }
 
-/** Moves messages to the folder the server uses as its archive. */
 export async function archiveMessages(account: EmailAccount, guard: EmailGuard, input: ChangeInput): Promise<ChangeResult & { archive: string }> {
   return imapSession(account, guard, async (client) => {
     const archive = (await client.list()).find((box) => box.specialUse === "\\Archive")?.path;
