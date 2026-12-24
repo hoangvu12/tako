@@ -52,8 +52,7 @@ export function useRowSaves(): RowSaves {
   };
 }
 
-/** Shows a pick at once and goes back to the saved value when saving fails. */
-export function usePick<T>(saved: T, save: (next: T) => Promise<boolean>): [T, (next: T) => void] {
+export function useOptimisticPick<T>(saved: T, save: (next: T) => Promise<boolean>): [T, (next: T) => void] {
   const [pick, setPick] = useState<{ value: T } | null>(null);
   return [pick ? pick.value : saved, (value) => {
     const next = { value };

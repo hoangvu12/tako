@@ -6,7 +6,7 @@ import type { useAutomationActions } from "../automations/actions";
 import { SelectPill } from "../ui/SelectPill";
 import { AddressLabel } from "./RoutineSettings";
 import { pillCls, Row, SavedField, selectCls, Surface } from "./RoutineRows";
-import { usePick, type RowSaves } from "./routine-saves";
+import { useOptimisticPick, type RowSaves } from "./routine-saves";
 
 export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
   bot: Bot;
@@ -16,7 +16,7 @@ export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
   onMoved: (botId: string) => void;
 }) {
   const { state } = useStore();
-  const [runOn, pickRunOn] = usePick(webhook.runOn, (next) => saves.webhook("run-on", webhook.id, { runOn: next }));
+  const [runOn, pickRunOn] = useOptimisticPick(webhook.runOn, (next) => saves.webhook("run-on", webhook.id, { runOn: next }));
   const cloudReady = Boolean(state.config?.vps?.configured && computerCapableEngine(state.instances, bot.modelSelection.instanceId)?.snapshot.state === "available");
   const saveLimit = (text: string) => {
     const maxPendingRuns = webhookMaxPendingRunsInput(text);
@@ -25,7 +25,7 @@ export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
   };
   return (
     <Surface data-routine-card="settings">
-      <Row name="address" label={t("routines.address.term")} hint={t("automations.address.title")} error={actions.errorFor?.startsWith("copy:") ? actions.error : undefined}>
+      <Row name="address" label={t("routines.address.term")} hint={t("automations.address.title")} error={actions.addressError}>
         <button type="button" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyAddress(webhook.id)} className={pillCls}>
           <AddressLabel copied={actions.copied !== null} has />
         </button>

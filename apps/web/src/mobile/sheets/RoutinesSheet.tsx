@@ -129,7 +129,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
         ) : !error && !loadFailed && !missing.length && state.routinesLoadState === "ready" ? <EmptyState tako={{ look: "sunflower" }} title={t("mobile.routines.empty")} body={t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
         {!loadFailed && <MissingDevicesLine devices={missing} className="px-4 py-3 text-[14px] leading-5" />}
       </div>
-      <RoutinePage id={selectedId} onClose={() => setSelectedId(null)} onOpenCopy={setSelectedId} onLeave={(owner) => { onClose(); onOpenChat(owner.id); }} />
+      <RoutinePage id={selectedId} onClose={() => setSelectedId(null)} onOpenCopy={setSelectedId} closeSheetForChat={(owner) => { onClose(); onOpenChat(owner.id); }} />
     </Sheet>
   );
 }

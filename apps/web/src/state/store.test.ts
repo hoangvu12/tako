@@ -1370,8 +1370,8 @@ describe("routine receipt retention", () => {
     const routines = [{ id: "routine-1", botId: "echo" }] as unknown as AppState["routines"];
     const focused = reducer({ ...initialState, rightSide: null, bots, routines, activeView: "files" }, { type: "openRoutine", routineId: "routine-1" });
     expect(focused).toMatchObject({ settingsOpen: true, selectedId: "echo", botSettingsSection: "routines", activeView: "chat" });
-    expect(focused.routinesFocus).toEqual({ routineId: "routine-1", nonce: 1 });
-    expect(reducer(focused, { type: "openRoutine", routineId: "app-1", botId: "echo" }).routinesFocus).toEqual({ routineId: "app-1", nonce: 2 });
+    expect(focused.phoneRoutineFocus).toEqual({ routineId: "routine-1", nonce: 1 });
+    expect(reducer(focused, { type: "openRoutine", routineId: "app-1", botId: "echo" }).phoneRoutineFocus).toEqual({ routineId: "app-1", nonce: 2 });
     expect(reducer(focused, { type: "openRoutine", routineId: "gone" })).toBe(focused);
   });
 

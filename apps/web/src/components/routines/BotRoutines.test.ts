@@ -54,7 +54,7 @@ beforeEach(() => {
     if (next.type === "routineDeleted") fixture.state.routines = routines.filter((item) => item.id !== next.routineId);
     if (next.type === "routinePatched" || next.type === "routineDeleted") render();
   });
-  fixture.state = { hydrated: true, bots: [scout], routines: [routine], webhooks: [], webhookAttempts: [], routineRuns: [], routinesLoadState: "ready", routinesFocus: { nonce: 0 }, config: {}, instances: [] };
+  fixture.state = { hydrated: true, bots: [scout], routines: [routine], webhooks: [], webhookAttempts: [], routineRuns: [], routinesLoadState: "ready", phoneRoutineFocus: { nonce: 0 }, config: {}, instances: [] };
 });
 afterEach(() => { root?.unmount(); root = null; document.body.innerHTML = ""; });
 

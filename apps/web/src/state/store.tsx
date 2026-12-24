@@ -466,8 +466,7 @@ export interface AppState {
   routines: Routine[];
   routineRuns: RoutineRun[];
   routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null; routinesMissing: DeviceName[];
-  /** The routine the phone's bot page opens next. */
-  routinesFocus: { routineId?: string; nonce: number };
+  phoneRoutineFocus: { routineId?: string; nonce: number };
   webhooks: WebhookTrigger[];
   webhookAttempts: WebhookAttempt[];
   webhookIngress: WebhookIngressStatus | null;
@@ -908,7 +907,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const { routineId } = action, known = [...state.routines, ...state.webhooks].find((one) => one.id === routineId), botId = action.botId ?? known?.botId;
       if (!botId || !state.bots.some((bot) => bot.id === botId && !bot.hidden)) return state;
       if (state.rightSide) return { ...reducer(state.selectedId === botId ? state : reducer(state, { type: "select", id: botId }), { type: "openTab", tab: { kind: "routine", botId, routineId, name: known?.name ?? "" } }), activeView: "chat", appSettingsOpen: false };
-      const focused = { ...state, activeView: "chat" as const, routinesFocus: { routineId, nonce: state.routinesFocus.nonce + 1 } };
+      const focused = { ...state, activeView: "chat" as const, phoneRoutineFocus: { routineId, nonce: state.phoneRoutineFocus.nonce + 1 } };
       return reducer(focused, { type: "toggleSettings", open: true, section: "routines", botId });
     }
     case "showChat":
@@ -1615,7 +1614,7 @@ export const initialState: AppState = {
   routines: [],
   routineRuns: [], routineRunsSince: null, routinesMissing: [],
   routinesLoadState: "loading",
-  routinesFocus: { nonce: 0 },
+  phoneRoutineFocus: { nonce: 0 },
   webhooks: [],
   webhookAttempts: [],
   webhookIngress: null,

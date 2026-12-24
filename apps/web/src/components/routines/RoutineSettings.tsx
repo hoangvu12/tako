@@ -9,7 +9,7 @@ import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routine
 import { saveCap, type RoutineForecast } from "@/lib/spend";
 import { phoneApp } from "@/lib/store-app";
 import type { Bot } from "@/state/store";
-import { usePick, type RowSaves, type ShownRoutine } from "./routine-saves";
+import { useOptimisticPick, type RowSaves, type ShownRoutine } from "./routine-saves";
 import { BackupPill, MainAiPill } from "../bot-panel/OwnModelPills";
 import { Check, Copy } from "../../icons";
 import type { useAutomationActions } from "../automations/actions";
@@ -74,7 +74,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
       {!onlyOnce && <ChecksFirst routine={routine} saves={saves} />}
       <ExpandRow name="more" label={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} forecast={forecast} when={when} />
-        <Row name="address" label={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.errorFor?.startsWith("copy:") ? actions.error : undefined}>
+        <Row name="address" label={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
           <button type="button" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyRoutineAddress(automation)} className={pillCls}>
             <AddressLabel copied={actions.copied !== null} has={automation.addressId !== undefined} />
           </button>
@@ -103,7 +103,7 @@ function withoutHours(schedule: Schedule): Schedule {
 
 function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) {
   const schedule: IntervalSchedule | null = routine.schedule.type === "interval" ? routine.schedule : null;
-  const [hours, pick] = usePick<RoutineIntervalWindow | null>(schedule?.window ?? null, (window) => saves.routine("hours", routine.id, { schedule: { ...schedule!, window } }));
+  const [hours, pick] = useOptimisticPick<RoutineIntervalWindow | null>(schedule?.window ?? null, (window) => saves.routine("hours", routine.id, { schedule: { ...schedule!, window } }));
   const starts = HALF_HOURS.filter((time) => time < (hours?.end ?? "23:30"));
   return (
     <Row name="hours" label={t("routines.hours.between")} error={saves.errors.hours} stacks={hours !== null}>
@@ -172,9 +172,9 @@ function MoreNames({ routine, once }: { routine: Routine; once: boolean }) {
 }
 
 function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Routine; saves: RowSaves; forecast: ForecastState; when: WhenDraft }) {
-  const [main, pickMain] = usePick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
-  const [backups, pickBackups] = usePick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
-  const [timing, pickTiming] = usePick<"exact" | "around">(routine.timing === "around" ? "around" : "exact", (next) => saves.routine("timing", routine.id, { timing: next === "around" ? next : null }));
+  const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
+  const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
+  const [timing, pickTiming] = useOptimisticPick<"exact" | "around">(routine.timing === "around" ? "around" : "exact", (next) => saves.routine("timing", routine.id, { timing: next === "around" ? next : null }));
   const worksOn = routineRunsOn({ runOn: routine.runOn, computer: bot.computer });
   const saveWeekly = (text: string) => {
     const usd = text ? Number(text) : null;

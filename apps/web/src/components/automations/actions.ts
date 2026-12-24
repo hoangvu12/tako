@@ -16,7 +16,6 @@ export function useAutomationActions() {
   const { state, dispatch } = useStore();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  /** What the error is about, e.g. "toggle:<id>", so it shows beside the thing that was clicked. */
   const [errorFor, setErrorFor] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -127,5 +126,5 @@ export function useAutomationActions() {
     if (!thread || thread.activity !== "waiting-on-you") dispatch({ type: "notice", notice: { kind: "note", botName: bot?.name ?? null, text: t("automations.answer.nothingWaiting") } });
   };
 
-  return { busy, error, errorFor, setError, copied, toggle, runNow, test, remove, duplicate, copyAddress, copyRoutineAddress, openRun, answerRun };
+  return { busy, error, addressError: errorFor?.startsWith("copy:") ? error : undefined, copied, toggle, runNow, test, remove, duplicate, copyAddress, copyRoutineAddress, openRun, answerRun };
 }

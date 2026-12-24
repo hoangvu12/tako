@@ -36,9 +36,6 @@ export function whenNext(automation: Automation): string {
 
 export const mayRunNow = (automation: Automation, actions: Actions): boolean => !actions.busy && !(automation.kind === "schedule" && runUnderway(automation));
 
-/** What went wrong with a button of the page itself; the address says it in its own row. */
-export const pageError = ({ error, errorFor }: Actions): string | undefined => (error && !errorFor?.startsWith("copy:") ? error : undefined);
-
 export function routineMenu({ automation, routine }: ShownRoutine, actions: Actions, onCopy: (id: string) => void, onDelete: () => void): SidebarMenuItem[] {
   const disabled = Boolean(actions.busy);
   return [

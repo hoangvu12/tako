@@ -15,7 +15,7 @@ import { useAutomationActions } from "../automations/actions";
 import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 
-/** The last routinesFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
+/** The last phoneRoutineFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
 let handledFocus = 0;
 
 function whenLine(automation: Automation): string {
@@ -34,7 +34,7 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
   const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
   const missing = !bot.deviceOffline && bot.device && [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id) ? [bot.device] : [];
 
-  const focus = state.routinesFocus;
+  const focus = state.phoneRoutineFocus;
   useEffect(() => {
     if (focus.nonce <= handledFocus || !focus.routineId) return;
     if (!automations.some((automation) => automation.id === focus.routineId)) return;

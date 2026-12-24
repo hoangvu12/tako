@@ -10,7 +10,7 @@ import { useAutomationActions } from "../automations/actions";
 import { BotSwitch } from "../bot-panel/rows";
 import { OfflineLine, OffWhileOffline } from "../OfflineDevice";
 import { OnBotDevice } from "../OnBotDevice";
-import { mayRunNow, pageError, RoutineBody, routineMenu, whenNext } from "../routines/RoutineBody";
+import { mayRunNow, RoutineBody, routineMenu, whenNext } from "../routines/RoutineBody";
 import { pillCls } from "../routines/RoutineRows";
 import { useRoutineDraft } from "../routines/routine-drafts";
 import { useShownRoutine, type ShownRoutine } from "../routines/routine-saves";
@@ -48,7 +48,7 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
 
   const close = () => dispatch({ type: "closeTab", id, keepsSide: true });
   const remove = async () => { if (await actions.remove(automation)) close(); else setDeleting(false); };
-  const error = pageError(actions);
+  const error = actions.addressError ? undefined : actions.error;
   return (
     <div data-routine-page={automation.id} className="@container">
       <header className="flex items-center gap-2 px-3.5 @max-[420px]:flex-wrap">
@@ -63,8 +63,8 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
               className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-md border-0 bg-transparent px-1.5 py-0 text-[17px] font-semibold leading-6 text-ink outline-none hover:bg-ink/[0.04] focus:bg-ink/[0.06]"
             />
           </h2>
-          <p role={error ? "alert" : undefined} className={cn("m-0 truncate text-[13px] leading-[18px]", error ? "text-danger" : "text-ink-secondary")} title={error}>
-            {deleting ? t("routines.delete.ask") : error ?? whenNext(automation)}
+          <p role={error ? "alert" : undefined} className={cn("m-0 truncate text-[13px] leading-[18px]", error ? "text-danger" : "text-ink-secondary")} title={error || undefined}>
+            {deleting ? t("routines.delete.ask") : error || whenNext(automation)}
           </p>
         </div>
         {deleting ? (
