@@ -4,11 +4,6 @@ import { cn } from "@/lib/cn";
 import { FIELD_MIN, fieldHeightForKey, fieldHeightMax, setComposerFieldHeight, useComposerFieldHeight } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
 
-function holdPageCursor(held: boolean) {
-  document.body.style.cursor = held ? "ns-resize" : "";
-  document.body.style.userSelect = held ? "none" : "";
-}
-
 /** The composer's top edge: a strip a drag or the arrow keys make the message field taller by, up to half the chat. A
  * double-click lets the field size to its text again. The height is kept for the next start. */
 export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
@@ -22,7 +17,6 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
   const [max, setMax] = useState(FIELD_MIN);
   useEffect(() => () => {
     if (drag.current) { cancelAnimationFrame(drag.current.frame); drag.current.stop(); }
-    holdPageCursor(false);
   }, []);
   const measure = () => {
     const shell = shellRef.current, input = inputRef.current;
@@ -40,7 +34,6 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
     ended.stop();
     setDragging(false);
     onResizing(false);
-    holdPageCursor(false);
     if (ended.to !== null) setComposerFieldHeight(ended.to, ended.max, true);
   };
   return (
@@ -57,9 +50,10 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
       onPointerEnter={measure}
       className="group/edge absolute inset-x-6 -top-1.5 z-10 flex h-3 cursor-ns-resize touch-none justify-center outline-none"
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || drag.current) return;
         event.preventDefault();
         const pointerId = event.pointerId;
+        event.currentTarget.setPointerCapture(pointerId);
         // the window hears the pointer: the composer re-renders as it grows, which can drop a pointer capture
         const move = (moved: PointerEvent) => {
           const current = drag.current;
@@ -75,16 +69,19 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", up);
+        window.addEventListener("lostpointercapture", up);
+        window.addEventListener("blur", end);
         const stop = () => {
           window.removeEventListener("pointermove", move);
           window.removeEventListener("pointerup", up);
           window.removeEventListener("pointercancel", up);
+          window.removeEventListener("lostpointercapture", up);
+          window.removeEventListener("blur", end);
         };
         const { fieldNow, max: limit } = measure();
         drag.current = { y: event.clientY, from: fieldNow, max: limit, to: null, frame: 0, stop };
         setDragging(true);
         onResizing(true);
-        holdPageCursor(true);
       }}
       onDoubleClick={() => setComposerFieldHeight(null, max, true)}
       onKeyDown={(event) => {

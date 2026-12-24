@@ -1,3 +1,4 @@
+import { FrameReadout } from "./FrameMeter";
 import { useBotPanel } from "@/hooks/use-bot-panel";
 import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { usePhoneLayout } from "@/lib/use-media-query";
@@ -487,7 +488,8 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
           simpleHead ? "px-5 pt-2.5 pb-2.5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3" : "px-5 py-3 pl-11 md:pl-5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3",
         )}
       >
-        <div data-chathead-row className={cn("items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
+        <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
+        {simpleHead && <FrameReadout />}
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "col-start-2 justify-self-center", !phone && !simpleHead && "@max-[30rem]/chathead:basis-full", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
           {simpleHead ? (
             <ChatHeadPill

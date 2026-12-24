@@ -1,7 +1,7 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/OnBotDevice";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { openBot, StoreProvider, useStore } from "@/state/store";
@@ -21,6 +21,7 @@ import { useMacEmpty } from "@/lib/bots-elsewhere";
 import { openPlaceSetup } from "@/lib/place-setup";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { parseComputerHelp } from "@/lib/computer-control";
+import { FrameMeter } from "@/components/FrameMeter";
 import { Sidebar } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -258,7 +259,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen)}px` } as CSSProperties}>
+    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={pastLights}>
       <WindowFrameBar />
       {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
       <div className="relative flex min-h-0 flex-1">
@@ -280,6 +281,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       {framed && strips}
       <div className={framed ? "relative flex min-h-0 flex-1" : "contents"}>
       <Sidebar
+        beside={minWidthBesideSidebar(sideOpen)}
         open={drawerOpen}
         onClose={() => {
           setDrawerOpen(false);
@@ -347,6 +349,7 @@ function Application({ children }: { children?: ReactNode }) {
       <StoreProvider>
         <ThreadRefsProvider>
           <Shell viewer={viewer} />
+          <FrameMeter />
         </ThreadRefsProvider>
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />
