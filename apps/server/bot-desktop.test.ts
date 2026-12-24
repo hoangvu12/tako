@@ -18,14 +18,11 @@ import {
   BOT_DESKTOP_SETUP_LATER,
   containerBotDesktopMode,
   dockerHostBuilds,
-  containerDesktopKind,
   hostBuildTiming,
   hostIsolation,
   parseHostAddresses,
-  preferredVpsDesktop,
   provisionBotDesktop,
 } from "./bot-desktop.ts";
-import { CUA_DRIVER_VERSION, DRIVER_LABEL } from "./container-computer.ts";
 import type { AppConfig } from "./config.ts";
 import { vpsBoxChrome, vpsComputerAction, vpsComputerStatus, vpsContainerName, type VpsCommandRunner } from "./vps-computer.ts";
 import { INDEPENDENT_DISPLAYS, independentScreenTarget, isManagedScreenViewerPort } from "./shared-desktop-screens.ts";
@@ -86,7 +83,7 @@ describe("bot desktop run flags", () => {
       expect(flag(args, "--mount")).toEqual([`type=volume,source=${NAME}-home,target=/home/cua`]);
       expect(args.some((arg) => ["-v", "--volume", "-p", "--publish", "-P", "--privileged", "--pid", "--userns", "--device"].includes(arg))).toBe(false);
       expect(args.some((arg) => arg.includes("docker.sock"))).toBe(false);
-      expect(flag(args, "--label")).toEqual(expect.arrayContaining(["a=1", `${BOT_DESKTOP_LABEL}=${BOT_DESKTOP_VERSION}`, `${DRIVER_LABEL}=${CUA_DRIVER_VERSION}`]));
+      expect(flag(args, "--label")).toEqual(expect.arrayContaining(["a=1", `${BOT_DESKTOP_LABEL}=${BOT_DESKTOP_VERSION}`]));
       expect(flag(args, "--pids-limit")).toHaveLength(1);
       expect(flag(args, "--memory")).toEqual(["1536m"]);
       expect(flag(args, "--memory-swap")).toEqual(["1536m"]);
@@ -205,12 +202,8 @@ describe("bot desktop isolation checks", () => {
     expect(botDesktopMode(true, gvisor, { DUSK_VPS_BOX: "strict" })).toBe("strict");
   });
 
-  it("reads host addresses and the desktop kind defensively", () => {
+  it("reads host addresses defensively", () => {
     expect(parseHostAddresses("2: eth0    inet 203.0.113.7/24 brd x scope global eth0\n2: eth0    inet6 2001:db8::7/64 scope global\nnoise")).toEqual(["203.0.113.7", "2001:db8::7"]);
-    expect(preferredVpsDesktop({})).toBe("bot-desktop");
-    expect(preferredVpsDesktop({ DUSK_VPS_DESKTOP: "cua" })).toBe("cua");
-    expect(containerDesktopKind({ [BOT_DESKTOP_LABEL]: "1" })).toBe("bot-desktop");
-    expect(containerDesktopKind({})).toBe("cua");
   });
 
   it("keeps build.sh's fallback tag and host-fence.sh's bridge in step with the constants", () => {
@@ -232,7 +225,7 @@ describe("bot desktop provisioning", () => {
       calls.push(args);
       if (args[0] === "pull") { if (!pull) throw new Error("Error response from daemon: denied"); return { stdout: "" }; }
       if (args[0] === "build") { if (!build) throw new Error("ERROR: failed to solve: process did not complete successfully"); return { stdout: "" }; }
-      if (args[0] === "image") return { stdout: JSON.stringify([{ Id: IMAGE_ID, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION, [DRIVER_LABEL]: CUA_DRIVER_VERSION } } }]) };
+      if (args[0] === "image") return { stdout: JSON.stringify([{ Id: IMAGE_ID, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION } } }]) };
       if (args[0] === "network" && args[1] === "inspect") {
         if (!network) throw new Error(`Error: No such network: ${BOT_DESKTOP_NETWORK}`);
         return { stdout: JSON.stringify({ Labels: { [DOCKER_NAMES.label("vps-network")]: "1" }, Options: { "com.docker.network.bridge.name": "omb-desk0" } }) };
@@ -441,7 +434,6 @@ describe("bot desktop provisioning", () => {
 
 
 describe("bot desktop on the VPS path", () => {
-  beforeEach(() => { vi.stubEnv("DUSK_VPS_DESKTOP", ""); });
   const CONFIG: AppConfig = { vps: { sshAlias: "production-vps" } };
   const BOT = "bot-desktop-1";
   const name = vpsContainerName(BOT);
@@ -457,7 +449,7 @@ describe("bot desktop on the VPS path", () => {
       if (command === "pull") { state.image = true; return { stdout: "", stderr: "" }; }
       if (command === "image") {
         if (!state.image) throw new Error(`Error: No such image: ${docker[2]}`);
-        return { stdout: JSON.stringify([{ Id: IMAGE_ID, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION, [DRIVER_LABEL]: CUA_DRIVER_VERSION } } }]), stderr: "" };
+        return { stdout: JSON.stringify([{ Id: IMAGE_ID, Config: { Labels: { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION } } }]), stderr: "" };
       }
       if (command === "network") {
         if (docker[1] === "inspect") throw new Error("Error: No such network");
@@ -510,22 +502,18 @@ describe("bot desktop on the VPS path", () => {
           stderr: "",
         };
       }
-      if (command === "exec") {
-        if (docker.at(-1) === "--version") return { stdout: `cua-driver ${CUA_DRIVER_VERSION}\n`, stderr: "" };
-        if (docker.includes("dusk-desktop-probe") || docker.includes("health_report")) return { stdout: JSON.stringify({ schema_version: "1", overall: "ok", checks: [] }), stderr: "" };
-        return { stdout: "{}\n", stderr: "" };
-      }
+      if (command === "exec") return { stdout: "", stderr: "" };
       throw new Error(`unexpected docker ${command}`);
     };
     return { calls, runner, state };
   }
 
-  it("provisions the bot desktop by default and then reports it ready through the same Cua Driver probes", async () => {
+  it("makes the computer from the shared image and reports it ready", async () => {
     const fake = daemon();
     const before = await vpsComputerStatus(CONFIG, BOT, fake.runner);
-    expect(before).toMatchObject({ desktop: "bot-desktop", image: false, container: "missing", image_ref: BOT_DESKTOP_IMAGE });
+    expect(before).toMatchObject({ keepsFiles: true, image: false, container: "missing", image_ref: BOT_DESKTOP_IMAGE });
     const status = await vpsComputerAction("provision", CONFIG, BOT, fake.runner);
-    expect(status).toMatchObject({ desktop: "bot-desktop", ready: true, network: "private", mounts: "none", security: "hardened", problem: null });
+    expect(status).toMatchObject({ keepsFiles: true, ready: true, network: "private", mounts: "none", security: "hardened", problem: null });
     expect(fake.calls.some((args) => args[0] === "build")).toBe(false);
     expect(fake.calls.find((args) => args[0] === "run" && args[1] === "-d")).toEqual(expect.arrayContaining(["--read-only", "--network", BOT_DESKTOP_NETWORK]));
   });
@@ -563,55 +551,37 @@ describe("bot desktop on the VPS path", () => {
     expect(inspected(name)._mounts[0].Name).toBe(botDesktopVolume(name));
   });
 
-  it("puts the old computer back exactly as it was when the new one fails, and wakes that one instead", async () => {
+  it("puts the old computer back as it was when the new one fails, says so, never starts it, and swaps it at the next use", async () => {
     const fake = daemon();
     const oldImage = await makeV1(fake);
     fake.state.failRun = true;
-    expect(await vpsComputerAction("provision", CONFIG, BOT, fake.runner)).toMatchObject({ ready: true, outdated: true, runsOlderVersion: true, container: "running", problem: null });
-    expect(fake.state).toMatchObject({ container: true, running: true, containerImageId: oldImage, previous: null });
+    const progress: string[] = [];
+    await expect(vpsComputerAction("provision", CONFIG, BOT, fake.runner, { onProgress: step => progress.push(step) })).rejects.toThrow("the new desktop could not start");
+    expect(progress.at(-1)).toBe("unchanged");
+    expect(fake.calls.some((args) => args[0] === "start")).toBe(false);
+    expect(fake.state).toMatchObject({ container: true, running: false, containerImageId: oldImage, previous: null });
     expect((fake.state as unknown as { labels: Record<string, string> }).labels[BOT_DESKTOP_LABEL]).toBe("1");
-    expect(inspected(name)._mounts[0].Name).toBe(botDesktopVolume(name));
-    // and the background update swaps it once the new one can start
     fake.state.failRun = false;
-    expect(await vpsComputerAction("update", CONFIG, BOT, fake.runner)).toMatchObject({ imageMatches: true, outdated: false });
+    expect(await vpsComputerAction("provision", CONFIG, BOT, fake.runner)).toMatchObject({ ready: true, imageMatches: true, outdated: false });
   });
 
-  it("wakes the old computer at once when the new version can be neither pulled nor built, and updates quietly later", async () => {
+  it("fetches the new image at the wake, and leaves the old computer as it was when that fails", async () => {
     const fake = daemon();
     const oldImage = await makeV1(fake);
     fake.state.image = false;
     let registry = false;
     const runner: VpsCommandRunner = async (args, options) => {
       const [command] = args.slice(2);
-      if (command === "pull" || command === "build") fake.calls.push(args.slice(2));
-      if (command === "pull") { if (!registry) throw new Error("Error response from daemon: manifest unknown"); fake.state.image = true; return { stdout: "", stderr: "" }; }
       if (command === "build") throw new Error("ERROR: failed to solve: docker.io/moby/buildkit: pull refused by the gate");
+      if (command === "pull" && !registry) throw new Error("Error response from daemon: manifest unknown");
       return fake.runner(args, options);
     };
-    const asleep = await vpsComputerStatus(CONFIG, BOT, runner);
-    expect(asleep).toMatchObject({ outdated: true, runsOlderVersion: true, container: "stopped", image: false });
-    expect(asleep.problem).not.toMatch(/older version|update/i);
-
-    // the wake neither downloads nor builds: it starts the computer as it is
-    const woken = await vpsComputerAction("provision", CONFIG, BOT, runner);
-    expect(woken).toMatchObject({ ready: true, container: "running", outdated: true, runsOlderVersion: true, problem: null });
-    expect(fake.calls.some((args) => ["pull", "build", "rename", "rm"].includes(args[0]!))).toBe(false);
-    expect(fake.state).toMatchObject({ running: true, containerImageId: oldImage });
-
-    // the background update fails quietly, short words only, and leaves the running computer alone
-    await vpsComputerAction("stop", CONFIG, BOT, runner);
-    fake.calls.length = 0;
-    const failed = await vpsComputerAction("update", CONFIG, BOT, runner).then(() => null, (error: Error) => error);
-    expect(failed?.message).toBe(BOT_DESKTOP_SETUP_LATER);
-    expect(fake.calls.map((args) => args[0])).toEqual(expect.arrayContaining(["pull", "build"]));
-    expect(fake.calls.some((args) => ["rename", "rm", "run", "stop"].includes(args[0]!))).toBe(false);
-    expect(fake.state).toMatchObject({ container: true, containerImageId: oldImage, previous: null });
-    expect(await vpsComputerAction("provision", CONFIG, BOT, runner)).toMatchObject({ ready: true, runsOlderVersion: true });
-
-    // once the image is published the next pass swaps it in, and the wake after starts the new one
+    for (const action of ["provision", "update"] as const) {
+      await expect(vpsComputerAction(action, CONFIG, BOT, runner)).rejects.toThrow(BOT_DESKTOP_SETUP_LATER);
+      expect(fake.calls.some((args) => ["rename", "rm", "run", "stop", "start"].includes(args[0]!))).toBe(false);
+      expect(fake.state).toMatchObject({ container: true, running: false, containerImageId: oldImage, previous: null });
+    }
     registry = true;
-    await vpsComputerAction("stop", CONFIG, BOT, runner);
-    expect(await vpsComputerAction("update", CONFIG, BOT, runner)).toMatchObject({ imageMatches: true, outdated: false, container: "stopped" });
     expect(await vpsComputerAction("provision", CONFIG, BOT, runner)).toMatchObject({ ready: true, imageMatches: true, outdated: false });
   });
 
@@ -625,7 +595,7 @@ describe("bot desktop on the VPS path", () => {
     expect(fake.calls.every((args) => args[0] === "image" || args[0] === "inspect")).toBe(true);
   });
 
-  it("never silently falls back to the Cua desktop: it builds the bot desktop from the kit, or refuses", async () => {
+  it("builds the desktop from the kit when the registry has none, or refuses", async () => {
     const fake = daemon();
     const builds: string[][] = [];
     const runner: VpsCommandRunner = async (args, options) => {
@@ -635,10 +605,9 @@ describe("bot desktop on the VPS path", () => {
     };
     const progress: string[] = [];
     const status = await vpsComputerAction("provision", CONFIG, BOT, runner, { onProgress: step => progress.push(step) });
-    expect(status).toMatchObject({ desktop: "bot-desktop", image_ref: BOT_DESKTOP_IMAGE, ready: true });
+    expect(status).toMatchObject({ image_ref: BOT_DESKTOP_IMAGE, ready: true });
     expect(progress).toEqual(["pulling", "building", "strict"]);
     expect(builds.map(args => args.at(-1))).toEqual([botDesktopKit()]);
-    expect(fake.calls.some(args => args.some(arg => arg.includes("cua-local-vm")))).toBe(false);
 
     const refused = daemon();
     vi.stubEnv("DUSK_BOT_DESKTOP_KIT", join(tmpdir(), "dusk-no-such-kit"));
