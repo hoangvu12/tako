@@ -29,7 +29,6 @@ export const SAVED_NAMES = {
   "duskbot.pinnedCircleOrder.v1": "the person's choice",
   "duskbot.rightSide.v1": "the person's choice",
   "duskbot.voiceCall.v1": "the person's choice",
-  "duskbot.voicePrefs.v1:<id>": "the person's choice",
   "duskbot.voice-input.v1": "the person's choice",
   "duskbot.remote-voice.v1": "the person's choice",
   "duskbot.frameMeter": "the person's choice",

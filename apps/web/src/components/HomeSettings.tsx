@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
+import { useRereadOn } from "@/lib/list-changes";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { HomeView } from "../../../../packages/shared/home";
@@ -26,12 +27,14 @@ export function HomeGroup() {
     return () => { live = false; clearInterval(timer); };
   }, []);
   const chosen = view?.home;
+  const [asked, setAsked] = useState(0);
+  useRereadOn(["routine", "webhook", "waits"], () => setAsked((n) => n + 1));
   useEffect(() => {
     if (!chosen || saving) return;
     let live = true;
     void api<HomePlan>(`/api/home/plan?home=${chosen}`, { background: true }).then((plan) => { if (live) setWaits(Boolean(plan.confirm)); }, () => {});
     return () => { live = false; };
-  }, [chosen, saving]);
+  }, [chosen, saving, asked]);
   if (!view) return null;
 
   const { home: currentHome, devices } = view;

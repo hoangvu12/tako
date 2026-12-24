@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { listChanged } from "./list-changes.ts";
 import { localDay } from "./local-time.ts";
 import { factIdentity, foldForMatch } from "./memory-entries.ts";
 import { memoryStoreDb } from "./message-db.ts";
@@ -130,6 +131,7 @@ export function setGeneration(scope: Scope, generation: "legacy" | "library", re
   db().prepare("INSERT INTO library_scopes (scope, generation, revision, imported_at, report) VALUES (?, ?, 1, ?, ?) " +
     "ON CONFLICT(scope) DO UPDATE SET generation = excluded.generation, revision = revision + 1, imported_at = excluded.imported_at, report = excluded.report")
     .run(scope, generation, now, report === undefined ? null : JSON.stringify(report));
+  listChanged("memory");
 }
 
 export function scopeReport(scope: Scope): unknown {
@@ -139,6 +141,7 @@ export function scopeReport(scope: Scope): unknown {
 
 function bump(scope: Scope): void {
   db().prepare("INSERT INTO library_scopes (scope, generation, revision) VALUES (?, 'library', 1) ON CONFLICT(scope) DO UPDATE SET revision = revision + 1").run(scope);
+  listChanged("memory");
 }
 
 function record(scope: Scope, op: "write" | "forget", fact: object, now: number): void {

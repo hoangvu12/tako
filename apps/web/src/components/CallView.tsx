@@ -33,7 +33,7 @@ import { progressWords } from "@/lib/voice-call/session";
 import { CALL_TONE, VoiceCall } from "./VoiceCallBar";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { MENU_SHEET } from "./menu-recipe";
-import { callLanguageFor, voicePrefs as botVoicePrefs } from "./bot-panel/voice-prefs";
+import { callLanguageFor } from "./bot-panel/voice-prefs";
 import { listenLocale } from "@/lib/voice-call/language";
 import { voicePrefs as voiceInputPrefs } from "@/lib/voice-input/prefs";
 import { phoneVoice } from "@/lib/voice-input/device";
@@ -463,7 +463,7 @@ function Call({ bot }: { bot: Bot }) {
     setHeard("");
     setNote(null);
     const locale = listenLocale({
-      bot: callLanguageFor(botVoicePrefs(bot.id)),
+      bot: callLanguageFor(bot),
       voiceInput: voiceInputPrefs().language,
       phone: phoneVoice() ? { app: activeLocale(), devices: globalThis.navigator?.languages ?? [] } : undefined,
     });
@@ -472,7 +472,7 @@ function Call({ bot }: { bot: Bot }) {
         setNote(t("call.microphoneFailed"));
       }
     });
-  }, [bot.id, move]);
+  }, [bot.id, bot.voiceLanguage, move]);
 
   const say = useCallback(
     async (text: string) => {

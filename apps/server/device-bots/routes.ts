@@ -23,9 +23,12 @@ import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
 import { SKILLS_FRAME } from "../../../packages/shared/app-skills.ts";
+import { LIST_CHANGED_FRAME } from "../../../packages/shared/list-changes.ts";
+import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
+import type { NotificationsElsewhere } from "../routes/dusk-notifications.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
@@ -34,9 +37,20 @@ import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
 import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
-interface Chat { bots?: Wire[]; sections?: string[] }
+interface Chat { bots?: Wire[]; sections?: string[]; computerControl?: Record<string, unknown> }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "computer-use", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME, SKILLS_FRAME]);
+type Relay = "passed on" | "handled by relay()" | "stays on its device";
+const RELAY_OF: Record<ServerFrame["kind"], Relay> = {
+  message: "passed on", "message.patch": "passed on", thread: "passed on", runtime: "passed on", "bot.deleted": "passed on",
+  "notifications.read": "passed on", "design.changed": "passed on", "design.deleted": "passed on", data: "passed on",
+  computer: "passed on", "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on",
+  "mcp.changed": "passed on", [TRACKED_TASKS_FRAME]: "passed on", [SKILLS_FRAME]: "passed on", [LIST_CHANGED_FRAME]: "passed on",
+  bot: "handled by relay()", notify: "handled by relay()", config: "handled by relay()", "bot.queued": "handled by relay()", waits: "handled by relay()",
+  routine: "handled by relay()", "routine.deleted": "handled by relay()", "routine.run": "handled by relay()",
+  webhook: "handled by relay()", "webhook.attempt": "handled by relay()", "webhook.deleted": "handled by relay()",
+  sections: "stays on its device", sharedList: "stays on its device", "bots.order": "stays on its device", "ui-prefs": "stays on its device",
+  "automations.stale": "stays on its device", "lists.stale": "stays on its device", screen: "stays on its device", "live.call": "stays on its device",
+};
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;
@@ -63,8 +77,8 @@ export interface HostedHere {
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
-  hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; sawBusy(botId: string): void; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
+  { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -228,19 +242,22 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   function relay(deviceId: string, payload: Record<string, unknown>): void {
     const kind = String(payload.kind);
     if (GONE_FROM_A_LIST.has(kind)) mayBeOnAnotherDevice(deviceId);
+    if (kind === "waits") reads.changedThere(deviceId);
     const automation = automations.relayed(deviceId, payload);
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });
     if (kind === "notify") return relayNotify(deviceId, payload);
-    if (!RELAYED_KINDS.has(kind)) return;
+    if (kind === "config") return broadcast({ kind: LIST_CHANGED_FRAME, list: "settings", [RELAYED_FIELD]: deviceId });
     if (kind === "bot") {
       const bot = payload.bot as Wire & Pick<BotRecord, "movedTo">;
       if (here(bot.id) || !runsOn(bot, deviceId)) return;
       owners.bots.set(bot.id, deviceId);
       for (const id of threadIds(bot)) { owners.threads.set(id, deviceId); threadBots.set(id, bot.id); }
+      if (bot.busy) deps.sawBusy(bot.id);
       broadcast({ ...payload, bot: { ...elsewhere(bot, deviceId), chiefOfStaff: undefined, deviceOffline: false, deviceId }, [RELAYED_FIELD]: deviceId });
       return;
     }
+    if (RELAY_OF[kind as ServerFrame["kind"]] !== "passed on") return;
     const listedOwner = kind === "bot.deleted" ? owners.bots.get(String(payload.botId)) : undefined;
     if (listedOwner && listedOwner !== deviceId) return;
     const hostedThere = typeof payload.threadId === "string" && hostedRows.get(payload.threadId)?.owner === deviceId;
@@ -468,6 +485,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         sections: view?.sections ?? chat.sections,
         sharedList: listGap(),
         botQueuedMessages: automations.queued(),
+        computerControl: { ...automations.computerControl(), ...chat.computerControl },
       };
     });
     return PASS;
@@ -517,6 +535,21 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     });
     return PASS;
   }
+
+  const notificationsElsewhere: NotificationsElsewhere = {
+    async recent() {
+      const read = await Promise.all(automations.onlineOrHolding().map(async (device) => ({
+        device, view: device.online ? await askJson<{ notifications: NotificationLogEntry[] }>(device.id, "/api/notifications").catch(() => null) : null,
+      })));
+      for (const { device, view } of read) for (const { id } of view?.notifications ?? []) ownedNotification(id, device.id);
+      return { entries: read.flatMap(({ view }) => view?.notifications ?? []), missing: read.filter(({ view }) => !view).map(({ device }) => device.name) };
+    },
+    async markRead(id) {
+      const owner = notificationOwners.get(id);
+      const answer = owner ? await ask(owner, "POST", `/api/notifications/${encodeURIComponent(id)}/read`).catch(() => null) : null;
+      return answer?.status === 200;
+    },
+  };
 
   async function readAllElsewhere(path: string): Promise<typeof PASS> {
     await Promise.all([...onlineOthers()].map((deviceId) => ask(deviceId, "POST", path).catch(() => null)));
@@ -766,5 +799,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
     return livesElsewhere(ctx);
   };
-  return { routes, index, shapeFrame, copyAttachmentHere, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
+  function busyElsewhere(botId: string): boolean | "not known" | undefined {
+    const row = remoteBots(index.lastRead()).find((bot) => bot.id === botId);
+    return row ? row.busy === true : listsIncomplete() || deps.movedOut.get(botId) ? "not known" : undefined;
+  }
+  return { routes, index, shapeFrame, busyElsewhere, notificationsElsewhere, copyAttachmentHere, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
 }

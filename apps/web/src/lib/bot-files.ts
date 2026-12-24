@@ -4,6 +4,7 @@ import { activeLocale } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { apiOf } from "@/lib/device-api";
 import { isAsking, readPath } from "@/lib/device-parts";
+import { useRereadOn } from "@/lib/list-changes";
 import { api } from "@/state/api";
 import type { ReadHow } from "../../../../packages/shared/device-link";
 import type { BotFiles, BotFilesCleaned, BotFilesReport } from "../../../../packages/shared/storage-api";
@@ -52,5 +53,7 @@ export function useBotFiles(): { report: BotFilesReport | null; failed: boolean;
     start(version ? "now" : "known");
     return () => { current = false; window.clearTimeout(timer); };
   }, [version]);
-  return { report, failed, reload: useCallback(() => setVersion((n) => n + 1), []) };
+  const reload = useCallback(() => setVersion((n) => n + 1), []);
+  useRereadOn(["files"], reload);
+  return { report, failed, reload };
 }
