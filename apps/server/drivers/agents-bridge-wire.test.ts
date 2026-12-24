@@ -1,17 +1,3 @@
-// What the agents proxy puts on the wire for `tools/list` with the tool
-// bridge on (DUSK_AGENTS_TOOL_BRIDGE=1, agents-bridge.ts), pinned byte for
-// byte and measured, the way agents-catalog-wire.test.ts pins the whole
-// catalog. That file and its goldens are not this one's to change: with the
-// switch off the proxy serves them to the byte, which it keeps checking and
-// one test below says outright.
-//
-// Both files check the same profiles (testing/agents-catalog-profiles.ts), and
-// bridged.tools-list.json is the fullest bridged list, whole.
-//
-// A bridged list changes whenever the catalog does: a hot tool's bytes are
-// its own, and find_tool's description names every hidden tool. So after a
-// catalog change run both files once with UPDATE_AGENTS_CATALOG_GOLDENS=1,
-// review the golden diff, and move BUDGET_BASELINE by hand.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -161,7 +147,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     const golden = readJson(goldenPath);
     const wire = wires[FULL]!;
     // Structural first: a readable diff naming the tool and field that moved.
-    expect(JSON.parse(wire)).toEqual(golden);
+    expect(JSON.parse(wire), "a wanted change: run with UPDATE_AGENTS_CATALOG_GOLDENS=1 and review the diff").toEqual(golden);
     // Then the bytes: key order and number formatting included.
     expect(wire).toBe(JSON.stringify(golden));
   });

@@ -118,6 +118,7 @@ describe("vitest shard balance", () => {
     vi.stubEnv("GITHUB_ACTIONS", "true");
     // The Windows and macOS CI shards run this file with DUSK_VITEST_E2E=host.
     vi.stubEnv("DUSK_VITEST_E2E", "");
+    vi.stubEnv("DUSK_VITEST_SUBSET", "");
     const lines: string[] = [];
     await new DurationSequencer(context(2, 4, (line) => lines.push(line))).shard(specs(FILES));
     expect(lines).toEqual([expect.stringMatching(new RegExp(`^duration-sequencer: shard 2/4 runs \\d+ of ${FILES.length} files, ~\\d+s recorded; ${Object.keys(WEIGHTS).length} of ${Object.keys(WEIGHTS).length} weighted files found$`))]);

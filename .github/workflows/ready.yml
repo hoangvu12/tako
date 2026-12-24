@@ -1,8 +1,5 @@
 name: ready
 
-# Hands a branch over: a push to ready/<name> checks that exact commit, and the
-# job "ready" is green only when every other job is. It never publishes.
-
 on:
   push:
     branches: ["ready/**"]

@@ -1,5 +1,3 @@
-// The checks that need no installed packages, on what a commit changes since it left main:
-//   node scripts/guards.mjs <main> <commit>
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isCounted, sizeProblem } from "./file-size-limits.mjs";
@@ -49,7 +47,8 @@ export function problemsOf(main, commit) {
 }
 
 if (import.meta.main) {
-  const problems = problemsOf(process.argv[2], process.argv[3]);
+  const [main, commit] = process.argv.slice(2);
+  const problems = problemsOf(main, commit);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exitCode = 1;
 }

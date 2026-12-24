@@ -1,7 +1,6 @@
 const flag = (on: boolean) => (on ? "1" : "0");
+const DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER = { DUSK_COMPUTER_SELECTION: "1" };
 
-/** Every combination agentsIntegration() can produce; a name without "+non-chief" is a Chief of Staff's conversation, and
- * every one is a direct chat whose bot may pick its computer, unless it says otherwise. */
 export function agentsCatalogProfiles(): Record<string, Record<string, string>> {
   const all: Record<string, Record<string, string>> = {};
   for (const chief of [true, false]) {
@@ -10,10 +9,10 @@ export function agentsCatalogProfiles(): Record<string, Record<string, string>> 
         const name = [skills && "skills", voice && "voice", !chief && "non-chief"]
           .filter(Boolean).join("+") || "default";
         all[name] = {
+          ...DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER,
           DUSK_SKILL_AUTHORING_ENABLED: flag(skills),
           DUSK_VOICE_NOTES: flag(voice),
           DUSK_CHIEF_OF_STAFF: flag(chief),
-          DUSK_COMPUTER_SELECTION: "1",
         };
       }
     }

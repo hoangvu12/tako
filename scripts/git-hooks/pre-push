@@ -1,7 +1,4 @@
 #!/bin/sh
-# Refuses a push whose commits leave a conflict marker, a missing German server line, a file over its size or early
-# source hashes (scripts/guards.mjs). It needs no installed packages and runs no test, type check, lint or build.
-# Switched on for this repository alone by scripts/install-git-hooks.mjs. Skip once with `git push --no-verify`.
 main="refs/remotes/$1/main"
 git rev-parse -q --verify "$main" >/dev/null || exit 0
 none=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')

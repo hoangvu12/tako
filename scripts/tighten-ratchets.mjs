@@ -19,7 +19,7 @@ function block(text, name) {
 
 /** `file` keeps the lower of its number and its line count; a file gone or under the list's threshold leaves it. */
 export function tightenSizes(text, linesOf) {
-  const { open, close } = block(text, "LINES");
+  const { open, close } = block(text, "MAX_LINES");
   const changes = [];
   const lines = text.slice(open, close).split("\n").flatMap((line) => {
     const entry = /^(\s*)"([^"]+)": (\d+),$/.exec(line);
