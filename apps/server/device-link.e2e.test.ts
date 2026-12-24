@@ -61,7 +61,7 @@ describe("device link", () => {
   it("answers a link call only from the owner's own tailnet identity, and serves no app API on the tailnet", async () => {
     expect((await linkCall(serverA.address, STRANGER_ADDRESS, "/link/identity")).status).toBe(403);
     expect((await linkCall(serverA.address, OFF_TAILNET_ADDRESS, "/link/identity")).status).toBe(403);
-    expect(await linkCall(serverA.address, desktopD.address, "/link/identity")).toEqual({ status: 200, body: { id: serverA.id, name: "server-a", alwaysOn: true, platform, checksRecipient: true } });
+    expect(await linkCall(serverA.address, desktopD.address, "/link/identity")).toEqual({ status: 200, body: { id: serverA.id, name: "server-a", alwaysOn: true, platform, checksRecipient: true, webAddresses: { ports: expect.arrayContaining([Number(new URL(serverA.url).port)]), hosts: [] } } });
     expect((await linkCall(serverA.address, desktopD.address, "/api/health", "GET")).status).toBe(404);
     expect((await linkCall(serverA.address, desktopD.address, "/api/bots", "GET")).status).toBe(404);
   });
