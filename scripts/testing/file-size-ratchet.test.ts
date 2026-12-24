@@ -33,7 +33,7 @@ const LINES: Record<string, number> = {
   // files: the numbers in this block are the sizes then plus a small margin, and the four files below joined the list
   // (browser-live, the viewers core, message-db and setup-import arrived over 1,000 lines). Same rules: never grow.
   "apps/server/index.ts": 12330,
-  "apps/desktop/main.mjs": 2622,
+  "apps/desktop/main.mjs": 2452,
   "apps/web/src/state/store.tsx": 3023,
   "apps/server/drivers/codex.ts": 1804,
   "apps/server/vps-computer.ts": 1416,

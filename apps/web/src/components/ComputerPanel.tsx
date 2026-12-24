@@ -37,7 +37,7 @@ import { friendlyError } from "@/lib/plain-error";
 interface VpsComputerStatus {
   configured: boolean;
   daemonUp?: boolean;
-  desktop?: "cua" | "bot-desktop";
+  keepsFiles?: boolean;
   imageMatches: boolean;
   managed: boolean;
   container: "running" | "stopped" | "missing";

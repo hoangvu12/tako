@@ -9,7 +9,7 @@ import { pageRecords } from "../browser-tool-shape.ts";
 import { planAgentBrowserBatch, stepAction } from "./agent-browser-batch.ts";
 
 const selector = { type: "string", description: "Element @ref from snapshot, or a CSS selector." };
-/** agent-browser 0.37.0's schemas for the tools these tests use, as dusk bot lists them. */
+/** agent-browser 0.45.1's schemas for the tools these tests use, as dusk bot lists them. */
 const TOOLS = [
   { name: "agent_browser_open", inputSchema: { type: "object", properties: { url: { type: "string" } } } },
   { name: "agent_browser_click", inputSchema: { type: "object", properties: { newTab: { type: "boolean", default: false }, selector }, required: ["selector"] } },
@@ -27,6 +27,7 @@ const fs = require('node:fs');
 const lines = require('node:readline').createInterface({ input: process.stdin });
 const log = (entry) => fs.appendFileSync(process.env.CALL_LOG, JSON.stringify(entry) + '\n');
 let probes = 0;
+let page = 'http://fixture.test/';
 const answer = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
 lines.on('line', (line) => {
   const m = JSON.parse(line);
@@ -48,6 +49,8 @@ lines.on('line', (line) => {
     const wait = () => fs.existsSync(process.env.HOLD) ? setTimeout(wait, 10) : answer(m.id, text('filled ' + args.selector));
     return wait();
   }
+  if (name === 'agent_browser_click' && args.selector === '#checkout') page = 'https://shop.test/checkout';
+  if (name === 'agent_browser_get_url') return answer(m.id, text(page));
   if (name === 'agent_browser_snapshot') return answer(m.id, text('- button "Pay" [ref=e1]'));
   if (name === 'agent_browser_screenshot') return answer(m.id, { content: [{ type: 'text', text: 'shot' }, { type: 'image', data: 'AAAA', mimeType: 'image/png' }] });
   return answer(m.id, text(name.replace('agent_browser_', '') + ' ' + JSON.stringify(args)));
@@ -151,6 +154,24 @@ describe("a batch on the agent-browser engine", () => {
       `The page now:\n${pageRecords(`- button "Pay" [ref=e1]`)}`,
     ]);
     expect(calls().filter((entry) => entry.name === "agent_browser_press")).toHaveLength(1);
+  });
+
+  it("ends before a step that could be a purchase's last one on a page it opened itself", async () => {
+    for (const last of [{ do: "press", key: "Enter" }, { do: "click", ref: "e9" }, { do: "click", selector: "#pay-now" }]) {
+      const { call, calls } = engine();
+      const result = await call("agent_browser_batch", { steps: [{ do: "click", selector: "#checkout" }, { do: "fill", selector: "#cvc", text: "123" }, last, { do: "screenshot" }] });
+      expect(result.isError).toBe(true);
+      expect(texts(result)[0]).toBe("Stopped before step 3 of 4: a checkout or payment page is open now, and this step could finish the purchase. The 2 before it ran; it and the steps after it did not. Take this step as a call of its own.");
+      expect(calls().map((entry) => entry.name).filter((name) => /_(?:click|fill|press|screenshot)$/.test(name)), JSON.stringify(last)).toEqual(["agent_browser_click", "agent_browser_fill"]);
+    }
+  });
+
+  it("goes on with the same steps on any other page, and on a checkout with a click on what the bot has read there", async () => {
+    const { call } = engine();
+    const steps = [{ do: "click", selector: "#next" }, { do: "press", key: "Enter" }, { do: "click", ref: "e9" }];
+    expect(texts(await call("agent_browser_batch", { steps }))[0]).toMatch(/^Ran all 3 steps/);
+    await call("agent_browser_click", { selector: "#checkout" });
+    expect(texts(await call("agent_browser_batch", { steps: [{ do: "fill", selector: "#city", text: "Oslo" }, { do: "click", ref: "e5" }] }))[0]).toMatch(/^Ran all 2 steps/);
   });
 
   it("stops when a person takes the browser, and does not read the page they hold", async () => {

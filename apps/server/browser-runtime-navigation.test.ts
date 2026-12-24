@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { refusedSignInNote, refusesAutomatedSignIn } from "./browser/agent-browser-args.ts";
+import { REFUSED_SIGN_IN, refusesAutomatedSignIn } from "./browser/agent-browser-args.ts";
 import { withDialogTool } from "./browser-relayed-tools.ts";
 import { BrowserRuntime, type BrowserSpawnSpec } from "./browser-runtime.ts";
 
-// agent-browser 0.37.0 as seen against real sites: tab_new answers before the tab has left about:blank, an open the site
+// agent-browser 0.45.1 as seen against real sites: tab_new answers before the tab has left about:blank, an open the site
 // answers 4xx/5xx fails with net::ERR_HTTP_RESPONSE_CODE_FAILURE and one whose page never fires load times out, although
 // the page is showing in both, and a snapshot narrowed to a missing element is an error.
 const FAKE = `
@@ -21,7 +21,7 @@ lines.on('line', (line) => {
   if (name === 'agent_browser_tab_new') { setTimeout(() => { url = args.url; }, 400); return send(m.id, text(args.url)); }
   if (name === 'agent_browser_get_url') return send(m.id, text(url));
   if (name === 'agent_browser_open' && args.url === 'https://walled.test/') { url = args.url; return send(m.id, text('Navigation failed: net::ERR_HTTP_RESPONSE_CODE_FAILURE', true)); }
-  if (name === 'agent_browser_open' && args.url === 'https://heavy.test/') { url = args.url; return send(m.id, text('Operation timed out. The page may still be loading or the element may not exist.', true)); }
+  if (name === 'agent_browser_open' && args.url === 'https://heavy.test/') { url = args.url; return send(m.id, text("Timed out after 25000ms waiting for load state 'load'", true)); }
   if (name === 'agent_browser_open') { url = args.url; return send(m.id, text('Opened')); }
   if (name === 'agent_browser_snapshot' && args.selector) return send(m.id, text("Selector '" + args.selector + "' did not match any element", true));
   if (name === 'agent_browser_snapshot') return send(m.id, text(url === 'about:blank' ? '' : '- heading "' + url + '" [ref=e1]'));
@@ -92,18 +92,15 @@ describe("a dialog the page opened", () => {
 });
 
 describe("a site that refuses sign-in in an automated browser", () => {
-  it("tells the bot once, after the page it landed on, to take the sign-in to the person's own Chrome", async () => {
+  it("tells the bot once, after the page it landed on, to take the sign-in to the person's own browser", async () => {
     const runtime = new BrowserRuntime({ requestTimeoutMs: 5_000 });
     runtimes.push(runtime);
-    runtime.refusedSignIn = () => refusedSignInNote(true);
+    runtime.refusedSignIn = REFUSED_SIGN_IN;
     const engine = spec();
     const fine = await runtime.agentRpc("google", engine, "tools/call", { name: "agent_browser_open", arguments: { url: "https://accounts.google.com/signin" } });
     expect(said(fine)).not.toMatch(/Google refuses/);
     const refused = await runtime.agentRpc("google", engine, "tools/call", { name: "agent_browser_open", arguments: { url: "https://accounts.google.com/v3/signin/rejected?continue=x" } });
-    expect(said(refused)).toMatch(/Google refuses every sign-in inside this automated browser.*My Chrome/s);
-    expect(refused).toMatchObject({ signInRefused: true });
-    expect(fine).not.toHaveProperty("signInRefused");
-    expect(refusedSignInNote(false)).toMatch(/connected Google app/);
+    expect(said(refused)).toMatch(/Google refuses every sign-in inside this automated browser.*select_computer/s);
     expect(refusesAutomatedSignIn("https://accounts.google.com/signin/rejected")).toBe(true);
     expect(refusesAutomatedSignIn("https://accounts.google.com/v3/signin/identifier")).toBe(false);
   });

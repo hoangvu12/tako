@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { hasOwnComputer } from "@/lib/place";
 import { useOtherServerName } from "@/lib/other-server";
 import { useStore, type Bot } from "@/state/store";
+import { BotOnDevice } from "../device-screen/BotOnDevice";
 import { LocalBrowserSection } from "./LocalBrowser";
 import { OwnComputer } from "./OwnComputer";
 import { openBotSettings } from "./panel-link";
@@ -33,12 +34,14 @@ export function ComputerTab({ bot }: { bot: Bot }) {
 
   return (
     <div data-panel-tabpanel="computer">
+      <BotOnDevice bot={bot}>
       {!showBrowser && !browserOnly && !local && current !== "off" && bot.browser !== false && browserOn
         && <div className="mb-3 empty:hidden"><LocalBrowserSection bot={bot} onlyWhileOpen /></div>}
       {showBrowser ? <LocalBrowserSection bot={bot} onBrowserClosed={ownScreen ? () => setBrowserTakeover(false) : undefined} /> : <>
         {browserOnly && <LocalBrowserSection bot={bot} />}
         {current !== "local" && <OwnComputer key={bot.id} bot={bot} wakeOnOpen={ownScreen && current !== "off"} quiet={browserOn} onHasComputer={setHasComputer} />}
       </>}
+      </BotOnDevice>
       <Card><LinkRow data-panel-link="where" onClick={() => openBotSettings(dispatch, "access", { botId: bot.id, page: "where" })}>
         {t("botPanel.ui.computerWhereLink", { name: bot.name, place: currentLabel ?? t("botPanel.ui.computerSimpleDestLetItChoose") })}
       </LinkRow></Card>

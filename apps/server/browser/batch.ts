@@ -1,4 +1,6 @@
 // agent_browser_batch: a list of browser steps run in one tool call, each through the same tool code a single call uses.
+import { CHECKOUT_PAGE } from "../../../packages/shared/purchase.ts";
+import { couldFinishPurchaseOnUnreadCheckout } from "../purchase-gate.ts";
 import { isUnanswered } from "./cdp/errors.ts";
 import { PersonHoldAnswer } from "../browser-refusals.ts";
 import { BROWSER_CONTROL_REFUSAL } from "./control.ts";
@@ -29,6 +31,7 @@ export interface StepRunner<Call> {
   execute(call: Call, deadline: number): Promise<ToolResult>;
   /** A thrown error as the step's answer; null for one the engine must handle itself. */
   failure(error: unknown): ToolResult | null;
+  pageAddress(): Promise<ToolResult>;
   /** The page's snapshot after a failure, or null when it cannot be read now. */
   pageAfter(): Promise<ToolResult | null>;
   /** Throws once the call may no longer act; asked before each later step. */
@@ -40,8 +43,9 @@ export type BatchStepOf = { do: string } & Record<string, unknown>;
 
 /** Steps whose answer is the page's content and so gets more room than an action's. */
 const READ_STEPS: ReadonlySet<string> = new Set(["read", "snapshot", "get_text"]);
+const STAYS_ON_PAGE: ReadonlySet<string> = new Set([...READ_STEPS, "screenshot", "fill", "type", "select", "check", "uncheck", "hover", "scroll"]);
 
-type Ending = { kind: "done" } | { kind: "failed"; step: number } | { kind: "person"; step: number; answer: string } | { kind: "time"; step: number };
+type Ending = { kind: "done" } | { kind: "failed"; step: number } | { kind: "purchase"; step: number } | { kind: "person"; step: number; answer: string } | { kind: "time"; step: number };
 
 const seconds = (ms: number) => `${(ms / 1_000).toFixed(1)} s`;
 
@@ -55,6 +59,8 @@ function headline(ending: Ending, total: number, elapsedMs: number, limitMs: num
       return `Ran all ${total} step${total === 1 ? "" : "s"} in ${seconds(elapsedMs)}.`;
     case "failed":
       return `Step ${ending.step} of ${total} failed, so ${total - ending.step === 0 ? "it was the last" : `the ${total - ending.step} after it did not run`}. The ${ending.step - 1} before it ran.`;
+    case "purchase":
+      return `Stopped before step ${ending.step} of ${total}: a checkout or payment page is open now, and this step could finish the purchase. The ${ending.step - 1} before it ran; it and the steps after it did not. Take this step as a call of its own.`;
     case "person":
       return `A person took control of the browser at step ${ending.step} of ${total}, so the steps after it did not run. Step ${ending.step} may already have taken effect: check the page before repeating it.`;
     case "time":
@@ -71,10 +77,13 @@ export function runBatch(context: ToolContext, input: ToolInput<typeof BATCH_TOO
     parse: (step) => batchStepCall(step as BatchStep),
     execute: (call) => deps.execute(stepContext, call),
     failure: deps.failure,
+    pageAddress: () => deps.execute(stepContext, { name: "agent_browser_status", input: {}, as: "url" }),
     pageAfter: () => deps.execute(context, { name: "agent_browser_snapshot", input: {} }),
     ...(context.checkpoint ? { checkpoint: () => context.checkpoint?.() } : {}),
   });
 }
+
+const textOf = (result: ToolResult) => result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
 export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: StepRunner<Call>): Promise<ToolResult> {
   const started = Date.now();
@@ -83,6 +92,7 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
   let chars = 0;
   const leftOut: number[] = [];
   let ending: Ending = { kind: "done" };
+  let samePage = true;
   for (const [index, step] of steps.entries()) {
     const number = index + 1;
     if (index > 0) runner.checkpoint?.();
@@ -93,7 +103,10 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
       result = errorResult(parsed.error);
     } else {
       try {
-        result = await runner.execute(parsed.call, deadline);
+        const namedAtStart = samePage && step.do === "click";
+        const page = !namedAtStart && couldFinishPurchaseOnUnreadCheckout(step) ? await runner.pageAddress() : null;
+        if (page && !page.isError && CHECKOUT_PAGE.test(textOf(page))) { ending = { kind: "purchase", step: number }; break; }
+        result = page?.isError ? page : await runner.execute(parsed.call, deadline);
       } catch (error) {
         if (isUnanswered(error)) throw error;
         if (error instanceof PersonHoldAnswer || (error instanceof Error && error.message === BROWSER_CONTROL_REFUSAL)) { ending = { kind: "person", step: number, answer: error.message }; break; }
@@ -102,7 +115,8 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
         result = failure;
       }
     }
-    const text = result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+    samePage &&= STAYS_ON_PAGE.has(step.do) && !couldFinishPurchaseOnUnreadCheckout(step);
+    const text = textOf(result);
     const room = Math.min(READ_STEPS.has(step.do) ? READ_TEXT_CHARS : ACTION_TEXT_CHARS, BATCH_TEXT_CHARS - chars);
     if (room > 0 || result.isError) {
       const shown = clip(text, Math.max(room, ACTION_TEXT_CHARS));
@@ -126,8 +140,7 @@ async function pageAfter(runner: StepRunner<unknown>): Promise<Content[]> {
   try {
     const snapshot = await runner.pageAfter();
     if (!snapshot || snapshot.isError) return [];
-    const text = snapshot.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
-    return [{ type: "text", text: `The page now:\n${clip(text, READ_TEXT_CHARS)}` }];
+    return [{ type: "text", text: `The page now:\n${clip(textOf(snapshot), READ_TEXT_CHARS)}` }];
   } catch (error) {
     if (isUnanswered(error)) throw error;
     return [];

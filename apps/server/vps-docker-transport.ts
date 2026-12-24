@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { Readable } from "node:stream";
 import { augmentedPath } from "./env-path.ts";
 import { killCliTree, spawnCli } from "./procs.ts";
 import type { VpsCommandOptions } from "./vps-computer.ts";
@@ -95,11 +96,14 @@ function tailCollector() {
 
 export const cancelledCommand = () => Object.assign(new Error("Docker-over-SSH command cancelled"), { name: "AbortError", status: 499 });
 
+export const dockerEnv = (): NodeJS.ProcessEnv =>
+  ({ ...process.env, PATH: augmentedPath(), ...(process.env.DOCKER_HOST ? { DOCKER_HOST: gateDockerHost(process.env.DOCKER_HOST) } : {}) });
+
 export function runDocker(docker: { command: string; args: string[] }, options: VpsCommandOptions): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawnCli(docker.command, docker.args, {
       shell: false,
-      env: { ...process.env, PATH: augmentedPath(), ...(process.env.DOCKER_HOST ? { DOCKER_HOST: gateDockerHost(process.env.DOCKER_HOST) } : {}) },
+      env: dockerEnv(),
       stdio: ["pipe", "pipe", "pipe"],
     });
     const stdout = tailCollector();
@@ -156,7 +160,9 @@ export function runDocker(docker: { command: string; args: string[] }, options: 
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted) abort();
     try {
-      if (!failure) child.stdin.end(options.input);
+      if (failure) return;
+      if (options.input instanceof Readable) options.input.once("error", fail).pipe(child.stdin);
+      else child.stdin.end(options.input);
     } catch (error) {
       fail(new Error(`Docker-over-SSH stdin failed: ${error instanceof Error ? error.message : String(error)}`));
     }

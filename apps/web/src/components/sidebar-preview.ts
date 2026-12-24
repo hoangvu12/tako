@@ -114,8 +114,9 @@ export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInf
   const asksElsewhere = bot.tasks?.some((task) => task.threadId === bot.threadId && task.activity !== "waiting-on-you");
   if (asksElsewhere) return plainPreviewText(jobAsk(visible)?.label ?? "");
   const wait = openWait(bot, visible);
-  const appLine = wait?.kind === "approval" && appActionLine(visible.find(({ id }) => id === wait.messageId)?.card);
-  return appLine || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
+  const card = wait?.kind === "approval" ? visible.find(({ id }) => id === wait.messageId)?.card : undefined;
+  if (card?.computer) return t("approval.computer.use", { computer: card.computer.name });
+  return appActionLine(card) || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
 }
 
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */

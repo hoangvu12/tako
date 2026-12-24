@@ -31,7 +31,7 @@ esac
 `;
 const OLD_VPS_CONTAINER = JSON.stringify([{
   Id: "c".repeat(64), Name: "/__NAME__", Image: `sha256:${"d".repeat(64)}`,
-  Config: { Image: "localhost/duskbot/cua-local-vm:driver-0.20.0-v5", Env: ["VNC_PW=fixture"],
+  Config: { Image: "localhost/desktop:before-the-home-volume", Env: ["VNC_PW=fixture"],
     Labels: { [VPS_MANAGED_LABEL]: "1", [VPS_CONTAINER_LABEL]: "__NAME__" } },
   State: { Running: true }, NetworkSettings: { Networks: { bridge: { IPAddress: "172.17.0.9" } } }, Mounts: [], HostConfig: {},
 }]);
@@ -104,7 +104,7 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
         DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: join(home, "static"), DUSK_TEST_VM_STATE: stateFile,
-        DUSK_TEST_DESKTOP_CUA_CONNECTION: join(home, "user-data", "cua-connection.json"), DUSK_EXTRA_PATH: fakeBin,
+        DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_EXTRA_PATH: fakeBin,
         FAKE_DOCKER_DIR: fakeBin, FAKE_DOCKER_LOG: join(fakeBin, "docker.log"), DUSK_TEST_SEALED_PATH: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
     });
@@ -146,12 +146,6 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     chmodSync(join(fakeBin, "docker"), 0o755);
     writeFileSync(join(fakeBin, "ssh"), `#!${process.execPath}\n${FAKE_SSH_RUNS_DOCKER_ON_BOX}process.exit(64);\n`, { mode: 0o755 });
     writeFileSync(join(fakeBin, "vps-container.json"), OLD_VPS_CONTAINER);
-    // This computer's own desktop is on offer, as on a Mac with computer control turned on.
-    mkdirSync(join(home, "user-data"), { recursive: true });
-    writeFileSync(join(home, "user-data", "cua-connection.json"), JSON.stringify({
-      mode: "embedded", status: "ready", socketPath: join(home, "cua.sock"),
-      mcpCommand: "/fixture/cua-driver", mcpArgs: ["mcp"], mcpEnv: {},
-    }), { mode: 0o600 });
     writeFileSync(join(data, "config.json"), JSON.stringify({ features: { llmThreadTitles: false }, instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
       environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
@@ -193,21 +187,14 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     const offered = sent.mcpConfig?.mcpServers?.computer;
     expect(offered?.url, "the VPS's tools are offered, and this computer never stands in for it").toMatch(/\/api\/internal\/mcp-http\/computer$/);
     writeFileSync(join(fakeBin, "docker.log"), "");
-    void askMountedComputer(offered, "tools/call", { name: "get_screen_size", arguments: {} }).catch(() => undefined);
+    void askMountedComputer(offered, "tools/call", { name: "desktop_observe", arguments: { command: "list-windows" } }).catch(() => undefined);
     await expect.poll(() => existsSync(join(fakeBin, "docker.log")) ? readFileSync(join(fakeBin, "docker.log"), "utf8") : "", { timeout: 20_000 })
       .toContain(`-H ssh://old-vps inspect ${vpsContainerName(bot.id)}`);
-    // Nor can the bot pick it: select_computer offers this computer to no bot whose own desktop awaits its update.
     const token = agentsEnv(sent.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
-    const select = (method: "GET" | "POST") => fetch(`${base}/api/internal/computer/select`, {
-      method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      ...(method === "POST" ? { body: JSON.stringify({ surface: "auto" }) } : {}),
-    }).then(async (response) => ({ status: response.status, body: await response.json() as any }));
-    const options = (await select("GET")).body.options as any[];
+    const { options } = await (await fetch(`${base}/api/internal/computer/select`, { headers: { authorization: `Bearer ${token}` } })).json() as { options: any[] };
     // a bot with a VPS on Auto is offered only its VPS
     expect(options.map(option => option.surface)).toEqual(["cloud"]);
     expect(options.find(option => option.surface === "cloud").reason).toContain(VPS_OUTDATED_HINT);
-    const picked = await select("POST");
-    expect(picked.body.surface).not.toBe("local");
     await finish(bot.id, threadId);
   }, 60_000);
 });

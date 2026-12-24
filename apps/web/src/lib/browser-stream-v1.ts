@@ -73,7 +73,6 @@ export function liveAction(input: PreviewStreamInput): Body | Body[] | null {
     case "tabSelect": return { type: "tab-select", tabId: input.tabId };
     case "tabClose": return { type: "tab-close", tabId: input.tabId };
     case "tabNew": return input.url ? { type: "tab-new", url: input.url } : { type: "tab-new" };
-    case "restart": return { type: "restart" };
     case "dialog": return { type: "dialog", accept: input.accept, ...(input.promptText !== undefined ? { promptText: input.promptText.slice(0, 4_096) } : {}) };
     default: return null;
   }
@@ -351,7 +350,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       return true;
     }
     if (!viewerId || !control?.canOperate) return false;
-    if (!["takeControl", "restart"].includes(input.type) && control.controller !== "you") return false;
+    if (input.type !== "takeControl" && control.controller !== "you") return false;
     const action = liveAction(input);
     if (!action) return false;
     // The page's question holds the input queued behind it, so its answer goes straight to the server.

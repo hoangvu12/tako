@@ -98,7 +98,7 @@ try {
     writeFileSync(join(directory, "settings.json"), JSON.stringify({ defaultProvider: "fixture", defaultModel: model, defaultThinkingLevel: "off" }));
     const { PiDriver } = await import("../apps/server/drivers/pi.ts");
     instance = await PiDriver.create({ instanceId: "local-test", displayName: "Local Pi fixture", enabled: true,
-      config: { cli, fullAuto: false }, environment: { HOME: home, USERPROFILE: home } });
+      config: { cli }, environment: { HOME: home, USERPROFILE: home } });
   } else {
     mkdirSync(join(home, ".grok")); writeFileSync(join(home, ".grok/config.toml"), "[cli]\nauto_update=false\n");
     const { localHost } = await import("../apps/server/drivers/local-inject.ts"); localHost("lmstudio")!.baseUrl = baseUrl;

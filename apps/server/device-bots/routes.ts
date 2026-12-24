@@ -36,7 +36,7 @@ import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest
 type Wire = Record<string, unknown> & { id: string };
 interface Chat { bots?: Wire[]; sections?: string[] }
 
-const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME, SKILLS_FRAME]);
+const RELAYED_KINDS = new Set(["message", "message.patch", "thread", "runtime", "bot", "bot.deleted", "computer-control", "computer-use", "notifications.read", "design.changed", "design.deleted", TRACKED_TASKS_FRAME, SKILLS_FRAME]);
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;

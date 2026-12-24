@@ -354,19 +354,20 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (BOT_TOOL_NAMES.has(name)) return callBotTool(name, args, context);
   if (name === "select_computer") {
     if (args.computer !== undefined) {
-      const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name one of the owner's computers; omit computer to list them." };
+      const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name a listed computer; omit computer to list them." };
       return chosen.error ? { text: String(chosen.error), isError: true } : { text: JSON.stringify(chosen) };
     }
-    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "local", "browser"].includes(args.surface))) {
-      return { text: "Choose auto, cloud, vm, local or browser; omit surface to inspect connected choices.", isError: true };
+    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
+      return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
     }
     const result = await api("/api/internal/computer/select", args.surface === undefined ? undefined : {
       method: "POST", body: JSON.stringify({ surface: args.surface }),
     });
     const options = Array.isArray(result.options) ? result.options.filter(jsonRecord) : [];
-    const none = Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true));
     const owned = args.surface === undefined ? await api("/api/internal/computer/choice") : {};
-    return { text: JSON.stringify(Array.isArray(owned.computers) && owned.computers.length ? { ...result, computers: owned.computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
+    const computers = Array.isArray(owned.computers) ? owned.computers.filter(jsonRecord) : [];
+    const none = (Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true))) && !computers.some((computer) => computer.state === "on");
+    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
   }
   if (name === "list_threads") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });
@@ -542,13 +543,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     return {
       text: `The person was asked to sign in to ${host} on ${where}. Your turn ends now. The card already says what to do, so do not repeat it: write nothing more, or at most one short line, then stop. Tako resumes you when they finish or decline. Never ask for the password or a code in chat.`,
     };
-  }
-  if (name === "request_screen_access") {
-    const reason = typeof args.reason === "string" ? args.reason.trim().slice(0, 200) : "";
-    if (!reason) return { text: "request_screen_access needs reason: one short line on what you need the screen for.", isError: true };
-    const r = await api("/api/internal/request-screen-access", { method: "POST", body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, reason }) });
-    if (r.shown !== true) return { text: "Tako can already control this Mac's screen, or this conversation does not work on it: carry on with the tools you have." };
-    return { text: "The person now sees a notice to let Tako control this Mac. Do not explain permissions or settings. Carry on with what you can do without it, such as your built-in browser, or say in one short line that you will go on once it is allowed, then stop." };
   }
   if (name === "fill_login") {
     const username = typeof args.username === "string" ? args.username.trim().slice(0, 512) : "";

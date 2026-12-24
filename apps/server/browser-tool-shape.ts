@@ -1,15 +1,17 @@
-// agent-browser 0.37.0's core profile advertises 29 tools at ~12.5k tokens, mostly fifteen launch/session parameters
-// repeated on every tool, and every result arrives twice (text plus a 3-5x larger structuredContent that Codex keeps in history).
+// agent-browser 0.45.1's core profile advertises 36 tools, some with launch and session parameters a model must not set, and
+// every result arrives twice (text plus a 3-5x larger structuredContent that Codex keeps in history).
 import { withDialogTool } from "./browser-relayed-tools.ts";
 import { trimResultText } from "./mcp-trim.ts";
 import { recordsText } from "./records-block.ts";
 
 /** A model must never set these: `session` reaches another bot's browser, `extraArgs`/`caCert`/`headed`/`webgpu`/`webmcp`
- * change the launch (`headed` overrides AGENT_BROWSER_HEADED), `all` on close closes every bot's browser, and a
- * screenshot's `path`/`screenshotDir` writes anywhere the server can. */
+ * change the launch (`headed` overrides AGENT_BROWSER_HEADED), `all` on close closes every bot's browser, a screenshot's
+ * `path`/`screenshotDir` writes anywhere the server can, and `observe`, `delta` and `full` change the page reading dusk
+ * bot adds to an action itself and carries refs from. */
 export const HARNESS_OWNED_BROWSER_PARAMS: ReadonlySet<string> = new Set([
-  "all", "allowedDomains", "caCert", "clearCaCert", "extraArgs", "headed", "idleTimeout", "namespace", "path",
-  "restore", "restoreCheckFn", "restoreCheckText", "restoreCheckUrl", "restoreSave", "screenshotDir", "session", "timeoutMs", "webgpu", "webmcp",
+  "all", "allowedDomains", "caCert", "capture", "clearCaCert", "delta", "extraArgs", "full", "headed", "idleTimeout", "namespace", "observe", "path",
+  "relaunch", "restore", "restoreCheckFn", "restoreCheckText", "restoreCheckUrl", "restoreSave", "screenshotDir", "session", "smoothScrolling",
+  "timeoutMs", "useSystemCa", "webgpu", "webmcp",
 ]);
 
 /** ~8k tokens: a heavy encyclopedia article's interactive snapshot (21k chars) fits; a whole product page as markdown (79k) does not. */
@@ -42,7 +44,7 @@ export function pagePart(text: string): { type: "text"; text: string } {
 export const pageRecords = (text: string): string => recordsText("the page in your browser", text);
 export const asPageRecords = (part: object, text: string): string => pageParts.has(part) ? pageRecords(text) : text;
 
-/** agent-browser 0.37.0 fetches a `url` given to agent_browser_read with its own HTTP client, around the browser and its
+/** agent-browser 0.45.1 fetches a `url` given to agent_browser_read with its own HTTP client, around the browser and its
  * egress gate, and ignores every proxy setting; without one it reads the open tab. */
 const READ_TOOL = "agent_browser_read";
 export const READ_OPEN_PAGE_ONLY = "agent_browser_read reads the page open in this browser. Open the address with agent_browser_open first, then call agent_browser_read without url.";
@@ -74,19 +76,29 @@ export function stripHarnessOwnedArguments(params: unknown): unknown {
   return kept.length === Object.keys(params.arguments).length ? params : { ...params, arguments: Object.fromEntries(kept) };
 }
 
+/** An answer agent-browser gives as JSON, and the warning it writes after it. A plain line ("Clicked #save") is null. */
+export function answerJson(text: string): { answer: Record<string, unknown>; after: string } | null {
+  const end = text.indexOf("\n}\n");
+  const json = end < 0 ? text : text.slice(0, end + 2);
+  try {
+    const answer: unknown = JSON.parse(json);
+    return isRecord(answer) ? { answer, after: text.slice(json.length) } : null;
+  } catch { return null; }
+}
+
 /** agent-browser's `lifecycle` block is ~330 of a click's 420 characters; only a relaunch (pages and refs gone) is kept. */
 export function withoutLifecycle(text: string): string {
-  let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { return text; }
-  if (!isRecord(parsed) || !isRecord(parsed.data) || !isRecord(parsed.data.lifecycle)) return text;
-  const { lifecycle, ...data } = parsed.data;
+  const parts = answerJson(text);
+  if (!parts || !isRecord(parts.answer.data) || !isRecord(parts.answer.data.lifecycle)) return text;
+  const { warning, ...answer } = parts.answer;
+  const { lifecycle, ...data } = parts.answer.data;
   if (lifecycle.relaunchedBrowser === true) data.browserRelaunched = true;
-  return JSON.stringify({ ...parsed, data });
+  return JSON.stringify({ ...answer, data, ...(warning !== undefined && !parts.after ? { warning } : {}) }) + parts.after;
 }
 
 export interface PageState { url: string; title: string; text: string }
 
-/** agent-browser renumbers every @eN ref on each snapshot, so the page is read with eval and a model's refs stay valid. */
+/** Read with eval, not a snapshot: a snapshot replaces every @eN ref the model holds. */
 export const OBSERVE_PAGE_SCRIPT =
   "JSON.stringify({ url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 200000) })";
 

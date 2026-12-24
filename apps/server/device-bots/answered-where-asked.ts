@@ -154,7 +154,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "GET /api/desktop-app/${string}", "POST /api/desktop-app/${string}", "PUT /api/desktop-app/${string}", "PATCH /api/desktop-app/${string}",
       "DELETE /api/desktop-app/${string}", "PUT /api/desktop-app/app-menu-entry", "POST /api/desktop-app/app-update/download", "POST /api/desktop-app/app-update/restart",
       "POST /api/desktop-app/firewall/check", "POST /api/desktop-app/firewall/fix", "PUT /api/desktop-app/island-and-dock",
-      "PUT /api/desktop-app/keep-awake", "PUT /api/desktop-app/local-control", "PUT /api/desktop-app/open-at-login", "POST /api/desktop-app/shared-files/deletes",
+      "PUT /api/desktop-app/keep-awake", "PUT /api/desktop-app/open-at-login", "POST /api/desktop-app/shared-files/deletes",
       "PUT /api/desktop-app/shared-files/outputs", "PUT /api/desktop-app/talk-shortcut", "PUT /api/desktop-app/workspaces/color", "POST /api/desktop-app/workspaces/open",
       "POST /api/desktop-app/workspaces/remove", "POST /api/updates/apply", "POST /api/updates/automatic", "GET /api/updates/busy", "POST /api/updates/busy",
       "GET /api/updates/changelog", "GET /api/updates/check", "GET /api/updates/compose", "POST /api/updates/compose/host", "GET /api/updates/digest",
@@ -236,6 +236,13 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/local-computer", "POST /api/local-computer/(pull|run|start|stop|remove)", "GET /api/local-computer/instances", "POST /api/local-computer/interrupt",
       "POST /api/local-computer/screenshot",
+    ],
+  },
+  {
+    because: "it asks the computer it names, which keeps its own list of the bots that may use it",
+    whyNamedIdsStayHere: "the computer is asked, not the bot's device",
+    routes: [
+      "GET /api/computer-use/([\\w-]+)(?:/bots/([\\w-]+))?", "PUT /api/computer-use/([\\w-]+)(?:/bots/([\\w-]+))?",
     ],
   },
   {

@@ -9,22 +9,16 @@ using System.Windows.Forms;
 
 static class ScreenControl {
   [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
-  [StructLayout(LayoutKind.Sequential)] struct MouseInput { public int X, Y, Data; public uint Flags, Time; public IntPtr Extra; }
-  [StructLayout(LayoutKind.Sequential)] struct KeyInput { public ushort Key, Scan; public uint Flags, Time; public IntPtr Extra; }
-  [StructLayout(LayoutKind.Explicit)] struct EitherInput { [FieldOffset(0)] public MouseInput Mouse; [FieldOffset(0)] public KeyInput Key; }
-  [StructLayout(LayoutKind.Sequential)] struct Input { public uint Type; public EitherInput Data; }
   [StructLayout(LayoutKind.Sequential)] struct RawDevice { public ushort UsagePage, Usage; public uint Flags; public IntPtr Window; }
   [StructLayout(LayoutKind.Sequential)] struct RawHeader { public uint Type, Size; public IntPtr Device, WParam; }
   [StructLayout(LayoutKind.Sequential)] struct RawMouse { public RawHeader Header; public uint Flags, Buttons, RawButtons; public int X, Y; public uint Extra; }
 
-  [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
-  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
   [DllImport("user32.dll")] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
   [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
   [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterRawInputDevices(RawDevice[] devices, uint count, uint size);
@@ -37,11 +31,7 @@ static class ScreenControl {
   [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint index);
   [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
 
-  const uint Moved = 0x0001, Wheel = 0x0800, SideWheel = 0x1000, WholeDesktop = 0x4000, Absolute = 0x8000;
-  const uint Extended = 1, KeyUp = 2, Unicode = 4;
-  static readonly uint[] ButtonDown = { 0x0002, 0x0020, 0x0008, 0x0080, 0x0080 };
-  static readonly uint[] ButtonUp = { 0x0004, 0x0040, 0x0010, 0x0100, 0x0100 };
-  static readonly int[] ButtonData = { 0, 0, 0, 1, 2 };
+  const uint Wheel = 0x0800, SideWheel = 0x1000, WholeDesktop = 0x4000, Absolute = 0x8000;
 
   static readonly object Gate = new object();
   static readonly HashSet<int> HeldKeys = new HashSet<int>();
@@ -58,34 +48,12 @@ static class ScreenControl {
 
   static void Say(string news) { Console.Out.Write(news + "\n"); Console.Out.Flush(); }
 
-  static bool Send(params Input[] inputs) { return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(Input))) == inputs.Length; }
-  static Input Mouse(uint flags, int data) {
-    Input input = new Input();
-    input.Data.Mouse.Flags = flags;
-    input.Data.Mouse.Data = data;
-    return input;
-  }
-  static Input Move(Point to) {
+  static bool Send(params SentInput.Input[] inputs) { return SentInput.Send(SentInput.FromPerson, inputs); }
+  static SentInput.Input Move(Point to) {
     int fromLeft = GetSystemMetrics(76), fromTop = GetSystemMetrics(77), across = GetSystemMetrics(78), down = GetSystemMetrics(79);
-    Input input = Mouse(Moved | Absolute | WholeDesktop, 0);
+    SentInput.Input input = SentInput.Mouse(SentInput.Moved | Absolute | WholeDesktop, 0);
     input.Data.Mouse.X = (int)(((to.X - fromLeft) * 65536L + 32768) / across);
     input.Data.Mouse.Y = (int)(((to.Y - fromTop) * 65536L + 32768) / down);
-    return input;
-  }
-  static Input Key(int key, bool down) {
-    bool extended = (key >= 0x21 && key <= 0x28) || key == 0x2C || key == 0x2D || key == 0x2E || (key >= 0x5B && key <= 0x5D) || key == 0x6F || key == 0xA3 || key == 0xA5;
-    Input input = new Input();
-    input.Type = 1;
-    input.Data.Key.Key = (ushort)key;
-    input.Data.Key.Scan = (ushort)MapVirtualKey((uint)key, 0);
-    input.Data.Key.Flags = (extended ? Extended : 0) | (down ? 0 : KeyUp);
-    return input;
-  }
-  static Input Letter(char letter, bool down) {
-    Input input = new Input();
-    input.Type = 1;
-    input.Data.Key.Scan = letter;
-    input.Data.Key.Flags = Unicode | (down ? 0 : KeyUp);
     return input;
   }
 
@@ -127,12 +95,12 @@ static class ScreenControl {
     Point at;
     GetCursorPos(out at);
     foreach (int button in new List<int>(LateButtons)) {
-      if (!(Send(Mouse(ButtonUp[button], ButtonData[button])) & Allowed(WindowFromPoint(at)))) continue;
+      if (!(Send(SentInput.Button(button, false)) & Allowed(WindowFromPoint(at)))) continue;
       LateButtons.Remove(button);
       HeldButtons.Remove(button);
     }
     foreach (int key in new List<int>(LateKeys)) {
-      if (!(Send(Key(key, false)) & Allowed(GetForegroundWindow()))) continue;
+      if (!(Send(SentInput.Key(key, false)) & Allowed(GetForegroundWindow()))) continue;
       LateKeys.Remove(key);
       HeldKeys.Remove(key);
     }
@@ -161,7 +129,7 @@ static class ScreenControl {
           Send(Move(at));
           LateButtons.Add(button);
           ReleaseLate();
-        } else if (Allowed(WindowFromPoint(at)) && Send(Move(at), Mouse(ButtonDown[button], ButtonData[button]))) {
+        } else if (Allowed(WindowFromPoint(at)) && Send(Move(at), SentInput.Button(button, true))) {
           HeldButtons.Add(button);
           LateButtons.Remove(button);
         }
@@ -171,8 +139,8 @@ static class ScreenControl {
         Point at;
         GetCursorPos(out at);
         if (!Allowed(WindowFromPoint(at))) break;
-        if (line[1] != "0") Send(Mouse(SideWheel, int.Parse(line[1])));
-        if (line[2] != "0") Send(Mouse(Wheel, int.Parse(line[2])));
+        if (line[1] != "0") Send(SentInput.Mouse(SideWheel, int.Parse(line[1])));
+        if (line[2] != "0") Send(SentInput.Mouse(Wheel, int.Parse(line[2])));
         break;
       }
       case "key": {
@@ -181,7 +149,7 @@ static class ScreenControl {
           if (!HeldKeys.Contains(key)) break;
           LateKeys.Add(key);
           ReleaseLate();
-        } else if (Allowed(GetForegroundWindow()) && Send(Key(key, true))) {
+        } else if (Allowed(GetForegroundWindow()) && Send(SentInput.Key(key, true))) {
           HeldKeys.Add(key);
           LateKeys.Remove(key);
         }
@@ -189,10 +157,10 @@ static class ScreenControl {
       }
       case "text": {
         if (!Allowed(GetForegroundWindow())) break;
-        List<Input> letters = new List<Input>();
+        List<SentInput.Input> letters = new List<SentInput.Input>();
         foreach (char letter in Encoding.UTF8.GetString(Convert.FromBase64String(line[1]))) {
-          letters.Add(Letter(letter, true));
-          letters.Add(Letter(letter, false));
+          letters.Add(SentInput.Letter(letter, true));
+          letters.Add(SentInput.Letter(letter, false));
         }
         Send(letters.ToArray());
         break;

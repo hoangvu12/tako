@@ -35,6 +35,7 @@ describe("derivedLabel", () => {
     expect(derivedLabel({ title: "Bash", step: toolStep({ title: "Bash", summary: "python3 scrape.py --all" }) }, undefined)?.label)
       .toBe("Running scrape.py");
     expect(derivedLabel(call("computer", { action: "screenshot" }), undefined)?.label).toBe("Using the computer");
+    for (const tool of ["mcp__computer__desktop_observe", "computer_desktop_act", "run_script"]) expect(derivedLabel(call(tool, { command: "click" }), undefined)?.label).toBe("Using the computer");
     expect(derivedLabel(call("mcp__agents__memory_update", { text: "x" }), undefined)?.label).toBe("Checking my notes");
   });
 

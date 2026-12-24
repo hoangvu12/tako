@@ -161,16 +161,8 @@ export interface SendTurnInput {
   integrations?: {
     /** Tako's own tools for the person's connected apps; each call is checked and asked about on the server. */
     apps?: { command: string; args: string[]; env: Record<string, string> };
-    /** Stdio bridge to the selected host desktop, Local VM or sandboxed VPS computer. Provider credentials stay in the harness.
-     * `scope` is set only for the host desktop, so host-only approval rules never apply elsewhere. */
-    localComputer?: {
-      command: string;
-      args: string[];
-      env: Record<string, string>;
-      platform?: "darwin" | "linux" | "win32";
-      generation?: string;
-      scope?: "local-computer";
-    };
+    /** Stdio bridge to the selected host desktop, Local VM or sandboxed VPS computer. Provider credentials stay in the harness. */
+    localComputer?: { command: string; args: string[]; env: Record<string, string> };
     /** Loopback URL and turn-scoped bearer for the engine's hook helper; hooks observe and inject context, never decide state. */
     hooks?: { url: string; token: string };
     secretRun?: { url: string; tokenFile: string; commandDir: string };

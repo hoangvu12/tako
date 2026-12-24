@@ -31,7 +31,7 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
     process.env.DUSK_TAILSCALE_CLI = cli;
     const dataDir = node.dataDirRoot!;
     mkdirSync(dataDir, { recursive: true });
-    const link = startDeviceLink({ dataDir, id: `device-${node.host}`, headless: true, home: () => home(dataDir), onTailnetAddress: () => {} });
+    const link = startDeviceLink({ dataDir, id: `device-${node.host}`, headless: true, home: () => home(dataDir), webAddresses: () => ({ ports: [], hosts: [] }), onTailnetAddress: () => {} });
     return {
       dataDir, link,
       away(away) {

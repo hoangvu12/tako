@@ -1,4 +1,3 @@
-// Disposable real-Electron check. No workspace, server, credentials or CUA.
 // Run with Node: node scripts/verify-startup-tray.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -97,7 +96,7 @@ if (!process.versions.electron) {
       passed: true, platform: process.platform, screenshot: "startup-screen.png",
       checks: ["sandboxed loading renderer", "close hides loading window", "waits for mounted content",
         "startup dismissal keeps workspace hidden", "tray restores workspace", "quit callback"],
-      limitations: "No full application, OS popup clicks, installed package, update download or CUA startup exercised.",
+      limitations: "No full application, OS popup clicks, installed package, or update download exercised.",
     }, null, 2));
     app.exit(0);
   } catch (error) {

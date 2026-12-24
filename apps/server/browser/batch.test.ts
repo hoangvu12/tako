@@ -28,7 +28,7 @@ describe("a browser batch", () => {
     const steps: BatchStep[] = [{ do: "open", url: "example.com" }, { do: "fill", selector: "#q", text: "hi" }, { do: "press", key: "Enter" }];
     const result = await runBatch(context(), { steps }, run);
     expect(result.isError).toBeUndefined();
-    expect(run.calls.map((call) => call.name)).toEqual(["agent_browser_open", "agent_browser_fill", "agent_browser_press"]);
+    expect(run.calls.map((call) => call.name)).toEqual(["agent_browser_open", "agent_browser_fill", "agent_browser_status", "agent_browser_press"]);
     expect(texts(result)).toEqual([expect.stringMatching(/^Ran all 3 steps in \d+\.\d s\.$/), "1. open: did agent_browser_open", "2. fill: did agent_browser_fill", "3. press: did agent_browser_press"]);
   });
 

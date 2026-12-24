@@ -28,7 +28,7 @@ let directory: string;
 let sshLog: string;
 let loginLog: string;
 let computer: WireComputer;
-const envBefore = { DUSK_VERIFY_HOME_OUTSIDE: process.env.DUSK_VERIFY_HOME_OUTSIDE, DUSK_VPS_DESKTOP: process.env.DUSK_VPS_DESKTOP };
+const envBefore = { DUSK_VERIFY_HOME_OUTSIDE: process.env.DUSK_VERIFY_HOME_OUTSIDE };
 
 async function api<T = any>(server: LinkedServer, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
@@ -129,7 +129,7 @@ describe.skipIf(process.platform === "win32")("Computers added once", () => {
     process.exit(spawnSync('/bin/sh', ['-c', args.at(-1)], { stdio: 'inherit', env }).status ?? 1);
   }
   `, { mode: 0o700 });
-    Object.assign(process.env, { DUSK_VERIFY_HOME_OUTSIDE: "1", DUSK_VPS_DESKTOP: "cua" });
+    Object.assign(process.env, { DUSK_VERIFY_HOME_OUTSIDE: "1" });
     const sshKeygenDir = dirname(execFileSync("which", ["ssh-keygen"], { encoding: "utf8" }).trim());
     linked = await launchLinkedServers(["desktop-d", "server-a", "laptop-c"], { pathFirst: `${here}:${sshKeygenDir}` });
     [desktopD, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Tako",
+  "version": "1.0.0",
+  "description": "Lets your bots work in tabs of their own in this browser. Click the icon to turn it off.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwaG0DCiwH3YIaZb9U8IQ7Vkpn0MZfUPWNPmlI/k5VRUVerY0g3io8nJJ2VzjL4JPFLxqf2OGWz3iEt4JhjaIQvBunaXLOTvf3PxQairUIw46aF19WjAfIyJeK5KYiV3FI5d6Hi8awh4CH4DXKuu39iFZtuhainUZdhEedZgfFBFt2xQYjMf+OZlmAjmS8fkFlxFRhp4phF1rNQ33qkkvv+7DimUbGO1XXNLIOBqSCx8IlVYEq/tfR3tiUI9BL2cmet+jkdZDVgmHi/QuOawE1utOWPjZfGR0bj1vNm31mOMfw+UvjEzsv2OmGyqkU3dR+pSsYN0edBOxolfjCsl++QIDAQAB",
+  "minimum_chrome_version": "125",
+  "permissions": ["alarms", "debugger", "declarativeNetRequest", "downloads", "nativeMessaging", "storage", "tabGroups", "tabs", "webNavigation"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Tako" }
+}

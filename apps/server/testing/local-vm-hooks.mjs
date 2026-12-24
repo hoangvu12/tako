@@ -1,46 +1,19 @@
-// Loaded via --import. Replaces the container boundary, preserving the real server, lease code, MCP config and fake driver.
 import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
 const state = process.env.DUSK_TEST_VM_STATE;
 if (!state) throw new Error('An explicit isolated VM state file is required');
 const actual = new URL('../container-computer.ts?actual', import.meta.url).href;
 const atomic = new URL('../atomic.ts', import.meta.url).href;
 const mock = new URL('./local-vm-mock.mjs', import.meta.url).href;
-const profilesMock = new URL('./local-vm-profiles-mock.mjs', import.meta.url).href;
 const vpsMock = new URL('./local-vps-mock.mjs', import.meta.url).href;
+const fakeDesktop = fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta.url));
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/container-computer.ts')) return { url: mock, shortCircuit: true };
-    if (specifier.endsWith('/local-vm-profiles.ts')) return { url: profilesMock, shortCircuit: true };
     if (specifier.endsWith('/vps-computer.ts') && process.env.DUSK_TEST_VPS_STATE) return { url: vpsMock, shortCircuit: true };
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
-    // Sign-in rescue: recorded in the state file, in order with the container actions, instead of running docker cp.
-    if (url === profilesMock) return { format: 'module', shortCircuit: true, source: `
-      import { readFileSync } from 'node:fs';
-      import { writeFileAtomic } from ${JSON.stringify(atomic)};
-      const file = ${JSON.stringify(state)};
-      export async function rescueFirefoxProfile(_runtime, target) {
-        const state = JSON.parse(readFileSync(file, 'utf8'));
-        if (state.failRescue) throw new Error("could not copy the desktop's Firefox profile: fixture refused");
-        state.actions = [...(state.actions ?? []), { action: 'rescue', target: target.key }];
-        writeFileAtomic(file, JSON.stringify(state), { durable: false });
-        return 'rescued';
-      }
-      export async function keepFirefoxProfileBeforeRemove(target, status, stop) {
-        if (!status.runtime || status.container === 'missing' || !status.managed || status.imageMatches) return 'none';
-        if (status.container === 'running') await stop();
-        return rescueFirefoxProfile(status.runtime, target);
-      }
-      export async function keepInstalledAppsBeforeRemove(target, status, _stop) {
-        if (!status.runtime || status.container === 'missing' || !status.managed || status.imageMatches) return 'none';
-        const state = JSON.parse(readFileSync(file, 'utf8'));
-        if (state.failAppRescue) throw new Error("could not copy installed desktop apps: fixture refused");
-        state.appRescues = [...(state.appRescues ?? []), target.key];
-        writeFileAtomic(file, JSON.stringify(state), { durable: false });
-        return 'rescued';
-      }
-    ` };
     if (url === mock) return { format: 'module', shortCircuit: true, source: `
       export * from ${JSON.stringify(actual)};
       import { SHARED_LOCAL_VM_TARGET } from ${JSON.stringify(actual)};
@@ -49,6 +22,10 @@ registerHooks({
       const file = ${JSON.stringify(state)};
       const read = () => JSON.parse(readFileSync(file, 'utf8'));
       export async function containerRuntimeStatus() { return { runtime: 'podman', daemonUp: true }; }
+      export function localVmDesktop(_runtime, target) {
+        return { runId: target.key, program: { command: process.execPath, args: [${JSON.stringify(fakeDesktop)}, target.key],
+          env: process.env, realMouse: 'always', sessionName: 'tako', forget() {} } };
+      }
       export async function containerExec(target, command) {
         writeFileSync(file + '.exec', JSON.stringify({ target, command }));
         return { exitCode: 0, stdout: 'fixture command completed', stderr: '', timedOut: false };
@@ -62,7 +39,6 @@ registerHooks({
         while (read().blocked || read().blockedTarget === target.key) await new Promise(r => setTimeout(r, 30));
         const missing = !(await containerComputerExists('podman', target));
         const stopped = read().stopped?.includes(target.key);
-        // An old desktop: made by dusk bot, on an image this release no longer runs (and maybe not yet rebuilt).
         const image = !read().imageMissing;
         const outdated = !missing && Boolean(read().outdated?.includes(target.key));
         const ready = !missing && !stopped && !outdated && image && !read().failed;
@@ -70,7 +46,7 @@ registerHooks({
           container: missing ? 'missing' : stopped ? 'stopped' : 'running', ready,
           imageMatches: !outdated && image, network: 'loopback', security: 'hardened', persistence: 'durable', resumable: Boolean(stopped) && !outdated && image,
           stopped_at: stopped ? read().stoppedAt : null,
-          problem: ready ? null : outdated ? 'The existing Local VM uses an older desktop or Cua Driver; recreate it' : 'fixture desktop unavailable',
+          problem: ready ? null : outdated ? 'The existing Local VM uses an older desktop; recreate it' : 'fixture desktop unavailable',
           container_name: target.containerName, target_key: target.key, workspace_path: target.workspaceDir };
       }
       export async function containerComputerAction(action, _run, _platform, target = SHARED_LOCAL_VM_TARGET) {
@@ -83,7 +59,7 @@ registerHooks({
           return containerComputerStatus(_run, _platform, target);
         }
         const state = read();
-        if (!state.containers || !['run', 'start', 'stop', 'remove'].includes(action)) throw new Error('Unexpected container mutation in VM routing test');
+        if (!state.containers || !['run', 'start', 'stop', 'remove', 'replace'].includes(action)) throw new Error('Unexpected container mutation in VM routing test');
         if (action === 'run') {
           mkdirSync(target.workspaceDir, { recursive: true });
           state.containers.push(target.key);
@@ -94,7 +70,8 @@ registerHooks({
         } else if (action === 'start') {
           state.stopped = (state.stopped ?? []).filter(key => key !== target.key);
         } else {
-          state.containers = state.containers.filter(key => key !== target.key);
+          if (action === 'remove') state.containers = state.containers.filter(key => key !== target.key);
+          else if (state.failReplace) throw new Error(state.failReplace);
           state.outdated = (state.outdated ?? []).filter(key => key !== target.key);
         }
         state.actions = [...(state.actions ?? []), { action, target: target.key }];

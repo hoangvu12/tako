@@ -280,9 +280,10 @@ export function SwitchRow({ title, hint, icon, leading, checked, onChange, disab
 }
 
 /** A pick-one value: the whole row opens the panel's menu under its right edge, the value and a small chevron on the right. */
-export function SelectRow<V extends string>({ title, hint, value, options, onChange, disabled, label, tooltip, ...rest }: {
+export function SelectRow<V extends string>({ title, hint, leading, value, options, onChange, disabled, label, tooltip, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
+  leading?: ReactNode;
   value: V;
   options: readonly SelectPillOption<V>[];
   onChange: (value: V) => void;
@@ -304,6 +305,7 @@ export function SelectRow<V extends string>({ title, hint, value, options, onCha
         "has-[[role=combobox]:focus-visible]:outline-2 has-[[role=combobox]:focus-visible]:-outline-offset-2 has-[[role=combobox]:focus-visible]:outline-focus has-[[role=combobox]:disabled]:opacity-45",
       )}
     >
+      {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} />
       <SelectPill
         data-panel-select={rest["data-panel-select"]}

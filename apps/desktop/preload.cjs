@@ -225,11 +225,7 @@ const bridge = {
     },
   },
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
-  onCapabilitiesChanged: (cb) => {
-    const handler = (_event, capabilities) => cb(capabilities);
-    ipcRenderer.on("desktop:capabilities-changed", handler);
-    return () => ipcRenderer.removeListener("desktop:capabilities-changed", handler);
-  },
+  onCapabilitiesChanged: () => () => {},
   /** The bearer stays in the main process and is never returned over this bridge. */
   remoteClient: {
     active: desktopRemoteClient,
@@ -258,22 +254,8 @@ const bridge = {
   approvals: {
     setMode: (botId, mode, options) => ipcRenderer.invoke("approvals:set-trusted-mode", botId, mode, options),
   },
-  localControl: {
-    status: () => ipcRenderer.invoke("cua:linux-status"),
-    enable: () => ipcRenderer.invoke("cua:linux-enable"),
-    disable: () => ipcRenderer.invoke("cua:linux-disable"),
-    retry: () => ipcRenderer.invoke("cua:linux-retry"),
-  },
   /** While held, the reload and menu shortcuts go to the page. */
   holdKeys: (held) => ipcRenderer.send("keys:hold", held === true),
-  /** Arms exactly one display-media request from the current renderer frame. */
-  beginScreenPreviewIntent: () => ipcRenderer.sendSync("screen:preview-intent"),
-  /** The bot's live screen preview, which needs no click. `begin()` arms one display-media request; false off macOS.
-   * Async on purpose: an app whose main process predates it rejects instead of failing a synchronous call. */
-  screenLive: {
-    begin: () => ipcRenderer.invoke("screen:live-intent"),
-  },
-  screenFrame: () => ipcRenderer.invoke("screen:frame"),
   // stub: the android device tab is gone, kept for pages of the last two releases (bridge-contract.json)
   androidDevice: {
     status: () => Promise.resolve({ available: false, reasonCode: "adb-unavailable", devices: [] }),
@@ -364,11 +346,6 @@ const bridge = {
   permStatus: () => ipcRenderer.invoke("perm:status"),
   permRequestMic: () => ipcRenderer.invoke("perm:request-mic"),
   permOpenSettings: (pane) => ipcRenderer.invoke("perm:open-settings", pane),
-  /** Accessibility and Screen Recording on macOS: `status` never prompts, `request` asks for one. */
-  macPermissions: {
-    status: () => ipcRenderer.invoke("mac-permissions:status"),
-    request: (kind) => ipcRenderer.invoke("mac-permissions:request", String(kind)),
-  },
   relaunch: () => ipcRenderer.invoke("desktop:relaunch"),
   /** Only this computer's own page: asks main to hand its server the desktop key again after the server refused the window. */
   ownerResync: isLocalPage ? () => ipcRenderer.invoke("desktop:owner-resync") : undefined,

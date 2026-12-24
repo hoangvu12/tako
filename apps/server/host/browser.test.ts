@@ -15,6 +15,7 @@ import { ChromeEngine } from "../browser/engines.ts";
 import type { CdpSession, Params } from "../browser/cdp/connection.ts";
 import { FileChoosers } from "../browser/cdp/files.ts";
 import { uploadableFiles } from "../browser-upload.ts";
+import { relayAddressForAgentBrowser } from "../vps-local.ts";
 import { createBrowserHost, type BrowserHostDeps } from "./browser.ts";
 
 vi.mock("../browser-engine.ts", async (original) => {
@@ -52,10 +53,7 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { server = false,
   const cfg = {
     features: { browser: true },
     ...(engine ? { browserEngine: { engine } } : {}),
-    browserProfiles: [
-      { id: "work", name: "Work", partitionId: "p-work" },
-      { id: "mine", name: "Mine", browser: "chrome", partitionId: "p-mine" },
-    ],
+    browserProfiles: [{ id: "work", name: "Work", partitionId: "p-work" }],
   } as unknown as AppConfig;
   const bots = botIds.map((id) => ({ id, name: id, browser: true }));
   const minted: unknown[] = [];
@@ -67,6 +65,7 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { server = false,
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
     DESKTOP_MANAGED: !server,
     PORT: 4100,
+    webAddresses: () => ({ ports: [], hosts: [] }),
     browserBox, boxChrome,
   });
   hosts.push(host);
@@ -84,6 +83,7 @@ describe("the bots' browser host and the engine memory guard", () => {
       mintInternalCapability: () => "capability-token",
       DESKTOP_MANAGED: false,
       PORT: 4100,
+      webAddresses: () => ({ ports: [], hosts: [] }),
       engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } },
     });
     hosts.push(host);
@@ -115,19 +115,15 @@ describe("the bots' browser host with browserEngine.engine set to chrome", () =>
     expect(listed.tools.map((tool) => tool.name)).toEqual(TOOL_LIST.map((tool) => tool.name));
   });
 
-  it("keeps a profile on the person's own Chrome on agent-browser: its prompt, and no sites list from either", () => {
+  it("gives its own prompt, and no list of signed-in sites", () => {
     const { host } = setup("chrome");
-    expect(host.browserSystemPrompt(undefined)).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
-    expect(host.browserSystemPrompt("work")).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
-    expect(host.browserSystemPrompt("mine")).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
-    expect(host.signedInSitesRefusal("mine")).toContain("your own Chrome");
-    expect(host.signedInSitesRefusal("work")).toContain("does not list signed-in sites yet");
+    expect(host.browserSystemPrompt()).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
+    expect(host.signedInSitesRefusal()).toContain("does not list signed-in sites yet");
   });
 
-  it("gives a model on this computer or network the short browser guide, whatever the profile", () => {
+  it("gives a model on this computer or network the short browser guide", () => {
     const { host } = setup("chrome");
-    for (const profile of [undefined, "work", "mine"]) expect(host.browserSystemPrompt(profile, { localModel: true })).toBe(LOCAL_MODEL_BROWSER_PROMPT);
-    expect(host.browserSystemPrompt(undefined, { localModel: false })).toBe(CHROME_BROWSER_SYSTEM_PROMPT);
+    expect(host.browserSystemPrompt({ localModel: true })).toBe(LOCAL_MODEL_BROWSER_PROMPT);
     expect(LOCAL_MODEL_BROWSER_PROMPT.length).toBeLessThan(1_600);
     expect(CHROME_BROWSER_SYSTEM_PROMPT.length).toBeGreaterThan(8_000);
     for (const kept of ["untrusted", "refs", "never repeat", "human_check true", "fill_login", "request_credential", "request_sign_in", "once"]) {
@@ -137,13 +133,13 @@ describe("the bots' browser host with browserEngine.engine set to chrome", () =>
 
   it("says in the status which engine runs the bots' browsers", () => {
     const { cfg, host } = setup("chrome");
-    expect(host.engineSummary({ kind: "unavailable", reason: "agent-browser is not installed", myChrome: true })).toMatchObject({ engine: "chrome", myChrome: true });
+    expect(host.engineSummary({ kind: "unavailable", reason: "agent-browser is not installed" })).toMatchObject({ engine: "chrome" });
     cfg.browserEngine = { engine: "agent-browser" };
-    expect(host.engineSummary({ kind: "unavailable", reason: "agent-browser is not installed", myChrome: true })).toEqual({ kind: "unavailable", reason: "agent-browser is not installed", myChrome: true, engine: "agent-browser" });
+    expect(host.engineSummary({ kind: "unavailable", reason: "agent-browser is not installed" })).toEqual({ kind: "unavailable", reason: "agent-browser is not installed", engine: "agent-browser" });
   });
 
   it("offers the owner's local-sites switch on a self-hosted server", () => {
-    const unavailable = { kind: "unavailable" as const, reason: "agent-browser is not installed", myChrome: false };
+    const unavailable = { kind: "unavailable" as const, reason: "agent-browser is not installed" };
     {
       const { cfg, host } = setup("agent-browser", { server: true });
       cfg.browserEngine = { engine: "agent-browser", egress: { localNetwork: true, allow: ["10.0.0.5"] } };
@@ -164,7 +160,7 @@ describe("the bots' browser host with browserEngine.engine set to chrome", () =>
     cfg.browserEngine = { engine: "agent-browser" };
     host.browserEngineSwitched();
     expect(host.usedBrowserSessions.has(browser!.session)).toBe(false);
-    expect(host.browserSystemPrompt(undefined)).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
+    expect(host.browserSystemPrompt()).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
   });
 });
 
@@ -189,14 +185,14 @@ describe("the browser on an assigned VPS computer", () => {
       },
     });
     const first = await host.browserIntegration("scout", undefined, turn);
-    expect(first?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
-    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
+    expect(first?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     expect(resources.holder(resource)).toEqual(turn);
     await expect(host.browserIntegration("quill", undefined, second)).rejects.toThrow("computer is in use");
     expect(minted).toHaveLength(2);
     resources.release(turn);
     const next = await host.browserIntegration("quill", undefined, second);
-    expect(next?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
+    expect(next?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     expect(next?.session).not.toBe(first?.session);
     expect(resources.holder(resource)).toEqual(second);
     expect(minted).toEqual([
@@ -253,28 +249,24 @@ describe("the browser on an assigned VPS computer", () => {
     expect(minted).toEqual([]);
   });
 
-  it("does not reuse an obsolete VPS CDP endpoint after switching back to the person's Chrome", async () => {
+  it("does not reuse an obsolete VPS CDP endpoint once the VPS is gone", async () => {
     let endpoint: string | null = "http://127.0.0.1:49222";
     const { host } = setup("agent-browser", { boxChrome: async () => endpoint });
-    const remote = await host.browserIntegration("scout", "mine", turn);
-    expect(remote?.spec.env.AGENT_BROWSER_CDP).toBe(endpoint);
+    const remote = await host.browserIntegration("scout", "work", turn);
+    expect(remote?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     endpoint = null;
-    const fallback = await host.currentBrowserSpec("scout", "mine");
+    const fallback = await host.currentBrowserSpec("scout", "work");
     expect(fallback?.spec.env.AGENT_BROWSER_CDP).toBeUndefined();
-    expect(fallback?.spec.env.AGENT_BROWSER_AUTO_CONNECT).toBe("1");
   });
 });
 
 describe("what the memory guard sees of a bot's browser", () => {
-  it("counts a browser a bot's turn may start, but not one it can't use or the person's own Chrome", () => {
+  it("counts a browser a bot's turn may start, but not one it can't use", () => {
     const { host, bots } = setup(undefined, { server: true });
     const bot = bots[0] as { browser: boolean; browserProfile?: string };
     expect(host.engineBrowsers.starts("thread-1")).toBe(true);
     bot.browser = false;
     expect(host.engineBrowsers.starts("thread-1")).toBe(false);
-    const desktop = setup(undefined);
-    (desktop.bots[0] as { browserProfile?: string }).browserProfile = "mine";
-    expect(desktop.host.engineBrowsers.starts("thread-1")).toBe(false);
   });
 
   it("counts a temporary browser before its first call without making its session", () => {
@@ -297,9 +289,9 @@ describe("what the memory guard sees of a bot's browser", () => {
 describe("the bots' browser host by default", () => {
   it("keeps agent-browser's prompt and status", () => {
     const { host } = setup(undefined);
-    expect(host.browserSystemPrompt(undefined)).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
-    expect(host.signedInSitesRefusal("work")).toBeNull();
-    expect(host.engineSummary({ kind: "engine", version: "0.37.0", myChrome: true })).toEqual({ kind: "engine", version: "0.37.0", myChrome: true, engine: "agent-browser" });
+    expect(host.browserSystemPrompt()).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
+    expect(host.signedInSitesRefusal()).toBeNull();
+    expect(host.engineSummary({ kind: "engine", version: "0.45.1" })).toEqual({ kind: "engine", version: "0.45.1", engine: "agent-browser" });
   });
 });
 

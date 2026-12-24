@@ -201,8 +201,8 @@ describe("a human check card", () => {
     expect(run.watched).toEqual([{ botId: "b1", threadId: "t1", messageId: "m1", site: "pastebin.com", place: "browser" }]);
   });
 
-  it("puts the check of a bot set to use this Mac in its built-in browser when that is where it last worked, so Take over opens it", async () => {
-    const run = harness(undefined, "local");
+  it("puts the check of a bot on its cloud computer in its browser when that is where it last worked, so Take over opens it", async () => {
+    const run = harness(undefined, "cloud");
     const tool = (name: string) => run.messages.push({ id: `a${run.messages.length + 1}`, at: 0, role: "bot", kind: "activity", tool: { name } } as Message);
     run.person("apply to the Lever job");
     tool("mcp__computer__screenshot");
@@ -214,19 +214,26 @@ describe("a human check card", () => {
     expect(run.watched).toEqual([expect.objectContaining({ place: "browser" })]);
   });
 
-  it("keeps this Mac as the place when the bot last worked on this Mac's screen, or not on a screen at all this task", async () => {
-    const onScreen = harness(undefined, "local");
+  it("keeps the person's computer as the place when the bot worked in the browser they have open there", async () => {
+    const run = harness(undefined, "local");
+    run.person("sign in to example.com");
+    run.messages.push({ id: "a1", at: 0, role: "bot", kind: "activity", tool: { name: "mcp__browser__agent_browser_open" } } as Message);
+    expect(await run.requestSignIn(bot, "t1", "example.com", "")).toMatchObject({ place: "local" });
+  });
+
+  it("keeps the cloud computer as the place when the bot last worked on its screen, or not on a screen at all this task", async () => {
+    const onScreen = harness(undefined, "cloud");
     onScreen.person("old task");
     onScreen.messages.push({ id: "a0", at: 0, role: "bot", kind: "activity", tool: { name: "mcp__browser__agent_browser_open" } } as Message);
-    onScreen.person("sign in to example.com on this Mac");
+    onScreen.person("sign in to example.com on your computer");
     onScreen.messages.push({ id: "a1", at: 0, role: "bot", kind: "activity", tool: { name: "mcp__browser__agent_browser_open" } } as Message);
     onScreen.messages.push({ id: "a2", at: 0, role: "bot", kind: "activity", tool: { name: "mcp__computer__click" } } as Message);
-    expect(await onScreen.requestSignIn(bot, "t1", "example.com", "")).toMatchObject({ place: "local" });
-    const fresh = harness(undefined, "local");
+    expect(await onScreen.requestSignIn(bot, "t1", "example.com", "")).toMatchObject({ place: "cloud" });
+    const fresh = harness(undefined, "cloud");
     fresh.person("old task");
     fresh.messages.push({ id: "a0", at: 0, role: "bot", kind: "activity", tool: { name: "mcp__browser__agent_browser_open" } } as Message);
     fresh.person("sign in to example.com");
-    expect(await fresh.requestSignIn(bot, "t1", "example.com", "")).toMatchObject({ place: "local" });
+    expect(await fresh.requestSignIn(bot, "t1", "example.com", "")).toMatchObject({ place: "cloud" });
   });
 
   it("leaves an ordinary sign-in card as it was, unwatched and with no recovery", async () => {

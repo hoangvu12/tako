@@ -39,7 +39,7 @@ export interface BrowserTarget {
 }
 
 export const LANE_BUSY = "Your previous browser call is still running; wait for it to finish, then call again.";
-export const BROWSER_STUCK = `The browser engine is stuck. Press Restart in the Browser panel, or call ${RESTART_TOOL}, before using browser tools again.`;
+export const BROWSER_STUCK = `The browser engine is stuck. Call ${RESTART_TOOL} before using browser tools again.`;
 const RESTART_COST = "a restart closes every tab and loses page state such as form input";
 const PROBE_MS = 5_000;
 const CAPACITY_WAIT_MS = 30_000;
@@ -78,7 +78,7 @@ interface Running {
   closing: boolean;
 }
 
-type Reopened = { kind: "idle" | "restart" | "crash"; pages: string[] } | null;
+type Reopened = { kind: "idle" | "crash"; pages: string[] } | null;
 
 export class ProfileState {
   readonly key: string;
@@ -178,7 +178,6 @@ function recoveredResult(call: string, url: string): ToolResult {
 function reopenedNote(reopened: NonNullable<Reopened>, temporary: boolean): string {
   const pages = reopened.pages.length ? ` It reopened your pages: ${reopened.pages.join(", ")}.` : "";
   const refs = " Refs from before are gone: take a snapshot before acting on refs.";
-  if (reopened.kind === "restart") return `The browser was restarted; this call ran in the fresh browser, on one blank tab.${refs} Check whether an interrupted action already happened before repeating it.`;
   if (reopened.kind === "crash") return `Your browser stopped unexpectedly, and this call started it again.${pages}${refs}`;
   return `Your browser sat unused and was closed to free memory; this call opened it again.${temporary ? " It is a temporary browser, so its sign-ins are gone too." : pages}${refs}`;
 }
@@ -339,7 +338,7 @@ export class BrowserService {
       profile.control.changed();
       try {
         if (run) {
-          if (this.#options.onClosing && reopened?.kind !== "restart" && !erase) this.#options.onClosing(profile.session, await this.#closingTabs(profile, pictures));
+          if (this.#options.onClosing && !erase) this.#options.onClosing(profile.session, await this.#closingTabs(profile, pictures));
           run.closing = true;
           for (const off of run.offs) off();
           profile.hub.stopped(reopened?.kind === "idle" ? "asleep" : "closed");
@@ -780,22 +779,6 @@ export class BrowserService {
   /** Done on a sign-in card, from any window or device: whoever holds this browser hands it back. */
   async handBack(session: string): Promise<void> {
     await this.#bySession(session)?.hub.handBack();
-  }
-
-  /** A person's restart: every tab closes and the browser comes back on one blank tab. */
-  async restart(session: string, owner: string): Promise<void> {
-    const profile = this.#bySession(session);
-    if (!profile) return;
-    const control = profile.control;
-    if (control.closing || control.releasing || control.agents > 0 || control.humans > 0) throw new Error("The browser is busy. Wait for current work to finish before restarting.");
-    if (control.owner !== null && control.owner !== owner) throw new Error("Another person controls this browser.");
-    profile.fresh = true;
-    await this.#stop(profile, { kind: "restart", pages: [] });
-    if (control.owner === owner) {
-      control.owner = null;
-      control.ready = false;
-      control.changed();
-    }
   }
 
   #hubHost(profile: ProfileState) {

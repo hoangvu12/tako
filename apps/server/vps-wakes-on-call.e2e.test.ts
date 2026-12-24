@@ -10,7 +10,6 @@ import { writeFileAtomic } from "./atomic.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { engineFreePath } from "./testing/engine-free-path.ts";
-import { SANDBOX_DESKTOP_TOOLS_KEY } from "./cua-driver-tools.ts";
 import { WAKES_ON_CALL_VPS_NOTE } from "./vps-turn-start.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -21,7 +20,7 @@ let stderr = "";
 let vpsStateFile = "";
 let dumpFile = "";
 let callsFile = "";
-let driverLog = "";
+let askedLog = "";
 let leadDump = "";
 let leadReplies = "";
 const readVpsState = (): { containers?: Record<string, string>; actions?: Array<{ action: string; ownerId: string }>; execs?: string[] } =>
@@ -47,7 +46,8 @@ const dump = () => until(() => {
   if (!existsSync(dumpFile)) return null;
   try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; }
 }, Boolean);
-const driverCalls = () => existsSync(driverLog) ? readFileSync(driverLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+const asked = () => existsSync(askedLog) ? readFileSync(askedLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+    .filter((entry) => entry.tool !== "desktop_session_start").map((entry) => [entry.computer[1], entry.tool]) : [];
 
 beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "dusk-vps-wakes-"));
@@ -55,7 +55,7 @@ beforeAll(async () => {
   vpsStateFile = join(home, "vps.json");
   dumpFile = join(home, "dump.json");
   callsFile = join(home, "calls.json");
-  driverLog = join(home, "driver.log");
+  askedLog = join(home, ".agent-desktop", "asked.jsonl");
   leadDump = join(home, "lead-dump.json");
   leadReplies = join(home, "lead-replies");
   vpsState();
@@ -64,10 +64,6 @@ beforeAll(async () => {
   mkdirSync(join(ui, "assets"), { recursive: true });
   writeFileSync(join(ui, "index.html"), "<title>VPS wakes on call</title>");
   writeFileSync(join(ui, "assets", "test.css"), "body{}");
-  writeFileSync(join(data, "vps-computer-tools.json"), JSON.stringify({ [SANDBOX_DESKTOP_TOOLS_KEY]: [
-    { name: "screenshot", inputSchema: { type: "object", properties: {} } },
-    { name: "launch_app", inputSchema: { type: "object", properties: { url: { type: "string" } } } },
-  ] }));
   writeFileSync(join(data, "config.json"), JSON.stringify({ features: { llmThreadTitles: false }, vps: { sshAlias: "fixture-vps", mode: "per-bot" }, instances: { claude: {
     driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
     environment: { FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile },
@@ -84,7 +80,7 @@ beforeAll(async () => {
       PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, DUSK_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui,
-      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile, DUSK_TEST_VPS_DRIVER_LOG: driverLog,
+      DUSK_TEST_VM_STATE: join(home, "vm.json"), DUSK_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -121,8 +117,8 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     await api("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: false });
     vpsState({ containers: { [bot.id]: "stopped" } });
     writeFileSync(callsFile, JSON.stringify([
-      { name: "launch_app", server: "computer", input: { url: "https://dusk.bot" } },
-      { name: "screenshot", server: "computer", input: {} },
+      { name: "desktop_act", server: "computer", input: { command: "launch", app: "chromium", args: ["https://dusk.bot"] } },
+      { name: "desktop_observe", server: "computer", input: { command: "screenshot" } },
       { name: "vm_exec", server: "agents", input: { command: "uname -m" } },
     ]));
     rmSync(dumpFile, { force: true });
@@ -136,9 +132,7 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
 
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: bot.id }]);
-    expect(driverCalls().map((entry) => [entry.ownerId, entry.call.name, entry.held])).toEqual([
-      [bot.id, "launch_app", false], [bot.id, "screenshot", false],
-    ]);
+    expect(asked()).toEqual([[bot.id, "desktop_launch"], [bot.id, "desktop_screenshot"]]);
     expect(readVpsState().execs).toEqual(["uname -m"]);
 
     const transcript = JSON.stringify(await api("GET", "/api/bots?messages=50"));
@@ -147,13 +141,13 @@ describe("a bot's own VPS computer asleep at turn start", () => {
 
     // the next turn finds the same relayed computer: its engine keeps running, and its proxy's bearer works again
     vpsState({ containers: { [bot.id]: "stopped" } });
-    writeFileSync(callsFile, JSON.stringify([{ name: "screenshot", server: "computer", input: {} }]));
+    writeFileSync(callsFile, JSON.stringify([{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]));
     rmSync(dumpFile, { force: true });
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "and take one more screenshot" });
     const next: any = await dump();
     await idle(bot.id);
     expect(next.pid).toBe(sent.pid);
-    expect(driverCalls().map((entry) => entry.call.name)).toEqual(["launch_app", "screenshot", "screenshot"]);
+    expect(asked().map(([, name]) => name)).toEqual(["desktop_launch", "desktop_screenshot", "desktop_screenshot"]);
   }, 60_000);
 });
 
@@ -161,7 +155,7 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
   let lead: any, helper: any;
   const handOff = async (helperCalls: unknown[]) => {
     vpsState({ containers: { [helper.id]: "stopped" } });
-    rmSync(driverLog, { force: true });
+    rmSync(askedLog, { force: true });
     writeFileSync(callsFile, JSON.stringify(helperCalls));
     writeFileSync(leadReplies, "0");
     rmSync(dumpFile, { force: true });
@@ -183,7 +177,7 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
     expect(sent.mcpConfig.mcpServers.computer.url).toMatch(/\/api\/internal\/mcp-http\/computer$/);
     expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
     expect(readVpsState().actions ?? []).toEqual([]);
-    expect(driverCalls()).toEqual([]);
+    expect(asked()).toEqual([]);
   }, 60_000);
 
   it("stays asleep on a handoff when the person set it to work on its VPS computer", async () => {
@@ -196,8 +190,8 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
   }, 60_000);
 
   it("wakes at the handoff turn's first computer call, which runs in that turn", async () => {
-    await handOff([{ name: "screenshot", server: "computer", input: {} }]);
+    await handOff([{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]);
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: helper.id }]);
-    expect(driverCalls().map((entry) => [entry.ownerId, entry.call.name])).toEqual([[helper.id, "screenshot"]]);
+    expect(asked()).toEqual([[helper.id, "desktop_screenshot"]]);
   }, 60_000);
 });

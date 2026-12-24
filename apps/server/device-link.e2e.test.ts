@@ -12,15 +12,15 @@ let serverA: LinkedServer;
 const { platform } = process;
 const lastSeenAt = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
-function linkCall(to: string, from: string, path: string, method = "POST"): Promise<{ status: number; body: any }> {
+function linkCall(to: string, from: string, path: string, method = "POST", { headers = {}, body = {} }: { headers?: Record<string, string>; body?: object } = {}): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
-    const req = request({ host: to, port: linked.linkPort, path, method, localAddress: from, headers: { "content-type": "application/json", "x-dusk-device": "test" } }, (res) => {
+    const req = request({ host: to, port: linked.linkPort, path, method, localAddress: from, headers: { "content-type": "application/json", "x-dusk-device": "test", ...headers } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(Buffer.concat(chunks).toString("utf8") || "null") }));
     });
     req.on("error", reject);
-    req.end(method === "POST" ? "{}" : undefined);
+    req.end(method === "POST" ? JSON.stringify(body) : undefined);
   });
 }
 
@@ -61,9 +61,22 @@ describe("device link", () => {
   it("answers a link call only from the owner's own tailnet identity, and serves no app API on the tailnet", async () => {
     expect((await linkCall(serverA.address, STRANGER_ADDRESS, "/link/identity")).status).toBe(403);
     expect((await linkCall(serverA.address, OFF_TAILNET_ADDRESS, "/link/identity")).status).toBe(403);
-    expect(await linkCall(serverA.address, desktopD.address, "/link/identity")).toEqual({ status: 200, body: { id: serverA.id, name: "server-a", alwaysOn: true, platform, checksRecipient: true } });
+    expect(await linkCall(serverA.address, desktopD.address, "/link/identity")).toEqual({ status: 200, body: { id: serverA.id, name: "server-a", alwaysOn: true, platform, checksRecipient: true, webAddresses: { ports: expect.arrayContaining([Number(new URL(serverA.url).port)]), hosts: [] } } });
     expect((await linkCall(serverA.address, desktopD.address, "/api/health", "GET")).status).toBe(404);
     expect((await linkCall(serverA.address, desktopD.address, "/api/bots", "GET")).status).toBe(404);
+  });
+
+  it("answers only Tako's own programs, on its raw routes too", async () => {
+    const ask = (path: string, body: object, headers: Record<string, string> = {}) => linkCall(serverA.address, desktopD.address, path, "POST", { body, headers });
+    const health = { "x-dusk-method": "GET", "x-dusk-path": "/api/health" };
+    const refused = { status: 403, body: { error: "The device link answers only Tako's own programs." } };
+    for (const origin of ["https://example.com", "null", `http://${serverA.address}:${linked.linkPort}`]) {
+      expect(await ask("/link/device-settings", { name: "renamed" }, { origin }), origin).toEqual(refused);
+      expect(await ask("/link/app-stream", {}, { ...health, origin }), origin).toEqual(refused);
+    }
+    expect((await self(serverA)).name).toBe("server-a");
+    expect((await ask("/link/device-settings", {})).status).toBe(200);
+    expect((await ask("/link/app-stream", {}, health)).status).toBe(200);
   });
 
   it("keeps its Tailscale name when it starts again while Tailscale is signed out", async () => {

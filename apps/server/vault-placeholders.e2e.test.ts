@@ -24,7 +24,7 @@ const MASK = "••••••";
 let root = "";
 let engine = "";
 let unsearchedDir = "";
-let fakeWinuse = "";
+let fakeTyper = "";
 let linked: LinkedServers;
 let serverA: LinkedServer;
 let laptopC: LinkedServer;
@@ -101,9 +101,9 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     engine = join(root, "engine");
     unsearchedDir = join(root, "received");
     const bin = join(root, "bin");
-    fakeWinuse = join(bin, "winuse");
+    fakeTyper = join(bin, "typer");
     for (const dir of [engine, unsearchedDir, bin]) mkdirSync(dir);
-    writeFileSync(join(bin, "winuse"), `#!/bin/sh\nfor arg in "$@"; do printf '%s\\n' "$arg" >> '${join(unsearchedDir, "winuse.log")}'; done\n`, { mode: 0o755 });
+    writeFileSync(fakeTyper, `#!/bin/sh\nfor arg in "$@"; do printf '%s\\n' "$arg" >> '${join(unsearchedDir, "typed.log")}'; done\n`, { mode: 0o755 });
     linked = await launchLinkedServers(["server-a", "laptop-c"], {
       pathFirst: bin,
       env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, DUSK_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key") },
@@ -150,7 +150,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     if (root) await removeTempDir(root);
   }, 60_000);
 
-  it("types a saved login through winuse by placeholders: winuse gets the password, the bot only the placeholder", async () => {
+  it("types a saved login through a typing program by placeholders: the program gets the password, the bot only the placeholder", async () => {
     writeFileSync(file("tool-calls.json"), JSON.stringify([
       { server: "agents", name: "use_secret", input: { name: "example.test", field: "username" } },
       { server: "agents", name: "use_secret", input: { name: "example.test", field: "password" } },
@@ -159,15 +159,15 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").match(PLACEHOLDER))] as [string, string];
     expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
     expect(password).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:/u);
-    const command = `tako-secret winuse type "${user}" && tako-secret winuse press Tab && tako-secret winuse type "${password}" && tako-secret winuse press Enter`;
+    const command = `tako-secret typer type "${user}" && tako-secret typer press Tab && tako-secret typer type "${password}" && tako-secret typer press Enter`;
     callBash(command);
     const rows = await turn(bots.atlas, "Go on");
-    expect(readFileSync(join(unsearchedDir, "winuse.log"), "utf8").split("\n").filter(Boolean)).toEqual(["type", USERNAME, "press", "Tab", "type", PASSWORD, "press", "Enter"]);
+    expect(readFileSync(join(unsearchedDir, "typed.log"), "utf8").split("\n").filter(Boolean)).toEqual(["type", USERNAME, "press", "Tab", "type", PASSWORD, "press", "Enter"]);
     expect(lastShell()).toEqual({ command, output: "" });
     expect(keyLines(rows)).toEqual([usedLine(bots.atlas, "example.test login"), usedLine(bots.atlas, "example.test login")]);
   }, 90_000);
 
-  it("signs in to a desktop app on another device: run_command there types the saved login through tako-secret winuse, the bot sees only placeholders", async () => {
+  it("signs in to a desktop app on another device: run_command there types the saved login through tako-secret typer, the bot sees only placeholders", async () => {
     writeFileSync(file("tool-calls.json"), JSON.stringify([
       { server: "agents", name: "use_secret", input: { name: "example.test", field: "username" } },
       { server: "agents", name: "use_secret", input: { name: "example.test", field: "password" } },
@@ -175,15 +175,15 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     await turn(bots.rook, "Sign in to the example.test app on server-a");
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").slice(-2).join("\n").match(PLACEHOLDER))] as [string, string];
     expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
-    writeFileSync(join(unsearchedDir, "winuse.log"), "");
+    writeFileSync(join(unsearchedDir, "typed.log"), "");
     const shellEnv = join(unsearchedDir, "device-shell-env"), siblingEnv = join(unsearchedDir, "device-sibling-env"), wrappedEnv = join(unsearchedDir, "device-wrapped-env");
-    const command = `/usr/bin/env > '${shellEnv}'; /bin/sh -c /usr/bin/env > '${siblingEnv}' & wait; tako-secret /usr/bin/env "TYPED=${password}" > '${wrappedEnv}' && tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
+    const command = `/usr/bin/env > '${shellEnv}'; /bin/sh -c /usr/bin/env > '${siblingEnv}' & wait; tako-secret /usr/bin/env "TYPED=${password}" > '${wrappedEnv}' && tako-secret '${fakeTyper}' type-text 1 --into id:user "${user}" && tako-secret '${fakeTyper}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
     writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_command", input: { device: "server-a", command } }]));
     const rows = await turn(bots.rook, "Go on");
     const result = readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").at(-1)!;
     expect(result).toContain("Ran on server-a: exit code 0");
     expect(result).toContain(`typed ${MASK}`);
-    expect(readFileSync(join(unsearchedDir, "winuse.log"), "utf8").split("\n").filter(Boolean))
+    expect(readFileSync(join(unsearchedDir, "typed.log"), "utf8").split("\n").filter(Boolean))
       .toEqual(["type-text", "1", "--into", "id:user", USERNAME, "type-text", "1", "--into", "id:pw", PASSWORD]);
     expect(keyLines(rows)).toEqual([usedLine(bots.rook, "example.test login")]);
     for (const seen of [readFileSync(shellEnv, "utf8"), readFileSync(siblingEnv, "utf8")]) {
@@ -200,11 +200,11 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "use_secret", input: { name: "example.test", field: "password" } }]));
     await turn(bots.rook, "Get the password placeholder");
     const password = readFileSync(file("tool-results.jsonl"), "utf8").match(PLACEHOLDER)!.at(-1)!;
-    writeFileSync(join(unsearchedDir, "winuse.log"), "");
-    writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_command", input: { device: "server-a", command: `winuse type-text 1 "${password}"` } }]));
+    writeFileSync(join(unsearchedDir, "typed.log"), "");
+    writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_command", input: { device: "server-a", command: `typer type-text 1 "${password}"` } }]));
     const rows = await turn(bots.rook, "Type it");
     expect(readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").at(-1)).toContain("does not go through tako-secret");
-    expect(readFileSync(join(unsearchedDir, "winuse.log"), "utf8")).toBe("");
+    expect(readFileSync(join(unsearchedDir, "typed.log"), "utf8")).toBe("");
     expect(keyLines(rows)).toEqual([]);
   }, 90_000);
 
@@ -220,10 +220,10 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     expect(results).not.toContain(PASTED_PASSWORD);
     const password = results.match(PLACEHOLDER)!.at(-1)!;
     expect(password).toMatch(/^⟦dusk:GAME_TEST_LOGIN_PASSWORD:/u);
-    writeFileSync(join(unsearchedDir, "winuse.log"), "");
-    callBash(`tako-secret winuse type-text 1 "${password}"`);
+    writeFileSync(join(unsearchedDir, "typed.log"), "");
+    callBash(`tako-secret typer type-text 1 "${password}"`);
     await turn(bots.rook, "Type it in");
-    expect(readFileSync(join(unsearchedDir, "winuse.log"), "utf8").split("\n").filter(Boolean)).toEqual(["type-text", "1", PASTED_PASSWORD]);
+    expect(readFileSync(join(unsearchedDir, "typed.log"), "utf8").split("\n").filter(Boolean)).toEqual(["type-text", "1", PASTED_PASSWORD]);
   }, 90_000);
 
   it("runs a command with a saved token on Claude: the program gets the token, and its output shows ••••••", async () => {

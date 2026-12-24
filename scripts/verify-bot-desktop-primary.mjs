@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import WebSocket from "ws";
-import { connectMcp, eventually, httpFixture, socket } from "./testing/bot-desktop-fixture.mjs";
+import { connectDesktop, eventually, httpFixture } from "./testing/bot-desktop-fixture.mjs";
 
 const run = promisify(execFile);
 const image = process.env.DUSK_VERIFY_DESKTOP_IMAGE;
@@ -16,6 +16,7 @@ assert.match(imageId, /^sha256:[a-f0-9]{64}$/);
 const evidence = await mkdtemp(join(process.platform === "win32" ? tmpdir() : "/tmp", "dusk-primary-"));
 process.env.DUSK_DATA_DIR = join(evidence, "server-data");
 const { boxChromeExecArgs, boxChromeRelay } = await import("../apps/server/vps-local.ts");
+const { desktopProbeOn } = await import("../apps/server/computers/virtual/virtual-screen.ts");
 const suffix = `${process.pid}-${Date.now()}`;
 const volume = `dusk-primary-home-${suffix}`;
 const names = new Set();
@@ -150,13 +151,11 @@ print(json.dumps(state))`])).stdout);
   names.delete(fixture.name);
 
   const idle = await create("no-browser", false);
-  await eventually(() => docker(["exec", "-u", "1000:1000", idle.container, "python3", "-I", "-c", `from pathlib import Path; assert Path(${JSON.stringify(socket)}).is_socket()`]), () => true, "primary CUA did not start without Chromium");
-  const native = await connectMcp(idle.container);
+  await docker(desktopProbeOn(idle.container, 10_000));
+  const desktop = await connectDesktop(idle.container);
   try {
-    const state = await native.call("get_desktop_state", { screenshot_out_file: "/tmp/lazy-desktop.png" });
-    assert.equal(state.platform, "linux");
-    assert.ok(!state.windows.some(window => /chromium/i.test(window.app_name)), "Chromium opened before a browser request");
-  } finally { await native.close(); }
+    assert.ok(!/chromium/i.test(JSON.stringify(await desktop.call("list_windows"))), "Chromium opened before a browser request");
+  } finally { await desktop.close(); }
   await new Promise(resolve => setTimeout(resolve, 700));
   await docker(["exec", "-u", "1000:1000", idle.container, "python3", "-I", "-c", "import socket; s=socket.socket(); s.settimeout(1); assert s.connect_ex(('127.0.0.1',9222)) != 0"]);
   await fixtureServer(idle);
@@ -166,7 +165,7 @@ print(json.dumps(state))`])).stdout);
   }, false);
   const lazyStopped = await stop(idle);
   await docker(["start", idle.name]);
-  await eventually(() => docker(["exec", "-u", "1000:1000", idle.container, "python3", "-I", "-c", `from pathlib import Path; assert Path(${JSON.stringify(socket)}).is_socket()`]), () => true, "restarted CUA did not become ready");
+  await docker(desktopProbeOn(idle.container, 10_000));
   await browser(idle, async send => {
     assert.ok((await send("Storage.getCookies")).cookies.some(cookie => cookie.name === "FixtureScreen" && cookie.value === "lazy-primary"));
   }, false);

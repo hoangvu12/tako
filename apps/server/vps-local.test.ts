@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { vpsSshAlias } from "./config.ts";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 
 import { vpsDockerArgs } from "./vps-computer.ts";
-import { THIS_SERVER_VPS, boxChromeExecArgs, boxChromeRelay, detectThisServerVps, forwardViewer } from "./vps-local.ts";
+import { THIS_SERVER_VPS, boxChromeExecArgs, boxChromeRelay, detectThisServerVps, forwardViewer, relayAddressForAgentBrowser } from "./vps-local.ts";
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -63,7 +64,9 @@ describe("a server on its own linked VPS", () => {
     const args = boxChromeExecArgs(id);
     expect(args.slice(0, 6)).toEqual(["exec", "-i", "-u", "1000:1000", id, "python3"]);
     expect(args.at(-1)).toContain("9222");
+    expect(boxChromeExecArgs("local-vm")).toContain("local-vm");
     expect(() => boxChromeExecArgs("bad name; echo hi")).toThrow(/invalid/);
+    expect(() => boxChromeExecArgs("--privileged")).toThrow(/invalid/);
     // each connection is its own exec: here `cat` stands in, so the bytes come straight back
     const relay = await boxChromeRelay(() => spawn("cat", [], { stdio: ["pipe", "pipe", "ignore"] }));
     expect(relay.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
@@ -74,6 +77,18 @@ describe("a server on its own linked VPS", () => {
     relay.close();
     await closed;
   });
+});
+
+it("is reached at an address agent-browser takes for another machine's, so it leaves an upload's paths to the box", async () => {
+  const relay = await boxChromeRelay(() => spawn(process.execPath, ["-e", "process.stdin.pipe(process.stdout)"], { stdio: ["pipe", "pipe", "ignore"] }));
+  try {
+    const { hostname, port } = new URL(relayAddressForAgentBrowser(relay.url));
+    expect(hostname).not.toMatch(/^127\.|^\[::1\]$|(^|\.)localhost$/);
+    const client = createConnection({ host: hostname, port: Number(port) });
+    const got = await new Promise<string>((resolve, reject) => { client.once("error", reject); client.once("data", (data) => resolve(data.toString())); client.write("GET /json/version"); });
+    client.destroy();
+    expect(got).toBe("GET /json/version");
+  } finally { relay.close(); }
 });
 
 it("uses the generation-locked guest relay for an independent browser", () => {
@@ -94,40 +109,45 @@ it("reports a failed guest browser relay so readiness can be rechecked", async (
   } finally { relay.close(); }
 });
 
-it.skipIf(process.platform === "win32").each(["managed", "legacy", "failed-managed"])("reopens primary Chromium through the %s authority", mode => {
+it("doesn't take the end of a connection for a failure, though docker and ssh then exit with an error", async () => {
+  const failed = vi.fn();
+  const started: ChildProcess[] = [];
+  const relay = await boxChromeRelay(() => {
+    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => process.exit(143)); setInterval(() => {}, 1000); process.stdin.pipe(process.stdout)"], { stdio: ["pipe", "pipe", "ignore"] });
+    started.push(child);
+    return child;
+  }, failed);
+  try {
+    const client = createConnection({ host: "127.0.0.1", port: Number(new URL(relay.url).port) });
+    await new Promise((resolve) => { client.once("data", resolve); client.write("GET /json/version HTTP/1.1\r\n\r\n"); });
+    const ended = once(started[0]!, "close");
+    client.destroy();
+    await ended;
+    expect(failed).not.toHaveBeenCalled();
+  } finally { relay.close(); }
+});
+
+it.skipIf(process.platform === "win32").each([[0, 0], [1, 4]])("reopens a closed Chromium through the screen's own controller, which exits with %i", (controllerExit, relayExit) => {
   const relay = boxChromeExecArgs("a".repeat(64)).at(-1)!;
-  const setup = `import atexit, json, os, socket, subprocess, time
-calls = []
-mode = ${JSON.stringify(mode)}
-atexit.register(lambda: print(json.dumps(calls)))
-os.path.exists = lambda path: mode != "legacy"
+  const setup = `import atexit, json, socket, subprocess, time
+opened = []
+atexit.register(lambda: print(json.dumps(opened)))
 time.sleep = lambda delay: None
 class Connection:
     def settimeout(self, value): pass
     def sendall(self, value): pass
     def shutdown(self, value): pass
     def recv(self, count): return b""
-attempts = 0
 def connect(*args):
-    global attempts
-    attempts += 1
-    if attempts == 1: raise OSError("not listening")
+    if not opened: raise OSError("not listening")
     return Connection()
 socket.create_connection = connect
-def managed(args, **kwargs):
-    calls.append(["managed", args])
-    if mode == "failed-managed": raise subprocess.CalledProcessError(1, args)
-subprocess.run = managed
-subprocess.Popen = lambda args, **kwargs: calls.append(["legacy", args])
+def controller(args, **kwargs):
+    opened.append(args)
+    if ${controllerExit}: raise subprocess.CalledProcessError(${controllerExit}, args)
+subprocess.run = controller
 `;
-  if (mode === "failed-managed") {
-    let failure: { status?: number; stdout?: Buffer } | undefined;
-    try { execFileSync("python3", ["-I", "-c", setup + relay], { input: "", stdio: ["pipe", "pipe", "ignore"] }); }
-    catch (error) { failure = error as typeof failure; }
-    expect(failure?.status).toBe(4);
-    expect(JSON.parse(failure!.stdout!.toString())).toEqual([["managed", ["/usr/local/bin/omb-screen", "primary-browser-ensure"]]]);
-  } else {
-    const output = execFileSync("python3", ["-I", "-c", setup + relay], { input: "", encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
-    expect(JSON.parse(output)).toEqual(mode === "managed" ? [["managed", ["/usr/local/bin/omb-screen", "primary-browser-ensure"]]] : [["legacy", ["chromium"]]]);
-  }
+  const { status, stdout } = spawnSync("python3", ["-I", "-c", setup + relay], { input: "", encoding: "utf8" });
+  expect(status).toBe(relayExit);
+  expect(JSON.parse(stdout)).toEqual([["/usr/local/bin/omb-screen", "primary-browser-ensure"]]);
 });

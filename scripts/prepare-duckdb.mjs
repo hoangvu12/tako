@@ -11,7 +11,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, re
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { resolveCuaMacArches } from "./cua-mac-arches.mjs";
+import { resolveMacArches } from "./mac-arches.mjs";
 import { LIPO_ARCH, isMachO, machOArchs, writeThinMachO } from "./mac-thin.mjs";
 
 const run = promisify(execFile);
@@ -196,7 +196,7 @@ export async function packedPackage(name, version, cache, scope = SCOPE) {
  *  Docker build names the image's CPU in DUSK_DUCKDB_ARCH: it stages on the
  *  build host's CPU for either image. */
 export function targetsFor(platform = process.platform, env = process.env) {
-  if (platform === "darwin") return resolveCuaMacArches(env).map((arch) => ({ platform, arch }));
+  if (platform === "darwin") return resolveMacArches(env).map((arch) => ({ platform, arch }));
   const arch = (platform === "linux" && env.DUSK_DUCKDB_ARCH) || "x64";
   if (arch !== "x64" && arch !== "arm64") throw new Error(`DUSK_DUCKDB_ARCH must be x64 or arm64; found ${arch}`);
   return [{ platform, arch }];

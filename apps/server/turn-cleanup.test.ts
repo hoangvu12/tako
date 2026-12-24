@@ -88,6 +88,7 @@ function fixture(threadIds = ["first"]) {
       if (generation === undefined || yourComputerAsks.get(threadId) === generation) yourComputerAsks.delete(threadId);
     },
     cancelMacAsks() {},
+    deviceComputers: { turnCutOff() {} },
     // the slice now carries the desktop scratch notes that sit between releaseTurnResources and bindTurnComputer
     BoxDiskNotes: class { record() {} note() { return ""; } },
     turnResources: { release() {} }, cloudComputerPower: { released() {} }, settlingResourceOwners: new Map(), turnComputerResources: new Map(), teamComputerTurns: new Map(), turnVpsTargets: new Map(), computerRelay: { close() {} },

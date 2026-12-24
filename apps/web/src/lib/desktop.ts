@@ -6,28 +6,15 @@ const browserCapabilities: DesktopCapabilities = {
     packaged: false,
   },
   windowChrome: "native",
-  screenPreview: {
-    available: false,
-    interaction: "none",
-    reasonCode: "desktop-app-required",
-  },
   dictation: {
     available: false,
     engine: "none",
     onDevice: false,
     reasonCode: "desktop-app-required",
   },
-  localComputer: {
-    available: false,
-    support: "unsupported",
-    enabled: false,
-    status: "unavailable",
-    reasonCode: "desktop-app-required",
-  },
 };
 
 let cached: DesktopCapabilities | null = null;
-let cacheRevision = 0;
 
 export function initialDesktopCapabilities(): DesktopCapabilities {
   const platform = typeof window === "undefined" ? undefined : window.duskDesktop?.platform;
@@ -56,16 +43,11 @@ export function initialDesktopCapabilities(): DesktopCapabilities {
 export async function loadDesktopCapabilities(): Promise<DesktopCapabilities> {
   if (cached) return cached;
   if (!window.duskDesktop?.getCapabilities) return browserCapabilities;
-  const revisionAtStart = cacheRevision;
-  let loaded: DesktopCapabilities;
   try {
-    loaded = await window.duskDesktop.getCapabilities();
+    cached = await window.duskDesktop.getCapabilities();
   } catch {
-    loaded = browserCapabilities;
+    cached = browserCapabilities;
   }
-  // An IPC push may have delivered newer readiness meanwhile; never let this older response replace it.
-  if (cacheRevision !== revisionAtStart && cached) return cached;
-  cached = loaded;
   return cached;
 }
 
@@ -74,7 +56,6 @@ export function desktopCapabilitiesNow(): DesktopCapabilities {
 }
 
 export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): DesktopCapabilities {
-  cacheRevision += 1;
   cached = capabilities;
   return capabilities;
 }

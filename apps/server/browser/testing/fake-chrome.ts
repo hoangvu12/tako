@@ -427,7 +427,7 @@ export const FAKE_IDENTITY: Identity = {
   product: "Chrome/153.0.8010.12",
 };
 
-const FAKE_CAPS: BackendCaps = { persistentProfile: true, window: false, egressGate: false, identityOverride: true, ownsAllTabs: true, downloads: "local", uploads: "path", botPasskeys: false };
+const FAKE_CAPS: BackendCaps = { persistentProfile: true, window: false, egressGate: false, identityOverride: true, downloads: "local", uploads: "path", botPasskeys: false };
 
 /** Opens a FakeChrome per start; `chromes` keeps each one, newest last. With `pageLimit`, its screen fits only that page. */
 export class FakeBackend implements Backend {

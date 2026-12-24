@@ -63,7 +63,7 @@ export interface ConfigStatus {
   freeBackupDownloading?: true;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
-  localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number; preserveInstalledApps?: boolean };
+  localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number };
   /** `providerKeys`: names of the keys saved for OpenCode's other
    * providers, never the keys. */
   opencodeGo?: SavedKey & { providerKeys?: string[] };
@@ -120,11 +120,7 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  /** False on a Linux server the desktop app did not launch: it has no screen to offer as "this computer". */
   offersThisComputer?: boolean;
-  /** Present on a Windows server whose "this computer" is winuse, because no computer-use driver was handed to it;
-   * `installed` says whether winuse.exe is there yet. */
-  thisComputerWinuse?: { installed: boolean };
   /** A Team Cloud: the team this server is the home of, and the Plan page (dusk cloud) where its people and plan
    * are managed. Absent everywhere else. */
   team?: { id: string; name: string; cloudPage?: string };
@@ -141,9 +137,6 @@ export interface BrowserEngineSummary {
   chrome?: string;
   installing?: boolean;
   installError?: string;
-  /** Whether a browser profile can use "My Chrome", the person's own running
-   * Chrome: only where the bots run on their computer (the desktop app). */
-  myChrome?: boolean;
   /** browserEngine.engine: "chrome" when the bots' browsers run on dusk bot's own Chrome driver. */
   engine?: "agent-browser" | "chrome";
   /** Self-hosted servers only: whether bots' browsers may open this server's own sites and its local network
@@ -154,9 +147,6 @@ export interface BrowserEngineSummary {
 export interface BrowserProfile {
   id: string;
   name: string;
-  /** "chrome": the profile's bots use the person's own Chrome (My Chrome).
-   * Absent is the built-in browser. */
-  browser?: "chrome";
   /** Read-only durable Electron routing inherited from legacy profiles.
    * Config PATCH payloads must omit it. */
   partitionId?: string;

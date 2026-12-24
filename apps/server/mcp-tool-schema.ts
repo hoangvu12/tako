@@ -1,5 +1,5 @@
 // Strict providers (OpenAI, xAI, Bedrock, Kimi…) refuse a tool schema whose root is not a plain `type: "object"`, failing
-// the whole turn; cua-driver 0.22.1 ships such a root on browser_prepare. Servers still validate calls against their own.
+// the whole turn, and some MCP servers ship such a root. Servers still validate calls against their own.
 import { compactToolDescription, compactToolSchema, fitToolSchema, type ToolSchemaProfile } from "./tool-schema-profile.ts";
 
 type JsonObject = Record<string, unknown>;
@@ -131,48 +131,4 @@ export function fitToolList(tools: readonly unknown[], profile: ToolSchemaProfil
 export function fitToolListResult(result: unknown, profile: ToolSchemaProfile | undefined, log?: (line: string) => void): unknown {
   if (!profile || !isObject(result) || !Array.isArray(result.tools)) return result;
   return { ...result, tools: fitToolList(result.tools, profile, log) };
-}
-
-/** Every listed schema gets a plain object root; under a profile each is also fitted to it. */
-export function createToolListNormalizer(profile?: ToolSchemaProfile, log?: (line: string) => void): {
-  observeRequest: (line: string) => void;
-  rewriteResponse: (line: string) => string;
-} {
-  // JSON-RPC ids may be numbers or strings, and 7 is not "7".
-  const pending = new Set<string>();
-  const idKey = (id: unknown) => `${typeof id}:${String(id)}`;
-
-  return {
-    observeRequest(line) {
-      let frame: unknown;
-      try {
-        frame = JSON.parse(line);
-      } catch {
-        return;
-      }
-      if (isObject(frame) && frame.method === "tools/list" && (typeof frame.id === "number" || typeof frame.id === "string")) {
-        pending.add(idKey(frame.id));
-      }
-    },
-    rewriteResponse(line) {
-      if (pending.size === 0) return line;
-      let frame: unknown;
-      try {
-        frame = JSON.parse(line);
-      } catch {
-        return line;
-      }
-      if (!isObject(frame) || "method" in frame || !pending.delete(idKey(frame.id))) return line;
-      if (!isObject(frame.result) || !Array.isArray(frame.result.tools)) return line;
-
-      const listed: unknown[] = frame.result.tools;
-      const tools = profile ? fitToolList(listed, profile, log) : listed.map((tool: unknown) => {
-        if (!isObject(tool)) return tool;
-        const inputSchema = providerSafeInputSchema(tool.inputSchema);
-        return inputSchema === tool.inputSchema ? tool : { ...tool, inputSchema };
-      });
-      const changed = tools.length !== listed.length || tools.some((tool, index) => tool !== listed[index]);
-      return changed ? JSON.stringify({ ...frame, result: { ...frame.result, tools } }) : line;
-    },
-  };
 }

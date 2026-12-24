@@ -1,0 +1,423 @@
+// A bot at home works on another of the person's devices: two real servers over the device link, with a stand-in for the app
+// and for agent-desktop on each.
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
+import type { ComputerStop } from "../../../packages/shared/computer-use.ts";
+import type { WireBot, WireMessage } from "../../../packages/shared/wire.ts";
+import { COMPUTER_PURCHASE_REFUSAL } from "../computer-purchase.ts";
+import { removeTempDir } from "../testing/cleanup.ts";
+import { launchDumps } from "../testing/launch-dumps.ts";
+import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
+import { askMountedComputer } from "../testing/mounted-computer.ts";
+import { agentsEnv } from "../testing/mounted-mcp.ts";
+import { soon } from "../testing/scripted-bots.ts";
+import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
+
+const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
+const CLICK = { name: "desktop_act", arguments: { command: "click", ref_id: "@s1:e1" } };
+const WAIT = { name: "desktop_observe", arguments: { command: "wait" } };
+const SYSTEM = { win32: "Windows", darwin: "macOS", linux: "Linux" }[process.platform as string];
+const CARRIED_ON = "The computer selection is now";
+const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
+const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+
+let scratch: string;
+let linked: LinkedServers;
+let home: LinkedServer;
+let desk: LinkedServer;
+
+type Headers = Record<string, string>;
+async function api(server: LinkedServer, method: string, path: string, body?: unknown, headers: Headers = {}): Promise<{ status: number; body: any }> {
+  const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return { status: response.status, body: await response.json() };
+}
+
+const lines = (file: string): any[] => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
+const agentDesktop = (server: LinkedServer, file: string) => join(`${server.dataDir}-home`, ".agent-desktop", file);
+const askedFile = (server: LinkedServer) => agentDesktop(server, "asked.jsonl");
+const app = (server: LinkedServer, file: string) => join(server.dataDir, "stand-in-app", file);
+const asked = (server: LinkedServer) => lines(askedFile(server));
+const tools = (server: LinkedServer) => asked(server).map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
+const shown = (server: LinkedServer) => lines(app(server, "told.jsonl")).filter((told) => !told.state);
+const keptSessions = (server: LinkedServer) => readdirSync(agentDesktop(server, "sessions"));
+const stopBots = (server: LinkedServer, why: ComputerStop) => writeFileSync(app(server, "stop"), why);
+
+type Bot = Pick<WireBot, "id" | "name" | "color" | "threadId">;
+type Computer = Parameters<typeof askMountedComputer>[0];
+
+async function botHere(name: string): Promise<Bot> {
+  const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
+  expect((await api(home, "PATCH", `bots/${bot.id}/tasks/${bot.threadId}`, { surface: "local" })).status).toBe(200);
+  return bot;
+}
+async function botOn(device: LinkedServer, name: string): Promise<Bot> {
+  const bot = await botHere(name);
+  const choices = join(home.dataDir, "thread-computers.json");
+  writeFileSync(choices, JSON.stringify({ ...(existsSync(choices) ? JSON.parse(readFileSync(choices, "utf8")) : {}), [`${bot.id} ${bot.threadId}`]: device.id }));
+  return bot;
+}
+async function mountedFor(bot: Bot, text: string): Promise<Record<string, any>> {
+  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
+  const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers;
+  await soon(() => Boolean(mounted())).toEqual(true);
+  return mounted()!;
+}
+const turn = async (bot: Bot, text: string): Promise<Computer> => (await mountedFor(bot, text)).computer;
+async function endTurn(bot: Bot): Promise<void> {
+  expect((await api(home, "POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
+  await soon(async () => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.tasks!.find((task) => task.threadId === bot.threadId)!.busy ?? false).toEqual(false);
+}
+async function call(computer: Computer, tool: { name: string; arguments: object }): Promise<{ text: string; failed: boolean }> {
+  const { result, error } = await askMountedComputer(computer, "tools/call", tool);
+  if (!result) throw new Error(error);
+  return { text: result.content[0].text, failed: result.isError === true };
+}
+const done = { text: '{"ok":true,"data":{}}', failed: false };
+const refused = (text: string) => ({ text, failed: true });
+const troubles = async (bot: Bot) => (await threadOf(bot)).flatMap(({ event }) => event?.kind === "computer" ? [event] : []);
+const threadOf = async (bot: Bot): Promise<WireMessage[]> => (await api(home, "GET", `threads/${bot.threadId}/messages?limit=50`)).body.messages;
+const pick = (input: object) => ({ name: "select_computer", server: "agents", input, unless: CARRIED_ON });
+const pickOn = (computer: string, input: object) => ({ ...pick(input), unless: undefined, for: `${CARRIED_ON} ${computer}` });
+const clickOn = (computer: string) => ({ name: CLICK.name, server: "computer", input: CLICK.arguments, for: `${CARRIED_ON} ${computer}` });
+async function scriptedBot(name: string): Promise<Bot> {
+  const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
+  expect((await api(home, "PATCH", `bots/${bot.id}`, { modelSelection: { instanceId: "scripted", model: "claude-sonnet-5" } })).status).toBe(200);
+  return bot;
+}
+async function askToCall(bot: Bot, calls: object[]): Promise<void> {
+  writeFileSync(join(scratch, "calls.json"), JSON.stringify(calls));
+  rmSync(join(scratch, "results.jsonl"), { force: true });
+  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Press the button on my desktop" })).status).toBe(202);
+}
+const answers = () => lines(join(scratch, "results.jsonl")).map(({ ok, content }) => ({ text: content[0].text, failed: !ok }));
+const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
+
+beforeAll(async () => {
+  scratch = mkdtempSync(join(tmpdir(), "dusk-your-devices-"));
+  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  const sshTools = dirname(execFileSync(process.platform === "win32" ? "where" : "which", ["ssh-keygen"], { encoding: "utf8" }).split(/\r?\n/)[0]!);
+  linked = await launchLinkedServers(["server-a", "desktop-d"], {
+    pathFirst: sshTools,
+    env: { DUSK_TEST_DESKTOP_COMPUTER_USE: "1", DUSK_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts") },
+    instances: { claude: {
+      driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
+      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
+    }, scripted: {
+      driver: "claudeAgent", displayName: "Scripted", config: { cli: join(TESTING, "fake-claude-cli.ts") },
+      environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "calls.json"), FAKE_CLAUDE_TOOL_RESULTS: join(scratch, "results.jsonl") },
+    } },
+  });
+  [home, desk] = linked.servers as [LinkedServer, LinkedServer];
+}, 120_000);
+afterAll(async () => {
+  await linked?.close();
+  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
+  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+  if (scratch) await removeTempDir(scratch);
+}, 60_000);
+beforeEach(() => { for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true }); });
+
+describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
+  it("sees the person's devices, picks one by name, and does the work there once the person allowed it", async () => {
+    const bot = await scriptedBot("Mia");
+    await askToCall(bot, [pick({}), pick({ computer: "Desktop-D" }), clickOn("desktop-d")]);
+    await openYourComputerCard(home.url, bot.threadId);
+    const [listed, picked] = answers().map(({ text }) => JSON.parse(text));
+    const device = { kind: "device", system: SYSTEM, whose: "the person's own, with their apps, files and sign-ins", state: "on", permission: "Tako asks the person before your first action there" };
+    expect(listed).toMatchObject({ computers: [{ ...device, name: "server-a" }, { ...device, name: "desktop-d" }], chosenComputer: null });
+    expect(picked).toMatchObject({ status: "pending", computer: "desktop-d" });
+    expect(asked(desk)).toEqual([]);
+
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => answers()[2]).toEqual(done);
+    await soon(() => tools(desk).slice(-2)).toEqual(["desktop_click", "desktop_session_end"]);
+    expect(tools(home)).toEqual([]);
+  });
+
+  it("can't pick one the person keeps from it, or one nobody has", async () => {
+    const kept = await scriptedBot("Noa");
+    expect((await api(home, "PUT", `computer-use/${desk.id}/bots/${kept.id}`, { may: "never" }, await signInAsPerson(home.url))).status).toBe(200);
+    await askToCall(kept, [pick({ computer: "desktop-d" }), pick({ computer: "Attic" })]);
+    await soon(answers).toEqual([
+      refused("The person doesn't let you use desktop-d, so nothing ran."),
+      refused("No computer has that name. The person's computers: server-a, desktop-d."),
+    ]);
+    expect(asked(desk)).toEqual([]);
+  });
+
+  it("gets none when it is set to work on no computer", async () => {
+    const { bot } = (await api(home, "POST", "bots", { name: "Oz", greeting: false })).body;
+    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off" })).status).toBe(200);
+    const { DUSK_COMMS_TOKEN } = agentsEnv((await mountedFor(bot, "Press the button anyway")).agents);
+    const headers = { authorization: `Bearer ${DUSK_COMMS_TOKEN}` };
+    expect((await api(home, "GET", "internal/computer/choice", undefined, headers)).body).toEqual({ computers: [], chosen: null });
+    expect(await api(home, "POST", "internal/computer/choice", { name: "desktop-d" }, headers))
+      .toEqual({ status: 403, body: { error: expect.stringContaining("Works on setting is Off") } });
+    await endTurn(bot);
+  });
+});
+
+describe("a bot on a device that picks a computer of its own", { timeout: 90_000 }, () => {
+  let studio: string;
+  beforeAll(async () => {
+    const secret = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
+    const added = await api(home, "POST", "computers", { name: "Studio box", address: "dusk@127.0.0.1:1", secret });
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    studio = added.body.computer.id;
+  });
+  afterAll(async () => { await api(home, "DELETE", `computers/${studio}`); });
+
+  it("moves there after the person said no", async () => {
+    const bot = await scriptedBot("Rio");
+    await askToCall(bot, [pick({ computer: "desktop-d" }), clickOn("desktop-d"), pickOn("desktop-d", { computer: "Studio box" })]);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    await soon(() => answers().length).toEqual(3);
+    expect(answers().slice(1)).toEqual([
+      refused("The person said no to using this computer, so nothing ran."),
+      { text: expect.stringContaining("Tako will continue the original request on Studio box"), failed: false },
+    ]);
+    await soon(async () => (await threadOf(bot)).some(({ tool }) => tool?.name.includes("Docker on Studio box can't be reached"))).toEqual(true);
+    expect(asked(desk)).toEqual([]);
+  });
+
+  it("hears that nothing changed when it picks one its request can't move to", async () => {
+    const bot = await scriptedBot("Sam");
+    const studioBox = { computer: "Studio box" };
+    const staysOn = (device: string) => refused(`This request stays on ${device}: nothing changed, and Studio box isn't used. If you can't go on there, tell the person.`);
+    await askToCall(bot, [pick({ computer: "desktop-d" }), pick(studioBox), pickOn("desktop-d", { computer: "server-a" }), pickOn("server-a", studioBox), pickOn("server-a", {})]);
+    await soon(() => answers().length).toEqual(5);
+    expect([answers()[1], answers()[3]]).toEqual([staysOn("desktop-d"), staysOn("server-a")]);
+    expect(JSON.parse(answers()[4]!.text)).toMatchObject({ chosenComputer: "server-a" });
+    expect([asked(home), asked(desk)]).toEqual([[], []]);
+  });
+});
+
+describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
+  it("works there once the person allowed it, shown by the app there, and leaves nothing behind", async () => {
+    const bot = await botOn(desk, "Ada");
+    const computer = await turn(bot, "Press the button on my computer");
+    const { result } = await askMountedComputer(computer, "tools/list");
+    expect(result.tools.map(({ name }: { name: string }) => name)).toEqual(["desktop_observe", "desktop_act", "run_script"]);
+
+    const first = call(computer, CLICK);
+    await openYourComputerCard(home.url, bot.threadId);
+    expect([asked(desk), shown(desk)]).toEqual([[], []]);
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await first).toEqual(done);
+    expect(await call(computer, { name: "desktop_act", arguments: { command: "hover", ref_id: "@s1:e2" } })).toEqual(done);
+
+    const color = MASCOT_INK[bot.color];
+    expect(asked(desk)).toEqual([
+      { tool: "desktop_session_start", arguments: { name: `tako-${desk.id}`, no_trace: true } },
+      { tool: "desktop_cursor_overlay_enable", arguments: { label: "Ada", accent: color } },
+      { tool: "desktop_click", arguments: { ref_id: "@s1:e1" } },
+      { tool: "desktop_hover", arguments: { ref_id: "@s1:e2" } },
+    ]);
+    expect(asked(home)).toEqual([]);
+    const begin = { call: expect.any(String), chat: bot.threadId, turn: expect.any(String), bot: { id: bot.id, name: "Ada", color }, real: false };
+    expect(shown(desk)).toEqual([{ begin }, { end: { call: expect.any(String), stays: false } }, { begin }, { end: { call: expect.any(String), stays: true } }]);
+    expect(await using(bot)).toEqual({ deviceId: desk.id, name: "desktop-d", watch: "screen" });
+
+    await endTurn(bot);
+    await soon(() => shown(desk).at(-1)).toEqual({ done: { chat: bot.threadId } });
+    await soon(() => keptSessions(desk)).toEqual([]);
+    expect(await using(bot)).toBeNull();
+  });
+
+  it("stops at the person's Stop there, a script in its steps too, and asks again in the next turn", async () => {
+    const bot = await botOn(desk, "Bo");
+    const computer = await turn(bot, "Go through the list on my computer");
+    const script = call(computer, { name: "run_script", arguments: { script: `
+      await desktop("click", { ref_id: "@s1:e1" });
+      try { await desktop("wait", {}); } catch {}
+      await desktop("click", { ref_id: "@s1:e2" });` } });
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    stopBots(desk, "pressed");
+    const stopped = "The person stopped you on desktop-d. Nothing more runs there in this turn.";
+    expect((await script).text).toContain(stopped);
+    expect(await call(computer, CLICK)).toEqual(refused(stopped));
+    await soon(() => tools(desk)).toEqual(["desktop_session_start", "desktop_cursor_overlay_enable", "desktop_click", "desktop_wait", "cancelled desktop_wait", "desktop_session_end"]);
+
+    await endTurn(bot);
+    const next = call(await turn(bot, "Carry on with the list"), CLICK);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    expect(await next).toEqual(refused("The person said no to using this computer, so nothing ran."));
+    expect(tools(desk)).toHaveLength(6);
+    await endTurn(bot);
+  });
+
+  it("leaves the last step of a purchase to the person, in a script too", async () => {
+    const bot = await botOn(desk, "Lin");
+    const computer = await turn(bot, "Order the kettle on my computer");
+    const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
+    await answerYourComputer(home.url, bot.threadId);
+    expect((await find).text).toContain("Place your order");
+    expect(await call(computer, CLICK)).toEqual(refused(COMPUTER_PURCHASE_REFUSAL));
+    const script = await call(computer, { name: "run_script", arguments: { script: `
+      const { match } = await desktop("find", { name: "Place your order" });
+      try { await desktop("click", { ref_id: match.ref_id }); } catch {}
+      await desktop("press", { combo: "tab" });` } });
+    expect(script).toMatchObject({ failed: true, text: expect.stringContaining(COMPUTER_PURCHASE_REFUSAL) });
+    expect(tools(desk).slice(2)).toEqual(["desktop_find", "desktop_find"]);
+    await endTurn(bot);
+  });
+
+  it("hears that the person hasn't answered yet when its script ends first", async () => {
+    const bot = await botOn(desk, "Kit");
+    const computer = await turn(bot, "Sort the photos on my computer");
+    const script = { name: "run_script", arguments: { script: `await desktop("click", { ref_id: "@s1:e1" });`, timeout_ms: 1_000 } };
+    expect(await call(computer, script)).toEqual(refused(`${STILL_ASKING}\nSteps:\n1. desktop click: refused`));
+    expect(asked(desk)).toEqual([]);
+    const click = call(computer, CLICK);
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await click).toEqual(done);
+    await endTurn(bot);
+  });
+
+  it.each([
+    ["Jo", "pressed", "stopped", "The person stopped you on this computer"],
+    ["Kim", "used", "interrupted", "You were stopped because the person used the mouse or keyboard on this computer"],
+    ["Lee", "locked", "locked", "You were stopped because this computer was locked"],
+  ] as const)("says in the chat, once, why it was stopped there during a call (%s: %s)", async (name, why, state, told) => {
+    const bot = await botOn(desk, name);
+    const computer = await turn(bot, `Wait for ${name}'s scan on my computer`);
+    const waiting = call(computer, WAIT);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    stopBots(desk, why);
+    expect(await waiting).toEqual(refused(`${told} during this call. Part of it may have happened. Nothing more runs there in this turn.`));
+    const line = { kind: "computer", state, name: "desktop-d" };
+    expect(await troubles(bot)).toEqual([line]);
+    await call(computer, CLICK);
+    expect(await troubles(bot)).toEqual([line]);
+    await endTurn(bot);
+  });
+
+  it("has to say which window a key press or a change of a window is for", async () => {
+    const bot = await botOn(desk, "Mo");
+    const computer = await turn(bot, "Save the letter on my computer");
+    const act = (input: object) => call(computer, { name: "desktop_act", arguments: input });
+    for (const command of [{ command: "press", combo: "ctrl+s" }, { command: "press", combo: "ctrl+s", headed: true }, { command: "maximize" }]) {
+      expect(await act(command)).toEqual(refused(expect.stringContaining("needs window_id or app")));
+    }
+    expect([asked(desk), shown(desk)]).toEqual([[], []]);
+    const saved = act({ command: "press", combo: "ctrl+s", window_id: "w-1" });
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await saved).toEqual(done);
+    expect(tools(desk).at(-1)).toBe("desktop_press");
+    await endTurn(bot);
+  });
+
+  it("ends what it is doing there when its turn is stopped at home", async () => {
+    const bot = await botOn(desk, "Cy");
+    const computer = await turn(bot, "Wait for the download on my computer");
+    const waiting = call(computer, WAIT).catch(() => null);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    await endTurn(bot);
+    await waiting;
+    await soon(() => tools(desk).slice(-2)).toEqual(["cancelled desktop_wait", "desktop_session_end"]);
+    await soon(() => shown(desk).map((told) => Object.keys(told)[0])).toEqual(["begin", "end", "done"]);
+  });
+
+  it("attaches a file it saved there in this turn, and no other file of the person's", async () => {
+    const bot = await botOn(desk, "Ira");
+    const mounted = await mountedFor(bot, "Send me the report from my computer");
+    // Both servers read one disk here. The home never attaches from its own data folder, so these can only come from the other one.
+    const file = (folder: string, name: string) => {
+      const path = join(home.dataDir, folder, name);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, `what ${name} says`);
+      return path;
+    };
+    const report = file("Documents", "Báo cáo 100%.txt"), older = file("Documents", "older.txt"), hidden = file(".private", "key.txt");
+    utimesSync(older, new Date(), new Date(Date.now() - 3_600_000));
+    const { DUSK_HARNESS_URL, DUSK_COMMS_TOKEN } = agentsEnv(mounted.agents);
+    const attach = async (path: string) => {
+      const response = await fetch(`${DUSK_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${DUSK_COMMS_TOKEN}` }, body: JSON.stringify({ path: pathToFileURL(path).href }) });
+      return await response.json() as { name?: string; error?: string };
+    };
+    expect((await attach(report)).error).toContain("can't be attached");
+    const click = call(mounted.computer, CLICK);
+    await answerYourComputer(home.url, bot.threadId);
+    await click;
+    expect(await attach(report)).toMatchObject({ name: "Báo cáo 100%.txt" });
+    const [sent] = (await threadOf(bot)).flatMap(({ attachments = [] }) => attachments);
+    expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
+    expect((await attach(older)).error).toContain("was not saved during this turn");
+    expect((await attach(hidden)).error).toContain("files in hidden folders");
+    stopBots(desk, "pressed");
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
+    expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
+    await endTurn(bot);
+  });
+
+  it("follows what the person set for it on that device, which only a person can change", async () => {
+    const bot = await botOn(desk, "Di");
+    const computer = await turn(bot, "Read my screen");
+    const person = await signInAsPerson(home.url);
+    const set = (may: string, headers?: Headers) => api(home, "PUT", `computer-use/${desk.id}/bots/${bot.id}`, { may }, headers);
+    expect(await set("always")).toEqual({ status: 403, body: { error: "Only a person can change which bots may use a computer." } });
+    expect((await set("never", person)).body).toEqual({ unavailable: null, bots: expect.arrayContaining([{ botId: bot.id, may: "never" }]) });
+    expect(await call(computer, CLICK)).toEqual(refused("The person doesn't let you use desktop-d, so nothing ran."));
+    await set("always", person);
+    expect(await call(computer, CLICK)).toEqual(done);
+    expect((await api(desk, "GET", `computer-use/${desk.id}`)).body.bots).toContainEqual({ botId: bot.id, may: "always" });
+    await endTurn(bot);
+  });
+
+  it("is told that a locked computer can't be used, without a question to the person", async () => {
+    const bot = await botOn(desk, "Eli");
+    const computer = await turn(bot, "Close the window");
+    writeFileSync(app(desk, "locked"), "");
+    expect(await call(computer, CLICK)).toEqual(refused("desktop-d is locked, so nothing ran."));
+    expect(await troubles(bot)).toEqual([{ kind: "computer", state: "locked", name: "desktop-d" }]);
+    expect((await api(home, "GET", `computer-use/${desk.id}`)).body.unavailable).toBe("locked");
+    rmSync(app(desk, "locked"));
+    await endTurn(bot);
+  });
+
+  it.each([["chosen for the chat", (name: string) => botOn(home, name), "Fay"], ["with nothing chosen for the chat", botHere, "Hal"]] as const)("works the same way on the device its own server runs on, %s", async (_, made, name) => {
+    const bot = await made(name);
+    const click = call(await turn(bot, `Press the button here, ${name}`), CLICK);
+    await answerYourComputer(home.url, bot.threadId);
+    expect(await click).toEqual(done);
+    expect([tools(home).at(-1), tools(desk)]).toEqual(["desktop_click", []]);
+    await endTurn(bot);
+  });
+
+  it("is told that a device the person removed can't be used, and so is the chat", async () => {
+    const bot = await botOn(desk, "Ned");
+    const computer = await turn(bot, "Rename the folder on my computer");
+    await desk.unlink();
+    expect(await call(computer, CLICK)).toEqual(refused("desktop-d is offline, so nothing ran."));
+    expect(await troubles(bot)).toEqual([{ kind: "computer", state: "offline", name: "desktop-d" }]);
+    await endTurn(bot);
+    desk.relink();
+    await soon(async () => (await api(home, "GET", "devices")).body.devices.some(({ id, online }: { id: string; online: boolean }) => id === desk.id && online)).toEqual(true);
+  });
+
+  it("is told when that device goes away during a call and stays offline, and the chat says it once", async () => {
+    const bot = await botOn(desk, "Gus");
+    const computer = await turn(bot, "Look at the report on my computer");
+    const waiting = call(computer, WAIT);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    await desk.stop();
+    expect((await waiting).text).toContain("Part of it may have happened: check before you repeat it.");
+    const line = { kind: "computer", state: "lost", name: "desktop-d" };
+    expect(await troubles(bot)).toEqual([line]);
+    expect(await call(computer, CLICK)).toEqual(refused("desktop-d is offline, so nothing ran."));
+    expect(await troubles(bot)).toEqual([line]);
+    expect((await api(home, "GET", `computer-use/${desk.id}`)).body).toEqual({ unavailable: "offline", bots: [] });
+    await endTurn(bot);
+  });
+});

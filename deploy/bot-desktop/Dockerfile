@@ -1,4 +1,3 @@
-# Dusk bot desktop: a small dark Linux desktop for a workspace or bot, driven by Cua Driver and viewed through noVNC.
 # Multi-arch (linux/amd64, linux/arm64). Build: deploy/bot-desktop/build.sh
 ARG DEBIAN=debian:trixie-slim
 
@@ -19,27 +18,27 @@ RUN set -eux; mkdir -p /out/icons; \
       -gravity center -extent "${RESOLUTION}" -colorspace Gray /out/wallpaper.png; \
     for icon in browser tools terminal; do rsvg-convert -w 68 -h 68 "/src/icons/$icon.svg" -o "/out/icons/$icon.png"; done
 
-FROM ${DEBIAN} AS driver
+FROM ${DEBIAN} AS agent-desktop
 ARG TARGETARCH
+ARG AGENT_DESKTOP_VERSION=1.4.1
 RUN apt-get update \
- && apt-get install -y --no-install-recommends binutils ca-certificates curl python3 \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      amd64) url='https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.47.24/cua_driver-0.47.24-py3-none-manylinux_2_31_x86_64.whl'; sha='6e7c068faff0e97f0db1fdafaa7bab39c3cd1f6314cb3c25369d2e34953ffd21' ;; \
-      arm64) url='https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.47.24/cua_driver-0.47.24-py3-none-manylinux_2_31_aarch64.whl'; sha='e94c1857cc59e179930b4bbdf8bc0deb9ab6d38b1d48411bbbfab20085ec7f5c' ;; \
+      amd64) target=x86_64-unknown-linux-gnu; sha=c23fe4e4bcc59dc3775482a623c73c7984c62b2f8dd0ffdec0a92e6bebff6605 ;; \
+      arm64) target=aarch64-unknown-linux-gnu; sha=f249f9fe0ed4018eca51803b10d59a97daf9187c18c86d6b7d395b39f7dadc06 ;; \
       *) echo "unsupported architecture" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL "$url" -o /tmp/cua.whl; \
-    echo "$sha  /tmp/cua.whl" | sha256sum -c -; \
-    python3 -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); open(sys.argv[2], "wb").write(z.read("cua_driver/bin/cua-driver"))' /tmp/cua.whl /tmp/cua-driver; \
-    strip --strip-unneeded /tmp/cua-driver; \
-    install -D -m 0755 /tmp/cua-driver /out/cua-driver; \
-    rm -f /tmp/cua.whl /tmp/cua-driver
+    curl -fsSL "https://github.com/vercel-labs/agent-desktop/releases/download/v$AGENT_DESKTOP_VERSION/agent-desktop-v$AGENT_DESKTOP_VERSION-$target.tar.gz" -o /tmp/agent-desktop.tgz; \
+    echo "$sha  /tmp/agent-desktop.tgz" | sha256sum -c -; \
+    mkdir /tmp/unpacked; tar -xzf /tmp/agent-desktop.tgz -C /tmp/unpacked; \
+    for program in agent-desktop agent-desktop-linux-clipboard-owner; do \
+      install -D -m 0755 "$(find /tmp/unpacked -type f -name "$program")" "/out/$program"; \
+    done; \
+    rm -rf /tmp/agent-desktop.tgz /tmp/unpacked
 
 FROM ${DEBIAN}
-ARG TARGETARCH
-ARG CUA_DRIVER_VERSION=0.47.24
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
 COPY trim-icons.py /tmp/omb-trim-icons.py
 
@@ -77,14 +76,12 @@ RUN set -eux; \
       noVNC-1.6.0/vendor noVNC-1.6.0/vnc.html noVNC-1.6.0/vnc_lite.html noVNC-1.6.0/LICENSE.txt; \
     rm -f /tmp/novnc.tgz
 
-COPY --from=driver /out/cua-driver /usr/local/libexec/duskbot/cua-driver
+COPY --from=agent-desktop /out/ /usr/local/libexec/duskbot/
 
-# The harness's screenshot transfer runs /opt/venv/bin/python with Pillow; the system python has it.
 # Two modes (omb-init): "free" (the host fences the network, the bot has sudo and a writable root) and "strict" (the box
 # fences itself, read-only root, no sudo). Runtime state points into /run, /tmp or the home volume in both.
 RUN set -eux; \
-    test "$(/usr/local/libexec/duskbot/cua-driver --version)" = "cua-driver ${CUA_DRIVER_VERSION}"; \
-    install -d /opt/venv/bin; ln -s /usr/bin/python3 /opt/venv/bin/python; \
+    /usr/local/libexec/duskbot/agent-desktop --version; \
     useradd --uid 1000 --user-group --create-home --shell /bin/bash cua; \
     install -d -o cua -g cua -m 0700 /home/cua/Downloads /home/cua/workspace /home/cua/scratch; \
     printf '%s\n' "PS1='\\[\\e[38;5;208m\\]\\h-cloud\\[\\e[0m\\]:\\w\\$ '" >> /home/cua/.bashrc; \
@@ -105,10 +102,9 @@ RUN chmod 0755 /usr/local/bin/omb-* && chmod 0644 /etc/chromium.d/omb \
  && rm -f /tmp/omb-blank-cursors.py /usr/share/icons/default/index.theme \
  && printf '%s\n' '[Icon Theme]' 'Inherits=omb-hidden' > /usr/share/icons/default/index.theme
 
-ARG BOT_DESKTOP_VERSION=6
+ARG BOT_DESKTOP_VERSION=7
 # label names from before the rename: servers and apps find this image by them (DOCKER_NAMES, apps/desktop/legacy-names.mjs)
 LABEL com.openmausbot.bot-desktop="${BOT_DESKTOP_VERSION}" \
-      com.openmausbot.cua-driver="${CUA_DRIVER_VERSION}" \
       org.opencontainers.image.title="dusk-desktop" \
       org.opencontainers.image.description="dusk bot computer: a sandboxed dark Linux desktop" \
       org.opencontainers.image.source="https://github.com/DuskBotAI/duskbot"

@@ -2,16 +2,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { writeFileAtomic } from "./atomic.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { engineFreePath } from "./testing/engine-free-path.ts";
-import { decodeCuaConnection } from "./local-computer.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-import { askMountedComputer } from "./testing/mounted-computer.ts";
+import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -23,7 +22,6 @@ describe("surface pin provenance against the real server", () => {
   let dumpFile = "";
   let vpsStateFile = "";
   let finishFile = "";
-  let cuaDescriptor = "";
   let output = "";
   let child: ChildProcess | null = null;
   let base = "";
@@ -61,7 +59,7 @@ describe("surface pin provenance against the real server", () => {
     vpsState({ containers: { [botId]: "running" } });
   };
   const noBox = () => apiOk("PUT", "/api/config", { vps: { sshAlias: "" } });
-  const callComputer = (sent: any) => askMountedComputer(mountedComputer(sent), "tools/call", { name: "get_screen_size", arguments: {} });
+  const callComputer = (sent: any) => askMountedComputer(mountedComputer(sent), "tools/call", LOOK);
   const threadState = (botId: string, threadId: string) =>
     api("GET", "/api/bots?messages=0").then(({ body }) =>
       body.bots.find((bot: any) => bot.id === botId)?.tasks.find((task: any) => task.threadId === threadId));
@@ -89,7 +87,7 @@ describe("surface pin provenance against the real server", () => {
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
         DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: ui, DUSK_TEST_VM_STATE: stateFile, DUSK_TEST_VPS_STATE: vpsStateFile,
-        DUSK_USER_DATA: join(home, "user-data"), DUSK_TEST_DESKTOP_CUA_CONNECTION: cuaDescriptor,
+        DUSK_TEST_DESKTOP_COMPUTER_USE: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
     });
     child = proc;
@@ -121,7 +119,6 @@ describe("surface pin provenance against the real server", () => {
     dumpFile = join(home, "dump.json");
     vpsStateFile = join(home, "vps.json");
     finishFile = join(home, "finish");
-    cuaDescriptor = join(home, "user-data", "cua-connection.json");
     vmState();
     vpsState();
     mkdirSync(data);
@@ -164,7 +161,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Work slowly.", threadId: task.threadId });
     await busy(bot.id, task.threadId);
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: `fixture get_screen_size on ${bot.id}` }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     const refused = await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     expect(refused.status).toBe(409);
@@ -256,7 +253,7 @@ describe("surface pin provenance against the real server", () => {
     const sent = await dump();
     expect(mountedComputer(sent), "the turn is offered the cloud computer's tools").toBeTruthy();
     expect((await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`)).surface).toBe("cloud");
-    expect(sent.systemPrompt).not.toContain("You can act on the user's computer");
+    expect(sent.systemPrompt).not.toContain("one of the person's own computers");
     writeFileSync(finishFile, "finish");
     await idle(bot.id, task.threadId);
     expect(savedTask(bot.id, task.threadId)?.surface).toBeUndefined();
@@ -273,7 +270,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Use the available computer.", threadId: task.threadId });
     expect(savedTask(bot.id, task.threadId)).not.toHaveProperty("surface");
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: `fixture get_screen_size on ${bot.id}` }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "auto" });
     expect(await threadState(bot.id, task.threadId)).not.toHaveProperty("surfaceSource");
@@ -309,32 +306,6 @@ describe("surface pin provenance against the real server", () => {
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
     const place = await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`);
     expect(place.surface).toBe("local");
-    mkdirSync(dirname(cuaDescriptor), { recursive: true });
-    writeFileSync(cuaDescriptor, JSON.stringify({
-      mode: "embedded", status: "ready", socketPath: join(home, "cua.sock"),
-      mcpCommand: "/fixture/cua-driver", mcpArgs: ["mcp"], mcpEnv: {},
-    }), { mode: 0o600 });
-    try {
-      // Validate the fixture on every host before waiting for a provider; Windows cannot emulate the POSIX ownership check.
-      const platforms: NodeJS.Platform[] = process.platform === "win32" ? ["win32"] : ["darwin", "win32"];
-      for (const platform of platforms) {
-        expect(decodeCuaConnection(JSON.parse(readFileSync(cuaDescriptor, "utf8")), { platform }))
-          .toMatchObject({ command: "/fixture/cua-driver", platform, scope: "local-computer" });
-      }
-      // Linux requires a separately validated native runtime descriptor.
-      if (process.platform !== "linux") {
-        resetTurn();
-        await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Stay where I pinned you.", threadId: task.threadId });
-        const sent = await dump();
-        expect(sent.systemPrompt).toContain("You can act on the user's computer");
-        expect(mountedComputer(sent).env.DUSK_CUA_COMMAND).toBe("/fixture/cua-driver");
-        expect(mountedComputer(sent).args.some((arg: string) => arg.includes("container-mcp"))).toBe(false);
-        writeFileSync(finishFile, "finish");
-        await idle(bot.id, task.threadId);
-      }
-    } finally {
-      rmSync(cuaDescriptor, { force: true });
-    }
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
   });

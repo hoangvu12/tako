@@ -58,10 +58,9 @@ first message; the card and the setup chips go as soon as they write anything.
 
 Everything else is raised when it is needed, never as a step: dusk cloud
 (the Try cloud chip, the sidebar, and `LateCloudPlan` for a plan bought later), what other AI apps hold (the chip, then
-Settings > Import), the phone (the chip), apps (the chip and connector cards), and the Mac's permissions
-(`ScreenAccessNotice` when a computer job first needs one). A run already on its way to dusk cloud (a saved checkout,
-or an account that owns a cloud) keeps the checkout and the cloud being made after the sign-in: hello, sign in,
-checkout, AI, making.
+Settings > Import), the phone (the chip) and apps (the chip and connector cards). A run already on its way to dusk
+cloud (a saved checkout, or an account that owns a cloud) keeps the checkout and the cloud being made after the sign-in:
+hello, sign in, checkout, AI, making.
 
 The phone app's first screen already offers signing in as one of its three ways in (scan, sign in, a code), and the web
 app is opened from an account or a server that is already signed in, so neither had the ordering problem.

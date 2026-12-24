@@ -3,20 +3,20 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { BotDialogs, dialogAnswerOf, dialogNote, DialogWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 
-async function watching() {
+async function watching(options?: { closesAlerts: boolean }) {
   let listeners: CdpListeners = {};
   const cdp: Cdp = { send: vi.fn(async () => ({})), close: vi.fn() };
   const changes: unknown[] = [];
-  const watch = new DialogWatch((dialog) => changes.push(dialog));
+  const watch = new DialogWatch((dialog) => changes.push(dialog), options);
   await watch.start("ws://127.0.0.1:9222/devtools/browser/x", async (_url, _timeout, given) => { listeners = given; return cdp; });
   const emit = (method: string, params: Record<string, unknown>, sessionId?: string) => listeners.event?.({ method, params, sessionId });
   return { watch, cdp, changes, emit, closed: () => listeners.closed?.() };
 }
 
 describe("a browser's page dialogs", () => {
-  it("connects only to the engine's own Chrome on this machine", () => {
-    expect(localDevToolsUrl("ws://127.0.0.1:9222/devtools/browser/ab-12")).toBe("ws://127.0.0.1:9222/devtools/browser/ab-12");
-    for (const url of ["ws://browser.example.net:9222/devtools/browser/x", "ws://127.0.0.1:9222/devtools/page/x", "http://127.0.0.1:9222/json", 9222, null]) {
+  it("connects only through this machine", () => {
+    for (const url of ["ws://127.0.0.1:9222/devtools/browser/ab-12", "ws://127.0.0.1:41234/chat-1/0a1b/Ada", "ws://0.0.0.0:9222/devtools/browser/ab-12", "ws://localhost.:9222/devtools/browser/ab-12"]) expect(localDevToolsUrl(url)).toBe(url);
+    for (const url of ["ws://browser.example.net:9222/devtools/browser/x", "ws://127.0.0.1.example.net:9222/x", "ws://localhost.example.net:9222/x", "http://127.0.0.1:9222/json", 9222, null]) {
       expect(localDevToolsUrl(url)).toBeNull();
     }
   });
@@ -34,6 +34,13 @@ describe("a browser's page dialogs", () => {
     expect(watch.dialog).toBeNull();
     expect(changes).toEqual([{ type: "prompt", message: "Name?", defaultValue: "Ada" }, null]);
     expect(watch.opened).toBe(1);
+  });
+
+  it("closes alerts where the engine leaves them open, and no question", async () => {
+    const { cdp, emit } = await watching({ closesAlerts: true });
+    emit("Page.javascriptDialogOpening", { type: "alert", message: "Hi" }, "page-1");
+    emit("Page.javascriptDialogOpening", { type: "confirm", message: "Delete it?" }, "page-2");
+    expect(vi.mocked(cdp.send).mock.calls.filter(([method]) => method === "Page.handleJavaScriptDialog")).toEqual([["Page.handleJavaScriptDialog", { accept: true }, "page-1"]]);
   });
 
   it("answers on the page that asked, and only while it asks", async () => {
@@ -68,24 +75,31 @@ describe("a page question a bot call brought up", () => {
     expect(withoutDialogAnswer({ name: "agent_browser_click", arguments: { selector: "#c", dialog: "accept" } })).toEqual({ name: "agent_browser_click", arguments: { selector: "#c" } });
   });
 
-  it("tells the bot what was asked and how to say yes, without agent-browser's warning about a tool it does not offer", () => {
+  it("tells the bot what was asked and how to say yes, without agent-browser's warning that the dialog is open", () => {
     const dialog = { type: "confirm" as const, message: "sure?", defaultValue: "" };
     expect(dialogNote(dialog, { accept: false })).toBe('The page asked "sure?" (a confirm dialog) and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept".');
     expect(dialogNote(dialog, { accept: true })).toBe('The page asked "sure?" (a confirm dialog) and Tako answered OK, as this call asked.');
-    const answered = { content: [{ type: "text", text: JSON.stringify({ data: { clicked: "#c", dialogOpened: true }, success: true, warning: "A JavaScript confirm dialog is blocking the page: \"sure?\" — answer it with agent_browser_dialog (accept true or false)" }) }] };
-    expect(JSON.parse((withoutDialogWarning(answered) as typeof answered).content[0]!.text)).toEqual({ data: { clicked: "#c", dialogOpened: true }, success: true });
+    const warning = 'A JavaScript confirm dialog is blocking the page: "sure?" — use `dialog accept` or `dialog dismiss` to resolve it';
+    const without = (text: string) => (withoutDialogWarning({ content: [{ type: "text", text }] }) as { content: Array<{ text: string }> }).content[0]!.text;
+    expect(without(`Clicked #c (dialog opened)\n\nwarning: ${warning}`)).toBe("Clicked #c (dialog opened)");
+    const answer = { data: { clicked: "#c", dialogOpened: true }, success: true };
+    expect(JSON.parse(without(`${JSON.stringify({ ...answer, warning }, null, 2)}\n\nwarning: ${warning}`))).toEqual(answer);
+    expect(without("Clicked #c\n\nwarning: the field is empty")).toBe("Clicked #c\n\nwarning: the field is empty");
   });
 });
 
 describe("a navigation to a site that never answers", () => {
-  // agent-browser 0.37.0 waits on such a navigation 120 s and more, and runs nothing else for the browser meanwhile
   function browser() {
     let stop: () => void = () => {};
     const stopped = new Promise<void>((resolve) => { stop = resolve; });
     const sent: string[] = [];
     const connect = async (_url: string, _timeout: number, listeners: CdpListeners): Promise<Cdp> => {
-      setTimeout(() => listeners.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page" } } }), 0);
-      return { send: vi.fn(async (method: string) => { sent.push(method); if (method === "Page.stopLoading") stop(); return {}; }), close: vi.fn() } as unknown as Cdp;
+      return { send: vi.fn(async (method: string) => {
+        sent.push(method);
+        if (method === "Target.setAutoAttach") listeners.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page" } } });
+        if (method === "Page.stopLoading") stop();
+        return {};
+      }), close: vi.fn() } as unknown as Cdp;
     };
     const dialogs = new BotDialogs(() => false, connect);
     const devTools = async () => "ws://127.0.0.1:9222/devtools/browser/x";
@@ -99,6 +113,11 @@ describe("a navigation to a site that never answers", () => {
     expect(sent).toContain("Page.stopLoading");
     expect(stoppedLoad(result)).toBe(true);
     expect(result).toEqual({ isError: true, content: [{ type: "text", text: "The site did not answer within 0 s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source." }] });
+    // agent-browser 0.45.1 gives up on an address itself, while the page goes on loading it and answers nothing
+    const gaveUp = browser();
+    const open = await gaveUp.dialogs.during("s", { name: "agent_browser_open", arguments: { url: "http://hang.test" } }, gaveUp.devTools, async () => ({ isError: true, content: [{ type: "text", text: "Timed out after 25000ms waiting for the page to start navigating" }] }));
+    expect(gaveUp.sent).toContain("Page.stopLoading");
+    expect(open).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/^The site did not answer within 25 s, so Tako stopped loading it/) }] });
     // a stopped back reads as if it had gone back: it is answered as stopped all the same
     const again = browser();
     const back = await again.dialogs.during("s", { name: "agent_browser_back", arguments: {} }, again.devTools, () => again.stopped.then(() => ({ content: [{ type: "text", text: "http://before.test/" }] })), 50);

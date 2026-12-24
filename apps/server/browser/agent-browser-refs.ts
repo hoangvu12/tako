@@ -1,7 +1,7 @@
-// agent-browser 0.37.0 keeps one ref map for the whole browser and clears it on every tab switch, even to the tab already
+// agent-browser 0.45.1 keeps one ref map for the whole browser and clears it on every tab switch, even to the tab already
 // in front (handle_tab_switch), so a conversation sent back to its own tab after another conversation or the person used
-// the browser holds refs the engine no longer knows ("Unknown ref: e5"). Its next snapshot numbers from e1 again, so an
-// old number could name a different element. A conversation's refs are carried across such a switch: the snapshot it
+// the browser holds refs the engine no longer knows ("Unknown ref: e5"), and its next snapshot gives the same elements
+// new numbers. A conversation's refs are carried across such a switch: the snapshot it
 // last read is taken again with the same arguments, and each old ref maps to the element with the same role and name at
 // the same place among those, when the page has exactly as many of them as before.
 

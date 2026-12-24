@@ -58,9 +58,8 @@ from the binary itself once per version: its own user agent without
 platform version, architecture). agent-browser runs a generated launcher
 (`browser/chrome-launcher.sh`; on Windows Chrome itself, with these flags in
 `AGENT_BROWSER_ARGS` and the user agent also in `AGENT_BROWSER_USER_AGENT`, so
-no console window opens; `--user-agent` joins `AGENT_BROWSER_ARGS` only for an
-engine that keeps its commas, 0.36.0-omb.3 or upstream 0.39.2 and later, since a
-service worker reads its user agent from Chrome's command line) that adds
+no console window opens; the user agent is in both because a service worker
+reads its own from Chrome's command line) that adds
 `--disable-blink-features=AutomationControlled`, that user agent, the primary
 display's size and, when dusk bot knows it, the language; on a server it also
 passes the server's `TZ`. A bot's Chrome never touches the person's keychain
@@ -81,16 +80,13 @@ example `Google Chrome 155 (installed)`. **Rollback:** start the server with
 checks what sites see, in a throwaway home: the identity on a loopback probe
 page, then the four public bot-test pages, read-only.
 
-## Signed-in sites and My Chrome
+## Signed-in sites
 
 Each built-in browser lists its signed-in sites (Settings → Browser profiles,
 or a bot's Browser panel) with Sign out per site and Sign out of all. It works
-the same on desktop, a server and Cloud, for an open or a closed browser. A
-shared profile can instead use **My Chrome**, the person's own running Chrome,
-for sites that refuse the automated one, such as Google sign-in. That needs
-Chrome 144+ with remote debugging on at `chrome://inspect/#remote-debugging`,
-and the desktop app, where the bots run on the person's computer. On a Cloud
-and on self-hosted servers profiles stay built-in.
+the same on desktop, a server and Cloud, for an open or a closed browser. For
+sites that refuse the automated browser, such as Google sign-in, a bot works on
+the person's own computer, in the browser they have open there.
 
 ## What a bot's browser can reach
 
@@ -145,11 +141,11 @@ the first three by name and the rest as a count (up to 20 per result, each desti
 `The page tried to reach "127.0.0.1:8799" (blocked: dusk bot's own service)`.
 
 `agent_browser_read` reads the page open in the browser. Given an address,
-agent-browser 0.37 would fetch it with its own HTTP client, around the browser
+agent-browser 0.45.1 would fetch it with its own HTTP client, around the browser
 and the gate, so dusk bot does not offer that parameter and refuses a call
 that passes one; the bot opens the address first.
 
-My Chrome is the person's own browser and does not go through the gate; the
+The browser the person has open is their own and does not go through the gate; the
 server never treats a browser as its owner (see
 [self-hosting](self-hosting.md#a-browser-signs-in)), and the companion's
 control page needs its per-launch token.
@@ -221,7 +217,7 @@ same rules hold on the desktop, a server and Cloud:
 once their parent exits, and Chrome needs shared memory. Both Docker compose
 files and the Podman one set `init: true` and `shm_size: 512m`, as
 dusk bot's desktop containers do (`--shm-size 512m`); a plain
-`docker run` wants `--init --shm-size=512m`. agent-browser 0.37.0 itself
+`docker run` wants `--init --shm-size=512m`. agent-browser 0.45.1 itself
 adds `--no-sandbox` and `--disable-dev-shm-usage` when it sees
 `/.dockerenv` or `/run/.containerenv`, runs as root or under CI, or finds
 docker, kubepods or lxc in `/proc/1/cgroup`. A runtime that shows none of
@@ -233,7 +229,7 @@ own init runs as PID 1.
 
 ## Video recording
 
-The macOS and Linux engine is pinned to agent-browser 0.37.0. Its
+agent-browser's
 [`record start` and `record restart`](https://agent-browser.dev/recording)
 commands record the active page at 30 fps by default; `--fps 60` selects 60 fps
 (valid range: 1–60). This saves a video file; it does not enable a live view.
@@ -306,35 +302,6 @@ release: review the new vendor target/license contents, update all platform
 pins, run preparation/tests and the native package gates, and ship promptly
 when browser security updates are needed. There is no independent automatic
 browser updater in the desktop bundle.
-
-### Temporary Windows engine backport
-
-Windows uses an explicitly identified dusk bot build of agent-browser
-0.36.0, with the handle-inheritance fix from
-[upstream PR #1781](https://github.com/vercel-labs/agent-browser/pull/1781)
-and the launch-argument fix from
-[upstream PR #2141](https://github.com/vercel-labs/agent-browser/pull/2141),
-which keeps a comma inside a value such as Chrome's `--user-agent`. The
-official 0.37.0 release contains neither, so Windows stays on the
-`0.36.0-omb.3` revision and does not yet get the new recording options. Do not replace it with the unpatched 0.37.0 Windows binary.
-The original binary can hang when a newly started background browser holds
-the tool call's output connection open. The backport changes that Windows
-startup behavior; it does not include the PR's broader output-reader rewrite
-or unrelated changes from upstream main.
-
-The artifact-only **Windows browser vendor build** workflow builds the pinned
-source and checked-in patch, retains the licenses and build provenance, and
-tests cold start plus close/reopen through the same MCP connection on Windows.
-Its candidate must be reviewed and its exact size and SHA-256 pinned before
-the normal application packaging workflow consumes it. Candidate testing does
-not replace the packaged-app tests. Published vendor bytes must not be
-overwritten; a changed build needs a new revision and reviewed pins.
-
-The Windows revision has a separate managed installation directory so an old
-0.36.0 download is not mistaken for the patched engine. Desktop packages use
-their bundled engine. Explicit executable overrides remain user-managed.
-Remove the backport when an official release includes the fix and passes the
-same native cold-start and restart tests.
 
 Complete upstream notices and provenance are in
 [`third_party/browser`](../third_party/browser/README.md). The full Google

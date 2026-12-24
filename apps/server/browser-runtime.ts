@@ -11,9 +11,9 @@ import { SECRET_ON_PAGE, SecretHolds, type SecretHold } from "./browser-secret-h
 import type { BrowserSteps, StepCall, StepContext } from "./browser-steps.ts";
 import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
-import { AGENT_BROWSER_BATCH_SPEC, agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SETTLED_READS, type AgentBrowserCall } from "./browser/agent-browser-batch.ts";
+import { agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SETTLED_READS, type AgentBrowserCall } from "./browser/agent-browser-batch.ts";
 import { runSteps } from "./browser/batch.ts";
-import { BotDialogs, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
+import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -21,7 +21,8 @@ import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
 import { agentBrowserTypeInLines, runAgentBrowserTypeInLines } from "./line-break-typing.ts";
 import { asToolResult, firstText, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
-import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOL_SPECS, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
+import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
+import { withDuskTools } from "./browser/offered-tools.ts";
 import { agentBrowserArguments, NAVIGATING, newTabNavigated, openStillShowing, refusesAutomatedSignIn, withNote, snapshotMissedSelector, WHOLE_PAGE_NOTE, pickPageSelector, readAfterOpen, withAgentBrowserArguments, withPickNote } from "./browser/agent-browser-args.ts";
 
 /** The hosts whose bot check cleared in each browser. */
@@ -37,14 +38,9 @@ export interface BrowserSpawnSpec {
 export const PERSON_TYPED_ON_PAGE = "The person typed on this page while you worked, maybe a password, so agent_browser_eval is refused here for now. Read the page with agent_browser_snapshot or agent_browser_get_text instead.";
 /** The bot's next answer after the person used its browser beside it. */
 export const PERSON_ACTED = "The person also used this browser since your last browser call (they can click and type in it while you work), so the page may have changed: check it before relying on earlier @eN refs, and do not undo what they did.";
-const BROWSER_RESTART_TOOL_SPEC = {
-  name: BROWSER_RESTART_TOOL,
-  description: "Close and restart your browser. Use this only when a browser tool says the browser must be restarted, or it stays busy after a call that did not answer. Every open tab is closed and unsaved page state such as form input is lost; sign-ins stay unless it is a temporary browser. Afterwards open the page you need again and check whether the interrupted action already happened before repeating it.",
-  inputSchema: { type: "object", properties: {}, additionalProperties: false },
-};
 export { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL };
 const idleClosedNote = (saves: boolean) => `Your browser sat unused and was closed to free memory; this call opened it again. Pages you had open are gone (${saves ? "saved sign-ins are kept" : "it is a temporary browser, so its sign-ins are gone too"}), so open the page you need again before using earlier @eN refs.`;
-const PERSON_RESTARTED = "The person restarted your browser from the Browser panel; this call ran in the fresh browser. Pages you had open are gone, so open the page you need again before using earlier @eN refs, and check whether an interrupted action already happened before repeating it.";
+const PERSON_RESTARTED = "The person restarted your browser; this call ran in the fresh browser. Pages you had open are gone, so open the page you need again before using earlier @eN refs, and check whether an interrupted action already happened before repeating it.";
 /** One bot call, lane wait included, answers within `callBudgetMs`; the engine's action keeps `followUpReserveMs` of it for the reads after. */
 export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
 const LATE = Symbol("late"), HOLD_POLL_MS = 500;
@@ -64,7 +60,7 @@ export function browserRuntimeEnv(overrides: Record<string, string | undefined>)
 }
 
 export function attachesToChrome(env: NodeJS.ProcessEnv): boolean {
-  return Boolean(env.AGENT_BROWSER_CDP || env.AGENT_BROWSER_AUTO_CONNECT);
+  return Boolean(env.AGENT_BROWSER_CDP);
 }
 
 export function ownsBrowserViewport(env: NodeJS.ProcessEnv): boolean {
@@ -312,8 +308,8 @@ export class BrowserRuntime {
   private onTiming?: (timing: BrowserTiming) => void;
   /** A bot of this session asked the person to sign in or pass a check: while they hold its browser, its calls are refused. */
   private signingIn: (session: string) => boolean;
-  /** What the bot is told when a site refuses sign-in in this automated browser, set by the host that knows about My Chrome. */
-  refusedSignIn: ((session: string) => string) | null = null;
+  /** What the bot is told when a site refuses sign-in in this automated browser. */
+  refusedSignIn: string | null = null;
 
   constructor({ closeBrowser, applyViewport, launch, relayCommand, steps, scrub, onTiming, signingIn, ...options }: Partial<BrowserRuntime["options"]> & { closeBrowser?: CloseBrowser; applyViewport?: ApplyViewport; launch?: BrowserLaunch; relayCommand?: RelayCommand; steps?: BrowserRuntime["steps"]; scrub?: (text: string) => string; onTiming?: (timing: BrowserTiming) => void; signingIn?: (session: string) => boolean } = {}) {
     this.signingIn = signingIn ?? (() => false);
@@ -435,8 +431,8 @@ export class BrowserRuntime {
     return outcome;
   }
 
-  /** agent-browser runs one command at a time, and a frame behind a stuck action stays queued past its own timeout (0.37.0:
-   * 27 frames during a 120 s stuck click kept it busy two more minutes), so frames are skipped while an action runs. */
+  /** agent-browser runs one command at a time, and a frame behind a stuck action stays queued past its own timeout
+   * (27 frames during a 120 s stuck click kept it busy two more minutes), so frames are skipped while an action runs. */
   async previewFrame<T>(session: string, capture: () => Promise<T>): Promise<T> {
     if (this.gate(session).agents > 0 || this.lanes.held(session)) throw new Error("The browser is busy with an agent action.");
     const phases: Partial<BrowserTiming> = {};
@@ -580,7 +576,6 @@ export class BrowserRuntime {
         const stepsStarted = performance.now();
         const stepState = call ? await this.steps!.before(call) : null;
         phases.stepsMs = performance.now() - stepsStarted;
-        // Read with eval, not a snapshot: agent-browser's snapshot renumbers every @eN ref the model holds.
         const observePage = async (): Promise<PageState | null> => {
           if (followUpMs() <= 0) return null;
           const observeStarted = performance.now();
@@ -613,8 +608,8 @@ export class BrowserRuntime {
         const relayed = method === "tools/call" && toolName !== undefined ? RELAYED_TOOLS.get(toolName) : undefined;
         const inLines = method === "tools/call" && toolName !== undefined ? agentBrowserTypeInLines(toolName, args) : null;
         const engineEnd = Date.now() + engineTimeoutMs;
-        const devTools = method === "tools/call" && this.relayCommand && !attachesToChrome(spec.env)
-          ? () => this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000).then((answer) => answer.data?.cdpUrl as string | undefined ?? null) : null;
+        const devTools = method === "tools/call" && this.relayCommand
+          ? async () => localDevToolsUrl(spec.env.AGENT_BROWSER_CDP) ?? (await this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000)).data?.cdpUrl as string | undefined ?? null : null;
         let result = method !== "tools/call" ? await entry.client.rpc(method, request, engineTimeoutMs) : await this.dialogs.during(session, params, devTools, async () => relayed
           ? this.relayTool(session, spec, relayed, args, engineTimeoutMs)
           : inLines
@@ -696,7 +691,7 @@ export class BrowserRuntime {
             ...(!observed ? { isError: true } : {}),
           };
         }
-        if (this.refusedSignIn && toolName && NAVIGATING.has(toolName) && refusesAutomatedSignIn(await pageUrl())) result = { ...withNote(result, this.refusedSignIn(session)) as object, signInRefused: true };
+        if (this.refusedSignIn && toolName && NAVIGATING.has(toolName) && refusesAutomatedSignIn(await pageUrl())) result = withNote(result, this.refusedSignIn);
         if (ctx && toolName !== undefined) this.threadTabs.refs.saw(session, ctx.threadId, toolName, args, result);
         const afterStarted = performance.now();
         const extra = call && stepState ? await this.steps!.after(call, result, stepState, phases.engineMs) : null;
@@ -753,6 +748,7 @@ export class BrowserRuntime {
         try { beforeDispatch?.(); } catch { return null; }
         return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
       },
+      pageAddress: () => call({ name: "agent_browser_get_url", arguments: {} }),
       pageAfter: () => (gate.uncertain || gate.owner !== null ? Promise.resolve(null) : call({ name: "agent_browser_snapshot", arguments: {} })),
       ...(beforeDispatch ? { checkpoint: beforeDispatch } : {}),
     });
@@ -818,7 +814,7 @@ export class BrowserRuntime {
     gate.lostCall = call;
   }
 
-  /** agent-browser runs one command per session even across connections (0.37.0), so a read that answers proves the lost call
+  /** agent-browser runs one command per session even across connections, so a read that answers proves the lost call
    * ended; it is never replayed. Resolves to the page URL, or null while the engine still does not answer. */
   private recoverAfterLoss(session: string, spec: BrowserSpawnSpec): Promise<string | null> {
     let check = this.recoveries.get(session);
@@ -1122,11 +1118,4 @@ export class BrowserRuntime {
   async closeAll(): Promise<void> {
     await Promise.all([...new Set([...this.clients.keys(), ...this.gates.keys(), ...this.holds.sessions()])].map((session) => this.close(session)));
   }
-}
-
-function withDuskTools(result: unknown): unknown {
-  if (!result || typeof result !== "object" || !Array.isArray((result as { tools?: unknown }).tools)) return result;
-  const own = [...RELAYED_TOOL_SPECS, AGENT_BROWSER_BATCH_SPEC, BROWSER_RESTART_TOOL_SPEC];
-  const tools = ((result as { tools: unknown[] }).tools).filter((tool) => !own.some((spec) => spec.name === (tool as { name?: unknown } | null)?.name));
-  return { ...result, tools: [...tools, ...own] };
 }

@@ -9,18 +9,9 @@ export const E2E = /\.e2e\.test\.[cm]?[jt]s$/;
 export const HOST_E2E: Readonly<Record<string, string>> = {
   "apps/server/acp-shutdown.e2e.test.ts": "Windows ends an engine on SIGTERM at once, without its exit handlers",
   "apps/server/browser/egress/hostile-pages.e2e.test.ts": "a real Chrome behind the egress gate on each OS",
-  "apps/server/desktop-computer.e2e.test.ts": "the desktop app's own server still using this computer, which Linux validates per runtime",
   "apps/server/headless-cli.e2e.test.ts": "the dusk command line as a real process on each OS",
-  "apps/server/host-lazy-claim.e2e.test.ts": "Auto on the person's own desktop, which only macOS and Windows have",
-  "apps/server/long-running-chief.e2e.test.ts": "a teammate's screen call on the person's own desktop, macOS and Windows only",
-  "apps/server/runtime-roots.e2e.test.ts": "the host desktop fallback, macOS and Windows only",
-  "apps/server/saved-login.e2e.test.ts": "a sign-in started on the person's own desktop screen, which only macOS and Windows have",
-  "apps/server/session-credentials.e2e.test.ts": "Auto on this computer, macOS and Windows only",
   "apps/server/setup-import.e2e.test.ts": "importing through links, which Windows makes as junctions",
-  "apps/server/surface-pins.e2e.test.ts": "the desktop's own computer connection, validated per OS and absent on Linux",
-  "apps/server/vps-concurrency.e2e.test.ts": "native Mac Auto routing and explicit cloud refusal with an available host connection",
   "apps/server/voice-notes.e2e.test.ts": "the built-in Mac voices",
-  "apps/server/winuse.e2e.test.ts": "winuse on This PC, which only Windows has",
   "scripts/testing/local-browser.e2e.test.ts": "native Mac browsing without a VPS or container commands, with opt-in headless binaries",
 };
 

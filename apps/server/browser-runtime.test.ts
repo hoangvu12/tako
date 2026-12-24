@@ -9,6 +9,7 @@ import { recordsBody } from "./records-block.ts";
 import { BROWSER_CALL_DEFAULTS, BROWSER_HOVER_TOOL, BROWSER_RESTART_TOOL, BROWSER_UPLOAD_TOOL, BrowserRuntime, PERSON_ACTED, PERSON_TYPED_ON_PAGE, TransportError, browserRuntimeEnv, formatBrowserTiming, type BrowserSpawnSpec, type BrowserTiming } from "./browser-runtime.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { browserIdleMs } from "./browser-lifecycle-cleanup.ts";
+import { BROWSER_GUIDE_TOOL } from "./browser/guide.ts";
 import { HARNESS_CALL_BUDGET_MS, HARNESS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
 import { RelayPorts } from "./browser-relay.ts";
 import { BrowserSteps, type StepCall, type StepContext } from "./browser-steps.ts";
@@ -182,7 +183,7 @@ describe("browser takeover gate", () => {
     await value.take("s", "owner");
     await expect(value.withHumanAction("s", "owner", async () => { throw new Error("navigation timed out"); })).rejects.toThrow(/timed out/);
     value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/restart_browser/);
     await expect(value.take("s", "owner")).rejects.toThrow(/may still be running/);
     await value.close("s");
     value.release("s", "owner");
@@ -197,7 +198,7 @@ describe("browser takeover gate", () => {
     value.abandonHumanInput("s", "owner");
     expect(value.canControl("s", "owner")).toBe(false);
     value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "click with stuck modifier")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("s", async () => "click with stuck modifier")).rejects.toThrow(/restart_browser/);
     await value.restart("s", "new-viewer", async () => {});
     value.abandonHumanInput("s", "owner");
     await expect(value.withAgentAction("s", async () => "fresh input state")).resolves.toBe("fresh input state");
@@ -259,7 +260,7 @@ lines.on('line', line => {
   let result;
   if (m.method === 'tools/call' && process.env.CALL_LOG) fs.appendFileSync(process.env.CALL_LOG, m.params.name + '\\n');
   if (m.method === 'initialize') result = { protocolVersion:'2024-11-05',capabilities:{tools:{}} };
-  else if (m.method === 'tools/list') result = { tools:[{name:'echo'}],pid:process.pid,initialized };
+  else if (m.method === 'tools/list') result = { tools:[{name:'echo'},{name:'agent_browser_dialog_accept'},{name:'agent_browser_flow_save'}],pid:process.pid,initialized };
   // BUSY_FILE models agent-browser's one daemon per session, shared by every
   // MCP process: a hung command keeps it busy, and a read waits behind it.
   else if (m.params.name === 'hang') { if (process.env.BUSY_FILE) fs.writeFileSync(process.env.BUSY_FILE, 'busy'); return; }
@@ -392,7 +393,7 @@ describe("server-owned browser MCP runtime", () => {
     await expect(value.agentRpc("hung-snapshot", failing, "tools/call", {
       name: "agent_browser_open", arguments: { url: "https://example.com" },
     })).resolves.toMatchObject({ isError: true, content: [{ text: expect.stringContaining("did not answer this agent_browser_open call") }] });
-    await expect(value.withAgentAction("hung-snapshot", async () => "no")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("hung-snapshot", async () => "no")).rejects.toThrow(/restart_browser/);
   });
   it("does not claim page verification when the snapshot is empty", async () => {
     const empty = spec();
@@ -528,7 +529,7 @@ describe("server-owned browser MCP runtime", () => {
       value.abandonHumanInput("s", "owner");
       value.release("s", "owner");
       await expect(value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }))
-        .resolves.toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/Browser panel/) }] });
+        .resolves.toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/restart_browser/) }] });
       expect(daemon.calls()).toEqual([]);
       expect(value.interrupted("s")).toBe(true);
     } finally {
@@ -554,7 +555,7 @@ describe("server-owned browser MCP runtime", () => {
     value.release("s", "owner");
     const refused = await value.agentRpc("s", spec(), "tools/call", { name: "echo" }) as { isError?: boolean; content?: Array<{ text?: string }> };
     expect(refused.isError).toBe(true);
-    expect(refused.content?.[0]?.text).toMatch(/Browser panel/);
+    expect(refused.content?.[0]?.text).toMatch(/restart_browser/);
     expect(refused.content?.[0]?.text).not.toMatch(/disconnected/i);
     const listed = await value.agentRpc("s", spec(), "tools/list", {}) as { tools: Array<{ name: string }> };
     expect(listed.tools.map((tool) => tool.name)).toContain("restart_browser");
@@ -572,7 +573,7 @@ describe("server-owned browser MCP runtime", () => {
     await value.take("s", "owner");
     await expect(value.withHumanAction("s", "owner", async () => { throw new Error("navigation timed out"); })).rejects.toThrow(/timed out/);
     value.release("s", "owner");
-    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/Restart/);
+    await expect(value.withAgentAction("s", async () => "snapshot")).rejects.toThrow(/restart_browser/);
   });
 
   it("initializes once, reuses its own session client, and supports concurrent ids", async () => {
@@ -587,7 +588,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(other.pid).not.toBe(list.pid);
     await value.take("one", "owner");
     const waiting = value.agentRpc("one", spec(), "tools/call", { name: "echo" });
-    await expect(value.agentRpc("one", spec(), "tools/list", {})).resolves.toMatchObject({ tools: [{ name: "echo" }, { name: BROWSER_UPLOAD_TOOL }, { name: BROWSER_HOVER_TOOL }, { name: "agent_browser_dialog" }, { name: "agent_browser_batch" }, { name: "restart_browser" }] });
+    await expect(value.agentRpc("one", spec(), "tools/list", {})).resolves.toMatchObject({ tools: [{ name: "echo" }, { name: "agent_browser_skills_get" }, { name: BROWSER_UPLOAD_TOOL }, { name: BROWSER_HOVER_TOOL }, { name: "agent_browser_dialog" }, { name: "agent_browser_batch" }, { name: "restart_browser" }] });
     value.release("one", "owner");
     await expect(waiting).resolves.toMatchObject(refusedWith(/The person used the browser/));
   });
@@ -648,7 +649,7 @@ describe("server-owned browser MCP runtime", () => {
         content: [{ text: expect.stringMatching(/restart_browser/) }],
       });
       const listed = await value.agentRpc("s", spec(), "tools/list", {}) as { tools: Array<{ name: string }> };
-      expect(listed.tools.map((tool) => tool.name)).toEqual(["echo", BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "agent_browser_dialog", "agent_browser_batch", "restart_browser"]);
+      expect(listed.tools.map((tool) => tool.name)).toEqual(["echo", BROWSER_GUIDE_TOOL, BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "agent_browser_dialog", "agent_browser_batch", "restart_browser"]);
       const check = vi.fn();
       await expect(value.agentRpc("s", spec(), "tools/call", { name: "restart_browser", arguments: {} }, check))
         .resolves.toMatchObject({ content: [{ text: expect.stringContaining("Browser restarted") }] });
@@ -669,7 +670,7 @@ describe("server-owned browser MCP runtime", () => {
     await expect(value.agentRpc("s", spec(), "tools/call", { name: "restart_browser" })).resolves.toMatchObject(refusedWith(/could not be closed/));
     await expect(value.agentRpc("s", spec(), "tools/call", { name: "echo" })).resolves.toMatchObject({
       isError: true,
-      content: [{ text: expect.stringMatching(/Restart/) }],
+      content: [{ text: expect.stringMatching(/restart_browser/) }],
     });
     expect(value.heldBy("s")).toBeNull();
     await value.restart("s", "person", async () => {});
@@ -805,7 +806,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(closeBrowser).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a browser it could not close, and the person's own Chrome, open", async () => {
+  it("keeps a browser it could not close, and one it is only attached to, open", async () => {
     const value = runtime({ closeBrowser: async () => false });
     await value.agentRpc("s", spec(), "tools/call", { name: "echo" });
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -814,7 +815,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(next.content[0].text).toContain("same page");
     const closeBrowser = vi.fn(async () => true);
     const attached = runtime({ closeBrowser });
-    const mine = { ...spec(), env: { ...spec().env, AGENT_BROWSER_AUTO_CONNECT: "1" } };
+    const mine = { ...spec(), env: { ...spec().env, AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } };
     await attached.agentRpc("mine", mine, "tools/call", { name: "echo" });
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(await attached.closeIfIdle("mine", 10)).toBe(false);
@@ -1021,7 +1022,7 @@ describe("server-owned browser MCP runtime", () => {
       await value.restart("s", "person", closeBrowser);
       const stopped = await hanging;
       expect(stopped.isError).toBe(true);
-      expect(stopped.content.map((part) => part.text).join(" ")).toContain("restarted your browser from the Browser panel while this call ran");
+      expect(stopped.content.map((part) => part.text).join(" ")).toContain("restarted your browser while this call ran");
       expect(value.interrupted("s")).toBe(false);
       const after = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo", arguments: { text: "after" } }) as { content: Array<{ text: string }> };
       expect(after.content.at(-1)?.text).toContain("after");

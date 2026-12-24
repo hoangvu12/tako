@@ -22,7 +22,6 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
   ],
   "files": ["files."],
   "routines and automations": ["routines.", "automations."],
-  "a bot's computer steps": ["mapComputer."],
   "Apps": ["apps.", "connectors."],
   "the Settings pages Simple mode shows": ["settings.section.", "settings.group.", "settings.logins."],
   "the Usage page and its traces": ["trace.", "usage.page."],
@@ -46,8 +45,7 @@ const EVERYDAY_KEYS: Record<string, readonly string[]> = {
     "keys.cerebras.desc", "keys.groq.desc", "keys.meta.desc",
   ],
   "the Settings pages Simple mode shows": [
-    "settings.profiles.temporaryHint",
-    "settings.profiles.myChromeUnavailable", "remote.serverPairing.error",
+    "remote.serverPairing.error",
   ],
 };
 

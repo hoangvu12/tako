@@ -35,8 +35,8 @@ describe("vpsDesktopOutdated", () => {
 
 describe("createLocalVmUpdater", () => {
   const target: LocalVmTarget = { key: "bot:abc", containerName: "duskbot-computer-abc", workspaceDir: "/nonexistent", viewerPort: null, label: "abc" };
-  const setup = (opts: { held?: () => boolean } = {}) => {
-    let current = status({ imageMatches: false, image: false });
+  const setup = (opts: { held?: () => boolean; keepsSignIns?: boolean; refuses?: boolean } = {}) => {
+    let current = status({ imageMatches: false, image: false, keepsSignIns: opts.keepsSignIns ?? true });
     const calls: string[] = [];
     let imageBusy = false;
     let provisionBusy = false;
@@ -46,13 +46,13 @@ describe("createLocalVmUpdater", () => {
       act: async (action) => {
         calls.push(action);
         if (action === "pull") current = { ...current, image: true };
-        if (action === "stop") current = { ...current, container: "stopped" };
-        if (action === "remove") current = { ...current, container: "missing" };
-        if (action === "run") current = { ...current, container: "running", imageMatches: true };
+        if (action === "replace") {
+          calls.push(`others kept out: ${lifecycleBusy.has(target.key) && provisionBusy}`);
+          if (opts.refuses) throw new Error("its screen did not start");
+          current = { ...current, imageMatches: true };
+        }
         return current;
       },
-      keepSignIns: async () => { calls.push(`keep (lifecycle busy: ${lifecycleBusy.has(target.key)}, provision busy: ${provisionBusy})`); return "rescued"; },
-      keepApps: async () => "none",
       imageBusy: { get: () => imageBusy, set: (busy) => { imageBusy = busy; } },
       provisionBusy: { get: () => provisionBusy, set: (busy) => { provisionBusy = busy; } },
       lifecycleBusy,
@@ -64,11 +64,11 @@ describe("createLocalVmUpdater", () => {
     return { updater, calls, lifecycle: lifecycleBusy, now: () => current };
   };
 
-  it("builds the image, keeps the sign-ins inside the update's own fence, then remakes the desktop", async () => {
+  it("fetches the image, then replaces the desktop while nothing else can start on it", async () => {
     const { updater, calls, lifecycle } = setup();
     expect(updater.observe(target, status({ imageMatches: false, image: false }))).toBe(true);
     await updater.sweep();
-    expect(calls).toEqual(["pull", "keep (lifecycle busy: true, provision busy: true)", "remove", "run", "updated"]);
+    expect(calls).toEqual(["pull", "replace", "others kept out: true", "updated"]);
     expect(lifecycle.size).toBe(0);
     expect(updater.pending(target)).toBe(false);
   });
@@ -83,6 +83,22 @@ describe("createLocalVmUpdater", () => {
     held = false;
     await running;
     expect(calls.at(-1)).toBe("updated");
+  });
+
+  it("tells a turn that waited when the desktop could not be replaced, and doesn't call it updated", async () => {
+    const { updater, calls } = setup({ refuses: true });
+    updater.observe(target, status({ imageMatches: false, image: false }));
+    await expect(updater.waitFor(target, { isCurrent: () => true, cancelled: () => new Error("stopped"), announce: () => {} }))
+      .rejects.toThrow("could not be updated automatically (its screen did not start)");
+    expect(calls).not.toContain("updated");
+    expect(updater.pending(target)).toBe(true);
+  });
+
+  it.each([[true, false], [false, true]])("says that the bot has to sign in again only where its sign-ins stay behind (kept: %s)", async (keepsSignIns, told) => {
+    const { updater } = setup({ keepsSignIns });
+    const announced: string[] = [];
+    await updater.waitFor(target, { isCurrent: () => true, cancelled: () => new Error("stopped"), announce: (text) => announced.push(text) });
+    expect(announced.join().includes("has to sign in to its sites again")).toBe(told);
   });
 
   it("tells a waiting turn plainly, and lets it stop", async () => {
