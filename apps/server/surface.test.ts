@@ -125,21 +125,17 @@ describe("resolveSurface", () => {
     expect(resolveSurface({ destination: "off", browserOn: true, botOpened: true })).toMatchObject({ computer: "off", browser: false });
   });
 
-  it("a chat on a virtual computer has that computer's browser even where this server offers none of its own", () => {
-    for (const destination of ["cloud", "vm", undefined] as const) {
+  it("a chat on a computer has that computer's browser even where this server offers none of its own", () => {
+    for (const destination of ["cloud", "vm", "local", undefined] as const) {
       const plan = resolveSurface({ destination, browserOn: false });
       expect(mountsBrowser(plan, destination ?? "cloud")).toBe(true);
       expect(mountsBrowser(plan, null)).toBe(false);
     }
   });
 
-  it("beside this computer the server's own browser is there only in a thread a bot opened", () => {
-    for (const destination of ["local", undefined] as const) {
-      expect(mountsBrowser(resolveSurface({ destination, browserOn: true }), "local")).toBe(false);
-      expect(mountsBrowser(resolveSurface({ destination, browserOn: true, botOpened: true }), "local")).toBe(true);
-      expect(mountsBrowser(resolveSurface({ destination, browserOn: false, botOpened: true }), "local")).toBe(false);
-    }
+  it("a chat on no computer has this server's own browser where it offers one", () => {
     expect(mountsBrowser(resolveSurface({ destination: undefined, browserOn: true }), null)).toBe(true);
+    expect(mountsBrowser(resolveSurface({ destination: "browser", browserOn: true }), null)).toBe(true);
   });
 
   it("Off mounts no computer and no browser, and says which setting did it", () => {
@@ -318,12 +314,14 @@ it("does not instruct use of a selected browser when no surface is mounted", () 
 });
 
 it("splits reading the web from interactive work in the bot's browser, with its own tabs, pictures and sign-in card, only when it has one", () => {
-  for (const [computer, tab] of [[null, "a Browser tab beside this chat"], ["local", "the Computer tab beside this chat"]] as const) {
+  for (const [computer, tab, tabs] of [
+    [null, "a Browser tab beside this chat", "keeps this conversation's pages in a tab of its own"],
+    ["local", "the Computer tab beside this chat", "You see only your own tabs there, never the person's"],
+  ] as const) {
     const text = surfacePrompt({ computer, browser: true });
     expect(text).toContain("Find and read information with web search and page fetches");
     expect(text).toContain("Use your browser for anything interactive");
-    expect(text).toContain("keeps this conversation's pages in a tab of its own");
-    expect(text).toContain("never close the whole browser");
+    expect(text).toContain(tabs);
     expect(text).toContain("every agent_browser_screenshot you take is also posted in the chat");
     expect(text).toContain(tab);
     expect(text).toContain("call request_sign_in");

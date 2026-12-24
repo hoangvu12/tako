@@ -74,6 +74,7 @@ function createComputerUse({ prefs, server, log }) {
       stop();
     },
     state: () => ({ unavailable: isLocked() ? "locked" : null }),
+    "default-browser": () => app.getApplicationInfoForProtocol("https://").then(({ path: program }) => ({ program }), () => ({ program: null })),
     async begin({ call, chat, turn, bot, real }) {
       await lastGuardGone;
       if (stoppedTurns.get(chat) === turn) return "stopped";
@@ -108,6 +109,6 @@ function createComputerUse({ prefs, server, log }) {
 export function addComputerUse(commands, deps) {
   let computerUse = null;
   const ready = () => (computerUse ??= createComputerUse(deps));
-  if (canShowAndStopBots) for (const action of ["state", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
+  if (canShowAndStopBots) for (const action of ["state", "default-browser", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
   return { serverExited: () => computerUse?.stop(), appQuits: () => computerUse?.stopBeforeServerEnds() };
 }

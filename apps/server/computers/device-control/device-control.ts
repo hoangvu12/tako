@@ -3,6 +3,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
 import { COMPUTER_MAY, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
+import type { PersonsDesktop } from "../../browser/extension-setup/extension-setup.ts";
+import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
+import { isBrowserTool } from "../../browser/tools.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
@@ -58,6 +61,9 @@ type DeviceTurn = z.infer<typeof deviceTurn>;
 
 /** The bots' own tabs in the browser the person has open on this device. */
 export interface DeviceBrowser {
+  /** Puts Tako's extension in the person's browser when the call needs that: some twenty seconds in their window. The call
+   * itself then says why it failed. */
+  setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<void>) | null>;
   call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
   /** The chat's use of this device is over, also after a Stop. Comes for a chat that never used the browser too. */
   done(chat: string): Promise<void>;
@@ -75,6 +81,8 @@ interface Use {
   desktop?: DesktopSession;
 }
 
+type CallHere = DeviceCall & { id: string; key: string; stop: AbortSignal; limit: AbortSignal };
+
 interface Running extends DeviceTurn {
   from: string;
   stop: AbortController;
@@ -90,7 +98,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   agentDesktop: Pick<DesktopProgram, "command" | "args" | "env"> | null;
   browser: DeviceBrowser | null;
   dataDir: string;
-}): DeviceControl & { saveFile: ReturnType<typeof deviceFiles> } {
+}): DeviceControl & { saveFile: ReturnType<typeof deviceFiles>; uploadToBrowser: ReturnType<typeof deviceUploads> } {
   const permissions = computerPermissions(dataDir);
   const kept = keptSessions(`tako-${link.id}`);
   const program = deps.agentDesktop && { ...deps.agentDesktop, realMouse: "asked" as const, sessionName: kept.name, forget: kept.forget };
@@ -148,12 +156,12 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   });
 
   /** Security: every call on this device goes through here, so nothing runs that the person didn't allow, can't see or can't stop. */
-  async function guarded(
-    { id, key, stop, ...call }: DeviceCall & { id: string; key: string; stop: AbortSignal },
+  async function guarded<Result>(
+    { id, key, stop, limit, ...call }: CallHere,
     how: { real: boolean; stays: boolean },
-    run: (use: Use, signal: AbortSignal) => Promise<DesktopAnswer>,
-  ): Promise<Answer | DeviceRefusal> {
-    const signal = AbortSignal.any([stop, AbortSignal.timeout(CALL_LIMIT_MS)]);
+    run: (use: Use, signal: AbortSignal) => Promise<Result>,
+  ): Promise<Result | Answer | DeviceRefusal> {
+    const signal = AbortSignal.any([stop, limit]);
     const { chat, turn, bot } = call;
     let began = false;
     try {
@@ -175,7 +183,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     }
   }
 
-  async function onDesktop(call: DeviceCall & { id: string; key: string; stop: AbortSignal }): Promise<Answer | DeviceRefusal> {
+  async function onDesktop(call: CallHere): Promise<Answer | DeviceRefusal> {
     const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
     if (!tool) return { refused: "older-version" };
     if (!program) return { refused: await unavailable() ?? "unsupported" };
@@ -193,16 +201,19 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     });
   }
 
-  async function inBrowser(call: DeviceCall & { id: string; key: string; stop: AbortSignal }): Promise<Answer | DeviceRefusal> {
-    if (!browser) return { refused: await unavailable() ?? "unsupported" };
+  async function inBrowser(call: CallHere): Promise<Answer | DeviceRefusal> {
+    if (!browser || !program) return { refused: await unavailable() ?? "unsupported" };
+    const setUp = await browser.setupFor(call.chat, call.tool, { open: () => openDesktopSession(program), defaultBrowser: app.defaultBrowser });
+    const refused = setUp && await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal));
+    if (refused) return refused;
     return guarded(call, { real: false, stays: false }, (_use, signal) => browser.call(call, call.tool, call.arguments, signal));
   }
 
   function runHere(call: z.infer<typeof deviceCall>, from: string): Promise<Answer | DeviceRefusal> {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
-    const run = call.tool.startsWith("agent_browser_") ? inBrowser : onDesktop;
-    const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal });
+    const run = isBrowserTool(call.tool) ? inBrowser : onDesktop;
+    const answered = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));
   }
@@ -302,6 +313,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       return viewHere();
     },
     saveFile: deviceFiles({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
+    uploadToBrowser: deviceUploads({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
     turnOver(deviceId, turn) {
       const over = deviceId === link.id ? endTurnHere(turn, link.id) : link.call(deviceId, endTurnRoute, turn);
       over.catch(inTheLog);

@@ -81,7 +81,7 @@ export function openApproval(m: Message): Pending | undefined {
 export function spokenApprovalPrompt(pending: Pending, requester: string): string {
   const ask = yourComputerAsk(pending.message.card, requester);
   const card = pending.message.card;
-  if (ask) return card?.computer ? `${ask.line}. ${ask.detail}` : `${requester}: ${ask.line}`;
+  if (ask) return `${ask.line}. ${ask.detail}`;
   if (card && titledCard(card)) return `${requester}: ${card.title} review the details and choose ${card.options[0]} or ${card.options[1] ?? "cancel"}.`;
   const appLine = card && !outboundSummary(card) ? appActionLine(card) : undefined;
   if (appLine) return t("approval.voice.app", { requester, action: lowerFirst(appLine) });
@@ -160,14 +160,14 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   const card = pending.message.card;
   const outbound = card ? outboundSummary(card) : undefined;
   const ask = yourComputerAsk(card, botName ?? t("approval.someone"));
-  const detail = (pending.commandAllowlist?.command ?? ask?.detail ?? pending.detail).trim();
+  const detail = (pending.commandAllowlist?.command ?? pending.detail).trim();
   if (card?.purchase) return { line: t("purchase.title"), detail: "" };
   if (card?.outboundRequest?.purchase) return { line: t("purchase.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (card?.email) return { line: t("emailReview.title"), detail: "" };
   if (card?.waits) return { line: t("emailReview.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (card?.messageReview) return { line: t(card.messageReview.post ? "messageReview.postTitle" : "messageReview.title"), detail: "" };
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
-  if (ask) return card?.computer ? { line: ask.line, summary: ask.detail, detail: "" } : { line: ask.line, detail };
+  if (ask) return { line: ask.line, summary: ask.detail, detail: "" };
   const askLine = askFirstLine(card, botName ?? t("approval.someone"));
   if (askLine) return { line: askLine, inline: detail, detail };
   // a connected app's call reads as what it does; its raw input folds behind Details

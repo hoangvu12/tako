@@ -131,10 +131,10 @@ export function browserIsThePlace(plan: SurfacePlan): boolean {
   return plan.computer === "off" && plan.browser;
 }
 
-export const isVirtualComputer = (computer: Surface | null): boolean => computer === "cloud" || computer === "vm";
+export const hasItsOwnBrowser = (computer: Surface | null): boolean => computer !== null && computer !== "browser";
 
 export function mountsBrowser(plan: SurfacePlan, mounted: Surface | null): boolean {
-  return isVirtualComputer(mounted) || (plan.browser && (plan.computer !== undefined || !mounted || plan.botOpened === true));
+  return hasItsOwnBrowser(mounted) || (plan.browser && (plan.computer !== undefined || !mounted || plan.botOpened === true));
 }
 
 /** The conversation's pin as a person chose it: a pin a turn made on its own (auto) is none. */
@@ -197,8 +197,13 @@ export function surfaceLabel(surface: Surface): string {
 }
 
 /** Reading the web is quicker through search and fetch; acting on a site belongs where the person can watch and take over. */
-const BROWSER_FIRST =
-  " Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. Tako keeps this conversation's pages in a tab of its own and closes it a couple of minutes after the task is done; open a second tab only to keep two pages side by side, and never close the whole browser: other conversations' tabs live in it. Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.";
+const browserFirst = (tabs: string) =>
+  ` Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. ${tabs} Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.`;
+
+const OWN_BROWSER_TABS =
+  "Tako keeps this conversation's pages in a tab of its own and closes it a couple of minutes after the task is done; open a second tab only to keep two pages side by side, and never close the whole browser: other conversations' tabs live in it.";
+const PERSONS_BROWSER_TABS =
+  "You see only your own tabs there, never the person's, and they close by themselves some minutes after you stop using them; open a second one only to keep two pages side by side.";
 
 /** Where the person watches the built-in browser: a Browser tab shows it only in the app on the computer it runs on. */
 const BROWSER_IN_A_TAB =
@@ -251,6 +256,6 @@ export function surfacePrompt(
   else if (!opts.note) {
     text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${howToSwitch(opts)}; do not claim to have opened or checked it.`;
   }
-  if (browser) text += BROWSER_FIRST + (where ? COMPUTER_TAB : opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB) + ONLINE_RESEARCH;
+  if (browser) text += browserFirst(computer === "local" ? PERSONS_BROWSER_TABS : OWN_BROWSER_TABS) + (where ? COMPUTER_TAB : opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB) + ONLINE_RESEARCH;
   return text + (opts.note ?? "");
 }

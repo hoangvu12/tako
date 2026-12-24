@@ -436,7 +436,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/quota-switch.ts", "continuing on  …  after hitting quota"],
   ],
   "computers and the browser": [
-    ["apps/server/browser/viewers/stream-v2.ts", "The browser could not restart. Try again."],
     ["apps/server/computer-wait.ts", "…  is running  …"],
     ["apps/server/computer-wait.ts", "…  is using it"],
     ["apps/server/computer-wait.ts", ",  …  in queue"],

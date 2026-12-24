@@ -9,7 +9,8 @@ import { join } from "node:path";
 
 import { browserDaemonFile, inRunningBrowser } from "./browser-engine.ts";
 import { processAlive } from "./browser-processes.ts";
-import { browserRuntimeEnv, type BrowserSpawnSpec } from "./browser-runtime.ts";
+import type { BrowserLiveDevTools } from "./browser-live.ts";
+import { browserRuntimeEnv, TransportError, type BrowserSpawnSpec, type RelayCommand } from "./browser-runtime.ts";
 
 export interface RelayTarget { session: string; binaryPath: string; env: NodeJS.ProcessEnv }
 
@@ -235,5 +236,8 @@ export function relayInput(spec: Pick<BrowserSpawnSpec, "command" | "env">, sess
     click: (selector: string) => act({ action: "click", selector }, "The browser did not take the click."),
   };
 }
-export const relayCommand = (spec: Pick<BrowserSpawnSpec, "command" | "env">, session: string, command: Record<string, unknown>, timeoutMs: number) =>
-  runCommand(relayPorts, relayTarget(spec, session), command, timeoutMs);
+export const relayCommand: RelayCommand = (spec, session, command, timeoutMs) => runCommand(relayPorts, relayTarget(spec, session), command, timeoutMs)
+  .catch((error: unknown) => { throw error instanceof RelayTimeout ? new TransportError(error.message) : error; });
+export const relayDevTools: BrowserLiveDevTools = {
+  url: (port) => relay(port, { action: "cdp_url" }, { timeoutMs: 5_000, maxBytes: 65_536 }).then((answer) => answer.data?.cdpUrl),
+};
