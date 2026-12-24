@@ -1,0 +1,182 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { setLocale } from "@/lib/i18n";
+import { forgetStops, sendStop } from "@/lib/stop-turn";
+import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
+import type { ComputerInUse } from "../../../../packages/shared/computer-use";
+import { ChatView } from "./ChatView";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const START = 1_800_000_000_000;
+const PICTURE = "data:image/jpeg;base64,AAAA";
+const instances = [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo];
+
+let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, using: ComputerInUse | null;
+let look: (seen: boolean) => void;
+beforeEach(() => {
+  vi.useFakeTimers({ now: START + 100 });
+  setLocale("en");
+  forgetStops();
+  sent = []; pictures = 0; using = null;
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
+    observe(element: Element) {
+      if (!element.hasAttribute("data-computer-card")) return;
+      look = (seen) => this.tell([{ isIntersecting: seen }]);
+      look(true);
+    }
+    unobserve() {}
+    disconnect() {}
+  });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path.includes("/computer-use/picture")) { pictures += 1; return Response.json({ picture: PICTURE }); }
+    if (path.includes("/computer-use?")) return Response.json({ using });
+    if (path === "/api/devices") return Response.json({ tailnet: true, devices: [] });
+    return Response.json({});
+  });
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const ask: Message = { id: "u1", role: "user", kind: "text", text: "Fill in the sheet", at: START };
+const step = (id: string, at: number, tool: Partial<NonNullable<Message["tool"]>>): Message =>
+  ({ id, role: "bot", kind: "activity", at: START + at, tool: { name: "mcp__browser__agent_browser_open", itemId: id, input: '{"url":"https://example.com"}', ...tool } });
+const question = (answer?: "chat"): Message => ({
+  id: "q1", role: "bot", kind: "options", at: START + 20,
+  card: {
+    title: "Scout wants to use Workshop", subtitle: "It sees the screen.", options: ["Allow for this chat", "Deny"], requestId: "r1", requestType: "permission", tool: "use_your_computer",
+    computer: { deviceId: "d1", name: "Workshop", ...(answer ? { answer } : {}) }, ...(answer ? { answered: "allow" } : {}),
+  },
+});
+
+const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+async function draw(messages: Message[], how: Partial<Bot> = {}) {
+  const bot = {
+    id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
+    busy: true, activity: "working", turnStartedAt: START, messages: [ask, ...messages], modelSelection: { instanceId: "test", model: "m" }, ...how,
+  } as Bot;
+  bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask" }];
+  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };
+  const dispatch = (action: Action) => { sent.push(action); };
+  const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
+  await pass(50);
+}
+
+const card = () => [...container.querySelectorAll<HTMLElement>("[data-computer-card]")].find((one) => !one.closest('[aria-hidden="true"]')) ?? null;
+const pill = () => container.querySelector<HTMLElement>("[data-computer-pill]");
+const stepLine = () => container.querySelector("[data-computer-step]")?.textContent;
+const composer = () => container.querySelector('[data-tour="composer"]')!;
+
+it("asks in the chat, works in the same place once allowed, and leaves the line about the answer", async () => {
+  const asking = step("s1", 10, { name: "mcp__computer__desktop_act" });
+  await draw([asking, question()]);
+  await pass(6_000);
+  expect(card()).toBeNull();
+  const allow = container.querySelector<HTMLElement>("[data-approval-allow]")!;
+  expect(allow.closest("[data-mid]")?.getAttribute("data-mid")).toBe("q1");
+  expect(container.querySelectorAll("[data-approval-allow]")).toHaveLength(1);
+  expect(allow.compareDocumentPosition(composer()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await draw([asking, question("chat")]);
+  expect(card()?.closest("[data-mid]")?.getAttribute("data-mid")).toBe("q1");
+  expect(card()?.textContent).toContain("Using Workshop");
+  expect(container.querySelector("[data-approval-allow]")).toBeNull();
+
+  await draw([{ ...asking, tool: { ...asking.tool!, ok: true, ms: 100 } }, question("chat")], { busy: false, activity: "idle" });
+  expect(card()).toBeNull();
+  expect(container.textContent).toContain("Scout may use Workshop in this chat");
+});
+
+it("shows a bot's own browser only once the work has taken five seconds", async () => {
+  await draw([step("s1", 100, { ok: true, ms: 900 })]);
+  await pass(8_000);
+  expect(card()).toBeNull();
+  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, {})]);
+  expect(card()?.textContent).toContain("Using its browser");
+  await draw([step("s1", 100, { ok: true, ms: 900 }), step("s2", 8_200, { ok: true, ms: 300 })], { busy: false, activity: "idle" });
+  expect(card()).toBeNull();
+});
+
+it("takes a picture after a step, five seconds apart at most, and none while the bot waits or the card is out of sight", async () => {
+  const done = (id: string, at: number) => step(id, at, { ok: true, ms: 6_000 });
+  await pass(7_000);
+  await draw([done("s1", 100)]);
+  expect(pictures).toBe(1);
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
+  await pass(20_000);
+  expect(pictures).toBe(1);
+  await draw([done("s1", 100), done("s2", 7_000)]);
+  expect(pictures).toBe(2);
+  await draw([done("s1", 100), done("s2", 7_000), done("s3", 8_000)]);
+  expect(pictures).toBe(2);
+  await pass(5_000);
+  expect(pictures).toBe(3);
+
+  await draw([done("s1", 100), done("s2", 7_000), done("s3", 8_000), done("s4", 9_000)], { activity: "waiting-on-you" });
+  await pass(10_000);
+  expect(stepLine()).toBe("Waiting for you");
+  expect(pictures).toBe(3);
+  act(() => look(false));
+  await draw([done("s1", 100), done("s2", 7_000), done("s3", 8_000), done("s4", 9_000)]);
+  await pass(10_000);
+  expect(pictures).toBe(3);
+});
+
+it("says it above the message box while the card is out of sight, with the same Stop", async () => {
+  const work = [step("s1", 100, {})];
+  await draw(work);
+  await pass(6_000);
+  expect([card() !== null, pill()]).toEqual([true, null]);
+  act(() => look(false));
+  expect(pill()?.textContent).toContain("Using its browser");
+  act(() => [...pill()!.querySelectorAll("button")].at(-1)!.click());
+  act(() => look(true));
+  act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
+  const stops = sent.filter((action) => action.type === "interrupt");
+  expect(stops).toEqual([expect.objectContaining({ botId: "scout", threadId: "t" }), expect.objectContaining({ botId: "scout", threadId: "t" })]);
+});
+
+it("says while it stops, and when it could not, until the next step", async () => {
+  const work = [step("s1", 100, {})];
+  await draw(work);
+  await pass(6_000);
+  act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
+  let refuse = (_error: Error) => {};
+  const stop = sent.find((action) => action.type === "interrupt")!;
+  act(() => sendStop(() => new Promise((_done, fail) => { refuse = fail; }), stop, () => {}));
+  expect(stepLine()).toBe("Stopping…");
+  await act(async () => { refuse(new Error("offline")); });
+  expect(stepLine()).toBe("Couldn't stop");
+  await draw([step("s1", 100, { ok: true, ms: 7_000 }), step("s2", 7_200, {})]);
+  expect(stepLine()).not.toBe("Couldn't stop");
+});
+
+it("keeps standing while the login form waits, through the turn that ends there and the one that goes on", async () => {
+  const opened = step("s1", 100, { ok: true, ms: 6_000 });
+  const form = (state: object): Message => ({ id: "f1", role: "bot", kind: "secret", at: START + 6_200, secret: { target: "customSecret", label: "books.example.test", description: "", placeholder: "", helpUrl: "", requestKey: "k", ...state } });
+  await pass(7_000);
+  await draw([opened]);
+  expect(stepLine()).not.toBe("Waiting for you");
+  await draw([opened, form({})], { busy: false, activity: "idle", turnStartedAt: undefined });
+  await pass(60_000);
+  expect([card() !== null, stepLine()]).toEqual([true, "Waiting for you"]);
+  const shown = card();
+  await draw([opened, form({ provided: true, resumed: true })], { busy: false, activity: "idle", turnStartedAt: undefined });
+  await draw([opened, form({ provided: true, resumed: true })], { turnStartedAt: START + 67_300 });
+  await pass(5_000);
+  expect(card()).toBe(shown);
+  expect(stepLine()).not.toBe("Waiting for you");
+  await draw([opened, form({ provided: true, resumed: true })], { busy: false, activity: "idle", turnStartedAt: undefined });
+  expect(card()).toBeNull();
+});

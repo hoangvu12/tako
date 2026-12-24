@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, powerMonitor } from "electron";
+import { app, nativeImage, powerMonitor } from "electron";
 
 import { COMPUTER_USE_STOPPED } from "../desktop-commands.mjs";
 import { showInUseBar } from "./bar.mjs";
@@ -13,6 +13,8 @@ const AGENT_DESKTOP = program("agent-desktop");
 const canShowAndStopBots = process.platform === "win32" && existsSync(STOP_GUARD) && existsSync(AGENT_DESKTOP);
 
 export const agentDesktopEnv = canShowAndStopBots ? { DUSK_AGENT_DESKTOP_PATH: AGENT_DESKTOP } : {};
+
+const CARD_PICTURE = { width: 352, jpegQuality: 70 };
 
 const isLocked = () => powerMonitor.getSystemIdleState(1) === "locked";
 
@@ -78,6 +80,7 @@ function createComputerUse({ prefs, server, log }) {
       stop("app-closed");
     },
     state: () => ({ unavailable: isLocked() ? "locked" : null }),
+    "small-picture": ({ picture }) => ({ jpeg: nativeImage.createFromBuffer(Buffer.from(picture, "base64")).resize({ width: CARD_PICTURE.width }).toJPEG(CARD_PICTURE.jpegQuality).toString("base64") }),
     "default-browser": () => app.getApplicationInfoForProtocol("https://").then(({ path: program }) => ({ program }), () => ({ program: null })),
     async begin({ call, chat, turn, bot, real }) {
       await lastGuardGone;
@@ -115,6 +118,6 @@ function createComputerUse({ prefs, server, log }) {
 export function addComputerUse(commands, deps) {
   let computerUse = null;
   const ready = () => (computerUse ??= createComputerUse(deps));
-  if (canShowAndStopBots) for (const action of ["state", "default-browser", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
+  if (canShowAndStopBots) for (const action of ["state", "small-picture", "default-browser", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
   return { serverExited: () => computerUse?.serverExited(), appQuits: () => computerUse?.stopBeforeServerEnds() };
 }

@@ -7,6 +7,7 @@ type Missing = Extract<ComputerUnavailable, "no-app" | "unsupported">;
 
 const begun = z.union([z.enum(["go", "busy", "locked"]), z.strictObject({ stopped: z.enum(COMPUTER_STOPS) })]);
 const appState = z.object({ unavailable: z.enum(["locked", "unsupported"]).nullable() });
+const smallPicture = z.object({ jpeg: z.string() });
 const defaultBrowser = z.object({ program: z.string().nullable() });
 
 export interface AppCall {
@@ -44,6 +45,10 @@ export function computerApp(app: Pick<DesktopApp, "ask" | "offers" | "onComputer
     },
     async unavailable(): Promise<z.infer<typeof appState>["unavailable"] | Missing> {
       return missing() ?? (await ask("state", {}, appState)).unavailable;
+    },
+    /** A PNG or JPEG in base64, as a JPEG of the size the chat's card shows. */
+    async smallPicture(picture: string): Promise<string> {
+      return (await ask("small-picture", { picture }, smallPicture)).jpeg;
     },
     /** The program Windows opens links with. */
     async defaultBrowser(): Promise<string | null> {

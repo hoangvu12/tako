@@ -33,6 +33,7 @@ function studioPc(answers: ComputerAnswer[]) {
         if (!reachable) throw new Error("Studio PC did not answer.");
         may = said;
       },
+      picture: async () => null,
       turnOver: (deviceId, turn) => { over.push([deviceId, turn]); },
     },
     nameOf: () => "Studio PC",

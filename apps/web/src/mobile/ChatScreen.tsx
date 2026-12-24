@@ -64,7 +64,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   }, [glass]);
   return (
     <div ref={chatRef} data-mobile-chat className="relative flex h-full flex-col">
-      <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>
+      <OnBotDevice of={bot}><ChatView bot={bot} onComputer={() => onComputer(Boolean(using))} /></OnBotDevice>
       <div aria-hidden className="m-edge-top z-[29] h-[calc(var(--m-safe-top)+16px)]" />
       <nav
         aria-label={t("mobile.chat.nav", { name })}

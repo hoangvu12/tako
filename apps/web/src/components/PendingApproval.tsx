@@ -65,6 +65,12 @@ export function pendingApprovals(messages: Message[]): Pending[] {
   return messages.flatMap((message) => (message.card?.waits ? [] : openApproval(message) ?? []));
 }
 
+/** Where a chat asks: above the message box, except for a computer, whose question the working card takes the place of. */
+export function approvalsByPlace(messages: Message[]): { docked: Pending[]; inChat: Pending | undefined } {
+  const asks = pendingApprovals(messages);
+  return { docked: asks.filter(({ message }) => !message.card?.computer), inChat: asks.find(({ message }) => message.card?.computer) };
+}
+
 export function openApproval(m: Message): Pending | undefined {
   return isOpen(m) ? {
       message: m,

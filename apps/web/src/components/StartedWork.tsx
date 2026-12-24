@@ -137,32 +137,35 @@ export function StartedWorkCard({ threadId, botId, joined }: { threadId: string;
 
 const PAIR_GAP = 8;
 const JUMP_WIDTH = 32;
-const PILL_PART = "flex h-7 items-center rounded-full outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-focus";
+export const PILL_PART = "flex h-7 items-center rounded-full outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-focus";
+export const PILL = "chat-jump pointer-events-auto flex h-8 items-center gap-0.5 whitespace-nowrap rounded-full bg-composer p-0.5 text-[13px] text-ink shadow-[0_1px_3px_rgb(28_28_28/0.12)]";
 
-export function StartedWorkPill({ threadId, jump, jumpShown }: { threadId: string; jump: ReactNode; jumpShown: boolean }) {
+export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadId: string; beside?: ReactNode; jump: ReactNode; jumpShown: boolean }) {
   const panel = usePanel(threadId);
   const played = useStripMotion();
   const [pillRef, pillWidth] = useSize<HTMLDivElement>("offsetWidth");
   const shown = useMarked(cardMounted, threadId) && panel.tabs.length > 0 && !panel.shown;
-  const paired = shown && jumpShown;
+  const paired = (shown || Boolean(beside)) && jumpShown;
   const glide = played.glide ?? { duration: 0 };
   return <>
     <MotionDiv className="relative z-10" initial={false} animate={{ x: paired ? -((pillWidth ?? 0) + PAIR_GAP) / 2 : 0 }} transition={glide}>{jump}</MotionDiv>
     <AnimatePresence>
-      {shown && (
+      {(shown || beside) && (
         <MotionDiv key="pill" className="relative z-10" initial={false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: played.travel(8), transition: played.leave }}>
           <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
             <MotionDiv initial={false} animate={{ x: paired ? (JUMP_WIDTH + PAIR_GAP) / 2 : 0 }} transition={glide}>
-              <div ref={pillRef} data-started-pill="" role="group" aria-label={t("startedWork.title")}
-                className="chat-jump pointer-events-auto flex h-8 items-center gap-0.5 whitespace-nowrap rounded-full bg-composer p-0.5 text-[13px] text-ink shadow-[0_1px_3px_rgb(28_28_28/0.12)]">
-                {panel.tabs.map((tab) => (
-                  <button key={tab} type="button" aria-expanded="false" onClick={() => open(threadId, tab)} className={cn(PILL_PART, "px-2")}>
-                    <TabLabel tab={tab} running={panel.running[tab]} named={panel.tabs.length === 1} />
+              <div ref={pillRef} className="flex items-center gap-2">
+                {beside}
+                {shown && <div data-started-pill="" role="group" aria-label={t("startedWork.title")} className={PILL}>
+                  {panel.tabs.map((tab) => (
+                    <button key={tab} type="button" aria-expanded="false" onClick={() => open(threadId, tab)} className={cn(PILL_PART, "px-2")}>
+                      <TabLabel tab={tab} running={panel.running[tab]} named={panel.tabs.length === 1 && !beside} />
+                    </button>
+                  ))}
+                  <button type="button" aria-label={t("usage.page.more")} aria-expanded="false" onClick={() => open(threadId, panel.tab ?? "agents")} className={cn(PILL_PART, "w-7 justify-center text-ink-tertiary")}>
+                    <ChevronUp size={ICON} aria-hidden="true" />
                   </button>
-                ))}
-                <button type="button" aria-label={t("usage.page.more")} aria-expanded="false" onClick={() => open(threadId, panel.tab ?? "agents")} className={cn(PILL_PART, "w-7 justify-center text-ink-tertiary")}>
-                  <ChevronUp size={ICON} aria-hidden="true" />
-                </button>
+                </div>}
               </div>
             </MotionDiv>
           </div>

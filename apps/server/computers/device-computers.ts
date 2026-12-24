@@ -24,11 +24,13 @@ export interface DeviceControl {
   allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
   view(deviceId: string): Promise<ComputerUseView>;
   change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
+  /** What the bot last worked in there, as a small JPEG in base64; null while there is nothing to show. */
+  picture(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn" | "bot">): Promise<string | null>;
   turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn"> & { stopped: boolean }): void;
 }
 
 export interface DeviceComputersDeps {
-  control: Pick<DeviceControl, "call" | "allow" | "turnOver">;
+  control: Pick<DeviceControl, "call" | "allow" | "picture" | "turnOver">;
   nameOf(deviceId: string): string;
   bot(botId: string): DeviceCall["bot"];
   /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
@@ -167,6 +169,12 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     inUse(threadId: string): ComputerInUse | null {
       const entry = open.get(threadId);
       return entry?.watch ? { ...entry.computer, watch: entry.watch } : null;
+    },
+    async picture(threadId: string): Promise<string | null> {
+      const entry = open.get(threadId);
+      if (!entry?.watch) return null;
+      const { turn, computer } = entry;
+      return deps.control.picture(computer.deviceId, { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId) });
     },
     close(turn: Pick<ComputerTurn, "threadId" | "generation">): void {
       const entry = of(turn);

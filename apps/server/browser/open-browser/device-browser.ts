@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, inRunningBrowser, prepareBrowserSessionState } from "../../browser-engine.ts";
 import { BrowserLive } from "../../browser-live.ts";
-import { relayCommand, relayDevTools, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
+import { relayCommand, relayDevTools, relayFrame, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
 import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
@@ -292,6 +292,12 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
         if (error instanceof NothingRan) return inWords(error.message);
         throw error;
       }
+    },
+    async picture(chat) {
+      const work = works.get(sessionOf(chat));
+      if (!work) throw new Error(NOT_THERE);
+      const { spec } = await work.engine;
+      return (await runtime.previewFrame(work.session, () => relayFrame(spec, work.session))).png;
     },
     async done(chat, { stopped }) {
       notSetUp.delete(chat);

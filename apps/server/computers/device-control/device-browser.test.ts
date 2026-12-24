@@ -42,6 +42,7 @@ function appThatShowsBots(told: unknown[], stoppedOnBar: string[]) {
     told.push("end");
     leaveDesk();
   });
+  commands.add("computer-use/small-picture", ({ picture }) => ({ jpeg: `small ${picture}` }));
   commands.add("computer-use/done", ({ chat }) => { told.push({ done: chat }); });
   const heard: Array<Parameters<ParentPort["on"]>[1]> = [];
   const server = { postMessage: (data: object) => { for (const listener of heard) listener({ data }); } };
@@ -55,11 +56,23 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
     link: { id: "pc", devices: () => [], call: () => Promise.reject(new Error("only this device")), handle() {}, rawRequest: () => Promise.reject(new Error("only this device")), handleRawRequest() {} },
     app: appThatShowsBots(told, stoppedOnBar),
     agentDesktop: { command: "agent-desktop", args: [], env: {} },
-    browser: call && { setupFor, call, showsSecret, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
+    browser: call && { setupFor, call, showsSecret, picture: async (chat) => `page of ${chat}`, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
   });
   return { control, told, stoppedOnBar, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
 }
+
+describe("the picture on the chat's card", () => {
+  it("shows the page the bot is on, only to the turn that works there", async () => {
+    const { control } = device(async () => done);
+    expect(await control.picture("pc", OPEN)).toBeNull();
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    await control.call("pc", OPEN, signal);
+    expect(await control.picture("pc", { ...OPEN, turn: "turn-0" })).toBeNull();
+    expect(await control.picture("pc", { ...OPEN, chat: "taxes" })).toBeNull();
+    expect(await control.picture("pc", OPEN)).toBe("small page of letters");
+  });
+});
 
 describe("a call in the browser the person has open", () => {
   it("runs once the person allowed it, shown by the app, and lets go at the end of the turn", async () => {

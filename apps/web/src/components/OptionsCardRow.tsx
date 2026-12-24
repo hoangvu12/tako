@@ -54,7 +54,7 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
       followup={transcript.find((entry) => entry.helperFollowup)} />
   ) : isQuestionCard(m.card) ? (
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />
-  ) : m.card?.waits && openApproval(m) ? (
+  ) : (m.card?.waits || m.card?.computer) && openApproval(m) ? (
     <div className="w-full max-w-[560px]"><OpenApproval message={m} threadId={threadId} bot={asker} name={botName} /></div>
   ) : openSuggestion(m) ? (
     <SuggestedRoutineCard threadId={threadId} botName={botName} message={m} />

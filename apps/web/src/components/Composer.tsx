@@ -70,7 +70,7 @@ import { takeMarkedPictures } from "@/lib/unsent-marks";
 import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMPLE_CONTROL, slotColors } from "./composer-simple"; import { ComposerSendButton, ComposerStopButton, FollowUpKeyHint } from "./ComposerSendButton"; import { Icon } from "./Icon";
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
 import { ApprovalDock, useShownApproval } from "./ApprovalPager";
-import { pendingApprovals } from "./PendingApproval";
+import { approvalsByPlace } from "./PendingApproval";
 import { CallButton } from "./CallView";
 import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { PhoneMicGhost, PhonePlus } from "./PhonePlus";
@@ -170,7 +170,7 @@ export const Composer = memo(function Composer({
   const steerInstanceId = bot?.modelSelection.instanceId;
   const canSteer =
     state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities?.queueing === true;
-  const shownApproval = useShownApproval(pendingApprovals(bot ? visibleMessages(bot) : []), threadId, bot?.id), approval = shownApproval.shown;
+  const asks = approvalsByPlace(bot ? visibleMessages(bot) : []), shownApproval = useShownApproval(asks.docked, threadId, bot?.id), approval = shownApproval.shown;
   const blocking = Boolean(approval);
   const approvalBot = state.bots.find((one) => one.id === approval?.message.inbox?.from.botId) ?? bot;
   const busyName = bot?.name ?? t("composer.busy.theBot");
@@ -184,7 +184,7 @@ export const Composer = memo(function Composer({
   const unsentUpload = attachments.some((attachment) => attachment.kind !== "paste" && attachment.uploading);
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { noteInput, allows: typedYesAllows } = useTypedYes({ pending: approval, threadId, botId: bot?.id, draftId, text });
+  const { noteInput, allows: typedYesAllows } = useTypedYes({ pending: approval ?? asks.inChat, threadId, botId: bot?.id, draftId, text });
   const editText = useCallback(
     (next: string) => {
       markDraftEdited(draftId);
