@@ -16,6 +16,7 @@ import { PanelShareMenu } from "../bot-panel/PanelShareMenu";
 import { RIGHT_SIDE_ID } from "../bot-panel/side-panel";
 import { roundButtonCls } from "../ListRows";
 import { OnBotDevice } from "../OnBotDevice";
+import { BotTab } from "./BotTab";
 import { NewPage } from "./NewPage";
 import { kindOf, tabId, type SideTab } from "./tab-kinds";
 import { useCloseTab } from "./use-close-tab";
@@ -26,7 +27,7 @@ export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefin
   const front = frontTab(side, chatId);
   const tabs = loading ? [] : openTabs(side, chatId).filter((tab) => bot || tab.kind !== "bot");
   const expanded = sideExpanded(side, chatId);
-  const Draw = front && kindOf(front).Draw;
+  const Draw = front && front.kind !== "bot" ? kindOf(front).Draw : undefined;
   useEffect(() => {
     if (!expanded) return;
     const onKey = (event: KeyboardEvent) => {
@@ -43,7 +44,7 @@ export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefin
     <aside id={RIGHT_SIDE_ID} aria-label={t("side.label")} className="flex h-full w-full min-w-0 flex-col bg-app text-ink">
       <Strip tabs={tabs} front={front} bot={bot} loading={loading} chatId={chatId} expanded={expanded} />
       <div role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1">
-        {front?.kind === "bot" && !bot ? <PanelPlaceholder />
+        {front?.kind === "bot" ? bot ? <BotTab bot={bot} /> : <PanelPlaceholder />
           : front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot} /> : bot && <NewPage bot={bot} />}
       </div>
     </aside>
