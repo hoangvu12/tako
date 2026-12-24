@@ -44,7 +44,6 @@ export const BOTS: readonly Action[] = [
   action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes", { voice: z.string().optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { risk: "everyday" }),
   action("bot.set-notifications", "PATCH /api/bots/:id", "Turn a bot's notifications on or off", { notifications: z.boolean() }, { risk: "everyday" }),
   action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: z.unknown(), keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { risk: "everyday", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
-  action("bot.set-model-route", "PATCH /api/bots/:id/model", "Change a bot's default model through the model route", { modelSelection: z.unknown() }, { risk: "everyday" }),
   action("bot.set-fallback", "PATCH /api/bots/:id", "Set a bot's backup AIs", { fallback: z.unknown() }, { risk: "everyday" }),
   action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(LIMIT_MODES) }, { risk: "everyday" }),
   action("bot.set-helper-model", "PATCH /api/bots/:id", "Turn a bot's helper model on or off", { helperModel: z.unknown() }, { risk: "everyday" }),

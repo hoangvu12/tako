@@ -1,6 +1,7 @@
 import { action, answers, each, no, person, tool } from "./answers.ts";
 
 export const API_ANSWERS = answers(
+  [action("bot.set-model"), [String.raw`PATCH /api/bots/([\w-]+)/model`]],
   [action("storage.clean-chat"), [String.raw`ANY /api/storage/bot-files/([\w-]+)/([\w-]+)`]],
   [person({ spot: "phone-notifications" }, "the test is for the phone in the person's hand"), ["POST /api/mobile/push/test"]],
   [no("a developer tool; the installed app has no button for it"), ["POST /api/start-fresh"]],

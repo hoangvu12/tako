@@ -79,7 +79,6 @@ export const ACTION_LABELS = {
   "bot.set-voice": ["botPanel.ui.voiceTitle", "voice.readReplies", "voice.notes"],
   "bot.set-notifications": { noControl: "the page with a bot's own notifications is no longer opened" },
   "bot.set-model": [["botPanel.page.model", "model.choose"], "botSettings.simple.thinking"],
-  "bot.set-model-route": { noControl: "the app changes the model through bot.set-model" },
   "bot.set-fallback": ["botPanel.ui.modelFallbackAdd", "botPanel.backups.title", "botPanel.backups.useAutomatic"],
   "bot.set-limit-mode": ["botPanel.limitMode.title"],
   "bot.set-helper-model": { noControl: "no screen has this switch" },
