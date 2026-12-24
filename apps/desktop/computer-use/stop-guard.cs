@@ -51,6 +51,7 @@ static class StopGuard {
   static readonly Dictionary<int, Point> PressedAt = new Dictionary<int, Point>();
   static readonly Stopwatch SincePerson = Stopwatch.StartNew();
   static readonly ManualResetEvent Stopped = new ManualResetEvent(false);
+  static readonly ManualResetEvent StopIsTold = new ManualResetEvent(false);
   static readonly AutoResetEvent Arrived = new AutoResetEvent(false);
   static Rectangle bar;
   static string stoppedBy;
@@ -280,6 +281,7 @@ static class StopGuard {
   }
   static void End(string call, bool stays) {
     if (stoppedBy == null && callAtDesk == call) LeaveDesk(stays);
+    if (stoppedBy != null) StopIsTold.WaitOne();
     lock (Gate) OpenCalls.Remove(call);
     Say("ended " + call);
   }
@@ -315,6 +317,7 @@ static class StopGuard {
     lock (Gate) blocksSentInput = false;
     if (!hasPersonPickedWindow) GiveBack();
     Say("over " + stoppedBy);
+    StopIsTold.Set();
     for (Stopwatch staying = Stopwatch.StartNew(); staying.ElapsedMilliseconds < StaysWithinMs; Thread.Sleep(20)) {
       lock (Gate) if (OpenCalls.Count + Swallowed.Count == 0) break;
       EndPrograms();
