@@ -66,7 +66,7 @@ afterEach(() => {
 describe("with threads hidden", () => {
   it("opens the next bot after archiving the one on screen, and the archived one again on Undo", async () => {
     state = { ...initialState, connected: true, hydrated: true, bots: [left("scout"), left("atlas")], selectedId: "scout", activeView: "chat" };
-    view = () => createElement(Sidebar, { open: true, onClose: () => {} });
+    view = () => createElement(Sidebar, { beside: 300, open: true, onClose: () => {} });
     draw();
 
     const row = document.querySelector<HTMLElement>('[data-sidebar-bot-row="scout"]')!;

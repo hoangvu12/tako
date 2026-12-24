@@ -64,7 +64,7 @@ function nodes(value: ReactNode): ReactElement<Props>[] {
 }
 function render() {
   fixture.index = 0;
-  const root = Sidebar({ open: false, onClose: () => {} }) as ReactElement<Props>;
+  const root = Sidebar({ beside: 300, open: false, onClose: () => {} }) as ReactElement<Props>;
   return [root, ...nodes(root.props.children)];
 }
 const rows = () => render().filter((node) => node.type === BotListItem).map((node) => node.props as unknown as RowProps);

@@ -52,7 +52,7 @@ function dispatch(action: Action) {
 }
 function draw() {
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  act(() => root.render(createElement(BotEditorStore, { value, children: createElement(Sidebar, { open: true, onClose: () => {} }) })));
+  act(() => root.render(createElement(BotEditorStore, { value, children: createElement(Sidebar, { beside: 300, open: true, onClose: () => {} }) })));
 }
 function change(next: (bots: Bot[]) => Bot[]) {
   state = { ...state, bots: next(state.bots) };

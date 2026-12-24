@@ -13,6 +13,7 @@
 //   server frame, long tasks, server frames and file writes, on a React profiling build of the same app.
 // big: a seeded workspace (bots, threads, one long conversation): start-up routes, page load, scrolling, memory,
 //   thread switch and read-marker writes, and a streamed reply there.
+// interactions: frame work, missed intervals and React renders while dragging all three edges, navigating and chatting.
 // routines: routines.json with a full run history: its route, and the bytes one run rewrites.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream } from "node:fs";
