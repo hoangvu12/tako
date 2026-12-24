@@ -55,7 +55,7 @@ export function computerEngineMoveText(
         " Choose a model that can use a desktop, or set Works on to Auto."
     : move.noComputer === "pin"
       ? `${noComputer} ${botName} can't reply here while this conversation is pinned to its cloud desktop.` +
-        " Choose a model that can use a desktop, or clear this conversation's place in the composer."
+        " Choose a model that can use a desktop, or start a new conversation."
     : "";
   const ask = !move.askNow ? ""
     : move.scope === "bot-only" ? ` ${botName}'s permissions are now Ask, but this conversation's stay as they were.`

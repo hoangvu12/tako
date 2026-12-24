@@ -74,8 +74,8 @@ vi.mock("./ModelPicker", async (importOriginal) => ({
   ModelPicker: (props: Record<string, unknown>) => createElement("div", { "data-stub-model-picker": true, "data-thread": props.threadId, "data-contained": props.contained }),
   ModelVariantRow: () => createElement("div", { "data-stub-variants": true }),
 }));
-vi.mock("./PlaceChip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./PlaceChip")>()),
+vi.mock("@/lib/use-place-views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/use-place-views")>()),
   usePlaceViews: () => Object.fromEntries(Object.entries(fixture.places).map(([place, [offered, reachable, short]]) =>
     [place, { offered, reachable, view: { state: reachable ? "ready" : "blocked", params: {}, short, line: `${short}.`, action: null } }])),
 }));

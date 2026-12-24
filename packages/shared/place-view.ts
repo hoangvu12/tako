@@ -197,7 +197,7 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   "turn-on-browser": "Turn on the built-in browser in the bot's settings.",
   "open-team-map": "Open Team map to manage it.",
   "open-vm-settings": "Check it in Settings → Computer.",
-  "clear-pin": "Clear this conversation's place in the composer to continue.",
+  "clear-pin": "Start a new conversation to continue.",
   "change-routine": "Change where this routine runs.",
   "open-computer-panel": "Check it in its Computer tab.",
 };
@@ -377,8 +377,7 @@ export function placeViewOf(state: PlaceState, params: PlaceParams, context: Pla
     action = null;
     line = `${line} ${translate("place.askAdmin")}`;
   }
-  // Simple mode has no composer chip, so a pin's way back is the grid's
-  // choice, by the grid's own name for it.
+  // In simple mode a pin's way back is the grid's choice, by the grid's own name for it.
   const label = !action ? null
     : action === "clear-pin" && context.mode === "simple" && context.worksOnLabel
       ? translate("place.action.usePlace", { place: context.worksOnLabel })

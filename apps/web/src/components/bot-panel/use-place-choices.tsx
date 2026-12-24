@@ -4,10 +4,10 @@ import { t } from "@/lib/i18n";
 import type { Place } from "@/lib/place";
 import { useOtherDevice } from "@/lib/other-device";
 import { placeHasIssue } from "@/lib/place-view";
+import { usePlaceViews } from "@/lib/use-place-views";
 import { useStore, type Bot } from "@/state/store";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
-import { usePlaceViews } from "../PlaceChip";
 import type { BotPatch, useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;

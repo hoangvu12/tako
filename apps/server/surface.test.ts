@@ -391,7 +391,7 @@ describe("placeUnavailable", () => {
     const cause = (source: "works-on" | "pin" | "auto-pin" | "routine") =>
       placeUnavailable("cloud", { state: "cc-no-start", params: { bot: "Scout" }, source }).message;
     expect(cause("works-on")).toBe("Scout's cloud desktop didn't start. Try again.");
-    expect(cause("pin")).toBe("Scout's cloud desktop didn't start. Clear this conversation's place in the composer to continue.");
+    expect(cause("pin")).toBe("Scout's cloud desktop didn't start. Start a new conversation to continue.");
     expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. This conversation is back on auto. Send your message again.");
     expect(cause("routine")).toBe("Scout's cloud desktop didn't start. Change where this routine runs.");
     expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: "The private desktop isn't ready." }, source: "works-on" }))

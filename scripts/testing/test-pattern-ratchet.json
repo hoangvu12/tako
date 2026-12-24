@@ -285,8 +285,6 @@
   "apps/web/src/components/OpenAiCompatServers.test.ts": {"fake": 4, "spy": 8},
   "apps/web/src/components/PendingApproval.command-allowlist.test.ts": {"markup": 2, "fake": 2},
   "apps/web/src/components/PhoneSetupFlow.onDemand.test.ts": {"fake": 1},
-  "apps/web/src/components/PlaceChip.dom.test.ts": {"fake": 3},
-  "apps/web/src/components/PlaceChip.test.ts": {"markup": 1, "fake": 3},
   "apps/web/src/components/PlaceLookCard.test.ts": {"fake": 5},
   "apps/web/src/components/PlacePicture.test.ts": {"fake": 1},
   "apps/web/src/components/PlaceSetup.dom.test.ts": {"markup": 4, "fake": 3},
