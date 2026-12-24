@@ -3,18 +3,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Rebuilds scripts/testing/vitest-shard-weights.json, the per-file seconds
-// scripts/testing/duration-sequencer.ts balances the CI shards with, one table
-// per platform:
-//
-//   node scripts/testing/update-shard-weights.mjs --run <nightly.yml run id> [--run <id> ...]
-//   node scripts/testing/update-shard-weights.mjs [--platform linux|win32|darwin] <vitest log or --reporter=json file> ...
-//
-// --run reads a nightly run's vitest logs through `gh` into the Linux table. A
-// file's weight is its median across the inputs in whole seconds, at least one.
-// Every file over five seconds is kept, and every e2e file, so that only a
-// genuinely new e2e file falls back to the sequencer's e2e default. Deleted files are dropped, and a platform no input sampled keeps
-// its table.
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUTPUT = "scripts/testing/vitest-shard-weights.json";
 const HEAVY_SECONDS = 5;
@@ -60,8 +48,7 @@ export function buildWeights(samples, exists) {
 export const RUNNER_PLATFORMS = { "ubuntu-latest": "linux", "windows-latest": "win32", "macos-latest": "darwin" };
 const VITEST_JOB = /^vitest \(shard \d+\/\d+\)$/;
 
-/** A nightly run's vitest shards together: every Linux file once. */
-function runSample(id) {
+function nightlyLinuxSample(id) {
   const gh = (...args) => execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const shards = JSON.parse(gh("run", "view", id, "--json", "jobs")).jobs.filter((job) => VITEST_JOB.test(job.name));
   if (shards.length === 0) throw new Error(`run ${id} has no vitest jobs`);
@@ -88,7 +75,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const samples = { linux: [], win32: [], darwin: [] };
   let platform = Object.hasOwn(samples, process.platform) ? process.platform : "linux";
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--run") samples.linux.push(runSample(args[++i]));
+    if (args[i] === "--run") samples.linux.push(nightlyLinuxSample(args[++i]));
     else if (args[i] === "--platform") platform = Object.hasOwn(samples, args[++i]) ? args[i] : usage();
     else samples[platform].push((args[i].endsWith(".json") ? parseVitestJson : parseVitestLog)(readFileSync(args[i], "utf8")));
   }
