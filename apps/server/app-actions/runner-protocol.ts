@@ -34,7 +34,7 @@ export type RunnerRequest =
   | ({ do: "event" } & EventStep)
   | ({ do: "run"; raw: boolean; files: WireFile[] } & InAction);
 
-export interface OffLimits { closedPorts: number[]; atNetworks: [address: string, prefixLength: number][] }
+export interface OffLimits { closedPorts: number[] | "all"; atNetworks: [address: string, prefixLength: number][] }
 
 export type RunnerInput = RunnerRequest & { offLimits: OffLimits[] };
 

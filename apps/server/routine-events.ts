@@ -265,13 +265,15 @@ export function createRoutineEvents(deps: RoutineEventsDeps) {
   async function arrived(token: string, { method, headers, query, body }: SentRequest): Promise<EventReply> {
     const [routineId, before] = [...known].find(([, kept]) => kept.signedUp?.token === token) ?? [];
     if (!routineId || !before) throw new DeviceLinkError(410, "No automation listens there.");
-    if (before.queue.length >= QUEUE_MAX) throw new DeviceLinkError(429, "Too much is waiting for this automation.");
+    const refuseBeyond = (count: number) => { if (count > QUEUE_MAX) throw new DeviceLinkError(429, "Too much is waiting for this automation."); };
+    refuseBeyond(before.queue.length + 1);
     const { botId, event, address } = before.signedUp!;
     const sent = { method, headers, queryParams: query, rawBody: body, body: bodyOf(body, headers["content-type"]) };
     const read = await arrivalsLane(() => deps.runEvent(botId, event, { step: "read", memory: before.memory, address, sent }, AbortSignal.timeout(TIME_LIMIT_MS)));
     const kept = keptFor(routineId);
     if (kept?.signedUp?.token !== token) throw new DeviceLinkError(410, "No automation listens there.");
     const items = read.reply || !deps.routine(routineId)?.enabled ? [] : read.items.filter((item) => passes(item, event.filter));
+    refuseBeyond(kept.queue.length + items.length);
     keep(routineId, { ...kept, signedUp: { ...kept.signedUp, scriptBehind: true }, memory: { ...kept.memory, ...read.memory }, queue: [...kept.queue, ...items.map((item) => ({ at: now(), item }))] });
     if (items.length) deps.wake(routineId);
     return read.reply ?? { status: 200 };

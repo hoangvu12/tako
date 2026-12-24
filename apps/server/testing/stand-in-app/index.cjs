@@ -60,9 +60,10 @@ const event = (name, displayName, type, props, more) => ({ name, displayName, de
 const newest = (notes) => Math.max(0, ...notes.map((note) => Number(note.id)));
 
 const events = [
-  event("new_note", "New Note", "POLLING", { word: text("Word", false) }, {
+  event("new_note", "New Note", "POLLING", { word: text("Word", false), feed: text("Feed", false) }, {
     onEnable: async ({ auth, store }) => { await store.put("newest", newest(await call(auth, "GET", "/notes"))); },
     run: async ({ auth, store, propsValue }) => {
+      if (propsValue.feed) return [await (await fetch(propsValue.feed)).json()];
       const notes = await call(auth, "GET", "/notes"), last = await store.get("newest") ?? 0;
       await store.put("newest", newest(notes));
       return notes.filter((note) => Number(note.id) > last && note.text.includes(propsValue.word ?? ""));
@@ -72,7 +73,8 @@ const events = [
     onEnable: async ({ auth, store, webhookUrl }) => { await store.put("hook", (await call(auth, "POST", "/hooks", { url: webhookUrl })).id); },
     onDisable: async ({ auth, store }) => { await call(auth, "DELETE", `/hooks/${await store.get("hook")}`); },
     handshakeConfiguration: { strategy: "QUERY_PRESENT", paramName: "challenge" },
-    onHandshake: async ({ payload }) => ({ status: 200, headers: { "content-type": "text/plain" }, body: payload.queryParams.challenge }),
+    onRenew: async ({ webhookUrl }) => { throw new Error(`There is no hook for ${webhookUrl}.`); },
+    onHandshake: async ({ payload }) => ({ status: payload.queryParams.challenge === "odd" ? 7 : 200, headers: { "content-type": "text/plain" }, body: payload.queryParams.challenge }),
     run: async ({ auth, payload }) => {
       if (payload.body.file) return [await (await fetch(FILES + payload.body.file)).json()];
       if (payload.body.fetch) return [await (await fetch(payload.body.fetch)).json()];
