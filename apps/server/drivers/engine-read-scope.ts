@@ -24,6 +24,7 @@ export interface ReadScopeInput {
   /** The turn runs in the bot box, which hides the data folder: uploads reach it through the conversation's folder. */
   boxed: boolean;
   extraReadable?: readonly string[];
+  extraReadOnly?: readonly string[];
 }
 
 export interface EngineReadScope {
@@ -31,7 +32,7 @@ export interface EngineReadScope {
   hidden: string[];
   /** Folders besides the working folder the turn reads. */
   readable: string[];
-  /** Readable but never written: the bot's standing instructions. */
+  /** Readable but never written, such as the bot's standing instructions. */
   readOnly: string[];
   /** Readable folders filled during the turn, which must exist before it starts. */
   missing: string[];
@@ -69,7 +70,7 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
     ...(input.extraReadable ?? []).map((path) => resolve(path)),
   ])];
   const readable = granted.filter((path) => !under(path, cwd));
-  const readOnly = soul ? [soul] : [];
+  const readOnly = [...(soul ? [soul] : []), ...(input.extraReadOnly ?? [])];
   const keep = [cwd, ...granted, ...readOnly, skills,
     ...(botId ? [join(dataDir, "task-workspaces", botId)] : [])];
 

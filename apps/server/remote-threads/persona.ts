@@ -6,6 +6,7 @@ import type { McpServerSpec, RemoteMcpSpec } from "../contracts.ts";
 import { onlineDevice, whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { aboutOwner } from "../memory-facts.ts";
+import { THREADS_USE, type ThreadsUse } from "../../../packages/shared/wire.ts";
 import { botScope, userScope } from "../memory-library.ts";
 import { memoryProjection, memoryRecall, memoryUpdate, type MemoryTurn } from "../memory-library-tools.ts";
 import type { WriteTrust } from "../memory-trust.ts";
@@ -43,12 +44,12 @@ const readPersona = linkRoute("remote-persona-read",
   z.object({
     name: z.string(), persona: z.string(), soul: z.string(), memory: z.string(), skills: z.array(z.object({ name: z.string(), text: z.string() })),
     mcp: z.record(z.string(), z.object({ type: z.enum(["http", "sse"]), url: z.string(), headers: z.record(z.string(), z.string()) })),
-    mcpServersOff: z.array(z.string()).default([]), apps: botApps, toolScope: remoteScope.nullable().optional(),
+    mcpServersOff: z.array(z.string()).default([]), threadsUse: z.enum(THREADS_USE).optional(), apps: botApps, toolScope: remoteScope.nullable().optional(),
   }));
 
 export type PersonaRead = Promise<z.output<typeof readPersona.output>>;
 type ReadPersona = Omit<z.output<typeof readPersona.output>, "apps" | "toolScope">;
-export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; mcp: Record<string, RemoteMcpSpec>; mcpServersOff?: string[] }
+export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; mcp: Record<string, RemoteMcpSpec>; mcpServersOff?: string[]; threadsUse?: ThreadsUse }
 
 export interface PersonasDeps {
   link: DeviceLink;
@@ -61,7 +62,7 @@ export interface PersonasDeps {
 }
 
 export const UNKNOWN_LIMITS: BotLimits = { apps: { composio: false }, toolScope: { allow: ["native:*"] } };
-const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", mcp: {} };
+const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", mcp: {}, threadsUse: "bot" };
 
 const statusOf = (result: Record<string, unknown>) => result.ok === true ? 200 : 400;
 const hostedTurn = (bot: Pick<BotRecord, "id" | "name">, trust: WriteTrust): MemoryTurn =>
@@ -118,14 +119,14 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
     return {
       name: bot.name, persona: botPersona(bot), soul: bot.soul ?? "", memory: bot.memoryEnabled === false ? "" : memoryProjection(hostedTurn(bot, { from: "person" }), { tools: true }), skills: enabled,
       mcp: Object.fromEntries(Object.entries(await mcp(bot)).filter((entry): entry is [string, RemoteMcpSpec] => "url" in entry[1])),
-      mcpServersOff: bot.mcpServersOff ?? [],
+      mcpServersOff: bot.mcpServersOff ?? [], threadsUse: bot.threadsUse,
       apps: appsOf(bot), toolScope: bot.toolScope ?? null,
     };
   });
 
-  function shown(owner: string, { name, persona, soul, memory, skills: enabled, mcp, mcpServersOff }: ReadPersona): TurnPersona {
+  function shown(owner: string, { name, persona, soul, memory, skills: enabled, mcp, mcpServersOff, threadsUse }: ReadPersona): TurnPersona {
     return {
-      name, mcp, mcpServersOff,
+      name, mcp, mcpServersOff, threadsUse,
       persona: `${persona} This thread runs on this device for you; you live on ${owner}.`,
       soul,
       memory: memory ? `${memory}\n\nYour memory lives on ${owner}: when it is offline, memory_update reports a fact as not saved, so put it in your result instead.` : "",

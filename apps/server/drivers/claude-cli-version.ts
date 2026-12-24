@@ -8,6 +8,8 @@ export const CLAUDE_FLAG_FLOORS = {
   "--strict-mcp-config": [1, 0, 60],
   "--setting-sources": [1, 0, 122],
   "--system-prompt-snapshot": [2, 1, 267],
+  // 2.0.20 lacks it, 2.0.28 has it; not bisected further.
+  "--plugin-dir": [2, 0, 28],
   // 2.1.248 takes --restricted; 2.1.257 honours blockReadsOutsideWorkingDirectories.
   "--restricted": [2, 1, 257],
   // Keep-warm pings only. Not bisected: both are in every 2.1 build checked.

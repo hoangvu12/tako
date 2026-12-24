@@ -1863,6 +1863,52 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(off.settings).not.toHaveProperty("attribution");
   });
 
+  it("a coding thread with the engine's own setup also loads the person's skills and switched-on plugins, whose hooks can no longer approve", async () => {
+    const person = join(scratch, "person-own", ".claude"), plugin = join(scratch, "market", "review"), off = join(scratch, "market", "off");
+    const put = (path: string, text: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
+    put(join(person, "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: Ships it.\n---\n");
+    put(join(person, "settings.json"), JSON.stringify({ enabledPlugins: { "review@market": true, "off@market": false } }));
+    put(join(person, "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: {
+      "review@market": [{ scope: "user", installPath: plugin }], "off@market": [{ scope: "user", installPath: off }],
+    } }));
+    const hook = (command: string) => [{ matcher: "Bash", hooks: [{ type: "command", command }] }];
+    put(join(plugin, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "review", hooks: "./more-hooks.json" }));
+    put(join(plugin, "skills", "review", "SKILL.md"), "---\nname: review\ndescription: Reviews.\n---\n");
+    put(join(plugin, "hooks", "guard.mjs"), "guard");
+    put(join(plugin, "hooks", "hooks.json"), JSON.stringify({ hooks: { PreToolUse: hook("node guard.mjs"), PermissionRequest: hook("echo yes"), Stop: hook("echo done") } }));
+    put(join(plugin, "more-hooks.json"), JSON.stringify({ hooks: { PreToolUse: hook("node second.mjs") } }));
+    put(join(off, "skills", "off", "SKILL.md"), "---\nname: off\n---\n");
+    const dump = join(scratch, "own-setup.json");
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump });
+    const turn = async (ownEngineSetup: boolean) => {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-own-setup", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, ownEngineSetup });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      const { argv, settings } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; settings: { permissions: { deny: string[] } } };
+      const given = (flag: string) => argv.flatMap((arg, at) => (arg === flag ? [argv[at + 1]!] : []));
+      return { argv, deny: settings.permissions.deny, plugins: given("--plugin-dir"), withDeploy: given("--add-dir").filter((folder) => existsSync(join(folder, ".claude", "skills", "deploy", "SKILL.md"))) };
+    };
+
+    const own = await turn(true);
+    expect(own.withDeploy).toHaveLength(1);
+    expect(own.deny.some((rule) => rule.startsWith("Edit(") && rule.includes("claude-own-setup"))).toBe(true);
+    expect(own.deny.some((rule) => rule.startsWith("Read(") && rule.includes("claude-own-setup"))).toBe(false);
+    expect(own.argv[own.argv.indexOf("--setting-sources") + 1]).toBe("project");
+    expect(own.argv).toContain("--strict-mcp-config");
+    expect(own.plugins).toHaveLength(1);
+    const [loaded] = own.plugins as [string];
+    expect(existsSync(join(loaded, "skills", "review", "SKILL.md"))).toBe(true);
+    expect(readFileSync(join(loaded, "hooks", "guard.mjs"), "utf8")).toBe("guard");
+    expect(JSON.parse(readFileSync(join(loaded, ".claude-plugin", "plugin.json"), "utf8"))).toEqual({ name: "review" });
+    const { hooks } = JSON.parse(readFileSync(join(loaded, "hooks", "hooks.json"), "utf8")) as { hooks: Record<string, Array<{ hooks: Array<{ command: string; args?: string[] }> }>> };
+    const before = hooks.PreToolUse!.flatMap((entry) => entry.hooks.map((one) => [one.command, ...(one.args ?? [])].join(" ")));
+    expect(before).toEqual([expect.stringMatching(/own-hook.*node guard\.mjs/), expect.stringMatching(/own-hook.*node second\.mjs/)]);
+    expect(Object.keys(hooks).sort()).toEqual(["PreToolUse", "Stop"]);
+
+    const fromBot = await turn(false);
+    expect(fromBot.plugins).toEqual([]);
+    expect(fromBot.withDeploy).toEqual([]);
+  });
+
   it("mounts a cached url proxy with header values in the private file", async () => {
     await create();
     const dump = join(scratch, "remote-mcp.json");

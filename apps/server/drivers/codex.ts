@@ -1437,7 +1437,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId, boxed: false, extraReadable: [...botBox.readOnlyFor(cwd), ...botBox.lentFor(cwd)],
           }), effectiveConfig, botBox.enabled());
         }
-        const skillsOff = codexSkillsOff(env, turn.projectSkills);
+        const skillsOff = codexSkillsOff(env, turn);
         const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config } });
         // Codex's `never` means "do not ask to escalate", not "grant every requested permission":
         // only Full may synthesize approvals.

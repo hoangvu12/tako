@@ -15,6 +15,7 @@ import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, lentBotFo
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
+import { claudeOwnSetup } from "./claude-own-setup.ts";
 import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts"; import { turnScratchFolder } from "../scratch-folders.ts";
@@ -1023,9 +1024,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
+      // Never for a guest: --restricted leaves project settings out, and a hook is a command.
+      const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
+      const ownSetup = userSetupDir && turn.ownEngineSetup ? claudeOwnSetup(userSetupDir, DATA_DIR) : undefined;
+      if (ownSetup && claudeCliSupports(cliVersion, "--plugin-dir")) args.push(...ownSetup.plugins.flatMap((plugin) => ["--plugin-dir", plugin]));
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
-        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)] });
+        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)], extraReadOnly: ownSetup && [ownSetup.folder] });
         let scope = readScope();
         if (scope.missing.length) {
           for (const dir of scope.missing) mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -1037,8 +1042,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       const movesCommandsToBackground = !turn.guestConfined && cliVersion !== null && versionAtLeast(cliVersion, CLAUDE_SEND_NOW_FLOOR);
       if (!movesCommandsToBackground) env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
-      // Never for a guest: --restricted leaves project settings out, and a hook is a command.
-      const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       if (userSetupDir && process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
       const botSettings = withBotSettings(isolated ? compactionSettingsFor(resolveClaudeConfigDir(undefined, env)) : {},

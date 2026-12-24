@@ -201,6 +201,9 @@ export interface SendTurnInput {
   /** The person's own Claude Code folder (`~/.claude`): the turn also follows its CLAUDE.md, and its settings.json's hooks,
    * attribution, deny and ask rules and env, never what could approve an action or change its account or model. */
   claudeUserSetupDir?: string;
+  /** A coding thread that uses the engine's own setup: the engine also loads the skills and plugins it would load for the
+   * person in this folder, though never lists a person-only skill. */
+  ownEngineSetup?: boolean;
   /** The bot's own Claude Code settings: `.claude/settings.json` in its working folder, else in its own folder. A Claude
    * turn in any other folder takes their hooks, plugins, permission rules and env. */
   botSettingsFile?: string;

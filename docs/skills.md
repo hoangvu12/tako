@@ -28,7 +28,7 @@ follows it for that job, and it stays off.
 
 ## The AI tools' own folders
 
-Bots do not load the person's own skill folders:
+A bot's own chat does not load the person's own skill folders:
 
 | Engine | How it is kept out |
 |---|---|
@@ -38,6 +38,34 @@ Bots do not load the person's own skill folders:
 
 Skills in a project's own folder still load for work there, and a bot's switch
 turns one of those off too.
+
+## Coding threads
+
+What the threads a bot opens for itself work with is a choice per bot, **Coding
+threads use** (`threadsUse`), at the top of its skills. A bot changes it with the
+Action `bot.set-threads-use`.
+
+- **Your AI apps' skills** (`engine`, the default): what the engine would load if
+  the person started it in that folder, on the device the thread runs on. The
+  app's list, its scan and the bot's switches do not cover these.
+- **This bot's skills** (`bot`): the same skills as in the bot's own chat.
+
+With either one the project's own skills load, and so do the skills the bot names
+when it opens the thread. A person-only skill is never listed.
+
+| Engine | What `engine` adds |
+|---|---|
+| Claude Code | `skills`, `commands` and `agents` of `~/.claude`, linked into `<data>/claude-own-setup` and given with `--add-dir`; the plugins that are on, each with `--plugin-dir` |
+| Codex | its own skills and plugins load by themselves; only person-only skills are switched off |
+| Pi | `--no-skills` is left out |
+
+A plugin's hooks run without the power to approve: Tako starts Claude Code on a
+copy of the plugin whose `PreToolUse` hooks go through its own wrapper and whose
+`PermissionRequest` hooks are gone. A plugin's MCP servers are not started.
+
+The other engines keep what they load by themselves, and only lose the bot's
+skills. An engine that works without files always uses the bot's skills. On a
+Team Cloud the server's own folders are not the person's, so nothing is added.
 
 ## A bot's workspace folder
 
