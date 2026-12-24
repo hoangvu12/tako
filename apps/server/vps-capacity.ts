@@ -8,7 +8,7 @@ import { MANAGED_VPS_CONTAINER_NAME, VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL } fr
 const GIB = 1024 ** 3;
 /** the os, sshd, docker, this server and its engines keep this much whatever the bots do */
 export const HOST_RESERVE_BYTES = 2.5 * GIB;
-/** one bot desktop: xvfb, the cua driver and chromium with a few tabs */
+/** one bot desktop: xvfb, agent-desktop and chromium with a few tabs */
 export const DESKTOP_BYTES = 1.5 * GIB;
 export const MAX_DESKTOPS = 20;
 /** of its memory limit, how much more a desktop may keep in swap */

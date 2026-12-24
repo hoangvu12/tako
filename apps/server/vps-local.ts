@@ -93,15 +93,10 @@ def dial():
         return None
 s = dial()
 if s is None:
-    controller = "/usr/local/bin/omb-screen"
-    if os.path.exists(controller):
-        try:
-            subprocess.run([controller, "primary-browser-ensure"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
-        except (OSError, subprocess.SubprocessError):
-            sys.exit(4)
-    else:
-        env = dict(os.environ, DISPLAY=":1", HOME="/home/cua", XDG_RUNTIME_DIR="/run/user/1000", DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus")
-        subprocess.Popen(["chromium"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
+    try:
+        subprocess.run(["/usr/local/bin/omb-screen", "primary-browser-ensure"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
+    except (OSError, subprocess.SubprocessError):
+        sys.exit(4)
     for _ in range(150):
         time.sleep(0.1)
         s = dial()
@@ -129,14 +124,14 @@ while True:
     out.write(data)
     out.flush()
 `;
-/** The validated container id reaches only that box's loopback Chromium through Docker exec. */
-export function boxChromeExecArgs(containerId: string, screen?: IndependentScreenTarget): string[] {
-  if (!/^[a-f0-9]{12,64}$/i.test(containerId)) throw new Error("invalid VPS container");
+/** Reaches only the loopback Chromium of that one container. */
+export function boxChromeExecArgs(container: string, screen?: IndependentScreenTarget): string[] {
+  if (!/^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(container)) throw new Error("invalid container");
   if (screen) {
-    const args = independentScreenExecArgs(containerId, "ensure", screen);
-    return ["exec", "-i", "-u", "cua", containerId, "/usr/local/bin/omb-screen", "relay", ...args.slice(-3)];
+    const args = independentScreenExecArgs(container, "ensure", screen);
+    return ["exec", "-i", "-u", "cua", container, "/usr/local/bin/omb-screen", "relay", ...args.slice(-3)];
   }
-  return ["exec", "-i", "-u", "1000:1000", containerId, "python3", "-I", "-c", BOX_CHROME_RELAY];
+  return ["exec", "-i", "-u", "1000:1000", container, "python3", "-I", "-c", BOX_CHROME_RELAY];
 }
 
 /** A loopback CDP address for the Chromium inside one box: every connection is piped through its own `docker exec`. */

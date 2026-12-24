@@ -1,19 +1,19 @@
-// Cua-backed Local VM: dusk bot owns only the sandbox boundary; desktop automation is Cua Driver's (`cua-driver mcp` in the container).
+// The Local VM: the bot desktop image (deploy/bot-desktop) in Docker, Podman or Apple container on the person's own computer.
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { lstatSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { augmentedPath, resolveCliSpawn } from "./env-path.ts";
-import { workspacePreparationDockerfile } from "./container-workspace.ts";
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_VERSION, botDesktopLabelsMatch, dockerSecurityIsHardened, fetchBotDesktopImage, type DockerHardeningConfig } from "./bot-desktop.ts";
+import { desktopPictureOn, desktopProbeOn, desktopProgramOn, forgetSessionOn, onScreen } from "./computers/virtual/virtual-screen.ts";
+import type { AwakeComputer } from "./computers/virtual/virtual-computers.ts";
 import { DATA_DIR } from "./config.ts";
 import { PIDS_LIMIT, raisePidsLimit } from "./container-limits.ts";
 import { execStop, type ExecStop } from "./exec-outcome.ts";
-import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 const run = promisify(execFile);
 const SCREENSHOT_STATUS_TTL_MS = 10_000;
@@ -24,32 +24,16 @@ export type CommandRunner = (
   timeout?: number,
 ) => Promise<{ stdout: string }>;
 
-export const CUA_DRIVER_VERSION = "0.47.24";
-export const BASE_IMAGE_REPOSITORY = "docker.io/trycua/xfce-cua";
-// Official multi-architecture Cua XFCE 0.1.0 manifest (amd64 + arm64).
-export const BASE_IMAGE_DIGEST = "sha256:274eb636f5cf3fc58f705916ee72b7a701270b3877369d08533a385c5325be9b";
-export const BASE_IMAGE = `${BASE_IMAGE_REPOSITORY}@${BASE_IMAGE_DIGEST}`;
-// localhost/ is explicit: Podman prepends it to unqualified build tags and may then resolve the name on Docker Hub.
-// Image and container labels, not this mutable tag, decide compatibility.
-export const IMAGE_REPOSITORY = "localhost/duskbot/cua-local-vm";
-export const IMAGE_LAYER_VERSION = "9";
-export const IMAGE_LAYER_LABEL = DOCKER_NAMES.label("image-layer");
-export const IMAGE = `${IMAGE_REPOSITORY}:driver-${CUA_DRIVER_VERSION}-v${IMAGE_LAYER_VERSION}`;
 export const CONTAINER = DOCKER_NAMES.computerContainer;
 export const MANAGED_LABEL = DOCKER_NAMES.label("local-vm");
-export const DRIVER_LABEL = DOCKER_NAMES.label("cua-driver");
-export const BASE_IMAGE_LABEL = DOCKER_NAMES.label("cua-base");
 export const WORKSPACE_LABEL = DOCKER_NAMES.label("workspace");
 export const TARGET_LABEL = DOCKER_NAMES.label("local-vm-target");
 export const VM_WORKSPACE_DIR = join(DATA_DIR, "vm-home");
 export const VM_WORKSPACE_GUEST = "/home/cua/workspace";
-export const DISPLAY = ":1";
-export const CUA_SOCKET = "/run/user/1000/duskbot-cua.sock";
-export const CUA_EXECUTABLE = "/usr/local/libexec/duskbot/cua-driver";
 
 const RUNTIMES = ["docker", "podman", "container"] as const;
 export type Runtime = (typeof RUNTIMES)[number];
-export type LifecycleAction = "pull" | "run" | "start" | "stop" | "remove";
+export type LifecycleAction = "pull" | "run" | "start" | "stop" | "remove" | "replace";
 
 const INTERNAL_VIEWER_PORT = 6901;
 const HOST_VIEWER_PORT = 6080;
@@ -104,88 +88,6 @@ export function localVmWorkspaceExists(target: LocalVmTarget): boolean {
   }
 }
 
-const LINUX_WHEELS = {
-  x86_64: {
-    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.47.24/cua_driver-0.47.24-py3-none-manylinux_2_31_x86_64.whl",
-    sha256: "6e7c068faff0e97f0db1fdafaa7bab39c3cd1f6314cb3c25369d2e34953ffd21",
-  },
-  aarch64: {
-    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.47.24/cua_driver-0.47.24-py3-none-manylinux_2_31_aarch64.whl",
-    sha256: "e94c1857cc59e179930b4bbdf8bc0deb9ab6d38b1d48411bbbfab20085ec7f5c",
-  },
-} as const;
-
-/** Both Linux wheels are exact-version and SHA-256 verified. The first RUN rejects a defective base: some published ARM64
- * upstream layers shipped zero-byte OpenSSL libraries ("curl: error while loading shared libraries … file too short"). */
-export function managedImageDockerfile(): string {
-  return `FROM ${BASE_IMAGE}
-USER root
-RUN set -eux; \\
-    arch="$(uname -m)"; \\
-    case "$arch" in \\
-      x86_64) wheel_url='${LINUX_WHEELS.x86_64.url}'; wheel_sha='${LINUX_WHEELS.x86_64.sha256}'; wheel_path='/tmp/cua_driver-${CUA_DRIVER_VERSION}-py3-none-manylinux_2_31_x86_64.whl'; lib_triplet='x86_64-linux-gnu' ;; \\
-      aarch64|arm64) wheel_url='${LINUX_WHEELS.aarch64.url}'; wheel_sha='${LINUX_WHEELS.aarch64.sha256}'; wheel_path='/tmp/cua_driver-${CUA_DRIVER_VERSION}-py3-none-manylinux_2_31_aarch64.whl'; lib_triplet='aarch64-linux-gnu' ;; \\
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \\
-    esac; \\
-    for ssl_lib in "/lib/$lib_triplet/libssl.so.3" "/lib/$lib_triplet/libcrypto.so.3"; do \\
-      if [ -e "$ssl_lib" ] && [ ! -s "$ssl_lib" ]; then \\
-        echo "pinned base image is defective on $arch: $ssl_lib is zero bytes, so curl cannot start, re-pull or replace the base image instead of debugging the wheel download" >&2; \\
-        exit 1; \\
-      fi; \\
-    done; \\
-    curl -fsSL "$wheel_url" -o "$wheel_path"; \\
-    echo "$wheel_sha  $wheel_path" | sha256sum -c -; \\
-    /opt/venv/bin/python -m pip install --no-cache-dir --force-reinstall --no-deps "$wheel_path"; \\
-    rm -f "$wheel_path"; \\
-    driver_bin="$(find /opt/venv/lib -path '*/cua_driver/bin/cua-driver' -type f -print -quit)"; \\
-    test -n "$driver_bin"; \\
-    install -D -m 0755 "$driver_bin" ${CUA_EXECUTABLE}; \\
-    install -d -o cua -g cua -m 0700 ${VM_WORKSPACE_GUEST}; \\
-    test "$(${CUA_EXECUTABLE} --version)" = "cua-driver ${CUA_DRIVER_VERSION}"
-# Install before XFCE starts so the panel and window manager see the font too.
-# Noto Sans CJK JP is distributed under the SIL Open Font License 1.1.
-RUN set -eux; \\
-    install -d -m 0755 /usr/local/share/fonts; \\
-    curl -fsSL 'https://raw.githubusercontent.com/notofonts/noto-cjk/165c01b46ea533872e002e0785ff17e44f6d97d8/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf' -o /usr/local/share/fonts/NotoSansCJKjp-Regular.otf; \\
-    echo '68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5  /usr/local/share/fonts/NotoSansCJKjp-Regular.otf' | sha256sum -c -; \\
-    chmod 0644 /usr/local/share/fonts/NotoSansCJKjp-Regular.otf; \\
-    install -d -m 0755 /usr/local/share/licenses/noto-cjk; \\
-    curl -fsSL 'https://raw.githubusercontent.com/notofonts/noto-cjk/165c01b46ea533872e002e0785ff17e44f6d97d8/LICENSE' -o /usr/local/share/licenses/noto-cjk/OFL.txt; \\
-    echo '6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2  /usr/local/share/licenses/noto-cjk/OFL.txt' | sha256sum -c -; \\
-    fc-cache -f
-${workspacePreparationDockerfile(VM_WORKSPACE_GUEST)}
-# A bot's own desktop: a 200 ms (not 800) watch for windows an action opens still sees Firefox popups; no cursor glide and no drawn agent cursor (the app draws the bot's pointer); plain logs; Chrome's own sandbox off, since it needs namespaces this hardened container (capabilities dropped, runtime seccomp) refuses and Chrome exits with code 21; the container is the isolation boundary here.
-RUN printf '%s\\n' \\
-      '#!/bin/sh' \\
-      '/usr/local/bin/prepare-duskbot-workspace.sh' \\
-      'attempt=0' \\
-      'until DISPLAY=:1 xset q >/dev/null 2>&1; do' \\
-      '  attempt=$((attempt + 1))' \\
-      '  if [ "$attempt" -ge 45 ]; then echo "X display :1 did not become ready within 45 seconds" >&2; exit 1; fi' \\
-      '  sleep 1' \\
-      'done' \\
-      'exec env CUA_DRIVER_BROWSER_NO_SANDBOX=1 CUA_DRIVER_INSTALL_CHANNEL=python_package CUA_DRIVER_RS_TELEMETRY_ENABLED=0 CUA_DRIVER_WINDOW_CHANGE_TIMEOUT_MS=200 NO_COLOR=1 ${CUA_EXECUTABLE} serve --socket ${CUA_SOCKET} --permission-mode standard --cursor-reduced-motion on --no-overlay' \\
-      > /usr/local/bin/start-duskbot-cua-driver.sh \\
-    && chmod 0755 /usr/local/bin/start-duskbot-cua-driver.sh
-RUN printf '%s\\n' \\
-      '' \\
-      '[program:duskbot-cua-driver]' \\
-      'command=/usr/local/bin/start-duskbot-cua-driver.sh' \\
-      'user=cua' \\
-      'environment=HOME="/home/cua",USER="cua",DISPLAY=":1"' \\
-      'autorestart=true' \\
-      'startsecs=2' \\
-      'stdout_logfile=/var/log/supervisor/cua-driver.log' \\
-      'stderr_logfile=/var/log/supervisor/cua-driver.error.log' \\
-      'priority=30' \\
-      >> /etc/supervisor/supervisord.conf
-LABEL ${MANAGED_LABEL}="1" \\
-      ${DRIVER_LABEL}="${CUA_DRIVER_VERSION}" \\
-      ${BASE_IMAGE_LABEL}="${BASE_IMAGE_DIGEST}" \\
-      ${IMAGE_LAYER_LABEL}="${IMAGE_LAYER_VERSION}"
-`;
-}
-
 export async function sh(cmd: string, args: string[], timeout = 8000): Promise<{ stdout: string }> {
   const resolved = resolveCliSpawn(cmd, args);
   const { stdout } = await run(resolved.command, resolved.args, {
@@ -217,7 +119,7 @@ export interface ContainerRuntimeStatus {
   daemonUp: boolean;
 }
 
-/** Inspects only the host runtime: never opens a container, calls Cua, or reads a screenshot. */
+/** Inspects only the host runtime: never opens a container. */
 export async function containerRuntimeStatus(
   runner: CommandRunner = sh,
   platform: NodeJS.Platform = process.platform,
@@ -269,16 +171,16 @@ export interface ContainerComputerStatus {
   persistence: "durable" | "unsafe" | "unknown";
   desktopReady: boolean;
   desktop_error: string | null;
+  started_at?: string | null;
   stopped_at?: string | null;
+  /** False on a desktop from before the shared image: its browser is not the new one's, so its sign-ins stay behind. */
+  keepsSignIns: boolean;
   /** A stopped desktop whose only problem is that it is stopped. */
   resumable: boolean;
   create_supported: boolean;
   ready: boolean;
   problem: string | null;
   image_ref: string;
-  image_id: string | null;
-  base_image_ref: string;
-  driver_version: string;
   container_name: string;
   target_key: string;
   workspace_path: string;
@@ -302,14 +204,12 @@ function emptyStatus(platform: NodeJS.Platform, target: LocalVmTarget): Containe
     persistence: "unknown",
     desktopReady: false,
     desktop_error: null,
+    keepsSignIns: true,
     create_supported: true,
     resumable: false,
     ready: false,
     problem: "Install a supported container runtime first",
-    image_ref: IMAGE,
-    image_id: null,
-    base_image_ref: BASE_IMAGE,
-    driver_version: CUA_DRIVER_VERSION,
+    image_ref: BOT_DESKTOP_IMAGE,
     container_name: target.containerName,
     target_key: target.key,
     workspace_path: target.workspaceDir,
@@ -352,7 +252,7 @@ export function autoLocalVmAttachable(status: ContainerComputerStatus): boolean 
 function statusProblem(status: ContainerComputerStatus): string | null {
   if (!status.runtime) return "Install a supported container runtime first";
   if (!status.daemonUp) return `Start ${status.runtime} first`;
-  if (!status.image) return `Prepare the Cua desktop image with Driver ${CUA_DRIVER_VERSION}`;
+  if (!status.image) return "Download the desktop first";
   if (status.container === "missing" && !status.create_supported) {
     return "Per-bot Local VMs require Docker or Podman because Apple container requires a fixed host port";
   }
@@ -361,12 +261,12 @@ function statusProblem(status: ContainerComputerStatus): string | null {
   if (existing) return existing;
   if (status.container === "stopped") return "The Local VM is stopped; start it to continue";
   if (status.desktop_error) return `The Local VM desktop failed to start: ${status.desktop_error}`;
-  if (!status.desktopReady) return "The Local VM started, but Cua Driver is not ready yet";
+  if (!status.desktopReady) return "The Local VM started, but its desktop is not ready yet";
   return null;
 }
 
 function existingContainerProblem(status: ContainerComputerStatus): string | null {
-  if (!status.imageMatches) return "The existing Local VM uses an older desktop or Cua Driver; recreate it";
+  if (!status.imageMatches) return "The existing Local VM uses an older desktop; recreate it";
   if (!status.managed) return "The existing container was not created by Tako; recreate it";
   if (status.network === "unsafe") return "The existing Local VM exposes its viewer publicly; recreate it";
   if (status.security === "unsafe") return "The existing Local VM is missing safety limits; recreate it";
@@ -374,16 +274,7 @@ function existingContainerProblem(status: ContainerComputerStatus): string | nul
   return null;
 }
 
-export function imageLabelsMatch(labels: Record<string, string> | undefined): boolean {
-  return (
-    labels?.[MANAGED_LABEL] === "1" &&
-    labels?.[DRIVER_LABEL] === CUA_DRIVER_VERSION &&
-    labels?.[BASE_IMAGE_LABEL] === BASE_IMAGE_DIGEST &&
-    labels?.[IMAGE_LAYER_LABEL] === IMAGE_LAYER_VERSION
-  );
-}
-
-/** Ownership ignores image/driver versions, so an older dusk bot container stays removable. */
+/** Ownership ignores the image version, so an older container stays removable. */
 function containerOwnershipLabelsMatch(
   labels: Record<string, string> | undefined,
   target: LocalVmTarget,
@@ -397,36 +288,19 @@ function containerOwnershipLabelsMatch(
   );
 }
 
-function normalizeImageId(id: string | undefined): string | null {
-  return id?.trim().replace(/^sha256:/, "") || null;
-}
-
-function inspectedImage(stdout: string, runtime: Runtime): {
-  labels: Record<string, string> | undefined;
-  id: string | null;
-} {
-  const parsed = JSON.parse(stdout) as Array<{
-    Id?: string;
-    id?: string;
+function inspectedImageLabels(stdout: string, runtime: Runtime): Record<string, string> | undefined {
+  const [image] = JSON.parse(stdout) as Array<{
     Config?: { Labels?: Record<string, string> };
     config?: { Labels?: Record<string, string>; labels?: Record<string, string> };
-    configuration?: { labels?: Record<string, string>; descriptor?: { digest?: string } };
     variants?: Array<{
       platform?: { os?: string; architecture?: string };
       config?: { config?: { Labels?: Record<string, string> } };
     }>;
   }>;
-  const image = parsed[0];
+  if (runtime !== "container") return image?.Config?.Labels ?? image?.config?.Labels ?? image?.config?.labels;
   // Apple container puts image labels inside each platform variant; never accept another platform's or guess between several.
-  const variants = runtime === "container" && Array.isArray(image?.variants)
-    ? image.variants.filter(variant => variant?.platform?.os === "linux" && variant.platform.architecture === "arm64")
-    : [];
-  return {
-    labels: runtime === "container"
-      ? (variants.length === 1 ? variants[0]?.config?.config?.Labels : undefined)
-      : image?.Config?.Labels ?? image?.config?.Labels ?? image?.config?.labels ?? image?.configuration?.labels,
-    id: normalizeImageId(image?.Id ?? image?.id ?? image?.configuration?.descriptor?.digest),
-  };
+  const variants = (image?.variants ?? []).filter(variant => variant?.platform?.os === "linux" && variant.platform.architecture === "arm64");
+  return variants.length === 1 ? variants[0]?.config?.config?.Labels : undefined;
 }
 
 function viewerPassword(env: string[] | Record<string, string> | undefined): string | null {
@@ -444,34 +318,11 @@ function viewerUrl(password: string | null, port: number | null): string {
   return `${base}#${fragment.toString()}`;
 }
 
-export function cuaExecArgs(
-  args: string[],
-  options: { container?: string; interactive?: boolean } = {},
-): string[] {
-  return [
-    "exec",
-    ...(options.interactive ? ["-i"] : []),
-    "-u",
-    "cua",
-    "-e",
-    "HOME=/home/cua",
-    "-e",
-    `DISPLAY=${DISPLAY}`,
-    "-e",
-    "CUA_DRIVER_INSTALL_CHANNEL=python_package",
-    "-e",
-    "CUA_DRIVER_RS_TELEMETRY_ENABLED=0",
-    options.container ?? CONTAINER,
-    CUA_EXECUTABLE,
-    ...args,
-  ];
-}
-
 export async function containerComputerStatus(
   runner: CommandRunner = sh,
   platform: NodeJS.Platform = process.platform,
   target: LocalVmTarget = SHARED_LOCAL_VM_TARGET,
-  options: { probeDesktop?: boolean } = {},
+  options: { probeDesktop?: boolean; waitMs?: number } = {},
 ): Promise<ContainerComputerStatus> {
   const status = emptyStatus(platform, target);
   const runtimeStatus = await containerRuntimeStatus(runner, platform);
@@ -485,10 +336,8 @@ export async function containerComputerStatus(
   }
 
   try {
-    const { stdout } = await runner(status.runtime, ["image", "inspect", IMAGE]);
-    const image = inspectedImage(stdout, status.runtime);
-    status.image = imageLabelsMatch(image.labels);
-    status.image_id = image.id;
+    const { stdout } = await runner(status.runtime, ["image", "inspect", BOT_DESKTOP_IMAGE]);
+    status.image = botDesktopLabelsMatch(inspectedImageLabels(stdout, status.runtime));
   } catch {}
 
   try {
@@ -496,8 +345,6 @@ export async function containerComputerStatus(
     if (status.runtime === "container") {
       const inspected = JSON.parse(stdout) as Array<{
         configuration?: {
-          image?: string | { reference?: string; descriptor?: { digest?: string } };
-          imageReference?: string;
           resources?: { cpus?: number; memoryInBytes?: number };
           publishedPorts?: Array<{ hostAddress?: string; hostPort?: number; containerPort?: number }>;
           environment?: string[] | Record<string, string>;
@@ -510,16 +357,8 @@ export async function containerComputerStatus(
       status.container = detail?.status?.state === "running" ? "running" : "stopped";
       status.network = applePortsAreLocal(detail?.configuration?.publishedPorts) ? "loopback" : "unsafe";
       status.viewer_port = appleViewerPort(detail?.configuration?.publishedPorts, target.viewerPort);
-      const appleImage =
-        typeof detail?.configuration?.image === "string"
-          ? detail.configuration.image
-          : detail?.configuration?.image?.reference ?? detail?.configuration?.imageReference;
-      const appleImageId =
-        typeof detail?.configuration?.image === "object"
-          ? normalizeImageId(detail.configuration.image.descriptor?.digest)
-          : null;
-      status.imageMatches =
-        appleImage === IMAGE && status.image_id !== null && appleImageId === status.image_id;
+      status.imageMatches = botDesktopLabelsMatch(detail?.configuration?.labels);
+      status.keepsSignIns = BOT_DESKTOP_LABEL in (detail?.configuration?.labels ?? {});
       status.managed = containerOwnershipLabelsMatch(detail?.configuration?.labels, target);
       status.persistence = appleWorkspaceMountIsSafe(detail?.configuration?.mounts, platform, target.workspaceDir)
         ? "durable"
@@ -530,7 +369,7 @@ export async function containerComputerStatus(
       status.viewer_url = viewerUrl(viewerPassword(detail?.configuration?.environment), status.viewer_port);
     } else {
       const inspected = JSON.parse(stdout) as Array<{
-        Config?: { Image?: string; Labels?: Record<string, string>; Env?: string[] };
+        Config?: { Labels?: Record<string, string>; Env?: string[] };
         HostConfig?: DockerHardeningConfig & {
           PortBindings?: Record<string, Array<{ HostIp?: string; HostPort?: string }> | null>;
         };
@@ -545,19 +384,16 @@ export async function containerComputerStatus(
         }>;
         EffectiveCaps?: string[];
         BoundingCaps?: string[];
-        State?: { Running?: boolean; FinishedAt?: string };
-        Image?: string;
+        State?: { Running?: boolean; StartedAt?: string; FinishedAt?: string };
       }>;
       const detail = inspected[0];
       status.container = detail?.State?.Running ? "running" : "stopped";
+      status.started_at = detail?.State?.StartedAt ?? null;
       status.stopped_at = status.container === "stopped" ? detail?.State?.FinishedAt ?? null : null;
       status.network = dockerPortsAreLocal(detail?.HostConfig?.PortBindings) ? "loopback" : "unsafe";
       status.viewer_port = dockerViewerPort(detail?.NetworkSettings?.Ports, target.viewerPort);
-      status.imageMatches =
-        detail?.Config?.Image === IMAGE &&
-        imageLabelsMatch(detail?.Config?.Labels) &&
-        status.image_id !== null &&
-        normalizeImageId(detail?.Image) === status.image_id;
+      status.imageMatches = botDesktopLabelsMatch(detail?.Config?.Labels);
+      status.keepsSignIns = BOT_DESKTOP_LABEL in (detail?.Config?.Labels ?? {});
       status.managed = containerOwnershipLabelsMatch(detail?.Config?.Labels, target);
       if (status.managed) raisePidsLimit(target.containerName, detail?.HostConfig?.PidsLimit, runner.bind(null, status.runtime));
       status.persistence = dockerWorkspaceMountIsSafe(
@@ -584,60 +420,12 @@ export async function containerComputerStatus(
     status.security === "hardened" &&
     status.persistence === "durable";
   if (canProbe) {
+    const waitMs = options.waitMs ?? 0;
     try {
-      const expected = `cua-driver ${CUA_DRIVER_VERSION}`;
-      const version = await runner(status.runtime, cuaExecArgs(["--version"], { container: target.containerName }), 8000);
-      if (version.stdout.trim() !== expected) throw new Error(`expected ${expected}`);
-      await runner(status.runtime, cuaExecArgs(["status", "--socket", CUA_SOCKET], { container: target.containerName }), 8000);
-      const health = await runner(
-        status.runtime,
-        cuaExecArgs(["call", "health_report", "{}", "--socket", CUA_SOCKET], { container: target.containerName }),
-        15_000,
-      );
-      const report = JSON.parse(health.stdout) as { schema_version?: string; overall?: string; checks?: unknown[] };
-      if (
-        report.schema_version !== "1" ||
-        !Array.isArray(report.checks) ||
-        (report.overall !== "ok" && report.overall !== "degraded")
-      ) {
-        throw new Error(`Cua health report is ${report.overall ?? "invalid"}`);
-      }
-      const readinessShot = "/tmp/duskbot-readiness.png";
-      await runner(
-        status.runtime,
-        cuaExecArgs([
-          "call",
-          "get_desktop_state",
-          "{}",
-          "--socket",
-          CUA_SOCKET,
-          "--screenshot-out-file",
-          readinessShot,
-        ], { container: target.containerName }),
-        20_000,
-      );
-      const captured = await runner(
-        status.runtime,
-        ["exec", target.containerName, "base64", "-w0", readinessShot],
-        20_000,
-      );
-      if (!wholeScreenshot(Buffer.from(captured.stdout.trim(), "base64")).ok) {
-        throw new Error("Cua Driver returned an incomplete readiness screenshot");
-      }
+      await runner(status.runtime, desktopProbeOn(target.containerName, waitMs), waitMs + 15_000);
       status.desktopReady = true;
     } catch (error) {
-      status.desktop_error = error instanceof Error ? error.message.slice(0, 320) : null;
-      try {
-        const errorLog = await runner(
-          status.runtime,
-          ["exec", target.containerName, "tail", "-n", "4", "/var/log/supervisor/cua-driver.error.log"],
-          4000,
-        );
-        status.desktop_error =
-          errorLog.stdout.replace(/\s+/g, " ").trim().slice(0, 320) ||
-          status.desktop_error;
-      } catch {
-      }
+      status.desktop_error = error instanceof Error ? error.message.trim().split("\n").at(-1)!.slice(0, 320) : null;
     }
   }
 
@@ -744,61 +532,6 @@ function appleWorkspaceMountIsSafe(
   );
 }
 
-export interface DockerHardeningConfig {
-  Memory?: number;
-  MemorySwap?: number;
-  NanoCpus?: number;
-  PidsLimit?: number | null;
-  CapDrop?: string[] | null;
-  CapAdd?: string[] | null;
-  Privileged?: boolean;
-  PidMode?: string;
-  IpcMode?: string;
-  UTSMode?: string;
-  ShmSize?: number;
-  Devices?: unknown[] | null;
-  DeviceRequests?: unknown[] | null;
-  SecurityOpt?: string[] | null;
-  UsernsMode?: string;
-  CgroupnsMode?: string;
-  OomKillDisable?: boolean | null;
-  AutoRemove?: boolean;
-  RestartPolicy?: { Name?: string; MaximumRetryCount?: number };
-}
-
-/** Shared isolation contract for Local VM and VPS containers; Podman alone needs chroot for Firefox's sandbox. */
-export function dockerSecurityIsHardened(
-  config: DockerHardeningConfig | undefined,
-  options: { restartPolicy?: "no" | "unless-stopped" | "any"; podmanBrowserSandbox?: boolean } = {},
-): boolean {
-  if (!config) return false;
-  const capDrop = (config.CapDrop ?? []).map((cap) => cap.toLowerCase());
-  const capAdd = (config.CapAdd ?? [])
-    .map((cap) => cap.toLowerCase().replace(/^cap_/, ""))
-    .sort();
-  const unsafeSecurityOption = (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
-  const restartPolicy = config.RestartPolicy?.Name;
-  const restartPolicyOk =
-    options.restartPolicy === "any" || (options.restartPolicy === "unless-stopped"
-      ? restartPolicy === "unless-stopped"
-      : restartPolicy === undefined || restartPolicy === "" || restartPolicy === "no");
-  return (
-    capDrop.includes("all") &&
-    capAdd.join(",") === (options.podmanBrowserSandbox ? "setgid,setuid,sys_chroot" : "setgid,setuid") &&
-    config.Privileged === false &&
-    !config.PidMode &&
-    config.IpcMode === "private" &&
-    !config.UTSMode &&
-    (!config.Devices || config.Devices.length === 0) &&
-    (!config.DeviceRequests || config.DeviceRequests.length === 0) &&
-    !unsafeSecurityOption &&
-    !config.UsernsMode &&
-    config.CgroupnsMode === "private" &&
-    config.AutoRemove !== true &&
-    restartPolicyOk
-  );
-}
-
 /** Podman normalizes HostConfig capability and namespace fields in inspect output, so its effective/bounding sets decide. */
 export function podmanSecurityIsHardened(
   config: DockerHardeningConfig | undefined,
@@ -809,7 +542,7 @@ export function podmanSecurityIsHardened(
   const normalizeCaps = (caps: string[] | undefined) => (caps ?? [])
     .map((cap) => cap.toLowerCase().replace(/^cap_/, ""))
     .sort();
-  const exactCaps = "setgid,setuid,sys_chroot";
+  const exactCaps = "setgid,setuid";
   if (normalizeCaps(effectiveCaps).join(",") !== exactCaps) return false;
   if (normalizeCaps(boundingCaps).join(",") !== exactCaps) return false;
   return dockerSecurityIsHardened({
@@ -822,7 +555,7 @@ export function podmanSecurityIsHardened(
     UsernsMode: config.UsernsMode === "private" || config.UsernsMode === "keep-id:uid=1000,gid=1000"
       ? "" : config.UsernsMode,
     CgroupnsMode: config.CgroupnsMode || "private",
-  }, { podmanBrowserSandbox: true });
+  });
 }
 
 export function containerRunArgs(
@@ -835,18 +568,14 @@ export function containerRunArgs(
   }
   const common = ["run", "-d", "--name", target.containerName];
   if (runtime === "podman") {
-    // The supervisor starts as namespace-root then drops to cua (1000); keep-id preserves the host workspace owner instead of :U chown.
+    // omb-init starts as namespace-root then drops to cua (1000); keep-id preserves the host workspace owner instead of :U chown.
     common.push("--userns", "keep-id:uid=1000,gid=1000", "--user", "0:0");
   }
   common.push(
     "--label",
     `${MANAGED_LABEL}=1`,
     "--label",
-    `${DRIVER_LABEL}=${CUA_DRIVER_VERSION}`,
-    "--label",
-    `${BASE_IMAGE_LABEL}=${BASE_IMAGE_DIGEST}`,
-    "--label",
-    `${IMAGE_LAYER_LABEL}=${IMAGE_LAYER_VERSION}`,
+    `${BOT_DESKTOP_LABEL}=${BOT_DESKTOP_VERSION}`,
     "--label",
     `${WORKSPACE_LABEL}=1`,
     "--label",
@@ -867,6 +596,10 @@ export function containerRunArgs(
       "SETGID",
       "--shm-size",
       "512m",
+      "--tmpfs",
+      "/tmp",
+      "--tmpfs",
+      "/run",
     );
   } else {
     common.push(
@@ -892,22 +625,29 @@ export function containerRunArgs(
       "SETGID",
       "--shm-size",
       "512m",
+      "--tmpfs",
+      "/tmp:rw,nosuid,nodev,size=1g,mode=1777",
+      "--tmpfs",
+      "/run:rw,nosuid,nodev,size=64m,mode=1777",
     );
   }
-  // Podman's default seccomp profile gates chroot on this capability, and Firefox chroots to build its sandbox.
-  if (runtime === "podman") common.push("--cap-add", "SYS_CHROOT");
   common.push(
     "--mount",
     runtime === "podman"
       ? `type=bind,source=${target.workspaceDir},target=${VM_WORKSPACE_GUEST},relabel=private`
       : `type=bind,source=${target.workspaceDir},target=${VM_WORKSPACE_GUEST}`,
+    // no firewall of its own, and the computer's own name servers
+    "-e",
+    "DUSK_MODE=free",
+    "-e",
+    "DUSK_DNS=",
     "-e",
     `VNC_PW=${password}`,
     "-p",
     target.viewerPort
       ? `127.0.0.1:${target.viewerPort}:${INTERNAL_VIEWER_PORT}`
       : `127.0.0.1::${INTERNAL_VIEWER_PORT}`,
-    IMAGE,
+    BOT_DESKTOP_IMAGE,
   );
   return common;
 }
@@ -917,19 +657,25 @@ async function ensureVmWorkspace(platform: NodeJS.Platform, target: LocalVmTarge
   if (platform !== "win32") await chmod(target.workspaceDir, 0o700);
 }
 
-function baseImagePullArgs(runtime: Runtime): string[] {
-  return runtime === "container" ? ["image", "pull", BASE_IMAGE] : ["pull", BASE_IMAGE];
+function pullArgs(runtime: Runtime): string[] {
+  return [...(runtime === "container" ? ["image"] : []), "pull", BOT_DESKTOP_IMAGE];
 }
 
-async function prepareManagedImage(runtime: Runtime, runner: CommandRunner): Promise<void> {
-  await runner(runtime, baseImagePullArgs(runtime), 10 * 60_000);
-  const context = await mkdtemp(join(tmpdir(), "duskbot-cua-image-"));
+/** Makes the new desktop beside the old one, which comes back as it was when the new one can't start. */
+async function replaceContainer(runtime: Runtime, runner: CommandRunner, target: LocalVmTarget, running: boolean): Promise<void> {
+  const aside = `${target.containerName}-old`;
+  await runner(runtime, ["rm", "-f", aside], 2 * 60_000).catch(() => {});
+  if (running) await runner(runtime, ["stop", target.containerName], 2 * 60_000);
+  await runner(runtime, ["rename", target.containerName, aside]);
   try {
-    await writeFile(join(context, "Dockerfile"), managedImageDockerfile(), { mode: 0o600 });
-    await runner(runtime, ["build", "-t", IMAGE, context], 10 * 60_000);
-  } finally {
-    await rm(context, { recursive: true, force: true });
+    await runner(runtime, containerRunArgs(runtime, randomBytes(6).toString("base64url"), target), 2 * 60_000);
+    await runner(runtime, desktopProbeOn(target.containerName, 30_000), 45_000);
+  } catch (error) {
+    await runner(runtime, ["rm", "-f", target.containerName], 2 * 60_000).catch(() => {});
+    await runner(runtime, ["rename", aside, target.containerName]);
+    throw error;
   }
+  await runner(runtime, ["rm", "-f", aside], 2 * 60_000);
 }
 
 export async function containerComputerAction(
@@ -948,7 +694,7 @@ export async function containerComputerAction(
     throw Object.assign(new Error("A Local VM already exists; remove it before creating a replacement"), { status: 409 });
   }
   if (action === "run" && !before.image) {
-    throw Object.assign(new Error("Prepare the Cua desktop image before creating the Local VM"), { status: 409 });
+    throw Object.assign(new Error("Download the desktop before creating the Local VM"), { status: 409 });
   }
   if (action === "run" && !before.create_supported) {
     throw Object.assign(new Error(before.problem ?? "This runtime cannot create a per-bot Local VM"), { status: 409 });
@@ -960,7 +706,7 @@ export async function containerComputerAction(
     throw Object.assign(new Error("The Local VM is not running"), { status: 409 });
   }
   if (action === "remove" && before.container === "missing") return before;
-  if (action === "remove" && !before.managed) {
+  if ((action === "remove" || action === "replace") && !before.managed) {
     throw Object.assign(
       new Error(
         `The existing container named ${target.containerName} was not created by Tako; remove it manually in ${runtime}`,
@@ -970,7 +716,10 @@ export async function containerComputerAction(
   }
 
   if (action === "pull") {
-    await prepareManagedImage(runtime, runner);
+    await fetchBotDesktopImage((args, timeoutMs) => runner(runtime, args[0] === "pull" ? pullArgs(runtime) : args, timeoutMs), "local-vm");
+  } else if (action === "replace") {
+    await ensureVmWorkspace(platform, target);
+    await replaceContainer(runtime, runner, target, before.container === "running");
   } else {
     if (action === "run") await ensureVmWorkspace(platform, target);
     const args =
@@ -981,7 +730,7 @@ export async function containerComputerAction(
           : [action, target.containerName];
     await runner(runtime, args, 2 * 60_000);
   }
-  return containerComputerStatus(runner, platform, target);
+  return containerComputerStatus(runner, platform, target, action === "run" || action === "start" ? { waitMs: 15_000 } : {});
 }
 
 export async function containerComputerExists(
@@ -1034,29 +783,11 @@ export async function containerComputerFrame(
   }
   if (cacheable) screenshotStatusCache.set(target.key, { status, expiresAt: now + SCREENSHOT_STATUS_TTL_MS });
   try {
-    const screenshot = "/tmp/duskbot-preview.png";
-    await runner(
-      status.runtime,
-      cuaExecArgs([
-        "call",
-        "get_desktop_state",
-        "{}",
-        "--socket",
-        CUA_SOCKET,
-        "--screenshot-out-file",
-        screenshot,
-      ], { container: target.containerName }),
-      30_000,
-    );
-    const { stdout } = await runner(
-      status.runtime,
-      ["exec", target.containerName, "base64", "-w0", screenshot],
-      30_000,
-    );
+    const { stdout } = await runner(status.runtime, desktopPictureOn(target.containerName, undefined), 30_000);
     const data = stdout.trim();
     const checked = wholeScreenshot(Buffer.from(data, "base64"));
     if (!checked.ok) {
-      throw Object.assign(new Error("Cua Driver returned an incomplete screenshot"), { status: 502 });
+      throw Object.assign(new Error("The Local VM returned an incomplete picture"), { status: 502 });
     }
     return { png: data, format: checked.mime === "image/jpeg" ? "jpeg" : "png" };
   } catch (error) {
@@ -1078,8 +809,6 @@ const screenshotStatusCache = new Map<
   string,
   { status: ContainerComputerStatus; expiresAt: number }
 >();
-
-const containerMcpPath = SPAWNED_PROXIES.containerMcp;
 
 export interface ContainerExecResult {
   exitCode: number;
@@ -1135,40 +864,25 @@ export async function containerExec(
   const now = options.now ?? Date.now, started = now();
   const result = await (options.exec ?? defaultExecRunner)(
     runtime,
-    [
-      "exec",
-      "-u", "cua",
-      "-w", VM_WORKSPACE_GUEST,
-      "-e", "HOME=/home/cua",
-      "-e", `DISPLAY=${DISPLAY}`,
-      target.containerName,
-      "timeout", "-k", "5", String(seconds),
-      "sh", "-lc", command,
-    ],
+    onScreen(target.containerName, undefined, ["timeout", "-k", "5", String(seconds), "sh", "-lc", command], ["-w", VM_WORKSPACE_GUEST]),
     { timeout: (seconds + 20) * 1000 },
   );
   const stopped = execStop({ exitCode: result.code, seconds, ranMs: now() - started });
   return { exitCode: result.code, stdout: result.stdout, stderr: result.stderr, timedOut: stopped === "timeout", ...(stopped ? { stopped } : {}) };
 }
 
-type ContainerMcpLaunch = {
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-};
-
-export function containerComputerMcp(
-  runtime: Runtime,
-  control?: { url: string; token: string },
-  target: LocalVmTarget = SHARED_LOCAL_VM_TARGET,
-): ContainerMcpLaunch {
+/** agent-desktop on a running Local VM. */
+export function localVmDesktop(runtime: Runtime, target: LocalVmTarget, startedAt: string | null | undefined): AwakeComputer {
+  const { command, args } = resolveCliSpawn(runtime, desktopProgramOn(target.containerName, undefined, ["-i"]));
   return {
-    command: process.execPath,
-    args: [containerMcpPath, runtime, target.containerName, CUA_SOCKET],
-    // The control pair rides in env, not argv, which `ps` shows for the bridge's whole life.
-    env: {
-      ELECTRON_RUN_AS_NODE: "1",
-      ...(control ? { DUSK_CONTROL_URL: control.url, DUSK_CONTROL_TOKEN: control.token } : {}),
+    id: [runtime, target.containerName, startedAt].join(" "),
+    program: {
+      command,
+      args,
+      env: { ...process.env, PATH: augmentedPath() },
+      realMouse: "always",
+      sessionName: "tako",
+      forget: (session) => { sh(runtime, forgetSessionOn(target.containerName, undefined, session), 15_000).catch(() => {}); },
     },
   };
 }
@@ -1211,7 +925,7 @@ export function setupCommands(
   return {
     install,
     runtimeStart,
-    pull: command(baseImagePullArgs(runtime)),
+    pull: command(pullArgs(runtime)),
     run:
       runtime === "container" && target.key !== SHARED_LOCAL_VM_TARGET.key
         ? null

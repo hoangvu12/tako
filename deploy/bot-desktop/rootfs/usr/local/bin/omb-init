@@ -9,9 +9,10 @@ mode="${DUSK_MODE:-strict}"
 if [ "$(id -u)" = 0 ]; then
   # public resolvers, straight from the box: docker's embedded dns would forward to the host's own resolver, which on
   # many clouds is the metadata address the fence refuses (and gVisor does not see its redirect at all)
-  dns="${DUSK_DNS:-1.1.1.1 9.9.9.9}"
+  # (a Local VM sets it empty and keeps the person's own name servers)
+  dns="${DUSK_DNS-1.1.1.1 9.9.9.9}"
   # (strict mounts it read-only; there docker's resolver forwards to the same servers, from --dns)
-  { { for server in $dns; do echo "nameserver $server"; done; echo "options timeout:2 attempts:2"; } > /etc/resolv.conf; } 2>/dev/null || true
+  [ -z "$dns" ] || { { for server in $dns; do echo "nameserver $server"; done; echo "options timeout:2 attempts:2"; } > /etc/resolv.conf; } 2>/dev/null || true
   if [ "$mode" = free ]; then
     exec setpriv --reuid=1000 --regid=1000 --init-groups --inh-caps=-all \
       env HOME=/home/cua USER=cua LOGNAME=cua /usr/bin/tini -s -- /usr/local/bin/omb-session

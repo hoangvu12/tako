@@ -43,6 +43,13 @@ if [ "$screen" = 1 ]; then trap shutdown_primary TERM INT; fi
 
 mkdir -p /run/omb "$XDG_RUNTIME_DIR" "$logs" "$HOME/.config" "$HOME/.cache" "$HOME/Downloads" "$HOME/scratch"
 chmod 0700 "$XDG_RUNTIME_DIR"
+# of a Local VM only the workspace folder is kept, so the browser's profile and what the bot installs for itself live there
+if [ "$screen" = 1 ] && mountpoint -q "$HOME/workspace"; then
+  for kept in .config/chromium:.browser-profiles/chromium .local:.desktop-apps/local; do
+    mkdir -p "$HOME/workspace/${kept#*:}"
+    [ -e "$HOME/${kept%%:*}" ] || ln -s "$HOME/workspace/${kept#*:}" "$HOME/${kept%%:*}"
+  done
+fi
 # first boot of a home volume: defaults the person or bot may change later
 [ -e "$HOME/.config/gtk-3.0/gtk.css" ] || { mkdir -p "$HOME/.config/gtk-3.0"; cp /usr/share/omb-desktop/skel/.config/gtk-3.0/gtk.css "$HOME/.config/gtk-3.0/gtk.css"; }
 [ -s /run/omb/machine-id ] || tr -d '-' < /proc/sys/kernel/random/uuid > /run/omb/machine-id

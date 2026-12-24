@@ -15,7 +15,6 @@ import {
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dockerSecurityIsHardened, type DockerHardeningConfig } from "./container-computer.ts";
 import { PIDS_LIMIT } from "./container-limits.ts";
 import { desktopLimitArgs, desktopLimits, type VpsDesktopLimits } from "./vps-capacity.ts";
 import { isGateSocket } from "./vps-docker-transport.ts";
@@ -156,10 +155,39 @@ export function botDesktopMode(fenced: boolean, isolation: HostIsolation, env: N
   return fenced && (isolation.runtime === "runsc" || isolation.userns) ? "free" : "strict";
 }
 
+export interface DockerHardeningConfig {
+  CapDrop?: string[] | null;
+  CapAdd?: string[] | null;
+  Privileged?: boolean;
+  PidMode?: string;
+  IpcMode?: string;
+  UTSMode?: string;
+  PidsLimit?: number | null;
+  Devices?: unknown[] | null;
+  DeviceRequests?: unknown[] | null;
+  SecurityOpt?: string[] | null;
+  UsernsMode?: string;
+  CgroupnsMode?: string;
+  AutoRemove?: boolean;
+  RestartPolicy?: { Name?: string; MaximumRetryCount?: number };
+}
+
+const unsafeOption = (config: DockerHardeningConfig) => (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
+
+/** The isolation every bot desktop keeps, whichever computer it runs on. */
+export function dockerSecurityIsHardened(config: DockerHardeningConfig | undefined): boolean {
+  if (!config) return false;
+  const capDrop = (config.CapDrop ?? []).map((cap) => cap.toLowerCase());
+  const capAdd = (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
+  return capDrop.includes("all") && capAdd.join(",") === "setgid,setuid" && config.Privileged === false && !config.PidMode &&
+    config.IpcMode === "private" && !config.UTSMode && !config.Devices?.length && !config.DeviceRequests?.length &&
+    !unsafeOption(config) && !config.UsernsMode && config.CgroupnsMode === "private" && config.AutoRemove !== true &&
+    ["", "no", undefined].includes(config.RestartPolicy?.Name);
+}
+
 export type DockerHostConfig = DockerHardeningConfig & { ReadonlyRootfs?: boolean; Runtime?: string };
 const RUNTIMES = ["", "runc", "io.containerd.runc.v2", "runsc", undefined];
 const caps = (config: DockerHostConfig) => (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
-const unsafeOption = (config: DockerHostConfig) => (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
 
 export function botDesktopIsHardened(config: DockerHostConfig | undefined, mode: BotDesktopMode | undefined): boolean {
   if (!config || !RUNTIMES.includes(config.Runtime)) return false;
@@ -173,7 +201,7 @@ export function botDesktopIsHardened(config: DockerHostConfig | undefined, mode:
   if (mode !== "strict" || config.ReadonlyRootfs !== true) return false;
   if (!(config.SecurityOpt ?? []).some((option) => /^no-new-privileges(?::true|=true)?$/i.test(option))) return false;
   if (!caps(config).includes("net_admin")) return false;
-  return dockerSecurityIsHardened({ ...config, CapAdd: caps(config).filter((cap) => cap !== "net_admin") }, { restartPolicy: "any" });
+  return dockerSecurityIsHardened({ ...config, RestartPolicy: undefined, CapAdd: caps(config).filter((cap) => cap !== "net_admin") });
 }
 
 export function botDesktopNetworkIsPrivate(

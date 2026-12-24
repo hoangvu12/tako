@@ -1,12 +1,11 @@
 // A release with a new Local VM image leaves every existing desktop on the old one, which it can no longer run. This updates
-// them by itself: prepare the new image once, then recreate each old desktop while nothing uses it, keeping its durable folder
-// and website sign-ins. Until then the bot's own place is unavailable: a turn never moves its work to this computer instead.
+// them by itself: fetch the new image once, then replace each old desktop while nothing uses it, on the same durable folder.
+// Until then the bot's own place is unavailable: a turn never moves its work to this computer instead.
 import {
   localVmWorkspaceExists,
   type ContainerComputerStatus,
   type LocalVmTarget,
 } from "./container-computer.ts";
-import { keepFirefoxProfileBeforeRemove, keepInstalledAppsBeforeRemove } from "./local-vm-profiles.ts";
 
 export type LocalVmUpdateNeed = "image" | "recreate";
 
@@ -31,7 +30,7 @@ export function vpsDesktopSelfUpdates(status: { daemonUp?: boolean; outdated?: b
   return Boolean(status?.daemonUp && status.outdated);
 }
 
-/** Only for the older desktops that cannot update by themselves (the Cua desktop keeps nothing inside it). */
+/** Only for the older desktops that cannot update by themselves: their files are inside the container. */
 export const VPS_OUTDATED_HINT =
   "Its computer is on an older version that can't update by itself: the person can tap update on this bot's computer screen.";
 
@@ -107,10 +106,10 @@ export function withoutHostWhileUpdating<T extends { surface: string; available:
     ? { ...option, available: false, ready: false, canStart: false, canCreate: false, reason: HOST_WHILE_UPDATING } : option) : options;
 }
 
-export const LOCAL_VM_UPDATING =
-  "Updating this bot's desktop to the new version, once after an app update; it usually takes a few minutes. Its durable folder and website sign-ins are kept.";
-export const LOCAL_VM_UPDATING_PROBLEM =
-  "Updating this desktop to the new version, once after an app update; it usually takes a few minutes. Its durable folder and website sign-ins are kept.";
+const localVmUpdating = (which: string, status: Pick<ContainerComputerStatus, "keepsSignIns"> | null | undefined) =>
+  `Updating ${which} desktop to the new version, once after an app update; it usually takes a few minutes. Its durable folder is kept.` +
+  (status?.keepsSignIns === false ? " It has Chromium instead of Firefox, so the bot has to sign in to its sites again; the old Firefox profile stays in its files." : "");
+export const localVmUpdatingProblem = (status?: Pick<ContainerComputerStatus, "keepsSignIns"> | null) => localVmUpdating("this", status);
 
 export function localVmUpdateNote(failure: string | null): string {
   return failure
@@ -122,15 +121,13 @@ type BusyFlag = { get(): boolean; set(busy: boolean): void };
 
 export interface LocalVmUpdaterDeps {
   status(target: LocalVmTarget): Promise<ContainerComputerStatus>;
-  act(action: "pull" | "stop" | "remove" | "run", target: LocalVmTarget): Promise<ContainerComputerStatus>;
+  act(action: "pull" | "replace", target: LocalVmTarget): Promise<ContainerComputerStatus>;
   imageBusy: BusyFlag;
   provisionBusy: BusyFlag;
   lifecycleBusy: Set<string>;
   /** A turn, a person's lifecycle action or a mode change holds it; the update waits rather than pull it away. */
   inUse(target: LocalVmTarget): boolean;
   updated(target: LocalVmTarget, status: ContainerComputerStatus): void;
-  keepSignIns?: typeof keepFirefoxProfileBeforeRemove;
-  keepApps?: typeof keepInstalledAppsBeforeRemove;
   workspaceExists?(target: LocalVmTarget): boolean;
   pollMs?: number;
   /** How long a turn that needs the desktop waits for its update. */
@@ -140,6 +137,7 @@ export interface LocalVmUpdaterDeps {
 
 interface Entry {
   target: LocalVmTarget;
+  status: ContainerComputerStatus | null;
   failure: string | null;
   failedAt: number;
   run: Promise<void> | null;
@@ -159,8 +157,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
   const fine = new Set<string>();
   const pollMs = deps.pollMs ?? 1_000;
   const waitMs = deps.waitMs ?? Math.max(1_000, Number(process.env.DUSK_LOCAL_VM_UPDATE_WAIT_MS) || 20 * 60_000);
-  const keepSignIns = deps.keepSignIns ?? keepFirefoxProfileBeforeRemove;
-  const keepApps = deps.keepApps ?? keepInstalledAppsBeforeRemove;
   const workspaceExists = deps.workspaceExists ?? localVmWorkspaceExists;
   let image: Promise<void> | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -171,7 +167,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     if (!status) return Boolean(entry);
     if (localVmUpdateNeed(status, workspaceExists(target))) {
       fine.delete(target.key);
-      if (!entry) entries.set(target.key, { target, failure: null, failedAt: 0, run: null });
+      if (!entry) entries.set(target.key, { target, status, failure: null, failedAt: 0, run: null });
       return true;
     }
     // Between the old desktop's removal and the new one's start a probe sees nothing to update: the entry stays until it ends.
@@ -181,7 +177,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     return false;
   }
 
-  /** One build for every desktop; a person's own Prepare, already running, is waited for rather than repeated. */
+  /** One download for every desktop; a person's own, already running, is waited for rather than repeated. */
   async function prepareImage(target: LocalVmTarget): Promise<ContainerComputerStatus> {
     while (deps.imageBusy.get() && !image) await sleep(pollMs);
     const status = await deps.status(target);
@@ -204,7 +200,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     if (!localVmUpdateNeed(status, workspaceExists(target))) return;
     if (!status.image) {
       status = await prepareImage(target);
-      if (!status.image) throw new Error(status.problem ?? "the new desktop image could not be prepared");
+      if (!status.image) throw new Error(status.problem ?? "the new desktop could not be downloaded");
     }
     if (status.container === "missing") return;
     const perBot = target.key.startsWith("bot:");
@@ -215,10 +211,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     try {
       status = await deps.status(target);
       if (status.container === "missing" || !status.managed || status.imageMatches) return;
-      await keepSignIns(target, status, () => deps.act("stop", target));
-      await keepApps(target, { ...status, container: "stopped" }, () => deps.act("stop", target));
-      await deps.act("remove", target);
-      status = await deps.act("run", target);
+      status = await deps.act("replace", target);
     } finally {
       if (perBot) deps.provisionBusy.set(false);
       deps.lifecycleBusy.delete(target.key);
@@ -230,7 +223,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
   function update(target: LocalVmTarget): Promise<void> {
     let entry = entries.get(target.key);
     if (!entry) {
-      entry = { target, failure: null, failedAt: 0, run: null };
+      entry = { target, status: null, failure: null, failedAt: 0, run: null };
       entries.set(target.key, entry);
     }
     const current = entry;
@@ -265,13 +258,13 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
       if (!observe(target, status)) return status;
       const entry = entries.get(target.key);
       if (due(entry)) void update(target);
-      return { ...status, problem: entry?.failure ? `This desktop could not be updated automatically: ${entry.failure}` : LOCAL_VM_UPDATING_PROBLEM };
+      return { ...status, problem: entry?.failure ? `This desktop could not be updated automatically: ${entry.failure}` : localVmUpdatingProblem(status) };
     },
     /** A turn that needs this desktop waits out its update, with one plain line in its thread. Throws when it cannot. */
     async waitFor(target: LocalVmTarget, hooks: WaitHooks): Promise<void> {
       if (!entries.has(target.key) && !fine.has(target.key)) observe(target, await deps.status(target).catch(() => null));
       if (!entries.has(target.key)) return;
-      hooks.announce(LOCAL_VM_UPDATING);
+      hooks.announce(localVmUpdating("this bot's", entries.get(target.key)?.status));
       let settled = false;
       void update(target).finally(() => { settled = true; });
       const deadline = Date.now() + waitMs;
@@ -283,7 +276,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
       const failure = entries.get(target.key)?.failure;
       if (failure) throw new Error(`this bot's desktop could not be updated automatically (${failure}): update it in Settings → Computer`);
     },
-    /** After boot: the image is built once, then each old desktop is recreated as soon as nothing uses it. */
+    /** After boot: the image is fetched once, then each old desktop is replaced as soon as nothing uses it. */
     async sweep(): Promise<void> {
       await Promise.all([...entries.values()].filter(due).map((entry) => update(entry.target)));
     },
