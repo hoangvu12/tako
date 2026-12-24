@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from "react";
 
-/** Where the Connect Apps window opens: its home, one category, your connected apps and skills, or one app's page. */
+import type { Category } from "./catalog";
+
+/** Where the Connect Apps window opens: your apps, a list of apps to connect, or one app's page. */
+export type AppListPage = { kind: "home" } | { kind: "popular" } | { kind: "all" } | { kind: "category"; category: Category };
 export type ConnectAppsPage =
-  | { kind: "home" }
-  | { kind: "category"; category: string }
-  | { kind: "yours" }
+  | AppListPage
   | { kind: "detail"; id: string; forBot?: boolean };
 
 export interface ConnectAppsState {
@@ -14,7 +15,7 @@ export interface ConnectAppsState {
   nonce: number;
 }
 
-const HOME: ConnectAppsPage = { kind: "home" };
+export const HOME: AppListPage = { kind: "home" };
 export const MCP_SERVERS_ID = "mcp";
 
 /** The page for an old Plugins surface: "mcp" is the MCP servers page, anything else the home. */

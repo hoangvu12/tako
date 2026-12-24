@@ -12,6 +12,9 @@ export const EMAIL_READ_TOOL_NAMES = ["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAG
 export const EMAIL_TOOL_NAMES = [...EMAIL_READ_TOOL_NAMES, "EMAIL_SEND_MESSAGE"] as const;
 export type EmailToolName = (typeof EMAIL_TOOL_NAMES)[number];
 
+/** How many mailboxes one person can connect. */
+export const EMAIL_ACCOUNTS_MAX = 10;
+
 /** Where a mailbox's mail server is, when the person types it. */
 export interface EmailServerFields {
   imapHost?: string;

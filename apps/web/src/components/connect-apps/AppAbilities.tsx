@@ -1,10 +1,12 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { loadAppActions } from "@/lib/app-listings";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { AppActionListing, AppEffect, AppListing } from "../../../../../packages/shared/connected-apps";
-import { Icon } from "../Icon";
+import type { AppActionListing, AppEffect } from "../../../../../packages/shared/connected-apps";
+import { Pill } from "./AppRow";
+import { ActionRow } from "./detail-kit";
+import { Fold, formatCount, Group } from "./window-parts";
 
 export const EFFECT_ORDER: readonly AppEffect[] = ["read", "write", "delete"];
 export const EFFECT_LABEL: Record<AppEffect, LocaleKey> = {
@@ -13,26 +15,24 @@ export const EFFECT_LABEL: Record<AppEffect, LocaleKey> = {
 
 const SHOWN = 12;
 
-export function AppAbilities({ listing }: { listing: AppListing }) {
+/** What bots can do with an app: one folded line with its count, opening to a search and the list. */
+export function AppAbilities({ app, name }: { app: string; name: string }) {
   const [actions, setActions] = useState<AppActionListing[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
-  const [open, setOpen] = useState(true);
   const [query, setQuery] = useState("");
   const [whole, setWhole] = useState(false);
-  const listId = useId();
   useEffect(() => {
     let alive = true;
     setFailed(false);
-    loadAppActions(listing.id).then((found) => { if (alive) setActions(found); }, () => { if (alive) setFailed(true); });
+    loadAppActions(app).then((found) => { if (alive) setActions(found); }, () => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [listing.id, tries]);
+  }, [app, tries]);
   if (failed) {
     return (
-      <p className="ca-notice" role="alert">
-        {t("connectApps.canDo.failed", { name: listing.label })}{" "}
-        <button type="button" className="ca-link" onClick={() => setTries((count) => count + 1)}>{t("connectApps.retry")}</button>
-      </p>
+      <Group tight>
+        <ActionRow name={<span role="alert">{t("connectApps.canDo.failed", { name })}</span>}><Pill label={t("connectApps.retry")} onClick={() => setTries((count) => count + 1)} /></ActionRow>
+      </Group>
     );
   }
   if (!actions?.length) return null;
@@ -46,35 +46,20 @@ export function AppAbilities({ listing }: { listing: AppListing }) {
     return { effect, shown };
   }).filter((group) => group.shown.length > 0);
   const hidden = matches.length - groups.reduce((sum, group) => sum + group.shown.length, 0);
+  const searchLabel = t("connectApps.botsCanDo.search", { name });
   return (
-    <section className="ca-card" data-app-abilities="">
-      <button type="button" className="ca-card-row ca-abilities-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
-        <span>{t("connectApps.canDo", { name: listing.label })}</span>
-        <span className="ca-abilities-count">{actions.length}</span>
-        <Icon name="chevron-down" size={14} />
-      </button>
-      <div className="ca-abilities-fold" data-open={open ? "" : undefined} inert={!open}>
-        <div id={listId} className="ca-abilities">
-          {actions.length > SHOWN && (
-            <div className="ca-card-row">
-              <input type="search" className="ca-abilities-search" value={query} onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("connectApps.canDo.searchPlaceholder", { name: listing.label })} aria-label={t("connectApps.canDo.searchPlaceholder", { name: listing.label })} />
-            </div>
-          )}
-          {groups.map(({ effect, shown }) => (
-            <div key={effect} role="group" aria-label={t(EFFECT_LABEL[effect])} data-ability-group={effect}>
-              <p className="ca-card-row ca-abilities-label" aria-hidden="true">{t(EFFECT_LABEL[effect])}</p>
-              {shown.map((action) => <div key={action.name} className="ca-card-row" data-ability=""><span data-tip-clipped={action.label}>{action.label}</span></div>)}
-            </div>
-          ))}
-          <p role="status" className="ca-card-row ca-abilities-label">{needle && !matches.length ? t("connectApps.noResults", { query: query.trim() }) : null}</p>
-          {hidden > 0 && (
-            <div className="ca-card-row ca-abilities-foot">
-              <button type="button" className="ca-link" onClick={() => setWhole(true)}>{t("connectApps.canDo.showMore", { count: hidden })}</button>
-            </div>
-          )}
-        </div>
+    <Fold label={t("connectApps.botsCanDo", { name })} value={formatCount(actions.length)} data-app-abilities="">
+      <div className="ca-abilities">
+        {actions.length > SHOWN && <input type="search" className="ca-input" value={query} placeholder={searchLabel} aria-label={searchLabel} onChange={(event) => setQuery(event.target.value)} />}
+        {groups.map(({ effect, shown }) => (
+          <div key={effect} role="group" aria-label={t(EFFECT_LABEL[effect])} data-ability-group={effect}>
+            <p aria-hidden="true">{t(EFFECT_LABEL[effect])}</p>
+            {shown.map((action) => <span key={action.name} data-ability="" data-tip-clipped={action.label}>{action.label}</span>)}
+          </div>
+        ))}
+        <p role="status">{needle && !matches.length ? t("connectApps.noResults", { query: query.trim() }) : null}</p>
+        {hidden > 0 && <button type="button" className="ca-link" onClick={() => setWhole(true)}>{t("connectApps.canDo.showMore", { count: hidden })}</button>}
       </div>
-    </section>
+    </Fold>
   );
 }

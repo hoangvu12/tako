@@ -33,7 +33,7 @@ import { AboutYouPage } from "./AboutYouPage";
 import { NotificationsSheet } from "./NotificationsSheet";
 import { NotificationSettings } from "./NotificationSettings";
 import { RoutinesSheet } from "./RoutinesSheet";
-import { ConnectorsSheet } from "./ConnectorsSheet";
+import { openConnectApps } from "@/components/connect-apps/open";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmPage } from "./ConfirmPage";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
@@ -69,7 +69,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
 }
 
 type SettingsPage =
-  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "connectors" | "vault" | "updates" | "whatsNew" | "advanced"
+  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "vault" | "updates" | "whatsNew" | "advanced"
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
@@ -78,7 +78,7 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "connectors", "vault", "updates", "whatsNew", "advanced"];
+const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "vault", "updates", "whatsNew", "advanced"];
 
 /** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
  * system's slide and edge swipe back. Notifications, routines, apps and the vault are the same pages the rest of the
@@ -110,7 +110,6 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
   const shown = shownPage === "aboutYou" ? <AboutYouPage onClose={pop} onHold={setPageHolds} />
     : shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
     : shownPage === "routines" ? <RoutinesSheet sheet={{ kind: "routines" }} {...pageProps} />
-    : shownPage === "connectors" ? <ConnectorsSheet sheet={{ kind: "connectors" }} {...pageProps} />
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
@@ -306,7 +305,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       <SettingsSection card title={t("mobile.settings.bots")}>
         <SettingsRow icon={<CalendarClock />} label={t("mobile.settings.routines")} onClick={() => push("routines")} />
         <SettingsRow icon={<BookOpen />} label={t("settings.section.skills")} onClick={() => push("skills")} />
-        <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => push("connectors")} />
+        <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => openConnectApps()} />
         <SettingsRow icon={<KeyRound />} label={t("mobile.settings.vault")} onClick={() => push("vault")} />
         <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />
       </SettingsSection>

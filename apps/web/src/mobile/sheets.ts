@@ -7,7 +7,6 @@ export type MobileSheet =
   | { kind: "search" }
   | { kind: "create" }
   | { kind: "routines"; botId?: string }
-  | { kind: "connectors" }
   | { kind: "vault" };
 
 export type OpenSheet = (sheet: MobileSheet) => void;

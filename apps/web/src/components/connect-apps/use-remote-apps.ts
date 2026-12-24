@@ -92,6 +92,8 @@ export interface RemoteApps {
   ownsServer: (name: string) => boolean;
   /** Signs in: `server` again to that entry, `account` to a new entry of its own named so, else to the app's entry. */
   connect: (app: DirectoryApp, target?: { server?: string; account?: string }) => Promise<void>;
+  /** Takes an entry out for good. */
+  disconnect: (server: string) => Promise<void>;
   /** Stops the app's sign-in where it is and puts its row back to Connect. */
   cancel: (id: string) => void;
 }
@@ -206,6 +208,10 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
     stall(id, false);
   };
 
+  const disconnect = async (server: string) => {
+    listed((await api(`/api/mcp/servers/${encodeURIComponent(server)}`, { method: "DELETE" })).servers);
+  };
+
   const byId = new Map(apps.map((app) => [app.id, app]));
   return {
     apps, error, stalled,
@@ -228,6 +234,7 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
     },
     ownsServer: (name) => apps.some((app) => serversOf(app).some((server) => server.name === name)),
     connect,
+    disconnect,
     cancel,
   };
 }

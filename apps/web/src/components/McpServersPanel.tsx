@@ -38,7 +38,9 @@ import type { OwnMcpServerRow } from "../../../../packages/shared/own-mcp-server
 import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../../../packages/shared/tool-budget";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { closeConnectApps } from "./connect-apps/open";
-import { KitActions, KitBody, KitButton, KitStatus, KitText } from "./connect-apps/detail-kit";
+import { LinkRow, Pill } from "./connect-apps/AppRow";
+import { ActionRow, Note } from "./connect-apps/detail-kit";
+import { Group } from "./connect-apps/window-parts";
 import { friendlyError } from "@/lib/plain-error";
 
 export interface ProbeResult {
@@ -555,28 +557,26 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     const failed = error || (cardFailure?.id === app.id ? cardFailure.message : null) || (result && !result.ok ? result.error : null);
     const pending = busy !== null || signingIn !== null;
     const mine = busy === `hosted:${app.id}` || (server !== undefined && (signingIn === server.name || busy === `signout:${server.name}`));
-    return <KitBody data-app-tile={app.id}>
-      <KitText>{t(app.notice)}</KitText>
-      {connected && <KitStatus tone="ok">{t("apps.connected")}</KitStatus>}
-      <KitActions>
-        {server && signingIn === server.name
-          ? <KitButton variant="secondary" onClick={() => signInAbort.current?.abort()}>{t("mcp.auth.cancel")}</KitButton>
-          : <KitButton variant={connected ? "secondary" : "primary"} tone={connected ? "danger" : undefined} disabled={pending}
-            aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })}
-            onClick={() => void (servers === null ? load() : connected && server ? signOut(server, app) : connectHosted(app))}>
-            {pending && (mine || busy === "load") ? t("connectApps.connecting") : servers === null ? t("connectors.action.retry") : t(connected ? "connectors.disconnect" : "connectors.action.connect")}
-          </KitButton>}
-      </KitActions>
-      {failed && <KitStatus tone="danger">{typeof failed === "string" ? failed : t(failed.key, failed.params)}</KitStatus>}
-      {server && renderSignIn(server)}
-      <div data-hosted-access="" className="ca-kit">
-        <h3 className="ca-group-label" style={{ paddingInline: 0 }}>{t("hostedMcp.access")}</h3>
-        <KitText>{t("hostedMcp.accessHint")}</KitText>
-        <KitActions>{(store.bots ?? []).filter((bot) => !bot.hidden).map((bot) => (
-          <KitButton key={bot.id} variant="secondary" onClick={() => { closeConnectApps(); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }}>{t("hostedMcp.botSettings", { name: bot.name })}</KitButton>
-        ))}</KitActions>
-      </div>
-    </KitBody>;
+    const signing = server !== undefined && signingIn === server.name;
+    const working = pending && (mine || busy === "load");
+    const act = () => void (servers === null ? load() : connected && server ? signOut(server, app) : connectHosted(app));
+    return <div data-app-tile={app.id}>
+      <Group title={connected ? t("connectApps.accounts") : undefined}>
+        <ActionRow name={connected ? t("apps.connected") : t("connectors.card.signInTo", { label: app.label })} hint={t(app.notice)}>
+          {signing ? <Pill label={t("mcp.auth.cancel")} data-wide="" onClick={() => signInAbort.current?.abort()} />
+            : <Pill label={working ? t("connectApps.connecting") : t(servers === null ? "connectApps.retry" : connected ? "connectors.disconnect" : "connectors.action.connect")} data-wide="" tone={connected ? "quiet" : "primary"} disabled={pending}
+              aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })} onClick={act} />}
+        </ActionRow>
+        {failed && <Note tone="danger">{typeof failed === "string" ? failed : t(failed.key, failed.params)}</Note>}
+        {server && renderSignIn(server)}
+      </Group>
+      <Group title={t("hostedMcp.access")} data-hosted-access="">
+        <Note>{t("hostedMcp.accessHint")}</Note>
+        {(store.bots ?? []).filter((bot) => !bot.hidden).map((bot) => (
+          <LinkRow key={bot.id} label={t("hostedMcp.botSettings", { name: bot.name })} onOpen={() => { closeConnectApps(); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }} />
+        ))}
+      </Group>
+    </div>;
   }
 
   if (hostedCards) {

@@ -13,10 +13,12 @@ import { appLogo } from "./logos";
 /** Any MCP server by its URL, kept with the MCP servers Settings has. */
 export const CUSTOM_MCP = "custom-mcp";
 export const GMAIL = "gmail";
+export const EMAIL = "email";
+export const OWN_SERVER_ICON: AppEntry["icon"] = { glyph: { name: "server", paint: "#4a4a4a" } };
 
 function logoIcon(...names: string[]): AppEntry["icon"] {
   const logo = appLogo(...names);
-  return logo ? { image: logo.src, padded: logo.padded, background: logo.background, scale: logo.scale } : {};
+  return logo ? { image: logo.src, padded: logo.padded } : {};
 }
 
 export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website">): AppEntry["icon"] {
@@ -46,7 +48,7 @@ const TOKEN_CATEGORY: Record<TokenAppId, string> = {
 export function nativeEntries(): AppEntry[] {
   return [
     { id: "1password", kind: "logins", label: "1Password", description: t("connectApps.onePassword.description"), categories: ["credentials"], icon: logoIcon("1password"), website: "1password.com", keywords: "password vault logins" },
-    { id: "email", kind: "native", label: t("email.title"), description: t("email.description"), categories: ["communication"], icon: { glyph: "envelope", glyphPaint: "rgb(229 47 139)" }, keywords: "email mail imap smtp mailbox" },
+    { id: EMAIL, kind: "native", label: t("email.title"), description: t("email.description"), categories: ["communication"], icon: { glyph: { name: "envelope", paint: "#2f6fed" } }, keywords: "email mail imap smtp mailbox" },
     { id: "x", kind: "native", label: t("apps.x.title"), description: t("apps.x.description"), categories: ["marketing"], icon: logoIcon("x"), website: "x.com", keywords: "x twitter posts", ownCardInOneClick: true },
     { id: GMAIL, kind: "native", label: "Gmail", description: t("tokenApps.gmail.description"), categories: ["communication"], icon: logoIcon("gmail"), website: "mail.google.com", keywords: "gmail google mail app password imap" },
     ...TOKEN_APPS.map((app): AppEntry => ({
@@ -54,10 +56,10 @@ export function nativeEntries(): AppEntry[] {
       icon: logoIcon(app.id, app.label).image ? logoIcon(app.id, app.label) : { domain: app.domain }, website: app.domain, keywords: `${app.id} token api key`,
       ...(NATIVE_CONNECTORS.some((one) => one.id === app.id && one.flow !== "device") ? { ownCardInOneClick: true } : {}),
     })),
-    { id: CUSTOM_MCP, kind: "native", label: t("connectApps.customMcp"), description: t("connectApps.customMcp.description"), categories: ["code"], icon: { glyph: "plug" }, keywords: "custom mcp server url remote http headers oauth" },
+    { id: CUSTOM_MCP, kind: "native", label: t("connectApps.ownServer"), description: t("connectApps.ownServer.about"), categories: ["code"], icon: OWN_SERVER_ICON, keywords: "custom mcp server url remote http headers oauth" },
     ...HOSTED_MCP_APPS.map((app): AppEntry => ({
       id: app.id, kind: "hosted", label: app.label, description: t(app.description), categories: ["finance"],
-      icon: "image" in app.icon ? { image: app.icon.image } : { glyph: "credit-card", glyphPaint: "rgb(48 49 54)" }, website: new URL(app.url).hostname.replace(/^mcp\./, ""), keywords: app.keywords, ownCardInOneClick: true,
+      icon: "image" in app.icon ? { image: app.icon.image } : { glyph: { name: "credit-card", paint: "rgb(48 49 54)" } }, website: new URL(app.url).hostname.replace(/^mcp\./, ""), keywords: app.keywords, ownCardInOneClick: true,
     })),
   ];
 }

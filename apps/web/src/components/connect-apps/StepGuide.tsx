@@ -14,8 +14,8 @@ export interface GuideStep {
 }
 
 /** Numbered steps, each one plain line with the one thing to click or type under it. The first step not done is the
- * current one; a finished guide ends on one line saying so. */
-export function StepGuide({ steps, label, finished }: { steps: readonly GuideStep[]; label: string; finished?: string | null }) {
+ * current one. */
+export function StepGuide({ steps, label }: { steps: readonly GuideStep[]; label: string }) {
   const current = steps.findIndex((step) => !step.done);
   return (
     <div className="ca-guide" data-step-guide="">
@@ -33,12 +33,6 @@ export function StepGuide({ steps, label, finished }: { steps: readonly GuideSte
           );
         })}
       </ol>
-      {finished && (
-        <p className="ca-guide-finished" role="status" data-guide-finished="">
-          <Icon name="check" size={13} />
-          <span>{finished}</span>
-        </p>
-      )}
     </div>
   );
 }

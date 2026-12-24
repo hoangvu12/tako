@@ -6,14 +6,14 @@ import { useStore } from "@/state/store";
 
 import { loadAppCards } from "./bot-settings/useBotApps";
 import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
-import { ServiceTile, type TileArt, type AppCard } from "./ServiceIcon";
+import type { AppCard, TileArt } from "./ServiceIcon";
 import { appLogo } from "./connect-apps/logos";
 import notionMark from "@/assets/notion-mark.svg";
 import { Icon } from "./Icon";
 import { GROK_FOCUS, GROK_HOVER_TINT, SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 import { ConnectAppsHost, openConnectApps, preloadConnectApps, useConnectApps } from "./connect-apps";
 
-export type AppFace = Pick<AppCard, "slug" | "label" | "logo" | "domain"> & Pick<TileArt, "image" | "padded" | "background" | "scale">;
+export type AppFace = Pick<AppCard, "slug" | "label" | "logo" | "domain"> & Pick<TileArt, "image">;
 
 /** The three apps the footer shows before anything is connected, each in its own colours. */
 export const POPULAR_APPS: readonly AppFace[] = [
@@ -40,7 +40,7 @@ export function appFaces(connected: readonly string[], cards: ReadonlyMap<string
   return [...POPULAR_APPS, ...MORE_APPS].filter((app) => !taken.has(app.slug)).slice(0, APP_FACES).map((app) => {
     const card = cards.get(app.slug);
     const art = appLogo(app.slug, app.label);
-    return { ...app, ...(card?.logo ? { logo: card.logo } : {}), ...(art ? { image: art.src, padded: art.padded, background: art.background, scale: art.scale } : { padded: true, scale: 0.62 }) };
+    return { ...app, ...(card?.logo ? { logo: card.logo } : {}), ...(art ? { image: art.src } : {}) };
   });
 }
 
@@ -86,7 +86,7 @@ function AppFaceIcon({ face, className }: { face: AppFace; className?: string })
     <span data-app-face={face.slug} className={cn("flex size-[22px] shrink-0 items-center justify-center rounded-[7px] bg-composer p-px", className)}>
       {ink
         ? <span className="flex size-5 items-center justify-center"><span data-ink-mark="" className="bg-ink" style={{ width: mark, height: mark, maskImage: `url("${ink}")`, maskSize: "contain", maskRepeat: "no-repeat", maskPosition: "center" }} /></span>
-        : <ServiceTile card={{ ...face, scale: face.scale ?? BARE_MARK_SCALE }} size={20} />}
+        : <span className="flex size-5 items-center justify-center overflow-hidden rounded-md"><img src={face.image ?? face.logo ?? undefined} alt="" draggable={false} width={18} height={18} className="object-contain" /></span>}
     </span>
   );
 }

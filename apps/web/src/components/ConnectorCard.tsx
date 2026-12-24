@@ -184,7 +184,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const logo = appLogo(connector.slug, connector.label);
   const tile = (
     <ServiceTile size={44} card={logo
-      ? { label: connector.label, image: logo.src, padded: logo.padded, background: logo.background, scale: logo.scale }
+      ? { label: connector.label, image: logo.src, padded: logo.padded }
       : { label: connector.label, logo: isMcp ? null : appLogoAddress(connector.slug), padded: true }} />
   );
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;

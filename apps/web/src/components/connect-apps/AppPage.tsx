@@ -1,304 +1,141 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
-import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
-import { Icon } from "../Icon";
-import { MissingDevicesLine } from "../MissingDevicesLine";
-import { Select } from "../Select";
+import type { LocaleKey } from "@/locales";
+import { tokenApp } from "../../../../../packages/shared/app-tokens";
 import { AppAbilities } from "./AppAbilities";
-import { AppAccounts, type AppBot } from "./AppAccounts";
-import { AppConnect, type ConnectTarget } from "./AppConnect";
-import { AppTile, ConnectedMark, RowPill, type RowAction } from "./AppRow";
-import { useAccountChoices } from "./account-choices";
-import type { AppEntry, Connection } from "./catalog";
-import { ConnectBlock } from "./ConnectBlock";
-import type { Primary } from "./PrimaryButton";
-import { connectsOnlyOnComputer, signInWay, type AppConnections } from "./use-app-connections";
-import type { RemoteAccount } from "./use-remote-apps";
-
-export type WayKey = "own" | "token" | "remote" | "sign-in" | "key" | "none";
-
-export interface Way {
-  key: WayKey;
-  label: string;
-  connected: boolean;
-  action?: Extract<RowAction, { kind: "button" }>;
-}
-
-export interface AppPageModel {
-  entry: AppEntry;
-  listing?: AppListing;
-  ways: Way[];
-  connection: Connection;
-  connections: AppConnections;
-  usedBy: string[];
-  bots: AppBot[];
-  /** A vendor's own MCP server: connect signs in there, managing it is the MCP servers page. */
-  remote?: {
-    open: boolean; busy: boolean; stalled?: boolean; onConnect: () => void; onCancel: () => void; onManage: () => void;
-    /** Its directory id, the slug its account picks are kept under (`mcp-<id>`). */
-    appId?: string;
-    /** Each entry signed in to the app, one per account of the person's. */
-    accounts?: RemoteAccount[];
-    bots?: AppBot[];
-    onReconnect?: (server: string) => void;
-    onAddAccount?: (account: string) => void;
-  };
-}
+import { ListAccounts, RemoteAccounts } from "./AppAccounts";
+import { ConnectWay } from "./AppConnect";
+import { AppTile, Pill } from "./AppRow";
+import type { AppEntry } from "./catalog";
+import { botsUsingService } from "./connector-helpers";
+import { ActionRow } from "./detail-kit";
+import { EMAIL, GMAIL } from "./native-entries";
+import { connectsInOneClick } from "./use-app-connections";
+import type { Apps, WayKey } from "./use-apps";
+import { Fold, Group } from "./window-parts";
 
 type ListWay = "sign-in" | "key" | "none";
-const isListWay = (key: WayKey | undefined): key is ListWay => key === "sign-in" || key === "key" || key === "none";
+const isListWay = (key: WayKey): key is ListWay => key === "sign-in" || key === "key" || key === "none";
+const asSentence = (text: string) => !text || /[.!?。！？…]$/u.test(text) ? text : `${text}.`;
 
-function remotePrimary(remote: NonNullable<AppPageModel["remote"]>, connection: Connection): Primary {
-  const stale = connection === "connected" ? undefined : remote.accounts?.find((account) => account.stale);
-  if (stale && remote.onReconnect) {
-    return { label: t("connectors.action.reconnect"), busy: remote.busy, onClick: () => remote.onReconnect!(stale.name), onCancel: remote.onCancel };
-  }
-  if (remote.accounts?.some((account) => account.signedIn)) return { label: t("connectApps.remote.manage"), quiet: true, onClick: remote.onManage };
-  return { label: t(remote.stalled ? "connectors.action.retry" : "connectors.action.connect"), busy: remote.busy, disabled: connection === "unknown", onClick: remote.onConnect, onCancel: remote.onCancel };
+function aboutOf(entry: AppEntry, accounts: number): string {
+  const more = entry.id === EMAIL ? t("connectApps.email.findsServer") : entry.id === "imap" ? t("connectApps.imap.sending") : accounts > 1 ? t("connectApps.account.each") : "";
+  return [asSentence(entry.description), more].filter(Boolean).join(" ");
 }
 
-function ListApp({ listing, lead, picked, onPicked, model }: {
-  listing: AppListing;
-  lead: ListWay | null;
-  picked: { way: ListWay; target: ConnectTarget } | null;
-  onPicked: (next: { way: ListWay; target: ConnectTarget } | null) => void;
-  model: AppPageModel;
+function RemoteConnect({ entry, apps }: { entry: AppEntry; apps: Apps }) {
+  const { remote } = apps;
+  const vendor = apps.vendorOf(entry)!;
+  const { id, auth } = vendor;
+  const name = entry.label;
+  const busy = remote.busy[id] === true;
+  return (
+    <ActionRow data-way="remote" name={busy ? t("connectApps.signIn.waitingFor", { name }) : auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })}
+      hint={busy ? <span role="status">{t("connectApps.signIn.finishHere")}</span> : t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
+      {busy ? <Pill label={t("common.cancel")} data-wide="" onClick={() => remote.cancel(id)} />
+        : <Pill label={t(remote.stalled[id] ? "connectApps.retry" : "connectors.action.connect")} tone="primary" data-wide="" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)} />}
+    </ActionRow>
+  );
+}
+
+export function AppPage({ entry, apps, compact, ownCard }: {
+  entry: AppEntry;
+  apps: Apps;
+  compact: boolean;
+  ownCard: (entry: AppEntry, how: { tokenFirst: boolean }) => ReactNode;
 }) {
-  const { connections } = model;
-  const phase = connections.phaseOf(listing);
-  const accounts = connections.accountsOf(listing.id);
-  const running = connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
-  const open = (way: ListWay, target: ConnectTarget) => {
-    if (way === "sign-in" && signInWay(listing)?.fields.length === 0) {
-      onPicked(null);
-      connections.signIn({ app: listing.id, ...(target.label ? { label: target.label } : {}), ...(target.replaces ? { replaces: target.replaces.id } : {}) });
-      return;
-    }
-    onPicked({ way, target });
+  const { state } = useStore();
+  const { connections, remote, tokens } = apps;
+  const [picked, setPicked] = useState<WayKey | null>(null);
+  const [tokenFirst, setTokenFirst] = useState(false);
+  const listing = apps.listingOf(entry);
+  const vendor = apps.vendorOf(entry);
+  const accounts = listing ? connections.accountsOf(listing.id) : [];
+  const vendorAccounts = vendor ? remote.accounts(vendor.id).filter((account) => account.signedIn || account.stale) : [];
+  const ways = apps.waysOf(entry);
+  const inUse = (key: WayKey) => key === "own" ? apps.ownConnected(entry) : key === "remote" ? vendorAccounts.length > 0 : accounts.some((account) => account.way === key);
+  const main = ways.filter((key, index) => index === 0 || inUse(key));
+  const others = ways.filter((key) => !main.includes(key));
+  const listWay = main.find(isListWay);
+  const spec = entry.kind === "token" ? tokenApp(entry.id) : undefined;
+  const twoOwnWays = !phoneApp() && spec !== undefined && spec.fields.length > 0 && !listing && apps.signsInItself(entry);
+
+  const signingIn = listing !== undefined && !listWay && connections.flow?.request.app === listing.id && connections.flow.step !== "connected";
+  const signInLabel = t("tokenApps.signIn", { name: entry.label });
+  const labelOf = (key: WayKey): string => {
+    if (key === "sign-in") return signInLabel;
+    if (key === "key") return t("connectApps.way.key");
+    if (key === "none") return t("connectors.action.included");
+    const own: LocaleKey = entry.kind === "logins" ? "connectApps.way.vault" : spec ? (apps.signsInItself(entry) ? "connectApps.way.device" : "connectApps.way.token")
+      : entry.id === GMAIL ? "connectApps.way.appPassword" : "connectApps.way.builtIn";
+    return t(own);
   };
-  const again = accounts.find((account) => account.id === running?.request.replaces);
-  const step = picked ?? (running ? { way: "sign-in" as const, target: { ...(running.request.label ? { label: running.request.label } : {}), ...(again ? { replaces: again } : {}) } }
-    : phase.kind === "unchecked" ? null
-      : lead && !accounts.length ? { way: lead, target: {} } : null);
-  const addWay: ListWay = phoneApp() ? "sign-in" : accounts.at(-1)?.way ?? "sign-in";
-
-  return (
-    <>
-      {phase.kind === "unchecked" && !running && (
-        <p className="ca-notice" role="alert">
-          {t(connections.state === "home-offline" ? "connectApps.homeOffline" : "connectApps.unchecked")}{" "}
-          <button type="button" className="ca-link" onClick={connections.reload}>{t("connectApps.retry")}</button>
-        </p>
-      )}
-      {step && (
-        <AppConnect key={`${step.way}:${step.target.replaces?.id ?? step.target.label ?? ""}`} listing={listing} way={step.way} phase={phase} target={step.target}
-          connections={connections} onDone={picked ? () => onPicked(null) : undefined} />
-      )}
-      {accounts.length > 0 && (
-        <AppAccounts listing={listing} accounts={accounts} bots={model.bots} busy={phase.kind === "opening"}
-          onReconnect={(account: ConnectedAccount) => open(account.way, { replaces: account })} onAdd={connectsOnlyOnComputer(listing) ? undefined : (label) => open(addWay, { label })} />
-      )}
-    </>
-  );
-}
-
-export function AppPage({ model }: { model: AppPageModel }) {
-  const { entry, listing, connections, remote } = model;
-  const [picked, setPicked] = useState<{ way: ListWay; target: ConnectTarget } | null>(null);
-  const [othersOpen, setOthersOpen] = useState(false);
-  const [leadWay, ...others] = model.ways;
-  const lead = leadWay?.key;
-  const listLeads = isListWay(lead);
-  const listInOthers = listing !== undefined && !listLeads;
-  const listActive = listInOthers && (picked !== null || connections.accountsOf(listing.id).length > 0
-    || (connections.flow?.request.app === listing.id && connections.flow.step !== "connected"));
-  const othersBusy = listActive || others.some((way) => way.connected || way.action?.busy === true || way.action?.pending === true);
-  useEffect(() => { setOthersOpen(false); setPicked(null); }, [entry.id]);
-  useEffect(() => { if (othersBusy) setOthersOpen(true); }, [othersBusy, entry.id]);
-
-  const rows = others.map((way): Way => {
-    const key = way.key;
-    if (!listing || !isListWay(key) || key === "none") return way;
-    const oneClick = key === "sign-in" && signInWay(listing)?.fields.length === 0;
-    return { ...way, action: { kind: "button", label: t("connectors.action.connect"), onClick: () => {
-      if (oneClick) { setPicked(null); connections.signIn({ app: listing.id }); }
-      else setPicked({ way: key, target: {} });
-    } } };
-  });
-  const list = listing && <ListApp listing={listing} lead={listLeads ? lead : null} picked={picked} onPicked={setPicked} model={model} />;
-  const remoteBlock = remote && (
-    <>
-      {lead === "remote" && <ConnectBlock note={t(remote.open ? "connectApps.remote.open" : "connectApps.remote.note", { name: entry.label })} primary={remotePrimary(remote, model.connection)} />}
-      {!remote.open && remote.accounts?.some((account) => account.signedIn || account.stale) && <RemoteAccounts remote={remote} name={entry.label} accounts={remote.accounts} />}
-    </>
-  );
-
-  return (
-    <>
-      <div className="ca-detail" data-app-page={entry.id}>
-        <header className="ca-detail-header">
-          <AppTile entry={entry} size={56} />
-          <span className="ca-detail-title">
-            <h3 className="ca-detail-name" data-detail-hero-title="">{entry.label}</h3>
-            <p className="ca-detail-desc" title={entry.description}>{entry.description}</p>
-          </span>
-        </header>
-        <div className="ca-groups">
-          {listLeads && list}
-          {lead === "remote" && remoteBlock}
-          {listing && lead !== "own" && <AppAbilities listing={listing} />}
-        </div>
+  const other = (key: WayKey) => {
+    if (key === "remote") return <RemoteConnect key={key} entry={entry} apps={apps} />;
+    if (listing && key === "sign-in" && connectsInOneClick(listing)) return <div key={key} data-way={key}><ConnectWay listing={listing} way={key} connections={connections} /></div>;
+    const open = picked === key;
+    return (
+      <div key={key} data-way={key}>
+        <ActionRow name={labelOf(key)}>
+          {!open && <Pill label={t("connectors.action.connect")} aria-label={`${t("connectors.action.connect")}, ${labelOf(key)}`} onClick={() => setPicked(key)} />}
+        </ActionRow>
+        {open && listing && isListWay(key) && <ConnectWay listing={listing} way={key} connections={connections} onDone={() => setPicked(null)} />}
       </div>
-      {others.length > 0 && (
-        <OtherWays open={othersOpen} onToggle={() => setOthersOpen(!othersOpen)}>
-          <WayRows ways={rows} name={entry.label} />
-          {lead !== "remote" && remoteBlock}
-          {listInOthers && list}
-        </OtherWays>
-      )}
-      {(entry.kind === "app" || entry.kind === "remote") && <AppFacts facts={appFacts(model)} />}
-    </>
-  );
-}
+    );
+  };
+  const bots = (service: string) => botsUsingService(state.bots, state.instances, service);
+  const usedBy = listing && connections.isConnected(listing.id) ? bots(listing.id).map((bot) => bot.name) : [];
 
-/** The ways in that are not the page's main one, each with its own button. */
-function WayRows({ ways, name }: { ways: Way[]; name: string }) {
   return (
-    <div className="ca-card" data-ways="">
-      {ways.map((way) => (
-        <div key={way.key} className="ca-card-row" data-way={way.key}>
-          <span>{way.label}</span>
-          {way.connected ? <ConnectedMark /> : way.action && <RowPill action={way.action} name={`${name}, ${way.label}`} />}
+    <div data-app-page={entry.id}>
+      <header className="ca-hero">
+        <AppTile entry={entry} size={compact ? 40 : 44} />
+        <div>
+          <h2>{entry.label}</h2>
+          <p>{aboutOf(entry, accounts.length)}</p>
         </div>
-      ))}
+      </header>
+      {main.map((key) => {
+        if (key === "own") return <div key={key}>{ownCard(entry, { tokenFirst })}</div>;
+        if (key === "remote") {
+          return vendor && vendorAccounts.length > 0 && vendor.auth !== "none"
+            ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={state.bots.filter((bot) => !bot.hidden)} busy={remote.busy[vendor.id] === true}
+              onReconnect={(server) => void remote.connect(vendor, { server })} onAdd={(account) => void remote.connect(vendor, { account })} onDisconnect={remote.disconnect} />
+            : vendorAccounts.length > 0 ? <Group key={key} title={t("connectApps.accounts")}><ActionRow name={t("apps.connected")} hint={t("connectApps.remote.open", { name: entry.label })} /></Group>
+              : <Group key={key}><RemoteConnect entry={entry} apps={apps} /></Group>;
+        }
+        if (key !== listWay || !listing) return null;
+        return accounts.length > 0 ? <ListAccounts key={key} listing={listing} accounts={accounts} bots={bots(listing.id)} connections={connections} />
+          : <Group key={key} data-connect=""><ConnectWay listing={listing} way={key} connections={connections} /></Group>;
+      })}
+      {(listing || entry.id === EMAIL) && <AppAbilities app={listing?.id ?? entry.id} name={entry.label} />}
+      {(others.length > 0 || twoOwnWays) && (
+        <Fold label={t("connectApps.otherWays")} forced={signingIn} data-other-ways="">
+          {others.map(other)}
+          {twoOwnWays && (
+            <div data-way="token">
+              <ActionRow name={tokenFirst ? signInLabel : t("connectApps.way.token")}>
+                <Pill label={t("connectors.action.connect")} aria-label={`${t("connectors.action.connect")}, ${tokenFirst ? signInLabel : t("connectApps.way.token")}`} disabled={tokens.device?.app === spec?.id} onClick={() => setTokenFirst(!tokenFirst)} />
+              </ActionRow>
+            </div>
+          )}
+        </Fold>
+      )}
+      {picked === "own" && others.includes("own") && ownCard(entry, { tokenFirst })}
+      <Foot website={entry.website} usedBy={usedBy} />
     </div>
   );
 }
 
-/** Every other way to connect, folded behind one quiet toggle under the main one. */
-function OtherWays({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
-  const id = useId();
+function Foot({ website, usedBy }: { website?: string; usedBy: string[] }) {
+  if (!website && !usedBy.length) return null;
   return (
-    <section className="ca-other-ways" data-other-ways="" data-open={open ? "" : undefined}>
-      <button type="button" className="ca-other-toggle" aria-expanded={open} aria-controls={id} onClick={onToggle}>
-        <span>{t("connectApps.otherWays")}</span>
-        <Icon name="chevron-down" size={12} />
-      </button>
-      {open && <div id={id} className="ca-other-body">{children}</div>}
-    </section>
-  );
-}
-
-/** A vendor server's accounts: each entry by the account it signs in as, a quiet mark on one to sign in to again, Add
- * another account, and with more than one working, which one each bot uses. */
-export function RemoteAccounts({ remote, name, accounts }: { remote: NonNullable<AppPageModel["remote"]>; name: string; accounts: RemoteAccount[] }) {
-  const { choices, choose } = useAccountChoices();
-  const [adding, setAdding] = useState(false);
-  const [label, setLabel] = useState("");
-  const [failed, setFailed] = useState(false);
-  const slug = `mcp-${remote.appId ?? ""}`;
-  const shown = accounts.filter((account) => account.signedIn || account.stale);
-  const working = shown.filter((account) => account.signedIn);
-  const titleOf = (account: RemoteAccount, index: number) => account.account || (index === 0 ? name : `${t("connectApps.account.word")} ${index + 1}`);
-  const titles = new Map(shown.map((account, index) => [account.name, titleOf(account, index)]));
-  const usual = working.find((account) => account.name === choices.defaults[slug]) ?? working[0];
-  const pick = (server: string | null, botId?: string) => { setFailed(false); void choose(slug, server, botId).then((ok) => { if (!ok) setFailed(true); }); };
-  const add = () => {
-    const account = label.trim();
-    if (!account || !remote.onAddAccount) return;
-    // the one already there stays every bot's account until a bot is given the new one
-    if (!choices.defaults[slug] && usual) pick(usual.name);
-    remote.onAddAccount(account);
-    setAdding(false);
-    setLabel("");
-  };
-  return (
-    <>
-      <div data-remote-accounts="">
-        <h3 className="ca-group-label">{t("connectApps.accounts")}</h3>
-        <div className="ca-card">
-          {shown.map((account) => {
-            const title = titles.get(account.name)!;
-            return (
-              <div key={account.name} className="ca-card-row" data-remote-account={account.name}>
-                <span data-glyph="" aria-hidden="true"><Icon name="person" size={16} /></span>
-                <span>
-                  {title}
-                  {account.stale && <span className="ca-account-tag" data-tone="quiet" data-needs-reconnect="">{t("connectApps.account.needsReconnect")}</span>}
-                  {working.length > 1 && usual?.name === account.name && <span className="ca-account-tag" data-tone="quiet">{t("connectApps.account.default")}</span>}
-                </span>
-                {working.length > 1 && account.signedIn && usual?.name !== account.name && (
-                  <button type="button" className="ca-pill" disabled={remote.busy} onClick={() => pick(account.name)}
-                    aria-label={t("connectApps.account.makeDefaultAria", { title })}>
-                    <span>{t("connectApps.account.makeDefault")}</span>
-                  </button>
-                )}
-                {account.stale && remote.onReconnect && (
-                  <button type="button" className="ca-pill" disabled={remote.busy} onClick={() => remote.onReconnect!(account.name)}
-                    aria-label={t("connectors.reconnectAria", { account: title, service: name })}>
-                    <span>{t("connectors.action.reconnect")}</span>
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {adding ? (
-            <form className="ca-alias" onSubmit={(event) => { event.preventDefault(); add(); }}>
-              <input autoFocus value={label} maxLength={64} onChange={(event) => setLabel(event.target.value)}
-                placeholder={t("connectors.aliasPlaceholder")} aria-label={t("connectors.aliasAriaAnother", { service: name })} />
-              <button type="submit" className="ca-primary" disabled={remote.busy || !label.trim()}><span>{t("connectors.action.continue")}</span></button>
-            </form>
-          ) : remote.onAddAccount && (
-            <div className="ca-card-row">
-              <button type="button" className="ca-pill" disabled={remote.busy} onClick={() => setAdding(true)} data-add-account="">
-                <span>{t("tokenApps.addAnother")}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-      {working.length > 1 && (remote.bots?.length ?? 0) > 0 && usual && (
-        <div data-account-bots="">
-          <h3 className="ca-group-label">{t("connectApps.botsUse")}</h3>
-          <div className="ca-card">
-            {(remote.bots ?? []).map((bot) => {
-              const own = choices.bots[bot.id]?.[slug];
-              return (
-                <label key={bot.id} className="ca-card-row" data-account-bot={bot.id}>
-                  <span>{bot.name}</span>
-                  <Select variant="pill" size="sm" className="ml-auto max-w-[220px]" disabled={bot.offline} value={own && working.some((account) => account.name === own) ? own : ""}
-                    aria-label={t("connectApps.botsUse.aria", { bot: bot.name, service: name })}
-                    onChange={(event) => pick(event.target.value || null, bot.id)}>
-                    <option value="">{t("connectApps.botsUse.default", { name: titles.get(usual.name)! })}</option>
-                    {working.map((account) => <option key={account.name} value={account.name}>{titles.get(account.name)}</option>)}
-                  </Select>
-                </label>
-              );
-            })}
-          </div>
-          <MissingDevicesLine devices={choices.missingDevices} />
-        </div>
-      )}
-      {failed && <p role="alert" className="ca-notice" data-tone="danger">{t("connectApps.account.choiceFailed")}</p>}
-    </>
-  );
-}
-
-export function appFacts(model: Pick<AppPageModel, "entry" | "usedBy">): Array<[string, string]> {
-  const facts: Array<[string, string]> = [];
-  if (model.entry.website) facts.push([t("connectApps.info.website"), model.entry.website]);
-  if (model.usedBy.length) facts.push([t("connectApps.info.usedBy"), model.usedBy.join(", ")]);
-  return facts;
-}
-
-/** The facts about an app, as one quiet line at the foot of its page. */
-export function AppFacts({ facts }: { facts: Array<[string, string]> }) {
-  if (!facts.length) return null;
-  return (
-    <p className="ca-facts" data-app-facts="">
-      {facts.map(([term, value]) => <span key={term} title={value}>{term} <span data-value="">{value}</span></span>)}
+    <p className="ca-foot" data-app-facts="">
+      {website && <span>{t("connectApps.info.website")} {website}</span>}
+      {usedBy.length > 0 && <span>{t("connectApps.info.usedBy")} {usedBy.join(", ")}</span>}
     </p>
   );
 }

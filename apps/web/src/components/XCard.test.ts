@@ -25,12 +25,11 @@ interface Server {
 let server: Server;
 let host: HTMLDivElement;
 let root: Root;
-let onConnection: ReturnType<typeof vi.fn<(connected: boolean | null) => void>>;
 
 const settle = () => act(async () => { for (let turn = 0; turn < 8; turn += 1) await Promise.resolve(); });
 const card = () => host.querySelector<HTMLElement>('[data-app-tile="x"]')!;
 const text = () => card().textContent ?? "";
-const button = (label: string) => [...host.querySelectorAll("button")].find((element) => element.textContent?.trim() === label);
+const button = (label: string) => [...host.querySelectorAll("button")].find((element) => element.getAttribute("aria-label") === label || (element.querySelector("span:not([aria-hidden])") ?? element).textContent === label);
 const field = () => host.querySelector<HTMLInputElement>("[data-x-key-form] input");
 const configStatus = () => ({ treg: { configured: server.own } });
 
@@ -52,7 +51,7 @@ async function mount(state: Partial<Server>) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root.render(createElement(XCard, { onConnection })));
+  await act(async () => root.render(createElement(XCard)));
   await settle();
 }
 
@@ -76,7 +75,6 @@ beforeEach(() => {
   setLocale("en");
   fixture.api.mockReset();
   fixture.dispatch.mockReset();
-  onConnection = vi.fn<(connected: boolean | null) => void>();
   (window as unknown as { duskDesktop?: unknown }).duskDesktop = undefined;
 });
 afterEach(() => {
@@ -88,9 +86,8 @@ describe("the X card in Apps", () => {
   it("asks for a treg key with a link to treg.to, saves it where keys go, tests it once and says it works", async () => {
     await mount({});
     expect(card().dataset.xState).toBe("none");
-    expect(text()).toContain("Add your treg key");
+    expect(field()).not.toBeNull();
     expect(host.querySelector<HTMLAnchorElement>('a[href="https://treg.to"]')?.textContent).toContain("Get a key at treg.to");
-    expect(onConnection).toHaveBeenLastCalledWith(false);
     await type(KEY);
     await submit();
     expect(server.calls).toEqual([
@@ -98,12 +95,11 @@ describe("the X card in Apps", () => {
       ["POST", "/api/keys/test", { provider: "treg" }],
     ]);
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "configStatus", config: { treg: { configured: true } } });
-    await act(async () => root.render(createElement(XCard, { onConnection })));
+    await act(async () => root.render(createElement(XCard)));
     expect(card().dataset.xState).toBe("own");
     expect(text()).toContain("Using your treg key");
     expect(text()).toContain("Treg is working ✓ Balance: $4.25.");
     expect(field()).toBeNull();
-    expect(onConnection).toHaveBeenLastCalledWith(true);
   });
 
   it("saves a pasted key into the desktop's encrypted store when the app has one", async () => {
@@ -133,12 +129,14 @@ describe("the X card in Apps", () => {
 
   it("removing the only key leaves no X, and the card asks for a key again", async () => {
     await mount({ own: true });
-    expect(text()).toContain("Your bots search and read X with your own treg key. Calls are billed to your treg balance.");
+    expect(text()).toContain("Calls are billed to your treg balance");
+    await click("Remove key");
+    expect(text()).toContain("Bots can't search X until you add a key again.");
+    expect(server.calls).toEqual([]);
     await click("Remove key");
     expect(server.calls).toContainEqual(["PUT", "/api/config", { treg: { key: "" } }]);
-    await act(async () => root.render(createElement(XCard, { onConnection })));
+    await act(async () => root.render(createElement(XCard)));
     expect(card().dataset.xState).toBe("none");
     expect(field()).not.toBeNull();
-    expect(onConnection).toHaveBeenLastCalledWith(false);
   });
 });

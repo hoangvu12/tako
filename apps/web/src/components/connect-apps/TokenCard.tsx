@@ -6,10 +6,13 @@ import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId, type TokenField } from "../../../../../packages/shared/app-tokens";
-import { KitActions, KitBody, KitButton, KitCard, KitRow, KitStatus, KitText } from "./detail-kit";
-import { ConnectBlock } from "./ConnectBlock";
+import { EmailCard } from "../EmailCard";
+import { Pill } from "./AppRow";
+import { AccountRow, AddRow, Note } from "./detail-kit";
 import { StepGuide, type GuideStep } from "./StepGuide";
+import { gmailBoxes, type Mailboxes } from "./use-mailboxes";
 import type { TokenApps } from "./use-token-apps";
+import { Group } from "./window-parts";
 
 const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
   token: "tokenApps.field.token", key: "tokenApps.field.key", email: "tokenApps.field.email", site: "tokenApps.field.site", shop: "tokenApps.field.shop",
@@ -75,92 +78,88 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
 
   const tokenSteps: GuideStep[] = !spec.fields.length ? [] : [
     { key: "open", text: t("tokenApps.line.open", { name: spec.label }), done: opened || filled,
-      action: <KitButton onClick={() => { setOpened(true); void openExternalLink(spec.settingsUrl); }}>{t("tokenApps.openApp", { name: spec.label })}</KitButton> },
+      action: <Pill label={t("tokenApps.openApp", { name: spec.label })} onClick={() => { setOpened(true); void openExternalLink(spec.settingsUrl); }} /> },
     { key: "make", text: t(`tokenApps.how.${app}` as LocaleKey), done: filled },
     { key: "paste", text: t("tokenApps.line.paste"), done: false,
       action: (
         <form data-token-form="" className="ca-guide-action" onSubmit={(event) => void submit(event)}>
           {spec.fields.map((field) => (
-            <input key={field.key} aria-label={t(FIELD_LABEL[field.key])} type={field.secret ? "password" : "text"} autoComplete="off" spellCheck={false} dir="ltr"
+            <input key={field.key} className="ca-input" aria-label={t(FIELD_LABEL[field.key])} type={field.secret ? "password" : "text"} autoComplete="off" spellCheck={false} dir="ltr"
               placeholder={t(FIELD_LABEL[field.key])} value={values[field.key] ?? ""} aria-invalid={error ? true : undefined}
               onChange={(event) => { setValues((now) => ({ ...now, [field.key]: event.target.value })); setError(null); setOpened(true); }} />
           ))}
-          <KitButton type="submit" disabled={busy || !filled} aria-busy={busy || undefined}>{busy ? t("tokenApps.checking") : t("connectors.action.connect")}</KitButton>
+          <Pill type="submit" tone="primary" label={busy ? t("tokenApps.checking") : t("connectors.action.connect")} words={[t("tokenApps.checking"), t("connectors.action.connect")]} disabled={busy || !filled} aria-busy={busy || undefined} />
         </form>
       ) },
   ];
   const nativeSteps: GuideStep[] = [
     { key: "sign-in", text: t("tokenApps.line.signIn", { name: spec.label }), done: flow !== null,
-      action: <KitButton disabled={!nativeReady} onClick={() => void signIn()}>{t("tokenApps.signIn", { name: spec.label })}</KitButton> },
+      action: <Pill tone="primary" label={t("tokenApps.signIn", { name: spec.label })} disabled={!nativeReady} onClick={() => void signIn()} /> },
     flow?.start.userCode
       ? { key: "code", text: t("tokenApps.line.code", { name: spec.label }), done: false,
         action: (
           <>
             <span className="ca-token-code" data-device-code="">{flow.start.userCode}</span>
-            <KitButton onClick={() => void openExternalLink(flow.start.verificationUrl)}>{t("tokenApps.device.open", { name: spec.label })}</KitButton>
-            <KitButton variant="secondary" onClick={() => void copyText(flow.start.userCode!)}>{t("tokenApps.device.copy")}</KitButton>
+            <Pill tone="primary" label={t("tokenApps.device.open", { name: spec.label })} onClick={() => void openExternalLink(flow.start.verificationUrl)} />
+            <Pill label={t("tokenApps.device.copy")} onClick={() => void copyText(flow.start.userCode!)} />
           </>
         ) }
       : { key: "finish", text: t("tokenApps.line.finish", { name: spec.label }), done: false,
-        action: flow ? <KitButton variant="secondary" onClick={() => void openExternalLink(flow.start.verificationUrl)}>{t("tokenApps.device.openAgain")}</KitButton> : undefined },
+        action: flow ? <Pill label={t("tokenApps.device.openAgain")} onClick={() => void openExternalLink(flow.start.verificationUrl)} /> : undefined },
   ];
 
+  const stop = () => { tokens.stopDevice(); setReplacing(undefined); setAdding(false); setError(null); };
   return (
-    <KitBody data-token-app={app}>
+    <div data-token-app={app}>
       {accounts.length > 0 && (
-        <div className="ca-kit-card">
-          <KitCard label={t("connectApps.accounts")} count={accounts.length}>
-            {accounts.map((account) => (
-              <KitRow key={account.id} title={<>{account.label}{account.needsReconnect && <span className="ca-account-tag" data-needs-reconnect="">{t("connectApps.account.needsReconnect")}</span>}</>}
-                detail={t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")}>
-                {account.needsReconnect && replacing !== account.id && (
-                  <button type="button" className="ca-pill" data-size="sm" aria-label={t("connectors.reconnectAria", { account: account.label, service: spec.label })} onClick={() => reconnect(account.id)}>
-                    <span>{t("connectors.action.reconnect")}</span>
-                  </button>
-                )}
-                <button type="button" className="ca-link" data-tone="danger" aria-label={t("tokenApps.disconnect", { name: account.label })} onClick={() => void tokens.remove(account.id)}>
-                  {t("connectors.disconnect")}
-                </button>
-              </KitRow>
-            ))}
-          </KitCard>
-        </div>
+        <Group title={t("connectApps.accounts")}>
+          {accounts.map((account) => (
+            <AccountRow key={account.id} name={account.label} data-needs-sign-in={account.needsReconnect ? "" : undefined}
+              hint={account.needsReconnect ? t("connectApps.account.ranOut") : t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")} tone={account.needsReconnect ? "warn" : undefined}
+              leaving={t("connectApps.account.leaving.key", { name: spec.label })} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => tokens.remove(account.id)}>
+              {account.needsReconnect && replacing !== account.id && (
+                <Pill label={t("connectApps.signInAgain")} aria-label={t("connectApps.signInAgain.account", { service: spec.label, account: account.label })} onClick={() => reconnect(account.id)} />
+              )}
+            </AccountRow>
+          ))}
+          {takesNew && !guiding && <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} onAdd={() => { setAdding(true); setError(null); setJustConnected(false); }} />}
+        </Group>
       )}
-      {guiding && (byToken && phoneApp()
-        ? <ConnectBlock note={t("connectApps.key.onComputer", { name: spec.label })} primary={null} />
-        : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />
+      {guiding && (
+        <Group>
+          {byToken && phoneApp() ? <Note>{t("connectApps.key.onComputer", { name: spec.label })}</Note>
+            : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />}
+          {error && <Note tone="danger">{error}</Note>}
+          {flow?.state === "waiting" && <Note>{t("tokenApps.device.waiting")}</Note>}
+          {flow?.state === "failed" && <Note tone="danger">{flow.message ?? t("tokenApps.device.expired")}</Note>}
+          {spec.native && !nativeReady && !byToken && <Note>{t("tokenApps.device.notReady")}</Note>}
+          {(flow || replacing || adding) && <div className="ca-row" data-one=""><Pill label={t("common.cancel")} onClick={stop} /></div>}
+        </Group>
       )}
-      {error && <KitStatus tone="danger">{error}</KitStatus>}
-      {flow && flow.state === "waiting" && <KitStatus>{t("tokenApps.device.waiting")}</KitStatus>}
-      {flow && flow.state === "failed" && <KitStatus tone="danger">{flow.message ?? t("tokenApps.device.expired")}</KitStatus>}
-      {(flow || replacing) && <KitActions><KitButton variant="secondary" onClick={() => { tokens.stopDevice(); setReplacing(undefined); }}>{t("common.cancel")}</KitButton></KitActions>}
-      {spec.native && !nativeReady && !byToken && <KitStatus>{t("tokenApps.device.notReady")}</KitStatus>}
-      {justConnected && accounts.length > 0 && !guiding && (
-        <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={[]} finished={t("tokenApps.done", { name: spec.label })} />
-      )}
-      {takesNew && accounts.length > 0 && !guiding && (
-        <KitActions>
-          <KitButton variant="secondary" onClick={() => { setAdding(true); setError(null); setJustConnected(false); }}>{t("tokenApps.addAnother")}</KitButton>
-        </KitActions>
-      )}
-      <KitText>{t("tokenApps.free")}</KitText>
-    </KitBody>
+      {justConnected && accounts.length > 0 && !guiding && <p className="ca-foot" role="status" data-guide-finished="">{t("tokenApps.done", { name: spec.label })}</p>}
+      <p className="ca-foot">{t("tokenApps.free")}</p>
+    </div>
   );
 }
 
-/** Gmail without a review: the steps to a personal account's app password, on top; the built-in email form under them
- * takes it. Once connected the form's account list says so, and the steps step aside. */
-export function GmailPasswordNote({ connected }: { connected?: boolean }) {
+/** Gmail with an app password: the steps to one, then the mailbox form that takes it. */
+export function GmailPassword({ mailboxes }: { mailboxes: Mailboxes }) {
   const [opened, setOpened] = useState(false);
-  if (connected) return null;
+  const connected = gmailBoxes(mailboxes.status?.accounts ?? []).length > 0;
   return (
-    <KitBody data-gmail-password="">
-      <StepGuide label={t("tokenApps.guide", { name: "Gmail" })} steps={[
-        { key: "open", text: t("tokenApps.gmail.step1"), done: opened,
-          action: <KitButton onClick={() => { setOpened(true); void openExternalLink("https://myaccount.google.com/apppasswords"); }}>{t("tokenApps.gmail.make")}</KitButton> },
-        { key: "copy", text: t("tokenApps.gmail.step2") },
-        { key: "paste", text: t("tokenApps.gmail.step3") },
-      ]} />
-    </KitBody>
+    <>
+      {!connected && (
+        <Group data-gmail-password="">
+          <StepGuide label={t("tokenApps.guide", { name: "Gmail" })} steps={[
+            { key: "open", text: t("tokenApps.gmail.step1"), done: opened,
+              action: <Pill label={t("tokenApps.gmail.make")} onClick={() => { setOpened(true); void openExternalLink("https://myaccount.google.com/apppasswords"); }} /> },
+            { key: "copy", text: t("tokenApps.gmail.step2") },
+            { key: "paste", text: t("tokenApps.gmail.step3") },
+          ]} />
+        </Group>
+      )}
+      <EmailCard mailboxes={mailboxes} guided />
+      {!connected && <p className="ca-foot">{t("tokenApps.gmail.work")}</p>}
+    </>
   );
 }
